@@ -1,0 +1,34 @@
+# Product Decisions
+
+Durable choices only: things that stay true after the task that produced them is finished.
+One line each, dated, with the reason.
+
+- 2026-08-05: **The CLI never hardcodes judgement about a project.** It reports the state of the
+  board and hands back an instruction telling the agent what to weigh. It does not inspect source,
+  scan for known filenames, or guess what a project is. A heuristic list of "legacy work files"
+  (`TODO.md`, `ROADMAP.md`, `adr/` ...) was built into `next` and then removed for this reason:
+  the CLI is feedback for the agent, and the agent does the judging. Anything the harness wants an
+  agent to consider belongs in a `hint`, in AGENTS.md, or in a skill, never in a lookup table.
+
+- 2026-08-05: **The agent owns a ticket the whole way to `done`.** No human moves the board. This
+  removed a deadlock where `blocked-by` was satisfied only by `done/` while `done/` required a
+  human, so the loop stalled on its first blocked chain.
+
+- 2026-08-05: **`next` orders by id, not by milestone.** A milestone groups related tickets, like an
+  epic; it is not a priority. Ordering by it parked every milestone-less ad-hoc ticket behind an
+  entire epic. Tickets are the unit of work and never need a milestone.
+
+- 2026-08-05: **Nothing is installed globally.** `create` and `init` copy the CLI into the project
+  with a `./factory` shim, so a project is self-contained and works anywhere node runs. Cost: the
+  harness improving does not update projects already made.
+
+- 2026-08-05: **The harness sets guidelines, it does not gate.** `verify`, `inspect`, `doctor` and
+  `factory.json` were all removed. The project owns truth through its own test, lint and build
+  commands; AGENTS.md and the skills own behaviour; the CLI owns work state only.
+
+- 2026-08-05: **Skills live in `.claude/skills/`.** A bare `skills/` folder is loaded by nothing.
+
+- 2026-08-05: **One Lavish session served at a time.** Write as many artifacts as the work needs,
+  but only one may be open, because a second review surface means the first gets forgotten.
+
+Not for: ticket status, progress summaries, debug logs, or temporary notes.

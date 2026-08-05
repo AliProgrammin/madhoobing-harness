@@ -1,0 +1,13 @@
+# Spawned experiment projects — never tracked.
+# Findings live in experiments/, not here. These dirs are disposable.
+project*-*/
+
+# Node
+node_modules/
+
+# Lavish review artifacts
+.lavish/
+
+# OS / editor noise
+.DS_Store
+*.log

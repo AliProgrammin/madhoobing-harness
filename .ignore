@@ -1,0 +1,7 @@
+# Experiment projects. Gitignored already; this also keeps them out of
+# ripgrep, editor search, and file pickers, which .gitignore does not cover
+# because each spawned project is its own git repository.
+project*-*/
+
+# Lavish review artifacts
+.lavish/

@@ -1,0 +1,16 @@
+{
+  // Each spawned experiment is its own git repo. Without this the editor
+  // detects them and their uncommitted work floods Source Control.
+  // The lab's own repo still shows normally.
+  "git.autoRepositoryDetection": "openEditors",
+
+  // Keep them out of search and quick-open. The .ignore file covers
+  // ripgrep; these cover the editor's own indexes.
+  "search.exclude": {
+    "**/project*-*": true,
+    "**/.lavish": true
+  },
+  "files.watcherExclude": {
+    "**/project*-*/**": true
+  }
+}
