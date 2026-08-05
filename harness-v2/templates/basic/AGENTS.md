@@ -1,31 +1,22 @@
 # Working Agreement
 
 ## The factory CLI
-This project's work lives in the `factory` CLI. It holds the tickets and milestones and tells you
-what to pick up next. It does not run your checks and it does not gate you.
+`./factory` holds this project's work and tells you what to pick up next. It never runs your checks
+and never decides whether anything passed.
 
-Everything the harness owns is under `.factory/`: tickets, milestones, `.factory/memory.md`, and the CLI
-itself. Only `./factory`, this file and `.claude/` sit at the project root. `./factory help` prints
-the full layout, so never guess a path.
+Run `./factory help` before your first call each session: it prints the commands and where every
+path lives, so you look a path up instead of guessing one. The `harness-cli` skill has the loop, the
+statuses, and the ticket formats.
 
-Start every session with `./factory next`, and keep going until it tells you to stop. The
-`harness-cli` skill has the loop, the statuses, and the file formats: read it before your first
-`factory` call.
+Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
+exact next command. `plan` means write tickets; only `stop` ends the session.
 
-You own a ticket the whole way to `done`. Nothing here waits for a human to move it for you.
+`milestoneComplete` on a `ticket move` means that milestone is finished: verify it end to end with
+the `verify` skill, file the findings as tickets, then start the next one. Report after, not before.
 
-When a `ticket move` reports `milestoneComplete`, that milestone is finished: verify it end to end
-with the `verify` skill, file whatever the verification finds as tickets, then carry straight on to
-the next milestone. A milestone boundary is not a checkpoint to ask at. Report what you did after,
-not before.
-
-Ending your turn while `./factory next` still returns an item is stopping early. A Stop hook
-checks the board and hands the item back, up to 25 times a session, so announcing the next item and
-then stopping does not work: just take it. Saying plainly that you have hit a gate is a valid stop.
-
-Stop and ask only for: destructive or irreversible actions; anything external-facing or that sends
-project content to a third party; anything security-sensitive; and decisions about what the product
-should be rather than how to build it.
+Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
+sends project content to a third party; anything security-sensitive; a decision about what the
+product should be rather than how to build it.
 
 ## Precision and concision
 Be extremely concise. Use easy to understand language.
@@ -45,22 +36,18 @@ State assumptions explicitly. If multiple interpretations exist, surface them - 
 Minimum code that solves the problem. No speculative features, no abstractions for single-use code, no error handling for impossible scenarios. If you write 200 lines and it could be 50, rewrite it.
 
 ## Subagents
-Use one whenever the reading is large and the answer is small. A subagent returns its findings, not
-its transcript, so a search across fifty files costs you a paragraph instead of fifty files. Keeping
-the main context clean is the point: context you never load cannot crowd out the work you are
-actually doing, and a clean context stays sharp for longer.
+Delegate the reading, not the judgement. A subagent hands back its findings rather than its
+transcript, so a sweep across fifty files costs you a paragraph and your context stays sharp for the
+work itself.
 
-Worth delegating: finding every call site of something; sweeping the same mechanical change across
-many files; reading a large unfamiliar area to answer one question; verification.
+Send one when the reading is large and the answer is small: finding every call site, the same
+mechanical change across many files, understanding an unfamiliar area to answer one question,
+verification. Keep the work that needs the conventions you just learned, or the files already open
+in front of you.
 
-Not worth delegating: work in files you already have open; anything that needs the conventions you
-just learned; a task whose output is as long as its input. Handing off costs the context you built,
-so delegate the reading, not the judgement.
-
-Spawning one is pre-authorised by this file. You do not need to ask each time, and a standing
-instruction elsewhere not to spawn agents unless asked is satisfied here: this project is asking.
-Verification is the exception that is not optional, because it is the only outside check on your own
-judgement.
+Spawning one is pre-authorised here, so spawn it and say so afterwards: a standing rule elsewhere
+about asking first is satisfied, because this project is asking. Verification is the one that is not
+optional, being the only outside check on your own judgement.
 
 ## Surgical changes
 Touch only what the task requires. Don't refactor adjacent code, don't restyle, don't delete pre-existing dead code unasked (mention it instead). Match existing style even if you'd do it differently. Remove only the imports/vars/functions *your* changes orphaned. Every changed line should trace to the request.
