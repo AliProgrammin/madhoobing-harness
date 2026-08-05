@@ -121,6 +121,7 @@ When the user makes a product decision ("remove X", "we don't need Y", "keep Z")
 `.claude/skills/` holds the working skills for this project. Read them when they apply:
 
 - `grill` - turning a vague requirement into buildable tickets, by research before asking
+- `frontend-design` - making a UI look intentional rather than templated
 - `plan-review` - showing the plan as a page the user can annotate, before you build
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
 - `browser-qa` - seeing a UI change headlessly before you call it done
@@ -128,4 +129,5 @@ When the user makes a product decision ("remove X", "we don't need Y", "keep Z")
 - `adopt` - taking over an existing project's scattered plans and decisions
 - `secrets` - using a credential through Automic Vault without ever reading it
 
-The first four in order are the workflow: grill it, agree it, work it, look at it.
+The first four in order are the workflow: grill it, agree it, work it, look at it. Anything a user
+will see gets a mock offered during grilling, before it gets built.

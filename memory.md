@@ -26,6 +26,12 @@ One line each, dated, with the reason.
   `factory.json` were all removed. The project owns truth through its own test, lint and build
   commands; AGENTS.md and the skills own behaviour; the CLI owns work state only.
 
+- 2026-08-05: **A UI gets a mock offered before it gets built.** Step 5 of `grill` asks the user
+  once whether they want an HTML mock, builds it with `frontend-design` into
+  `.factory/artifacts/design/`, and shows it through `plan-review`. Each agreed screen becomes a
+  "Done when" line, so the interface is part of the requirement rather than invented at build time.
+  Design mocks are the one thing under `artifacts/` that stays in git, for that reason.
+
 - 2026-08-05: **Skills live in `.claude/skills/`.** A bare `skills/` folder is loaded by nothing.
 
 - 2026-08-05: **One Lavish session served at a time.** Write as many artifacts as the work needs,
