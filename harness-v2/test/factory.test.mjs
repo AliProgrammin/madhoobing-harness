@@ -108,6 +108,7 @@ test("create writes the whole template", () => {
     ".claude/settings.json",
     ".claude/skills/grill/SKILL.md",
     ".claude/skills/frontend-design/SKILL.md",
+    ".claude/skills/design-mock/SKILL.md",
     ".claude/skills/verify/SKILL.md",
     ".claude/skills/adopt/SKILL.md",
     ".claude/skills/secrets/SKILL.md",

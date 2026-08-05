@@ -122,7 +122,8 @@ When the user makes a product decision ("remove X", "we don't need Y", "keep Z")
 
 - `grill` - turning a vague requirement into buildable tickets, by research before asking
 - `frontend-design` - making a UI look intentional rather than templated
-- `plan-review` - showing the plan as a page the user can annotate, before you build
+- `plan-review` - showing a plan as a page the user can annotate, before you build
+- `design-mock` - building a UI as a standalone product the user opens, before it is implemented
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
 - `browser-qa` - seeing a UI change headlessly before you call it done
 - `verify` - a subagent that never saw your work checking it against what was asked
@@ -130,4 +131,5 @@ When the user makes a product decision ("remove X", "we don't need Y", "keep Z")
 - `secrets` - using a credential through Automic Vault without ever reading it
 
 The first four in order are the workflow: grill it, agree it, work it, look at it. Anything a user
-will see gets a mock offered during grilling, before it gets built.
+will see gets a mock offered during grilling, and the mock is met as a product rather than inside a
+review tool.

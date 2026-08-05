@@ -8,6 +8,9 @@ description: Show a plan, comparison, or diagram as a reviewable Lavish page so 
 Before you build, the user sees the plan and marks it up. Prose in a terminal is a bad review
 surface: a plan with a diagram, a comparison, and the open decisions laid out is a good one.
 
+This is for planning and discussion. A UI design goes to the `design-mock` skill instead, where the
+user meets the product standing on its own rather than framed inside a review tool.
+
 Runs on `lavish-axi`. No install needed: `npx -y lavish-axi <command>`.
 
 ## One session at a time

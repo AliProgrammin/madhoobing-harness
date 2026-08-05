@@ -64,38 +64,14 @@ A question with no recommendation attached is more work for the user than it sho
 
 ## 5. Design it, if a user will see it
 
-A settled requirement is not yet a settled interface. Two people can agree on every line of "Done
-when" and still picture different screens.
+A settled requirement is not a settled interface: two people can agree on every line of "Done when"
+and still picture different screens.
 
-**Ask first, once, and offer:** *"This has a UI. Want a mock before I build it?"* A mock costs a
-round trip and buys back the far more expensive one where the feature is built and looks wrong. Take
-their answer either way.
+Ask once and offer: *"This has a UI. Want a mock before I build it?"* A mock costs one round trip
+and buys back the far more expensive one where the feature is built and looks wrong. Take their
+answer either way, and use the `design-mock` skill if they want one.
 
-If they want one, use the `frontend-design` skill and build it as real HTML, with CSS, and JavaScript
-where the interaction is the thing being decided. Write it to
-`.factory/artifacts/design/<feature>.html`, then show it with the `plan-review` skill so they can
-annotate the mock itself.
-
-Design the whole journey, not one screen. Every state a real user reaches is part of it:
-
-- The empty state, before there is any data. It is the first thing every user sees and the last
-  thing anyone designs.
-- Loading, and what holds the layout still while it happens.
-- The error, with what the user does next.
-- Full, long, and overflowing: the longest name, the hundredth row, the narrow window.
-- The path in and the path out. How they arrived here, and where they go after.
-
-Then read your own mock as someone using it:
-
-- Can it be driven by keyboard alone, and is focus visible at every step?
-- Does every control say what it does, and does every image carry its meaning in text?
-- Does colour ever carry meaning on its own?
-- Is text still legible against its background, at the smallest size you used?
-- Does the primary action stand out from everything competing with it?
-
-**Done when:** they have seen the mock and agreed it, or said they did not want one. Each agreed
-screen becomes a "Done when" line, so the interface is part of the requirement rather than something
-invented at build time.
+**Done when:** they have walked an agreed mock, or said they did not want one.
 
 ## 6. Write it down
 

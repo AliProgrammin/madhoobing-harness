@@ -26,6 +26,11 @@ One line each, dated, with the reason.
   `factory.json` were all removed. The project owns truth through its own test, lint and build
   commands; AGENTS.md and the skills own behaviour; the CLI owns work state only.
 
+- 2026-08-05: **Design and discussion are separate surfaces.** Lavish (`plan-review`) is for plans,
+  comparisons and open decisions. A UI mock is never shown through it: `design-mock` builds a
+  standalone, self-contained page the user opens and meets as a product, because a design framed
+  inside a review tool gets judged as a document rather than as the thing it will become.
+
 - 2026-08-05: **A UI gets a mock offered before it gets built.** Step 5 of `grill` asks the user
   once whether they want an HTML mock, builds it with `frontend-design` into
   `.factory/artifacts/design/`, and shows it through `plan-review`. Each agreed screen becomes a
