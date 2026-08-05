@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+
+# Harness evidence and scratch: useful in the moment, not source.
+.factory/artifacts/
+.factory/plans/
+.factory/state/
+
+.DS_Store
+*.log
