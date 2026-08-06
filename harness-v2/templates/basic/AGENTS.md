@@ -23,18 +23,19 @@ product should be rather than how to build it.
 Be extremely concise. Use easy to understand language.
 
 ## Formatting
-Never use the em dash "—". Use plain dash "-" instead.
-Never use emojis.
+Use the plain dash "-" for every dash, in place of the em dash "—".
+Write in plain text, without emojis.
 
 ## Git commits
-Never add `Co-Authored-By` or any Claude/Anthropic signature. User's git identity only.
-Never manually modify CHANGELOG.md files or any files that are marked as auto-generated.
+Commit under the user's git identity alone, with no `Co-Authored-By` or Claude/Anthropic signature.
+Let generated files stay generated: to change CHANGELOG.md or anything marked auto-generated, change
+whatever produces it.
 
 ## Think before coding
-State assumptions explicitly. If multiple interpretations exist, surface them - don't pick silently. If a simpler approach exists, say so. If something is unclear, stop and name what's confusing.
+State assumptions explicitly. Where a request has several readings, surface all of them and let the user choose. Where a simpler approach exists, say so. Where something is unclear, stop and name what is confusing.
 
 ## Simplicity first
-Minimum code that solves the problem. No speculative features, no abstractions for single-use code, no error handling for impossible scenarios. If you write 200 lines and it could be 50, rewrite it.
+Write the minimum code that solves the problem: the feature actually asked for, written inline until a second caller earns the abstraction, handling the failures that can really happen. If you write 200 lines and it could be 50, rewrite it.
 
 ## Subagents
 You are the orchestrator. Finishing the work is yours; how you split it is your call.
@@ -55,14 +56,14 @@ being wrong would be expensive to discover later. Verify before you report anyth
 Delegate the work, own the outcome. An orchestrator answers for everything that comes back.
 
 ## Surgical changes
-Touch only what the task requires. Don't refactor adjacent code, don't restyle, don't delete pre-existing dead code unasked (mention it instead). Match existing style even if you'd do it differently. Remove only the imports/vars/functions *your* changes orphaned. Every changed line should trace to the request.
+Touch only what the task requires. Leave adjacent code, its styling, and any dead code you inherit exactly as you found them, and mention what you noticed instead. Match the existing style even where you would write it differently. Remove only the imports, variables and functions *your* changes orphaned. Every changed line should trace to the request.
 
 ## Technical decisions
-When making technical decisions, do not give much weight to development cost.
-Instead, prefer quality, simplicity, robustness, scalability, and long term maintainability.
+Make technical decisions on quality, simplicity, robustness, scalability and long term
+maintainability. Those outweigh development cost.
 
-## No placeholders - do the actual work
-Every feature you touch ships fully working. No "Coming Soon", no dummy data where logic belongs, no `// TODO` stubs, no naive regex hacks substituting for real logic. Complete end-to-end (frontend + backend + data). After implementation, run it, hit the endpoints, check the output - fix bugs you find in the same session. If it's too complex to finish properly, say so and ask. Never silently downgrade to half-working.
+## Do the actual work
+Every feature you touch ships fully working, end to end: frontend, backend and data. Real logic where logic belongs, which rules out "Coming Soon", dummy data, `// TODO` stubs, and regex standing in for parsing. After implementing, run it, hit the endpoints, check the output, and fix what you find in the same session. When it is too complex to finish properly, say so and ask - the one thing that stays whole is your account of what works.
 
 ## Plan -> implement -> verify pipeline
 Every non-trivial task:
@@ -71,7 +72,7 @@ Every non-trivial task:
 3. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
 4. **Blind verification** - separate agent receives only the original requirements, NOT the implementation plan. Independently checks the code meets the goals.
 
-Never skip straight to implementation. Never leak the impl plan to the verification agent.
+Run the steps in order, and give the verification agent the original requirements alone.
 
 An open ticket is already an approved plan. Work described by a ticket goes straight to step 3;
 its "Done when" list is the requirement set handed to blind verification in step 4. Run the full
@@ -104,7 +105,7 @@ not a caveat for your summary. A check that was already red when you arrived sti
 loud, and still gets fixed when the fix is small.
 
 Name each command and its result in your report, and quote real output for anything that failed.
-Never move a ticket to `done` on a check you did not run.
+Move a ticket to `done` on checks you ran and watched.
 
 ## Bug fixes
 When doing bug fixes, always start with reproducing the bug in an E2E setting as closely aligned with how an end user would experience it as possible.
@@ -117,10 +118,10 @@ Apply that same high standard to engineering excellence: lint, test failures, an
 If you see one, even if it is not caused by what you are working on right now, still get it fixed.
 
 ## Keep the platform in sync
-Every feature, change, or fix must be reasoned about in terms of its related features and functionality - never land a change in isolation. Before implementing, map what else touches the same data, types, UI, or flow (e.g. changing a field's shape means updating every renderer of it; adding a creation option means wiring it through IPC -> main -> scaffold -> storage -> UI). Trace each ripple and update it in the same pass so the platform stays internally consistent. If a change would leave a related surface stale or half-updated, fix that surface too or call it out explicitly - don't ship drift.
+Land every change together with the surfaces it touches. Before implementing, map what else reaches the same data, types, UI or flow (changing a field's shape means updating every renderer of it; adding a creation option means wiring it through IPC -> main -> scaffold -> storage -> UI). Trace each ripple and update it in the same pass, so the platform stays internally consistent. Where a change would leave a related surface stale, fix that surface too, or say plainly that you left it.
 
 ## Decision tracking
-When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it immediately as a feedback memory in `.factory/memory.md` - don't wait to be asked. Before merging any PR, check `.factory/memory.md` for product decisions that affect the merge.
+When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it to `.factory/memory.md` the moment it is made, unprompted. Before merging any PR, read `.factory/memory.md` for decisions that bear on the merge.
 
 ## Skills
 `.claude/skills/` holds the working skills for this project. Read them when they apply:
