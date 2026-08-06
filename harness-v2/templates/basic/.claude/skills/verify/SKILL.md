@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check finished work against what was asked using a subagent that never saw how it was built, then file what it finds as tickets. Use when a ticket reaches in-review, when the last ticket of a milestone closes, or before telling the user something is done.
+description: Check finished work against what was asked using a subagent that never saw how it was built, then file what it finds as tickets. Use whenever stopping to confirm the work holds, at whatever scope carries the risk, and always before telling the user something is done.
 ---
 
 # Verify
@@ -14,22 +14,22 @@ software, and knows nothing about how you built it.
 What it finds becomes tickets. A report nobody acts on is worse than no report, because it feels
 like verification happened.
 
-## 1. Pick the scale
+## 1. Pick the moment and the scope
 
-Match the check to the work. Over-verifying a rename wastes a cycle; under-verifying an epic ships
-a broken feature.
+Stop where being wrong would be expensive to discover later. That is a judgement, not a schedule:
+sometimes a single ticket carries the whole risk, sometimes no one ticket does and the milestone is
+the first honest place to look.
 
-| The work | Verify at |
-| --- | --- |
-| One ad-hoc ticket, no milestone | that ticket, when it reaches `in-review` |
-| A ticket inside a milestone | that ticket, lightly: does its own "Done when" hold |
-| The last ticket of a milestone closing | the **whole milestone**, end to end. `ticket move` tells you when this happens, via `milestoneComplete`. |
-| A rename, a comment, a config bump | the project's checks are enough. Skip this skill. |
+Scope the check to the thing you are stopping on. A ticket is verified against its own "Done when"
+lines. A milestone is verified end to end, because several individually green tickets can still add
+up to a broken outcome, and that gap is invisible from inside any one of them.
 
-A milestone exists because several tickets add up to one outcome. Individually green tickets can
-still add up to a broken outcome, which is the whole reason milestone-level verification exists.
+Weigh it up: how much would break if this is wrong, how far the change reaches, how much of it you
+would have to unpick later, and how confident you honestly are. A rename with the project's checks
+green needs nothing from this skill. A payment flow needs it even alone on a ticket.
 
-**Done when:** you can say what you are verifying and why that scale.
+**Done when:** you can say what you are verifying and why you stopped here rather than somewhere
+else.
 
 ## 2. Brief the fresh eyes, and starve them
 

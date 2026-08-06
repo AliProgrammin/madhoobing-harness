@@ -26,6 +26,12 @@ One line each, dated, with the reason.
   `factory.json` were all removed. The project owns truth through its own test, lint and build
   commands; AGENTS.md and the skills own behaviour; the CLI owns work state only.
 
+- 2026-08-06: **The agent orchestrates; the harness does not schedule it.** Delegation and
+  verification are the agent's judgement, not a rule keyed to tickets or milestones. It stops to
+  verify wherever being wrong would be expensive to discover later, and the only fixed rule is that
+  nothing is reported done until it has been verified. The CLI names the moment a milestone closes
+  and suggests; it never commands.
+
 - 2026-08-05: **Design and discussion are separate surfaces.** Lavish (`plan-review`) is for plans,
   comparisons and open decisions. A UI mock is never shown through it: `design-mock` builds a
   standalone, self-contained page the user opens and meets as a product, because a design framed

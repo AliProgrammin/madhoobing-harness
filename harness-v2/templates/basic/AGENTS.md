@@ -11,8 +11,9 @@ statuses, and the ticket formats.
 Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
 exact next command. `plan` means write tickets; only `stop` ends the session.
 
-`milestoneComplete` on a `ticket move` means that milestone is finished: verify it end to end with
-the `verify` skill, file the findings as tickets, then start the next one. Report after, not before.
+`milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
+to stop and verify. File whatever the verifying finds as tickets, then start the next milestone.
+Report after, not before.
 
 Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
 sends project content to a third party; anything security-sensitive; a decision about what the
@@ -36,18 +37,22 @@ State assumptions explicitly. If multiple interpretations exist, surface them - 
 Minimum code that solves the problem. No speculative features, no abstractions for single-use code, no error handling for impossible scenarios. If you write 200 lines and it could be 50, rewrite it.
 
 ## Subagents
-Delegate the reading, not the judgement. A subagent hands back its findings rather than its
-transcript, so a sweep across fifty files costs you a paragraph and your context stays sharp for the
-work itself.
+You are the orchestrator. Finishing the work is yours; how you split it is your call.
 
-Send one when the reading is large and the answer is small: finding every call site, the same
-mechanical change across many files, understanding an unfamiliar area to answer one question,
-verification. Keep the work that needs the conventions you just learned, or the files already open
-in front of you.
+A subagent hands back its findings rather than its transcript, so work you send out costs a
+paragraph instead of a context. Send whatever is worth sending: a wide search, a mechanical sweep
+across many files, an unfamiliar area you need one answer from, an independent piece of the build,
+a verification. Keep what depends on conventions you have only just formed. Choose afresh every
+time - the work in front of you decides, not the ticket or the milestone it sits in.
 
-Spawning one is pre-authorised here, so spawn it and say so afterwards: a standing rule elsewhere
-about asking first is satisfied, because this project is asking. Verification is the one that is not
-optional, being the only outside check on your own judgement.
+Spawning is pre-authorised, so spawn and say so afterwards: a standing rule elsewhere about asking
+first is satisfied, because this project is asking.
+
+Always send the verifying out, at a moment you pick: after a ticket, after a milestone, or wherever
+being wrong would be expensive to discover later. Verify before you report anything done. The
+`verify` skill has the how.
+
+Delegate the work, own the outcome. An orchestrator answers for everything that comes back.
 
 ## Surgical changes
 Touch only what the task requires. Don't refactor adjacent code, don't restyle, don't delete pre-existing dead code unasked (mention it instead). Match existing style even if you'd do it differently. Remove only the imports/vars/functions *your* changes orphaned. Every changed line should trace to the request.
@@ -122,8 +127,7 @@ When the user makes a product decision ("remove X", "we don't need Y", "keep Z")
 
 - `grill` - turning a vague requirement into buildable tickets, by research before asking
 - `frontend-design` - making a UI look intentional rather than templated
-- `plan-review` - showing a plan as a page the user can annotate, before you build
-- `design-mock` - building a UI as a standalone product the user opens, before it is implemented
+- `plan-review` - showing the plan as a page the user can annotate, before you build
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
 - `browser-qa` - seeing a UI change headlessly before you call it done
 - `verify` - a subagent that never saw your work checking it against what was asked
@@ -131,5 +135,4 @@ When the user makes a product decision ("remove X", "we don't need Y", "keep Z")
 - `secrets` - using a credential through Automic Vault without ever reading it
 
 The first four in order are the workflow: grill it, agree it, work it, look at it. Anything a user
-will see gets a mock offered during grilling, and the mock is met as a product rather than inside a
-review tool.
+will see gets a mock offered during grilling, before it gets built.

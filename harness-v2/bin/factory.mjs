@@ -433,7 +433,7 @@ function cmdTicketMove(root, positional) {
     );
     if (!stillOpen.length) {
       body.milestoneComplete = ticket.milestone;
-      body.hint = `Every ticket in ${ticket.milestone} is now in done/. Verify the milestone end to end before starting the next one.`;
+      body.hint = `Every ticket in ${ticket.milestone} is now in done/, which is a natural place to stop and verify before the next one.`;
       human += `\n\n  ${ticket.milestone} is complete: every ticket is in done/.\n  ${body.hint}`;
     }
   }

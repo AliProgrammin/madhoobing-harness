@@ -284,7 +284,9 @@ test("closing the last ticket of a milestone reports it, once", () => {
 
   const last = json(["ticket", "move", "F002", "done"], { cwd: dir });
   assert.equal(last.data.milestoneComplete, "M1");
-  assert.match(last.data.hint, /Verify the milestone/);
+  // the CLI names the moment and suggests; the agent picks whether to take it
+  assert.match(last.data.hint, /verify/i);
+  assert.doesNotMatch(last.data.hint, /must|before starting the next one/i);
 });
 
 test("a milestone-less ticket never reports a milestone", () => {

@@ -29,8 +29,9 @@ this skill does not restate them.
 ```
 
 When `ticket move ... done` reports `milestoneComplete`, that was the last open ticket in the
-milestone. Verify it with the `verify` skill, file the findings as tickets, then keep going. Do not
-stop to ask at a milestone boundary.
+milestone: a natural place to stop and verify, though not the only one. Whether you verify here, or
+did it earlier at a ticket that carried more risk, is your call. Then keep going - a milestone
+boundary is somewhere to check the work, not somewhere to hand back the turn.
 
 Keep going while `next` returns an item.
 
