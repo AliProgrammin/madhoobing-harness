@@ -346,7 +346,13 @@ test("every next result carries an actionable hint", () => {
   const impl = json(["next"], { cwd: dir }).data;
   assert.equal(impl.hint, "./factory ticket move F001 in-progress");
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
-  assert.equal(json(["next"], { cwd: dir }).data.hint, "./factory ticket move F001 in-review");
+
+  // a taken ticket is waiting on something, and the hint says so before it names the
+  // move: "move it to done" alone reads as permission to close work the user owns
+  const taken = json(["next"], { cwd: dir }).data.hint;
+  assert.match(taken, /waiting on/);
+  assert.match(taken, /\.\/factory ticket move F001 in-review/);
+  assert.match(taken, /waits on the user, say what you need and stop/);
 });
 
 test("unknown milestone is refused with the command that fixes it", () => {

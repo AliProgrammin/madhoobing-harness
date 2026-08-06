@@ -19,6 +19,9 @@ Stop and say so plainly for: destructive or irreversible actions; anything exter
 sends project content to a third party; anything security-sensitive; a decision about what the
 product should be rather than how to build it.
 
+Asking the user a question ends your turn. Take everything else on the board first, and once the
+answer is the only thing left, ask it and stop: their reply is what starts you again.
+
 ## Precision and concision
 Be extremely concise. Use easy to understand language.
 

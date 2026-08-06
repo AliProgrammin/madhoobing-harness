@@ -576,10 +576,13 @@ function cmdNext(root) {
       milestone: pick.milestone,
       status: pick.status,
       reason: why,
+      // A ticket already taken is waiting on something. Naming the move alone reads as
+      // an instruction to close it, so the hint names the wait first: work that waits
+      // on the user ends the turn rather than being carried over their head.
       hint:
         pick.status === "todo"
           ? `./factory ticket move ${pick.id} in-progress`
-          : `./factory ticket move ${pick.id} ${pick.status === "in-progress" ? "in-review" : "done"}`,
+          : `Finish what ${pick.id} is waiting on, then ./factory ticket move ${pick.id} ${pick.status === "in-progress" ? "in-review" : "done"}. When it waits on the user, say what you need and stop.`,
     },
     `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}`,
   );
