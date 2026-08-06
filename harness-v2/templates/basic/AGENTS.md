@@ -43,10 +43,6 @@ Write the minimum code that solves the problem: the feature actually asked for, 
 ## Subagents
 You are the orchestrator. Your context is for holding the plan; the work goes to subagents.
 
-Every ticket goes to a subagent. Building a file, searching, sweeping a change across many files,
-checking a result - a subagent does it and hands back a summary, so what you carry is decisions
-instead of transcripts. Give each one the ticket's Goal and Done when, plus whatever it has to
-match. Run several at once whenever they touch different files.
 
 Spawning is pre-authorised, so spawn and say so afterwards.
 
