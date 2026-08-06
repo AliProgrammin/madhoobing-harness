@@ -635,6 +635,30 @@ test("the stop hook lets the turn end while work is in flight", () => {
   assert.notEqual(hook(dir)?.decision, "block", "in-review work must not trap the turn either");
 });
 
+test("the reminder is said once and then the hook goes quiet", () => {
+  const dir = project();
+  json(["ticket", "new", "With the user"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+
+  // any output at all wakes the agent again, so repeating the reminder is a loop:
+  // 162 identical nudges over half an hour is what this test exists to prevent
+  assert.match(hook(dir).hookSpecificOutput.additionalContext, /F001/, "say it once");
+  for (let i = 0; i < 20; i++) assert.equal(hook(dir), null, "then hold");
+
+  // a changed situation is worth saying again
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  assert.match(hook(dir).hookSpecificOutput.additionalContext, /in-progress/);
+});
+
+test("the spent budget is announced once rather than every turn", () => {
+  const dir = project();
+  json(["ticket", "new", "Endless"], { cwd: dir });
+  for (let i = 0; i < 25; i++) hook(dir);
+
+  assert.match(hook(dir).hookSpecificOutput.additionalContext, /handing control back|hand control back/i);
+  for (let i = 0; i < 10; i++) assert.equal(hook(dir), null, "the cap must end the session, not narrate it");
+});
+
 test("waiting on in-flight work does not spend the continuation budget", () => {
   const dir = project();
   json(["ticket", "new", "Delegated"], { cwd: dir });

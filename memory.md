@@ -32,6 +32,13 @@ One line each, dated, with the reason.
   reported, so it answered identically every turn until the budget ran out. In-flight work now gets
   a non-blocking reminder instead.
 
+- 2026-08-06: **A Stop hook says a thing once and then stays silent.** `additionalContext` reads as
+  non-blocking and is still a continuation: any output wakes the agent again. A ticket parked in
+  `in-review` awaiting the user's approval therefore drew 162 identical nudges over 30 minutes, each
+  answered "Waiting." The hook now keys its message to the situation (ticket plus status) and
+  repeats only when that changes, and the spent-budget message is announced once rather than every
+  turn. Silence is the only real way to let a turn end.
+
 - 2026-08-06: **The agent orchestrates; the harness does not schedule it.** Delegation and
   verification are the agent's judgement, not a rule keyed to tickets or milestones. It stops to
   verify wherever being wrong would be expensive to discover later, and the only fixed rule is that

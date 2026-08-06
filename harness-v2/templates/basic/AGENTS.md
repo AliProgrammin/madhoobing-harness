@@ -45,9 +45,6 @@ result - a subagent does it and hands back a summary, so what you carry is decis
 transcripts. Give each one the ticket's Goal and Done when, plus whatever it has to match. Run
 several at once whenever they touch different files.
 
-Do it yourself when the work decides something the rest will stand on, and deciding is quicker than
-explaining.
-
 Spawning is pre-authorised, so spawn and say so afterwards.
 
 Send the verifying out too, at a moment you pick, always before reporting anything done. The

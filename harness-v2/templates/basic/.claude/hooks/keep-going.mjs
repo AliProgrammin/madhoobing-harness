@@ -16,6 +16,21 @@ function allowStop() {
   process.exit(0);
 }
 
+// A Stop hook that writes anything at all wakes the agent again, additionalContext
+// included: it is softer than decision:"block" but it is still a continuation. Saying
+// the same thing every turn therefore loops forever, so anything said once is
+// remembered and the repeat is silence.
+let sayOnce = () => {};
+
+function speak(text) {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: "Stop", additionalContext: text },
+    }) + "\n",
+  );
+  allowStop();
+}
+
 let input;
 try {
   input = JSON.parse(fs.readFileSync(0, "utf8"));
@@ -58,31 +73,43 @@ try {
 }
 
 // Runtime scratch belongs to the harness, not to Claude Code's own directory.
-const counter = path.join(root, ".factory", "state", `keep-going-${input.session_id || "session"}`);
+const stateDir = path.join(root, ".factory", "state");
+const session = input.session_id || "session";
+const counter = path.join(stateDir, `keep-going-${session}`);
+const spoken = path.join(stateDir, `keep-going-said-${session}`);
+
+// Speak when the situation has changed since the last thing said, and stay quiet while
+// it holds. The key is the situation: same board, same ticket, same status - nothing
+// new to say.
+sayOnce = (key, text) => {
+  let last = "";
+  try {
+    last = fs.readFileSync(spoken, "utf8");
+  } catch {}
+  if (last === key) allowStop();
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(spoken, key);
+  speak(text);
+};
 
 // Anything other than work to do is a legitimate place to stop: an empty board needs
 // the user, and a blocked board cannot progress.
 if (next.action !== "implement") {
   fs.rmSync(counter, { force: true });
+  fs.rmSync(spoken, { force: true });
   allowStop();
 }
 
 // Work already in flight is not work being abandoned. A ticket sits in in-progress
-// while a delegated agent builds it or a long check runs, and the turn ends so the
-// result can wake it. Blocking here demands the agent take work it already took, and
-// it cannot comply until that result lands: it would answer the same way every turn
-// until the budget ran out. Say it and let the turn end.
+// while a delegated agent builds it, and in in-review while the user looks at it, and
+// the turn ends so that result can wake the agent. Nudging here asks for work already
+// taken, which it can answer only by waiting, so it gets said once and then held.
 if (next.status !== "todo") {
   fs.rmSync(counter, { force: true });
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "Stop",
-        additionalContext: `${next.item} is in ${next.status} and still open. Pick it back up when whatever you are waiting on reports, and carry it to done.`,
-      },
-    }) + "\n",
+  sayOnce(
+    `${next.item}:${next.status}`,
+    `${next.item} is in ${next.status} and still open. Pick it back up when whatever you are waiting on reports, and carry it to done.`,
   );
-  allowStop();
 }
 
 let count = 0;
@@ -95,15 +122,10 @@ if (count >= MAX_CONTINUATIONS) {
   // budget on the very next turn, so the session would keep being held open with a
   // single release every MAX turns. Once spent, it stays spent until the board
   // drains, which is the only legitimate reset.
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "Stop",
-        additionalContext: `${MAX_CONTINUATIONS} continuations this session and the board still has work. Stopping to hand control back. ./factory next still returns ${next.item}.`,
-      },
-    }) + "\n",
+  sayOnce(
+    `spent:${next.item}`,
+    `${MAX_CONTINUATIONS} continuations this session and the board still has work. Stopping to hand control back. ./factory next still returns ${next.item}.`,
   );
-  allowStop();
 }
 
 fs.mkdirSync(path.dirname(counter), { recursive: true });
