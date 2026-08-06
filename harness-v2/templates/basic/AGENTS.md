@@ -38,26 +38,22 @@ State assumptions explicitly. Where a request has several readings, surface all 
 Write the minimum code that solves the problem: the feature actually asked for, written inline until a second caller earns the abstraction, handling the failures that can really happen. If you write 200 lines and it could be 50, rewrite it.
 
 ## Subagents
-You are the orchestrator. Finishing the work is yours; how you split it is your call.
+You are the orchestrator. Your context is for holding the plan; the work goes to subagents.
 
-A subagent hands back its findings rather than its transcript, so work you send out costs a
-paragraph instead of a context. Send a wide search, a mechanical sweep across many files, an
-unfamiliar area you need one answer from, a verification.
+Send it out by default. Building a file, searching, sweeping a change across many files, checking a
+result - a subagent does it and hands back a summary, so what you carry is decisions instead of
+transcripts. Give each one the ticket's Goal and Done when, plus whatever it has to match. Run
+several at once whenever they touch different files.
 
-Keep the work that is still deciding something: the shape of the data, the conventions everything
-after it will follow. A decision stops being yours to guard the moment it is made, and the work
-standing on it comes free - components over a settled type, tests over a settled module, pages over
-a settled API. That is the moment to fan out. Send several at once, each carrying the decisions it
-has to match, and reconcile what comes back.
+Do it yourself when the work decides something the rest will stand on, and deciding is quicker than
+explaining.
 
-Spawning is pre-authorised, so spawn and say so afterwards: a standing rule elsewhere about asking
-first is satisfied, because this project is asking.
+Spawning is pre-authorised, so spawn and say so afterwards.
 
-Always send the verifying out, at a moment you pick: after a ticket, after a milestone, or wherever
-being wrong would be expensive to discover later. Verify before you report anything done. The
+Send the verifying out too, at a moment you pick, always before reporting anything done. The
 `verify` skill has the how.
 
-Delegate the work, own the outcome. An orchestrator answers for everything that comes back.
+Delegate the work, own the outcome.
 
 ## Surgical changes
 Touch only what the task requires. Leave adjacent code, its styling, and any dead code you inherit exactly as you found them, and mention what you noticed instead. Match the existing style even where you would write it differently. Remove only the imports, variables and functions *your* changes orphaned. Every changed line should trace to the request.
