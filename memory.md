@@ -26,6 +26,12 @@ One line each, dated, with the reason.
   `factory.json` were all removed. The project owns truth through its own test, lint and build
   commands; AGENTS.md and the skills own behaviour; the CLI owns work state only.
 
+- 2026-08-06: **The stop hook blocks on unstarted work only.** A ticket in `in-progress` is being
+  built, often by a delegated agent, and the turn has to end so that result can wake the agent.
+  Blocking there demanded work it had already taken and could not comply with until the subagent
+  reported, so it answered identically every turn until the budget ran out. In-flight work now gets
+  a non-blocking reminder instead.
+
 - 2026-08-06: **The agent orchestrates; the harness does not schedule it.** Delegation and
   verification are the agent's judgement, not a rule keyed to tickets or milestones. It stops to
   verify wherever being wrong would be expensive to discover later, and the only fixed rule is that

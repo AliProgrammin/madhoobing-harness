@@ -619,6 +619,34 @@ test("the stop hook blocks the turn ending while work is unblocked", () => {
   assert.match(r.reason, /ticket move F001 in-progress/);
 });
 
+test("the stop hook lets the turn end while work is in flight", () => {
+  const dir = project();
+  json(["ticket", "new", "Delegated"], { cwd: dir });
+  assert.equal(hook(dir).decision, "block", "todo work must still block");
+
+  // a delegated agent is building it, or a long check is running: the turn ends so
+  // that result can wake the agent. Blocking here demands work it already took.
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  const r = hook(dir);
+  assert.notEqual(r?.decision, "block", "in-progress work must not trap the turn");
+  assert.match(r.hookSpecificOutput.additionalContext, /F001/);
+
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  assert.notEqual(hook(dir)?.decision, "block", "in-review work must not trap the turn either");
+});
+
+test("waiting on in-flight work does not spend the continuation budget", () => {
+  const dir = project();
+  json(["ticket", "new", "Delegated"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  for (let i = 0; i < 30; i++) hook(dir);
+
+  // budget intact: the moment real todo work appears it still blocks
+  json(["ticket", "new", "Startable"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.equal(hook(dir).decision, "block");
+});
+
 test("the stop hook never holds a subagent open", () => {
   const dir = project();
   json(["ticket", "new", "Still to do"], { cwd: dir });

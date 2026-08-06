@@ -67,6 +67,24 @@ if (next.action !== "implement") {
   allowStop();
 }
 
+// Work already in flight is not work being abandoned. A ticket sits in in-progress
+// while a delegated agent builds it or a long check runs, and the turn ends so the
+// result can wake it. Blocking here demands the agent take work it already took, and
+// it cannot comply until that result lands: it would answer the same way every turn
+// until the budget ran out. Say it and let the turn end.
+if (next.status !== "todo") {
+  fs.rmSync(counter, { force: true });
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "Stop",
+        additionalContext: `${next.item} is in ${next.status} and still open. Pick it back up when whatever you are waiting on reports, and carry it to done.`,
+      },
+    }) + "\n",
+  );
+  allowStop();
+}
+
 let count = 0;
 try {
   count = Number(fs.readFileSync(counter, "utf8")) || 0;
