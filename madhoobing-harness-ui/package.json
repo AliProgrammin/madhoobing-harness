@@ -7,13 +7,14 @@
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "npm run embed && electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "icon": "node scripts/make-icon.mjs",
     "dist": "npm run build && electron-builder",
-    "e2e": "npm run build && node scripts/e2e.mjs"
+    "e2e": "npm run build && node scripts/e2e.mjs",
+    "embed": "node scripts/embed-harness.mjs"
   },
   "dependencies": {
     "chokidar": "^4.0.3",
@@ -58,6 +59,12 @@
     "linux": {
       "icon": "resources/icon.png",
       "category": "Development"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "resources/harness",
+        "to": "harness"
+      }
+    ]
   }
 }

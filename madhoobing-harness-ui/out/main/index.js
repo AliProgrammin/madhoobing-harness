@@ -18,6 +18,7 @@ const KIND_COLORS = {
   default: "#8A93A3"
 };
 const run = promisify(execFile);
+const AS_NODE = { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
 const FACTORY_DIR = ".factory";
 function isProject(dir2) {
   return existsSync(path.join(dir2, FACTORY_DIR, "tickets", "todo"));
@@ -31,6 +32,7 @@ async function factory(dir2, args) {
   try {
     const { stdout } = await run(process.execPath, [cli, ...args, "--json"], {
       cwd: dir2,
+      env: AS_NODE,
       timeout: 15e3,
       maxBuffer: 4 * 1024 * 1024
     });
@@ -146,6 +148,32 @@ async function readKind(dir2) {
   } catch {
     return "develop";
   }
+}
+async function createProject(cli, parent, name, kind) {
+  const dir2 = path.join(parent, name);
+  if (existsSync(dir2)) throw new Error(`${name} already exists in that folder.`);
+  const { stdout } = await run(process.execPath, [cli, "create", dir2, "--json"], {
+    cwd: parent,
+    env: AS_NODE,
+    timeout: 3e4
+  }).catch((err) => {
+    try {
+      const parsed = JSON.parse(err?.stdout || "{}");
+      throw new Error(parsed?.error?.message || err?.stderr || "The harness refused to create that project.");
+    } catch (inner) {
+      throw inner instanceof Error ? inner : new Error(String(err));
+    }
+  });
+  if (kind && kind !== "develop") {
+    const memory = path.join(dir2, FACTORY_DIR, "memory.md");
+    const body = await promises.readFile(memory, "utf8").catch(() => "");
+    await promises.writeFile(memory, `---
+kind: ${kind}
+---
+
+${body}`);
+  }
+  return dir2;
 }
 async function moveTicket(dir2, id, to) {
   return factory(dir2, ["ticket", "move", id, to]);
@@ -422,6 +450,9 @@ if (E2E) {
   process.on("SIGINT", bail);
   process.on("disconnect", bail);
 }
+function harnessCli() {
+  return app.isPackaged ? path.join(process.resourcesPath, "harness", "bin", "factory.mjs") : path.join(dir, "../../resources/harness/bin/factory.mjs");
+}
 let win = null;
 let preview = null;
 const watchers = /* @__PURE__ */ new Map();
@@ -559,6 +590,17 @@ function register() {
     return scan(res.filePaths[0]);
   });
   handle("projects:remove", (id) => remove(id));
+  handle("projects:pickFolder", async (title) => {
+    const res = await dialog.showOpenDialog(win, {
+      properties: ["openDirectory", "createDirectory"],
+      title: title || "Choose a folder"
+    });
+    return res.canceled ? null : res.filePaths[0];
+  });
+  handle("projects:create", async (parent, name, kind) => {
+    const made = await createProject(harnessCli(), parent, name, kind);
+    return add(made);
+  });
   handle("project:state", (id) => projectState(id));
   handle("project:attention", () => attention());
   handle("project:reveal", async (id) => {

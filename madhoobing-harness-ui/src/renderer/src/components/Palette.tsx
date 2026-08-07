@@ -34,7 +34,8 @@ export function Palette(): React.JSX.Element {
 
     list.push(
       { label: 'All projects', sub: 'dashboard', group: 'Go to', run: () => useStore.getState().close() },
-      { label: 'Add a project…', sub: 'pick a folder', group: 'Do', run: () => void addProject() },
+      { label: 'Create a project…', sub: 'new, from a harness', group: 'Do', run: () => set('creating', true) },
+      { label: 'Add a project…', sub: 'one that already exists', group: 'Do', run: () => void addProject() },
       { label: 'Scan a folder…', sub: 'add every project in it', group: 'Do', run: () => void scanProjects() },
       {
         label: 'Switch theme',

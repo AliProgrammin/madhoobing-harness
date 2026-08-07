@@ -12,6 +12,9 @@ const api = {
     add: () => call<Project | null>('projects:add'),
     scan: () => call<Project[]>('projects:scan'),
     remove: (id: string) => call<void>('projects:remove', id),
+    pickFolder: (title: string) => call<string | null>('projects:pickFolder', title),
+    create: (parent: string, name: string, kind: string) =>
+      call<Project>('projects:create', parent, name, kind),
     reveal: (id: string) => call<void>('project:reveal', id),
   },
   project: {

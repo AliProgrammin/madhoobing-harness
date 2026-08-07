@@ -1,0 +1,179 @@
+import { useEffect, useState } from 'react'
+import { useStore } from '../store'
+import { Icon } from '../icons'
+import { KIND_COLORS } from '@shared/types'
+
+/** The kinds the harness ships vocabulary for. A project declares its own in
+ *  `.factory/memory.md`, so this list grows by shipping a harness, not by branching here. */
+const KINDS: [string, string, string][] = [
+  ['develop', 'Develop', 'software, with a board and checks'],
+  ['market', 'Market', 'campaigns, copy and launches'],
+  ['finance', 'Finance', 'models, forecasts and reporting'],
+  ['people', 'People', 'hiring, onboarding and process'],
+]
+
+const SLUG = /^[a-z0-9][a-z0-9-]*$/
+
+export function NewProject(): React.JSX.Element {
+  const { set, load, open, say } = useStore()
+  const [parent, setParent] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState('develop')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !busy) {
+        e.stopPropagation()
+        set('creating', false)
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [set, busy])
+
+  const valid = parent && SLUG.test(name)
+
+  const pick = async (): Promise<void> => {
+    const res = await window.harness.projects.pickFolder('Where should the project live?')
+    if (res.ok && res.data) setParent(res.data)
+  }
+
+  const create = async (): Promise<void> => {
+    if (!valid || busy) return
+    setBusy(true)
+    setError(null)
+    const res = await window.harness.projects.create(parent!, name, kind)
+    setBusy(false)
+    if (!res.ok) return setError(res.error)
+    set('creating', false)
+    say(`Created ${name}`)
+    await load()
+    await open(res.data.id)
+  }
+
+  return (
+    <div className="veil" onClick={(e) => e.target === e.currentTarget && !busy && set('creating', false)}>
+      <div className="palette" style={{ width: 'min(560px, 92vw)' }} role="dialog" aria-label="New project">
+        <div className="pal-input" style={{ gap: 10 }}>
+          <Icon name="plus" size={15} />
+          <b style={{ flex: 1, fontSize: 14.5 }}>New project</b>
+          <span className="kbd">esc</span>
+        </div>
+
+        <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <div className="stat-k" style={{ marginBottom: 7 }}>Where it lives</div>
+            <button
+              className="btn"
+              onClick={() => void pick()}
+              style={{ width: '100%', justifyContent: 'flex-start', height: 32 }}
+            >
+              <Icon name="folder" size={13} />
+              <span
+                className="mono"
+                style={{
+                  flex: 1,
+                  textAlign: 'left',
+                  fontSize: 11.5,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  color: parent ? 'var(--text)' : 'var(--text-3)',
+                }}
+              >
+                {parent ? parent.replace(/^\/Users\/[^/]+/, '~') : 'Choose the folder to put it in…'}
+              </span>
+              <span className="dim3">{parent ? 'Change' : 'Browse'}</span>
+            </button>
+          </div>
+
+          <div>
+            <div className="stat-k" style={{ marginBottom: 7 }}>Name</div>
+            <input
+              autoFocus
+              value={name}
+              placeholder="q3-launch"
+              spellCheck={false}
+              onChange={(e) => setName(e.target.value.trim())}
+              onKeyDown={(e) => e.key === 'Enter' && void create()}
+              style={{
+                width: '100%',
+                height: 32,
+                borderRadius: 'var(--r-md)',
+                border: '1px solid var(--line)',
+                background: 'var(--bg)',
+                padding: '0 11px',
+                font: '13px var(--f-mono)',
+                outline: 'none',
+              }}
+            />
+            <div className="dim3" style={{ fontSize: 11.5, marginTop: 6 }}>
+              {name && !SLUG.test(name)
+                ? 'Lowercase letters, numbers and dashes.'
+                : parent && name
+                  ? `Lands at ${parent.replace(/^\/Users\/[^/]+/, '~')}/${name}`
+                  : 'This becomes the folder name.'}
+            </div>
+          </div>
+
+          <div>
+            <div className="stat-k" style={{ marginBottom: 7 }}>Harness</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              {KINDS.map(([id, label, sub]) => (
+                <button
+                  key={id}
+                  className="btn"
+                  aria-pressed={kind === id}
+                  onClick={() => setKind(id)}
+                  style={{
+                    height: 'auto',
+                    padding: '9px 10px',
+                    alignItems: 'flex-start',
+                    flexDirection: 'column',
+                    gap: 3,
+                    borderColor: kind === id ? 'var(--accent-line)' : 'var(--line)',
+                    background: kind === id ? 'var(--accent-bg)' : 'var(--surface)',
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600 }}>
+                    <span className="swatch" style={{ background: KIND_COLORS[id] }} />
+                    {label}
+                  </span>
+                  <span className="dim3" style={{ fontSize: 11, fontWeight: 400 }}>
+                    {sub}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {error && (
+            <div
+              style={{
+                color: 'var(--fail)',
+                fontSize: 12.5,
+                background: '#FF5C5C14',
+                border: '1px solid #FF5C5C40',
+                borderRadius: 'var(--r-md)',
+                padding: '9px 11px',
+              }}
+            >
+              {error}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button className="btn btn-ghost" onClick={() => set('creating', false)} disabled={busy}>
+              Cancel
+            </button>
+            <button className="btn btn-primary" onClick={() => void create()} disabled={!valid || busy}>
+              {busy ? 'Creating…' : 'Create project'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

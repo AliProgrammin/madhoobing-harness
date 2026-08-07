@@ -156,16 +156,19 @@ export function Dashboard(): React.JSX.Element {
           </div>
           <h3>No projects yet</h3>
           <p>
-            Add a folder that has a <code>.factory/</code> tree, or point at a workspace and take
-            everything in it.
+            Create one from a harness, or add a folder that already has a <code>.factory/</code>
+            tree.
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-            <button className="btn btn-primary btn-sm" onClick={() => void addProject()}>
+            <button className="btn btn-primary btn-sm" onClick={() => set('creating', true)}>
               <Icon name="plus" size={12} />
-              Add a project
+              Create a project
             </button>
-            <button className="btn btn-sm" onClick={() => void scanProjects()}>
+            <button className="btn btn-sm" onClick={() => void addProject()}>
               <Icon name="folder" size={12} />
+              Add an existing one
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => void scanProjects()}>
               Scan a folder
             </button>
           </div>

@@ -14,6 +14,7 @@ interface State {
   filter: string | null
   openLane: string | null
   palette: boolean
+  creating: boolean
   toast: string | null
   loading: boolean
   herdrRunning: boolean
@@ -41,6 +42,7 @@ export const useStore = create<State>((set, get) => ({
   filter: null,
   openLane: null,
   palette: false,
+  creating: false,
   toast: null,
   loading: true,
   herdrRunning: false,

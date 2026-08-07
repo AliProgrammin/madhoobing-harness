@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { useStore } from './store'
-import { Icon } from './icons'
+import { Icon, Mark } from './icons'
 import { Dashboard } from './components/Dashboard'
 import { Workspace } from './components/Workspace'
 import { Palette } from './components/Palette'
+import { NewProject } from './components/NewProject'
 import type { HarnessApi } from '../../preload/index'
 
 declare global {
@@ -17,7 +18,7 @@ function theme(): 'dark' | 'light' {
 }
 
 export function App(): React.JSX.Element {
-  const { openId, projects, loading, toast, palette } = useStore()
+  const { openId, projects, loading, toast, palette, creating } = useStore()
   const load = useStore((s) => s.load)
   const refresh = useStore((s) => s.refresh)
   const close = useStore((s) => s.close)
@@ -54,7 +55,7 @@ export function App(): React.JSX.Element {
     <div id="app">
       <header className="topbar">
         <button className="mark" onClick={close} aria-label="All projects">
-          <span className="mark-glyph">MH</span>
+          <Mark size={24} />
           <span className="mark-name">
             Harness{project ? '' : <span> · all projects</span>}
           </span>
@@ -92,7 +93,7 @@ export function App(): React.JSX.Element {
         >
           <Icon name={theme() === 'dark' ? 'sun' : 'moon'} size={15} />
         </button>
-        <button className="btn btn-primary" onClick={() => set('palette', true)}>
+        <button className="btn btn-primary" onClick={() => set('creating', true)}>
           <Icon name="plus" size={13} />
           New project
         </button>
@@ -114,6 +115,7 @@ export function App(): React.JSX.Element {
       )}
 
       {palette && <Palette />}
+      {creating && <NewProject />}
       {toast && (
         <div className="toast">
           <Icon name="check" size={13} />

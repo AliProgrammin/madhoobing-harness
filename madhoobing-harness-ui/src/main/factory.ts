@@ -15,6 +15,11 @@ import { STATUSES } from '../shared/types.js'
 
 const run = promisify(execFile)
 
+// process.execPath is Electron, not node. Without this every CLI call boots a whole
+// Electron runtime - slow, and the extra processes hang around. ELECTRON_RUN_AS_NODE
+// makes the same binary behave as plain node, which is all the CLI needs.
+const AS_NODE = { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
+
 export const FACTORY_DIR = '.factory'
 
 /** A directory is a project when it has the ticket tree. That is the harness's own
@@ -35,6 +40,7 @@ export async function factory(dir: string, args: string[]): Promise<any> {
   try {
     const { stdout } = await run(process.execPath, [cli, ...args, '--json'], {
       cwd: dir,
+      env: AS_NODE,
       timeout: 15_000,
       maxBuffer: 4 * 1024 * 1024,
     })
@@ -163,6 +169,33 @@ export async function readKind(dir: string): Promise<string> {
   } catch {
     return 'develop'
   }
+}
+
+/** Scaffold a new project with the harness the app carries, then declare its kind so a
+ *  marketing or finance project renders in its own vocabulary. The CLI does the making;
+ *  we only pass it a path. */
+export async function createProject(cli: string, parent: string, name: string, kind: string): Promise<string> {
+  const dir = path.join(parent, name)
+  if (existsSync(dir)) throw new Error(`${name} already exists in that folder.`)
+  const { stdout } = await run(process.execPath, [cli, 'create', dir, '--json'], {
+    cwd: parent,
+    env: AS_NODE,
+    timeout: 30_000,
+  }).catch((err: any) => {
+    try {
+      const parsed = JSON.parse(err?.stdout || '{}')
+      throw new Error(parsed?.error?.message || err?.stderr || 'The harness refused to create that project.')
+    } catch (inner: any) {
+      throw inner instanceof Error ? inner : new Error(String(err))
+    }
+  })
+  void stdout
+  if (kind && kind !== 'develop') {
+    const memory = path.join(dir, FACTORY_DIR, 'memory.md')
+    const body = await fs.readFile(memory, 'utf8').catch(() => '')
+    await fs.writeFile(memory, `---\nkind: ${kind}\n---\n\n${body}`)
+  }
+  return dir
 }
 
 export async function moveTicket(dir: string, id: string, to: Status): Promise<any> {

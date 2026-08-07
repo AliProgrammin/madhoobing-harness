@@ -35,3 +35,25 @@ export function Icon({ name, size = 14, width = 1.75 }: { name: string; size?: n
     />
   )
 }
+
+/** The product mark. The same four lanes as the app icon, so the thing in the top bar and
+ *  the thing in the dock are one mark rather than two designs. */
+export function Mark({ size = 24 }: { size?: number }): React.JSX.Element {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="24" height="24" rx="7" fill="url(#mark-bg)" />
+      <defs>
+        <linearGradient id="mark-bg" x1="0.1" y1="0" x2="0.9" y2="1">
+          <stop offset="0" stopColor="#8375FF" />
+          <stop offset="0.5" stopColor="#6B5CFF" />
+          <stop offset="1" stopColor="#4433CE" />
+        </linearGradient>
+      </defs>
+      <rect x="4.6" y="7.2" width="7.4" height="2.3" rx="1.15" fill="#17C4A0" />
+      <rect x="12.6" y="7.2" width="3.6" height="2.3" rx="1.15" fill="#FFB020" />
+      <rect x="4.6" y="10.8" width="11.6" height="2.3" rx="1.15" fill="#fff" />
+      <rect x="4.6" y="14.4" width="5.4" height="2.3" rx="1.15" fill="#fff" opacity="0.45" />
+      <circle cx="18.6" cy="8.35" r="1.5" fill="#17C4A0" />
+    </svg>
+  )
+}

@@ -12548,6 +12548,7 @@ const useStore = create((set, get) => ({
   filter: null,
   openLane: null,
   palette: false,
+  creating: false,
   toast: null,
   loading: true,
   herdrRunning: false,
@@ -12645,6 +12646,21 @@ function Icon({ name, size = 14, width = 1.75 }) {
       dangerouslySetInnerHTML: { __html: ICON[name] ?? "" }
     }
   );
+}
+function Mark({ size = 24 }) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("svg", { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { width: "24", height: "24", rx: "7", fill: "url(#mark-bg)" }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("defs", { children: /* @__PURE__ */ jsxRuntimeExports.jsxs("linearGradient", { id: "mark-bg", x1: "0.1", y1: "0", x2: "0.9", y2: "1", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("stop", { offset: "0", stopColor: "#8375FF" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("stop", { offset: "0.5", stopColor: "#6B5CFF" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("stop", { offset: "1", stopColor: "#4433CE" })
+    ] }) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "4.6", y: "7.2", width: "7.4", height: "2.3", rx: "1.15", fill: "#17C4A0" }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "12.6", y: "7.2", width: "3.6", height: "2.3", rx: "1.15", fill: "#FFB020" }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "4.6", y: "10.8", width: "11.6", height: "2.3", rx: "1.15", fill: "#fff" }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "4.6", y: "14.4", width: "5.4", height: "2.3", rx: "1.15", fill: "#fff", opacity: "0.45" }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("circle", { cx: "18.6", cy: "8.35", r: "1.5", fill: "#17C4A0" })
+  ] });
 }
 const LABEL$1 = {
   working: "Working",
@@ -12770,19 +12786,20 @@ function Dashboard() {
       /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "empty-glyph", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "board", size: 20 }) }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { children: "No projects yet" }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { children: [
-        "Add a folder that has a ",
+        "Create one from a harness, or add a folder that already has a ",
         /* @__PURE__ */ jsxRuntimeExports.jsx("code", { children: ".factory/" }),
-        " tree, or point at a workspace and take everything in it."
+        "tree."
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { style: { display: "flex", gap: 8, justifyContent: "center" }, children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "btn btn-primary btn-sm", onClick: () => void addProject(), children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "btn btn-primary btn-sm", onClick: () => set("creating", true), children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "plus", size: 12 }),
-          "Add a project"
+          "Create a project"
         ] }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "btn btn-sm", onClick: () => void scanProjects(), children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "btn btn-sm", onClick: () => void addProject(), children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "folder", size: 12 }),
-          "Scan a folder"
-        ] })
+          "Add an existing one"
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-sm btn-ghost", onClick: () => void scanProjects(), children: "Scan a folder" })
       ] })
     ] }) });
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "dash", children: [
@@ -15924,7 +15941,8 @@ function Palette() {
         list2.push({ label, sub: "this project", group: "Go to", run: () => set("tab", tab) });
     list2.push(
       { label: "All projects", sub: "dashboard", group: "Go to", run: () => useStore.getState().close() },
-      { label: "Add a project…", sub: "pick a folder", group: "Do", run: () => void addProject() },
+      { label: "Create a project…", sub: "new, from a harness", group: "Do", run: () => set("creating", true) },
+      { label: "Add a project…", sub: "one that already exists", group: "Do", run: () => void addProject() },
       { label: "Scan a folder…", sub: "add every project in it", group: "Do", run: () => void scanProjects() },
       {
         label: "Switch theme",
@@ -16004,11 +16022,171 @@ function Palette() {
     ] }) })
   ] }) });
 }
+const KIND_COLORS = {
+  develop: "#6B5CFF",
+  market: "#FFB020",
+  finance: "#17C4A0",
+  people: "#FF5C5C",
+  default: "#8A93A3"
+};
+const KINDS = [
+  ["develop", "Develop", "software, with a board and checks"],
+  ["market", "Market", "campaigns, copy and launches"],
+  ["finance", "Finance", "models, forecasts and reporting"],
+  ["people", "People", "hiring, onboarding and process"]
+];
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+function NewProject() {
+  const { set, load, open, say } = useStore();
+  const [parent, setParent] = reactExports.useState(null);
+  const [name, setName] = reactExports.useState("");
+  const [kind, setKind] = reactExports.useState("develop");
+  const [busy, setBusy] = reactExports.useState(false);
+  const [error, setError] = reactExports.useState(null);
+  reactExports.useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape" && !busy) {
+        e.stopPropagation();
+        set("creating", false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [set, busy]);
+  const valid = parent && SLUG.test(name);
+  const pick = async () => {
+    const res = await window.harness.projects.pickFolder("Where should the project live?");
+    if (res.ok && res.data) setParent(res.data);
+  };
+  const create2 = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await window.harness.projects.create(parent, name, kind);
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    set("creating", false);
+    say(`Created ${name}`);
+    await load();
+    await open(res.data.id);
+  };
+  return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "veil", onClick: (e) => e.target === e.currentTarget && !busy && set("creating", false), children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "palette", style: { width: "min(560px, 92vw)" }, role: "dialog", "aria-label": "New project", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pal-input", style: { gap: 10 }, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "plus", size: 15 }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("b", { style: { flex: 1, fontSize: 14.5 }, children: "New project" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "kbd", children: "esc" })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { style: { padding: "14px 16px 16px", display: "flex", flexDirection: "column", gap: 14 }, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "stat-k", style: { marginBottom: 7 }, children: "Where it lives" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            className: "btn",
+            onClick: () => void pick(),
+            style: { width: "100%", justifyContent: "flex-start", height: 32 },
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "folder", size: 13 }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: "mono",
+                  style: {
+                    flex: 1,
+                    textAlign: "left",
+                    fontSize: 11.5,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    color: parent ? "var(--text)" : "var(--text-3)"
+                  },
+                  children: parent ? parent.replace(/^\/Users\/[^/]+/, "~") : "Choose the folder to put it in…"
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "dim3", children: parent ? "Change" : "Browse" })
+            ]
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "stat-k", style: { marginBottom: 7 }, children: "Name" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "input",
+          {
+            autoFocus: true,
+            value: name,
+            placeholder: "q3-launch",
+            spellCheck: false,
+            onChange: (e) => setName(e.target.value.trim()),
+            onKeyDown: (e) => e.key === "Enter" && void create2(),
+            style: {
+              width: "100%",
+              height: 32,
+              borderRadius: "var(--r-md)",
+              border: "1px solid var(--line)",
+              background: "var(--bg)",
+              padding: "0 11px",
+              font: "13px var(--f-mono)",
+              outline: "none"
+            }
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "dim3", style: { fontSize: 11.5, marginTop: 6 }, children: name && !SLUG.test(name) ? "Lowercase letters, numbers and dashes." : parent && name ? `Lands at ${parent.replace(/^\/Users\/[^/]+/, "~")}/${name}` : "This becomes the folder name." })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "stat-k", style: { marginBottom: 7 }, children: "Harness" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }, children: KINDS.map(([id, label, sub]) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            className: "btn",
+            "aria-pressed": kind === id,
+            onClick: () => setKind(id),
+            style: {
+              height: "auto",
+              padding: "9px 10px",
+              alignItems: "flex-start",
+              flexDirection: "column",
+              gap: 3,
+              borderColor: kind === id ? "var(--accent-line)" : "var(--line)",
+              background: kind === id ? "var(--accent-bg)" : "var(--surface)"
+            },
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { style: { display: "flex", alignItems: "center", gap: 7, fontWeight: 600 }, children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "swatch", style: { background: KIND_COLORS[id] } }),
+                label
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "dim3", style: { fontSize: 11, fontWeight: 400 }, children: sub })
+            ]
+          },
+          id
+        )) })
+      ] }),
+      error && /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "div",
+        {
+          style: {
+            color: "var(--fail)",
+            fontSize: 12.5,
+            background: "#FF5C5C14",
+            border: "1px solid #FF5C5C40",
+            borderRadius: "var(--r-md)",
+            padding: "9px 11px"
+          },
+          children: error
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end" }, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-ghost", onClick: () => set("creating", false), disabled: busy, children: "Cancel" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-primary", onClick: () => void create2(), disabled: !valid || busy, children: busy ? "Creating…" : "Create project" })
+      ] })
+    ] })
+  ] }) });
+}
 function theme() {
   return document.documentElement.dataset.theme || "dark";
 }
 function App() {
-  const { openId, projects, loading, toast, palette } = useStore();
+  const { openId, projects, loading, toast, palette, creating } = useStore();
   const load = useStore((s) => s.load);
   const refresh = useStore((s) => s.refresh);
   const close = useStore((s) => s.close);
@@ -16037,7 +16215,7 @@ function App() {
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { id: "app", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "topbar", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "mark", onClick: close, "aria-label": "All projects", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mark-glyph", children: "MH" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Mark, { size: 24 }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "mark-name", children: [
           "Harness",
           project ? "" : /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: " · all projects" })
@@ -16072,7 +16250,7 @@ function App() {
           children: /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: theme() === "dark" ? "sun" : "moon", size: 15 })
         }
       ),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "btn btn-primary", onClick: () => set("palette", true), children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "btn btn-primary", onClick: () => set("creating", true), children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "plus", size: 13 }),
         "New project"
       ] })
@@ -16082,6 +16260,7 @@ function App() {
       /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { children: "Reading your projects" })
     ] }) }) : project ? /* @__PURE__ */ jsxRuntimeExports.jsx(Workspace, { project }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Dashboard, {}),
     palette && /* @__PURE__ */ jsxRuntimeExports.jsx(Palette, {}),
+    creating && /* @__PURE__ */ jsxRuntimeExports.jsx(NewProject, {}),
     toast && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "toast", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "check", size: 13 }),
       toast

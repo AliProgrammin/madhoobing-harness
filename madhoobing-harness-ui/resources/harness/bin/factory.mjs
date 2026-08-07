@@ -1,0 +1,703 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const TEMPLATES = path.join(PKG_ROOT, "templates");
+
+const STATUSES = ["todo", "in-progress", "in-review", "done"];
+
+// Everything the harness owns lives under one folder so a project root stays the
+// project's own. Only the ./factory shim, AGENTS.md and .claude/ sit outside it,
+// because agents only look for those two at the root.
+const HOME = ".factory";
+const PATHS = {
+  home: HOME + "/",
+  cli: `${HOME}/cli.mjs`,
+  version: `${HOME}/version`,
+  tickets: `${HOME}/tickets/`,
+  milestones: `${HOME}/milestones/`,
+  memory: `${HOME}/memory.md`,
+  artifacts: `${HOME}/artifacts/`,
+  plans: `${HOME}/plans/`,
+  state: `${HOME}/state/`,
+};
+const TYPES = { feature: "F", bug: "B", chore: "C" };
+
+const EXIT = { ok: 0, usage: 2, project: 3 };
+
+// ─────────────────────────────────────────── output
+
+let JSON_MODE = false;
+
+function out(obj, human) {
+  if (JSON_MODE) process.stdout.write(JSON.stringify(obj, null, 2) + "\n");
+  else process.stdout.write(human.replace(/\n*$/, "\n"));
+}
+
+function fail(code, message, next) {
+  const body = { status: "error", error: { code, message } };
+  if (next) body.next = next;
+  if (JSON_MODE) process.stdout.write(JSON.stringify(body, null, 2) + "\n");
+  else {
+    process.stderr.write(`error: ${message}\n`);
+    if (next?.command) process.stderr.write(`try: ${next.command}\n`);
+  }
+  process.exit(code === "not-a-project" ? EXIT.project : EXIT.usage);
+}
+
+// ─────────────────────────────────────────── args
+
+function parseArgs(argv) {
+  const positional = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith("--")) {
+      positional.push(a);
+      continue;
+    }
+    const name = a.slice(2);
+    if (name === "json" || name === "help") {
+      flags[name] = true;
+    } else if (["project", "milestone", "blocked-by", "type", "status"].includes(name)) {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith("--")) {
+        fail("bad-flag", `--${name} needs a value`);
+      }
+      flags[name] = value;
+    } else {
+      fail("bad-flag", `unknown flag --${name}`, { command: "factory help" });
+    }
+  }
+  return { positional, flags };
+}
+
+// ─────────────────────────────────────────── project
+
+function findRoot(from) {
+  let dir = path.resolve(from);
+  for (;;) {
+    if (fs.existsSync(path.join(dir, HOME, "tickets", "todo"))) return dir;
+    const up = path.dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
+}
+
+function requireRoot(flags) {
+  const root = findRoot(flags.project || process.cwd());
+  if (!root) {
+    fail("not-a-project", `no factory project here (looked for ${HOME}/tickets/todo upwards)`, {
+      command: "factory create <directory>",
+    });
+  }
+  return root;
+}
+
+// ─────────────────────────────────────────── frontmatter
+
+function parseFrontmatter(text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  if (!m) return { data: {}, body: text };
+  const data = {};
+  for (const line of m[1].split("\n")) {
+    const kv = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
+    if (!kv) continue;
+    let value = kv[2].trim();
+    if (value.startsWith("[") && value.endsWith("]")) {
+      value = value
+        .slice(1, -1)
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    data[kv[1]] = value;
+  }
+  return { data, body: text.slice(m[0].length) };
+}
+
+function asList(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string" && value.trim()) return [value.trim()];
+  return [];
+}
+
+// ─────────────────────────────────────────── tickets
+
+function readTickets(root) {
+  const tickets = [];
+  for (const status of STATUSES) {
+    const dir = path.join(root, HOME, "tickets", status);
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir).sort()) {
+      if (!file.endsWith(".md")) continue;
+      const full = path.join(dir, file);
+      const { data } = parseFrontmatter(fs.readFileSync(full, "utf8"));
+      const id = data.id || file.split("-")[0];
+      tickets.push({
+        id,
+        title: data.title || "",
+        milestone: data.milestone || null,
+        blockedBy: asList(data["blocked-by"]),
+        status,
+        file,
+        path: path.relative(root, full),
+      });
+    }
+  }
+  return tickets;
+}
+
+// Status is the folder, so the same id living in two folders is two contradictory
+// answers to "where is this ticket". Files written by hand rather than through the
+// CLI are how it happens. Nothing downstream can be trusted until it is resolved.
+function duplicateIds(tickets) {
+  const seen = new Map();
+  for (const t of tickets) {
+    const key = t.id.toUpperCase();
+    seen.set(key, [...(seen.get(key) || []), t.path]);
+  }
+  return [...seen.entries()].filter(([, paths]) => paths.length > 1);
+}
+
+function refuseIfAmbiguous(tickets, only) {
+  const dupes = duplicateIds(tickets).filter(([id]) => !only || id === only.toUpperCase());
+  if (!dupes.length) return;
+  const detail = dupes.map(([id, paths]) => `${id} is in ${paths.join(" and ")}`).join("; ");
+  fail("duplicate-id", `the board is ambiguous: ${detail}`, {
+    command: "delete the copy in the wrong folder, then retry",
+  });
+}
+
+function findTicket(root, id) {
+  const tickets = readTickets(root);
+  refuseIfAmbiguous(tickets, String(id));
+  const wanted = String(id).toUpperCase();
+  return tickets.find((t) => t.id.toUpperCase() === wanted) || null;
+}
+
+function slugify(title) {
+  return (
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 50) || "untitled"
+  );
+}
+
+function allocateId(root, letter) {
+  let max = 0;
+  for (const t of readTickets(root)) {
+    const m = t.id.match(/^([A-Z])(\d+)$/i);
+    if (m && m[1].toUpperCase() === letter) max = Math.max(max, Number(m[2]));
+  }
+  return letter + String(max + 1).padStart(3, "0");
+}
+
+function readMilestones(root) {
+  const dir = path.join(root, HOME, "milestones");
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const file of fs.readdirSync(dir).sort()) {
+    if (!file.endsWith(".md")) continue;
+    const { data } = parseFrontmatter(fs.readFileSync(path.join(dir, file), "utf8"));
+    out.push({ id: data.id || file.split("-")[0], title: data.title || "", path: path.join(HOME, "milestones", file) });
+  }
+  return out;
+}
+
+function milestoneRank(id) {
+  if (!id) return Number.MAX_SAFE_INTEGER;
+  const m = String(id).match(/(\d+)/);
+  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER - 1;
+}
+
+// Unfinished work is resumed before new work is started.
+const STATUS_RANK = { "in-progress": 0, "in-review": 1, todo: 2, done: 99 };
+
+// ─────────────────────────────────────────── commands
+
+const VERSION = "1";
+
+// The CLI travels with the project: nothing is installed globally, so a project is
+// self-contained and works on any machine with node.
+function installCli(dir) {
+  fs.mkdirSync(path.join(dir, HOME), { recursive: true });
+  fs.copyFileSync(fileURLToPath(import.meta.url), path.join(dir, PATHS.cli));
+  fs.writeFileSync(path.join(dir, PATHS.version), VERSION + "\n");
+
+  const shim = path.join(dir, "factory");
+  const existed = fs.existsSync(shim);
+  fs.writeFileSync(shim, `#!/bin/sh\nexec node "$(dirname "$0")/${PATHS.cli}" "$@"\n`);
+  fs.chmodSync(shim, 0o755);
+  return existed;
+}
+
+// Every command ends by saying where things live. An agent that has just been told
+// to write a decision needs to know memory.md is not where it would guess.
+function layout() {
+  return {
+    home: PATHS.home,
+    tickets: `${PATHS.tickets}{${STATUSES.join(",")}}/`,
+    milestones: PATHS.milestones,
+    memory: PATHS.memory,
+    artifacts: PATHS.artifacts,
+    plans: PATHS.plans,
+  };
+}
+
+function cmdCreate(positional, flags) {
+  const target = positional[0];
+  if (!target) fail("bad-args", "factory create needs a directory");
+
+  const dir = path.resolve(target);
+  if (fs.existsSync(dir) && fs.readdirSync(dir).length > 0) {
+    fail("target-not-empty", `${dir} already exists and is not empty`);
+  }
+
+  const template = path.join(TEMPLATES, "basic");
+  fs.cpSync(template, dir, { recursive: true });
+
+  // Shipped without the dot so npm cannot rename it to .npmignore on publish.
+  const shipped = path.join(dir, "gitignore");
+  if (fs.existsSync(shipped)) fs.renameSync(shipped, path.join(dir, ".gitignore"));
+
+  installCli(dir);
+
+  const created = [];
+  const walk = (d) => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name !== ".gitkeep") created.push(path.relative(dir, full));
+    }
+  };
+  walk(dir);
+
+  out(
+    { status: "ok", command: "create", project: dir, files: created, layout: layout() },
+    `created ${dir}\n\n${created.map((f) => "  " + f).join("\n")}\n\n` +
+      `the harness lives in ${PATHS.home} - tickets, milestones, and memory.md are all in there\n\n` +
+      `next: cd ${target} && ./factory next`,
+  );
+}
+
+// Add the harness to a repository that already exists. Never overwrites anything
+// the project already has: an existing AGENTS.md, README or .gitignore is left alone
+// and reported, so adopting the harness cannot damage the project.
+function cmdInit(positional, flags) {
+  const dir = path.resolve(positional[0] || flags.project || process.cwd());
+  if (!fs.existsSync(dir)) fail("no-such-directory", `${dir} does not exist`);
+  if (fs.existsSync(path.join(dir, HOME, "tickets", "todo"))) {
+    fail("already-a-project", `${dir} is already a factory project`, {
+      command: "./factory next",
+    });
+  }
+
+  const template = path.join(TEMPLATES, "basic");
+  const added = [];
+  const skipped = [];
+
+  // Only the harness's own surface. The project keeps its package.json, README, tests.
+  const wanted = ["AGENTS.md", ".claude", HOME];
+  for (const name of wanted) {
+    const from = path.join(template, name);
+    const to = path.join(dir, name);
+    if (!fs.existsSync(from)) continue;
+    if (fs.existsSync(to)) {
+      skipped.push(name);
+      continue;
+    }
+    fs.cpSync(from, to, { recursive: true });
+    added.push(name);
+  }
+
+  for (const d of [...STATUSES.map((s) => path.join(HOME, "tickets", s)), path.join(HOME, "milestones"),
+                   path.join(HOME, "artifacts"), path.join(HOME, "plans"), path.join(HOME, "state")]) {
+    fs.mkdirSync(path.join(dir, d), { recursive: true });
+  }
+
+  const hadShim = installCli(dir);
+  added.push(PATHS.cli, "factory");
+  if (hadShim) skipped.push("an existing ./factory (overwritten to point at the new CLI)");
+
+  const note = skipped.length
+    ? `left alone (already present): ${skipped.join(", ")}`
+    : "nothing existing was touched";
+
+  out(
+    { status: "ok", command: "init", project: dir, added, skipped, layout: layout(), next: { kind: "adopt" } },
+    `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
+      `everything the harness owns is in ${PATHS.home}, including memory.md\n\n` +
+      `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}`,
+  );
+}
+
+function cmdTicketNew(root, positional, flags) {
+  const title = positional[0];
+  if (!title) fail("bad-args", 'factory ticket new needs a title: factory ticket new "Add login"');
+
+  const typeKey = (flags.type || "feature").toLowerCase();
+  const letter = TYPES[typeKey];
+  if (!letter) {
+    fail("bad-args", `--type must be one of: ${Object.keys(TYPES).join(", ")}`);
+  }
+
+  const id = allocateId(root, letter);
+  const blockedBy = (flags["blocked-by"] || "")
+    .split(",")
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+
+  const known = new Set(readTickets(root).map((t) => t.id.toUpperCase()));
+  const unknown = blockedBy.filter((b) => !known.has(b));
+  if (unknown.length) {
+    fail("unknown-blocker", `no such ticket: ${unknown.join(", ")}`, {
+      command: "./factory ticket list",
+    });
+  }
+
+  if (flags.milestone) {
+    const ids = readMilestones(root).map((m) => m.id.toUpperCase());
+    if (!ids.includes(flags.milestone.toUpperCase())) {
+      fail("unknown-milestone", `no milestone ${flags.milestone}`, {
+        command: `./factory milestone new "<title>"   # then retry, or drop --milestone`,
+      });
+    }
+  }
+
+  const front = [
+    "---",
+    `id: ${id}`,
+    `title: ${title}`,
+    `milestone: ${flags.milestone || ""}`,
+    `blocked-by: [${blockedBy.join(", ")}]`,
+    "---",
+  ].join("\n");
+
+  const body = `
+
+## Goal
+
+One sentence on what has to become true.
+
+## Done when
+
+- [ ] Something you can observe being true or false
+- [ ] Another one
+
+## Notes
+
+`;
+
+  const rel = path.join(HOME, "tickets", "todo", `${id}-${slugify(title)}.md`);
+  fs.writeFileSync(path.join(root, rel), front + body);
+
+  out(
+    { status: "ok", command: "ticket new", item: id, title, path: rel, status_folder: "todo", layout: layout() },
+    `created ${id}  ${title}\n  ${rel}`,
+  );
+}
+
+function cmdTicketMove(root, positional) {
+  const [id, status] = positional;
+  if (!id || !status) fail("bad-args", "factory ticket move <id> <" + STATUSES.join("|") + ">");
+  if (!STATUSES.includes(status)) {
+    fail("bad-status", `status must be one of: ${STATUSES.join(", ")}`);
+  }
+
+  const ticket = findTicket(root, id);
+  if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+  if (ticket.status === status) {
+    return out(
+      { status: "ok", command: "ticket move", item: ticket.id, from: status, to: status, path: ticket.path },
+      `${ticket.id} is already in ${status}`,
+    );
+  }
+
+  const from = path.join(root, ticket.path);
+  const rel = path.join(HOME, "tickets", status, ticket.file);
+  fs.renameSync(from, path.join(root, rel));
+
+  const body = { status: "ok", command: "ticket move", item: ticket.id, from: ticket.status, to: status, path: rel };
+  let human = `${ticket.id}  ${ticket.status} -> ${status}`;
+
+  // Board state, reported once, at the only moment it becomes true: this move emptied
+  // the milestone. What that is worth doing about lives in AGENTS.md, not here.
+  if (status === "done" && ticket.milestone) {
+    const stillOpen = readTickets(root).filter(
+      (t) => t.milestone === ticket.milestone && t.status !== "done",
+    );
+    if (!stillOpen.length) {
+      body.milestoneComplete = ticket.milestone;
+      body.hint = `Every ticket in ${ticket.milestone} is now in done/, which is a natural place to stop and verify before the next one.`;
+      human += `\n\n  ${ticket.milestone} is complete: every ticket is in done/.\n  ${body.hint}`;
+    }
+  }
+
+  out(body, human);
+}
+
+function cmdTicketList(root, flags) {
+  let tickets = readTickets(root);
+  refuseIfAmbiguous(tickets);
+  if (flags.status) {
+    if (!STATUSES.includes(flags.status)) fail("bad-status", `status must be one of: ${STATUSES.join(", ")}`);
+    tickets = tickets.filter((t) => t.status === flags.status);
+  }
+  if (flags.milestone) tickets = tickets.filter((t) => t.milestone === flags.milestone);
+
+  const human = tickets.length
+    ? tickets.map((t) => `  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("\n")
+    : "  no tickets";
+
+  out({ status: "ok", command: "ticket list", count: tickets.length, tickets }, human);
+}
+
+function cmdTicketShow(root, positional) {
+  const id = positional[0];
+  if (!id) fail("bad-args", "factory ticket show <id>");
+  const ticket = findTicket(root, id);
+  if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+
+  const contents = fs.readFileSync(path.join(root, ticket.path), "utf8");
+  out({ status: "ok", command: "ticket show", ...ticket, contents }, contents);
+}
+
+function cmdMilestoneNew(root, positional) {
+  const title = positional[0];
+  if (!title) fail("bad-args", 'factory milestone new needs a title: factory milestone new "First release"');
+
+  const dir = path.join(root, HOME, "milestones");
+  fs.mkdirSync(dir, { recursive: true });
+  let max = 0;
+  for (const f of fs.readdirSync(dir)) {
+    const m = f.match(/^M(\d+)-/);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  const id = "M" + (max + 1);
+  const rel = path.join(HOME, "milestones", `${id}-${slugify(title)}.md`);
+
+  fs.writeFileSync(
+    path.join(root, rel),
+    `---\nid: ${id}\ntitle: ${title}\n---\n\n## Goal\n\nOne sentence on what shipping this gets us.\n\n## Ships when\n\n- [ ] \n`,
+  );
+
+  out({ status: "ok", command: "milestone new", item: id, title, path: rel }, `created ${id}  ${title}\n  ${rel}`);
+}
+
+function cmdMilestoneList(root) {
+  const dir = path.join(root, HOME, "milestones");
+  const milestones = [];
+  if (fs.existsSync(dir)) {
+    for (const file of fs.readdirSync(dir).sort()) {
+      if (!file.endsWith(".md")) continue;
+      const { data } = parseFrontmatter(fs.readFileSync(path.join(dir, file), "utf8"));
+      milestones.push({
+        id: data.id || file.split("-")[0],
+        title: data.title || "",
+        path: path.join(HOME, "milestones", file),
+      });
+    }
+  }
+  const human = milestones.length
+    ? milestones.map((m) => `  ${m.id.padEnd(5)} ${m.title}`).join("\n")
+    : "  no milestones";
+  out({ status: "ok", command: "milestone list", count: milestones.length, milestones }, human);
+}
+
+function cmdNext(root) {
+  const tickets = readTickets(root);
+  // Handing out work from a contradictory board is worse than stopping.
+  refuseIfAmbiguous(tickets);
+  const doneIds = new Set(tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
+  const open = tickets.filter((t) => t.status !== "done");
+
+  const unblocked = [];
+  const blocked = [];
+  for (const t of open) {
+    const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
+    if (missing.length) blocked.push({ ...t, missing });
+    else unblocked.push(t);
+  }
+
+  // A milestone groups related tickets; it is not a priority. Ordering by it would
+  // park every ad-hoc ticket behind an entire epic, so ids (creation order) decide.
+  unblocked.sort(
+    (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.id.localeCompare(b.id),
+  );
+
+  if (!unblocked.length) {
+    // No open work at all is not a dead end: it means the work has not been written
+    // down yet. Say so, and say what to do about it.
+    if (!open.length) {
+      const fresh = tickets.length === 0;
+      const reason = fresh
+        ? "No tickets yet."
+        : "Every ticket is in done/.";
+      // The CLI reports the state of the board. Deciding what that means about this
+      // particular project is the agent's job, so the instruction says what to weigh
+      // rather than encoding a guess about which files matter.
+      const hint = fresh
+        ? `This project may already record work or decisions somewhere other than ${PATHS.tickets}. Look, and if it does, bring it in with the adopt skill before planning anything new. If it does not, agree the work with the user and write it down: ./factory ticket new "<title>". Product decisions go in ${PATHS.memory}.`
+        : `Agree the next batch of work with the user and write it down: ./factory ticket new "<title>". Product decisions go in ${PATHS.memory}.`;
+      return out(
+        { action: "plan", item: null, reason, hint },
+        `plan\n  ${reason}\n  ${hint}`,
+      );
+    }
+
+    // Genuinely stuck: work exists but every path is blocked.
+    const waiting = [...new Set(blocked.flatMap((t) => t.missing))];
+    const reason = `Nothing unblocked. ${blocked.length} item${blocked.length === 1 ? "" : "s"} remain, waiting on ${waiting.join(", ")}, which ${waiting.length === 1 ? "does" : "do"} not exist or ${waiting.length === 1 ? "is" : "are"} not in done/.`;
+    return out(
+      { action: "stop", item: null, reason, hint: "./factory ticket list" },
+      `stop\n  ${reason}`,
+    );
+  }
+
+  const pick = unblocked[0];
+  const why =
+    pick.status === "in-progress" || pick.status === "in-review"
+      ? `${pick.id} is already in ${pick.status}; finish it before starting anything new.`
+      : pick.blockedBy.length
+        ? `${pick.blockedBy.join(" and ")} ${pick.blockedBy.length === 1 ? "is" : "are"} in done/; ${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`
+        : `${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`;
+
+  out(
+    {
+      action: "implement",
+      item: pick.id,
+      title: pick.title,
+      path: pick.path,
+      milestone: pick.milestone,
+      status: pick.status,
+      reason: why,
+      // A ticket already taken is waiting on something. Naming the move alone reads as
+      // an instruction to close it, so the hint names the wait first: work that waits
+      // on the user ends the turn rather than being carried over their head.
+      hint:
+        pick.status === "todo"
+          ? `./factory ticket move ${pick.id} in-progress`
+          : `Finish what ${pick.id} is waiting on, then ./factory ticket move ${pick.id} ${pick.status === "in-progress" ? "in-review" : "done"}. When it waits on the user, say what you need and stop.`,
+    },
+    `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}`,
+  );
+}
+
+// ─────────────────────────────────────────── help
+
+const HELP = {
+  create: {
+    usage: "factory create <directory>",
+    summary: "Create a new project from the basic template.",
+    detail: "Writes AGENTS.md, memory.md, .claude/skills/, tickets/ and milestones/. Refuses a non-empty directory.",
+  },
+  init: {
+    usage: "factory init [directory]",
+    summary: "Add the harness to a repository that already exists.",
+    detail:
+      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites a file the project already has; anything present is left alone and listed as skipped. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+  },
+  next: {
+    usage: "factory next [--json]",
+    summary: "Return the next unblocked ticket, or say what to do instead. Read-only.",
+    detail:
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then milestone order, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
+  },
+  ticket: {
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>]\nfactory ticket move <id> <' + STATUSES.join("|") + ">\nfactory ticket list [--status <s>] [--milestone <id>]\nfactory ticket show <id>",
+    summary: "Create, list, show, and move tickets.",
+    detail:
+      "Status is the folder, so a ticket file has no status field. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents.",
+  },
+  milestone: {
+    usage: 'factory milestone new "<title>"\nfactory milestone list',
+    summary: "Create and list milestones.",
+    detail: "Milestones carry no dates and no estimates. Tickets reference one by id.",
+  },
+  help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
+};
+
+function cmdHelp(positional) {
+  const which = positional[0];
+  if (which) {
+    const entry = HELP[which];
+    if (!entry) fail("no-such-command", `no command '${which}'`, { command: "factory help" });
+    return out(
+      { status: "ok", command: "help", subject: which, ...entry },
+      `${entry.usage}\n\n${entry.summary}${entry.detail ? "\n\n" + entry.detail : ""}`,
+    );
+  }
+
+  const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
+  const human = [
+    "factory - work items for a project, for agents and humans",
+    "",
+    ...commands.map((c) => `  ${c.name.padEnd(10)} ${c.summary}`),
+    "",
+    "Every command takes --json.",
+    "Exit codes: 0 ok, 2 invalid request, 3 not a factory project.",
+    "",
+    "factory help <command> for detail.",
+  ].join("\n");
+
+  out(
+    {
+      status: "ok",
+      command: "help",
+      commands,
+      exitCodes: { 0: "ok", 2: "invalid request", 3: "not a factory project" },
+      statuses: STATUSES,
+      layout: layout(),
+    },
+    human +
+      "\n\nWhere things live:\n" +
+      Object.entries(layout())
+        .map(([k, v]) => `  ${k.padEnd(11)} ${v}`)
+        .join("\n"),
+  );
+}
+
+// ─────────────────────────────────────────── main
+
+function main(argv) {
+  const { positional, flags } = parseArgs(argv);
+  JSON_MODE = Boolean(flags.json);
+
+  const command = positional.shift();
+
+  if (!command || flags.help || command === "help") return cmdHelp(positional);
+
+  switch (command) {
+    case "create":
+      return cmdCreate(positional, flags);
+    case "init":
+      return cmdInit(positional, flags);
+    case "next":
+      return cmdNext(requireRoot(flags));
+    case "ticket": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "new") return cmdTicketNew(root, positional, flags);
+      if (sub === "move") return cmdTicketMove(root, positional);
+      if (sub === "list") return cmdTicketList(root, flags);
+      if (sub === "show") return cmdTicketShow(root, positional);
+      return fail("bad-args", "ticket takes: new, move, list, show", { command: "factory help ticket" });
+    }
+    case "milestone": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "new") return cmdMilestoneNew(root, positional);
+      if (sub === "list") return cmdMilestoneList(root);
+      return fail("bad-args", "milestone takes: new, list", { command: "factory help milestone" });
+    }
+    default:
+      return fail("no-such-command", `no command '${command}'`, { command: "factory help" });
+  }
+}
+
+main(process.argv.slice(2));

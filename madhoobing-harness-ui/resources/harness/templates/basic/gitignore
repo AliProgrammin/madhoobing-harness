@@ -1,0 +1,21 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+
+# Harness evidence and scratch: useful in the moment, not source.
+# Contents, not the directory itself - git cannot re-include a file whose
+# parent directory is excluded, and design/ below needs re-including.
+.factory/artifacts/*
+.factory/plans/
+.factory/state/
+
+# Except agreed design mocks. Each agreed screen becomes a "Done when" line,
+# so a mock is requirement material and belongs in history.
+!.factory/artifacts/design/
+
+.DS_Store
+*.log

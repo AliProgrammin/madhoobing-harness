@@ -34,6 +34,14 @@ if (E2E) {
   process.on('disconnect', bail)
 }
 
+/** The embedded harness: alongside the app in development, in the resources folder once
+ *  packaged. */
+function harnessCli(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'harness', 'bin', 'factory.mjs')
+    : path.join(dir, '../../resources/harness/bin/factory.mjs')
+}
+
 let win: BrowserWindow | null = null
 let preview: WebContentsView | null = null
 const watchers = new Map<string, FSWatcher>()
@@ -197,6 +205,17 @@ function register(): void {
     return registry.scan(res.filePaths[0])
   })
   handle('projects:remove', (id: string) => registry.remove(id))
+  handle('projects:pickFolder', async (title: string) => {
+    const res = await dialog.showOpenDialog(win!, {
+      properties: ['openDirectory', 'createDirectory'],
+      title: title || 'Choose a folder',
+    })
+    return res.canceled ? null : res.filePaths[0]
+  })
+  handle('projects:create', async (parent: string, name: string, kind: string) => {
+    const made = await factoryApi.createProject(harnessCli(), parent, name, kind)
+    return registry.add(made)
+  })
   handle('project:state', (id: string) => projectState(id))
   handle('project:attention', () => attention())
   handle('project:reveal', async (id: string) => {
