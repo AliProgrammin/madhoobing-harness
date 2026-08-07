@@ -1,0 +1,84 @@
+// Which projects this machine knows about. A tiny JSON file in userData - the projects
+// themselves stay the source of truth for everything inside them.
+import { app } from 'electron'
+import { promises as fs } from 'node:fs'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import type { Project } from '../shared/types.js'
+import { KIND_COLORS } from '../shared/types.js'
+import { isProject, readKind } from './factory.js'
+
+function file(): string {
+  return path.join(app.getPath('userData'), 'projects.json')
+}
+
+function idFor(dir: string): string {
+  return crypto.createHash('sha1').update(path.resolve(dir)).digest('hex').slice(0, 10)
+}
+
+export async function list(): Promise<Project[]> {
+  try {
+    const raw = JSON.parse(await fs.readFile(file(), 'utf8'))
+    // A folder that moved or was deleted stops being listed rather than erroring later.
+    return (Array.isArray(raw) ? raw : []).filter((p: Project) => existsSync(p.path))
+  } catch {
+    return []
+  }
+}
+
+async function save(projects: Project[]): Promise<void> {
+  await fs.mkdir(path.dirname(file()), { recursive: true })
+  await fs.writeFile(file(), JSON.stringify(projects, null, 2))
+}
+
+export async function add(dir: string): Promise<Project> {
+  const resolved = path.resolve(dir)
+  if (!isProject(resolved)) throw new Error('That folder has no .factory/tickets tree.')
+  const projects = await list()
+  const existing = projects.find((p) => p.path === resolved)
+  if (existing) return existing
+
+  const kind = await readKind(resolved)
+  const project: Project = {
+    id: idFor(resolved),
+    name: path.basename(resolved),
+    path: resolved,
+    kind,
+    color: KIND_COLORS[kind] || KIND_COLORS.default,
+    addedAt: Date.now(),
+  }
+  await save([...projects, project])
+  return project
+}
+
+export async function remove(id: string): Promise<void> {
+  await save((await list()).filter((p) => p.id !== id))
+}
+
+/** Everything under a folder that looks like a harness project, one level deep. Adding a
+ *  workspace root beats adding fifteen projects by hand. */
+export async function scan(root: string): Promise<Project[]> {
+  const found: Project[] = []
+  let entries: string[] = []
+  try {
+    entries = await fs.readdir(root)
+  } catch {
+    return found
+  }
+  for (const name of entries) {
+    if (name.startsWith('.')) continue
+    const dir = path.join(root, name)
+    try {
+      if (!(await fs.stat(dir)).isDirectory()) continue
+    } catch {
+      continue
+    }
+    if (isProject(dir)) found.push(await add(dir))
+  }
+  return found
+}
+
+export async function get(id: string): Promise<Project | undefined> {
+  return (await list()).find((p) => p.id === id)
+}

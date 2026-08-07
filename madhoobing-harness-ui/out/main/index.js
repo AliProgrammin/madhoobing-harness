@@ -1,0 +1,655 @@
+import { app, BrowserWindow, nativeTheme, shell, ipcMain, dialog, WebContentsView } from "electron";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import chokidar from "chokidar";
+import { existsSync, promises } from "node:fs";
+import crypto from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import matter from "gray-matter";
+import net from "node:net";
+import os from "node:os";
+const STATUSES = ["todo", "in-progress", "in-review", "done"];
+const KIND_COLORS = {
+  develop: "#6B5CFF",
+  market: "#FFB020",
+  finance: "#17C4A0",
+  people: "#FF5C5C",
+  default: "#8A93A3"
+};
+const run = promisify(execFile);
+const FACTORY_DIR = ".factory";
+function isProject(dir2) {
+  return existsSync(path.join(dir2, FACTORY_DIR, "tickets", "todo"));
+}
+function cliPath(dir2) {
+  return path.join(dir2, FACTORY_DIR, "cli.mjs");
+}
+async function factory(dir2, args) {
+  const cli = cliPath(dir2);
+  if (!existsSync(cli)) throw new Error(`No factory CLI in ${dir2}. Run factory init there first.`);
+  try {
+    const { stdout } = await run(process.execPath, [cli, ...args, "--json"], {
+      cwd: dir2,
+      timeout: 15e3,
+      maxBuffer: 4 * 1024 * 1024
+    });
+    return JSON.parse(stdout);
+  } catch (err) {
+    if (err?.stdout) {
+      try {
+        const parsed = JSON.parse(err.stdout);
+        throw new Error(parsed?.error?.message || parsed?.error?.code || "The factory CLI refused.");
+      } catch (inner) {
+        if (inner?.message) throw inner;
+      }
+    }
+    throw new Error(err?.stderr?.trim() || err?.message || "The factory CLI failed.");
+  }
+}
+async function readDirSafe(dir2) {
+  try {
+    return (await promises.readdir(dir2)).filter((f) => f.endsWith(".md"));
+  } catch {
+    return [];
+  }
+}
+function firstHeadingOrName(raw, file2) {
+  const line = raw.split("\n").find((l) => l.startsWith("# "));
+  if (line) return line.slice(2).trim();
+  return file2.replace(/^[A-Z]\d+-/, "").replace(/\.md$/, "").replace(/-/g, " ");
+}
+async function readTickets(dir2) {
+  const out = [];
+  for (const status of STATUSES) {
+    const folder = path.join(dir2, FACTORY_DIR, "tickets", status);
+    for (const file2 of await readDirSafe(folder)) {
+      const full = path.join(folder, file2);
+      try {
+        const raw = await promises.readFile(full, "utf8");
+        const { data, content } = matter(raw);
+        const blocked = data["blocked-by"];
+        out.push({
+          id: String(data.id ?? file2.split("-")[0]),
+          title: String(data.title ?? firstHeadingOrName(content, file2)),
+          status,
+          milestone: data.milestone ? String(data.milestone) : null,
+          blockedBy: Array.isArray(blocked) ? blocked.map(String) : blocked ? [String(blocked)] : [],
+          path: full,
+          body: content.trim()
+        });
+      } catch {
+        out.push({
+          id: file2.split("-")[0],
+          title: file2.replace(/\.md$/, ""),
+          status,
+          milestone: null,
+          blockedBy: [],
+          path: full,
+          body: ""
+        });
+      }
+    }
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+async function readMilestones(dir2) {
+  const folder = path.join(dir2, FACTORY_DIR, "milestones");
+  const out = [];
+  for (const file2 of await readDirSafe(folder)) {
+    const full = path.join(folder, file2);
+    try {
+      const { data, content } = matter(await promises.readFile(full, "utf8"));
+      out.push({
+        id: String(data.id ?? file2.replace(/\.md$/, "")),
+        title: String(data.title ?? firstHeadingOrName(content, file2)),
+        path: full
+      });
+    } catch {
+    }
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+function boardOf(tickets) {
+  return {
+    todo: tickets.filter((t) => t.status === "todo").length,
+    prog: tickets.filter((t) => t.status === "in-progress").length,
+    review: tickets.filter((t) => t.status === "in-review").length,
+    done: tickets.filter((t) => t.status === "done").length
+  };
+}
+async function readProject(id, dir2) {
+  const base = {
+    id,
+    board: { todo: 0, prog: 0, review: 0, done: 0 },
+    tickets: [],
+    milestones: [],
+    next: null,
+    panes: [],
+    agent: "unknown",
+    error: null
+  };
+  if (!isProject(dir2)) return { ...base, error: "This folder has no .factory/tickets tree." };
+  const [tickets, milestones] = await Promise.all([readTickets(dir2), readMilestones(dir2)]);
+  let next = null;
+  try {
+    next = await factory(dir2, ["next"]);
+  } catch (err) {
+    return { ...base, tickets, milestones, board: boardOf(tickets), error: err.message };
+  }
+  return { ...base, tickets, milestones, board: boardOf(tickets), next };
+}
+async function readKind(dir2) {
+  try {
+    const { data } = matter(await promises.readFile(path.join(dir2, FACTORY_DIR, "memory.md"), "utf8"));
+    return typeof data.kind === "string" ? data.kind : "develop";
+  } catch {
+    return "develop";
+  }
+}
+async function moveTicket(dir2, id, to) {
+  return factory(dir2, ["ticket", "move", id, to]);
+}
+async function newTicket(dir2, title, type = "feature") {
+  return factory(dir2, ["ticket", "new", title, "--type", type]);
+}
+function file() {
+  return path.join(app.getPath("userData"), "projects.json");
+}
+function idFor(dir2) {
+  return crypto.createHash("sha1").update(path.resolve(dir2)).digest("hex").slice(0, 10);
+}
+async function list() {
+  try {
+    const raw = JSON.parse(await promises.readFile(file(), "utf8"));
+    return (Array.isArray(raw) ? raw : []).filter((p) => existsSync(p.path));
+  } catch {
+    return [];
+  }
+}
+async function save(projects) {
+  await promises.mkdir(path.dirname(file()), { recursive: true });
+  await promises.writeFile(file(), JSON.stringify(projects, null, 2));
+}
+async function add(dir2) {
+  const resolved = path.resolve(dir2);
+  if (!isProject(resolved)) throw new Error("That folder has no .factory/tickets tree.");
+  const projects = await list();
+  const existing = projects.find((p) => p.path === resolved);
+  if (existing) return existing;
+  const kind = await readKind(resolved);
+  const project = {
+    id: idFor(resolved),
+    name: path.basename(resolved),
+    path: resolved,
+    kind,
+    color: KIND_COLORS[kind] || KIND_COLORS.default,
+    addedAt: Date.now()
+  };
+  await save([...projects, project]);
+  return project;
+}
+async function remove(id) {
+  await save((await list()).filter((p) => p.id !== id));
+}
+async function scan(root) {
+  const found = [];
+  let entries = [];
+  try {
+    entries = await promises.readdir(root);
+  } catch {
+    return found;
+  }
+  for (const name of entries) {
+    if (name.startsWith(".")) continue;
+    const dir2 = path.join(root, name);
+    try {
+      if (!(await promises.stat(dir2)).isDirectory()) continue;
+    } catch {
+      continue;
+    }
+    if (isProject(dir2)) found.push(await add(dir2));
+  }
+  return found;
+}
+async function get(id) {
+  return (await list()).find((p) => p.id === id);
+}
+const SOCKET = process.env.HERDR_SOCKET_PATH || path.join(os.homedir(), ".config", "herdr", "herdr.sock");
+function socketPath() {
+  return SOCKET;
+}
+function installed() {
+  return existsSync(SOCKET);
+}
+let seq = 0;
+function call(method, params = {}, timeout = 4e3) {
+  return new Promise((resolve, reject) => {
+    if (!existsSync(SOCKET)) return reject(new Error("herdr is not running"));
+    const id = `ui_${++seq}`;
+    const sock = net.createConnection(SOCKET);
+    let buf = "";
+    const done = (err, value) => {
+      sock.destroy();
+      clearTimeout(timer);
+      err ? reject(err) : resolve(value);
+    };
+    const timer = setTimeout(() => done(new Error(`herdr timed out on ${method}`)), timeout);
+    sock.on("error", (e) => done(e));
+    sock.on("connect", () => sock.write(JSON.stringify({ id, method, params }) + "\n"));
+    sock.on("data", (chunk) => {
+      buf += chunk.toString();
+      let nl;
+      while ((nl = buf.indexOf("\n")) !== -1) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line) continue;
+        let msg;
+        try {
+          msg = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        if (msg.id !== id) continue;
+        if (msg.error) return done(new Error(msg.error.message || msg.error.code));
+        return done(null, msg.result);
+      }
+    });
+  });
+}
+function toState(raw) {
+  const s = String(raw || "").toLowerCase();
+  return s === "working" || s === "blocked" || s === "idle" || s === "done" ? s : "unknown";
+}
+async function panesFor(projectName) {
+  const wsRes = await call("workspace.list");
+  const workspaces = wsRes?.workspaces || wsRes?.items || [];
+  const ws = workspaces.find(
+    (w) => w?.name === projectName || w?.title === projectName || w?.id === projectName
+  );
+  if (!ws) return [];
+  const paneRes = await call("pane.list", { workspace_id: ws.id ?? ws.name });
+  const panes = paneRes?.panes || paneRes?.items || [];
+  return panes.map((p, i) => ({
+    id: String(p.id ?? p.pane_id ?? `p${i}`),
+    title: String(p.title ?? p.command ?? p.agent ?? `pane ${i + 1}`),
+    state: toState(p.agent_state ?? p.state ?? p.status),
+    agent: p.agent ? String(p.agent) : null,
+    message: p.message ? String(p.message) : null
+  }));
+}
+async function readPane(paneId, lines = 200) {
+  const res = await call("pane.read", { pane_id: paneId, source: "recent", lines });
+  const out = res?.output ?? res?.lines ?? res?.text ?? "";
+  return Array.isArray(out) ? out.join("\n") : String(out);
+}
+async function sendKeys(paneId, text) {
+  await call("pane.send_keys", { pane_id: paneId, keys: text });
+}
+async function createWorkspace(name, cwd) {
+  await call("workspace.create", { name, cwd });
+}
+function rollup(panes) {
+  if (panes.some((p) => p.state === "blocked")) return "blocked";
+  if (panes.some((p) => p.state === "working")) return "working";
+  if (panes.length) return "idle";
+  return "unknown";
+}
+const SKIP = /* @__PURE__ */ new Set(["node_modules", ".git", "dist", "out", ".next", "build", ".DS_Store"]);
+const DESIGN = /* @__PURE__ */ new Set([".html", ".htm"]);
+const IMAGE = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif"]);
+const VIDEO = /* @__PURE__ */ new Set([".mp4", ".webm", ".mov", ".m4v"]);
+const TEXT = /* @__PURE__ */ new Set([
+  ".md",
+  ".txt",
+  ".json",
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".css",
+  ".html",
+  ".yml",
+  ".yaml",
+  ".toml",
+  ".sh",
+  ".py",
+  ".rs",
+  ".go",
+  ".sql",
+  ".env",
+  ".gitignore"
+]);
+function inside(root, target) {
+  const resolved = path.resolve(root, target);
+  const rel = path.relative(path.resolve(root), resolved);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) throw new Error("That path is outside the project.");
+  return resolved;
+}
+async function tree(root, rel = "", depth = 3) {
+  const dir2 = inside(root, rel);
+  let entries;
+  try {
+    entries = await promises.readdir(dir2, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const nodes = [];
+  for (const e of entries.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name))) {
+    if (SKIP.has(e.name)) continue;
+    const childRel = path.join(rel, e.name);
+    if (e.isDirectory()) {
+      nodes.push({
+        name: e.name,
+        path: childRel,
+        dir: true,
+        children: depth > 0 ? await tree(root, childRel, depth - 1) : []
+      });
+    } else {
+      nodes.push({ name: e.name, path: childRel, dir: false });
+    }
+  }
+  return nodes;
+}
+function kindOf(file2) {
+  const ext = path.extname(file2).toLowerCase();
+  if (DESIGN.has(ext)) return "design";
+  if (IMAGE.has(ext)) return "image";
+  if (VIDEO.has(ext)) return "video";
+  return "other";
+}
+function editable(file2) {
+  return TEXT.has(path.extname(file2).toLowerCase());
+}
+async function read(root, rel) {
+  const full = inside(root, rel);
+  const ext = path.extname(full).toLowerCase();
+  const kind = kindOf(full);
+  const url = "file://" + full;
+  if (TEXT.has(ext)) return { text: await promises.readFile(full, "utf8"), kind, ext, url };
+  return { text: null, kind, ext, url };
+}
+async function write(root, rel, text) {
+  const full = inside(root, rel);
+  if (!editable(full)) throw new Error("That file is read only here.");
+  await promises.writeFile(full, text, "utf8");
+}
+async function artifacts(root) {
+  const base = path.join(".factory", "artifacts");
+  const out = [];
+  async function walk(rel, depth) {
+    let entries;
+    try {
+      entries = await promises.readdir(inside(root, rel), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.name.startsWith(".")) continue;
+      const childRel = path.join(rel, e.name);
+      if (e.isDirectory()) {
+        if (depth > 0) await walk(childRel, depth - 1);
+        continue;
+      }
+      const full = inside(root, childRel);
+      const st = await promises.stat(full);
+      out.push({
+        name: e.name,
+        path: childRel,
+        ext: path.extname(e.name).toLowerCase(),
+        size: st.size,
+        mtime: st.mtimeMs,
+        kind: kindOf(e.name)
+      });
+    }
+  }
+  await walk(base, 3);
+  const rank = { design: 0, image: 1, video: 2, other: 3 };
+  return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.mtime - a.mtime);
+}
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const DEV = !!process.env.ELECTRON_RENDERER_URL;
+const E2E = !!process.env.HARNESS_E2E;
+if (process.env.HARNESS_USER_DATA) app.setPath("userData", process.env.HARNESS_USER_DATA);
+if (E2E && process.platform === "darwin") app.dock?.hide();
+let win = null;
+let preview = null;
+const watchers = /* @__PURE__ */ new Map();
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 1080,
+    minHeight: 680,
+    show: false,
+    paintWhenInitiallyHidden: true,
+    title: "Harness",
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#0E1013" : "#F6F7F9",
+    icon: path.join(dir, "../../resources/icon.png"),
+    webPreferences: { preload: path.join(dir, "../preload/index.mjs"), sandbox: false }
+  });
+  win.on("ready-to-show", () => {
+    if (!E2E) win?.show();
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  if (DEV) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
+  else void win.loadFile(path.join(dir, "../renderer/index.html"));
+}
+const consoleLog = [];
+function ensurePreview() {
+  if (preview) return preview;
+  preview = new WebContentsView({
+    webPreferences: { partition: "persist:harness-preview", sandbox: true, devTools: true }
+  });
+  preview.webContents.on("console-message", (_e, level, message, line, sourceId) => {
+    consoleLog.push({
+      level: ["log", "warn", "error", "info"][level] ?? "log",
+      text: message,
+      source: sourceId?.split("/").pop() || "",
+      line
+    });
+    if (consoleLog.length > 400) consoleLog.shift();
+    win?.webContents.send("preview:console", consoleLog.length);
+  });
+  preview.webContents.on("did-navigate", (_e, url) => win?.webContents.send("preview:url", url));
+  preview.setBackgroundColor("#ffffff");
+  win?.contentView.addChildView(preview);
+  return preview;
+}
+function hidePreview() {
+  if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+}
+function watch(id, root) {
+  if (watchers.has(id)) return;
+  const w = chokidar.watch(path.join(root, ".factory"), {
+    ignoreInitial: true,
+    depth: 4,
+    ignored: (p) => p.includes("/state/")
+  });
+  let timer = null;
+  const ping = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => win?.webContents.send("project:changed", id), 120);
+  };
+  w.on("all", ping);
+  watchers.set(id, w);
+}
+async function attention() {
+  const out = [];
+  for (const p of await list()) {
+    const state = await projectState(p.id).catch(() => null);
+    if (!state) continue;
+    if (state.agent === "blocked") {
+      const pane = state.panes.find((x) => x.state === "blocked");
+      out.push({
+        id: `${p.id}:blocked`,
+        projectId: p.id,
+        kind: "blocked",
+        title: pane?.message || "An agent is waiting on an answer",
+        meta: `${p.name} · ${pane?.title ?? "pane"} blocked`,
+        ticket: state.next?.item ?? null
+      });
+    }
+    for (const t of state.tickets.filter((t2) => t2.status === "in-review")) {
+      out.push({
+        id: `${p.id}:${t.id}`,
+        projectId: p.id,
+        kind: "review",
+        title: t.title,
+        meta: `${p.name} · ${t.id} in review`,
+        ticket: t.id
+      });
+    }
+  }
+  return out;
+}
+async function projectState(id) {
+  const p = await get(id);
+  if (!p) throw new Error("Unknown project");
+  watch(p.id, p.path);
+  const state = await readProject(p.id, p.path);
+  try {
+    const panes = await panesFor(p.name);
+    return { ...state, panes, agent: rollup(panes) };
+  } catch {
+    return state;
+  }
+}
+function handle(channel, fn) {
+  ipcMain.handle(channel, async (_e, ...args) => {
+    try {
+      return { ok: true, data: await fn(...args) };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
+    }
+  });
+}
+function register() {
+  handle("projects:list", () => list());
+  handle("projects:add", async () => {
+    const res = await dialog.showOpenDialog(win, {
+      properties: ["openDirectory"],
+      title: "Add a harness project"
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    return add(res.filePaths[0]);
+  });
+  handle("projects:scan", async () => {
+    const res = await dialog.showOpenDialog(win, {
+      properties: ["openDirectory"],
+      title: "Add every harness project in a folder"
+    });
+    if (res.canceled || !res.filePaths[0]) return [];
+    return scan(res.filePaths[0]);
+  });
+  handle("projects:remove", (id) => remove(id));
+  handle("project:state", (id) => projectState(id));
+  handle("project:attention", () => attention());
+  handle("project:reveal", async (id) => {
+    const p = await get(id);
+    if (p) shell.openPath(p.path);
+  });
+  handle("ticket:move", async (id, ticket, to) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return moveTicket(p.path, ticket, to);
+  });
+  handle("ticket:new", async (id, title, type) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return newTicket(p.path, title, type);
+  });
+  handle("files:tree", async (id) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return tree(p.path);
+  });
+  handle("files:read", async (id, rel) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return read(p.path, rel);
+  });
+  handle("files:write", async (id, rel, text) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return write(p.path, rel, text);
+  });
+  handle("files:artifacts", async (id) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return artifacts(p.path);
+  });
+  handle("files:open", async (id, rel) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return shell.openPath(inside(p.path, rel));
+  });
+  handle("herdr:status", () => ({ running: installed(), socket: socketPath() }));
+  handle("herdr:pane", (paneId) => readPane(paneId));
+  handle("herdr:send", (paneId, text) => sendKeys(paneId, text));
+  handle("herdr:workspace", async (id) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return createWorkspace(p.name, p.path);
+  });
+  handle("preview:show", (bounds, url) => {
+    const view = ensurePreview();
+    view.setBounds({
+      x: Math.round(bounds.x),
+      y: Math.round(bounds.y),
+      width: Math.round(bounds.width),
+      height: Math.round(bounds.height)
+    });
+    if (url && view.webContents.getURL() !== url) void view.webContents.loadURL(url);
+    return true;
+  });
+  handle("preview:hide", () => {
+    hidePreview();
+    return true;
+  });
+  handle("preview:navigate", (url) => {
+    consoleLog.length = 0;
+    void ensurePreview().webContents.loadURL(url);
+    return true;
+  });
+  handle("preview:reload", () => {
+    consoleLog.length = 0;
+    ensurePreview().webContents.reload();
+    return true;
+  });
+  handle("preview:back", () => {
+    const wc = ensurePreview().webContents;
+    if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+    return true;
+  });
+  handle("preview:console", () => consoleLog.slice(-200));
+  handle("preview:clear", () => {
+    consoleLog.length = 0;
+    return true;
+  });
+  handle("preview:devtools", () => {
+    ensurePreview().webContents.openDevTools({ mode: "detach" });
+    return true;
+  });
+  handle("theme:set", (mode) => {
+    nativeTheme.themeSource = mode;
+    return nativeTheme.shouldUseDarkColors;
+  });
+}
+app.whenReady().then(() => {
+  register();
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+app.on("window-all-closed", () => {
+  for (const w of watchers.values()) void w.close();
+  watchers.clear();
+  if (process.platform !== "darwin") app.quit();
+});

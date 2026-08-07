@@ -1,0 +1,174 @@
+// The .factory adapter.
+//
+// One invariant, and everything here follows from it: THE APP NEVER WRITES .factory.
+// Reads parse the tree on disk; every mutation shells the project's own ./factory CLI
+// and reports whatever it says. When the CLI refuses a move, the refusal is the answer -
+// the UI reverts and shows it rather than deciding it knew better.
+import { execFile } from 'node:child_process'
+import { promises as fs } from 'node:fs'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import matter from 'gray-matter'
+import type { Board, Milestone, ProjectState, Status, Ticket } from '../shared/types.js'
+import { STATUSES } from '../shared/types.js'
+
+const run = promisify(execFile)
+
+export const FACTORY_DIR = '.factory'
+
+/** A directory is a project when it has the ticket tree. That is the harness's own
+ *  marker - there is no manifest to go stale. */
+export function isProject(dir: string): boolean {
+  return existsSync(path.join(dir, FACTORY_DIR, 'tickets', 'todo'))
+}
+
+function cliPath(dir: string): string {
+  return path.join(dir, FACTORY_DIR, 'cli.mjs')
+}
+
+/** Run the project's own CLI. Returns parsed JSON on success; throws with the CLI's
+ *  own message on refusal, because that message was written for a person to read. */
+export async function factory(dir: string, args: string[]): Promise<any> {
+  const cli = cliPath(dir)
+  if (!existsSync(cli)) throw new Error(`No factory CLI in ${dir}. Run factory init there first.`)
+  try {
+    const { stdout } = await run(process.execPath, [cli, ...args, '--json'], {
+      cwd: dir,
+      timeout: 15_000,
+      maxBuffer: 4 * 1024 * 1024,
+    })
+    return JSON.parse(stdout)
+  } catch (err: any) {
+    // The CLI puts its refusal on stdout as JSON even when it exits non-zero.
+    if (err?.stdout) {
+      try {
+        const parsed = JSON.parse(err.stdout)
+        throw new Error(parsed?.error?.message || parsed?.error?.code || 'The factory CLI refused.')
+      } catch (inner: any) {
+        if (inner?.message) throw inner
+      }
+    }
+    throw new Error(err?.stderr?.trim() || err?.message || 'The factory CLI failed.')
+  }
+}
+
+async function readDirSafe(dir: string): Promise<string[]> {
+  try {
+    return (await fs.readdir(dir)).filter((f) => f.endsWith('.md'))
+  } catch {
+    return []
+  }
+}
+
+function firstHeadingOrName(raw: string, file: string): string {
+  const line = raw.split('\n').find((l) => l.startsWith('# '))
+  if (line) return line.slice(2).trim()
+  return file.replace(/^[A-Z]\d+-/, '').replace(/\.md$/, '').replace(/-/g, ' ')
+}
+
+async function readTickets(dir: string): Promise<Ticket[]> {
+  const out: Ticket[] = []
+  for (const status of STATUSES) {
+    const folder = path.join(dir, FACTORY_DIR, 'tickets', status)
+    for (const file of await readDirSafe(folder)) {
+      const full = path.join(folder, file)
+      try {
+        const raw = await fs.readFile(full, 'utf8')
+        const { data, content } = matter(raw)
+        const blocked = data['blocked-by']
+        out.push({
+          id: String(data.id ?? file.split('-')[0]),
+          title: String(data.title ?? firstHeadingOrName(content, file)),
+          status: status as Status,
+          milestone: data.milestone ? String(data.milestone) : null,
+          blockedBy: Array.isArray(blocked) ? blocked.map(String) : blocked ? [String(blocked)] : [],
+          path: full,
+          body: content.trim(),
+        })
+      } catch {
+        // A ticket we cannot parse is still a ticket. Show it rather than hide it.
+        out.push({
+          id: file.split('-')[0],
+          title: file.replace(/\.md$/, ''),
+          status: status as Status,
+          milestone: null,
+          blockedBy: [],
+          path: full,
+          body: '',
+        })
+      }
+    }
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id))
+}
+
+async function readMilestones(dir: string): Promise<Milestone[]> {
+  const folder = path.join(dir, FACTORY_DIR, 'milestones')
+  const out: Milestone[] = []
+  for (const file of await readDirSafe(folder)) {
+    const full = path.join(folder, file)
+    try {
+      const { data, content } = matter(await fs.readFile(full, 'utf8'))
+      out.push({
+        id: String(data.id ?? file.replace(/\.md$/, '')),
+        title: String(data.title ?? firstHeadingOrName(content, file)),
+        path: full,
+      })
+    } catch {
+      /* skip */
+    }
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id))
+}
+
+export function boardOf(tickets: Ticket[]): Board {
+  return {
+    todo: tickets.filter((t) => t.status === 'todo').length,
+    prog: tickets.filter((t) => t.status === 'in-progress').length,
+    review: tickets.filter((t) => t.status === 'in-review').length,
+    done: tickets.filter((t) => t.status === 'done').length,
+  }
+}
+
+export async function readProject(id: string, dir: string): Promise<ProjectState> {
+  const base: ProjectState = {
+    id,
+    board: { todo: 0, prog: 0, review: 0, done: 0 },
+    tickets: [],
+    milestones: [],
+    next: null,
+    panes: [],
+    agent: 'unknown',
+    error: null,
+  }
+  if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
+
+  const [tickets, milestones] = await Promise.all([readTickets(dir), readMilestones(dir)])
+  let next = null
+  try {
+    next = await factory(dir, ['next'])
+  } catch (err: any) {
+    return { ...base, tickets, milestones, board: boardOf(tickets), error: err.message }
+  }
+  return { ...base, tickets, milestones, board: boardOf(tickets), next }
+}
+
+/** The project's declared kind, if it says. A harness for marketing or finance can put
+ *  `kind: market` in memory.md's frontmatter; everything else is a develop project. */
+export async function readKind(dir: string): Promise<string> {
+  try {
+    const { data } = matter(await fs.readFile(path.join(dir, FACTORY_DIR, 'memory.md'), 'utf8'))
+    return typeof data.kind === 'string' ? data.kind : 'develop'
+  } catch {
+    return 'develop'
+  }
+}
+
+export async function moveTicket(dir: string, id: string, to: Status): Promise<any> {
+  return factory(dir, ['ticket', 'move', id, to])
+}
+
+export async function newTicket(dir: string, title: string, type = 'feature'): Promise<any> {
+  return factory(dir, ['ticket', 'new', title, '--type', type])
+}

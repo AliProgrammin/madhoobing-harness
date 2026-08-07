@@ -1,0 +1,432 @@
+import { useStore } from '../store'
+import { Icon } from '../icons'
+import type { AgentState, Board, Project, ProjectState } from '@shared/types'
+
+const LABEL: Record<AgentState, string> = {
+  working: 'Working',
+  blocked: 'Blocked',
+  idle: 'Idle',
+  done: 'Done',
+  unknown: 'No agent',
+}
+const DOT: Record<AgentState, string> = {
+  working: 'dot-work',
+  blocked: 'dot-wait',
+  idle: 'dot-idle',
+  done: 'dot-work',
+  unknown: 'dot-idle',
+}
+
+const total = (b: Board): number => b.todo + b.prog + b.review + b.done
+
+export function Bar({ board }: { board: Board }): React.JSX.Element {
+  const t = Math.max(total(board), 1)
+  const seg = (n: number, cls: string, label: string): React.JSX.Element | null =>
+    n ? <i key={cls} className={cls} style={{ flex: n / t }} title={`${n} ${label}`} /> : null
+  return (
+    <div className="bar">
+      {seg(board.done, 's-done', 'done')}
+      {seg(board.review, 's-review', 'in review')}
+      {seg(board.prog, 's-prog', 'building')}
+      {seg(board.todo, 's-todo', 'to do')}
+    </div>
+  )
+}
+
+function Lane({ project, state }: { project: Project; state?: ProjectState }): React.JSX.Element {
+  const { openLane, set, open } = useStore()
+  const isOpen = openLane === project.id
+  const board = state?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
+  const agent = state?.agent ?? 'unknown'
+  const openTickets = (state?.tickets ?? []).filter((t) => t.status !== 'done')
+  const review = board.review
+
+  return (
+    <div className="lane" data-open={isOpen}>
+      <button
+        className="lane-head"
+        aria-expanded={isOpen}
+        onClick={() => set('openLane', isOpen ? null : project.id)}
+      >
+        <span className="lane-mark" style={{ background: project.color }} />
+        <span className="lane-id">
+          <div className="lane-name">{project.name}</div>
+          <div className="lane-path">{project.path.replace(/^\/Users\/[^/]+/, '~')}</div>
+        </span>
+        <span className="lane-state">
+          <span className={`dot ${DOT[agent]}`} />
+          {LABEL[agent]}
+        </span>
+        <span className="lane-bar">
+          <Bar board={board} />
+          <span className="bar-legend">
+            <span>
+              <b>{board.done}</b> done
+            </span>
+            {!!board.review && (
+              <span>
+                <b>{board.review}</b> in review
+              </span>
+            )}
+            {!!board.prog && (
+              <span>
+                <b>{board.prog}</b> building
+              </span>
+            )}
+            {!!board.todo && (
+              <span>
+                <b>{board.todo}</b> to do
+              </span>
+            )}
+          </span>
+        </span>
+        <span className="lane-app dim3">{state?.error ? 'unreadable' : `${total(board)} tickets`}</span>
+        <span className="lane-need">
+          {review > 0 && (
+            <span className="need-pill">
+              <Icon name="bolt" size={11} />
+              {review} awaiting you
+            </span>
+          )}
+        </span>
+        <span className="chev">
+          <Icon name="chev" size={14} />
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="lane-drawer">
+          <div className="eyebrow">
+            Open work<span className="rule" />
+          </div>
+          <div className="ticketrow">
+            {openTickets.length ? (
+              openTickets.map((t) => (
+                <span className="tkt" key={t.id} title={t.title}>
+                  <b>{t.id}</b>
+                  <span>{t.title}</span>
+                </span>
+              ))
+            ) : (
+              <span className="dim3" style={{ fontSize: 12.5 }}>
+                {state?.error ?? 'Everything is in done. The board is clear.'}
+              </span>
+            )}
+          </div>
+          <div className="drawer-actions">
+            <button className="btn btn-sm btn-primary" onClick={() => void open(project.id)}>
+              Open project
+            </button>
+            <button className="btn btn-sm" onClick={() => void open(project.id, 'artifacts')}>
+              <Icon name="art" size={12} />
+              Artifacts
+            </button>
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={() => void window.harness.projects.reveal(project.id)}
+            >
+              <Icon name="folder" size={12} />
+              Reveal
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Dashboard(): React.JSX.Element {
+  const { projects, states, attention, view, filter, set, open, addProject, scanProjects } = useStore()
+  const shown = filter ? projects.filter((p) => p.id === filter) : projects
+  const list = Object.values(states)
+  const working = list.filter((s) => s.agent === 'working').length
+  // What is waiting is what the queue holds - a blocked agent AND a ticket wanting a
+  // look both want you. Counting only blocked agents read zero while the queue had one.
+  const waitingProjects = new Set(attention.map((a) => a.projectId)).size
+  const sum = (k: keyof Board): number => list.reduce((n, s) => n + s.board[k], 0)
+  const openN = sum('todo') + sum('prog') + sum('review')
+  const attn = attention.filter((a) => !filter || a.projectId === filter)
+
+  if (!projects.length)
+    return (
+      <div className="page">
+        <div className="empty" style={{ marginTop: 90 }}>
+          <div className="empty-glyph">
+            <Icon name="board" size={20} />
+          </div>
+          <h3>No projects yet</h3>
+          <p>
+            Add a folder that has a <code>.factory/</code> tree, or point at a workspace and take
+            everything in it.
+          </p>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+            <button className="btn btn-primary btn-sm" onClick={() => void addProject()}>
+              <Icon name="plus" size={12} />
+              Add a project
+            </button>
+            <button className="btn btn-sm" onClick={() => void scanProjects()}>
+              <Icon name="folder" size={12} />
+              Scan a folder
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+
+  return (
+    <div className="dash">
+      <section className="box box-now">
+        <header className="box-head">
+          <Icon name="pulse" size={14} />
+          Right now<span className="rule" />
+        </header>
+        <div className="box-in">
+          <div className="stats">
+            <div className="stat">
+              <div className="stat-k">Working</div>
+              <div className="stat-v">
+                <span className="dot dot-work" style={{ width: 9, height: 9 }} />
+                {working}
+                <small>of {projects.length}</small>
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat-k">Waiting on you</div>
+              <div className="stat-v" style={{ color: 'var(--wait)' }}>
+                {waitingProjects}
+                <small className="dim3">project{waitingProjects === 1 ? '' : 's'}</small>
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat-k">Open work</div>
+              <div className="stat-v">
+                {openN}
+                <small>tickets</small>
+              </div>
+              <div className="split">
+                <span>
+                  <i style={{ background: 'var(--wait)' }} />
+                  {sum('review')} in review
+                </span>
+                <span>
+                  <i style={{ background: 'var(--accent)' }} />
+                  {sum('prog')} building
+                </span>
+                <span>
+                  <i style={{ background: 'var(--track)' }} />
+                  {sum('todo')} to do
+                </span>
+              </div>
+            </div>
+            <div className="stat">
+              <div className="stat-k">Done</div>
+              <div className="stat-v">
+                {sum('done')}
+                <small>tickets</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="box box-attn">
+        <header className="box-head">
+          <Icon name="inbox" size={14} />
+          Needs you<span className="rule" />
+          <span className={`count ${attn.length ? 'hot' : ''}`}>{attn.length}</span>
+        </header>
+        <div className="box-in scroll">
+          {attn.length ? (
+            <div className="attn">
+              {attn.map((a) => {
+                const p = projects.find((x) => x.id === a.projectId)
+                return (
+                  <div className="attn-card" key={a.id}>
+                    <span className="attn-icon">
+                      <Icon name={a.kind === 'review' ? 'eye' : 'ask'} size={15} />
+                    </span>
+                    <span className="attn-body">
+                      <div className="attn-title">{a.title}</div>
+                      <div className="attn-meta">
+                        <span className="swatch" style={{ background: p?.color ?? '#888' }} />
+                        {a.meta}
+                      </div>
+                    </span>
+                    <span className="attn-actions">
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => void open(a.projectId, a.kind === 'review' ? 'artifacts' : 'board')}
+                      >
+                        {a.kind === 'review' ? 'Look' : 'Open'}
+                      </button>
+                      {a.kind === 'review' && a.ticket && (
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => void useStore.getState().move(a.projectId, a.ticket!, 'done')}
+                        >
+                          Approve
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="clear">
+              <span className="clear-glyph">
+                <Icon name="check" size={16} />
+              </span>
+              <div>
+                <b>Nothing waiting</b>
+                <div className="dim3" style={{ fontSize: 12 }}>
+                  Every agent has what it needs.
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="box box-proj">
+        <header className="box-head">
+          <Icon name="board" size={14} />
+          Projects<span className="rule" />
+          <div className="seg" role="group" aria-label="Layout">
+            {(['lanes', 'table', 'board'] as const).map((v) => (
+              <button key={v} aria-pressed={view === v} onClick={() => set('view', v)}>
+                <Icon name={v === 'lanes' ? 'rows' : v === 'table' ? 'grid' : 'board'} size={12} />
+                {v === 'board' ? 'One board' : v[0].toUpperCase() + v.slice(1)}
+              </button>
+            ))}
+          </div>
+          <div className="filters">
+            <button className="fbtn" aria-pressed={!filter} onClick={() => set('filter', null)}>
+              All
+            </button>
+            {projects.map((p) => (
+              <button
+                key={p.id}
+                className="fbtn"
+                aria-pressed={filter === p.id}
+                onClick={() => set('filter', filter === p.id ? null : p.id)}
+              >
+                <span className="swatch" style={{ background: p.color }} />
+                {p.name.split('-')[0]}
+              </button>
+            ))}
+          </div>
+        </header>
+        <div className="box-in scroll">
+          {view === 'lanes' && (
+            <div className="lanes">
+              {shown.map((p) => (
+                <Lane key={p.id} project={p} state={states[p.id]} />
+              ))}
+            </div>
+          )}
+          {view === 'table' && <Table projects={shown} />}
+          {view === 'board' && <CrossBoard projects={shown} />}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function Table({ projects }: { projects: Project[] }): React.JSX.Element {
+  const { states, open } = useStore()
+  return (
+    <table className="tbl">
+      <thead>
+        <tr>
+          <th style={{ width: '32%' }}>Project</th>
+          <th>Agent</th>
+          <th style={{ width: '26%' }}>Board</th>
+          <th>Kind</th>
+          <th>Needs you</th>
+        </tr>
+      </thead>
+      <tbody>
+        {projects.map((p) => {
+          const s = states[p.id]
+          const agent = s?.agent ?? 'unknown'
+          const board = s?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
+          return (
+            <tr key={p.id} onClick={() => void open(p.id)}>
+              <td>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="swatch" style={{ background: p.color }} />
+                  <b style={{ fontWeight: 600 }}>{p.name}</b>
+                </span>
+              </td>
+              <td>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <span className={`dot ${DOT[agent]}`} />
+                  {LABEL[agent]}
+                </span>
+              </td>
+              <td>
+                <Bar board={board} />
+                <span className="mono dim3" style={{ fontSize: 11 }}>
+                  {board.done}/{total(board)}
+                </span>
+              </td>
+              <td>
+                <span className="chip">{p.kind}</span>
+              </td>
+              <td>
+                {board.review ? (
+                  <span className="need-pill">{board.review} in review</span>
+                ) : (
+                  <span className="dim3">—</span>
+                )}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+function CrossBoard({ projects }: { projects: Project[] }): React.JSX.Element {
+  const { states, open } = useStore()
+  const cols = [
+    ['todo', 'To do'],
+    ['in-progress', 'In progress'],
+    ['in-review', 'In review'],
+    ['done', 'Done'],
+  ] as const
+  const all = projects.flatMap((p) => (states[p.id]?.tickets ?? []).map((t) => ({ t, p })))
+  return (
+    <div className="board">
+      {cols.map(([status, label]) => {
+        const cards = all.filter((c) => c.t.status === status).slice(0, 40)
+        return (
+          <div className="col" key={status}>
+            <div className="col-head">
+              <span className="col-title">{label}</span>
+              <span className="col-count">{all.filter((c) => c.t.status === status).length}</span>
+            </div>
+            {cards.length ? (
+              cards.map(({ t, p }) => (
+                <div className="card" key={p.id + t.id} onClick={() => void open(p.id)}>
+                  <span className="card-mark" style={{ background: p.color }} />
+                  <div className="card-top">
+                    <span className="card-id">{t.id}</span>
+                    <span className="chip">{p.name.split('-')[0]}</span>
+                  </div>
+                  <div className="card-title">{t.title}</div>
+                </div>
+              ))
+            ) : (
+              <div className="dim3" style={{ padding: '14px 8px', fontSize: 12, textAlign: 'center' }}>
+                Nothing here
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}

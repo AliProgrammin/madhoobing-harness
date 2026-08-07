@@ -1,0 +1,125 @@
+import { useEffect } from 'react'
+import { useStore } from './store'
+import { Icon } from './icons'
+import { Dashboard } from './components/Dashboard'
+import { Workspace } from './components/Workspace'
+import { Palette } from './components/Palette'
+import type { HarnessApi } from '../../preload/index'
+
+declare global {
+  interface Window {
+    harness: HarnessApi
+  }
+}
+
+function theme(): 'dark' | 'light' {
+  return (document.documentElement.dataset.theme as 'dark' | 'light') || 'dark'
+}
+
+export function App(): React.JSX.Element {
+  const { openId, projects, loading, toast, palette } = useStore()
+  const load = useStore((s) => s.load)
+  const refresh = useStore((s) => s.refresh)
+  const close = useStore((s) => s.close)
+  const set = useStore((s) => s.set)
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-color-scheme: light)').matches)
+      document.documentElement.dataset.theme = 'light'
+    document.documentElement.dataset.platform = window.harness.platform
+    void load()
+  }, [load])
+
+  // The agent and the CLI both write .factory while this window is open. The watcher
+  // is what keeps the board true without anyone reaching for refresh.
+  useEffect(() => window.harness.on('project:changed', (id) => void refresh(id)), [refresh])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        set('palette', !useStore.getState().palette)
+      } else if (e.key === 'Escape') {
+        if (useStore.getState().palette) set('palette', false)
+        else if (useStore.getState().openId) close()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [set, close])
+
+  const project = projects.find((p) => p.id === openId)
+
+  return (
+    <div id="app">
+      <header className="topbar">
+        <button className="mark" onClick={close} aria-label="All projects">
+          <span className="mark-glyph">MH</span>
+          <span className="mark-name">
+            Harness{project ? '' : <span> · all projects</span>}
+          </span>
+        </button>
+        {project && (
+          <>
+            <span className="dim3">
+              <Icon name="chev" size={13} />
+            </span>
+            <button className="btn btn-ghost" onClick={() => set('palette', true)} style={{ gap: 7 }}>
+              <span className="swatch" style={{ background: project.color }} />
+              {project.name}
+              <span className="dim3" style={{ marginLeft: 2 }}>
+                <Icon name="chev" size={12} />
+              </span>
+            </button>
+          </>
+        )}
+        <div className="spacer" />
+        <button className="searchbtn" onClick={() => set('palette', true)}>
+          <Icon name="search" size={13} />
+          <span style={{ flex: 1, textAlign: 'left' }}>Search or jump to…</span>
+          <span className="kbd">⌘K</span>
+        </button>
+        <div className="tb-sep" />
+        <button
+          className="iconbtn"
+          title="Switch theme"
+          aria-label="Switch theme"
+          onClick={() => {
+            const next = theme() === 'dark' ? 'light' : 'dark'
+            document.documentElement.dataset.theme = next
+            void window.harness.theme.set(next)
+          }}
+        >
+          <Icon name={theme() === 'dark' ? 'sun' : 'moon'} size={15} />
+        </button>
+        <button className="btn btn-primary" onClick={() => set('palette', true)}>
+          <Icon name="plus" size={13} />
+          New project
+        </button>
+      </header>
+
+      {loading ? (
+        <div className="page">
+          <div className="empty" style={{ marginTop: 80 }}>
+            <div className="empty-glyph">
+              <Icon name="pulse" size={20} />
+            </div>
+            <h3>Reading your projects</h3>
+          </div>
+        </div>
+      ) : project ? (
+        <Workspace project={project} />
+      ) : (
+        <Dashboard />
+      )}
+
+      {palette && <Palette />}
+      {toast && (
+        <div className="toast">
+          <Icon name="check" size={13} />
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,107 @@
+import { create } from 'zustand'
+import type { Attention, Project, ProjectState } from '@shared/types'
+
+export type Tab = 'board' | 'artifacts' | 'files' | 'browser'
+export type View = 'lanes' | 'table' | 'board'
+
+interface State {
+  projects: Project[]
+  states: Record<string, ProjectState>
+  attention: Attention[]
+  openId: string | null
+  tab: Tab
+  view: View
+  filter: string | null
+  openLane: string | null
+  palette: boolean
+  toast: string | null
+  loading: boolean
+  herdrRunning: boolean
+
+  load: () => Promise<void>
+  refresh: (id: string) => Promise<void>
+  open: (id: string, tab?: Tab) => Promise<void>
+  close: () => void
+  set: <K extends keyof State>(key: K, value: State[K]) => void
+  say: (message: string) => void
+  move: (projectId: string, ticket: string, to: string) => Promise<void>
+  addProject: () => Promise<void>
+  scanProjects: () => Promise<void>
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+export const useStore = create<State>((set, get) => ({
+  projects: [],
+  states: {},
+  attention: [],
+  openId: null,
+  tab: 'board',
+  view: 'lanes',
+  filter: null,
+  openLane: null,
+  palette: false,
+  toast: null,
+  loading: true,
+  herdrRunning: false,
+
+  set: (key, value) => set({ [key]: value } as never),
+
+  say: (message) => {
+    set({ toast: message })
+    if (toastTimer) clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => set({ toast: null }), 2600)
+  },
+
+  load: async () => {
+    const [projects, herdr] = await Promise.all([
+      window.harness.projects.list(),
+      window.harness.herdr.status(),
+    ])
+    const list = projects.ok ? projects.data : []
+    set({ projects: list, loading: false, herdrRunning: herdr.ok ? herdr.data.running : false })
+    await Promise.all(list.map((p) => get().refresh(p.id)))
+    const attn = await window.harness.project.attention()
+    if (attn.ok) set({ attention: attn.data })
+  },
+
+  refresh: async (id) => {
+    const res = await window.harness.project.state(id)
+    if (res.ok) set((s) => ({ states: { ...s.states, [id]: res.data } }))
+  },
+
+  open: async (id, tab) => {
+    set({ openId: id, tab: tab ?? 'board', palette: false })
+    await get().refresh(id)
+  },
+
+  close: () => {
+    void window.harness.preview.hide()
+    set({ openId: null })
+  },
+
+  move: async (projectId, ticket, to) => {
+    const res = await window.harness.ticket.move(projectId, ticket, to as never)
+    if (!res.ok) return get().say(res.error)
+    get().say(`${ticket} moved to ${to}`)
+    await get().refresh(projectId)
+    const attn = await window.harness.project.attention()
+    if (attn.ok) set({ attention: attn.data })
+  },
+
+  addProject: async () => {
+    const res = await window.harness.projects.add()
+    if (!res.ok) return get().say(res.error)
+    if (res.data) {
+      get().say(`Added ${res.data.name}`)
+      await get().load()
+    }
+  },
+
+  scanProjects: async () => {
+    const res = await window.harness.projects.scan()
+    if (!res.ok) return get().say(res.error)
+    get().say(res.data.length ? `Found ${res.data.length} projects` : 'No harness projects in that folder')
+    await get().load()
+  },
+}))

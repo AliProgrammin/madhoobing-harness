@@ -1,0 +1,62 @@
+// The bridge. Every call returns {ok,data} or {ok,error} so the renderer always has
+// something to show, including when the CLI refuses.
+import { contextBridge, ipcRenderer } from 'electron'
+import type { Artifact, Attention, FileNode, Project, ProjectState, Status } from '../shared/types.js'
+
+type Res<T> = { ok: true; data: T } | { ok: false; error: string }
+const call = <T>(ch: string, ...args: unknown[]): Promise<Res<T>> => ipcRenderer.invoke(ch, ...args)
+
+const api = {
+  projects: {
+    list: () => call<Project[]>('projects:list'),
+    add: () => call<Project | null>('projects:add'),
+    scan: () => call<Project[]>('projects:scan'),
+    remove: (id: string) => call<void>('projects:remove', id),
+    reveal: (id: string) => call<void>('project:reveal', id),
+  },
+  project: {
+    state: (id: string) => call<ProjectState>('project:state', id),
+    attention: () => call<Attention[]>('project:attention'),
+  },
+  ticket: {
+    move: (id: string, ticket: string, to: Status) => call<unknown>('ticket:move', id, ticket, to),
+    create: (id: string, title: string, type: string) => call<unknown>('ticket:new', id, title, type),
+  },
+  files: {
+    tree: (id: string) => call<FileNode[]>('files:tree', id),
+    read: (id: string, rel: string) =>
+      call<{ text: string | null; kind: string; ext: string; url: string }>('files:read', id, rel),
+    write: (id: string, rel: string, text: string) => call<void>('files:write', id, rel, text),
+    artifacts: (id: string) => call<Artifact[]>('files:artifacts', id),
+    open: (id: string, rel: string) => call<string>('files:open', id, rel),
+  },
+  herdr: {
+    status: () => call<{ running: boolean; socket: string }>('herdr:status'),
+    pane: (paneId: string) => call<string>('herdr:pane', paneId),
+    send: (paneId: string, text: string) => call<void>('herdr:send', paneId, text),
+    workspace: (id: string) => call<void>('herdr:workspace', id),
+  },
+  preview: {
+    show: (bounds: { x: number; y: number; width: number; height: number }, url: string) =>
+      call<boolean>('preview:show', bounds, url),
+    hide: () => call<boolean>('preview:hide'),
+    navigate: (url: string) => call<boolean>('preview:navigate', url),
+    reload: () => call<boolean>('preview:reload'),
+    back: () => call<boolean>('preview:back'),
+    devtools: () => call<boolean>('preview:devtools'),
+    console: () => call<{ level: string; text: string; source: string; line: number }[]>('preview:console'),
+    clear: () => call<boolean>('preview:clear'),
+  },
+  platform: process.platform,
+  theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
+  on: (channel: 'project:changed' | 'preview:console' | 'preview:url', fn: (value: string) => void) => {
+    const listener = (_e: unknown, value: string): void => fn(value)
+    ipcRenderer.on(channel, listener)
+    return (): void => {
+      ipcRenderer.removeListener(channel, listener)
+    }
+  },
+}
+
+contextBridge.exposeInMainWorld('harness', api)
+export type HarnessApi = typeof api

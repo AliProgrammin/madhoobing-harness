@@ -1,0 +1,290 @@
+// Main process: the window, the IPC surface, the embedded browser, and the watcher that
+// keeps the UI honest about what is on disk.
+import { app, BrowserWindow, WebContentsView, dialog, ipcMain, shell, nativeTheme } from 'electron'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import chokidar, { type FSWatcher } from 'chokidar'
+import * as registry from './registry.js'
+import * as factoryApi from './factory.js'
+import * as herdr from './herdr.js'
+import * as files from './files.js'
+import type { Attention, Status } from '../shared/types.js'
+
+const dir = path.dirname(fileURLToPath(import.meta.url))
+const DEV = !!process.env.ELECTRON_RENDERER_URL
+
+// Under test the app renders offscreen: no window on anyone's screen, no dock icon, no
+// focus stolen from whoever is using the machine. Electron still paints, so Playwright
+// screenshots and clicks work exactly as they would on a visible window.
+const E2E = !!process.env.HARNESS_E2E
+if (process.env.HARNESS_USER_DATA) app.setPath('userData', process.env.HARNESS_USER_DATA)
+if (E2E && process.platform === 'darwin') app.dock?.hide()
+
+let win: BrowserWindow | null = null
+let preview: WebContentsView | null = null
+const watchers = new Map<string, FSWatcher>()
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 1080,
+    minHeight: 680,
+    show: false,
+    paintWhenInitiallyHidden: true,
+    title: 'Harness',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0E1013' : '#F6F7F9',
+    icon: path.join(dir, '../../resources/icon.png'),
+    webPreferences: { preload: path.join(dir, '../preload/index.mjs'), sandbox: false },
+  })
+
+  win.on('ready-to-show', () => {
+    if (!E2E) win?.show()
+  })
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
+  if (DEV) void win.loadURL(process.env.ELECTRON_RENDERER_URL!)
+  else void win.loadFile(path.join(dir, '../renderer/index.html'))
+}
+
+/* ── the embedded browser ──────────────────────────────────────────────────
+   A real Chromium view on its own partition, laid over the renderer at the rect
+   the Browser panel reports. Its console is readable, which is the point: the
+   agent gets told what actually broke instead of being asked to guess. */
+const consoleLog: { level: string; text: string; source: string; line: number }[] = []
+
+function ensurePreview(): WebContentsView {
+  if (preview) return preview
+  preview = new WebContentsView({
+    webPreferences: { partition: 'persist:harness-preview', sandbox: true, devTools: true },
+  })
+  preview.webContents.on('console-message', (_e, level, message, line, sourceId) => {
+    consoleLog.push({
+      level: ['log', 'warn', 'error', 'info'][level] ?? 'log',
+      text: message,
+      source: sourceId?.split('/').pop() || '',
+      line,
+    })
+    if (consoleLog.length > 400) consoleLog.shift()
+    win?.webContents.send('preview:console', consoleLog.length)
+  })
+  preview.webContents.on('did-navigate', (_e, url) => win?.webContents.send('preview:url', url))
+  preview.setBackgroundColor('#ffffff')
+  win?.contentView.addChildView(preview)
+  return preview
+}
+
+function hidePreview(): void {
+  if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+}
+
+/* ── watching ──────────────────────────────────────────────────────────────
+   The CLI and the agent both write .factory while the app is open. Watching it is
+   how the board stays true without the user reaching for refresh. */
+function watch(id: string, root: string): void {
+  if (watchers.has(id)) return
+  const w = chokidar.watch(path.join(root, '.factory'), {
+    ignoreInitial: true,
+    depth: 4,
+    ignored: (p: string) => p.includes('/state/'),
+  })
+  let timer: NodeJS.Timeout | null = null
+  const ping = (): void => {
+    if (timer) clearTimeout(timer)
+    // A ticket move touches several paths at once; one event per burst is enough.
+    timer = setTimeout(() => win?.webContents.send('project:changed', id), 120)
+  }
+  w.on('all', ping)
+  watchers.set(id, w)
+}
+
+/* ── what needs you ────────────────────────────────────────────────────────
+   Three sources, all real: herdr says a pane is blocked, a ticket sits in review
+   waiting on a look, or the board is empty and wants a decision. */
+async function attention(): Promise<Attention[]> {
+  const out: Attention[] = []
+  for (const p of await registry.list()) {
+    const state = await projectState(p.id).catch(() => null)
+    if (!state) continue
+    if (state.agent === 'blocked') {
+      const pane = state.panes.find((x) => x.state === 'blocked')
+      out.push({
+        id: `${p.id}:blocked`,
+        projectId: p.id,
+        kind: 'blocked',
+        title: pane?.message || 'An agent is waiting on an answer',
+        meta: `${p.name} · ${pane?.title ?? 'pane'} blocked`,
+        ticket: state.next?.item ?? null,
+      })
+    }
+    for (const t of state.tickets.filter((t) => t.status === 'in-review')) {
+      out.push({
+        id: `${p.id}:${t.id}`,
+        projectId: p.id,
+        kind: 'review',
+        title: t.title,
+        meta: `${p.name} · ${t.id} in review`,
+        ticket: t.id,
+      })
+    }
+  }
+  return out
+}
+
+async function projectState(id: string) {
+  const p = await registry.get(id)
+  if (!p) throw new Error('Unknown project')
+  watch(p.id, p.path)
+  const state = await factoryApi.readProject(p.id, p.path)
+  try {
+    const panes = await herdr.panesFor(p.name)
+    return { ...state, panes, agent: herdr.rollup(panes) }
+  } catch {
+    return state
+  }
+}
+
+function handle(channel: string, fn: (...args: any[]) => any): void {
+  ipcMain.handle(channel, async (_e, ...args) => {
+    try {
+      return { ok: true, data: await fn(...args) }
+    } catch (err: any) {
+      return { ok: false, error: err?.message || String(err) }
+    }
+  })
+}
+
+function register(): void {
+  handle('projects:list', () => registry.list())
+  handle('projects:add', async () => {
+    const res = await dialog.showOpenDialog(win!, {
+      properties: ['openDirectory'],
+      title: 'Add a harness project',
+    })
+    if (res.canceled || !res.filePaths[0]) return null
+    return registry.add(res.filePaths[0])
+  })
+  handle('projects:scan', async () => {
+    const res = await dialog.showOpenDialog(win!, {
+      properties: ['openDirectory'],
+      title: 'Add every harness project in a folder',
+    })
+    if (res.canceled || !res.filePaths[0]) return []
+    return registry.scan(res.filePaths[0])
+  })
+  handle('projects:remove', (id: string) => registry.remove(id))
+  handle('project:state', (id: string) => projectState(id))
+  handle('project:attention', () => attention())
+  handle('project:reveal', async (id: string) => {
+    const p = await registry.get(id)
+    if (p) shell.openPath(p.path)
+  })
+
+  handle('ticket:move', async (id: string, ticket: string, to: Status) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.moveTicket(p.path, ticket, to)
+  })
+  handle('ticket:new', async (id: string, title: string, type: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.newTicket(p.path, title, type)
+  })
+
+  handle('files:tree', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return files.tree(p.path)
+  })
+  handle('files:read', async (id: string, rel: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return files.read(p.path, rel)
+  })
+  handle('files:write', async (id: string, rel: string, text: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return files.write(p.path, rel, text)
+  })
+  handle('files:artifacts', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return files.artifacts(p.path)
+  })
+  handle('files:open', async (id: string, rel: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return shell.openPath(files.inside(p.path, rel))
+  })
+
+  handle('herdr:status', () => ({ running: herdr.installed(), socket: herdr.socketPath() }))
+  handle('herdr:pane', (paneId: string) => herdr.readPane(paneId))
+  handle('herdr:send', (paneId: string, text: string) => herdr.sendKeys(paneId, text))
+  handle('herdr:workspace', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return herdr.createWorkspace(p.name, p.path)
+  })
+
+  handle('preview:show', (bounds: { x: number; y: number; width: number; height: number }, url: string) => {
+    const view = ensurePreview()
+    view.setBounds({
+      x: Math.round(bounds.x),
+      y: Math.round(bounds.y),
+      width: Math.round(bounds.width),
+      height: Math.round(bounds.height),
+    })
+    if (url && view.webContents.getURL() !== url) void view.webContents.loadURL(url)
+    return true
+  })
+  handle('preview:hide', () => {
+    hidePreview()
+    return true
+  })
+  handle('preview:navigate', (url: string) => {
+    consoleLog.length = 0
+    void ensurePreview().webContents.loadURL(url)
+    return true
+  })
+  handle('preview:reload', () => {
+    consoleLog.length = 0
+    ensurePreview().webContents.reload()
+    return true
+  })
+  handle('preview:back', () => {
+    const wc = ensurePreview().webContents
+    if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+    return true
+  })
+  handle('preview:console', () => consoleLog.slice(-200))
+  handle('preview:clear', () => {
+    consoleLog.length = 0
+    return true
+  })
+  handle('preview:devtools', () => {
+    ensurePreview().webContents.openDevTools({ mode: 'detach' })
+    return true
+  })
+  handle('theme:set', (mode: 'light' | 'dark' | 'system') => {
+    nativeTheme.themeSource = mode
+    return nativeTheme.shouldUseDarkColors
+  })
+}
+
+app.whenReady().then(() => {
+  register()
+  createWindow()
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  for (const w of watchers.values()) void w.close()
+  watchers.clear()
+  if (process.platform !== 'darwin') app.quit()
+})

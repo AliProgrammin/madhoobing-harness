@@ -1,0 +1,52 @@
+import { contextBridge, ipcRenderer } from "electron";
+const call = (ch, ...args) => ipcRenderer.invoke(ch, ...args);
+const api = {
+  projects: {
+    list: () => call("projects:list"),
+    add: () => call("projects:add"),
+    scan: () => call("projects:scan"),
+    remove: (id) => call("projects:remove", id),
+    reveal: (id) => call("project:reveal", id)
+  },
+  project: {
+    state: (id) => call("project:state", id),
+    attention: () => call("project:attention")
+  },
+  ticket: {
+    move: (id, ticket, to) => call("ticket:move", id, ticket, to),
+    create: (id, title, type) => call("ticket:new", id, title, type)
+  },
+  files: {
+    tree: (id) => call("files:tree", id),
+    read: (id, rel) => call("files:read", id, rel),
+    write: (id, rel, text) => call("files:write", id, rel, text),
+    artifacts: (id) => call("files:artifacts", id),
+    open: (id, rel) => call("files:open", id, rel)
+  },
+  herdr: {
+    status: () => call("herdr:status"),
+    pane: (paneId) => call("herdr:pane", paneId),
+    send: (paneId, text) => call("herdr:send", paneId, text),
+    workspace: (id) => call("herdr:workspace", id)
+  },
+  preview: {
+    show: (bounds, url) => call("preview:show", bounds, url),
+    hide: () => call("preview:hide"),
+    navigate: (url) => call("preview:navigate", url),
+    reload: () => call("preview:reload"),
+    back: () => call("preview:back"),
+    devtools: () => call("preview:devtools"),
+    console: () => call("preview:console"),
+    clear: () => call("preview:clear")
+  },
+  platform: process.platform,
+  theme: { set: (mode) => call("theme:set", mode) },
+  on: (channel, fn) => {
+    const listener = (_e, value) => fn(value);
+    ipcRenderer.on(channel, listener);
+    return () => {
+      ipcRenderer.removeListener(channel, listener);
+    };
+  }
+};
+contextBridge.exposeInMainWorld("harness", api);

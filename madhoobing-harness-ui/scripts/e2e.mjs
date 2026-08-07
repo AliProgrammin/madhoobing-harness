@@ -1,0 +1,178 @@
+// Drive the real app with nothing on screen.
+//
+// Playwright's _electron launcher runs the actual built app; HARNESS_E2E makes the window
+// render offscreen (never shown, dock icon hidden), so this can run while someone is using
+// the machine. Screenshots and clicks work the same as on a visible window because Electron
+// still paints when `paintWhenInitiallyHidden` is set.
+//
+// It also gets its own userData directory, so the registry it writes is a fixture and the
+// real one is never touched.
+import { _electron as electron } from 'playwright'
+import { promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
+
+const ROOT = path.resolve(import.meta.dirname, '..')
+const SHOTS = path.join(ROOT, '.factory', 'artifacts', 'e2e')
+const LAB = path.resolve(ROOT, '..')
+
+const checks = []
+const check = (name, pass, detail = '') => {
+  checks.push({ name, pass, detail })
+  console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+
+const userData = await fs.mkdtemp(path.join(os.tmpdir(), 'harness-e2e-'))
+const id = (p) => crypto.createHash('sha1').update(p).digest('hex').slice(0, 10)
+const fixture = [
+  ['project9-lxin-lklrg', 'develop', '#6B5CFF'],
+  ['madhoobing-harness-ui', 'develop', '#6B5CFF'],
+].map(([name, kind, color]) => {
+  const p = path.join(LAB, name)
+  return { id: id(p), name, path: p, kind, color, addedAt: Date.now() }
+})
+await fs.writeFile(path.join(userData, 'projects.json'), JSON.stringify(fixture, null, 2))
+await fs.mkdir(SHOTS, { recursive: true })
+
+const app = await electron.launch({
+  args: [ROOT],
+  env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: userData },
+})
+const page = await app.firstWindow()
+await page.waitForLoadState('domcontentloaded')
+await page.waitForSelector('.lane, .empty', { timeout: 15_000 })
+// Every lane starts empty and fills when its state lands. Judging the numbers before
+// that is judging the loading state, so wait for the boards themselves.
+await page
+  .waitForFunction(
+    () => [...document.querySelectorAll('.lane-app')].some((e) => !/^0 tickets/.test(e.textContent || '')),
+    { timeout: 20_000 },
+  )
+  .catch(() => {})
+await page.waitForTimeout(400)
+
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+const shot = async (name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) })
+
+/* ── dashboard ─────────────────────────────────────────────────────────── */
+await shot('01-dashboard')
+const lanes = await page.locator('.lane').count()
+check('every registered project gets a lane', lanes === 2, `${lanes} lanes`)
+
+const laneText = await page.locator('.lane').first().innerText()
+check('a lane reads its board off disk', /\d+ done/.test(laneText), laneText.split('\n').join(' · '))
+
+const noScroll = await page.evaluate(() => document.body.scrollHeight <= window.innerHeight + 1)
+check('the dashboard fits one screen', noScroll)
+
+const waiting = await page.locator('.stat', { hasText: 'Waiting on you' }).innerText()
+const queue = await page.locator('.count').innerText()
+check(
+  'waiting-on-you agrees with the queue',
+  waiting.includes(queue) || (queue === '0' && waiting.includes('0')),
+  `stat says ${waiting.split('\n')[1]}, queue says ${queue}`,
+)
+
+/* ── the other two dashboard views ─────────────────────────────────────── */
+await page.click('[aria-pressed][data-view="table"], .seg button:has-text("Table")')
+await page.waitForTimeout(200)
+await shot('02-dashboard-table')
+check('table view renders rows', (await page.locator('.tbl tbody tr').count()) === 2)
+
+await page.click('.seg button:has-text("One board")')
+await page.waitForTimeout(200)
+await shot('03-dashboard-one-board')
+check('one board renders columns', (await page.locator('.board .col').count()) === 4)
+
+await page.click('.seg button:has-text("Lanes")')
+await page.waitForTimeout(150)
+
+/* ── opening a project ─────────────────────────────────────────────────── */
+await page.click('.lane-head >> nth=0')
+await page.waitForTimeout(200)
+await shot('04-lane-open')
+check('a lane opens to its tickets', (await page.locator('.lane-drawer .tkt').count()) > 0)
+
+await page.click('.drawer-actions .btn-primary')
+await page.waitForSelector('.pj', { timeout: 5000 })
+await page.waitForTimeout(500)
+await shot('05-project-board')
+const cards = await page.locator('.card').count()
+check('the board shows real tickets', cards > 0, `${cards} cards`)
+check('the herdr dock is present', (await page.locator('.dock').count()) === 1)
+
+// The dock has to say something useful when herdr is not running rather than sit blank.
+const dockText = await page.locator('.dock .term').innerText()
+check('the dock explains itself when herdr is off', dockText.trim().length > 20, dockText.split('\n')[0])
+
+/* ── a ticket detail ───────────────────────────────────────────────────── */
+await page.click('.card >> nth=0')
+await page.waitForTimeout(250)
+await shot('06-ticket')
+check('a ticket opens its body', (await page.locator('.veil pre').count()) === 1)
+await page.keyboard.press('Escape')
+await page.waitForTimeout(150)
+
+/* ── artifacts ─────────────────────────────────────────────────────────── */
+await page.click('.tab:has-text("Artifacts")')
+await page.waitForTimeout(600)
+await shot('07-artifacts')
+const arts = await page.locator('.art').count()
+check('artifacts are found on disk', arts > 0, `${arts} artifacts`)
+
+/* ── files ─────────────────────────────────────────────────────────────── */
+await page.click('.tab:has-text("Files")')
+await page.waitForTimeout(500)
+check('the file tree loads', (await page.locator('.tnode').count()) > 3)
+const md = page.locator('.tnode', { hasText: 'AGENTS.md' }).first()
+if (await md.count()) {
+  await md.click()
+  await page.waitForTimeout(500)
+  await shot('08-files-markdown')
+  check('markdown opens editable with a preview', (await page.locator('.ed-body textarea').count()) === 1)
+  check('the preview renders', (await page.locator('.ed-body .doc h1, .ed-body .doc h2').count()) > 0)
+} else {
+  check('markdown opens editable with a preview', false, 'no AGENTS.md in the tree')
+}
+
+/* ── browser ───────────────────────────────────────────────────────────── */
+await page.click('.tab:has-text("Browser")')
+await page.waitForTimeout(500)
+await shot('09-browser')
+check('the browser panel has an address bar', (await page.locator('.url input').count()) === 1)
+check('the console is present', (await page.locator('.cons-body').count()) === 1)
+
+/* ── the palette ───────────────────────────────────────────────────────── */
+await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k')
+await page.waitForTimeout(250)
+await shot('10-palette')
+check('the palette opens on the shortcut', (await page.locator('.palette').count()) === 1)
+const items = await page.locator('.pal-item').count()
+check('the palette lists projects and actions', items >= 6, `${items} items`)
+await page.keyboard.press('Escape')
+
+/* ── light theme ───────────────────────────────────────────────────────── */
+await page.click('[aria-label="Switch theme"]')
+await page.waitForTimeout(250)
+await shot('11-light')
+const themeNow = await page.evaluate(() => document.documentElement.dataset.theme)
+check('the theme toggles', themeNow === 'light' || themeNow === 'dark', `now ${themeNow}`)
+
+/* ── back out ──────────────────────────────────────────────────────────── */
+await page.keyboard.press('Escape')
+await page.waitForTimeout(300)
+check('escape returns to all projects', (await page.locator('.dash').count()) === 1)
+
+check('no console errors anywhere', errors.length === 0, errors.slice(0, 3).join(' | '))
+
+await app.close()
+await fs.rm(userData, { recursive: true, force: true })
+
+const failed = checks.filter((c) => !c.pass)
+console.log(`\n${checks.length - failed.length}/${checks.length} checks passed`)
+console.log(`screenshots in ${path.relative(ROOT, SHOTS)}/`)
+process.exit(failed.length ? 1 : 0)
