@@ -135,7 +135,7 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
 
       {detail && (
         <div className="veil" onClick={() => setDetail(null)}>
-          <div className="palette" style={{ width: 'min(680px, 92vw)' }} onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-modal" onClick={(e) => e.stopPropagation()}>
             <div className="pal-input" style={{ gap: 8 }}>
               <span className="card-id">{detail.id}</span>
               <b style={{ flex: 1, fontSize: 14.5 }}>{detail.title}</b>
@@ -144,17 +144,8 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
                 <Icon name="x" size={14} />
               </button>
             </div>
-            <div className="pal-list" style={{ padding: '14px 16px' }}>
-              <pre
-                style={{
-                  font: '12.5px/1.75 var(--f-mono)',
-                  whiteSpace: 'pre-wrap',
-                  color: 'var(--text-2)',
-                  margin: 0,
-                }}
-              >
-                {detail.body || 'This ticket has no body yet.'}
-              </pre>
+            <div className="sheet-body scroll">
+              <pre className="sheet-text">{detail.body || 'This ticket has no body yet.'}</pre>
               <div className="drawer-actions" style={{ marginTop: 16 }}>
                 {COLS.filter(([s]) => s !== detail.status).map(([s, label]) => (
                   <button

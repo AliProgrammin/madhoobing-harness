@@ -7,45 +7,74 @@ import type { FileNode, Project } from '@shared/types'
 const EDITABLE = /\.(md|txt|json|ts|tsx|js|jsx|mjs|css|html|ya?ml|toml|sh|py|rs|go|sql)$/i
 const MARKDOWN = /\.(md|markdown)$/i
 
+/** A folder shows its contents when open, like every file tree anyone already knows.
+ *  Everything starts closed except the path to what you are looking at. */
 function Tree({
   nodes,
   depth,
   current,
+  open,
+  toggle,
   onPick,
 }: {
   nodes: FileNode[]
   depth: number
   current: string | null
+  open: Set<string>
+  toggle: (path: string) => void
   onPick: (n: FileNode) => void
 }): React.JSX.Element {
-  const [closed, setClosed] = useState<Record<string, boolean>>({})
   return (
     <>
-      {nodes.map((n) => (
-        <div key={n.path}>
-          <button
-            className="tnode"
-            aria-current={current === n.path}
-            style={{ paddingLeft: 8 + depth * 13 }}
-            onClick={() => (n.dir ? setClosed((c) => ({ ...c, [n.path]: !c[n.path] })) : onPick(n))}
-          >
-            <span className="ind">
-              <Icon name={n.dir ? 'folder' : 'file'} size={13} />
-            </span>
-            {n.name}
-          </button>
-          {n.dir && !closed[n.path] && n.children?.length ? (
-            <Tree nodes={n.children} depth={depth + 1} current={current} onPick={onPick} />
-          ) : null}
-        </div>
-      ))}
+      {nodes.map((n) => {
+        const isOpen = open.has(n.path)
+        return (
+          <div key={n.path}>
+            <button
+              className="tnode"
+              aria-current={current === n.path}
+              aria-expanded={n.dir ? isOpen : undefined}
+              title={n.name}
+              style={{ paddingLeft: 6 + depth * 12 }}
+              onClick={() => (n.dir ? toggle(n.path) : onPick(n))}
+            >
+              <span className={`twist ${n.dir ? '' : 'leaf'}`}>
+                {n.dir && <Icon name="chev" size={11} />}
+              </span>
+              <span className="ticon">
+                <Icon name={n.dir ? 'folder' : 'file'} size={12.5} />
+              </span>
+              <span className="tname">{n.name}</span>
+            </button>
+            {n.dir && isOpen && n.children?.length ? (
+              <Tree
+                nodes={n.children}
+                depth={depth + 1}
+                current={current}
+                open={open}
+                toggle={toggle}
+                onPick={onPick}
+              />
+            ) : null}
+          </div>
+        )
+      })}
     </>
   )
+}
+
+/** Only what the harness owns, or everything. The harness view is the one you want most
+ *  days: tickets, milestones, memory and the agreed artifacts. */
+function onlyFactory(nodes: FileNode[]): FileNode[] {
+  const keep = new Set(['.factory', 'AGENTS.md', 'README.md', '.claude'])
+  return nodes.filter((n) => keep.has(n.name))
 }
 
 export function FilesPanel({ project }: { project: Project }): React.JSX.Element {
   const say = useStore((s) => s.say)
   const [tree, setTree] = useState<FileNode[]>([])
+  const [scope, setScope] = useState<'harness' | 'all'>('harness')
+  const [open, setOpen] = useState<Set<string>>(new Set(['.factory', '.factory/tickets']))
   const [file, setFile] = useState<string | null>(null)
   const [content, setContent] = useState<{ text: string | null; url: string; ext: string } | null>(null)
   const [draft, setDraft] = useState('')
@@ -57,6 +86,16 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
       if (r.ok) setTree(r.data)
     })
   }, [project.id])
+
+  const shown = useMemo(() => (scope === 'all' ? tree : onlyFactory(tree)), [tree, scope])
+
+  const toggle = (path: string): void =>
+    setOpen((s) => {
+      const next = new Set(s)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
 
   const openFile = async (rel: string): Promise<void> => {
     const r = await window.harness.files.read(project.id, rel)
@@ -84,15 +123,44 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
 
   return (
     <div className="panel" style={{ flexDirection: 'row' }}>
-      <nav className="tree scroll" aria-label="Files">
-        <Tree nodes={tree} depth={0} current={file} onPick={(n) => void openFile(n.path)} />
+      <nav className="tree" aria-label="Files">
+        <div className="tree-head">
+          <div className="seg" style={{ flex: 1 }}>
+            <button
+              style={{ flex: 1, justifyContent: 'center' }}
+              aria-pressed={scope === 'harness'}
+              onClick={() => setScope('harness')}
+            >
+              Harness
+            </button>
+            <button
+              style={{ flex: 1, justifyContent: 'center' }}
+              aria-pressed={scope === 'all'}
+              onClick={() => setScope('all')}
+            >
+              All files
+            </button>
+          </div>
+        </div>
+        <div className="tree-body scroll">
+          <Tree
+            nodes={shown}
+            depth={0}
+            current={file}
+            open={open}
+            toggle={toggle}
+            onPick={(n) => void openFile(n.path)}
+          />
+        </div>
       </nav>
 
       <div className="editor">
         {file ? (
           <>
             <div className="ed-head">
-              <span className="chip">{file.split('/').pop()}</span>
+              <span className="chip" title={file}>
+                {file.split('/').pop()}
+              </span>
               {canEdit ? (
                 <>
                   <span className="dim3" style={{ fontSize: 11.5 }}>

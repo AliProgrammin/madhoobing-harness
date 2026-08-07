@@ -110,7 +110,7 @@ const noScroll = await page.evaluate(() => document.body.scrollHeight <= window.
 check('the dashboard fits one screen', noScroll)
 
 const waiting = await page.locator('.stat', { hasText: 'Waiting on you' }).innerText()
-const queue = await page.locator('.count').innerText()
+const queue = await page.locator('.box-attn .count').innerText()
 check(
   'waiting-on-you agrees with the queue',
   waiting.includes(queue) || (queue === '0' && waiting.includes('0')),

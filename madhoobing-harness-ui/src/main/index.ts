@@ -9,6 +9,7 @@ import * as factoryApi from './factory.js'
 import * as herdr from './herdr.js'
 import * as files from './files.js'
 import * as terminal from './terminal.js'
+import * as lavish from './lavish.js'
 import type { Attention, Status } from '../shared/types.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
@@ -269,6 +270,12 @@ function register(): void {
     if (!p) throw new Error('Unknown project')
     return shell.openPath(files.inside(p.path, rel))
   })
+
+  handle('lavish:sessions', async () => {
+    const projects = await registry.list()
+    return lavish.sessions(projects.map((p) => ({ id: p.id, path: p.path })))
+  })
+  handle('lavish:end', (file: string) => lavish.end(file))
 
   handle('herdr:status', () => ({
     running: terminal.installed(),

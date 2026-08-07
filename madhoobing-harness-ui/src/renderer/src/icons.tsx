@@ -36,8 +36,8 @@ export function Icon({ name, size = 14, width = 1.75 }: { name: string; size?: n
   )
 }
 
-/** The product mark. The same four lanes as the app icon, so the thing in the top bar and
- *  the thing in the dock are one mark rather than two designs. */
+/** The product mark: a prompt with an agent working beside it. The same drawing as the
+ *  app icon, so the thing in your dock and the thing in the window are one mark. */
 export function Mark({ size = 24 }: { size?: number }): React.JSX.Element {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -49,11 +49,11 @@ export function Mark({ size = 24 }: { size?: number }): React.JSX.Element {
           <stop offset="1" stopColor="#4433CE" />
         </linearGradient>
       </defs>
-      <rect x="4.6" y="7.2" width="7.4" height="2.3" rx="1.15" fill="#17C4A0" />
-      <rect x="12.6" y="7.2" width="3.6" height="2.3" rx="1.15" fill="#FFB020" />
-      <rect x="4.6" y="10.8" width="11.6" height="2.3" rx="1.15" fill="#fff" />
-      <rect x="4.6" y="14.4" width="5.4" height="2.3" rx="1.15" fill="#fff" opacity="0.45" />
-      <circle cx="18.6" cy="8.35" r="1.5" fill="#17C4A0" />
+      <g fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9">
+        <path d="M7.4 8.6 L10.9 12 L7.4 15.4" />
+        <path d="M13.2 15.4 H16.4" strokeOpacity="0.55" />
+      </g>
+      <circle cx="17.6" cy="8.6" r="1.5" fill="#17C4A0" />
     </svg>
   )
 }

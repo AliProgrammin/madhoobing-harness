@@ -38,9 +38,13 @@ export function App(): React.JSX.Element {
   // The board comes from disk and the agents come from herdr. Only one of those announces
   // itself, so the other gets asked.
   useEffect(() => {
-    const poll = useStore.getState().pollPanes
-    void poll()
-    const timer = setInterval(() => void poll(), 2500)
+    const { pollPanes, pollLavish } = useStore.getState()
+    const poll = (): void => {
+      void pollPanes()
+      void pollLavish()
+    }
+    poll()
+    const timer = setInterval(poll, 2500)
     return () => clearInterval(timer)
   }, [])
 

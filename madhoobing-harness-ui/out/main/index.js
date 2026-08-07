@@ -18,7 +18,7 @@ const KIND_COLORS = {
   people: "#FF5C5C",
   default: "#8A93A3"
 };
-const run = promisify(execFile);
+const run$1 = promisify(execFile);
 const AS_NODE = { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
 const FACTORY_DIR = ".factory";
 function isProject(dir2) {
@@ -31,7 +31,7 @@ async function factory(dir2, args) {
   const cli = cliPath(dir2);
   if (!existsSync(cli)) throw new Error(`No factory CLI in ${dir2}. Run factory init there first.`);
   try {
-    const { stdout } = await run(process.execPath, [cli, ...args, "--json"], {
+    const { stdout } = await run$1(process.execPath, [cli, ...args, "--json"], {
       cwd: dir2,
       env: AS_NODE,
       timeout: 15e3,
@@ -153,7 +153,7 @@ async function readKind(dir2) {
 async function createProject(cli, parent, name, kind) {
   const dir2 = path.join(parent, name);
   if (existsSync(dir2)) throw new Error(`${name} already exists in that folder.`);
-  const { stdout } = await run(process.execPath, [cli, "create", dir2, "--json"], {
+  const { stdout } = await run$1(process.execPath, [cli, "create", dir2, "--json"], {
     cwd: parent,
     env: AS_NODE,
     timeout: 3e4
@@ -180,7 +180,7 @@ async function prepareProject(dir2) {
   const steps = [];
   const attempt = async (step, cmd, args) => {
     try {
-      await run(cmd, args, { cwd: dir2, env: AS_NODE, timeout: 18e4 });
+      await run$1(cmd, args, { cwd: dir2, env: AS_NODE, timeout: 18e4 });
       steps.push({ step, ok: true, detail: "" });
     } catch (err) {
       steps.push({ step, ok: false, detail: String(err?.stderr || err?.message || err).split("\n")[0] });
@@ -579,6 +579,66 @@ function detach(projectId) {
 function detachAll() {
   for (const id of [...terminals.keys()]) detach(id);
 }
+const run = promisify(execFile);
+const STATE = path.join(os.homedir(), ".lavish-axi", "state.json");
+function listening(url) {
+  return new Promise((resolve) => {
+    let port = 0;
+    try {
+      port = Number(new URL(url).port) || 80;
+    } catch {
+      return resolve(false);
+    }
+    const sock = net.createConnection({ host: "127.0.0.1", port });
+    const done = (up) => {
+      sock.destroy();
+      resolve(up);
+    };
+    sock.setTimeout(600);
+    sock.on("connect", () => done(true));
+    sock.on("error", () => done(false));
+    sock.on("timeout", () => done(false));
+  });
+}
+async function titleOf(file2) {
+  try {
+    const html = await promises.readFile(file2, "utf8");
+    const match = html.match(/<title>([^<]{1,120})<\/title>/i);
+    if (match) return match[1].trim();
+  } catch {
+  }
+  return path.basename(file2, ".html");
+}
+async function sessions(projects) {
+  if (!existsSync(STATE)) return [];
+  let state;
+  try {
+    state = JSON.parse(await promises.readFile(STATE, "utf8"));
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const [id, s] of Object.entries(state?.sessions ?? {})) {
+    if (String(s?.status || "") !== "open") continue;
+    const url = String(s?.url || "");
+    if (!url || !await listening(url)) continue;
+    const file2 = String(s?.file || "");
+    const owner = projects.find((p) => path.resolve(file2).startsWith(path.resolve(p.path) + path.sep));
+    out.push({
+      id,
+      url,
+      file: file2,
+      title: await titleOf(file2),
+      status: String(s.status),
+      pending: Number(s?.pending_prompts ?? 0),
+      projectId: owner?.id ?? null
+    });
+  }
+  return out;
+}
+async function end(file2) {
+  await run("npx", ["-y", "lavish-axi", "end", file2], { timeout: 3e4 });
+}
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const DEV = !!process.env.ELECTRON_RENDERER_URL;
 const E2E = !!process.env.HARNESS_E2E;
@@ -792,6 +852,11 @@ function register() {
     if (!p) throw new Error("Unknown project");
     return shell.openPath(inside(p.path, rel));
   });
+  handle("lavish:sessions", async () => {
+    const projects = await list();
+    return sessions(projects.map((p) => ({ id: p.id, path: p.path })));
+  });
+  handle("lavish:end", (file2) => end(file2));
   handle("herdr:status", () => ({
     running: installed(),
     installed: installed(),

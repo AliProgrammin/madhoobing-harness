@@ -9,19 +9,19 @@
       <stop offset="0.45" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
     <filter id="lift" x="-25%" y="-25%" width="150%" height="150%">
-      <feDropShadow dx="0" dy="16" stdDeviation="26" flood-color="#150E3D" flood-opacity="0.4"/>
+      <feDropShadow dx="0" dy="14" stdDeviation="24" flood-color="#150E3D" flood-opacity="0.42"/>
     </filter>
   </defs>
 
   <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
   <rect width="1024" height="1024" rx="230" fill="url(#gloss)"/>
 
-  <g filter="url(#lift)">
-    <rect x="176" y="330" width="330" height="92" rx="46" fill="#17C4A0"/>
-    <rect x="530" y="330" width="162" height="92" rx="46" fill="#FFB020"/>
-    <rect x="176" y="466" width="516" height="92" rx="46" fill="#FFFFFF"/>
-    <rect x="176" y="602" width="242" height="92" rx="46" fill="#FFFFFF" opacity="0.45"/>
-    <circle cx="792" cy="376" r="46" fill="#17C4A0"/>
-    <circle cx="792" cy="376" r="82" fill="none" stroke="#17C4A0" stroke-opacity="0.45" stroke-width="15"/>
+  <g filter="url(#lift)" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The prompt: a shell caret. What you type into, and what an agent answers from. -->
+    <path d="M330 372 L470 512 L330 652" stroke-width="74"/>
+    <!-- The agents on the line, one still working. -->
+    <path d="M566 652 H700" stroke-width="74" stroke-opacity="0.55"/>
   </g>
+  <circle cx="762" cy="372" r="52" fill="#17C4A0"/>
+  <circle cx="762" cy="372" r="92" fill="none" stroke="#17C4A0" stroke-opacity="0.45" stroke-width="16"/>
 </svg>

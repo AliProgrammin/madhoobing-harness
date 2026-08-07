@@ -129,13 +129,22 @@ svg{display:block;flex:none}
 .dash{
   flex:1;min-height:0;display:grid;gap:12px;padding:13px 14px;
   grid-template-columns:minmax(320px,0.85fr) minmax(0,1.15fr);
-  grid-template-rows:auto minmax(0,1fr);
-  grid-template-areas:"now attn" "proj proj";
+  grid-template-areas:"now attn" "lav lav" "proj proj";
+  grid-template-rows:auto auto minmax(0,1fr);
 }
 .box-now{grid-area:now} .box-attn{grid-area:attn}
 /* Hugs its content when there are few projects, fills and scrolls when there are many.
    An empty bordered box stretched down the screen reads as something missing. */
 .box-proj{grid-area:proj;align-self:start;max-height:100%}
+.box-lavish{grid-area:lav;align-self:start;max-height:34vh}
+.lav{
+  display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:var(--r-md);
+  border:1px solid var(--line-soft);background:var(--sunken);margin-bottom:6px;
+}
+.lav:last-child{margin-bottom:0}
+.lav-body{flex:1;min-width:0}
+.lav-title{font-size:12.5px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lav-url{font-size:11px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .box{
   background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
   display:flex;flex-direction:column;min-height:0;overflow:hidden;
@@ -409,14 +418,30 @@ svg{display:block;flex:none}
 .mini .mk.b{border-left:2px solid var(--work)}
 
 /* files */
-.tree{width:236px;flex:none;border-right:1px solid var(--line);background:var(--surface);padding:8px 6px}
+.tree{
+  width:260px;flex:none;border-right:1px solid var(--line);background:var(--surface);
+  display:flex;flex-direction:column;min-height:0;
+}
+.tree-head{flex:none;padding:8px;border-bottom:1px solid var(--line-soft);display:flex}
+.tree-head .seg button{font-size:11.5px}
+.tree-body{flex:1;min-height:0;padding:6px 6px 14px}
 .tnode{
-  display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border-radius:var(--r-sm);
+  display:flex;align-items:center;gap:5px;height:24px;padding-right:8px;border-radius:var(--r-sm);
   font-size:12.5px;color:var(--text-2);width:100%;text-align:left;
+  /* A long filename truncates instead of wrapping into the row below it. */
+  white-space:nowrap;overflow:hidden;
 }
 .tnode:hover{background:var(--track);color:var(--text)}
 .tnode[aria-current="true"]{background:var(--accent-bg);color:var(--accent);font-weight:550}
-.tnode .ind{width:12px;flex:none}
+.tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.twist{
+  width:13px;flex:none;display:grid;place-items:center;color:var(--text-3);
+  transition:transform var(--dur) var(--ease);
+}
+.twist.leaf{opacity:0}
+.tnode[aria-expanded="true"] .twist{transform:rotate(90deg)}
+.ticon{flex:none;display:grid;place-items:center;color:var(--text-3)}
+.tnode[aria-current="true"] .ticon{color:var(--accent)}
 .editor{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
 .ed-head{
   height:34px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;
@@ -494,7 +519,19 @@ svg{display:block;flex:none}
 .empty p{margin:0 0 16px;color:var(--text-3);font-size:12.5px}
 
 /* command palette */
-.veil{position:fixed;inset:0;background:#0009;backdrop-filter:blur(3px);display:grid;place-items:start center;padding-top:14vh;z-index:50}
+.veil{position:fixed;inset:0;background:#0009;backdrop-filter:blur(3px);display:grid;place-items:start center;padding-top:10vh;z-index:50}
+/* A ticket is a document. It gets a document's worth of room, and scrolls inside itself
+   rather than growing past the window. */
+.sheet-modal{
+  width:min(880px,92vw);max-height:78vh;display:flex;flex-direction:column;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+  box-shadow:0 24px 60px -18px #000A;overflow:hidden;
+}
+.sheet-body{flex:1;min-height:0;padding:18px 22px 22px}
+.sheet-text{
+  font:13px/1.8 var(--f-mono);white-space:pre-wrap;word-break:break-word;
+  color:var(--text-2);margin:0;
+}
 .palette{width:min(560px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 24px 60px -18px #000A;overflow:hidden}
 .pal-input{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid var(--line-soft)}
 .pal-input input{flex:1;background:none;border:0;outline:0;font-size:14.5px}

@@ -162,8 +162,51 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
   )
 }
 
+function LavishBox(): React.JSX.Element | null {
+  const { lavish, projects, openInBrowser, say, pollLavish } = useStore()
+  if (!lavish.length) return null
+  return (
+    <section className="box box-lavish">
+      <header className="box-head">
+        <Icon name="eye" size={14} />
+        Review sessions<span className="rule" />
+        <span className="count">{lavish.length}</span>
+      </header>
+      <div className="box-in scroll">
+        {lavish.map((s) => {
+          const owner = projects.find((p) => p.id === s.projectId)
+          return (
+            <div className="lav" key={s.id}>
+              <span className="swatch" style={{ background: owner?.color ?? 'var(--text-3)' }} />
+              <span className="lav-body">
+                <div className="lav-title">{s.title}</div>
+                <div className="lav-url mono">{s.url.replace('http://', '')}</div>
+              </span>
+              {s.pending > 0 && <span className="need-pill">{s.pending} queued</span>}
+              <button className="btn btn-sm" onClick={() => void openInBrowser(s.url, s.projectId ?? undefined)}>
+                Open
+              </button>
+              <button
+                className="btn btn-sm btn-ghost"
+                title="End this session"
+                onClick={async () => {
+                  const r = await window.harness.lavish.end(s.file)
+                  say(r.ok ? 'Session ended' : r.error)
+                  await pollLavish()
+                }}
+              >
+                End
+              </button>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 export function Dashboard(): React.JSX.Element {
-  const { projects, states, attention, view, filter, set, open, addProject, scanProjects } = useStore()
+  const { projects, states, attention, lavish, view, filter, set, open, addProject, scanProjects } = useStore()
   const shown = filter ? projects.filter((p) => p.id === filter) : projects
   const list = Object.values(states)
   const working = list.filter((s) => s.agent === 'working').length
@@ -317,6 +360,8 @@ export function Dashboard(): React.JSX.Element {
           )}
         </div>
       </section>
+
+      <LavishBox />
 
       <section className="box box-proj">
         <header className="box-head">

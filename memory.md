@@ -32,6 +32,13 @@ One line each, dated, with the reason.
   reported, so it answered identically every turn until the budget ran out. In-flight work now gets
   a non-blocking reminder instead.
 
+- 2026-08-07: **The harness stands alone; the UI depends on it.** madhoob-harness works with
+  nothing but node and a terminal - the CLI, AGENTS.md, the skills and the hook are the whole
+  product, and an agent never needs the UI to use them. madhoobing-harness-ui is a viewer and a
+  driver: it reads `.factory/` and shells the project's own `./factory`, so removing the app leaves
+  every project working. The dependency runs one way, and every change is judged by it: nothing goes
+  into the harness to serve the UI, and the UI adapts to whatever the harness does.
+
 - 2026-08-06: **A question ends the turn.** The agent takes every other ticket first, and once the
   user's answer is the only thing left it asks and stops: their reply is what restarts it. In
   project7 it asked for approval of a mock, built the whole backend behind it, then had nothing left

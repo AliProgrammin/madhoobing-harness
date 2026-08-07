@@ -96,3 +96,14 @@ export const KIND_COLORS: Record<string, string> = {
   people: '#FF5C5C',
   default: '#8A93A3',
 }
+
+/** A Lavish review session: an artifact being served for the user to annotate. */
+export interface LavishSession {
+  id: string
+  url: string
+  file: string
+  title: string
+  status: string
+  pending: number
+  projectId: string | null
+}

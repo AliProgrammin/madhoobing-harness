@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Attention, Project, ProjectState } from '@shared/types'
+import type { Attention, LavishSession, Project, ProjectState } from '@shared/types'
 
 export type Tab = 'board' | 'artifacts' | 'files' | 'browser'
 export type View = 'lanes' | 'table' | 'board'
@@ -8,6 +8,7 @@ interface State {
   projects: Project[]
   states: Record<string, ProjectState>
   attention: Attention[]
+  lavish: LavishSession[]
   openId: string | null
   tab: Tab
   view: View
@@ -27,6 +28,8 @@ interface State {
   set: <K extends keyof State>(key: K, value: State[K]) => void
   say: (message: string) => void
   pollPanes: () => Promise<void>
+  pollLavish: () => Promise<void>
+  openInBrowser: (url: string, projectId?: string) => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
   addProject: () => Promise<void>
   scanProjects: () => Promise<void>
@@ -38,6 +41,7 @@ export const useStore = create<State>((set, get) => ({
   projects: [],
   states: {},
   attention: [],
+  lavish: [],
   openId: null,
   tab: 'board',
   view: 'lanes',
@@ -98,6 +102,21 @@ export const useStore = create<State>((set, get) => ({
       }
       return changed ? { states } : {}
     })
+  },
+
+  pollLavish: async () => {
+    const res = await window.harness.lavish.sessions()
+    if (!res.ok) return
+    if (JSON.stringify(get().lavish) !== JSON.stringify(res.data)) set({ lavish: res.data })
+  },
+
+  /** A Lavish page belongs in the app's own browser, not in whichever browser the agent
+   *  happened to launch. Opening one lands you in the project it belongs to. */
+  openInBrowser: async (url, projectId) => {
+    const target = projectId ?? get().openId
+    if (target && target !== get().openId) await get().open(target, 'browser')
+    else set({ tab: 'browser' })
+    await window.harness.preview.navigate(url)
   },
 
   refresh: async (id) => {

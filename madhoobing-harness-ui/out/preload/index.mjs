@@ -30,6 +30,10 @@ const api = {
     artifacts: (id) => call("files:artifacts", id),
     open: (id, rel) => call("files:open", id, rel)
   },
+  lavish: {
+    sessions: () => call("lavish:sessions"),
+    end: (file) => call("lavish:end", file)
+  },
   herdr: {
     status: () => call("herdr:status"),
     pane: (paneId) => call("herdr:pane", paneId),

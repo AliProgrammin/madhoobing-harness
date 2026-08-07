@@ -1,7 +1,7 @@
 // The bridge. Every call returns {ok,data} or {ok,error} so the renderer always has
 // something to show, including when the CLI refuses.
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Artifact, Attention, FileNode, Project, ProjectState, Status } from '../shared/types.js'
+import type { Artifact, Attention, FileNode, LavishSession, Project, ProjectState, Status } from '../shared/types.js'
 
 type Res<T> = { ok: true; data: T } | { ok: false; error: string }
 const call = <T>(ch: string, ...args: unknown[]): Promise<Res<T>> => ipcRenderer.invoke(ch, ...args)
@@ -37,6 +37,10 @@ const api = {
     write: (id: string, rel: string, text: string) => call<void>('files:write', id, rel, text),
     artifacts: (id: string) => call<Artifact[]>('files:artifacts', id),
     open: (id: string, rel: string) => call<string>('files:open', id, rel),
+  },
+  lavish: {
+    sessions: () => call<LavishSession[]>('lavish:sessions'),
+    end: (file: string) => call<void>('lavish:end', file),
   },
   herdr: {
     status: () => call<{ running: boolean; installed: boolean; socket: string }>('herdr:status'),

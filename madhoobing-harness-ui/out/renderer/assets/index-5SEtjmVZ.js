@@ -12542,6 +12542,7 @@ const useStore = create((set, get) => ({
   projects: [],
   states: {},
   attention: [],
+  lavish: [],
   openId: null,
   tab: "board",
   view: "lanes",
@@ -12594,6 +12595,19 @@ const useStore = create((set, get) => ({
       }
       return changed ? { states } : {};
     });
+  },
+  pollLavish: async () => {
+    const res = await window.harness.lavish.sessions();
+    if (!res.ok) return;
+    if (JSON.stringify(get().lavish) !== JSON.stringify(res.data)) set({ lavish: res.data });
+  },
+  /** A Lavish page belongs in the app's own browser, not in whichever browser the agent
+   *  happened to launch. Opening one lands you in the project it belongs to. */
+  openInBrowser: async (url, projectId) => {
+    const target = projectId ?? get().openId;
+    if (target && target !== get().openId) await get().open(target, "browser");
+    else set({ tab: "browser" });
+    await window.harness.preview.navigate(url);
   },
   refresh: async (id) => {
     const res = await window.harness.project.state(id);
@@ -12681,11 +12695,11 @@ function Mark({ size = 24 }) {
       /* @__PURE__ */ jsxRuntimeExports.jsx("stop", { offset: "0.5", stopColor: "#6B5CFF" }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("stop", { offset: "1", stopColor: "#4433CE" })
     ] }) }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "4.6", y: "7.2", width: "7.4", height: "2.3", rx: "1.15", fill: "#17C4A0" }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "12.6", y: "7.2", width: "3.6", height: "2.3", rx: "1.15", fill: "#FFB020" }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "4.6", y: "10.8", width: "11.6", height: "2.3", rx: "1.15", fill: "#fff" }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("rect", { x: "4.6", y: "14.4", width: "5.4", height: "2.3", rx: "1.15", fill: "#fff", opacity: "0.45" }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("circle", { cx: "18.6", cy: "8.35", r: "1.5", fill: "#17C4A0" })
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("g", { fill: "none", stroke: "#fff", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.9", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("path", { d: "M7.4 8.6 L10.9 12 L7.4 15.4" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("path", { d: "M13.2 15.4 H16.4", strokeOpacity: "0.55" })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("circle", { cx: "17.6", cy: "8.6", r: "1.5", fill: "#17C4A0" })
   ] });
 }
 const LABEL$1 = {
@@ -12819,8 +12833,48 @@ function Lane({ project, state }) {
     ] })
   ] });
 }
+function LavishBox() {
+  const { lavish, projects, openInBrowser, say, pollLavish } = useStore();
+  if (!lavish.length) return null;
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "box box-lavish", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "box-head", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "eye", size: 14 }),
+      "Review sessions",
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rule" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "count", children: lavish.length })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "box-in scroll", children: lavish.map((s15) => {
+      const owner = projects.find((p) => p.id === s15.projectId);
+      return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "lav", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "swatch", style: { background: owner?.color ?? "var(--text-3)" } }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "lav-body", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "lav-title", children: s15.title }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "lav-url mono", children: s15.url.replace("http://", "") })
+        ] }),
+        s15.pending > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "need-pill", children: [
+          s15.pending,
+          " queued"
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-sm", onClick: () => void openInBrowser(s15.url, s15.projectId ?? void 0), children: "Open" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "btn btn-sm btn-ghost",
+            title: "End this session",
+            onClick: async () => {
+              const r = await window.harness.lavish.end(s15.file);
+              say(r.ok ? "Session ended" : r.error);
+              await pollLavish();
+            },
+            children: "End"
+          }
+        )
+      ] }, s15.id);
+    }) })
+  ] });
+}
 function Dashboard() {
-  const { projects, states, attention, view, filter, set, open, addProject, scanProjects } = useStore();
+  const { projects, states, attention, lavish, view, filter, set, open, addProject, scanProjects } = useStore();
   const shown = filter ? projects.filter((p) => p.id === filter) : projects;
   const list2 = Object.values(states);
   const working = list2.filter((s15) => s15.agent === "working").length;
@@ -12956,6 +13010,7 @@ function Dashboard() {
         ] })
       ] }) })
     ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(LavishBox, {}),
     /* @__PURE__ */ jsxRuntimeExports.jsxs("section", { className: "box box-proj", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("header", { className: "box-head", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "board", size: 14 }),
@@ -13157,26 +13212,15 @@ function BoardPanel({ project }) {
         " — the CLI stays the only writer, and a refusal shows here rather than being worked around."
       ] })
     ] }),
-    detail && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "veil", onClick: () => setDetail(null), children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "palette", style: { width: "min(680px, 92vw)" }, onClick: (e) => e.stopPropagation(), children: [
+    detail && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "veil", onClick: () => setDetail(null), children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "sheet-modal", onClick: (e) => e.stopPropagation(), children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pal-input", style: { gap: 8 }, children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "card-id", children: detail.id }),
         /* @__PURE__ */ jsxRuntimeExports.jsx("b", { style: { flex: 1, fontSize: 14.5 }, children: detail.title }),
         /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "chip", children: detail.status }),
         /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "iconbtn", onClick: () => setDetail(null), "aria-label": "Close", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "x", size: 14 }) })
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pal-list", style: { padding: "14px 16px" }, children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "pre",
-          {
-            style: {
-              font: "12.5px/1.75 var(--f-mono)",
-              whiteSpace: "pre-wrap",
-              color: "var(--text-2)",
-              margin: 0
-            },
-            children: detail.body || "This ticket has no body yet."
-          }
-        ),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "sheet-body scroll", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("pre", { className: "sheet-text", children: detail.body || "This ticket has no body yet." }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "drawer-actions", style: { marginTop: 16 }, children: [
           COLS.filter(([s15]) => s15 !== detail.status).map(([s15, label]) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "button",
@@ -15515,29 +15559,52 @@ function Tree({
   nodes,
   depth,
   current,
+  open,
+  toggle,
   onPick
 }) {
-  const [closed, setClosed] = reactExports.useState({});
-  return /* @__PURE__ */ jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment, { children: nodes.map((n) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs(
-      "button",
-      {
-        className: "tnode",
-        "aria-current": current === n.path,
-        style: { paddingLeft: 8 + depth * 13 },
-        onClick: () => n.dir ? setClosed((c) => ({ ...c, [n.path]: !c[n.path] })) : onPick(n),
-        children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "ind", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: n.dir ? "folder" : "file", size: 13 }) }),
-          n.name
-        ]
-      }
-    ),
-    n.dir && !closed[n.path] && n.children?.length ? /* @__PURE__ */ jsxRuntimeExports.jsx(Tree, { nodes: n.children, depth: depth + 1, current, onPick }) : null
-  ] }, n.path)) });
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(jsxRuntimeExports.Fragment, { children: nodes.map((n) => {
+    const isOpen = open.has(n.path);
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          className: "tnode",
+          "aria-current": current === n.path,
+          "aria-expanded": n.dir ? isOpen : void 0,
+          title: n.name,
+          style: { paddingLeft: 6 + depth * 12 },
+          onClick: () => n.dir ? toggle(n.path) : onPick(n),
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `twist ${n.dir ? "" : "leaf"}`, children: n.dir && /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "chev", size: 11 }) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "ticon", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: n.dir ? "folder" : "file", size: 12.5 }) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "tname", children: n.name })
+          ]
+        }
+      ),
+      n.dir && isOpen && n.children?.length ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+        Tree,
+        {
+          nodes: n.children,
+          depth: depth + 1,
+          current,
+          open,
+          toggle,
+          onPick
+        }
+      ) : null
+    ] }, n.path);
+  }) });
+}
+function onlyFactory(nodes) {
+  const keep = /* @__PURE__ */ new Set([".factory", "AGENTS.md", "README.md", ".claude"]);
+  return nodes.filter((n) => keep.has(n.name));
 }
 function FilesPanel({ project }) {
   const say = useStore((s15) => s15.say);
   const [tree, setTree] = reactExports.useState([]);
+  const [scope, setScope] = reactExports.useState("harness");
+  const [open, setOpen] = reactExports.useState(/* @__PURE__ */ new Set([".factory", ".factory/tickets"]));
   const [file, setFile] = reactExports.useState(null);
   const [content, setContent] = reactExports.useState(null);
   const [draft, setDraft] = reactExports.useState("");
@@ -15548,6 +15615,13 @@ function FilesPanel({ project }) {
       if (r.ok) setTree(r.data);
     });
   }, [project.id]);
+  const shown = reactExports.useMemo(() => scope === "all" ? tree : onlyFactory(tree), [tree, scope]);
+  const toggle = (path) => setOpen((s15) => {
+    const next = new Set(s15);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    return next;
+  });
   const openFile = async (rel) => {
     const r = await window.harness.files.read(project.id, rel);
     if (!r.ok) return say(r.error);
@@ -15569,10 +15643,42 @@ function FilesPanel({ project }) {
   );
   const canEdit = !!file && EDITABLE.test(file) && content?.text !== null;
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "panel", style: { flexDirection: "row" }, children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsx("nav", { className: "tree scroll", "aria-label": "Files", children: /* @__PURE__ */ jsxRuntimeExports.jsx(Tree, { nodes: tree, depth: 0, current: file, onPick: (n) => void openFile(n.path) }) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("nav", { className: "tree", "aria-label": "Files", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "tree-head", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "seg", style: { flex: 1 }, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            style: { flex: 1, justifyContent: "center" },
+            "aria-pressed": scope === "harness",
+            onClick: () => setScope("harness"),
+            children: "Harness"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            style: { flex: 1, justifyContent: "center" },
+            "aria-pressed": scope === "all",
+            onClick: () => setScope("all"),
+            children: "All files"
+          }
+        )
+      ] }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "tree-body scroll", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+        Tree,
+        {
+          nodes: shown,
+          depth: 0,
+          current: file,
+          open,
+          toggle,
+          onPick: (n) => void openFile(n.path)
+        }
+      ) })
+    ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "editor", children: file ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "ed-head", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "chip", children: file.split("/").pop() }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "chip", title: file, children: file.split("/").pop() }),
         canEdit ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "dim3", style: { fontSize: 11.5 }, children: dirty ? "Unsaved changes" : "Saved" }),
           MARKDOWN.test(file) && /* @__PURE__ */ jsxRuntimeExports.jsxs("button", { className: "btn btn-sm btn-ghost", onClick: () => setPreview((p) => !p), children: [
@@ -24771,9 +24877,13 @@ function App() {
   }, [load]);
   reactExports.useEffect(() => window.harness.on("project:changed", (id) => void refresh(id)), [refresh]);
   reactExports.useEffect(() => {
-    const poll = useStore.getState().pollPanes;
-    void poll();
-    const timer = setInterval(() => void poll(), 2500);
+    const { pollPanes, pollLavish } = useStore.getState();
+    const poll = () => {
+      void pollPanes();
+      void pollLavish();
+    };
+    poll();
+    const timer = setInterval(poll, 2500);
     return () => clearInterval(timer);
   }, []);
   reactExports.useEffect(() => {
