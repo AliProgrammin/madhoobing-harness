@@ -19,6 +19,16 @@ const DOT: Record<AgentState, string> = {
 
 const total = (b: Board): number => b.todo + b.prog + b.review + b.done
 
+const home = (p: string): string => p.replace(/^\/Users\/[^/]+/, '~')
+/** The lane already says the project's name, so the line under it says where that name
+ *  lives. Half the string was the name repeated, which is what pushed it off the end. */
+const parentOf = (p: string): string => home(p).split('/').slice(0, -1).join('/') || '/'
+/** Trim from the front. The end of a path is what tells two projects apart, and CSS
+ *  ellipsis only ever eats the end - reversing the text direction to fix that reorders
+ *  the leading ~ to the wrong side. */
+const fromRight = (text: string, max = 32): string =>
+  text.length <= max ? text : '…' + text.slice(-(max - 1))
+
 export function Bar({ board }: { board: Board }): React.JSX.Element {
   const t = Math.max(total(board), 1)
   const seg = (n: number, cls: string, label: string): React.JSX.Element | null =>
@@ -51,7 +61,9 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
         <span className="lane-mark" style={{ background: project.color }} />
         <span className="lane-id">
           <div className="lane-name">{project.name}</div>
-          <div className="lane-path">{project.path.replace(/^\/Users\/[^/]+/, '~')}</div>
+          <div className="lane-path" title={home(project.path)}>
+            {fromRight(parentOf(project.path))}
+          </div>
         </span>
         <span className="lane-state">
           <span className={`dot ${DOT[agent]}`} />
@@ -97,6 +109,21 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
       {isOpen && (
         <div className="lane-drawer">
           <div className="eyebrow">
+            Where it lives<span className="rule" />
+          </div>
+          <div className="pathrow">
+            <span className="mono">{home(project.path)}</span>
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={() => {
+                void navigator.clipboard.writeText(project.path)
+                useStore.getState().say('Path copied')
+              }}
+            >
+              Copy
+            </button>
+          </div>
+          <div className="eyebrow" style={{ marginTop: 14 }}>
             Open work<span className="rule" />
           </div>
           <div className="ticketrow">

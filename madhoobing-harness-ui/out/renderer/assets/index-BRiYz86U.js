@@ -12677,6 +12677,9 @@ const DOT$1 = {
   unknown: "dot-idle"
 };
 const total = (b) => b.todo + b.prog + b.review + b.done;
+const home = (p) => p.replace(/^\/Users\/[^/]+/, "~");
+const parentOf = (p) => home(p).split("/").slice(0, -1).join("/") || "/";
+const fromRight = (text, max = 32) => text.length <= max ? text : "…" + text.slice(-(max - 1));
 function Bar({ board }) {
   const t = Math.max(total(board), 1);
   const seg = (n, cls, label) => n ? /* @__PURE__ */ jsxRuntimeExports.jsx("i", { className: cls, style: { flex: n / t }, title: `${n} ${label}` }, cls) : null;
@@ -12705,7 +12708,7 @@ function Lane({ project, state }) {
           /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "lane-mark", style: { background: project.color } }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "lane-id", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "lane-name", children: project.name }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "lane-path", children: project.path.replace(/^\/Users\/[^/]+/, "~") })
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "lane-path", title: home(project.path), children: fromRight(parentOf(project.path)) })
           ] }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "lane-state", children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `dot ${DOT$1[agent]}` }),
@@ -12744,6 +12747,24 @@ function Lane({ project, state }) {
     ),
     isOpen && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "lane-drawer", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "eyebrow", children: [
+        "Where it lives",
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rule" })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pathrow", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mono", children: home(project.path) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            className: "btn btn-sm btn-ghost",
+            onClick: () => {
+              void navigator.clipboard.writeText(project.path);
+              useStore.getState().say("Path copied");
+            },
+            children: "Copy"
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "eyebrow", style: { marginTop: 14 }, children: [
         "Open work",
         /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "rule" })
       ] }),
