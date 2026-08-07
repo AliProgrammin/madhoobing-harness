@@ -8,6 +8,7 @@ import * as registry from './registry.js'
 import * as factoryApi from './factory.js'
 import * as herdr from './herdr.js'
 import * as files from './files.js'
+import * as terminal from './terminal.js'
 import type { Attention, Status } from '../shared/types.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
@@ -169,7 +170,7 @@ async function projectState(id: string) {
   watch(p.id, p.path)
   const state = await factoryApi.readProject(p.id, p.path)
   try {
-    const panes = await herdr.panesFor(p.path)
+    const panes = await herdr.panesFor(p.path, p.name)
     return { ...state, panes, agent: herdr.rollup(panes) }
   } catch {
     return state
@@ -269,11 +270,28 @@ function register(): void {
     return shell.openPath(files.inside(p.path, rel))
   })
 
-  handle('herdr:status', () => ({ running: herdr.installed(), socket: herdr.socketPath() }))
+  handle('herdr:status', () => ({
+    running: terminal.installed(),
+    installed: terminal.installed(),
+    socket: herdr.socketPath(),
+  }))
+  handle('terminal:open', async (id: string, cols: number, rows: number) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return terminal.open(win, p.id, p.path, p.name, cols, rows)
+  })
+  handle('terminal:write', (id: string, data: string) => {
+    terminal.write(id, data)
+    return true
+  })
+  handle('terminal:resize', (id: string, cols: number, rows: number) => {
+    terminal.resize(id, cols, rows)
+    return true
+  })
   handle('herdr:pane', (paneId: string) => herdr.readPane(paneId))
   handle('herdr:panes', async () => {
     const projects = await registry.list()
-    return herdr.panesByProject(projects.map((p) => ({ id: p.id, path: p.path })))
+    return herdr.panesByProject(projects.map((p) => ({ id: p.id, path: p.path, name: p.name })))
   })
   handle('herdr:send', (paneId: string, text: string) => herdr.sendKeys(paneId, text))
   handle('herdr:workspace', async (id: string) => {
@@ -345,5 +363,7 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   for (const w of watchers.values()) void w.close()
   watchers.clear()
+  // Detaching leaves every herdr session running, which is the point of herdr owning them.
+  terminal.detachAll()
   if (E2E || process.platform !== 'darwin') app.quit()
 })

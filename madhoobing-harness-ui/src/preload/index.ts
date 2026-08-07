@@ -39,7 +39,7 @@ const api = {
     open: (id: string, rel: string) => call<string>('files:open', id, rel),
   },
   herdr: {
-    status: () => call<{ running: boolean; socket: string }>('herdr:status'),
+    status: () => call<{ running: boolean; installed: boolean; socket: string }>('herdr:status'),
     pane: (paneId: string) => call<string>('herdr:pane', paneId),
     panes: () => call<Record<string, import('../shared/types.js').Pane[]>>('herdr:panes'),
     send: (paneId: string, text: string) => call<void>('herdr:send', paneId, text),
@@ -59,9 +59,18 @@ const api = {
     clear: () => call<boolean>('preview:clear'),
   },
   platform: process.platform,
+  terminal: {
+    open: (id: string, cols: number, rows: number) =>
+      call<{ buffer: string; herdr: boolean }>('terminal:open', id, cols, rows),
+    write: (id: string, data: string) => call<boolean>('terminal:write', id, data),
+    resize: (id: string, cols: number, rows: number) => call<boolean>('terminal:resize', id, cols, rows),
+  },
   theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
-  on: (channel: 'project:changed' | 'preview:console' | 'preview:url', fn: (value: string) => void) => {
-    const listener = (_e: unknown, value: string): void => fn(value)
+  on: (
+    channel: 'project:changed' | 'preview:console' | 'preview:url' | 'terminal:data',
+    fn: (value: any) => void,
+  ) => {
+    const listener = (_e: unknown, value: any): void => fn(value)
     ipcRenderer.on(channel, listener)
     return (): void => {
       ipcRenderer.removeListener(channel, listener)

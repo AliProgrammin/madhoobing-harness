@@ -1,0 +1,125 @@
+// A real terminal per project.
+//
+// The dock used to poll herdr for text and post lines back. That reads fine and cannot
+// answer anything: an agent asking "1. Yes, I trust this folder" wants arrow keys and a
+// return, not a line of text. So the dock is a genuine PTY now, and what runs inside it
+// is herdr.
+//
+// Each project gets its own herdr SESSION, named after the project. herdr keeps that
+// session's server alive on its own, so closing this window, or the whole app, leaves
+// every agent running - and reopening attaches to exactly what was there.
+import { spawn as ptySpawn, type IPty } from 'node-pty'
+import { execFileSync } from 'node:child_process'
+import type { BrowserWindow } from 'electron'
+import os from 'node:os'
+import path from 'node:path'
+import { existsSync } from 'node:fs'
+
+export interface Terminal {
+  projectId: string
+  pty: IPty
+  buffer: string
+}
+
+const terminals = new Map<string, Terminal>()
+/** Enough scrollback that reattaching shows context, bounded so a chatty agent cannot
+ *  grow the main process without limit. */
+const KEEP = 200_000
+
+/** herdr's own binary, wherever it was installed. `which` is the honest answer: the app
+ *  should say it is missing rather than fail with a spawn error nobody can read. */
+export function herdrPath(): string | null {
+  for (const p of ['/opt/homebrew/bin/herdr', '/usr/local/bin/herdr', `${os.homedir()}/.local/bin/herdr`])
+    if (existsSync(p)) return p
+  try {
+    const found = execFileSync('which', ['herdr'], { encoding: 'utf8' }).trim()
+    return found || null
+  } catch {
+    return null
+  }
+}
+
+export function installed(): boolean {
+  return herdrPath() !== null
+}
+
+/** One herdr session per project, named after it. Kept to characters herdr and the
+ *  filesystem both accept. */
+export function sessionName(project: string): string {
+  return project.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 40) || 'project'
+}
+
+export function sessionSocket(project: string): string {
+  return path.join(os.homedir(), '.config', 'herdr', 'sessions', sessionName(project), 'herdr.sock')
+}
+
+function send(win: BrowserWindow | null, projectId: string, data: string): void {
+  win?.webContents.send('terminal:data', { projectId, data })
+}
+
+/** Attach to a project's terminal, starting it if this is the first time. Returns the
+ *  scrollback so a reattaching window is not blank. */
+export function open(
+  win: BrowserWindow | null,
+  projectId: string,
+  projectPath: string,
+  projectName: string,
+  cols = 100,
+  rows = 30,
+): { buffer: string; herdr: boolean } {
+  const existing = terminals.get(projectId)
+  if (existing) {
+    existing.pty.resize(cols, rows)
+    return { buffer: existing.buffer, herdr: true }
+  }
+
+  const herdr = herdrPath()
+  if (!herdr) return { buffer: '', herdr: false }
+
+  const pty = ptySpawn(herdr, ['--session', sessionName(projectName)], {
+    name: 'xterm-256color',
+    cwd: projectPath,
+    cols,
+    rows,
+    env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
+  })
+
+  const terminal: Terminal = { projectId, pty, buffer: '' }
+  terminals.set(projectId, terminal)
+
+  pty.onData((data) => {
+    terminal.buffer = (terminal.buffer + data).slice(-KEEP)
+    send(win, projectId, data)
+  })
+  pty.onExit(({ exitCode }) => {
+    terminals.delete(projectId)
+    send(win, projectId, `\r\n\x1b[38;5;244m[herdr detached, exit ${exitCode}]\x1b[0m\r\n`)
+  })
+
+  return { buffer: '', herdr: true }
+}
+
+export function write(projectId: string, data: string): void {
+  terminals.get(projectId)?.pty.write(data)
+}
+
+export function resize(projectId: string, cols: number, rows: number): void {
+  try {
+    terminals.get(projectId)?.pty.resize(cols, rows)
+  } catch {
+    /* a terminal that just exited cannot be resized */
+  }
+}
+
+/** Detach this window from a project's terminal without stopping anything: the herdr
+ *  server keeps the agents, which is the whole reason it owns them. */
+export function detach(projectId: string): void {
+  const t = terminals.get(projectId)
+  if (!t) return
+  terminals.delete(projectId)
+  t.pty.kill()
+}
+
+export function detachAll(): void {
+  for (const id of [...terminals.keys()]) detach(id)
+}

@@ -50,6 +50,11 @@ const api = {
     clear: () => call("preview:clear")
   },
   platform: process.platform,
+  terminal: {
+    open: (id, cols, rows) => call("terminal:open", id, cols, rows),
+    write: (id, data) => call("terminal:write", id, data),
+    resize: (id, cols, rows) => call("terminal:resize", id, cols, rows)
+  },
   theme: { set: (mode) => call("theme:set", mode) },
   on: (channel, fn) => {
     const listener = (_e, value) => fn(value);

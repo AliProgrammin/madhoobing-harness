@@ -4,11 +4,12 @@ import { fileURLToPath } from "node:url";
 import chokidar from "chokidar";
 import { existsSync, promises, realpathSync } from "node:fs";
 import crypto from "node:crypto";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import matter from "gray-matter";
 import net from "node:net";
 import os from "node:os";
+import { spawn } from "node-pty";
 const STATUSES = ["todo", "in-progress", "in-review", "done"];
 const KIND_COLORS = {
   develop: "#6B5CFF",
@@ -264,18 +265,21 @@ async function get(id) {
   return (await list()).find((p) => p.id === id);
 }
 const SOCKET = process.env.HERDR_SOCKET_PATH || path.join(os.homedir(), ".config", "herdr", "herdr.sock");
+function socketFor(projectName) {
+  if (!projectName) return SOCKET;
+  const slug = projectName.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 40) || "project";
+  const own = path.join(os.homedir(), ".config", "herdr", "sessions", slug, "herdr.sock");
+  return existsSync(own) ? own : SOCKET;
+}
 function socketPath() {
   return SOCKET;
 }
-function installed() {
-  return existsSync(SOCKET);
-}
 let seq = 0;
-function call(method, params = {}, timeout = 5e3) {
+function call(method, params = {}, socket = SOCKET, timeout = 5e3) {
   return new Promise((resolve, reject) => {
-    if (!existsSync(SOCKET)) return reject(new Error("herdr is not running"));
+    if (!existsSync(socket)) return reject(new Error("herdr is not running"));
     const id = `ui_${++seq}`;
-    const sock = net.createConnection(SOCKET);
+    const sock = net.createConnection(socket);
     let buf = "";
     const done = (err, value) => {
       sock.destroy();
@@ -317,8 +321,8 @@ function real(p) {
     return path.resolve(p);
   }
 }
-async function panesFor(projectPath) {
-  const res = await call("pane.list");
+async function panesFor(projectPath, projectName) {
+  const res = await call("pane.list", {}, socketFor(projectName));
   const panes = res?.panes || [];
   const root = real(projectPath);
   return panes.filter((p) => {
@@ -333,10 +337,10 @@ async function panesFor(projectPath) {
   }));
 }
 async function panesByProject(roots) {
-  const res = await call("pane.list");
-  const panes = res?.panes || [];
   const out = {};
   for (const r of roots) {
+    const res = await call("pane.list", {}, socketFor(r.name)).catch(() => null);
+    const panes = res?.panes || [];
     const root = real(r.path);
     out[r.id] = panes.filter((p) => {
       const cwd = real(String(p.foreground_cwd || p.cwd || ""));
@@ -470,7 +474,7 @@ async function read(root, rel) {
   if (TEXT.has(ext)) return { text: await promises.readFile(full, "utf8"), kind, ext, url };
   return { text: null, kind, ext, url };
 }
-async function write(root, rel, text) {
+async function write$1(root, rel, text) {
   const full = inside(root, rel);
   if (!editable(full)) throw new Error("That file is read only here.");
   await promises.writeFile(full, text, "utf8");
@@ -507,6 +511,73 @@ async function artifacts(root) {
   await walk(base, 3);
   const rank = { design: 0, image: 1, video: 2, other: 3 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.mtime - a.mtime);
+}
+const terminals = /* @__PURE__ */ new Map();
+function herdrPath() {
+  for (const p of ["/opt/homebrew/bin/herdr", "/usr/local/bin/herdr", `${os.homedir()}/.local/bin/herdr`])
+    if (existsSync(p)) return p;
+  try {
+    const found = execFileSync("which", ["herdr"], { encoding: "utf8" }).trim();
+    return found || null;
+  } catch {
+    return null;
+  }
+}
+function installed() {
+  return herdrPath() !== null;
+}
+function sessionName(project) {
+  return project.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 40) || "project";
+}
+function send(win2, projectId, data) {
+  win2?.webContents.send("terminal:data", { projectId, data });
+}
+function open(win2, projectId, projectPath, projectName, cols = 100, rows = 30) {
+  const existing = terminals.get(projectId);
+  if (existing) {
+    existing.pty.resize(cols, rows);
+    return { buffer: existing.buffer, herdr: true };
+  }
+  const herdr = herdrPath();
+  if (!herdr) return { buffer: "", herdr: false };
+  const pty = spawn(herdr, ["--session", sessionName(projectName)], {
+    name: "xterm-256color",
+    cwd: projectPath,
+    cols,
+    rows,
+    env: { ...process.env, TERM: "xterm-256color" }
+  });
+  const terminal = { projectId, pty, buffer: "" };
+  terminals.set(projectId, terminal);
+  pty.onData((data) => {
+    terminal.buffer = (terminal.buffer + data).slice(-2e5);
+    send(win2, projectId, data);
+  });
+  pty.onExit(({ exitCode }) => {
+    terminals.delete(projectId);
+    send(win2, projectId, `\r
+\x1B[38;5;244m[herdr detached, exit ${exitCode}]\x1B[0m\r
+`);
+  });
+  return { buffer: "", herdr: true };
+}
+function write(projectId, data) {
+  terminals.get(projectId)?.pty.write(data);
+}
+function resize(projectId, cols, rows) {
+  try {
+    terminals.get(projectId)?.pty.resize(cols, rows);
+  } catch {
+  }
+}
+function detach(projectId) {
+  const t = terminals.get(projectId);
+  if (!t) return;
+  terminals.delete(projectId);
+  t.pty.kill();
+}
+function detachAll() {
+  for (const id of [...terminals.keys()]) detach(id);
 }
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const DEV = !!process.env.ELECTRON_RENDERER_URL;
@@ -628,7 +699,7 @@ async function projectState(id) {
   watch(p.id, p.path);
   const state = await readProject(p.id, p.path);
   try {
-    const panes = await panesFor(p.path);
+    const panes = await panesFor(p.path, p.name);
     return { ...state, panes, agent: rollup(panes) };
   } catch {
     return state;
@@ -709,7 +780,7 @@ function register() {
   handle("files:write", async (id, rel, text) => {
     const p = await get(id);
     if (!p) throw new Error("Unknown project");
-    return write(p.path, rel, text);
+    return write$1(p.path, rel, text);
   });
   handle("files:artifacts", async (id) => {
     const p = await get(id);
@@ -721,11 +792,28 @@ function register() {
     if (!p) throw new Error("Unknown project");
     return shell.openPath(inside(p.path, rel));
   });
-  handle("herdr:status", () => ({ running: installed(), socket: socketPath() }));
+  handle("herdr:status", () => ({
+    running: installed(),
+    installed: installed(),
+    socket: socketPath()
+  }));
+  handle("terminal:open", async (id, cols, rows) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return open(win, p.id, p.path, p.name, cols, rows);
+  });
+  handle("terminal:write", (id, data) => {
+    write(id, data);
+    return true;
+  });
+  handle("terminal:resize", (id, cols, rows) => {
+    resize(id, cols, rows);
+    return true;
+  });
   handle("herdr:pane", (paneId) => readPane(paneId));
   handle("herdr:panes", async () => {
     const projects = await list();
-    return panesByProject(projects.map((p) => ({ id: p.id, path: p.path })));
+    return panesByProject(projects.map((p) => ({ id: p.id, path: p.path, name: p.name })));
   });
   handle("herdr:send", (paneId, text) => sendKeys(paneId, text));
   handle("herdr:workspace", async (id) => {
@@ -794,5 +882,6 @@ app.whenReady().then(() => {
 app.on("window-all-closed", () => {
   for (const w of watchers.values()) void w.close();
   watchers.clear();
+  detachAll();
   if (E2E || process.platform !== "darwin") app.quit();
 });

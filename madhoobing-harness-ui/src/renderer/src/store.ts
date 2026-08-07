@@ -18,6 +18,7 @@ interface State {
   toast: string | null
   loading: boolean
   herdrRunning: boolean
+  herdrInstalled: boolean
 
   load: () => Promise<void>
   refresh: (id: string) => Promise<void>
@@ -47,6 +48,7 @@ export const useStore = create<State>((set, get) => ({
   toast: null,
   loading: true,
   herdrRunning: false,
+  herdrInstalled: false,
 
   set: (key, value) => set({ [key]: value } as never),
 
@@ -62,7 +64,12 @@ export const useStore = create<State>((set, get) => ({
       window.harness.herdr.status(),
     ])
     const list = projects.ok ? projects.data : []
-    set({ projects: list, loading: false, herdrRunning: herdr.ok ? herdr.data.running : false })
+    set({
+      projects: list,
+      loading: false,
+      herdrRunning: herdr.ok ? herdr.data.running : false,
+      herdrInstalled: herdr.ok ? herdr.data.installed : false,
+    })
     await Promise.all(list.map((p) => get().refresh(p.id)))
     const attn = await window.harness.project.attention()
     if (attn.ok) set({ attention: attn.data })

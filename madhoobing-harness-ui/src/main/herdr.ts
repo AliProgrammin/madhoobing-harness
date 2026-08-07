@@ -15,6 +15,15 @@ import type { AgentState, Pane } from '../shared/types.js'
 const SOCKET =
   process.env.HERDR_SOCKET_PATH || path.join(os.homedir(), '.config', 'herdr', 'herdr.sock')
 
+/** Each project runs its own herdr session, so its state lives on that session's socket.
+ *  The default socket is the fallback for anything not opened through the app. */
+export function socketFor(projectName?: string): string {
+  if (!projectName) return SOCKET
+  const slug = projectName.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 40) || 'project'
+  const own = path.join(os.homedir(), '.config', 'herdr', 'sessions', slug, 'herdr.sock')
+  return existsSync(own) ? own : SOCKET
+}
+
 export function socketPath(): string {
   return SOCKET
 }
@@ -27,11 +36,16 @@ let seq = 0
 
 /** One request, one connection. herdr answers in single-digit milliseconds and a pooled
  *  socket would only add a reconnect path to get wrong. */
-function call(method: string, params: Record<string, unknown> = {}, timeout = 5000): Promise<any> {
+function call(
+  method: string,
+  params: Record<string, unknown> = {},
+  socket = SOCKET,
+  timeout = 5000,
+): Promise<any> {
   return new Promise((resolve, reject) => {
-    if (!existsSync(SOCKET)) return reject(new Error('herdr is not running'))
+    if (!existsSync(socket)) return reject(new Error('herdr is not running'))
     const id = `ui_${++seq}`
-    const sock = net.createConnection(SOCKET)
+    const sock = net.createConnection(socket)
     let buf = ''
     const done = (err: Error | null, value?: any): void => {
       sock.destroy()
@@ -84,8 +98,8 @@ function real(p: string): string {
 /** A pane belongs to a project when it is working inside it. Matching on the directory
  *  rather than a label means a pane counts the moment someone cds into the project,
  *  however the workspace happens to be named. */
-export async function panesFor(projectPath: string): Promise<Pane[]> {
-  const res = await call('pane.list')
+export async function panesFor(projectPath: string, projectName?: string): Promise<Pane[]> {
+  const res = await call('pane.list', {}, socketFor(projectName))
   const panes: any[] = res?.panes || []
   const root = real(projectPath)
   return panes
@@ -104,11 +118,15 @@ export async function panesFor(projectPath: string): Promise<Pane[]> {
 
 /** Every project's panes from a single pane.list, so polling costs one call however many
  *  projects are open. */
-export async function panesByProject(roots: { id: string; path: string }[]): Promise<Record<string, Pane[]>> {
-  const res = await call('pane.list')
-  const panes: any[] = res?.panes || []
+export async function panesByProject(
+  roots: { id: string; path: string; name: string }[],
+): Promise<Record<string, Pane[]>> {
   const out: Record<string, Pane[]> = {}
   for (const r of roots) {
+    // Each project answers on its own session socket, so ask each in turn rather than
+    // assuming one server holds them all.
+    const res = await call('pane.list', {}, socketFor(r.name)).catch(() => null)
+    const panes: any[] = res?.panes || []
     const root = real(r.path)
     out[r.id] = panes
       .filter((p) => {

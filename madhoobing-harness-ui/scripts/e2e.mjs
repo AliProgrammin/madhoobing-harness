@@ -145,9 +145,11 @@ const cards = await page.locator('.card').count()
 check('the board shows real tickets', cards > 0, `${cards} cards`)
 check('the herdr dock is present', (await page.locator('.dock').count()) === 1)
 
-// The dock has to say something useful when herdr is not running rather than sit blank.
-const dockText = await page.locator('.dock .term').innerText()
-check('the dock explains itself when herdr is off', dockText.trim().length > 20, dockText.split('\n')[0])
+// The dock is a real terminal running this project's herdr session, or an explanation of
+// how to get one.
+const isTerminal = (await page.locator('.dock .xterm').count()) === 1
+const explains = (await page.locator('.dock .term h3').count()) === 1
+check('the dock is a terminal, or says why it is not', isTerminal || explains, isTerminal ? 'terminal' : 'explains')
 
 /* ── a ticket detail ───────────────────────────────────────────────────── */
 await page.click('.card >> nth=0')

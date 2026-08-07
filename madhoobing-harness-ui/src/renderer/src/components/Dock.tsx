@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Terminal } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import '@xterm/xterm/css/xterm.css'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import type { AgentState, Project } from '@shared/types'
@@ -18,133 +21,187 @@ const LABEL: Record<AgentState, string> = {
   unknown: 'No agent',
 }
 
-/** herdr owns these processes. We read them, and switching projects here focuses a
- *  workspace rather than starting or stopping anything. */
+/** Read the app's own palette so the terminal belongs to the window rather than being a
+ *  black rectangle sitting in it. */
+function themeColors(): Record<string, string> {
+  const css = getComputedStyle(document.documentElement)
+  const v = (name: string, fallback: string): string => css.getPropertyValue(name).trim() || fallback
+  return {
+    background: v('--sunken', '#0A0C0F'),
+    foreground: v('--text', '#E8EBF1'),
+    cursor: v('--work', '#17C4A0'),
+    selectionBackground: v('--accent-bg', '#6B5CFF33'),
+    black: v('--sunken', '#0A0C0F'),
+    brightBlack: v('--text-3', '#727B8B'),
+    white: v('--text-2', '#A8B0BF'),
+    brightWhite: v('--text', '#E8EBF1'),
+    green: '#17C4A0',
+    brightGreen: '#2FE0BC',
+    yellow: '#FFB020',
+    brightYellow: '#FFC352',
+    red: '#FF5C5C',
+    brightRed: '#FF8080',
+    blue: v('--accent', '#8A7DFF'),
+    brightBlue: '#A79CFF',
+    magenta: '#C6A0FF',
+    cyan: '#5AD3E6',
+  }
+}
+
+/** The dock is a real terminal running this project's herdr session. Anything you could
+ *  do in a terminal - arrow keys, a trust prompt, ctrl-c - works here, because it is one. */
+/** herdr draws a status bar and its own chrome, so a narrow dock wraps it. Remembered
+ *  per machine, because how wide you want the terminal is a preference, not a default. */
+function storedWidth(): number {
+  const saved = Number(localStorage.getItem('dockWidth'))
+  return saved >= 360 && saved <= 1100 ? saved : 560
+}
+
 export function Dock({ project }: { project: Project }): React.JSX.Element {
-  const { states, herdrRunning, say, refresh } = useStore()
+  const { states, herdrInstalled, say } = useStore()
+  const [width, setWidth] = useState(storedWidth)
   const state = states[project.id]
   const panes = state?.panes ?? []
-  const [active, setActive] = useState(0)
-  const [text, setText] = useState('')
-  const [prompt, setPrompt] = useState('')
-  const [busy, setBusy] = useState(false)
-  const body = useRef<HTMLDivElement>(null)
-
-  const pane = panes[Math.min(active, panes.length - 1)]
+  const host = useRef<HTMLDivElement>(null)
+  const term = useRef<Terminal | null>(null)
+  const [missing, setMissing] = useState(false)
 
   useEffect(() => {
-    if (!pane) return
+    if (!host.current || !herdrInstalled) return
+    const terminal = new Terminal({
+      fontFamily:
+        getComputedStyle(document.documentElement).getPropertyValue('--f-mono').trim() ||
+        'ui-monospace, monospace',
+      fontSize: 12,
+      lineHeight: 1.25,
+      cursorBlink: true,
+      allowProposedApi: true,
+      theme: themeColors(),
+      scrollback: 5000,
+    })
+    const fit = new FitAddon()
+    terminal.loadAddon(fit)
+    terminal.open(host.current)
+    fit.fit()
+    term.current = terminal
+
     let live = true
-    const pull = async (): Promise<void> => {
-      const r = await window.harness.herdr.pane(pane.id)
-      if (live && r.ok) setText(r.data)
+    const off = window.harness.on('terminal:data', (msg: { projectId: string; data: string }) => {
+      if (live && msg.projectId === project.id) terminal.write(msg.data)
+    })
+
+    void window.harness.terminal.open(project.id, terminal.cols, terminal.rows).then((res) => {
+      if (!live) return
+      if (!res.ok) return say(res.error)
+      if (!res.data.herdr) return setMissing(true)
+      // Reattaching to a session that was already running: replay what it printed before.
+      if (res.data.buffer) terminal.write(res.data.buffer)
+      terminal.focus()
+    })
+
+    terminal.onData((data) => void window.harness.terminal.write(project.id, data))
+
+    const resize = (): void => {
+      try {
+        fit.fit()
+        void window.harness.terminal.resize(project.id, terminal.cols, terminal.rows)
+      } catch {
+        /* the pane can be measured mid-layout */
+      }
     }
-    void pull()
-    const timer = setInterval(pull, 1200)
+    const ro = new ResizeObserver(resize)
+    ro.observe(host.current)
+    window.addEventListener('resize', resize)
+
     return () => {
       live = false
-      clearInterval(timer)
+      off()
+      ro.disconnect()
+      window.removeEventListener('resize', resize)
+      terminal.dispose()
+      term.current = null
     }
-  }, [pane?.id])
+  }, [project.id, herdrInstalled, say])
+
+  // The palette can change under the terminal; repaint it rather than leave it mismatched.
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      if (term.current) term.current.options.theme = themeColors()
+    })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+
+  const rollup = state?.agent ?? 'unknown'
+
+  // Dragging the edge resizes; the terminal refits itself through its ResizeObserver.
+  const startDrag = (e: React.MouseEvent): void => {
+    e.preventDefault()
+    const startX = e.clientX
+    const startWidth = width
+    const move = (ev: MouseEvent): void => {
+      const next = Math.min(1100, Math.max(360, startWidth + (startX - ev.clientX)))
+      setWidth(next)
+    }
+    const up = (): void => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+      localStorage.setItem('dockWidth', String(width))
+    }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+  }
 
   useEffect(() => {
-    if (body.current) body.current.scrollTop = body.current.scrollHeight
-  }, [text])
+    localStorage.setItem('dockWidth', String(width))
+  }, [width])
 
   return (
-    <aside className="dock">
+    <aside className="dock" style={{ width }}>
+      <div className="dock-grip" onMouseDown={startDrag} title="Drag to resize" />
       <div className="dock-head">
         <span className="dock-label">herdr</span>
-        {panes.map((p, i) => (
-          <button key={p.id} className="ptab" aria-selected={i === active} onClick={() => setActive(i)}>
-            <span className={`dot ${DOT[p.state]}`} />
-            {p.title.slice(0, 14)}
-          </button>
-        ))}
+        <span className="mono dim3" style={{ fontSize: 11 }}>
+          {project.name}
+        </span>
         <div className="spacer" />
-        <button
-          className="iconbtn"
-          style={{ width: 22, height: 22 }}
-          title="New pane in this project"
-          onClick={async () => {
-            const r = await window.harness.herdr.newPane(project.id)
-            say(r.ok ? 'New pane opened' : r.error)
-            await refresh(project.id)
-          }}
-        >
-          <Icon name="plus" size={12} />
-        </button>
+        {panes.map((p) => (
+          <span key={p.id} className="ptab" title={p.message ?? p.title}>
+            <span className={`dot ${DOT[p.state]}`} />
+            {p.title}
+          </span>
+        ))}
       </div>
 
-      <div className="term scroll" ref={body}>
-        {!herdrRunning ? (
+      {herdrInstalled && !missing ? (
+        <div
+          className="term-host"
+          ref={host}
+          onMouseDown={() => term.current?.focus()}
+        />
+      ) : (
+        <div className="term scroll">
           <div className="empty" style={{ padding: '34px 16px' }}>
             <div className="empty-glyph">
               <Icon name="term" size={20} />
             </div>
-            <h3>herdr is not running</h3>
+            <h3>herdr is not installed</h3>
             <p>
-              Agents live in herdr so they survive this window closing. Start it in a terminal and
-              this dock fills in.
+              Agents live in herdr so they survive this window closing, the machine
+              sleeping, and the app quitting.
             </p>
-            <code style={{ font: '12px var(--f-mono)', color: 'var(--accent)' }}>herdr</code>
+            <code style={{ font: '12px var(--f-mono)', color: 'var(--accent)' }}>
+              brew install herdr
+            </code>
           </div>
-        ) : !panes.length ? (
-          <div className="empty" style={{ padding: '34px 16px' }}>
-            <div className="empty-glyph">
-              <Icon name="term" size={20} />
-            </div>
-            <h3>No workspace for {project.name}</h3>
-            <p>One herdr workspace per project keeps each project&apos;s agents to itself.</p>
-            <button
-              className="btn btn-sm btn-primary"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true)
-                const made = await window.harness.herdr.newPane(project.id)
-                if (made.ok && made.data) await window.harness.herdr.startAgent(made.data, 'claude')
-                setBusy(false)
-                say(made.ok ? `claude started in ${project.name}` : made.error)
-                await refresh(project.id)
-              }}
-            >
-              {busy ? 'Starting…' : 'Start an agent here'}
-            </button>
-          </div>
-        ) : (
-          text || 'Reading the pane…'
-        )}
-      </div>
-
-      {pane && (
-        <form
-          className="dock-say"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            const said = prompt.trim()
-            if (!said) return
-            setPrompt('')
-            const res = await window.harness.herdr.send(pane.id, said)
-            if (!res.ok) say(res.error)
-          }}
-        >
-          <input
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder={`Say something to ${pane.title}…`}
-            spellCheck={false}
-          />
-          <button className="btn btn-sm btn-primary" type="submit" disabled={!prompt.trim()}>
-            <Icon name="send" size={12} />
-          </button>
-        </form>
+        </div>
       )}
 
       <div className="dock-foot">
-        {pane && <span className={`dot ${DOT[pane.state]}`} />}
-        <span>{pane ? LABEL[pane.state] : herdrRunning ? 'No panes' : 'herdr offline'}</span>
+        <span className={`dot ${DOT[rollup]}`} />
+        <span>{LABEL[rollup]}</span>
         <span className="spacer" />
-        <span>{project.name}</span>
+        <span>{panes.length ? `${panes.length} pane${panes.length === 1 ? '' : 's'}` : 'session'}</span>
       </div>
     </aside>
   )
