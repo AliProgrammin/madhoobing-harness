@@ -32,8 +32,9 @@ export function installed(): boolean {
   return existsSync(SOCKET)
 }
 
-/** Panes this app creates carry the same surroundings as its terminals: see terminal.ts. */
-const AGENT_ENV = ['LAVISH_AXI_NO_OPEN=1', 'HARNESS_UI=1']
+/** Panes this app creates carry the same surroundings as its terminals: see terminal.ts.
+ *  herdr takes env as an object, and passing a list makes it refuse the whole call. */
+const AGENT_ENV: Record<string, string> = { LAVISH_AXI_NO_OPEN: '1', HARNESS_UI: '1' }
 
 let seq = 0
 

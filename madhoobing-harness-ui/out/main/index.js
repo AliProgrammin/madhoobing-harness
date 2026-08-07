@@ -274,7 +274,7 @@ function socketFor(projectName) {
 function socketPath() {
   return SOCKET;
 }
-const AGENT_ENV$1 = ["LAVISH_AXI_NO_OPEN=1", "HARNESS_UI=1"];
+const AGENT_ENV$1 = { LAVISH_AXI_NO_OPEN: "1", HARNESS_UI: "1" };
 let seq = 0;
 function call(method, params = {}, socket = SOCKET, timeout = 5e3) {
   return new Promise((resolve, reject) => {
