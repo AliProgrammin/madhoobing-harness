@@ -1,0 +1,73 @@
+// Lavish, in the app's terminal. An agent working inside this window must not have the
+// system browser thrown at it; the session should appear in the app's own list instead.
+import { _electron as electron } from 'playwright'
+import { promises as fs } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
+
+const ROOT = process.cwd(), LAB = path.resolve(ROOT, '..')
+const project = path.join(LAB, 'project9-lxin-lklrg')
+const session = 'project9-lxin-lklrg'
+const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'lv-'))
+await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
+  id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
+  name: session, path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
+}]))
+
+const checks = []
+const check = (n, pass, d = '') => { checks.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${n}${d ? ' — ' + d : ''}`) }
+
+const artifact = path.join(project, '.lavish', 'nope-probe.html')
+await fs.mkdir(path.dirname(artifact), { recursive: true })
+await fs.writeFile(artifact, '<title>No-open probe</title><h1>probe</h1>')
+
+const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
+const page = await app.firstWindow()
+await page.waitForSelector('.lane', { timeout: 15000 })
+await page.waitForTimeout(1000)
+await page.click('.lane-head')
+await page.click('.drawer-actions .btn-primary')
+await page.waitForSelector('.dock .xterm', { timeout: 15000 })
+await page.waitForTimeout(4000)
+
+// Ask, from inside the app's terminal, what Lavish will do about the browser.
+await page.locator('.dock .term-host').click()
+await page.keyboard.press('Escape')
+await page.waitForTimeout(700)
+await page.keyboard.type(' ', { delay: 40 })
+await page.keyboard.type('echo NOOPEN=$LAVISH_AXI_NO_OPEN UI=$HARNESS_UI', { delay: 20 })
+await page.keyboard.press('Enter')
+await page.waitForTimeout(3000)
+const screen = await page.locator('.dock .xterm-screen').innerText()
+check('agents in the app inherit the no-open setting', /NOOPEN=1/.test(screen), screen.replace(/\s+/g, ' ').slice(-70))
+check('agents in the app know they are in it', /UI=1/.test(screen))
+await page.screenshot({ path: '.factory/artifacts/e2e/17-lavish-env.png' })
+
+// And the same agent's session shows up in the app rather than in a browser.
+execFileSync('npx', ['-y', 'lavish-axi', artifact, '--no-open'], { cwd: project, stdio: 'ignore', timeout: 60_000 })
+await page.click('[aria-label="All projects"]')
+await page.waitForTimeout(4000)
+const box = await page.locator('.box-lavish').count()
+check('an open session appears on the dashboard', box === 1)
+if (box) {
+  const text = await page.locator('.box-lavish').innerText()
+  check('it names the artifact and its url', /No-open probe/.test(text) && /127\.0\.0\.1/.test(text), text.replace(/\s+/g, ' ').slice(0, 80))
+  await page.screenshot({ path: '.factory/artifacts/e2e/18-lavish-sessions.png' })
+  // Ending it from the app really ends it.
+  await page.locator('.lav', { hasText: 'No-open probe' }).locator('.btn-ghost').click()
+  await page.waitForTimeout(6000)
+  const state = JSON.parse(await fs.readFile(path.join(os.homedir(), '.lavish-axi/state.json'), 'utf8'))
+  const mine = Object.values(state.sessions).find((s) => s.file === artifact || s.file.endsWith('nope-probe.html'))
+  check('ending it from the app closes the session', !mine || mine.status !== 'open', mine?.status ?? 'gone')
+} else {
+  check('it names the artifact and its url', false)
+  check('ending it from the app closes the session', false)
+}
+
+await app.close().catch(() => {})
+try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: 'ignore' }) } catch {}
+await fs.rm(path.dirname(artifact), { recursive: true, force: true })
+await fs.rm(ud, { recursive: true, force: true })
+console.log(`\n${checks.filter(Boolean).length}/${checks.length} lavish checks passed`)
+process.exit(checks.every(Boolean) ? 0 : 1)

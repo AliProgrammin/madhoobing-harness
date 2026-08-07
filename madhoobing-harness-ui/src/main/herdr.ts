@@ -32,6 +32,9 @@ export function installed(): boolean {
   return existsSync(SOCKET)
 }
 
+/** Panes this app creates carry the same surroundings as its terminals: see terminal.ts. */
+const AGENT_ENV = ['LAVISH_AXI_NO_OPEN=1', 'HARNESS_UI=1']
+
 let seq = 0
 
 /** One request, one connection. herdr answers in single-digit milliseconds and a pooled
@@ -179,7 +182,7 @@ async function workspaceOf(projectPath: string): Promise<string> {
 export async function ensureWorkspace(projectPath: string, label: string): Promise<string> {
   const found = await workspaceOf(projectPath)
   if (found) return found
-  const made = await call('workspace.create', { cwd: projectPath, label })
+  const made = await call('workspace.create', { cwd: projectPath, label, env: AGENT_ENV })
   return String(made?.workspace?.workspace_id ?? '')
 }
 
@@ -194,10 +197,10 @@ export async function startAgent(paneId: string, kind = 'claude'): Promise<void>
 export async function newPane(projectPath: string, label: string): Promise<string> {
   const found = await workspaceOf(projectPath)
   if (!found) {
-    const made = await call('workspace.create', { cwd: projectPath, label })
+    const made = await call('workspace.create', { cwd: projectPath, label, env: AGENT_ENV })
     return String(made?.root_pane?.pane_id ?? '')
   }
-  const res = await call('tab.create', { workspace_id: found, cwd: projectPath })
+  const res = await call('tab.create', { workspace_id: found, cwd: projectPath, env: AGENT_ENV })
   return String(res?.root_pane?.pane_id ?? '')
 }
 

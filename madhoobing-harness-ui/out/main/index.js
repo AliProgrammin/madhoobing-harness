@@ -274,6 +274,7 @@ function socketFor(projectName) {
 function socketPath() {
   return SOCKET;
 }
+const AGENT_ENV$1 = ["LAVISH_AXI_NO_OPEN=1", "HARNESS_UI=1"];
 let seq = 0;
 function call(method, params = {}, socket = SOCKET, timeout = 5e3) {
   return new Promise((resolve, reject) => {
@@ -378,7 +379,7 @@ async function workspaceOf(projectPath) {
 async function ensureWorkspace(projectPath, label) {
   const found = await workspaceOf(projectPath);
   if (found) return found;
-  const made = await call("workspace.create", { cwd: projectPath, label });
+  const made = await call("workspace.create", { cwd: projectPath, label, env: AGENT_ENV$1 });
   return String(made?.workspace?.workspace_id ?? "");
 }
 async function startAgent(paneId, kind = "claude") {
@@ -387,10 +388,10 @@ async function startAgent(paneId, kind = "claude") {
 async function newPane(projectPath, label) {
   const found = await workspaceOf(projectPath);
   if (!found) {
-    const made = await call("workspace.create", { cwd: projectPath, label });
+    const made = await call("workspace.create", { cwd: projectPath, label, env: AGENT_ENV$1 });
     return String(made?.root_pane?.pane_id ?? "");
   }
-  const res = await call("tab.create", { workspace_id: found, cwd: projectPath });
+  const res = await call("tab.create", { workspace_id: found, cwd: projectPath, env: AGENT_ENV$1 });
   return String(res?.root_pane?.pane_id ?? "");
 }
 function rollup(panes) {
@@ -513,6 +514,10 @@ async function artifacts(root) {
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.mtime - a.mtime);
 }
 const terminals = /* @__PURE__ */ new Map();
+const AGENT_ENV = {
+  LAVISH_AXI_NO_OPEN: "1",
+  HARNESS_UI: "1"
+};
 function herdrPath() {
   for (const p of ["/opt/homebrew/bin/herdr", "/usr/local/bin/herdr", `${os.homedir()}/.local/bin/herdr`])
     if (existsSync(p)) return p;
@@ -545,7 +550,7 @@ function open(win2, projectId, projectPath, projectName, cols = 100, rows = 30) 
     cwd: projectPath,
     cols,
     rows,
-    env: { ...process.env, TERM: "xterm-256color" }
+    env: { ...process.env, TERM: "xterm-256color", ...AGENT_ENV }
   });
   const terminal = { projectId, pty, buffer: "" };
   terminals.set(projectId, terminal);

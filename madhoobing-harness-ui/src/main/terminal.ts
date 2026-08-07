@@ -22,6 +22,18 @@ export interface Terminal {
 }
 
 const terminals = new Map<string, Terminal>()
+
+/** What an agent running inside this app should know about its surroundings.
+ *
+ * Lavish launches the system browser when it opens a session. That is right in a bare
+ * terminal and wrong here, where the app has a browser of its own and lists every open
+ * session. Telling Lavish to skip the launch is the app adapting to the harness: the
+ * harness ships unchanged, and an agent in any other terminal still gets its browser.
+ */
+const AGENT_ENV: Record<string, string> = {
+  LAVISH_AXI_NO_OPEN: '1',
+  HARNESS_UI: '1',
+}
 /** Enough scrollback that reattaching shows context, bounded so a chatty agent cannot
  *  grow the main process without limit. */
 const KEEP = 200_000
@@ -81,7 +93,7 @@ export function open(
     cwd: projectPath,
     cols,
     rows,
-    env: { ...process.env, TERM: 'xterm-256color' } as Record<string, string>,
+    env: { ...process.env, TERM: 'xterm-256color', ...AGENT_ENV } as Record<string, string>,
   })
 
   const terminal: Terminal = { projectId, pty, buffer: '' }

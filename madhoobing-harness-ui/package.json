@@ -15,7 +15,7 @@
     "dist": "npm run build && electron-builder",
     "e2e": "npm run build && node scripts/e2e.mjs",
     "embed": "node scripts/embed-harness.mjs",
-    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs"
+    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
