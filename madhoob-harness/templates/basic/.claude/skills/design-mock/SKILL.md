@@ -82,11 +82,32 @@ conversation: they should see the difference rather than read a description of i
 
 ## 6. Hand it to implementation
 
-Each agreed screen becomes a "Done when" line on a ticket. The mock is now the specification, and
-the built product is judged against it.
+Each agreed screen becomes a "Done when" line on a ticket, and the mock's path goes on the ticket
+too. Anyone building a screen opens the mock first.
 
 **Done when:** the tickets carry the design, and the mock file stays in
 `.factory/artifacts/design/` as the record of what was agreed.
+
+## Building from it
+
+The mock is the **floor**: the agreed direction and the standard to clear, and the product is
+expected to go past it.
+
+What the user approved is a design - the layout, the hierarchy, the states, the vocabulary, the way
+it feels to move through. They approved a mock, and a mock is what they saw. The product is
+recognisably that design, executed better: real data where fake data stood, real edges the fake data
+never reached, the polish a static page had no reason to carry.
+
+Where the product needs something the mock skipped, build it. A gap in the mock is a gap in the
+mock - the fake data ran out, or the screen was drawn before that case existed. Treat it as
+something to fill and say what you filled, in your report rather than in a question.
+
+Where the real thing forces a change - a list that turns out to be a thousand rows, a control the
+platform draws its own way, a state nobody had thought of - make the change the design would have
+made, and name it when you report.
+
+**Done when:** someone who agreed the mock recognises the product immediately, and every place it
+went further is named.
 
 ## The bar
 
