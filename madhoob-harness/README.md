@@ -1,4 +1,4 @@
-# harness-v2
+# madhoob-harness
 
 `factory` holds a project's work items and tells an agent what to do next.
 
@@ -12,7 +12,7 @@ The CLI travels with the project. `create` copies `bin/factory.mjs` into the new
 a `./factory` shim next to it, so every project is self-contained and needs only node 18+.
 
 ```
-node harness-v2/bin/factory.mjs create my-app   # once, to make the project
+node madhoob-harness/bin/factory.mjs create my-app   # once, to make the project
 cd my-app
 ./factory next                                   # from then on, always project-local
 ```

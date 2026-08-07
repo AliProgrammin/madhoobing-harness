@@ -1,49 +1,42 @@
 # Madhoobing Harness
 
-A lab for building the environment we give AI coding agents.
+A lab for building the environment we give AI coding agents: context files, skills, a work-tracking
+CLI, and hooks.
 
-The **kit** is the environment: context files, skills, MCP servers, CLI tools.
-We spawn disposable projects, hand them a kit profile, run an agent
-(Claude Code, Codex), watch what happens, and promote whatever works back
-into the kit.
+The harness itself lives in [`madhoob-harness/`](madhoob-harness) and is published on its own at
+`AliProgrammin/madhoob-harness`. This repository is where it gets tried out.
 
 ## Layout
 
 ```
-kit/                  the environment we hand to agents  (tracked)
-  context/            CLAUDE.md, AGENTS.md
-  skills/             skills copied into spawned projects
-  mcp/                MCP server configs
-  tools/              scripts and CLIs
-profiles/             named bundles — which kit pieces a project gets
-bin/                  spawn and promote
-experiments/          findings, one file per spawned project  (tracked)
-project1-foo/         a spawned project                     (gitignored)
-.claude/skills/       skills for working *in this repo* — not part of the kit
+madhoob-harness/      the harness, published separately
+  bin/factory.mjs     the CLI, copied into every project it creates
+  templates/basic/    AGENTS.md, .claude/skills/, the stop hook, .gitignore
+  test/               67 tests
+memory.md             durable decisions about how the harness behaves
+.claude/skills/       skills for working in this repo, separate from the harness
+project<N>-<suffix>/  a disposable experiment                       (gitignored)
 ```
 
 ## Loop
 
 ```
-spawn  ->  run an agent  ->  record findings  ->  promote what worked
+create a project  ->  run an agent in it  ->  read the transcript  ->  fix the harness
 ```
 
-1. `node bin/spawn.mjs <suffix> --profile <name>` creates `project<N>-<suffix>/`,
-   copies the profile's kit pieces in, and writes a manifest of exactly what
-   the agent received (path + hash).
-2. Run Claude Code or Codex inside that project. Give it a real task.
-3. Write down what worked in `experiments/project<N>-<suffix>.md` (spawn
-   prefills it with the profile and manifest).
-4. Promote the assets that earned their place back into `kit/`.
+```
+node madhoob-harness/bin/factory.mjs create project9-lxin-lklrg
+```
 
-Spawned projects are gitignored and disposable. The manifest plus the
-experiment file are the durable record — delete the project freely.
+Open Claude Code inside it and give it real work. When something goes wrong, the transcript under
+`~/.claude/projects/` is the evidence: it shows every hook firing, every subagent spawned, and every
+turn the agent took. Fix the harness against what actually happened, then create a fresh project -
+`AGENTS.md` and the hooks load once at session start, so a running session never sees a change.
 
-## Why copy instead of symlink
+Experiment projects are gitignored and disposable.
 
-Each experiment is a frozen snapshot. Editing the kit later never rewrites
-what a past run actually saw, so comparisons across runs stay honest.
+## Where decisions live
 
-## Status
-
-Step 1 of 8 — repo skeleton. See the build steps in the working notes.
+`memory.md` holds the choices that stay true after the task that produced them: why the CLI never
+gates, why a Stop hook says a thing once, why design and discussion are separate surfaces. Read it
+before changing behaviour that looks arbitrary - it usually is not.
