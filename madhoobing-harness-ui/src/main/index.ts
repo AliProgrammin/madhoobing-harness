@@ -18,7 +18,21 @@ const DEV = !!process.env.ELECTRON_RENDERER_URL
 // screenshots and clicks work exactly as they would on a visible window.
 const E2E = !!process.env.HARNESS_E2E
 if (process.env.HARNESS_USER_DATA) app.setPath('userData', process.env.HARNESS_USER_DATA)
-if (E2E && process.platform === 'darwin') app.dock?.hide()
+// app.dock only exists once Electron is up, so hiding it happens at ready as well.
+function hideFromDock(): void {
+  if (E2E && process.platform === 'darwin') app.dock?.hide()
+}
+hideFromDock()
+
+// A test run must never outlive its window. macOS keeps an app alive with no windows,
+// which is right for a real session and wrong here: a crashed run would leave the
+// process behind, and enough of those pile up as dock icons.
+if (E2E) {
+  const bail = (): void => app.quit()
+  process.on('SIGTERM', bail)
+  process.on('SIGINT', bail)
+  process.on('disconnect', bail)
+}
 
 let win: BrowserWindow | null = null
 let preview: WebContentsView | null = null
@@ -276,6 +290,7 @@ function register(): void {
 }
 
 app.whenReady().then(() => {
+  hideFromDock()
   register()
   createWindow()
   app.on('activate', () => {
@@ -286,5 +301,5 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   for (const w of watchers.values()) void w.close()
   watchers.clear()
-  if (process.platform !== 'darwin') app.quit()
+  if (E2E || process.platform !== 'darwin') app.quit()
 })

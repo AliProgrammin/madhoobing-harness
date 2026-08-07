@@ -412,7 +412,16 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const DEV = !!process.env.ELECTRON_RENDERER_URL;
 const E2E = !!process.env.HARNESS_E2E;
 if (process.env.HARNESS_USER_DATA) app.setPath("userData", process.env.HARNESS_USER_DATA);
-if (E2E && process.platform === "darwin") app.dock?.hide();
+function hideFromDock() {
+  if (E2E && process.platform === "darwin") app.dock?.hide();
+}
+hideFromDock();
+if (E2E) {
+  const bail = () => app.quit();
+  process.on("SIGTERM", bail);
+  process.on("SIGINT", bail);
+  process.on("disconnect", bail);
+}
 let win = null;
 let preview = null;
 const watchers = /* @__PURE__ */ new Map();
@@ -642,6 +651,7 @@ function register() {
   });
 }
 app.whenReady().then(() => {
+  hideFromDock();
   register();
   createWindow();
   app.on("activate", () => {
@@ -651,5 +661,5 @@ app.whenReady().then(() => {
 app.on("window-all-closed", () => {
   for (const w of watchers.values()) void w.close();
   watchers.clear();
-  if (process.platform !== "darwin") app.quit();
+  if (E2E || process.platform !== "darwin") app.quit();
 });

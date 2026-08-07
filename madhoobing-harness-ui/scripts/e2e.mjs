@@ -12,6 +12,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const SHOTS = path.join(ROOT, '.factory', 'artifacts', 'e2e')
@@ -38,6 +39,45 @@ await fs.mkdir(SHOTS, { recursive: true })
 const app = await electron.launch({
   args: [ROOT],
   env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: userData },
+})
+
+// Whatever happens below - a failed assertion, a timeout, a crash - the app gets closed.
+// Without this a broken run leaves an Electron process behind, and they accumulate.
+let closed = false
+const shutdown = async () => {
+  if (closed) return
+  closed = true
+  // app.close() asks politely and does not always land - a held view or a watcher can
+  // keep the process up. The pid is the guarantee: ask first, then make sure.
+  const proc = app.process()
+  await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 3000))])
+  try {
+    if (proc?.pid) process.kill(proc.pid, 'SIGKILL')
+  } catch {
+    /* already gone */
+  }
+  // On macOS the launcher exits and hands the real app to init, so the pid Playwright
+  // holds is not the app. Sweep by this project's own electron binary - nothing else
+  // on the machine runs from that path, so the sweep cannot reach anyone else's app.
+  const own = path.join(ROOT, 'node_modules', 'electron', 'dist')
+  try {
+    execFileSync('pkill', ['-9', '-f', own], { stdio: 'ignore' })
+  } catch {
+    /* pkill exits non-zero when there was nothing to kill */
+  }
+  await fs.rm(userData, { recursive: true, force: true }).catch(() => {})
+}
+process.on('exit', () => void shutdown())
+process.on('SIGINT', () => void shutdown().then(() => process.exit(130)))
+process.on('uncaughtException', async (err) => {
+  console.error('\n' + (err?.message || err))
+  await shutdown()
+  process.exit(1)
+})
+process.on('unhandledRejection', async (err) => {
+  console.error('\n' + (err?.message || err))
+  await shutdown()
+  process.exit(1)
 })
 const page = await app.firstWindow()
 await page.waitForLoadState('domcontentloaded')
@@ -169,8 +209,7 @@ check('escape returns to all projects', (await page.locator('.dash').count()) ==
 
 check('no console errors anywhere', errors.length === 0, errors.slice(0, 3).join(' | '))
 
-await app.close()
-await fs.rm(userData, { recursive: true, force: true })
+await shutdown()
 
 const failed = checks.filter((c) => !c.pass)
 console.log(`\n${checks.length - failed.length}/${checks.length} checks passed`)
