@@ -2,6 +2,7 @@
 // keeps the UI honest about what is on disk.
 import { app, BrowserWindow, WebContentsView, dialog, ipcMain, shell, nativeTheme } from 'electron'
 import path from 'node:path'
+import { promises as fsp } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import chokidar, { type FSWatcher } from 'chokidar'
 import * as registry from './registry.js'
@@ -66,9 +67,17 @@ function createWindow(): void {
   win.on('ready-to-show', () => {
     if (!E2E) win?.show()
   })
+  // A url clicked anywhere in this window belongs in the app's own browser. Letting it
+  // navigate the window would replace the app; handing it to the OS opens a different
+  // browser and asks that alarming "this link could be dangerous" question first.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
+    openInPreview(url)
     return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url.startsWith('file://') && url.includes('/renderer/')) return
+    event.preventDefault()
+    openInPreview(url)
   })
 
   if (DEV) void win.loadURL(process.env.ELECTRON_RENDERER_URL!)
@@ -108,6 +117,13 @@ function ensurePreview(): WebContentsView {
   return preview
 }
 
+/** Show a url in the app's browser panel and put the panel in front of it. */
+function openInPreview(url: string): void {
+  consoleLog.length = 0
+  void ensurePreview().webContents.loadURL(url)
+  win?.webContents.send('preview:open', url)
+}
+
 function hidePreview(): void {
   if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 })
 }
@@ -117,11 +133,17 @@ function hidePreview(): void {
    how the board stays true without the user reaching for refresh. */
 function watch(id: string, root: string): void {
   if (watchers.has(id)) return
+  // The handoff file is how an agent shows the user a page: it writes the url, and a
+  // viewer that happens to be watching opens it. With no viewer the file is just a file,
+  // which is why the harness can ship this and still work alone.
+  const handoff = path.join(root, '.factory', 'state', 'browser.url')
   const w = chokidar.watch(path.join(root, '.factory'), {
     ignoreInitial: true,
     depth: 4,
-    ignored: (p: string) => p.includes('/state/'),
+    ignored: (p: string) => p.includes('/state/') && p !== handoff,
   })
+  w.on('add', (p) => void takeHandoff(p, handoff, id))
+  w.on('change', (p) => void takeHandoff(p, handoff, id))
   let timer: NodeJS.Timeout | null = null
   const ping = (): void => {
     if (timer) clearTimeout(timer)
@@ -130,6 +152,22 @@ function watch(id: string, root: string): void {
   }
   w.on('all', ping)
   watchers.set(id, w)
+}
+
+/** Read a url an agent left for us, act on it, and clear it so the same url can be handed
+ *  over again later. */
+async function takeHandoff(changed: string, handoff: string, projectId: string): Promise<void> {
+  if (path.resolve(changed) !== path.resolve(handoff)) return
+  let url = ''
+  try {
+    url = (await fsp.readFile(handoff, 'utf8')).trim()
+    await fsp.rm(handoff, { force: true })
+  } catch {
+    return
+  }
+  if (!/^https?:\/\/|^file:\/\//.test(url)) return
+  win?.webContents.send('project:openUrl', { projectId, url })
+  openInPreview(url)
 }
 
 /* ── what needs you ────────────────────────────────────────────────────────

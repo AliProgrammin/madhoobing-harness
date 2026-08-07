@@ -71,7 +71,13 @@ const api = {
   },
   theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
   on: (
-    channel: 'project:changed' | 'preview:console' | 'preview:url' | 'terminal:data',
+    channel:
+      | 'project:changed'
+      | 'preview:console'
+      | 'preview:url'
+      | 'preview:open'
+      | 'project:openUrl'
+      | 'terminal:data',
     fn: (value: any) => void,
   ) => {
     const listener = (_e: unknown, value: any): void => fn(value)

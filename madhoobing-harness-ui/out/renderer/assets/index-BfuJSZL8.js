@@ -24876,6 +24876,21 @@ function App() {
     void load();
   }, [load]);
   reactExports.useEffect(() => window.harness.on("project:changed", (id) => void refresh(id)), [refresh]);
+  reactExports.useEffect(
+    () => window.harness.on("project:openUrl", ({ projectId, url }) => {
+      const { openId: current, open, set: setState, say } = useStore.getState();
+      if (projectId && projectId !== current) void open(projectId, "browser");
+      else setState("tab", "browser");
+      say(`Opened ${url.replace(/^https?:\/\//, "").slice(0, 46)}`);
+    }),
+    []
+  );
+  reactExports.useEffect(
+    () => window.harness.on("preview:open", () => {
+      if (useStore.getState().openId) useStore.getState().set("tab", "browser");
+    }),
+    []
+  );
   reactExports.useEffect(() => {
     const { pollPanes, pollLavish } = useStore.getState();
     const poll = () => {

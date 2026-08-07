@@ -1,8 +1,8 @@
-import { app, BrowserWindow, nativeTheme, shell, ipcMain, dialog, WebContentsView } from "electron";
+import { app, BrowserWindow, nativeTheme, ipcMain, WebContentsView, dialog, shell } from "electron";
 import path from "node:path";
+import { existsSync, promises, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import chokidar from "chokidar";
-import { existsSync, promises, realpathSync } from "node:fs";
 import crypto from "node:crypto";
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
@@ -682,8 +682,13 @@ function createWindow() {
     if (!E2E) win?.show();
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    openInPreview(url);
     return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    if (url.startsWith("file://") && url.includes("/renderer/")) return;
+    event.preventDefault();
+    openInPreview(url);
   });
   if (DEV) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   else void win.loadFile(path.join(dir, "../renderer/index.html"));
@@ -711,16 +716,24 @@ function ensurePreview() {
   win?.contentView.addChildView(preview);
   return preview;
 }
+function openInPreview(url) {
+  consoleLog.length = 0;
+  void ensurePreview().webContents.loadURL(url);
+  win?.webContents.send("preview:open", url);
+}
 function hidePreview() {
   if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 });
 }
 function watch(id, root) {
   if (watchers.has(id)) return;
+  const handoff = path.join(root, ".factory", "state", "browser.url");
   const w = chokidar.watch(path.join(root, ".factory"), {
     ignoreInitial: true,
     depth: 4,
-    ignored: (p) => p.includes("/state/")
+    ignored: (p) => p.includes("/state/") && p !== handoff
   });
+  w.on("add", (p) => void takeHandoff(p, handoff, id));
+  w.on("change", (p) => void takeHandoff(p, handoff, id));
   let timer = null;
   const ping = () => {
     if (timer) clearTimeout(timer);
@@ -728,6 +741,19 @@ function watch(id, root) {
   };
   w.on("all", ping);
   watchers.set(id, w);
+}
+async function takeHandoff(changed, handoff, projectId) {
+  if (path.resolve(changed) !== path.resolve(handoff)) return;
+  let url = "";
+  try {
+    url = (await promises.readFile(handoff, "utf8")).trim();
+    await promises.rm(handoff, { force: true });
+  } catch {
+    return;
+  }
+  if (!/^https?:\/\/|^file:\/\//.test(url)) return;
+  win?.webContents.send("project:openUrl", { projectId, url });
+  openInPreview(url);
 }
 async function attention() {
   const out = [];

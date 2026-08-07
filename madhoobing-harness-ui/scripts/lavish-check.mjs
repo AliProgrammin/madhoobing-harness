@@ -64,6 +64,19 @@ if (box) {
   check('ending it from the app closes the session', false)
 }
 
+// The browser skill: an agent writes a url down, and it opens where the user is looking.
+await page.click('[aria-label="All projects"]')
+await page.waitForTimeout(600)
+const handoff = path.join(project, '.factory', 'state', 'browser.url')
+await fs.mkdir(path.dirname(handoff), { recursive: true })
+await fs.writeFile(handoff, 'http://127.0.0.1:4387/\n')
+await page.waitForTimeout(3500)
+const onBrowserTab = (await page.locator('.tab[aria-selected="true"]:has-text("Browser")').count()) === 1
+check('a url handed over opens in the app', onBrowserTab)
+const consumed = await fs.stat(handoff).then(() => false).catch(() => true)
+check('the handoff file is cleared after use', consumed)
+await page.screenshot({ path: '.factory/artifacts/e2e/19-handoff.png' })
+
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
 try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: 'ignore' }) } catch {}

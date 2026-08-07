@@ -127,6 +127,7 @@ When the user makes a product decision ("remove X", "we don't need Y", "keep Z")
 - `plan-review` - showing the plan as a page the user can annotate, before you build
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
 - `browser-qa` - seeing a UI change headlessly before you call it done
+- `browser` - putting a page in front of the user instead of printing its url
 - `verify` - a subagent that never saw your work checking it against what was asked
 - `adopt` - taking over an existing project's scattered plans and decisions
 - `secrets` - using a credential through Automic Vault without ever reading it

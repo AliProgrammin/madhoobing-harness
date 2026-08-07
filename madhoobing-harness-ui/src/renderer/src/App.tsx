@@ -35,6 +35,27 @@ export function App(): React.JSX.Element {
   // is what keeps the board true without anyone reaching for refresh.
   useEffect(() => window.harness.on('project:changed', (id) => void refresh(id)), [refresh])
 
+  // An agent handed us a page to show. Open the project it belongs to and put the browser
+  // in front, so the user lands on the thing rather than on a notification about it.
+  useEffect(
+    () =>
+      window.harness.on('project:openUrl', ({ projectId, url }: { projectId: string; url: string }) => {
+        const { openId: current, open, set: setState, say } = useStore.getState()
+        if (projectId && projectId !== current) void open(projectId, 'browser')
+        else setState('tab', 'browser')
+        say(`Opened ${url.replace(/^https?:\/\//, '').slice(0, 46)}`)
+      }),
+    [],
+  )
+
+  useEffect(
+    () =>
+      window.harness.on('preview:open', () => {
+        if (useStore.getState().openId) useStore.getState().set('tab', 'browser')
+      }),
+    [],
+  )
+
   // The board comes from disk and the agents come from herdr. Only one of those announces
   // itself, so the other gets asked.
   useEffect(() => {
