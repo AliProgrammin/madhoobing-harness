@@ -169,7 +169,7 @@ async function projectState(id: string) {
   watch(p.id, p.path)
   const state = await factoryApi.readProject(p.id, p.path)
   try {
-    const panes = await herdr.panesFor(p.name)
+    const panes = await herdr.panesFor(p.path)
     return { ...state, panes, agent: herdr.rollup(panes) }
   } catch {
     return state
@@ -214,7 +214,16 @@ function register(): void {
   })
   handle('projects:create', async (parent: string, name: string, kind: string) => {
     const made = await factoryApi.createProject(harnessCli(), parent, name, kind)
-    return registry.add(made)
+    const project = await registry.add(made)
+    // Ready to work in, not merely created: a repository, and its checks runnable.
+    const steps = await factoryApi.prepareProject(made)
+    let workspace = ''
+    try {
+      workspace = await herdr.ensureWorkspace(made, project.name)
+    } catch {
+      /* herdr may be off; the project is still ready */
+    }
+    return { project, steps, workspace }
   })
   handle('project:state', (id: string) => projectState(id))
   handle('project:attention', () => attention())
@@ -262,12 +271,22 @@ function register(): void {
 
   handle('herdr:status', () => ({ running: herdr.installed(), socket: herdr.socketPath() }))
   handle('herdr:pane', (paneId: string) => herdr.readPane(paneId))
+  handle('herdr:panes', async () => {
+    const projects = await registry.list()
+    return herdr.panesByProject(projects.map((p) => ({ id: p.id, path: p.path })))
+  })
   handle('herdr:send', (paneId: string, text: string) => herdr.sendKeys(paneId, text))
   handle('herdr:workspace', async (id: string) => {
     const p = await registry.get(id)
     if (!p) throw new Error('Unknown project')
-    return herdr.createWorkspace(p.name, p.path)
+    return herdr.ensureWorkspace(p.path, p.name)
   })
+  handle('herdr:newPane', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return herdr.newPane(p.path, p.name)
+  })
+  handle('herdr:startAgent', (paneId: string, kind: string) => herdr.startAgent(paneId, kind))
 
   handle('preview:show', (bounds: { x: number; y: number; width: number; height: number }, url: string) => {
     const view = ensurePreview()

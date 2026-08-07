@@ -7,7 +7,12 @@ const api = {
     scan: () => call("projects:scan"),
     remove: (id) => call("projects:remove", id),
     pickFolder: (title) => call("projects:pickFolder", title),
-    create: (parent, name, kind) => call("projects:create", parent, name, kind),
+    create: (parent, name, kind) => call(
+      "projects:create",
+      parent,
+      name,
+      kind
+    ),
     reveal: (id) => call("project:reveal", id)
   },
   project: {
@@ -28,8 +33,11 @@ const api = {
   herdr: {
     status: () => call("herdr:status"),
     pane: (paneId) => call("herdr:pane", paneId),
+    panes: () => call("herdr:panes"),
     send: (paneId, text) => call("herdr:send", paneId, text),
-    workspace: (id) => call("herdr:workspace", id)
+    workspace: (id) => call("herdr:workspace", id),
+    newPane: (id) => call("herdr:newPane", id),
+    startAgent: (paneId, kind) => call("herdr:startAgent", paneId, kind)
   },
   preview: {
     show: (bounds, url) => call("preview:show", bounds, url),

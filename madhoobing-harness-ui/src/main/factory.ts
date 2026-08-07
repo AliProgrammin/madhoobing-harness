@@ -198,6 +198,32 @@ export async function createProject(cli: string, parent: string, name: string, k
   return dir
 }
 
+/** Everything a fresh project needs before anyone works in it: a git repository so the
+ *  board's history is recoverable, and its dependencies installed so the checks it ships
+ *  with actually run. Each step reports rather than throwing - a project with no git is
+ *  still a project, and saying which step failed beats refusing the whole creation. */
+export async function prepareProject(dir: string): Promise<{ step: string; ok: boolean; detail: string }[]> {
+  const steps: { step: string; ok: boolean; detail: string }[] = []
+  const attempt = async (step: string, cmd: string, args: string[]): Promise<void> => {
+    try {
+      await run(cmd, args, { cwd: dir, env: AS_NODE, timeout: 180_000 })
+      steps.push({ step, ok: true, detail: '' })
+    } catch (err: any) {
+      steps.push({ step, ok: false, detail: String(err?.stderr || err?.message || err).split('\n')[0] })
+    }
+  }
+
+  if (!existsSync(path.join(dir, '.git'))) {
+    await attempt('git', 'git', ['init', '-q'])
+    await attempt('first commit', 'git', ['add', '-A'])
+    await attempt('first commit', 'git', ['commit', '-qm', 'Scaffold from the harness'])
+  }
+  if (existsSync(path.join(dir, 'package.json'))) {
+    await attempt('dependencies', 'npm', ['install', '--no-audit', '--no-fund'])
+  }
+  return steps
+}
+
 export async function moveTicket(dir: string, id: string, to: Status): Promise<any> {
   return factory(dir, ['ticket', 'move', id, to])
 }

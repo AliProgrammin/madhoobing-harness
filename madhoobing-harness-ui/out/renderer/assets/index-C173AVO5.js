@@ -12569,6 +12569,26 @@ const useStore = create((set, get) => ({
     const attn = await window.harness.project.attention();
     if (attn.ok) set({ attention: attn.data });
   },
+  // herdr changes without touching the filesystem, so the watcher never hears about it.
+  // One pane.list answers for every project, which is cheap enough to ask on a timer.
+  pollPanes: async () => {
+    const res = await window.harness.herdr.panes();
+    if (!res.ok) return;
+    const byProject = res.data;
+    set((s) => {
+      const states = { ...s.states };
+      let changed = false;
+      for (const [id, panes] of Object.entries(byProject)) {
+        const before = states[id];
+        if (!before) continue;
+        const agent = panes.some((p) => p.state === "blocked") ? "blocked" : panes.some((p) => p.state === "working") ? "working" : panes.length ? "idle" : "unknown";
+        if (JSON.stringify(before.panes) === JSON.stringify(panes) && before.agent === agent) continue;
+        states[id] = { ...before, panes, agent };
+        changed = true;
+      }
+      return changed ? { states } : {};
+    });
+  },
   refresh: async (id) => {
     const res = await window.harness.project.state(id);
     if (res.ok) set((s) => ({ states: { ...s.states, [id]: res.data } }));
@@ -15803,11 +15823,13 @@ const LABEL = {
   unknown: "No agent"
 };
 function Dock({ project }) {
-  const { states, herdrRunning, say } = useStore();
+  const { states, herdrRunning, say, refresh } = useStore();
   const state = states[project.id];
   const panes = state?.panes ?? [];
   const [active, setActive] = reactExports.useState(0);
   const [text, setText] = reactExports.useState("");
+  const [prompt, setPrompt] = reactExports.useState("");
+  const [busy, setBusy] = reactExports.useState(false);
   const body = reactExports.useRef(null);
   const pane = panes[Math.min(active, panes.length - 1)];
   reactExports.useEffect(() => {
@@ -15840,10 +15862,11 @@ function Dock({ project }) {
         {
           className: "iconbtn",
           style: { width: 22, height: 22 },
-          title: "Create this project's workspace in herdr",
+          title: "New pane in this project",
           onClick: async () => {
-            const r = await window.harness.herdr.workspace(project.id);
-            say(r.ok ? `Workspace ${project.name} ready` : r.error);
+            const r = await window.harness.herdr.newPane(project.id);
+            say(r.ok ? "New pane opened" : r.error);
+            await refresh(project.id);
           },
           children: /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "plus", size: 12 })
         }
@@ -15865,22 +15888,50 @@ function Dock({ project }) {
         "button",
         {
           className: "btn btn-sm btn-primary",
+          disabled: busy,
           onClick: async () => {
-            const r = await window.harness.herdr.workspace(project.id);
-            say(r.ok ? `Workspace ${project.name} created` : r.error);
+            setBusy(true);
+            const made = await window.harness.herdr.newPane(project.id);
+            if (made.ok && made.data) await window.harness.herdr.startAgent(made.data, "claude");
+            setBusy(false);
+            say(made.ok ? `claude started in ${project.name}` : made.error);
+            await refresh(project.id);
           },
-          children: "Create it"
+          children: busy ? "Starting…" : "Start an agent here"
         }
       )
     ] }) : text || "Reading the pane…" }),
+    pane && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+      "form",
+      {
+        className: "dock-say",
+        onSubmit: async (e) => {
+          e.preventDefault();
+          const said = prompt.trim();
+          if (!said) return;
+          setPrompt("");
+          const res = await window.harness.herdr.send(pane.id, said);
+          if (!res.ok) say(res.error);
+        },
+        children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              value: prompt,
+              onChange: (e) => setPrompt(e.target.value),
+              placeholder: `Say something to ${pane.title}…`,
+              spellCheck: false
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-sm btn-primary", type: "submit", disabled: !prompt.trim(), children: /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "send", size: 12 }) })
+        ]
+      }
+    ),
     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "dock-foot", children: [
       pane && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: `dot ${DOT[pane.state]}` }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: pane ? LABEL[pane.state] : herdrRunning ? "No panes" : "herdr offline" }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "spacer" }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-        "workspace ",
-        project.name
-      ] })
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: project.name })
     ] })
   ] });
 }
@@ -16064,6 +16115,7 @@ function NewProject() {
   const [kind, setKind] = reactExports.useState("develop");
   const [busy, setBusy] = reactExports.useState(false);
   const [error, setError] = reactExports.useState(null);
+  const [step, setStep] = reactExports.useState("");
   reactExports.useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape" && !busy) {
@@ -16083,13 +16135,18 @@ function NewProject() {
     if (!valid || busy) return;
     setBusy(true);
     setError(null);
+    setStep("Scaffolding, installing and setting up git…");
     const res = await window.harness.projects.create(parent, name, kind);
     setBusy(false);
+    setStep("");
     if (!res.ok) return setError(res.error);
+    const failed = res.data.steps.filter((s) => !s.ok);
     set("creating", false);
-    say(`Created ${name}`);
+    say(
+      failed.length ? `Created ${name}, but ${failed.map((f) => f.step).join(" and ")} failed` : `Created ${name} — ready to work in`
+    );
     await load();
-    await open(res.data.id);
+    await open(res.data.project.id);
   };
   return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "veil", onClick: (e) => e.target === e.currentTarget && !busy && set("creating", false), children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "palette", style: { width: "min(560px, 92vw)" }, role: "dialog", "aria-label": "New project", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pal-input", style: { gap: 10 }, children: [
@@ -16196,6 +16253,7 @@ function NewProject() {
           children: error
         }
       ),
+      busy && step && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "dim3", style: { fontSize: 12 }, children: step }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end" }, children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-ghost", onClick: () => set("creating", false), disabled: busy, children: "Cancel" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-primary", onClick: () => void create2(), disabled: !valid || busy, children: busy ? "Creating…" : "Create project" })
@@ -16219,6 +16277,12 @@ function App() {
     void load();
   }, [load]);
   reactExports.useEffect(() => window.harness.on("project:changed", (id) => void refresh(id)), [refresh]);
+  reactExports.useEffect(() => {
+    const poll = useStore.getState().pollPanes;
+    void poll();
+    const timer = setInterval(() => void poll(), 2500);
+    return () => clearInterval(timer);
+  }, []);
   reactExports.useEffect(() => {
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {

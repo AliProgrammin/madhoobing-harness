@@ -2,7 +2,7 @@ import { app, BrowserWindow, nativeTheme, shell, ipcMain, dialog, WebContentsVie
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import chokidar from "chokidar";
-import { existsSync, promises } from "node:fs";
+import { existsSync, promises, realpathSync } from "node:fs";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -175,6 +175,26 @@ ${body}`);
   }
   return dir2;
 }
+async function prepareProject(dir2) {
+  const steps = [];
+  const attempt = async (step, cmd, args) => {
+    try {
+      await run(cmd, args, { cwd: dir2, env: AS_NODE, timeout: 18e4 });
+      steps.push({ step, ok: true, detail: "" });
+    } catch (err) {
+      steps.push({ step, ok: false, detail: String(err?.stderr || err?.message || err).split("\n")[0] });
+    }
+  };
+  if (!existsSync(path.join(dir2, ".git"))) {
+    await attempt("git", "git", ["init", "-q"]);
+    await attempt("first commit", "git", ["add", "-A"]);
+    await attempt("first commit", "git", ["commit", "-qm", "Scaffold from the harness"]);
+  }
+  if (existsSync(path.join(dir2, "package.json"))) {
+    await attempt("dependencies", "npm", ["install", "--no-audit", "--no-fund"]);
+  }
+  return steps;
+}
 async function moveTicket(dir2, id, to) {
   return factory(dir2, ["ticket", "move", id, to]);
 }
@@ -251,7 +271,7 @@ function installed() {
   return existsSync(SOCKET);
 }
 let seq = 0;
-function call(method, params = {}, timeout = 4e3) {
+function call(method, params = {}, timeout = 5e3) {
   return new Promise((resolve, reject) => {
     if (!existsSync(SOCKET)) return reject(new Error("herdr is not running"));
     const id = `ui_${++seq}`;
@@ -260,7 +280,8 @@ function call(method, params = {}, timeout = 4e3) {
     const done = (err, value) => {
       sock.destroy();
       clearTimeout(timer);
-      err ? reject(err) : resolve(value);
+      if (err) reject(err);
+      else resolve(value);
     };
     const timer = setTimeout(() => done(new Error(`herdr timed out on ${method}`)), timeout);
     sock.on("error", (e) => done(e));
@@ -289,33 +310,84 @@ function toState(raw) {
   const s = String(raw || "").toLowerCase();
   return s === "working" || s === "blocked" || s === "idle" || s === "done" ? s : "unknown";
 }
-async function panesFor(projectName) {
-  const wsRes = await call("workspace.list");
-  const workspaces = wsRes?.workspaces || wsRes?.items || [];
-  const ws = workspaces.find(
-    (w) => w?.name === projectName || w?.title === projectName || w?.id === projectName
-  );
-  if (!ws) return [];
-  const paneRes = await call("pane.list", { workspace_id: ws.id ?? ws.name });
-  const panes = paneRes?.panes || paneRes?.items || [];
-  return panes.map((p, i) => ({
-    id: String(p.id ?? p.pane_id ?? `p${i}`),
-    title: String(p.title ?? p.command ?? p.agent ?? `pane ${i + 1}`),
-    state: toState(p.agent_state ?? p.state ?? p.status),
+function real(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+async function panesFor(projectPath) {
+  const res = await call("pane.list");
+  const panes = res?.panes || [];
+  const root = real(projectPath);
+  return panes.filter((p) => {
+    const cwd = real(String(p.foreground_cwd || p.cwd || ""));
+    return cwd === root || cwd.startsWith(root + path.sep);
+  }).map((p) => ({
+    id: String(p.pane_id),
+    title: String(p.agent || p.terminal_title_stripped || "shell").slice(0, 18),
+    state: toState(p.agent_status),
     agent: p.agent ? String(p.agent) : null,
-    message: p.message ? String(p.message) : null
+    message: p.terminal_title_stripped ? String(p.terminal_title_stripped) : null
   }));
 }
-async function readPane(paneId, lines = 200) {
-  const res = await call("pane.read", { pane_id: paneId, source: "recent", lines });
-  const out = res?.output ?? res?.lines ?? res?.text ?? "";
-  return Array.isArray(out) ? out.join("\n") : String(out);
+async function panesByProject(roots) {
+  const res = await call("pane.list");
+  const panes = res?.panes || [];
+  const out = {};
+  for (const r of roots) {
+    const root = real(r.path);
+    out[r.id] = panes.filter((p) => {
+      const cwd = real(String(p.foreground_cwd || p.cwd || ""));
+      return cwd === root || cwd.startsWith(root + path.sep);
+    }).map((p) => ({
+      id: String(p.pane_id),
+      title: String(p.agent || p.terminal_title_stripped || "shell").slice(0, 18),
+      state: toState(p.agent_status),
+      agent: p.agent ? String(p.agent) : null,
+      message: p.terminal_title_stripped ? String(p.terminal_title_stripped) : null
+    }));
+  }
+  return out;
+}
+async function readPane(paneId, lines = 160) {
+  const scrollback = await call("pane.read", { pane_id: paneId, source: "recent", lines });
+  const text = String(scrollback?.read?.text ?? "");
+  if (text.trim()) return text;
+  const visible = await call("pane.read", { pane_id: paneId, source: "visible", lines });
+  return String(visible?.read?.text ?? "");
 }
 async function sendKeys(paneId, text) {
-  await call("pane.send_keys", { pane_id: paneId, keys: text });
+  await call("pane.send_text", { pane_id: paneId, text });
+  await call("pane.send_keys", { pane_id: paneId, keys: ["enter"] });
 }
-async function createWorkspace(name, cwd) {
-  await call("workspace.create", { name, cwd });
+async function workspaceOf(projectPath) {
+  const root = real(projectPath);
+  const res = await call("pane.list");
+  const hit = (res?.panes || []).find((p) => {
+    const cwd = real(String(p.cwd || p.foreground_cwd || ""));
+    return cwd === root || cwd.startsWith(root + path.sep);
+  });
+  return hit ? String(hit.workspace_id) : "";
+}
+async function ensureWorkspace(projectPath, label) {
+  const found = await workspaceOf(projectPath);
+  if (found) return found;
+  const made = await call("workspace.create", { cwd: projectPath, label });
+  return String(made?.workspace?.workspace_id ?? "");
+}
+async function startAgent(paneId, kind = "claude") {
+  await call("agent.start", { pane_id: paneId, name: kind, kind });
+}
+async function newPane(projectPath, label) {
+  const found = await workspaceOf(projectPath);
+  if (!found) {
+    const made = await call("workspace.create", { cwd: projectPath, label });
+    return String(made?.root_pane?.pane_id ?? "");
+  }
+  const res = await call("tab.create", { workspace_id: found, cwd: projectPath });
+  return String(res?.root_pane?.pane_id ?? "");
 }
 function rollup(panes) {
   if (panes.some((p) => p.state === "blocked")) return "blocked";
@@ -556,7 +628,7 @@ async function projectState(id) {
   watch(p.id, p.path);
   const state = await readProject(p.id, p.path);
   try {
-    const panes = await panesFor(p.name);
+    const panes = await panesFor(p.path);
     return { ...state, panes, agent: rollup(panes) };
   } catch {
     return state;
@@ -599,7 +671,14 @@ function register() {
   });
   handle("projects:create", async (parent, name, kind) => {
     const made = await createProject(harnessCli(), parent, name, kind);
-    return add(made);
+    const project = await add(made);
+    const steps = await prepareProject(made);
+    let workspace = "";
+    try {
+      workspace = await ensureWorkspace(made, project.name);
+    } catch {
+    }
+    return { project, steps, workspace };
   });
   handle("project:state", (id) => projectState(id));
   handle("project:attention", () => attention());
@@ -644,12 +723,22 @@ function register() {
   });
   handle("herdr:status", () => ({ running: installed(), socket: socketPath() }));
   handle("herdr:pane", (paneId) => readPane(paneId));
+  handle("herdr:panes", async () => {
+    const projects = await list();
+    return panesByProject(projects.map((p) => ({ id: p.id, path: p.path })));
+  });
   handle("herdr:send", (paneId, text) => sendKeys(paneId, text));
   handle("herdr:workspace", async (id) => {
     const p = await get(id);
     if (!p) throw new Error("Unknown project");
-    return createWorkspace(p.name, p.path);
+    return ensureWorkspace(p.path, p.name);
   });
+  handle("herdr:newPane", async (id) => {
+    const p = await get(id);
+    if (!p) throw new Error("Unknown project");
+    return newPane(p.path, p.name);
+  });
+  handle("herdr:startAgent", (paneId, kind) => startAgent(paneId, kind));
   handle("preview:show", (bounds, url) => {
     const view = ensurePreview();
     view.setBounds({

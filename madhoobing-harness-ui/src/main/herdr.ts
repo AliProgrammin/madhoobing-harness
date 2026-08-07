@@ -2,13 +2,14 @@
 //
 // herdr owns the agents: a background server whose terminals outlive this app, the
 // machine sleeping, and the network dropping. We are a reader of that runtime, never
-// its owner - which is exactly why switching projects here cannot kill anything.
+// its owner - which is why switching projects here cannot kill anything.
 //
 // Transport is newline-delimited JSON over a unix socket. No dependency.
+// Shapes below are taken from a running herdr 0.7.5, not from the docs.
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import type { AgentState, Pane } from '../shared/types.js'
 
 const SOCKET =
@@ -26,16 +27,17 @@ let seq = 0
 
 /** One request, one connection. herdr answers in single-digit milliseconds and a pooled
  *  socket would only add a reconnect path to get wrong. */
-function call(method: string, params: Record<string, unknown> = {}, timeout = 4000): Promise<any> {
+function call(method: string, params: Record<string, unknown> = {}, timeout = 5000): Promise<any> {
   return new Promise((resolve, reject) => {
     if (!existsSync(SOCKET)) return reject(new Error('herdr is not running'))
     const id = `ui_${++seq}`
     const sock = net.createConnection(SOCKET)
     let buf = ''
-    const done = (err: Error | null, value?: any) => {
+    const done = (err: Error | null, value?: any): void => {
       sock.destroy()
       clearTimeout(timer)
-      err ? reject(err) : resolve(value)
+      if (err) reject(err)
+      else resolve(value)
     }
     const timer = setTimeout(() => done(new Error(`herdr timed out on ${method}`)), timeout)
 
@@ -64,47 +66,125 @@ function call(method: string, params: Record<string, unknown> = {}, timeout = 40
 
 function toState(raw: unknown): AgentState {
   const s = String(raw || '').toLowerCase()
-  return s === 'working' || s === 'blocked' || s === 'idle' || s === 'done' ? (s as AgentState) : 'unknown'
+  return s === 'working' || s === 'blocked' || s === 'idle' || s === 'done'
+    ? (s as AgentState)
+    : 'unknown'
 }
 
-/** A project is a herdr WORKSPACE. One server, one workspace per project - so opening a
- *  project focuses a workspace and touches no process. */
-export async function panesFor(projectName: string): Promise<Pane[]> {
-  const wsRes = await call('workspace.list')
-  const workspaces: any[] = wsRes?.workspaces || wsRes?.items || []
-  const ws = workspaces.find(
-    (w) => w?.name === projectName || w?.title === projectName || w?.id === projectName,
-  )
-  if (!ws) return []
-
-  const paneRes = await call('pane.list', { workspace_id: ws.id ?? ws.name })
-  const panes: any[] = paneRes?.panes || paneRes?.items || []
-  return panes.map((p, i) => ({
-    id: String(p.id ?? p.pane_id ?? `p${i}`),
-    title: String(p.title ?? p.command ?? p.agent ?? `pane ${i + 1}`),
-    state: toState(p.agent_state ?? p.state ?? p.status),
-    agent: p.agent ? String(p.agent) : null,
-    message: p.message ? String(p.message) : null,
-  }))
+/** macOS hands out /var paths that are really /private/var, and herdr reports the resolved
+ *  one. Comparing the two as strings silently matches nothing. */
+function real(p: string): string {
+  try {
+    return realpathSync(p)
+  } catch {
+    return path.resolve(p)
+  }
 }
 
-/** The visible lines of a pane, which is what the dock renders. */
-export async function readPane(paneId: string, lines = 200): Promise<string> {
-  const res = await call('pane.read', { pane_id: paneId, source: 'recent', lines })
-  const out = res?.output ?? res?.lines ?? res?.text ?? ''
-  return Array.isArray(out) ? out.join('\n') : String(out)
+/** A pane belongs to a project when it is working inside it. Matching on the directory
+ *  rather than a label means a pane counts the moment someone cds into the project,
+ *  however the workspace happens to be named. */
+export async function panesFor(projectPath: string): Promise<Pane[]> {
+  const res = await call('pane.list')
+  const panes: any[] = res?.panes || []
+  const root = real(projectPath)
+  return panes
+    .filter((p) => {
+      const cwd = real(String(p.foreground_cwd || p.cwd || ''))
+      return cwd === root || cwd.startsWith(root + path.sep)
+    })
+    .map((p) => ({
+      id: String(p.pane_id),
+      title: String(p.agent || p.terminal_title_stripped || 'shell').slice(0, 18),
+      state: toState(p.agent_status),
+      agent: p.agent ? String(p.agent) : null,
+      message: p.terminal_title_stripped ? String(p.terminal_title_stripped) : null,
+    }))
 }
 
+/** Every project's panes from a single pane.list, so polling costs one call however many
+ *  projects are open. */
+export async function panesByProject(roots: { id: string; path: string }[]): Promise<Record<string, Pane[]>> {
+  const res = await call('pane.list')
+  const panes: any[] = res?.panes || []
+  const out: Record<string, Pane[]> = {}
+  for (const r of roots) {
+    const root = real(r.path)
+    out[r.id] = panes
+      .filter((p) => {
+        const cwd = real(String(p.foreground_cwd || p.cwd || ''))
+        return cwd === root || cwd.startsWith(root + path.sep)
+      })
+      .map((p) => ({
+        id: String(p.pane_id),
+        title: String(p.agent || p.terminal_title_stripped || 'shell').slice(0, 18),
+        state: toState(p.agent_status),
+        agent: p.agent ? String(p.agent) : null,
+        message: p.terminal_title_stripped ? String(p.terminal_title_stripped) : null,
+      }))
+  }
+  return out
+}
+
+/** What the dock renders. `recent` is the wrapped scrollback and gives the most history,
+ *  but a pane that has not scrolled yet has none - so a fresh pane reads empty there and
+ *  fills in from what is actually on screen. */
+export async function readPane(paneId: string, lines = 160): Promise<string> {
+  const scrollback = await call('pane.read', { pane_id: paneId, source: 'recent', lines })
+  const text = String(scrollback?.read?.text ?? '')
+  if (text.trim()) return text
+  const visible = await call('pane.read', { pane_id: paneId, source: 'visible', lines })
+  return String(visible?.read?.text ?? '')
+}
+
+/** Type into a pane. Text and keystrokes are separate calls in herdr: send_text puts the
+ *  characters in, send_keys presses a key by name, and its `keys` is a list. Sending the
+ *  text as a key name is what a shell would receive as nothing at all. */
 export async function sendKeys(paneId: string, text: string): Promise<void> {
-  await call('pane.send_keys', { pane_id: paneId, keys: text })
+  await call('pane.send_text', { pane_id: paneId, text })
+  await call('pane.send_keys', { pane_id: paneId, keys: ['enter'] })
 }
 
-export async function createWorkspace(name: string, cwd: string): Promise<void> {
-  await call('workspace.create', { name, cwd })
+/** The workspace a project's panes live in, if it has one. */
+async function workspaceOf(projectPath: string): Promise<string> {
+  const root = real(projectPath)
+  const res = await call('pane.list')
+  const hit = (res?.panes || []).find((p: any) => {
+    const cwd = real(String(p.cwd || p.foreground_cwd || ''))
+    return cwd === root || cwd.startsWith(root + path.sep)
+  })
+  return hit ? String(hit.workspace_id) : ''
 }
 
-/** Roll the whole harness view up into one state per project, so the dashboard can ask
- *  a single question. Blocked wins over working, because blocked is the one that wants you. */
+/** One workspace per project. Creating one also gives it a first pane in the project
+ *  directory, so this returns a workspace you can immediately talk to. */
+export async function ensureWorkspace(projectPath: string, label: string): Promise<string> {
+  const found = await workspaceOf(projectPath)
+  if (found) return found
+  const made = await call('workspace.create', { cwd: projectPath, label })
+  return String(made?.workspace?.workspace_id ?? '')
+}
+
+/** Put an agent in a pane. herdr knows how to launch the supported ones, so the app
+ *  never hardcodes a command line. */
+export async function startAgent(paneId: string, kind = 'claude'): Promise<void> {
+  await call('agent.start', { pane_id: paneId, name: kind, kind })
+}
+
+/** A pane in the project's workspace, in the project directory. The first one comes free
+ *  with the workspace; after that each is a new tab. */
+export async function newPane(projectPath: string, label: string): Promise<string> {
+  const found = await workspaceOf(projectPath)
+  if (!found) {
+    const made = await call('workspace.create', { cwd: projectPath, label })
+    return String(made?.root_pane?.pane_id ?? '')
+  }
+  const res = await call('tab.create', { workspace_id: found, cwd: projectPath })
+  return String(res?.root_pane?.pane_id ?? '')
+}
+
+/** Roll a project's panes up into one state, because the dashboard asks one question per
+ *  project. Blocked wins over working: blocked is the one that wants you. */
 export function rollup(panes: Pane[]): AgentState {
   if (panes.some((p) => p.state === 'blocked')) return 'blocked'
   if (panes.some((p) => p.state === 'working')) return 'working'

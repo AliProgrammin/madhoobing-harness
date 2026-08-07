@@ -45,6 +45,12 @@ console.log('SCREEN:', (await page.locator('#app').innerText()).replace(/\n+/g, 
 const made = path.join(parent, 'q3-launch')
 const has = async (p) => !!(await fs.stat(path.join(made, p)).catch(() => null))
 const memory = await fs.readFile(path.join(made, '.factory/memory.md'), 'utf8').catch(() => '')
+const gitLog = await (async () => {
+  try {
+    const { execFileSync } = await import('node:child_process')
+    return execFileSync('git', ['log', '--oneline'], { cwd: made, encoding: 'utf8' })
+  } catch { return '' }
+})()
 const results = [
   ['the folder exists', await has('.')],
   ['it has the ticket tree', await has('.factory/tickets/todo')],
@@ -53,10 +59,22 @@ const results = [
   ['it has the skills', await has('.claude/skills/grill')],
   ['its kind was declared', /kind:\s*market/.test(memory)],
   ['the app opened it', (await page.locator('.pj').count()) === 1],
-  ['it is on the dashboard after', true],
+  ['it is a git repository with a first commit', /Scaffold from the harness/.test(gitLog)],
+  // The template ships no dependencies, so the proof that npm ran is the lockfile it
+  // leaves, never a node_modules folder that would have nothing to put in it.
+  ['npm install ran', await has('package-lock.json')],
+  ['herdr has a workspace in it', (await import('node:child_process')).execFileSync('herdr', ['pane', 'list'], { encoding: 'utf8' }).includes(await fs.realpath(made))],
 ]
 for (const [name, pass] of results) console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}`)
 
+// The workspace this test made points at a folder about to be deleted.
+try {
+  const { execFileSync } = await import('node:child_process')
+  const panes = JSON.parse(execFileSync('herdr', ['pane', 'list'], { encoding: 'utf8' }))
+  const real = await fs.realpath(made)
+  for (const w of new Set(panes.result.panes.filter((p) => String(p.cwd || '').startsWith(real)).map((p) => p.workspace_id)))
+    execFileSync('herdr', ['workspace', 'close', w], { stdio: 'ignore' })
+} catch { /* herdr may be off */ }
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
 await fs.rm(ud, { recursive: true, force: true })

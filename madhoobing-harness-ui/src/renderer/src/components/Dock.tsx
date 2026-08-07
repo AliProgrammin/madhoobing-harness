@@ -21,11 +21,13 @@ const LABEL: Record<AgentState, string> = {
 /** herdr owns these processes. We read them, and switching projects here focuses a
  *  workspace rather than starting or stopping anything. */
 export function Dock({ project }: { project: Project }): React.JSX.Element {
-  const { states, herdrRunning, say } = useStore()
+  const { states, herdrRunning, say, refresh } = useStore()
   const state = states[project.id]
   const panes = state?.panes ?? []
   const [active, setActive] = useState(0)
   const [text, setText] = useState('')
+  const [prompt, setPrompt] = useState('')
+  const [busy, setBusy] = useState(false)
   const body = useRef<HTMLDivElement>(null)
 
   const pane = panes[Math.min(active, panes.length - 1)]
@@ -63,10 +65,11 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
         <button
           className="iconbtn"
           style={{ width: 22, height: 22 }}
-          title="Create this project's workspace in herdr"
+          title="New pane in this project"
           onClick={async () => {
-            const r = await window.harness.herdr.workspace(project.id)
-            say(r.ok ? `Workspace ${project.name} ready` : r.error)
+            const r = await window.harness.herdr.newPane(project.id)
+            say(r.ok ? 'New pane opened' : r.error)
+            await refresh(project.id)
           }}
         >
           <Icon name="plus" size={12} />
@@ -95,12 +98,17 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
             <p>One herdr workspace per project keeps each project&apos;s agents to itself.</p>
             <button
               className="btn btn-sm btn-primary"
+              disabled={busy}
               onClick={async () => {
-                const r = await window.harness.herdr.workspace(project.id)
-                say(r.ok ? `Workspace ${project.name} created` : r.error)
+                setBusy(true)
+                const made = await window.harness.herdr.newPane(project.id)
+                if (made.ok && made.data) await window.harness.herdr.startAgent(made.data, 'claude')
+                setBusy(false)
+                say(made.ok ? `claude started in ${project.name}` : made.error)
+                await refresh(project.id)
               }}
             >
-              Create it
+              {busy ? 'Starting…' : 'Start an agent here'}
             </button>
           </div>
         ) : (
@@ -108,11 +116,35 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
         )}
       </div>
 
+      {pane && (
+        <form
+          className="dock-say"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            const said = prompt.trim()
+            if (!said) return
+            setPrompt('')
+            const res = await window.harness.herdr.send(pane.id, said)
+            if (!res.ok) say(res.error)
+          }}
+        >
+          <input
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder={`Say something to ${pane.title}…`}
+            spellCheck={false}
+          />
+          <button className="btn btn-sm btn-primary" type="submit" disabled={!prompt.trim()}>
+            <Icon name="send" size={12} />
+          </button>
+        </form>
+      )}
+
       <div className="dock-foot">
         {pane && <span className={`dot ${DOT[pane.state]}`} />}
         <span>{pane ? LABEL[pane.state] : herdrRunning ? 'No panes' : 'herdr offline'}</span>
         <span className="spacer" />
-        <span>workspace {project.name}</span>
+        <span>{project.name}</span>
       </div>
     </aside>
   )

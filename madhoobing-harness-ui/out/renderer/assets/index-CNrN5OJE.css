@@ -353,6 +353,15 @@ svg{display:block;flex:none}
 .term .m{color:var(--text-3)}
 .caret{display:inline-block;width:7px;height:14px;background:var(--work);vertical-align:-2px;animation:blink 1.15s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
+.dock-say{
+  flex:none;display:flex;align-items:center;gap:6px;padding:7px 8px;
+  border-top:1px solid var(--line);background:var(--surface);
+}
+.dock-say input{
+  flex:1;min-width:0;height:26px;border-radius:var(--r-md);border:1px solid var(--line);
+  background:var(--bg);padding:0 10px;font:12px var(--f-mono);outline:none;color:var(--text);
+}
+.dock-say input:focus{border-color:var(--accent-line)}
 .dock-foot{
   height:32px;flex:none;border-top:1px solid var(--line);display:flex;align-items:center;
   gap:8px;padding:0 10px;font:11px/1 var(--f-mono);color:var(--text-3);

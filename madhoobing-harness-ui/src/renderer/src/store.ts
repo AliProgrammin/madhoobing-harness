@@ -25,6 +25,7 @@ interface State {
   close: () => void
   set: <K extends keyof State>(key: K, value: State[K]) => void
   say: (message: string) => void
+  pollPanes: () => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
   addProject: () => Promise<void>
   scanProjects: () => Promise<void>
@@ -65,6 +66,31 @@ export const useStore = create<State>((set, get) => ({
     await Promise.all(list.map((p) => get().refresh(p.id)))
     const attn = await window.harness.project.attention()
     if (attn.ok) set({ attention: attn.data })
+  },
+
+  // herdr changes without touching the filesystem, so the watcher never hears about it.
+  // One pane.list answers for every project, which is cheap enough to ask on a timer.
+  pollPanes: async () => {
+    const res = await window.harness.herdr.panes()
+    if (!res.ok) return
+    const byProject = res.data
+    set((s) => {
+      const states = { ...s.states }
+      let changed = false
+      for (const [id, panes] of Object.entries(byProject)) {
+        const before = states[id]
+        if (!before) continue
+        const agent =
+          panes.some((p) => p.state === 'blocked') ? 'blocked'
+          : panes.some((p) => p.state === 'working') ? 'working'
+          : panes.length ? 'idle'
+          : 'unknown'
+        if (JSON.stringify(before.panes) === JSON.stringify(panes) && before.agent === agent) continue
+        states[id] = { ...before, panes, agent }
+        changed = true
+      }
+      return changed ? { states } : {}
+    })
   },
 
   refresh: async (id) => {

@@ -35,6 +35,15 @@ export function App(): React.JSX.Element {
   // is what keeps the board true without anyone reaching for refresh.
   useEffect(() => window.harness.on('project:changed', (id) => void refresh(id)), [refresh])
 
+  // The board comes from disk and the agents come from herdr. Only one of those announces
+  // itself, so the other gets asked.
+  useEffect(() => {
+    const poll = useStore.getState().pollPanes
+    void poll()
+    const timer = setInterval(() => void poll(), 2500)
+    return () => clearInterval(timer)
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {

@@ -21,6 +21,7 @@ export function NewProject(): React.JSX.Element {
   const [kind, setKind] = useState('develop')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [step, setStep] = useState('')
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -44,13 +45,20 @@ export function NewProject(): React.JSX.Element {
     if (!valid || busy) return
     setBusy(true)
     setError(null)
+    setStep('Scaffolding, installing and setting up git…')
     const res = await window.harness.projects.create(parent!, name, kind)
     setBusy(false)
+    setStep('')
     if (!res.ok) return setError(res.error)
+    const failed = res.data.steps.filter((s) => !s.ok)
     set('creating', false)
-    say(`Created ${name}`)
+    say(
+      failed.length
+        ? `Created ${name}, but ${failed.map((f) => f.step).join(' and ')} failed`
+        : `Created ${name} — ready to work in`,
+    )
     await load()
-    await open(res.data.id)
+    await open(res.data.project.id)
   }
 
   return (
@@ -161,6 +169,12 @@ export function NewProject(): React.JSX.Element {
               }}
             >
               {error}
+            </div>
+          )}
+
+          {busy && step && (
+            <div className="dim3" style={{ fontSize: 12 }}>
+              {step}
             </div>
           )}
 

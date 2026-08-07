@@ -14,7 +14,12 @@ const api = {
     remove: (id: string) => call<void>('projects:remove', id),
     pickFolder: (title: string) => call<string | null>('projects:pickFolder', title),
     create: (parent: string, name: string, kind: string) =>
-      call<Project>('projects:create', parent, name, kind),
+      call<{ project: Project; steps: { step: string; ok: boolean; detail: string }[]; workspace: string }>(
+        'projects:create',
+        parent,
+        name,
+        kind,
+      ),
     reveal: (id: string) => call<void>('project:reveal', id),
   },
   project: {
@@ -36,8 +41,11 @@ const api = {
   herdr: {
     status: () => call<{ running: boolean; socket: string }>('herdr:status'),
     pane: (paneId: string) => call<string>('herdr:pane', paneId),
+    panes: () => call<Record<string, import('../shared/types.js').Pane[]>>('herdr:panes'),
     send: (paneId: string, text: string) => call<void>('herdr:send', paneId, text),
-    workspace: (id: string) => call<void>('herdr:workspace', id),
+    workspace: (id: string) => call<string>('herdr:workspace', id),
+    newPane: (id: string) => call<string>('herdr:newPane', id),
+    startAgent: (paneId: string, kind: string) => call<void>('herdr:startAgent', paneId, kind),
   },
   preview: {
     show: (bounds: { x: number; y: number; width: number; height: number }, url: string) =>
