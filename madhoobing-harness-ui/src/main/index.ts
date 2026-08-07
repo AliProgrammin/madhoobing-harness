@@ -77,8 +77,14 @@ function ensurePreview(): WebContentsView {
     webPreferences: { partition: 'persist:harness-preview', sandbox: true, devTools: true },
   })
   preview.webContents.on('console-message', (_e, level, message, line, sourceId) => {
+    // Chromium's levels are 0 verbose, 1 info, 2 warning, 3 error. Getting this order
+    // wrong labels every error as info, which is worse than showing nothing.
+    const LEVELS = ['log', 'info', 'warn', 'error']
+    // Electron warns the embedding app about the preview's own CSP. That is about this
+    // container, not about the page being reviewed, so it stays out of the user's console.
+    if (message.startsWith('%cElectron Security Warning')) return
     consoleLog.push({
-      level: ['log', 'warn', 'error', 'info'][level] ?? 'log',
+      level: LEVELS[level] ?? 'log',
       text: message,
       source: sourceId?.split('/').pop() || '',
       line,

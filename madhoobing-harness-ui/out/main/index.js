@@ -456,8 +456,10 @@ function ensurePreview() {
     webPreferences: { partition: "persist:harness-preview", sandbox: true, devTools: true }
   });
   preview.webContents.on("console-message", (_e, level, message, line, sourceId) => {
+    const LEVELS = ["log", "info", "warn", "error"];
+    if (message.startsWith("%cElectron Security Warning")) return;
     consoleLog.push({
-      level: ["log", "warn", "error", "info"][level] ?? "log",
+      level: LEVELS[level] ?? "log",
       text: message,
       source: sourceId?.split("/").pop() || "",
       line
