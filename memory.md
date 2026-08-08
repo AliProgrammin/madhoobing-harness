@@ -32,6 +32,14 @@ One line each, dated, with the reason.
   reported, so it answered identically every turn until the budget ran out. In-flight work now gets
   a non-blocking reminder instead.
 
+- 2026-08-08: **Some skills ship with the harness without being part of it.** The loop is grill ->
+  plan-review -> harness-cli -> verify, and AGENTS.md lists those because an agent needs them to
+  work here. Others are good work an agent should have to hand and nothing in the loop calls -
+  `security-check` is the first - so they live in `.claude/skills/` and stay out of the AGENTS.md
+  list. Two reasons: the list is always-loaded context and every line costs on every turn, and a
+  skill nothing routes to is invoked when the user asks for it by name. Expect this set to grow;
+  the test for adding a line to AGENTS.md is whether the loop breaks without it.
+
 - 2026-08-07: **The harness stands alone; the UI depends on it.** madhoob-harness works with
   nothing but node and a terminal - the CLI, AGENTS.md, the skills and the hook are the whole
   product, and an agent never needs the UI to use them. madhoobing-harness-ui is a viewer and a
