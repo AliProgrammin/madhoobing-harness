@@ -946,9 +946,7 @@ function register() {
     return true;
   });
   handle("preview:navigate", (url) => {
-    consoleLog.length = 0;
-    previewUrl = url;
-    void ensurePreview().webContents.loadURL(url);
+    openInPreview(url);
     return true;
   });
   handle("preview:reload", () => {

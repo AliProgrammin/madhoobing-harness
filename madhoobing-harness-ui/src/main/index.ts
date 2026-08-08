@@ -379,9 +379,7 @@ function register(): void {
     return true
   })
   handle('preview:navigate', (url: string) => {
-    consoleLog.length = 0
-    previewUrl = url
-    void ensurePreview().webContents.loadURL(url)
+    openInPreview(url)
     return true
   })
   handle('preview:reload', () => {

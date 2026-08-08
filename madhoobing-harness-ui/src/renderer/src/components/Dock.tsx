@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import { WebLinksAddon } from '@xterm/addon-web-links'
 import '@xterm/xterm/css/xterm.css'
 import { useStore } from '../store'
 import { Icon } from '../icons'
@@ -78,9 +79,23 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
       allowProposedApi: true,
       theme: themeColors(),
       scrollback: 5000,
+      // OSC 8 links - the ones a program marks up itself - go the same way.
+      linkHandler: {
+        activate: (_e, uri) => void window.harness.preview.navigate(uri),
+        allowNonHttpProtocols: false,
+      },
     })
     const fit = new FitAddon()
     terminal.loadAddon(fit)
+    // A url an agent prints is the main thing worth clicking in here, and a terminal shows
+    // it as plain text unless something says otherwise. Clicking one lands it in the app's
+    // own browser rather than in whichever browser the machine happens to prefer.
+    terminal.loadAddon(
+      new WebLinksAddon((event, uri) => {
+        event.preventDefault()
+        void window.harness.preview.navigate(uri)
+      }),
+    )
     terminal.open(host.current)
     fit.fit()
     term.current = terminal

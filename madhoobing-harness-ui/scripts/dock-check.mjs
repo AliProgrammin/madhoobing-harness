@@ -45,6 +45,29 @@ const screen = await shown()
 check('typing goes to the real shell', screen.includes(marker), screen.replace(/\s+/g, ' ').slice(-90))
 await page.screenshot({ path: '.factory/artifacts/e2e/16-dock-typed.png' })
 
+// A url printed in the terminal is the main thing worth clicking in there.
+await page.keyboard.type(' ', { delay: 40 })
+await page.keyboard.type('echo http://127.0.0.1:4387/', { delay: 20 })
+await page.keyboard.press('Enter')
+await page.waitForTimeout(2500)
+const spot = await page.evaluate(() => {
+  const hit = [...document.querySelectorAll('.dock .xterm-rows span')].find(
+    (s) => s.textContent && s.textContent.includes('4387'),
+  )
+  if (!hit) return null
+  const r = hit.getBoundingClientRect()
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+})
+if (spot) {
+  await page.mouse.click(spot.x, spot.y)
+  await page.waitForTimeout(2500)
+  const bar = await page.inputValue('.url input').catch(() => '')
+  check('clicking a url in the terminal opens it here', bar.startsWith('http://127.0.0.1:4387'), bar || '(empty)')
+  await page.screenshot({ path: '.factory/artifacts/e2e/20-terminal-link.png' })
+} else {
+  check('clicking a url in the terminal opens it here', false, 'no url on screen')
+}
+
 // The session outlives the window: that is the whole reason herdr owns the processes.
 const sock = path.join(os.homedir(), '.config/herdr/sessions', session, 'herdr.sock')
 check("the project has its own herdr session", await fs.stat(sock).then(() => true).catch(() => false), sock.split('/').slice(-3).join('/'))
