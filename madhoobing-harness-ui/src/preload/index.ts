@@ -60,6 +60,7 @@ const api = {
     back: () => call<boolean>('preview:back'),
     devtools: () => call<boolean>('preview:devtools'),
     console: () => call<{ level: string; text: string; source: string; line: number }[]>('preview:console'),
+    current: () => call<string>('preview:current'),
     clear: () => call<boolean>('preview:clear'),
   },
   platform: process.platform,

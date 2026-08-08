@@ -15773,8 +15773,8 @@ function Viewer({ url, ext, name }) {
 function BrowserPanel({ project }) {
   const say = useStore((s15) => s15.say);
   const slot = reactExports.useRef(null);
-  const [url, setUrl] = reactExports.useState("http://localhost:3000");
-  const [typed, setTyped] = reactExports.useState("http://localhost:3000");
+  const [url, setUrl] = reactExports.useState("");
+  const [typed, setTyped] = reactExports.useState("");
   const [lines, setLines] = reactExports.useState([]);
   const [showConsole, setShowConsole] = reactExports.useState(true);
   reactExports.useEffect(() => {
@@ -15806,6 +15806,14 @@ function BrowserPanel({ project }) {
     setUrl(u);
     setTyped(u);
   }), []);
+  reactExports.useEffect(() => {
+    void window.harness.preview.current().then((r) => {
+      if (r.ok && r.data) {
+        setUrl(r.data);
+        setTyped(r.data);
+      }
+    });
+  }, []);
   const go = (target) => {
     const full = /^[a-z]+:\/\//i.test(target) || target.startsWith("file://") ? target : `http://${target}`;
     setUrl(full);
@@ -15843,6 +15851,7 @@ function BrowserPanel({ project }) {
               "input",
               {
                 value: typed,
+                placeholder: "Type a url, or hand one over from an agent",
                 onChange: (e) => setTyped(e.target.value),
                 spellCheck: false,
                 style: {

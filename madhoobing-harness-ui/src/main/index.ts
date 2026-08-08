@@ -89,6 +89,10 @@ function createWindow(): void {
    the Browser panel reports. Its console is readable, which is the point: the
    agent gets told what actually broke instead of being asked to guess. */
 const consoleLog: { level: string; text: string; source: string; line: number }[] = []
+/** Where the browser is meant to be. A load takes a moment, so asking the view what it is
+ *  showing right after a navigation still answers about:blank - and the panel that just
+ *  mounted would believe it. */
+let previewUrl = ''
 
 function ensurePreview(): WebContentsView {
   if (preview) return preview
@@ -111,7 +115,13 @@ function ensurePreview(): WebContentsView {
     if (consoleLog.length > 400) consoleLog.shift()
     win?.webContents.send('preview:console', consoleLog.length)
   })
-  preview.webContents.on('did-navigate', (_e, url) => win?.webContents.send('preview:url', url))
+  // about:blank is what a fresh view reports before its real load lands. Reporting it
+  // would overwrite the address bar with the wrong answer a moment before the right one.
+  preview.webContents.on('did-navigate', (_e, url) => {
+    if (!url || url === 'about:blank') return
+    previewUrl = url
+    win?.webContents.send('preview:url', url)
+  })
   preview.setBackgroundColor('#ffffff')
   win?.contentView.addChildView(preview)
   return preview
@@ -120,8 +130,10 @@ function ensurePreview(): WebContentsView {
 /** Show a url in the app's browser panel and put the panel in front of it. */
 function openInPreview(url: string): void {
   consoleLog.length = 0
+  previewUrl = url
   void ensurePreview().webContents.loadURL(url)
   win?.webContents.send('preview:open', url)
+  win?.webContents.send('preview:url', url)
 }
 
 function hidePreview(): void {
@@ -368,6 +380,7 @@ function register(): void {
   })
   handle('preview:navigate', (url: string) => {
     consoleLog.length = 0
+    previewUrl = url
     void ensurePreview().webContents.loadURL(url)
     return true
   })
@@ -382,6 +395,7 @@ function register(): void {
     return true
   })
   handle('preview:console', () => consoleLog.slice(-200))
+  handle('preview:current', () => previewUrl)
   handle('preview:clear', () => {
     consoleLog.length = 0
     return true

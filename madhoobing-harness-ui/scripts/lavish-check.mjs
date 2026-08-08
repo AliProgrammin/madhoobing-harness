@@ -73,6 +73,16 @@ await fs.writeFile(handoff, 'http://127.0.0.1:4387/\n')
 await page.waitForTimeout(3500)
 const onBrowserTab = (await page.locator('.tab[aria-selected="true"]:has-text("Browser")').count()) === 1
 check('a url handed over opens in the app', onBrowserTab)
+// Switching tab is not opening. The address bar and the view both have to hold the url,
+// or the user lands on a blank browser and has to type it themselves.
+const bar = await page.inputValue('.url input').catch(() => '')
+check('the address bar holds the url that was handed over', bar.startsWith('http://127.0.0.1:4387'), bar || '(empty)')
+const loaded = await app.evaluate(({ BrowserWindow }) =>
+  BrowserWindow.getAllWindows()[0].contentView.children.map((v) => {
+    try { return v.webContents.getURL() } catch { return '' }
+  }),
+)
+check('the page itself is loaded', loaded.some((u) => u.startsWith('http://127.0.0.1:4387')), loaded.join(' '))
 const consumed = await fs.stat(handoff).then(() => false).catch(() => true)
 check('the handoff file is cleared after use', consumed)
 await page.screenshot({ path: '.factory/artifacts/e2e/19-handoff.png' })

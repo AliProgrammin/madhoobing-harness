@@ -694,6 +694,7 @@ function createWindow() {
   else void win.loadFile(path.join(dir, "../renderer/index.html"));
 }
 const consoleLog = [];
+let previewUrl = "";
 function ensurePreview() {
   if (preview) return preview;
   preview = new WebContentsView({
@@ -711,15 +712,21 @@ function ensurePreview() {
     if (consoleLog.length > 400) consoleLog.shift();
     win?.webContents.send("preview:console", consoleLog.length);
   });
-  preview.webContents.on("did-navigate", (_e, url) => win?.webContents.send("preview:url", url));
+  preview.webContents.on("did-navigate", (_e, url) => {
+    if (!url || url === "about:blank") return;
+    previewUrl = url;
+    win?.webContents.send("preview:url", url);
+  });
   preview.setBackgroundColor("#ffffff");
   win?.contentView.addChildView(preview);
   return preview;
 }
 function openInPreview(url) {
   consoleLog.length = 0;
+  previewUrl = url;
   void ensurePreview().webContents.loadURL(url);
   win?.webContents.send("preview:open", url);
+  win?.webContents.send("preview:url", url);
 }
 function hidePreview() {
   if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 });
@@ -940,6 +947,7 @@ function register() {
   });
   handle("preview:navigate", (url) => {
     consoleLog.length = 0;
+    previewUrl = url;
     void ensurePreview().webContents.loadURL(url);
     return true;
   });
@@ -954,6 +962,7 @@ function register() {
     return true;
   });
   handle("preview:console", () => consoleLog.slice(-200));
+  handle("preview:current", () => previewUrl);
   handle("preview:clear", () => {
     consoleLog.length = 0;
     return true;

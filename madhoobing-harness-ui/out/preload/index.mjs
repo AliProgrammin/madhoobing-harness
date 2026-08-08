@@ -51,6 +51,7 @@ const api = {
     back: () => call("preview:back"),
     devtools: () => call("preview:devtools"),
     console: () => call("preview:console"),
+    current: () => call("preview:current"),
     clear: () => call("preview:clear")
   },
   platform: process.platform,

@@ -10,8 +10,8 @@ type Line = { level: string; text: string; source: string; line: number }
 export function BrowserPanel({ project }: { project: Project }): React.JSX.Element {
   const say = useStore((s) => s.say)
   const slot = useRef<HTMLDivElement>(null)
-  const [url, setUrl] = useState('http://localhost:3000')
-  const [typed, setTyped] = useState('http://localhost:3000')
+  const [url, setUrl] = useState('')
+  const [typed, setTyped] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [showConsole, setShowConsole] = useState(true)
 
@@ -42,7 +42,18 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
     return window.harness.on('preview:console', () => void pull())
   }, [])
 
-  useEffect(() => window.harness.on('preview:url', (u) => { setUrl(u); setTyped(u) }), [])
+  useEffect(() => window.harness.on('preview:url', (u: string) => { setUrl(u); setTyped(u) }), [])
+
+  // The page can already be loaded before this panel exists - an agent handing a url over
+  // opens it, then this mounts. Ask what is showing rather than assuming a default.
+  useEffect(() => {
+    void window.harness.preview.current().then((r) => {
+      if (r.ok && r.data) {
+        setUrl(r.data)
+        setTyped(r.data)
+      }
+    })
+  }, [])
 
   const go = (target: string): void => {
     const full = /^[a-z]+:\/\//i.test(target) || target.startsWith('file://') ? target : `http://${target}`
@@ -80,6 +91,7 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
           <Icon name="lock" size={11} />
           <input
             value={typed}
+            placeholder="Type a url, or hand one over from an agent"
             onChange={(e) => setTyped(e.target.value)}
             spellCheck={false}
             style={{
