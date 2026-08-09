@@ -20,3 +20,4 @@ coverage/
 .DS_Store
 *.log
 .factory/artifacts/e2e/
+dist/

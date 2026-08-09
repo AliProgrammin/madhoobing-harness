@@ -1,20 +1,76 @@
-# Project
+# Harness
 
-## Working with agents
+The control surface for [madhoob-harness](https://github.com/AliProgrammin/madhoob-harness)
+projects. You direct; agents build.
 
-Read `AGENTS.md` first. It is the working agreement, and it is short.
+It reads a project's `.factory/` tree and drives every change through that project's own
+`./factory` CLI. The app never writes `.factory/` itself, so deleting the app leaves every
+project working exactly as before.
 
-Work lives in `.factory/tickets/`, split across four status folders. Ask the CLI what to do next:
+## Install
 
-```
-./factory next
-```
+Download `Harness-<version>-arm64.dmg`, drag it to Applications, and open it.
 
-Skills for this project are in `.claude/skills/`.
-Durable product decisions are in `.factory/memory.md`.
-
-## Checks
+macOS quarantines apps from outside the App Store, so the first launch needs one command:
 
 ```
-npm test
+xattr -dr com.apple.quarantine /Applications/Harness.app
+```
+
+Or right-click the app and choose Open, then Open again.
+
+## What it needs
+
+- **[herdr](https://github.com/herdrdev/herdr)** for the agent terminal - `brew install herdr`.
+  Without it every other panel still works and the dock explains what is missing.
+- **node** on your PATH, for the projects' own CLIs.
+
+The harness itself ships inside the app, so creating a project needs nothing else installed.
+
+## Using it
+
+**Dashboard.** Every project as a lane: its board as one bar, its agent state, and what
+needs you. Table and one-board views sit behind the same toggle. Open Lavish review
+sessions are listed with a way to open or end each one.
+
+**A project** opens four panels and a terminal:
+
+- **Board** - the four folders of `.factory/tickets/`. Drag a card and it shells
+  `./factory ticket move`; a refusal shows rather than being worked around.
+- **Artifacts** - mocks, screenshots and recordings, with approve and send-back on anything
+  in review.
+- **Files** - the tree, markdown editing with live preview, and viewers for images, video
+  and PDF. Toggle between the harness files and everything.
+- **Browser** - a real Chromium view with its console. Urls clicked in the terminal open
+  here, and so does anything an agent hands over.
+- **The dock** - this project's own herdr session, in a real terminal. Agents survive the
+  app closing, and reattach when you come back.
+
+`⌘K` jumps anywhere. `Esc` goes back.
+
+## Building it
+
+```
+npm install
+npm run dev          # the app, with hot reload
+npm run check        # every check, offscreen: nothing appears on your screen
+npm run dist         # a signed-by-nobody .dmg in dist/
+```
+
+`npm run check` drives the real app through Playwright's Electron runner with the window
+rendered offscreen, so it can run while you work. It covers the dashboard and panels, the
+herdr protocol against a live server, creating a project, the terminal, Lavish sessions,
+and the packaged bundle.
+
+## How it is put together
+
+```
+src/main/       the only process that touches disk, herdr, or the CLI
+  factory.ts    reads .factory/, shells ./factory - never writes
+  herdr.ts      the socket protocol, per-project sessions
+  terminal.ts   a PTY per project running herdr
+  lavish.ts     reads Lavish's own state to list review sessions
+  files.ts      the tree and viewers, refused outside the project
+src/renderer/   React, and no filesystem access at all
+resources/harness/  the harness the app creates projects with
 ```

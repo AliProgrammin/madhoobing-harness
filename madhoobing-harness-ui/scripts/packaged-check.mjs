@@ -1,0 +1,68 @@
+// The packaged app, not the source tree. Paths shift once everything is inside an asar
+// and the resources move, so this runs the real .app and checks the things that break:
+// the native terminal binding, the embedded harness, and reading a project off disk.
+import { _electron as electron } from 'playwright'
+import { promises as fs } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
+
+const ROOT = process.cwd(), LAB = path.resolve(ROOT, '..')
+const APP = path.join(ROOT, 'dist/mac-arm64/Harness.app/Contents/MacOS/Harness')
+const project = path.join(LAB, 'project9-lxin-lklrg')
+const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'pk-'))
+await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
+  id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
+  name: 'packaged-probe', path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
+}]))
+
+const checks = []
+const check = (n, pass, d = '') => { checks.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${n}${d ? ' — ' + d : ''}`) }
+
+const app = await electron.launch({
+  executablePath: APP,
+  args: [],
+  env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud },
+})
+const page = await app.firstWindow()
+await page.waitForLoadState('domcontentloaded')
+await page.waitForSelector('.lane, .empty', { timeout: 20_000 })
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+await page.waitForTimeout(2500)
+
+check('the packaged app opens its window', (await page.locator('#app').count()) === 1)
+check('it reads a real project', (await page.locator('.lane').count()) === 1)
+const lane = await page.locator('.lane').innerText()
+check('the board comes off disk', /\d+ done/.test(lane), lane.split('\n').join(' · ').slice(0, 60))
+
+await page.click('.lane-head')
+await page.click('.drawer-actions .btn-primary')
+await page.waitForSelector('.pj', { timeout: 10_000 })
+await page.waitForTimeout(1200)
+check('the CLI runs from inside the bundle', (await page.locator('.card').count()) > 0, `${await page.locator('.card').count()} tickets`)
+
+// node-pty is the one thing asar packaging reliably breaks.
+await page.waitForTimeout(5000)
+const hasTerminal = (await page.locator('.dock .xterm').count()) === 1
+check('the terminal binding loads', hasTerminal)
+if (hasTerminal) {
+  const shown = await page.locator('.dock .xterm-screen').innerText()
+  check('herdr runs in the packaged terminal', shown.trim().length > 10, shown.replace(/\s+/g, ' ').slice(0, 50))
+} else check('herdr runs in the packaged terminal', false)
+
+// The embedded harness has to be found at its packaged location.
+const cli = path.join(ROOT, 'dist/mac-arm64/Harness.app/Contents/Resources/harness/bin/factory.mjs')
+check('the harness ships with the app', await fs.stat(cli).then(() => true).catch(() => false))
+const skills = await fs.readdir(path.join(path.dirname(cli), '../templates/basic/.claude/skills')).catch(() => [])
+check('every skill ships with it', skills.length === 11, `${skills.length} skills`)
+
+await page.screenshot({ path: '.factory/artifacts/e2e/21-packaged.png' })
+check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '))
+
+await app.close().catch(() => {})
+try { execFileSync('pkill', ['-9', '-f', 'Harness.app/Contents/MacOS/Harness'], { stdio: 'ignore' }) } catch {}
+try { execFileSync('herdr', ['--session', 'packaged-probe', 'server', 'stop'], { stdio: 'ignore' }) } catch {}
+await fs.rm(ud, { recursive: true, force: true })
+console.log(`\n${checks.filter(Boolean).length}/${checks.length} packaged checks passed`)
+process.exit(checks.every(Boolean) ? 0 : 1)
