@@ -3,9 +3,12 @@
 The control surface for [madhoob-harness](https://github.com/AliProgrammin/madhoob-harness)
 projects. You direct; agents build.
 
-It reads a project's `.factory/` tree and drives every change through that project's own
-`./factory` CLI. The app never writes `.factory/` itself, so deleting the app leaves every
-project working exactly as before.
+The harness is the product; this is a window onto it. It reads a project's `.factory/` tree
+and drives every change through that project's own `./factory` CLI, so the harness stands
+alone and this app adapts to it - never the other way round.
+
+The app never writes `.factory/` itself, so deleting it leaves every project working
+exactly as before.
 
 ## Install
 
@@ -49,6 +52,11 @@ sessions are listed with a way to open or end each one.
 `⌘K` jumps anywhere. `Esc` goes back.
 
 ## Building it
+
+The harness is vendored into `resources/harness/` and committed, so this repo builds on its
+own. Check out
+[madhoob-harness](https://github.com/AliProgrammin/madhoob-harness) beside it and
+`npm run embed` refreshes that copy from source.
 
 ```
 npm install

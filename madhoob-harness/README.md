@@ -1,5 +1,13 @@
 # madhoob-harness
 
+The environment given to an AI coding agent: a working agreement, skills, a stop hook, and a
+CLI that holds the work. It needs nothing but node and a terminal.
+
+There is a desktop app for watching and driving projects built with it -
+[madhoobing-harness-ui](https://github.com/AliProgrammin/madhoobing-harness-ui) - and the
+dependency runs one way. The app reads this harness and shells this CLI; removing the app
+leaves every project working exactly as before.
+
 `factory` holds a project's work items and tells an agent what to do next.
 
 It does not run your checks, and it does not gate anything. The project owns truth through its own

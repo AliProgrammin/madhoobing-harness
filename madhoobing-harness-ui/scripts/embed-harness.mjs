@@ -8,6 +8,21 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const SOURCE = path.resolve(ROOT, '..', 'madhoob-harness')
 const DEST = path.join(ROOT, 'resources', 'harness')
 
+// The harness is vendored into resources/ and committed, so a clone of this repo alone
+// still builds. When the harness repo is checked out beside it, this refreshes the copy.
+try {
+  await fs.access(path.join(SOURCE, 'bin', 'factory.mjs'))
+} catch {
+  const vendored = path.join(DEST, 'templates', 'basic', 'AGENTS.md')
+  await fs.access(vendored).catch(() => {
+    console.error(`No harness at ${SOURCE} and none vendored in resources/. Clone`)
+    console.error('AliProgrammin/madhoob-harness next to this repo and build again.')
+    process.exit(1)
+  })
+  console.log('using the vendored harness (no sibling checkout to refresh from)')
+  process.exit(0)
+}
+
 try {
   await fs.rm(DEST, { recursive: true, force: true })
   await fs.mkdir(path.join(DEST, 'bin'), { recursive: true })

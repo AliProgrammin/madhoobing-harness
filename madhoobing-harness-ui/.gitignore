@@ -21,3 +21,4 @@ coverage/
 *.log
 .factory/artifacts/e2e/
 dist/
+out/
