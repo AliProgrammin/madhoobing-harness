@@ -46,6 +46,13 @@ function harnessCli(): string {
 }
 
 let win: BrowserWindow | null = null
+
+/** Anything the main process pushes has to survive the window being gone: watchers, the
+ *  preview and the terminal all keep running for a moment after a close. */
+function toRenderer(channel: string, payload?: unknown): void {
+  if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
+  win.webContents.send(channel, payload)
+}
 let preview: WebContentsView | null = null
 const watchers = new Map<string, FSWatcher>()
 
@@ -113,14 +120,14 @@ function ensurePreview(): WebContentsView {
       line,
     })
     if (consoleLog.length > 400) consoleLog.shift()
-    win?.webContents.send('preview:console', consoleLog.length)
+    toRenderer('preview:console', consoleLog.length)
   })
   // about:blank is what a fresh view reports before its real load lands. Reporting it
   // would overwrite the address bar with the wrong answer a moment before the right one.
   preview.webContents.on('did-navigate', (_e, url) => {
     if (!url || url === 'about:blank') return
     previewUrl = url
-    win?.webContents.send('preview:url', url)
+    toRenderer('preview:url', url)
   })
   preview.setBackgroundColor('#ffffff')
   win?.contentView.addChildView(preview)
@@ -132,8 +139,8 @@ function openInPreview(url: string): void {
   consoleLog.length = 0
   previewUrl = url
   void ensurePreview().webContents.loadURL(url)
-  win?.webContents.send('preview:open', url)
-  win?.webContents.send('preview:url', url)
+  toRenderer('preview:open', url)
+  toRenderer('preview:url', url)
 }
 
 function hidePreview(): void {
@@ -160,7 +167,7 @@ function watch(id: string, root: string): void {
   const ping = (): void => {
     if (timer) clearTimeout(timer)
     // A ticket move touches several paths at once; one event per burst is enough.
-    timer = setTimeout(() => win?.webContents.send('project:changed', id), 120)
+    timer = setTimeout(() => toRenderer('project:changed', id), 120)
   }
   w.on('all', ping)
   watchers.set(id, w)
@@ -178,7 +185,7 @@ async function takeHandoff(changed: string, handoff: string, projectId: string):
     return
   }
   if (!/^https?:\/\/|^file:\/\//.test(url)) return
-  win?.webContents.send('project:openUrl', { projectId, url })
+  toRenderer('project:openUrl', { projectId, url })
   openInPreview(url)
 }
 
@@ -263,6 +270,17 @@ function register(): void {
       title: title || 'Choose a folder',
     })
     return res.canceled ? null : res.filePaths[0]
+  })
+  handle('projects:init', async (dir: string, kind: string) => {
+    const skipped = await factoryApi.initProject(harnessCli(), dir, kind)
+    const project = await registry.add(dir)
+    let workspace = ''
+    try {
+      workspace = await herdr.ensureWorkspace(dir, project.name)
+    } catch {
+      /* herdr may be off; the project is still adopted */
+    }
+    return { project, skipped, workspace }
   })
   handle('projects:create', async (parent: string, name: string, kind: string) => {
     const made = await factoryApi.createProject(harnessCli(), parent, name, kind)

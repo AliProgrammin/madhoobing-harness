@@ -224,6 +224,36 @@ export async function prepareProject(dir: string): Promise<{ step: string; ok: b
   return steps
 }
 
+/** Take over a repository that already exists. `init` never overwrites a file the project
+ *  already has, so this is safe to run on real work: anything present is left alone and
+ *  reported as skipped. */
+export async function initProject(cli: string, dir: string, kind: string): Promise<string[]> {
+  if (!existsSync(dir)) throw new Error('That folder does not exist.')
+  if (isProject(dir)) throw new Error('That project already has a harness.')
+  let skipped: string[] = []
+  try {
+    const { stdout } = await run(process.execPath, [cli, 'init', dir, '--json'], {
+      cwd: dir,
+      env: AS_NODE,
+      timeout: 30_000,
+    })
+    skipped = JSON.parse(stdout)?.skipped ?? []
+  } catch (err: any) {
+    try {
+      const parsed = JSON.parse(err?.stdout || '{}')
+      throw new Error(parsed?.error?.message || err?.stderr || 'The harness refused to init that folder.')
+    } catch (inner: any) {
+      throw inner instanceof Error ? inner : new Error(String(err))
+    }
+  }
+  if (kind && kind !== 'develop') {
+    const memory = path.join(dir, FACTORY_DIR, 'memory.md')
+    const body = await fs.readFile(memory, 'utf8').catch(() => '')
+    await fs.writeFile(memory, `---\nkind: ${kind}\n---\n\n${body}`)
+  }
+  return skipped
+}
+
 export async function moveTicket(dir: string, id: string, to: Status): Promise<any> {
   return factory(dir, ['ticket', 'move', id, to])
 }

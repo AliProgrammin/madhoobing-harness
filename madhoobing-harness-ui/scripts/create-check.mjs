@@ -67,6 +67,45 @@ const results = [
 ]
 for (const [name, pass] of results) console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}`)
 
+// ── taking over a repository that already exists ────────────────────────────
+// The bar is that nothing of theirs moves. A brownfield project is real work.
+const brown = await fs.mkdtemp(path.join(os.tmpdir(), 'brown-'))
+await fs.writeFile(path.join(brown, 'README.md'), '# Their readme\nDo not touch.\n')
+await fs.writeFile(path.join(brown, 'AGENTS.md'), '# Their agreement\nAlready here.\n')
+await fs.mkdir(path.join(brown, 'src'), { recursive: true })
+await fs.writeFile(path.join(brown, 'src/app.ts'), 'export const x = 1\n')
+
+await page.click('[aria-label="All projects"]')
+await page.waitForTimeout(500)
+await app.evaluate(({ dialog }, dir) => {
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
+}, brown)
+await page.click('.topbar .btn-primary')
+await page.waitForSelector('[aria-label="New project"]')
+await page.click('.seg button:has-text("Take over an existing one")')
+await page.click('.btn:has-text("Browse")')
+await page.waitForTimeout(600)
+await page.click('.btn-primary:has-text("Add the harness")')
+await page.waitForTimeout(9000)
+
+const brownHas = async (rel) => !!(await fs.stat(path.join(brown, rel)).catch(() => null))
+const theirAgents = await fs.readFile(path.join(brown, 'AGENTS.md'), 'utf8').catch(() => '')
+const theirReadme = await fs.readFile(path.join(brown, 'README.md'), 'utf8').catch(() => '')
+for (const row of [
+  ['an existing repo gets the ticket tree', await brownHas('.factory/tickets/todo')],
+  ['it gets the factory shim', await brownHas('factory')],
+  ['it gets the skills', await brownHas('.claude/skills/grill')],
+  ['their AGENTS.md is left alone', theirAgents.includes('Their agreement')],
+  ['their README is left alone', theirReadme.includes('Do not touch')],
+  ['their source is untouched', await brownHas('src/app.ts')],
+  ['the app opened it', (await page.locator('.pj').count()) === 1],
+]) {
+  results.push(row)
+  console.log(`${row[1] ? 'ok  ' : 'FAIL'} ${row[0]}`)
+}
+await page.screenshot({ path: '.factory/artifacts/e2e/22-brownfield.png' })
+await fs.rm(brown, { recursive: true, force: true })
+
 // The workspace this test made points at a folder about to be deleted.
 try {
   const { execFileSync } = await import('node:child_process')
@@ -80,3 +119,4 @@ try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(parent, { recursive: true, force: true })
 process.exit(results.every(([, p]) => p) ? 0 : 1)
+

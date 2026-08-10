@@ -24838,7 +24838,9 @@ const KINDS = [
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 function NewProject() {
   const { set, load, open, say } = useStore();
+  const [mode, setMode] = reactExports.useState("new");
   const [parent, setParent] = reactExports.useState(null);
+  const [existing, setExisting] = reactExports.useState(null);
   const [name, setName] = reactExports.useState("");
   const [kind, setKind] = reactExports.useState("develop");
   const [busy, setBusy] = reactExports.useState(false);
@@ -24854,15 +24856,34 @@ function NewProject() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [set, busy]);
-  const valid = parent && SLUG.test(name);
+  const short = (p) => p.replace(/^\/Users\/[^/]+/, "~");
+  const valid = mode === "new" ? !!parent && SLUG.test(name) : !!existing;
   const pick = async () => {
-    const res = await window.harness.projects.pickFolder("Where should the project live?");
-    if (res.ok && res.data) setParent(res.data);
+    const res = await window.harness.projects.pickFolder(
+      mode === "new" ? "Where should the project live?" : "Which project should get the harness?"
+    );
+    if (!res.ok || !res.data) return;
+    if (mode === "new") setParent(res.data);
+    else setExisting(res.data);
+    setError(null);
   };
-  const create2 = async () => {
+  const submit = async () => {
     if (!valid || busy) return;
     setBusy(true);
     setError(null);
+    if (mode === "existing") {
+      setStep("Adding the harness, leaving your files alone…");
+      const res2 = await window.harness.projects.init(existing, kind);
+      setBusy(false);
+      setStep("");
+      if (!res2.ok) return setError(res2.error);
+      set("creating", false);
+      say(
+        res2.data.skipped.length ? `Harness added. ${res2.data.skipped.length} file${res2.data.skipped.length === 1 ? "" : "s"} already there, left alone` : "Harness added - ask the agent for the adopt skill next"
+      );
+      await load();
+      return void open(res2.data.project.id);
+    }
     setStep("Scaffolding, installing and setting up git…");
     const res = await window.harness.projects.create(parent, name, kind);
     setBusy(false);
@@ -24876,15 +24897,35 @@ function NewProject() {
     await load();
     await open(res.data.project.id);
   };
-  return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "veil", onClick: (e) => e.target === e.currentTarget && !busy && set("creating", false), children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "palette", style: { width: "min(560px, 92vw)" }, role: "dialog", "aria-label": "New project", children: [
+  return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "veil", onClick: (e) => e.target === e.currentTarget && !busy && set("creating", false), children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "palette", style: { width: "min(580px, 92vw)" }, role: "dialog", "aria-label": "New project", children: [
     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pal-input", style: { gap: 10 }, children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(Icon, { name: "plus", size: 15 }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("b", { style: { flex: 1, fontSize: 14.5 }, children: "New project" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("b", { style: { flex: 1, fontSize: 14.5 }, children: "Add a project" }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "kbd", children: "esc" })
     ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { style: { padding: "14px 16px 16px", display: "flex", flexDirection: "column", gap: 14 }, children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "seg", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            style: { flex: 1, justifyContent: "center" },
+            "aria-pressed": mode === "new",
+            onClick: () => setMode("new"),
+            children: "Start something new"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            style: { flex: 1, justifyContent: "center" },
+            "aria-pressed": mode === "existing",
+            onClick: () => setMode("existing"),
+            children: "Take over an existing one"
+          }
+        )
+      ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "stat-k", style: { marginBottom: 7 }, children: "Where it lives" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "stat-k", style: { marginBottom: 7 }, children: mode === "new" ? "Where it lives" : "The project" }),
         /* @__PURE__ */ jsxRuntimeExports.jsxs(
           "button",
           {
@@ -24904,17 +24945,17 @@ function NewProject() {
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
-                    color: parent ? "var(--text)" : "var(--text-3)"
+                    color: (mode === "new" ? parent : existing) ? "var(--text)" : "var(--text-3)"
                   },
-                  children: parent ? parent.replace(/^\/Users\/[^/]+/, "~") : "Choose the folder to put it in…"
+                  children: mode === "new" ? parent ? short(parent) : "Choose the folder to put it in…" : existing ? short(existing) : "Choose the repository to add the harness to…"
                 }
               ),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "dim3", children: parent ? "Change" : "Browse" })
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "dim3", children: (mode === "new" ? parent : existing) ? "Change" : "Browse" })
             ]
           }
         )
       ] }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+      mode === "new" ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "stat-k", style: { marginBottom: 7 }, children: "Name" }),
         /* @__PURE__ */ jsxRuntimeExports.jsx(
           "input",
@@ -24924,7 +24965,7 @@ function NewProject() {
             placeholder: "q3-launch",
             spellCheck: false,
             onChange: (e) => setName(e.target.value.trim()),
-            onKeyDown: (e) => e.key === "Enter" && void create2(),
+            onKeyDown: (e) => e.key === "Enter" && void submit(),
             style: {
               width: "100%",
               height: 32,
@@ -24938,6 +24979,17 @@ function NewProject() {
           }
         ),
         /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "dim3", style: { fontSize: 11.5, marginTop: 6 }, children: name && !SLUG.test(name) ? "Lowercase letters, numbers and dashes." : parent && name ? `Lands at ${parent.replace(/^\/Users\/[^/]+/, "~")}/${name}` : "This becomes the folder name." })
+      ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "dim3", style: { fontSize: 12, lineHeight: 1.6 }, children: [
+        "The harness goes in alongside what is already there:",
+        " ",
+        /* @__PURE__ */ jsxRuntimeExports.jsx("code", { style: { fontFamily: "var(--f-mono)" }, children: ".factory/" }),
+        ",",
+        " ",
+        /* @__PURE__ */ jsxRuntimeExports.jsx("code", { style: { fontFamily: "var(--f-mono)" }, children: "AGENTS.md" }),
+        " and the skills. Any file the project already has is left exactly as it is. Afterwards, ask the agent for the",
+        " ",
+        /* @__PURE__ */ jsxRuntimeExports.jsx("b", { style: { color: "var(--text-2)" }, children: "adopt" }),
+        " skill to turn its existing plans and todos into tickets."
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "stat-k", style: { marginBottom: 7 }, children: "Harness" }),
@@ -24984,7 +25036,7 @@ function NewProject() {
       busy && step && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "dim3", style: { fontSize: 12 }, children: step }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { style: { display: "flex", gap: 8, justifyContent: "flex-end" }, children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-ghost", onClick: () => set("creating", false), disabled: busy, children: "Cancel" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-primary", onClick: () => void create2(), disabled: !valid || busy, children: busy ? "Creating…" : "Create project" })
+        /* @__PURE__ */ jsxRuntimeExports.jsx("button", { className: "btn btn-primary", onClick: () => void submit(), disabled: !valid || busy, children: busy ? mode === "new" ? "Creating…" : "Adding…" : mode === "new" ? "Create project" : "Add the harness" })
       ] })
     ] })
   ] }) });

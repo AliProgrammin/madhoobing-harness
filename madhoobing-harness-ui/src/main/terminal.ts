@@ -65,8 +65,12 @@ export function sessionSocket(project: string): string {
   return path.join(os.homedir(), '.config', 'herdr', 'sessions', sessionName(project), 'herdr.sock')
 }
 
+/** A pty outlives the window that was showing it: closing the app tears the window down
+ *  while herdr is still writing, and sending to a destroyed webContents throws out of an
+ *  event handler nobody can catch. Checking first is the whole fix. */
 function send(win: BrowserWindow | null, projectId: string, data: string): void {
-  win?.webContents.send('terminal:data', { projectId, data })
+  if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
+  win.webContents.send('terminal:data', { projectId, data })
 }
 
 /** Attach to a project's terminal, starting it if this is the first time. Returns the
@@ -105,6 +109,7 @@ export function open(
   })
   pty.onExit(({ exitCode }) => {
     terminals.delete(projectId)
+    if (!win || win.isDestroyed()) return
     send(win, projectId, `\r\n\x1b[38;5;244m[herdr detached, exit ${exitCode}]\x1b[0m\r\n`)
   })
 

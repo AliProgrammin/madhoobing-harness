@@ -13,6 +13,8 @@ const api = {
     scan: () => call<Project[]>('projects:scan'),
     remove: (id: string) => call<void>('projects:remove', id),
     pickFolder: (title: string) => call<string | null>('projects:pickFolder', title),
+    init: (dir: string, kind: string) =>
+      call<{ project: Project; skipped: string[]; workspace: string }>('projects:init', dir, kind),
     create: (parent: string, name: string, kind: string) =>
       call<{ project: Project; steps: { step: string; ok: boolean; detail: string }[]; workspace: string }>(
         'projects:create',

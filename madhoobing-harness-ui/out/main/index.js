@@ -196,6 +196,36 @@ async function prepareProject(dir2) {
   }
   return steps;
 }
+async function initProject(cli, dir2, kind) {
+  if (!existsSync(dir2)) throw new Error("That folder does not exist.");
+  if (isProject(dir2)) throw new Error("That project already has a harness.");
+  let skipped = [];
+  try {
+    const { stdout } = await run$1(process.execPath, [cli, "init", dir2, "--json"], {
+      cwd: dir2,
+      env: AS_NODE,
+      timeout: 3e4
+    });
+    skipped = JSON.parse(stdout)?.skipped ?? [];
+  } catch (err) {
+    try {
+      const parsed = JSON.parse(err?.stdout || "{}");
+      throw new Error(parsed?.error?.message || err?.stderr || "The harness refused to init that folder.");
+    } catch (inner) {
+      throw inner instanceof Error ? inner : new Error(String(err));
+    }
+  }
+  if (kind && kind !== "develop") {
+    const memory = path.join(dir2, FACTORY_DIR, "memory.md");
+    const body = await promises.readFile(memory, "utf8").catch(() => "");
+    await promises.writeFile(memory, `---
+kind: ${kind}
+---
+
+${body}`);
+  }
+  return skipped;
+}
 async function moveTicket(dir2, id, to) {
   return factory(dir2, ["ticket", "move", id, to]);
 }
@@ -535,7 +565,8 @@ function sessionName(project) {
   return project.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 40) || "project";
 }
 function send(win2, projectId, data) {
-  win2?.webContents.send("terminal:data", { projectId, data });
+  if (!win2 || win2.isDestroyed() || win2.webContents.isDestroyed()) return;
+  win2.webContents.send("terminal:data", { projectId, data });
 }
 function open(win2, projectId, projectPath, projectName, cols = 100, rows = 30) {
   const existing = terminals.get(projectId);
@@ -560,6 +591,7 @@ function open(win2, projectId, projectPath, projectName, cols = 100, rows = 30) 
   });
   pty.onExit(({ exitCode }) => {
     terminals.delete(projectId);
+    if (!win2 || win2.isDestroyed()) return;
     send(win2, projectId, `\r
 \x1B[38;5;244m[herdr detached, exit ${exitCode}]\x1B[0m\r
 `);
@@ -662,6 +694,10 @@ function harnessCli() {
   return app.isPackaged ? path.join(process.resourcesPath, "harness", "bin", "factory.mjs") : path.join(dir, "../../resources/harness/bin/factory.mjs");
 }
 let win = null;
+function toRenderer(channel, payload) {
+  if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
+  win.webContents.send(channel, payload);
+}
 let preview = null;
 const watchers = /* @__PURE__ */ new Map();
 function createWindow() {
@@ -710,12 +746,12 @@ function ensurePreview() {
       line
     });
     if (consoleLog.length > 400) consoleLog.shift();
-    win?.webContents.send("preview:console", consoleLog.length);
+    toRenderer("preview:console", consoleLog.length);
   });
   preview.webContents.on("did-navigate", (_e, url) => {
     if (!url || url === "about:blank") return;
     previewUrl = url;
-    win?.webContents.send("preview:url", url);
+    toRenderer("preview:url", url);
   });
   preview.setBackgroundColor("#ffffff");
   win?.contentView.addChildView(preview);
@@ -725,8 +761,8 @@ function openInPreview(url) {
   consoleLog.length = 0;
   previewUrl = url;
   void ensurePreview().webContents.loadURL(url);
-  win?.webContents.send("preview:open", url);
-  win?.webContents.send("preview:url", url);
+  toRenderer("preview:open", url);
+  toRenderer("preview:url", url);
 }
 function hidePreview() {
   if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 });
@@ -744,7 +780,7 @@ function watch(id, root) {
   let timer = null;
   const ping = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => win?.webContents.send("project:changed", id), 120);
+    timer = setTimeout(() => toRenderer("project:changed", id), 120);
   };
   w.on("all", ping);
   watchers.set(id, w);
@@ -759,7 +795,7 @@ async function takeHandoff(changed, handoff, projectId) {
     return;
   }
   if (!/^https?:\/\/|^file:\/\//.test(url)) return;
-  win?.webContents.send("project:openUrl", { projectId, url });
+  toRenderer("project:openUrl", { projectId, url });
   openInPreview(url);
 }
 async function attention() {
@@ -837,6 +873,16 @@ function register() {
       title: title || "Choose a folder"
     });
     return res.canceled ? null : res.filePaths[0];
+  });
+  handle("projects:init", async (dir2, kind) => {
+    const skipped = await initProject(harnessCli(), dir2, kind);
+    const project = await add(dir2);
+    let workspace = "";
+    try {
+      workspace = await ensureWorkspace(dir2, project.name);
+    } catch {
+    }
+    return { project, skipped, workspace };
   });
   handle("projects:create", async (parent, name, kind) => {
     const made = await createProject(harnessCli(), parent, name, kind);

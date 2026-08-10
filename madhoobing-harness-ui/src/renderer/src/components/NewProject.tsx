@@ -14,9 +14,13 @@ const KINDS: [string, string, string][] = [
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
 
+type Mode = 'new' | 'existing'
+
 export function NewProject(): React.JSX.Element {
   const { set, load, open, say } = useStore()
+  const [mode, setMode] = useState<Mode>('new')
   const [parent, setParent] = useState<string | null>(null)
+  const [existing, setExisting] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [kind, setKind] = useState('develop')
   const [busy, setBusy] = useState(false)
@@ -34,17 +38,42 @@ export function NewProject(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [set, busy])
 
-  const valid = parent && SLUG.test(name)
+  const short = (p: string): string => p.replace(/^\/Users\/[^/]+/, '~')
+  const valid = mode === 'new' ? !!parent && SLUG.test(name) : !!existing
 
   const pick = async (): Promise<void> => {
-    const res = await window.harness.projects.pickFolder('Where should the project live?')
-    if (res.ok && res.data) setParent(res.data)
+    const res = await window.harness.projects.pickFolder(
+      mode === 'new' ? 'Where should the project live?' : 'Which project should get the harness?',
+    )
+    if (!res.ok || !res.data) return
+    if (mode === 'new') setParent(res.data)
+    else setExisting(res.data)
+    setError(null)
   }
 
-  const create = async (): Promise<void> => {
+  const submit = async (): Promise<void> => {
     if (!valid || busy) return
     setBusy(true)
     setError(null)
+
+    // Taking over a repository that already exists: init writes alongside its files and
+    // leaves anything already there alone, so this is safe to run on real work.
+    if (mode === 'existing') {
+      setStep('Adding the harness, leaving your files alone…')
+      const res = await window.harness.projects.init(existing!, kind)
+      setBusy(false)
+      setStep('')
+      if (!res.ok) return setError(res.error)
+      set('creating', false)
+      say(
+        res.data.skipped.length
+          ? `Harness added. ${res.data.skipped.length} file${res.data.skipped.length === 1 ? '' : 's'} already there, left alone`
+          : 'Harness added - ask the agent for the adopt skill next',
+      )
+      await load()
+      return void open(res.data.project.id)
+    }
+
     setStep('Scaffolding, installing and setting up git…')
     const res = await window.harness.projects.create(parent!, name, kind)
     setBusy(false)
@@ -63,16 +92,35 @@ export function NewProject(): React.JSX.Element {
 
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && !busy && set('creating', false)}>
-      <div className="palette" style={{ width: 'min(560px, 92vw)' }} role="dialog" aria-label="New project">
+      <div className="palette" style={{ width: 'min(580px, 92vw)' }} role="dialog" aria-label="New project">
         <div className="pal-input" style={{ gap: 10 }}>
           <Icon name="plus" size={15} />
-          <b style={{ flex: 1, fontSize: 14.5 }}>New project</b>
+          <b style={{ flex: 1, fontSize: 14.5 }}>Add a project</b>
           <span className="kbd">esc</span>
         </div>
 
         <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="seg">
+            <button
+              style={{ flex: 1, justifyContent: 'center' }}
+              aria-pressed={mode === 'new'}
+              onClick={() => setMode('new')}
+            >
+              Start something new
+            </button>
+            <button
+              style={{ flex: 1, justifyContent: 'center' }}
+              aria-pressed={mode === 'existing'}
+              onClick={() => setMode('existing')}
+            >
+              Take over an existing one
+            </button>
+          </div>
+
           <div>
-            <div className="stat-k" style={{ marginBottom: 7 }}>Where it lives</div>
+            <div className="stat-k" style={{ marginBottom: 7 }}>
+              {mode === 'new' ? 'Where it lives' : 'The project'}
+            </div>
             <button
               className="btn"
               onClick={() => void pick()}
@@ -88,15 +136,22 @@ export function NewProject(): React.JSX.Element {
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
-                  color: parent ? 'var(--text)' : 'var(--text-3)',
+                  color: (mode === 'new' ? parent : existing) ? 'var(--text)' : 'var(--text-3)',
                 }}
               >
-                {parent ? parent.replace(/^\/Users\/[^/]+/, '~') : 'Choose the folder to put it in…'}
+                {mode === 'new'
+                  ? parent
+                    ? short(parent)
+                    : 'Choose the folder to put it in…'
+                  : existing
+                    ? short(existing)
+                    : 'Choose the repository to add the harness to…'}
               </span>
-              <span className="dim3">{parent ? 'Change' : 'Browse'}</span>
+              <span className="dim3">{(mode === 'new' ? parent : existing) ? 'Change' : 'Browse'}</span>
             </button>
           </div>
 
+          {mode === 'new' ? (
           <div>
             <div className="stat-k" style={{ marginBottom: 7 }}>Name</div>
             <input
@@ -105,7 +160,7 @@ export function NewProject(): React.JSX.Element {
               placeholder="q3-launch"
               spellCheck={false}
               onChange={(e) => setName(e.target.value.trim())}
-              onKeyDown={(e) => e.key === 'Enter' && void create()}
+              onKeyDown={(e) => e.key === 'Enter' && void submit()}
               style={{
                 width: '100%',
                 height: 32,
@@ -125,6 +180,16 @@ export function NewProject(): React.JSX.Element {
                   : 'This becomes the folder name.'}
             </div>
           </div>
+          ) : (
+            <div className="dim3" style={{ fontSize: 12, lineHeight: 1.6 }}>
+              The harness goes in alongside what is already there:{' '}
+              <code style={{ fontFamily: 'var(--f-mono)' }}>.factory/</code>,{' '}
+              <code style={{ fontFamily: 'var(--f-mono)' }}>AGENTS.md</code> and the skills. Any file
+              the project already has is left exactly as it is. Afterwards, ask the agent for the{' '}
+              <b style={{ color: 'var(--text-2)' }}>adopt</b> skill to turn its existing plans and
+              todos into tickets.
+            </div>
+          )}
 
           <div>
             <div className="stat-k" style={{ marginBottom: 7 }}>Harness</div>
@@ -182,8 +247,14 @@ export function NewProject(): React.JSX.Element {
             <button className="btn btn-ghost" onClick={() => set('creating', false)} disabled={busy}>
               Cancel
             </button>
-            <button className="btn btn-primary" onClick={() => void create()} disabled={!valid || busy}>
-              {busy ? 'Creating…' : 'Create project'}
+            <button className="btn btn-primary" onClick={() => void submit()} disabled={!valid || busy}>
+              {busy
+                ? mode === 'new'
+                  ? 'Creating…'
+                  : 'Adding…'
+                : mode === 'new'
+                  ? 'Create project'
+                  : 'Add the harness'}
             </button>
           </div>
         </div>

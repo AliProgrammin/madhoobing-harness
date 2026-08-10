@@ -7,6 +7,7 @@ const api = {
     scan: () => call("projects:scan"),
     remove: (id) => call("projects:remove", id),
     pickFolder: (title) => call("projects:pickFolder", title),
+    init: (dir, kind) => call("projects:init", dir, kind),
     create: (parent, name, kind) => call(
       "projects:create",
       parent,
