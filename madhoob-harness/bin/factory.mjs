@@ -274,7 +274,10 @@ function cmdCreate(positional, flags) {
       if (entry.isDirectory()) walk(full);
       else if (entry.name !== ".gitkeep") created.push(path.relative(dir, full));
     }
-  };
+  }
+
+  linkClaudeToAgents(dir);
+  if (!created.includes("CLAUDE.md")) created.push("CLAUDE.md");;
   walk(dir);
 
   out(
@@ -283,6 +286,58 @@ function cmdCreate(positional, flags) {
       `the harness lives in ${PATHS.home} - tickets, milestones, and memory.md are all in there\n\n` +
       `next: cd ${target} && ./factory next`,
   );
+}
+
+
+// Claude Code loads CLAUDE.md and never AGENTS.md, so a project with only AGENTS.md hands
+// its working agreement to Codex and every other agent, and nothing at all to Claude. One
+// documented line closes that: CLAUDE.md imports AGENTS.md, which stays the single copy.
+// https://code.claude.com/docs/en/memory
+// Where the working agreement ended up. A project with no AGENTS.md gets the harness's
+// own at the root, which is what Codex and the rest read. A project that already has one
+// keeps it, and the harness agreement sits beside the board instead.
+function agreementPath(dir) {
+  return fs.existsSync(path.join(dir, "AGENTS.md")) &&
+    !fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8").includes("## The factory CLI")
+    ? `${HOME}/working-agreement.md`
+    : "AGENTS.md";
+}
+
+function linkClaudeToAgents(dir) {
+  const target = agreementPath(dir);
+  const file = path.join(dir, "CLAUDE.md");
+  const line = `@${target}`;
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(
+      file,
+      `${line}\n\n<!-- The working agreement lives in ${target} so every agent reads the same one.\n     Claude-specific notes can go below this line. -->\n`,
+    );
+    return "written";
+  }
+  const existing = fs.readFileSync(file, "utf8");
+  // An import inside backticks is literal, so a mention does not count as a link.
+  if (existing.split("\n").some((l) => l.trim() === line)) return "already linked";
+  fs.writeFileSync(file, `${existing.trimEnd()}\n\n## The working agreement\n\n${line}\n`);
+  return "appended";
+}
+
+/** A project that already has an AGENTS.md keeps it untouched, so the harness agreement
+ *  goes beside the board and both files point at each other: Claude reaches it through the
+ *  import, and every other agent reaches it through one appended line. */
+function placeAgreement(dir) {
+  const theirs = path.join(dir, "AGENTS.md");
+  if (agreementPath(dir) === "AGENTS.md") return null;
+  const beside = path.join(dir, HOME, "working-agreement.md");
+  if (!fs.existsSync(beside)) {
+    fs.mkdirSync(path.dirname(beside), { recursive: true });
+    fs.copyFileSync(path.join(TEMPLATES, "basic", "AGENTS.md"), beside);
+  }
+  const pointer = `Working with the board and the harness: read \`${HOME}/working-agreement.md\`.`;
+  const existing = fs.readFileSync(theirs, "utf8");
+  if (!existing.includes(pointer)) {
+    fs.writeFileSync(theirs, `${existing.trimEnd()}\n\n${pointer}\n`);
+  }
+  return `${HOME}/working-agreement.md`;
 }
 
 // Add the harness to a repository that already exists. Never overwrites anything
@@ -323,6 +378,12 @@ function cmdInit(positional, flags) {
   const hadShim = installCli(dir);
   added.push(PATHS.cli, "factory");
   if (hadShim) skipped.push("an existing ./factory (overwritten to point at the new CLI)");
+
+  const beside = placeAgreement(dir);
+  if (beside) added.push(beside, "a pointer to it in your AGENTS.md");
+  const linked = linkClaudeToAgents(dir);
+  if (linked === "written") added.push("CLAUDE.md");
+  else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");
 
   const note = skipped.length
     ? `left alone (already present): ${skipped.join(", ")}`

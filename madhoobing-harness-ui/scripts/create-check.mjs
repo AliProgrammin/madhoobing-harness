@@ -57,6 +57,7 @@ const results = [
   ['it has the factory shim', await has('factory')],
   ['it has AGENTS.md', await has('AGENTS.md')],
   ['it has the skills', await has('.claude/skills/grill')],
+  ['it has a CLAUDE.md importing the agreement', (await fs.readFile(path.join(made, 'CLAUDE.md'), 'utf8').catch(() => '')).includes('@AGENTS.md')],
   ['its kind was declared', /kind:\s*market/.test(memory)],
   ['the app opened it', (await page.locator('.pj').count()) === 1],
   ['it is a git repository with a first commit', /Scaffold from the harness/.test(gitLog)],
@@ -98,6 +99,9 @@ for (const row of [
   ['their AGENTS.md is left alone', theirAgents.includes('Their agreement')],
   ['their README is left alone', theirReadme.includes('Do not touch')],
   ['their source is untouched', await brownHas('src/app.ts')],
+  // Claude Code reads CLAUDE.md, so without this the agreement reaches every agent but Claude.
+  ['Claude Code is pointed at the agreement', (await fs.readFile(path.join(brown, 'CLAUDE.md'), 'utf8').catch(() => '')).includes('working-agreement.md')],
+  ['their AGENTS.md points at it too', theirAgents.includes('working-agreement.md')],
   ['the app opened it', (await page.locator('.pj').count()) === 1],
 ]) {
   results.push(row)

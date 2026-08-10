@@ -484,9 +484,10 @@ test("create and init both report the layout", () => {
 test("the project root stays the project's own", () => {
   const dir = project();
   const atRoot = fs.readdirSync(dir).sort();
-  // only the shim, the agreement, the agent dir, and the project's own files
+  // only the shim, the agreement, the import that makes Claude Code read it, the agent
+  // dir, and the project's own files
   assert.deepEqual(atRoot, [
-    ".claude", ".factory", ".gitignore", "AGENTS.md", "README.md",
+    ".claude", ".factory", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md",
     "factory", "package.json", "test",
   ]);
 });
@@ -533,7 +534,13 @@ test("init never overwrites a file the project already has", () => {
   const r = json(["init", dir]);
   assert.equal(r.code, 0);
   assert.ok(r.data.skipped.includes("AGENTS.md"));
-  assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), "# my own rules");
+
+  // Their words survive exactly. The only addition is one line saying where the harness
+  // agreement is, because an agreement no agent is told about reaches nobody.
+  const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(after.startsWith("# my own rules"));
+  assert.match(after, /working-agreement\.md/);
+  assert.equal(after.replace(/\n\nWorking with the board[^\n]*\n$/, ""), "# my own rules");
 });
 
 test("init refuses a project that already has the harness", () => {
@@ -583,6 +590,54 @@ test("the stop hook lets the turn end when the board is ambiguous", () => {
     path.join(dir, ".factory/tickets/done/F001-copy.md"),
   );
   assert.equal(hook(dir), null, "a broken board must not trap the session");
+});
+
+// ─────────────────────────────────────────── reaching every agent
+
+test("a new project is readable by Claude Code, not only by Codex", () => {
+  const dir = project();
+  const claude = fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8");
+  // Claude Code loads CLAUDE.md and never AGENTS.md, so without this import the working
+  // agreement reaches every other agent and nothing at all reaches Claude.
+  assert.match(claude, /^@AGENTS\.md$/m);
+});
+
+test("init links an existing repository's CLAUDE.md instead of replacing it", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brown-"));
+  fs.writeFileSync(path.join(dir, "CLAUDE.md"), "# Their rules\n\nUse pnpm.\n");
+  json(["init", dir]);
+
+  const claude = fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8");
+  assert.match(claude, /Use pnpm/, "their instructions survive");
+  assert.match(claude, /^@AGENTS\.md$/m, "and the agreement is imported");
+});
+
+test("a repository with its own AGENTS.md keeps it and gets the agreement beside the board", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brown2-"));
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Their agreement\n\nTheir rules.\n");
+  json(["init", dir]);
+
+  const theirs = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.match(theirs, /Their rules/, "their file is not overwritten");
+  assert.match(theirs, /working-agreement\.md/, "and points at the harness agreement");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/working-agreement.md")));
+  assert.match(
+    fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8"),
+    /^@\.factory\/working-agreement\.md$/m,
+  );
+});
+
+test("linking twice leaves one import and one pointer", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brown3-"));
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Theirs\n");
+  json(["init", dir]);
+  fs.rmSync(path.join(dir, ".factory/tickets/todo"), { recursive: true });
+  json(["init", dir]);
+
+  const claude = fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8");
+  const theirs = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.equal(claude.split("@.factory/working-agreement.md").length - 1, 1);
+  assert.equal(theirs.split("working-agreement.md").length - 1, 1);
 });
 
 // ─────────────────────────────────────────── the stop hook

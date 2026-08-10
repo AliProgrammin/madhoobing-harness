@@ -32,6 +32,16 @@ One line each, dated, with the reason.
   reported, so it answered identically every turn until the budget ran out. In-flight work now gets
   a non-blocking reminder instead.
 
+- 2026-08-09: **AGENTS.md is the agreement; CLAUDE.md is the doorway.** Claude Code loads
+  `CLAUDE.md` and never `AGENTS.md`, so a project carrying only AGENTS.md hands its working
+  agreement to Codex and hands Claude nothing - which is exactly what happened in a real project,
+  where the agent read AGENTS.md as a file *about* the repo and never applied it. `create` and
+  `init` now write a `CLAUDE.md` holding one documented import line, so both read the same single
+  copy. Where a project already has its own AGENTS.md, that file stays untouched and the harness
+  agreement goes to `.factory/working-agreement.md`, with one appended pointer so non-Claude agents
+  find it too. Duplicating the agreement into both files was the alternative and was rejected:
+  two copies drift.
+
 - 2026-08-08: **Some skills ship with the harness without being part of it.** The loop is grill ->
   plan-review -> harness-cli -> verify, and AGENTS.md lists those because an agent needs them to
   work here. Others are good work an agent should have to hand and nothing in the loop calls -
