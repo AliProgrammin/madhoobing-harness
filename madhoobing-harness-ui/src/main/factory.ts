@@ -254,6 +254,18 @@ export async function initProject(cli: string, dir: string, kind: string): Promi
   return skipped
 }
 
+/** What removing the harness would take, and what it would leave. Asked before anything is
+ *  deleted so the user decides against a real list rather than a promise. */
+export async function uninstallPlan(dir: string): Promise<{ remove: string[]; keep: string[] }> {
+  const res = await factory(dir, ['uninstall'])
+  return { remove: res?.wouldRemove ?? [], keep: res?.wouldKeep ?? [] }
+}
+
+export async function uninstall(dir: string): Promise<string[]> {
+  const res = await factory(dir, ['uninstall', '--force'])
+  return res?.removed ?? []
+}
+
 export async function moveTicket(dir: string, id: string, to: Status): Promise<any> {
   return factory(dir, ['ticket', 'move', id, to])
 }

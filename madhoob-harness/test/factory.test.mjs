@@ -640,6 +640,51 @@ test("linking twice leaves one import and one pointer", () => {
   assert.equal(theirs.split("working-agreement.md").length - 1, 1);
 });
 
+// ─────────────────────────────────────────── taking it back out
+
+test("uninstall refuses without --force and says what it would take", () => {
+  const dir = project();
+  const r = json(["uninstall", dir]);
+  assert.equal(r.data.status, "refused");
+  assert.ok(r.data.wouldRemove.includes(".factory"));
+  assert.ok(fs.existsSync(path.join(dir, ".factory")), "and nothing is gone yet");
+});
+
+test("uninstall leaves a greenfield project with only its own files", () => {
+  const dir = project();
+  json(["uninstall", dir, "--force"]);
+  assert.deepEqual(fs.readdirSync(dir).sort(), [".gitignore", "README.md", "package.json", "test"].sort());
+});
+
+test("uninstall never deletes a file the project wrote", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "un-"));
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Their agreement\n\nTheir rules.\n");
+  fs.writeFileSync(path.join(dir, "CLAUDE.md"), "# Their rules\n\nUse pnpm.\n");
+  fs.mkdirSync(path.join(dir, ".claude/skills/theirs"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".claude/skills/theirs/SKILL.md"), "x\n");
+  json(["init", dir]);
+  json(["uninstall", dir, "--force"]);
+
+  // Their words, and only their words: the lines the harness added are stripped back out.
+  assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), "# Their agreement\n\nTheir rules.\n");
+  assert.equal(fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8"), "# Their rules\n\nUse pnpm.\n");
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/theirs")), "their skill survives");
+  assert.ok(!fs.existsSync(path.join(dir, ".factory")));
+  assert.ok(!fs.existsSync(path.join(dir, "factory")));
+});
+
+test("a project can be uninstalled and adopted again", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "again-"));
+  fs.writeFileSync(path.join(dir, "README.md"), "# theirs\n");
+  json(["init", dir]);
+  json(["uninstall", dir, "--force"]);
+  const r = json(["init", dir]);
+
+  assert.equal(r.code, 0, "re-adopting works");
+  assert.match(fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8"), /^@AGENTS\.md$/m);
+  assert.equal(json(["next"], { cwd: dir }).data.action, "plan", "on a fresh board");
+});
+
 // ─────────────────────────────────────────── the stop hook
 
 function hook(dir, input) {

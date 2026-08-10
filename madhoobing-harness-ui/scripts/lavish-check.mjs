@@ -23,6 +23,8 @@ await fs.writeFile(artifact, '<title>No-open probe</title><h1>probe</h1>')
 
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
+page.on('console', (m) => m.text().includes('[openUrl]') && console.log('R:', m.text()))
+app.process().stdout?.on('data', (d) => { const t = String(d); if (t.includes('[watch')) process.stdout.write('MAIN: ' + t) })
 await page.waitForSelector('.lane', { timeout: 15000 })
 await page.waitForTimeout(1000)
 await page.click('.lane-head')
@@ -65,12 +67,33 @@ if (box) {
 }
 
 // The browser skill: an agent writes a url down, and it opens where the user is looking.
+//
+// This uses a project of its own. A handoff is consumed by whichever viewer sees it first,
+// so testing against a project the real app is also watching is a race with the user's own
+// window - and one this test lost, silently, for an afternoon.
+const solo = await fs.mkdtemp(path.join(os.tmpdir(), 'solo-'))
+execFileSync('node', [path.join(ROOT, 'resources/harness/bin/factory.mjs'), 'create', path.join(solo, 'handoff-probe')], { stdio: 'ignore' })
+const soloPath = path.join(solo, 'handoff-probe')
+const registry = JSON.parse(await fs.readFile(path.join(ud, 'projects.json'), 'utf8'))
+registry.push({
+  id: crypto.createHash('sha1').update(soloPath).digest('hex').slice(0, 10),
+  name: 'handoff-probe', path: soloPath, kind: 'develop', color: '#17C4A0', addedAt: Date.now(),
+})
+await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify(registry, null, 2))
+
 await page.click('[aria-label="All projects"]')
 await page.waitForTimeout(600)
-const handoff = path.join(project, '.factory', 'state', 'browser.url')
+await page.reload()
+await page.waitForSelector('.lane', { timeout: 15000 })
+await page.waitForTimeout(2500)
+
+const handoff = path.join(soloPath, '.factory', 'state', 'browser.url')
 await fs.mkdir(path.dirname(handoff), { recursive: true })
 await fs.writeFile(handoff, 'http://127.0.0.1:4387/\n')
+console.log('   wrote handoff:', handoff, 'exists:', await fs.stat(handoff).then(() => true).catch(() => false))
 await page.waitForTimeout(3500)
+console.log('   screen:', (await page.locator('#app').innerText()).replace(/\s+/g, ' ').slice(0, 90))
+console.log('   tabs:', await page.locator('.tab').count(), 'selected:', await page.locator('.tab[aria-selected="true"]').innerText().catch(() => 'none'))
 const onBrowserTab = (await page.locator('.tab[aria-selected="true"]:has-text("Browser")').count()) === 1
 check('a url handed over opens in the app', onBrowserTab)
 // Switching tab is not opening. The address bar and the view both have to hold the url,
@@ -92,5 +115,6 @@ try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/
 try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: 'ignore' }) } catch {}
 await fs.rm(path.dirname(artifact), { recursive: true, force: true })
 await fs.rm(ud, { recursive: true, force: true })
+await fs.rm(solo, { recursive: true, force: true }).catch(() => {})
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} lavish checks passed`)
 process.exit(checks.every(Boolean) ? 0 : 1)

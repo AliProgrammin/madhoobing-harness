@@ -156,10 +156,18 @@ function watch(id: string, root: string): void {
   // viewer that happens to be watching opens it. With no viewer the file is just a file,
   // which is why the harness can ship this and still work alone.
   const handoff = path.join(root, '.factory', 'state', 'browser.url')
+  // Watch all of it and decide per event. Excluding state/ through chokidar's `ignored`
+  // meant every file in that directory was skipped at scan time, so the directory was
+  // never watched and a handoff written into it later arrived as nothing at all.
+  // Polling rather than native events: fsevents delivers nothing from inside Electron's
+  // main process here, so the board silently stopped updating. A .factory tree is a few
+  // dozen small files, and half a second of staleness costs nothing next to being wrong.
   const w = chokidar.watch(path.join(root, '.factory'), {
     ignoreInitial: true,
     depth: 4,
-    ignored: (p: string) => p.includes('/state/') && p !== handoff,
+    usePolling: true,
+    interval: 500,
+    binaryInterval: 1000,
   })
   w.on('add', (p) => void takeHandoff(p, handoff, id))
   w.on('change', (p) => void takeHandoff(p, handoff, id))
@@ -169,7 +177,12 @@ function watch(id: string, root: string): void {
     // A ticket move touches several paths at once; one event per burst is enough.
     timer = setTimeout(() => toRenderer('project:changed', id), 120)
   }
-  w.on('all', ping)
+  // Runtime scratch changes constantly and means nothing to the board, so it never
+  // triggers a reload - but it is still watched, which is how the handoff arrives.
+  w.on('all', (_event, changed) => {
+    if (String(changed).includes(`${path.sep}state${path.sep}`)) return
+    ping()
+  })
   watchers.set(id, w)
 }
 
@@ -264,6 +277,25 @@ function register(): void {
     return registry.scan(res.filePaths[0])
   })
   handle('projects:remove', (id: string) => registry.remove(id))
+  handle('projects:uninstallPlan', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.uninstallPlan(p.path)
+  })
+  handle('projects:uninstall', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    // The CLI does the deleting, as it does every other write to .factory.
+    const removed = await factoryApi.uninstall(p.path)
+    await registry.remove(id)
+    const watcher = watchers.get(id)
+    if (watcher) {
+      void watcher.close()
+      watchers.delete(id)
+    }
+    terminal.detach(id)
+    return removed
+  })
   handle('projects:pickFolder', async (title: string) => {
     const res = await dialog.showOpenDialog(win!, {
       properties: ['openDirectory', 'createDirectory'],

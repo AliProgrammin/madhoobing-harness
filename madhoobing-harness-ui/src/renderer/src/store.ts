@@ -16,6 +16,9 @@ interface State {
   openLane: string | null
   palette: boolean
   creating: boolean
+  /** Anything drawn over the app. The embedded browser is a native view above the whole
+   *  renderer, so a dialog is invisible until it gets out of the way. */
+  modal: boolean
   toast: string | null
   loading: boolean
   herdrRunning: boolean
@@ -49,6 +52,7 @@ export const useStore = create<State>((set, get) => ({
   openLane: null,
   palette: false,
   creating: false,
+  modal: false,
   toast: null,
   loading: true,
   herdrRunning: false,

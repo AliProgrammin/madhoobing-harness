@@ -285,7 +285,7 @@ svg{display:block;flex:none}
 .tkt:hover{border-color:var(--accent-line)}
 .tkt b{font:600 11px/1 var(--f-mono);color:var(--text-3)}
 .tkt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.drawer-actions{display:flex;gap:6px;margin-top:11px}
+.drawer-actions{display:flex;gap:6px;margin-top:11px;align-items:center}
 
 /* table view */
 .tbl{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
@@ -490,6 +490,7 @@ svg{display:block;flex:none}
   display:flex;align-items:center;gap:7px;padding:0 11px;font:12px var(--f-mono);color:var(--text-2);
 }
 .br-view{flex:1;min-height:0;background:#fff;position:relative;overflow:hidden}
+.br-paused{position:absolute;inset:0;display:grid;place-items:center;background:var(--sunken)}
 .br-console{
   height:170px;flex:none;border-top:1px solid var(--line);background:var(--sunken);display:flex;flex-direction:column;
 }
@@ -541,12 +542,14 @@ svg{display:block;flex:none}
 .pal-group{font:600 10px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);padding:10px 10px 6px}
 
 .toast{
-  position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:60;
+  /* Anchored to the top: the embedded browser covers the middle of the window, and a
+     toast behind a native view is a toast nobody reads. */
+  position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:60;
   background:var(--raised);border:1px solid var(--line);border-radius:var(--r-full);
   padding:9px 15px;box-shadow:var(--shadow);font-size:12.5px;display:flex;align-items:center;gap:9px;
   animation:rise .2s var(--ease);
 }
-@keyframes rise{from{opacity:0;transform:translate(-50%,8px)}}
+@keyframes rise{from{opacity:0;transform:translate(-50%,-8px)}}
 
 @media (max-width:1080px){
   .stats{grid-template-columns:repeat(2,1fr)}

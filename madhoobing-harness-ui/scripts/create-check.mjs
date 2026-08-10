@@ -108,6 +108,42 @@ for (const row of [
   console.log(`${row[1] ? 'ok  ' : 'FAIL'} ${row[0]}`)
 }
 await page.screenshot({ path: '.factory/artifacts/e2e/22-brownfield.png' })
+
+// ── removing the harness, then adopting a current one ───────────────────────
+await page.click('[aria-label="All projects"]')
+await page.waitForTimeout(600)
+const lane = page.locator('.lane').first()
+await lane.locator('.lane-head').click()
+await page.waitForSelector('.lane-drawer .drawer-actions', { timeout: 5000 })
+await lane.locator('.drawer-actions .btn:has-text("Remove")').click()
+await page.waitForSelector('[aria-label="Remove project"]')
+await page.waitForTimeout(1200)
+await page.screenshot({ path: '.factory/artifacts/e2e/23-remove.png' })
+const listed = await page.locator('[aria-label="Remove project"] .mono').innerText().catch(() => '')
+const removedFor = (await page.locator('[aria-label="Remove project"] b').innerText()).replace('Remove ', '')
+for (const row of [
+  ['removing shows what it would take', /\.factory/.test(listed), listed.split('\n')[0]],
+]) { results.push([row[0], row[1]]); console.log(`${row[1] ? 'ok  ' : 'FAIL'} ${row[0]}${row[2] ? ' — ' + row[2] : ''}`) }
+
+await page.locator('[aria-label="Remove project"] .btn:has-text("Remove")').last().click()
+await page.waitForTimeout(6000)
+
+const gone = removedFor.includes('q3-launch') ? made : brown
+const stillThere = async (rel) => !!(await fs.stat(path.join(gone, rel)).catch(() => null))
+for (const row of [
+  ['the harness is gone from disk', !(await stillThere('.factory'))],
+  ['the shim is gone too', !(await stillThere('factory'))],
+  ['the project itself is still there', await stillThere('.')],
+]) { results.push(row); console.log(`${row[1] ? 'ok  ' : 'FAIL'} ${row[0]}`) }
+
+// And a current harness can go straight back in.
+const { execFileSync: run2 } = await import('node:child_process')
+run2('node', [path.join(ROOT, 'resources/harness/bin/factory.mjs'), 'init', gone], { stdio: 'ignore' })
+for (const row of [
+  ['it can be adopted again', !!(await fs.stat(path.join(gone, '.factory/tickets/todo')).catch(() => null))],
+  ['and gets the current CLAUDE.md', (await fs.readFile(path.join(gone, 'CLAUDE.md'), 'utf8').catch(() => '')).includes('@')],
+]) { results.push(row); console.log(`${row[1] ? 'ok  ' : 'FAIL'} ${row[0]}`) }
+
 await fs.rm(brown, { recursive: true, force: true })
 
 // The workspace this test made points at a folder about to be deleted.

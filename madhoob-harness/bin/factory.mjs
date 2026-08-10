@@ -59,7 +59,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (name === "json" || name === "help") {
+    if (name === "json" || name === "help" || name === "force") {
       flags[name] = true;
     } else if (["project", "milestone", "blocked-by", "type", "status"].includes(name)) {
       const value = argv[++i];
@@ -338,6 +338,92 @@ function placeAgreement(dir) {
     fs.writeFileSync(theirs, `${existing.trimEnd()}\n\n${pointer}\n`);
   }
   return `${HOME}/working-agreement.md`;
+}
+
+
+// Take the harness back out. The point is a clean re-adopt: remove what the harness put
+// there so `init` can put a current one back, and leave everything the project owns.
+//
+// This deletes the board and memory.md, which are real work, so it refuses to run without
+// --force and prints the list first. What it refuses to touch matters more than what it
+// removes: a file the project wrote is never a file the harness gets to delete.
+function cmdUninstall(positional, flags) {
+  const dir = path.resolve(positional[0] || flags.project || process.cwd());
+  if (!fs.existsSync(path.join(dir, HOME))) {
+    fail("not-a-project", `${dir} has no harness to remove`);
+  }
+
+  const ours = [];
+  const kept = [];
+
+  const add = (rel) => {
+    if (fs.existsSync(path.join(dir, rel))) ours.push(rel);
+  };
+  add(HOME);
+  add("factory");
+  add(".claude/hooks/keep-going.mjs");
+  add(".claude/settings.json");
+  for (const skill of fs.existsSync(path.join(dir, ".claude", "skills"))
+    ? fs.readdirSync(path.join(dir, ".claude", "skills"))
+    : []) {
+    if (fs.existsSync(path.join(TEMPLATES, "basic", ".claude", "skills", skill)))
+      ours.push(`.claude/skills/${skill}`);
+    else kept.push(`.claude/skills/${skill}`);
+  }
+
+  // AGENTS.md and CLAUDE.md are only ours when we wrote every word of them.
+  const agents = path.join(dir, "AGENTS.md");
+  if (fs.existsSync(agents)) {
+    const text = fs.readFileSync(agents, "utf8");
+    if (text.includes("## The factory CLI") && text.includes("# Working Agreement")) ours.push("AGENTS.md");
+    else kept.push("AGENTS.md (yours - the pointer line is removed, the rest stays)");
+  }
+  const claude = path.join(dir, "CLAUDE.md");
+  if (fs.existsSync(claude)) {
+    const text = fs.readFileSync(claude, "utf8");
+    const lines = text.split("\n").filter((l) => l.trim() && !l.trim().startsWith("<!--") && !l.trim().startsWith("-->"));
+    const onlyImport = lines.every((l) => l.trim().startsWith("@") || l.trim().startsWith("Claude-specific"));
+    if (onlyImport) ours.push("CLAUDE.md");
+    else kept.push("CLAUDE.md (yours - the import line is removed, the rest stays)");
+  }
+
+  if (!flags.force) {
+    out(
+      { status: "refused", command: "uninstall", project: dir, wouldRemove: ours, wouldKeep: kept,
+        hint: "./factory uninstall --force" },
+      `this would remove from ${dir}\n\n${ours.map((f) => "  " + f).join("\n")}\n\n` +
+        (kept.length ? `left alone:\n${kept.map((f) => "  " + f).join("\n")}\n\n` : "") +
+        "the board, memory.md and any artifacts go with it\n\nrun again with --force to do it",
+    );
+    return;
+  }
+
+  for (const rel of ours) fs.rmSync(path.join(dir, rel), { recursive: true, force: true });
+
+  // Strip our lines out of files that are theirs, so nothing dangles.
+  for (const [file, pattern] of [
+    [agents, /\n*Working with the board and the harness: read `[^`]+`\.\n*/],
+    [claude, /\n*(## The working agreement\n+)?@(AGENTS\.md|\.factory\/working-agreement\.md)\n*/],
+  ]) {
+    if (!fs.existsSync(file)) continue;
+    const text = fs.readFileSync(file, "utf8");
+    const stripped = text.replace(pattern, "\n");
+    if (stripped !== text) fs.writeFileSync(file, stripped.trimEnd() + "\n");
+  }
+
+  const emptied = [".claude/skills", ".claude/hooks", ".claude"];
+  for (const rel of emptied) {
+    const full = path.join(dir, rel);
+    try {
+      if (fs.readdirSync(full).length === 0) fs.rmdirSync(full);
+    } catch {}
+  }
+
+  out(
+    { status: "ok", command: "uninstall", project: dir, removed: ours, kept },
+    `removed the harness from ${dir}\n\n${ours.map((f) => "  " + f).join("\n")}\n\n` +
+      "run factory init here to put a current one back",
+  );
 }
 
 // Add the harness to a repository that already exists. Never overwrites anything
@@ -657,6 +743,12 @@ const HELP = {
     summary: "Create a new project from the basic template.",
     detail: "Writes AGENTS.md, memory.md, .claude/skills/, tickets/ and milestones/. Refuses a non-empty directory.",
   },
+  uninstall: {
+    usage: "factory uninstall [directory] [--force]",
+    summary: "Remove the harness from a project, leaving the project's own files.",
+    detail:
+      "Deletes .factory/ (the board, memory.md and artifacts), the ./factory shim, the hook, the settings and the skills that came from the harness. A file the project wrote is left alone: an AGENTS.md or CLAUDE.md with your own content keeps everything except the lines the harness added. Refuses without --force and prints what it would remove. Follow with init to put a current harness back.",
+  },
   init: {
     usage: "factory init [directory]",
     summary: "Add the harness to a repository that already exists.",
@@ -738,6 +830,8 @@ function main(argv) {
       return cmdCreate(positional, flags);
     case "init":
       return cmdInit(positional, flags);
+    case "uninstall":
+      return cmdUninstall(positional, flags);
     case "next":
       return cmdNext(requireRoot(flags));
     case "ticket": {

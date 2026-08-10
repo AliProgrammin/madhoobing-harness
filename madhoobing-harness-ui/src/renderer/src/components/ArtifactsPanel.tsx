@@ -12,11 +12,24 @@ const ago = (ms: number): string => {
   return h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`
 }
 
+/** What you can narrow the shelf down to. The kinds are the ones you actually look for. */
+const FILTERS: [string, string, (a: Artifact) => boolean][] = [
+  ['all', 'All', () => true],
+  ['design', 'Pages', (a) => a.kind === 'design'],
+  ['image', 'Images', (a) => a.kind === 'image'],
+  ['video', 'Video', (a) => a.kind === 'video'],
+  ['other', 'Docs', (a) => a.kind === 'other'],
+]
+
 export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Element {
   const { states, move, set, say } = useStore()
   const state = states[project.id]
   const [items, setItems] = useState<Artifact[] | null>(null)
-  const [viewing, setViewing] = useState<{ a: Artifact; url: string } | null>(null)
+  const [kind, setKind] = useState('all')
+  // The viewer holds a position in the filtered list rather than one artifact, so the
+  // arrow keys and the filter mean the same thing: you move through what you filtered to.
+  const [at, setAt] = useState<number | null>(null)
+  const [url, setUrl] = useState('')
 
   useEffect(() => {
     let live = true
@@ -27,6 +40,68 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
       live = false
     }
   }, [project.id, state])
+
+  const match = FILTERS.find((f) => f[0] === kind)?.[2] ?? (() => true)
+  const shown = (items ?? []).filter(match)
+  const current = at === null ? null : (shown[at] ?? null)
+
+  // Narrowing the shelf while looking at something keeps you on that artifact when it
+  // survives the filter, and closes the viewer when it does not.
+  useEffect(() => {
+    if (at === null) return
+    if (at >= shown.length) setAt(shown.length ? shown.length - 1 : null)
+  }, [shown.length, at])
+
+  const openAt = (i: number): void => {
+    const a = shown[i]
+    if (!a) return
+    if (a.kind === 'design') {
+      set('tab', 'browser')
+      void window.harness.files.read(project.id, a.path).then((r) => {
+        if (r.ok) void window.harness.preview.navigate(r.data.url)
+      })
+      return say(`Opened ${a.name} in the browser`)
+    }
+    void window.harness.files.read(project.id, a.path).then((r) => {
+      if (r.ok) {
+        setUrl(r.data.url)
+        setAt(i)
+      }
+    })
+  }
+
+  // Whichever way you move, the url follows the position.
+  useEffect(() => {
+    if (at === null || !current) return
+    void window.harness.files.read(project.id, current.path).then((r) => {
+      if (r.ok) setUrl(r.data.url)
+    })
+  }, [at, current?.path, project.id])
+
+  useEffect(() => {
+    set('modal', at !== null)
+    return () => set('modal', false)
+  }, [at, set])
+
+  useEffect(() => {
+    if (at === null) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        e.stopPropagation()
+        setAt((i) => Math.min((i ?? 0) + 1, shown.length - 1))
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        e.stopPropagation()
+        setAt((i) => Math.max((i ?? 0) - 1, 0))
+      } else if (e.key === 'Escape') {
+        e.stopPropagation()
+        setAt(null)
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [at, shown.length])
 
   const review = (state?.tickets ?? []).filter((t) => t.status === 'in-review')
 
@@ -67,31 +142,36 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
           </>
         )}
 
-        <div className="eyebrow">
-          All artifacts<span className="rule" />
-          <span className="mono">{items.length}</span>
+        <div className="toolbar" style={{ marginBottom: 12 }}>
+          <div className="eyebrow" style={{ margin: 0 }}>
+            All artifacts
+          </div>
+          <div className="spacer" />
+          <div className="filters">
+            {FILTERS.map(([id, label, test]) => {
+              const n = (items ?? []).filter(test).length
+              return (
+                <button
+                  key={id}
+                  className="fbtn"
+                  aria-pressed={kind === id}
+                  disabled={n === 0 && id !== 'all'}
+                  onClick={() => setKind(id)}
+                >
+                  {label}
+                  <span className="mono dim3" style={{ fontSize: 10.5 }}>
+                    {n}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
 
-        {items.length ? (
+        {shown.length ? (
           <div className="gallery">
-            {items.map((a) => (
-              <div
-                className="art"
-                key={a.path}
-                onClick={() => {
-                  if (a.kind === 'design') {
-                    set('tab', 'browser')
-                    void window.harness.files.read(project.id, a.path).then((r) => {
-                      if (r.ok) void window.harness.preview.navigate(r.data.url)
-                    })
-                    say(`Opened ${a.name} in the browser`)
-                  } else {
-                    void window.harness.files.read(project.id, a.path).then((r) => {
-                      if (r.ok) setViewing({ a, url: r.data.url })
-                    })
-                  }
-                }}
-              >
+            {shown.map((a, i) => (
+              <div className="art" key={a.path} onClick={() => openAt(i)}>
                 <div className="art-thumb">
                   <Thumb project={project} artifact={a} />
                 </div>
@@ -114,7 +194,7 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
             <div className="empty-glyph">
               <Icon name="art" size={20} />
             </div>
-            <h3>No artifacts yet</h3>
+            <h3>{items.length ? 'Nothing of that kind' : 'No artifacts yet'}</h3>
             <p>
               Mocks, screenshots and recordings land in <code>.factory/artifacts/</code> the moment
               the agent writes one.
@@ -123,34 +203,57 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
         )}
       </div>
 
-      {viewing && (
-        <div className="veil" onClick={() => setViewing(null)}>
+      {current && (
+        <div className="veil" onClick={() => setAt(null)}>
           <div
             className="palette"
             style={{ width: 'min(1000px, 94vw)', padding: 0 }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="pal-input">
-              <b style={{ flex: 1, fontSize: 14 }}>{viewing.a.name}</b>
+              <button
+                className="iconbtn"
+                aria-label="Previous"
+                disabled={at === 0}
+                onClick={() => setAt((i) => Math.max((i ?? 0) - 1, 0))}
+              >
+                <Icon name="back" size={14} />
+              </button>
+              <button
+                className="iconbtn"
+                aria-label="Next"
+                disabled={at === shown.length - 1}
+                onClick={() => setAt((i) => Math.min((i ?? 0) + 1, shown.length - 1))}
+              >
+                <Icon name="chev" size={14} />
+              </button>
+              <b style={{ flex: 1, fontSize: 14 }}>{current.name}</b>
+              <span className="mono dim3" style={{ fontSize: 11.5 }}>
+                {(at ?? 0) + 1} of {shown.length}
+              </span>
               <button
                 className="btn btn-sm btn-ghost"
-                onClick={() => void window.harness.files.open(project.id, viewing.a.path)}
+                onClick={() => void window.harness.files.open(project.id, current.path)}
               >
                 Open elsewhere
               </button>
-              <button className="iconbtn" onClick={() => setViewing(null)} aria-label="Close">
+              <button className="iconbtn" onClick={() => setAt(null)} aria-label="Close">
                 <Icon name="x" size={14} />
               </button>
             </div>
             <div style={{ padding: 14, background: 'var(--sunken)', display: 'grid', placeItems: 'center' }}>
-              {viewing.a.kind === 'video' ? (
-                <video src={viewing.url} controls style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />
+              {current.kind === 'video' ? (
+                <video key={url} src={url} controls style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />
+              ) : current.kind === 'image' ? (
+                <img src={url} alt={current.name} style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />
               ) : (
-                <img
-                  src={viewing.url}
-                  alt={viewing.a.name}
-                  style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }}
-                />
+                <div className="empty" style={{ padding: '48px 20px' }}>
+                  <div className="empty-glyph">
+                    <Icon name="file" size={20} />
+                  </div>
+                  <h3>{current.ext.slice(1) || 'This file'} has no viewer yet</h3>
+                  <p>Open it in the app that owns it; it stays where it is on disk.</p>
+                </div>
               )}
             </div>
           </div>

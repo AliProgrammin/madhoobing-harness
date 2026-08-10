@@ -9,6 +9,9 @@ type Line = { level: string; text: string; source: string; line: number }
  *  slot below has to report its rect on every layout change or the two drift apart. */
 export function BrowserPanel({ project }: { project: Project }): React.JSX.Element {
   const say = useStore((s) => s.say)
+  // A native view cannot be drawn under HTML, so while something is over the app the page
+  // steps aside and comes back when it closes.
+  const covered = useStore((s) => s.palette || s.creating || s.modal)
   const slot = useRef<HTMLDivElement>(null)
   const [url, setUrl] = useState('')
   const [typed, setTyped] = useState('')
@@ -18,11 +21,12 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   useEffect(() => {
     const place = (): void => {
       const el = slot.current
-      if (!el) return
+      if (!el || covered) return
       const r = el.getBoundingClientRect()
       void window.harness.preview.show({ x: r.x, y: r.y, width: r.width, height: r.height }, '')
     }
-    place()
+    if (covered) void window.harness.preview.hide()
+    else place()
     const ro = new ResizeObserver(place)
     if (slot.current) ro.observe(slot.current)
     window.addEventListener('resize', place)
@@ -31,7 +35,7 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
       window.removeEventListener('resize', place)
       void window.harness.preview.hide()
     }
-  }, [showConsole])
+  }, [showConsole, covered])
 
   useEffect(() => {
     const pull = async (): Promise<void> => {
@@ -124,7 +128,15 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
         </button>
       </div>
 
-      <div className="br-view" ref={slot} />
+      <div className="br-view" ref={slot}>
+        {covered && (
+          <div className="br-paused">
+            <span className="dim3" style={{ fontSize: 12 }}>
+              The page is behind this. It comes back when you close it.
+            </span>
+          </div>
+        )}
+      </div>
 
       {showConsole ? (
         <div className="br-console">

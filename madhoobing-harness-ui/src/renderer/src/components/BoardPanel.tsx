@@ -24,6 +24,11 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
   const [over, setOver] = useState<Status | null>(null)
   const [detail, setDetail] = useState<Ticket | null>(null)
 
+  useEffect(() => {
+    useStore.getState().set('modal', !!detail)
+    return () => useStore.getState().set('modal', false)
+  }, [detail])
+
   // The topmost thing owns Escape. Without this it reached the app and closed the whole
   // project, which is a surprising way to dismiss a dialog.
   useEffect(() => {
