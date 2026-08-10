@@ -110,6 +110,11 @@ for (const row of [
 await page.screenshot({ path: '.factory/artifacts/e2e/22-brownfield.png' })
 
 // ── removing the harness, then adopting a current one ───────────────────────
+// A project vendors its CLI on the day it is adopted, so an old one has no `uninstall`
+// in it at all. Removal has to come from the app's own harness, and the way to prove
+// that is to take the project's copy away entirely first.
+for (const dir of [made, brown]) await fs.rm(path.join(dir, '.factory/cli.mjs'), { force: true })
+
 await page.click('[aria-label="All projects"]')
 await page.waitForTimeout(600)
 const lane = page.locator('.lane').first()

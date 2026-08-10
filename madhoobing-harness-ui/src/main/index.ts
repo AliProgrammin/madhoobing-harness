@@ -280,13 +280,13 @@ function register(): void {
   handle('projects:uninstallPlan', async (id: string) => {
     const p = await registry.get(id)
     if (!p) throw new Error('Unknown project')
-    return factoryApi.uninstallPlan(p.path)
+    return factoryApi.uninstallPlan(harnessCli(), p.path)
   })
   handle('projects:uninstall', async (id: string) => {
     const p = await registry.get(id)
     if (!p) throw new Error('Unknown project')
     // The CLI does the deleting, as it does every other write to .factory.
-    const removed = await factoryApi.uninstall(p.path)
+    const removed = await factoryApi.uninstall(harnessCli(), p.path)
     await registry.remove(id)
     const watcher = watchers.get(id)
     if (watcher) {

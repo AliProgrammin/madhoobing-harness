@@ -50,11 +50,15 @@ export function Bar({ board }: { board: Board }): React.JSX.Element {
 function RemoveDialog({ project, onClose }: { project: Project; onClose: () => void }): React.JSX.Element {
   const { load, say } = useStore()
   const [plan, setPlan] = useState<{ remove: string[]; keep: string[] } | null>(null)
+  // A plan that never arrives would leave the button disabled and the dialog looking hung,
+  // so the reason it did not arrive takes its place.
+  const [failed, setFailed] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     void window.harness.projects.uninstallPlan(project.id).then((r) => {
       if (r.ok) setPlan(r.data)
+      else setFailed(r.error)
     })
   }, [project.id])
 
@@ -125,6 +129,14 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
               {busy ? 'Removing…' : 'Remove'}
             </button>
           </div>
+
+          {!plan && !failed && <div className="dim3" style={{ fontSize: 12 }}>Working out what it would take…</div>}
+
+          {failed && (
+            <div className="dim3" style={{ fontSize: 12, color: 'var(--fail)' }}>
+              Could not work out what removing takes: {failed}
+            </div>
+          )}
 
           {plan && (
             <div>

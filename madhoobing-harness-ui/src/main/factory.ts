@@ -254,15 +254,42 @@ export async function initProject(cli: string, dir: string, kind: string): Promi
   return skipped
 }
 
+/** Un-adopting runs the embedded harness, not the project's own copy - the mirror of
+ *  `init`, and for the same reason. A project vendored its CLI on the day it was adopted,
+ *  so an older one has no `uninstall` at all and could never remove itself. */
+async function embedded(cli: string, dir: string, args: string[]): Promise<any> {
+  try {
+    const { stdout } = await run(process.execPath, [cli, ...args, dir, '--json'], {
+      cwd: dir,
+      env: AS_NODE,
+      timeout: 30_000,
+      maxBuffer: 4 * 1024 * 1024,
+    })
+    return JSON.parse(stdout)
+  } catch (err: any) {
+    // Asking what removal would take is a refusal by design, and a refusal exits non-zero
+    // with the answer on stdout. Only a message-carrying error is really an error.
+    let parsed: any = null
+    try {
+      parsed = JSON.parse(err?.stdout || '')
+    } catch {
+      /* no JSON to read */
+    }
+    if (parsed && !parsed.error) return parsed
+    if (parsed?.error) throw new Error(parsed.error.message || parsed.error.code)
+    throw new Error(err?.stderr?.trim() || err?.message || 'The harness could not remove itself.')
+  }
+}
+
 /** What removing the harness would take, and what it would leave. Asked before anything is
  *  deleted so the user decides against a real list rather than a promise. */
-export async function uninstallPlan(dir: string): Promise<{ remove: string[]; keep: string[] }> {
-  const res = await factory(dir, ['uninstall'])
+export async function uninstallPlan(cli: string, dir: string): Promise<{ remove: string[]; keep: string[] }> {
+  const res = await embedded(cli, dir, ['uninstall'])
   return { remove: res?.wouldRemove ?? [], keep: res?.wouldKeep ?? [] }
 }
 
-export async function uninstall(dir: string): Promise<string[]> {
-  const res = await factory(dir, ['uninstall', '--force'])
+export async function uninstall(cli: string, dir: string): Promise<string[]> {
+  const res = await embedded(cli, dir, ['uninstall', '--force'])
   return res?.removed ?? []
 }
 
