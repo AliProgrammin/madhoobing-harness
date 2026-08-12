@@ -1,6 +1,9 @@
 ---
 name: verify
 description: Check finished work against what was asked using a subagent that never saw how it was built, then file what it finds as tickets. Use whenever stopping to confirm the work holds, at whatever scope carries the risk, and always before telling the user something is done.
+menu: a subagent that never saw your work checking it against what was asked
+order: 7
+harness: true
 ---
 
 # Verify

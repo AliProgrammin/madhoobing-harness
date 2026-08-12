@@ -577,3 +577,25 @@ svg{display:block;flex:none}
   background:none;border:0;padding:0;font:inherit;color:var(--text-3);cursor:pointer;
 }
 .btn-flat:hover{color:var(--text-2)}
+
+/* Optional skills, as a plain tick list. Off is the default, and the summary says what
+   ticking one brings, because it brings words into the agreement as well as a folder. */
+.picks{display:flex;flex-direction:column;gap:6px}
+.pick{
+  display:flex;gap:10px;align-items:flex-start;padding:9px 11px;cursor:pointer;
+  border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);
+  transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease);
+}
+.pick:hover{border-color:var(--accent-line)}
+.pick:has(input:checked){border-color:var(--accent-line);background:var(--accent-bg)}
+.pick input{margin:2px 0 0;accent-color:var(--violet-500);flex:none}
+.pick b{font-size:12.5px;font-weight:600;font-family:var(--f-mono)}
+.pick small{display:block;color:var(--text-3);font-size:11.5px;margin-top:2px}
+
+/* A live review session, in the project's own header. Clickable, unlike the next-ticket
+   chip beside it, so it reads as something to press. */
+.chip-live{
+  cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  border-color:var(--accent-line);color:var(--text-2);
+}
+.chip-live:hover{background:var(--accent-bg);color:var(--text)}

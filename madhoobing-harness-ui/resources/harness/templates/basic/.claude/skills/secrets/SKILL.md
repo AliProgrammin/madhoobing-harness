@@ -1,7 +1,17 @@
 ---
 name: secrets
 description: Use a credential without ever reading it, by running the command through Automic Vault's injection. Use when a task needs an API key, token, or password, when a command fails on authentication, or when you find a plaintext secret in the project.
+menu: using a credential through Automic Vault without ever reading it
+order: 9
+optional: true
+harness: true
 ---
+
+<!-- agreement
+## Secrets
+Never read, print, copy, or ask for a credential. Run the command that needs it through
+`av inject +NAME -- <command>` so the value reaches the process and not you. See the `secrets` skill.
+-->
 
 # Secrets
 

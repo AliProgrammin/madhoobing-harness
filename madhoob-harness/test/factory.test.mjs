@@ -111,7 +111,6 @@ test("create writes the whole template", () => {
     ".claude/skills/design-mock/SKILL.md",
     ".claude/skills/verify/SKILL.md",
     ".claude/skills/adopt/SKILL.md",
-    ".claude/skills/secrets/SKILL.md",
     ".claude/skills/plan-review/SKILL.md",
     ".claude/skills/harness-cli/SKILL.md",
     ".claude/skills/harness-cli/FORMATS.md",
@@ -879,4 +878,65 @@ test("uninstall leaves a settings.json the project wrote", () => {
   json(["init", dir]);
   json(["uninstall", dir, "--force"]);
   assert.equal(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"), '{"theirs":true}\n');
+});
+
+// ─────────────────────────────────────────── skills a project chooses
+
+// The vault is a skill AND a section of the agreement. Turning it off has to take both,
+// or an agent is told to use a tool this machine has not got.
+test("a new project has no vault unless it asks for one", () => {
+  const dir = project();
+  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")));
+  assert.ok(!/## Secrets/.test(agreement), "and nothing about it in the agreement");
+  assert.ok(!/`secrets`/.test(agreement), "nor in the skills list");
+  assert.ok(/`grill`/.test(agreement), "while the rest are still listed");
+});
+
+test("--with installs an optional skill and the words that go with it", () => {
+  const dir = path.join(tmp(), "app");
+  json(["create", dir, "--with", "secrets"]);
+  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/secrets/SKILL.md")));
+  assert.match(agreement, /## Secrets/);
+  assert.match(agreement, /- `secrets` - /);
+});
+
+test("enable and disable rewrite the agreement both ways", () => {
+  const dir = project();
+  json(["skills", "enable", "secrets", "--project", dir]);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /## Secrets/);
+  assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined);
+
+  json(["skills", "disable", "secrets", "--project", dir]);
+  const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(!/## Secrets/.test(after));
+  assert.ok(!/`secrets`/.test(after));
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")));
+  assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "and nothing is stale");
+});
+
+test("a skill the agreement depends on cannot be turned off", () => {
+  const dir = project();
+  const r = json(["skills", "disable", "grill", "--project", dir]);
+  assert.equal(r.data.error.code, "not-optional");
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/grill")));
+});
+
+test("the generated region leaves the rest of the agreement alone", () => {
+  const dir = project();
+  const before = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  const mine = before.replace("# Working Agreement", "# Working Agreement\n\nWe use pnpm here.");
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), mine);
+  json(["skills", "enable", "secrets", "--project", dir]);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /We use pnpm here\./);
+});
+
+test("taking over a repo never writes the region into their AGENTS.md", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Their agreement\n\nTheir rules.\n");
+  json(["init", dir]);
+  const theirs = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(!theirs.includes("factory:skills"), "their file only gains the pointer line");
+  assert.match(fs.readFileSync(path.join(dir, ".factory/working-agreement.md"), "utf8"), /`grill`/);
 });

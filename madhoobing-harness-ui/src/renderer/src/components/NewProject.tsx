@@ -23,6 +23,10 @@ export function NewProject(): React.JSX.Element {
   const [existing, setExisting] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [kind, setKind] = useState('develop')
+  // Optional skills come from the harness itself, so one added there needs no change here.
+  // Each is off until ticked: a skill a project has not got must not be in its agreement.
+  const [skills, setSkills] = useState<{ name: string; summary: string }[]>([])
+  const [wanted, setWanted] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState('')
@@ -39,6 +43,10 @@ export function NewProject(): React.JSX.Element {
   }, [set, busy])
 
   const short = (p: string): string => p.replace(/^\/Users\/[^/]+/, '~')
+  useEffect(() => {
+    void window.harness.projects.skills().then((r) => r.ok && setSkills(r.data))
+  }, [])
+
   const valid = mode === 'new' ? !!parent && SLUG.test(name) : !!existing
 
   const pick = async (): Promise<void> => {
@@ -60,7 +68,7 @@ export function NewProject(): React.JSX.Element {
     // leaves anything already there alone, so this is safe to run on real work.
     if (mode === 'existing') {
       setStep('Adding the harness, leaving your files alone…')
-      const res = await window.harness.projects.init(existing!, kind)
+      const res = await window.harness.projects.init(existing!, kind, wanted)
       setBusy(false)
       setStep('')
       if (!res.ok) return setError(res.error)
@@ -75,7 +83,7 @@ export function NewProject(): React.JSX.Element {
     }
 
     setStep('Scaffolding, installing and setting up git…')
-    const res = await window.harness.projects.create(parent!, name, kind)
+    const res = await window.harness.projects.create(parent!, name, kind, wanted)
     setBusy(false)
     setStep('')
     if (!res.ok) return setError(res.error)
@@ -221,6 +229,31 @@ export function NewProject(): React.JSX.Element {
               ))}
             </div>
           </div>
+
+          {skills.length > 0 && (
+            <div>
+              <div className="stat-k" style={{ marginBottom: 7 }}>Extras</div>
+              <div className="picks">
+                {skills.map((s) => (
+                  <label key={s.name} className="pick">
+                    <input
+                      type="checkbox"
+                      checked={wanted.includes(s.name)}
+                      onChange={(e) =>
+                        setWanted((w) =>
+                          e.target.checked ? [...w, s.name] : w.filter((n) => n !== s.name),
+                        )
+                      }
+                    />
+                    <span>
+                      <b>{s.name}</b>
+                      <small>{s.summary}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
 
           {error && (
             <div

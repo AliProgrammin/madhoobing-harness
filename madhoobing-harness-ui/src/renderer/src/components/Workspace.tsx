@@ -16,8 +16,9 @@ const TABS: [Tab, string, string][] = [
 ]
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { tab, states, set } = useStore()
+  const { tab, states, set, lavish, openInBrowser } = useStore()
   const state = states[project.id]
+  const mine = lavish.filter((s) => s.projectId === project.id)
   const open = (state?.tickets ?? []).filter((t) => t.status !== 'done').length
 
   // The embedded browser is a native view laid over this window, so it has to be told
@@ -44,6 +45,20 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             </button>
           ))}
           <div className="spacer" />
+          {/* A review page belongs to the project it was written in, so it is reachable
+              from here rather than only from the dashboard. */}
+          {mine.map((s) => (
+            <span
+              key={s.id}
+              className="chip chip-live"
+              title={s.title}
+              onClick={() => void openInBrowser(s.url, project.id)}
+              role="button"
+            >
+              <span className="dot dot-wait" />
+              {s.pending > 0 ? `${s.pending} queued` : 'Plan ready'}
+            </span>
+          ))}
           {state?.next?.item && (
             <span className="chip" title={state.next.reason}>
               next {state.next.item}

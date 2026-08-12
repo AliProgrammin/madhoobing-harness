@@ -61,8 +61,24 @@ const box = await page.locator('.box-lavish').count()
 check('an open session appears on the dashboard', box === 1)
 if (box) {
   const text = await page.locator('.box-lavish').innerText()
+  // The probe artifact lives inside the registered project, so the row must say so - a
+  // list of urls with no owner is exactly what made the dashboard hard to act on.
+  check('a session names the project it belongs to', new RegExp(session).test(text), text.replace(/\s+/g, ' ').slice(0, 90))
   check('it names the artifact and its url', /No-open probe/.test(text) && /127\.0\.0\.1/.test(text), text.replace(/\s+/g, ' ').slice(0, 80))
   await page.screenshot({ path: '.factory/artifacts/e2e/18-lavish-sessions.png' })
+
+  // And it is reachable from inside the project, not only from the dashboard.
+  // The lane remembers whether its drawer was open, so open it only when it is shut.
+  if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
+  await page.waitForSelector('.drawer-actions .btn-primary', { timeout: 10000 })
+  await page.click('.drawer-actions .btn-primary')
+  await page.waitForSelector('.pj', { timeout: 10000 })
+  await page.waitForTimeout(1200)
+  check('the project header shows its own review session', (await page.locator('.chip-live').count()) >= 1)
+  await page.screenshot({ path: '.factory/artifacts/e2e/25-lavish-chip.png' })
+  await page.click('[aria-label="All projects"]')
+  await page.waitForTimeout(800)
+
   // Ending it from the app really ends it.
   await page.locator('.lav', { hasText: 'No-open probe' }).locator('.btn-ghost').click()
   await page.waitForTimeout(6000)
@@ -70,6 +86,7 @@ if (box) {
   const mine = Object.values(state.sessions).find((s) => s.file === artifact || s.file.endsWith('nope-probe.html'))
   check('ending it from the app closes the session', !mine || mine.status !== 'open', mine?.status ?? 'gone')
 } else {
+  check('a session names the project it belongs to', false)
   check('it names the artifact and its url', false)
   check('ending it from the app closes the session', false)
 }

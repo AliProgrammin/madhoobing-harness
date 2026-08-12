@@ -303,8 +303,9 @@ function register(): void {
     })
     return res.canceled ? null : res.filePaths[0]
   })
-  handle('projects:init', async (dir: string, kind: string) => {
-    const skipped = await factoryApi.initProject(harnessCli(), dir, kind)
+  handle('projects:skills', () => factoryApi.optionalSkills(harnessCli()))
+  handle('projects:init', async (dir: string, kind: string, withSkills: string[] = []) => {
+    const skipped = await factoryApi.initProject(harnessCli(), dir, kind, withSkills)
     const project = await registry.add(dir)
     let workspace = ''
     try {
@@ -314,8 +315,8 @@ function register(): void {
     }
     return { project, skipped, workspace }
   })
-  handle('projects:create', async (parent: string, name: string, kind: string) => {
-    const made = await factoryApi.createProject(harnessCli(), parent, name, kind)
+  handle('projects:create', async (parent: string, name: string, kind: string, withSkills: string[] = []) => {
+    const made = await factoryApi.createProject(harnessCli(), parent, name, kind, withSkills)
     const project = await registry.add(made)
     // Ready to work in, not merely created: a repository, and its checks runnable.
     const steps = await factoryApi.prepareProject(made)

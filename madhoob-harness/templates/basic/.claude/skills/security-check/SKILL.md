@@ -1,6 +1,7 @@
 ---
 name: security-check
 description: Sweep an application for the seven ways it most often leaks data or gets exploited, and report what is actually true of this codebase. Use before a first deploy, before going live with real users, after adding authentication, payments or file uploads, or whenever the user asks for a security check.
+harness: true
 ---
 
 # Security check

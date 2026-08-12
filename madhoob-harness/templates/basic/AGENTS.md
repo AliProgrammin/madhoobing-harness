@@ -96,10 +96,6 @@ Transform tasks into verifiable success criteria:
 
 Strong criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
-## Secrets
-Never read, print, copy, or ask for a credential. Run the command that needs it through
-`av inject +NAME -- <command>` so the value reaches the process and not you. See the `secrets` skill.
-
 ## Test your work
 A check is green only when you ran the command and saw it exit 0. "It should pass", "it passed
 before my change", and "the code looks right" are all red. Report only what is green.
@@ -132,18 +128,7 @@ Land every change together with the surfaces it touches. Before implementing, ma
 ## Decision tracking
 When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it to `.factory/memory.md` the moment it is made, unprompted. Before merging any PR, read `.factory/memory.md` for decisions that bear on the merge.
 
-## Skills
-`.claude/skills/` holds the working skills for this project. Read them when they apply:
-
-- `grill` - turning a vague requirement into buildable tickets, by research before asking
-- `frontend-design` - making a UI look intentional rather than templated
-- `plan-review` - showing the plan as a page the user can annotate, before you build
-- `harness-cli` - how to drive the CLI, the ticket format, and the work loop
-- `browser-qa` - seeing a UI change headlessly before you call it done
-- `browser` - putting a page in front of the user instead of printing its url
-- `verify` - a subagent that never saw your work checking it against what was asked
-- `adopt` - taking over an existing project's scattered plans and decisions
-- `secrets` - using a credential through Automic Vault without ever reading it
-
-The first four in order are the workflow: grill it, agree it, work it, look at it. Anything a user
-will see gets a mock offered during grilling, before it gets built.
+<!-- factory:skills -->
+<!-- Written by the factory from the skills installed here. Edit a skill, not this region:
+     `./factory skills list` shows what is on and off, and enable/disable rewrites it. -->
+<!-- /factory:skills -->

@@ -1,6 +1,9 @@
 ---
 name: plan-review
 description: Show a plan, comparison, or diagram as a reviewable Lavish page so the user can see it and annotate it before you build. Use before implementing any change big or small, after grilling a requirement, and whenever the answer is easier to see than to read.
+menu: showing the plan as a page the user can annotate, before you build
+order: 3
+harness: true
 ---
 
 # Plan review

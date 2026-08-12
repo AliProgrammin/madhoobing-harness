@@ -315,7 +315,14 @@ function LavishBox(): React.JSX.Element | null {
               <span className="swatch" style={{ background: owner?.color ?? 'var(--text-3)' }} />
               <span className="lav-body">
                 <div className="lav-title">{s.title}</div>
-                <div className="lav-url mono">{s.url.replace('http://', '')}</div>
+                <div className="lav-url mono">
+                  {/* Whose review this is, which the url alone never says. */}
+                  <span style={{ color: owner ? 'var(--text-2)' : 'var(--text-3)' }}>
+                    {owner ? owner.name : 'outside any project'}
+                  </span>
+                  {' · '}
+                  {s.url.replace('http://', '')}
+                </div>
               </span>
               {s.pending > 0 && <span className="need-pill">{s.pending} queued</span>}
               <button className="btn btn-sm" onClick={() => void openInBrowser(s.url, s.projectId ?? undefined)}>

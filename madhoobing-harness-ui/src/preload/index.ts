@@ -12,17 +12,19 @@ const api = {
     add: () => call<Project | null>('projects:add'),
     scan: () => call<Project[]>('projects:scan'),
     remove: (id: string) => call<void>('projects:remove', id),
+    skills: () => call<{ name: string; summary: string }[]>('projects:skills'),
     uninstallPlan: (id: string) => call<{ remove: string[]; keep: string[] }>('projects:uninstallPlan', id),
     uninstall: (id: string) => call<string[]>('projects:uninstall', id),
     pickFolder: (title: string) => call<string | null>('projects:pickFolder', title),
-    init: (dir: string, kind: string) =>
-      call<{ project: Project; skipped: string[]; workspace: string }>('projects:init', dir, kind),
-    create: (parent: string, name: string, kind: string) =>
+    init: (dir: string, kind: string, withSkills: string[] = []) =>
+      call<{ project: Project; skipped: string[]; workspace: string }>('projects:init', dir, kind, withSkills),
+    create: (parent: string, name: string, kind: string, withSkills: string[] = []) =>
       call<{ project: Project; steps: { step: string; ok: boolean; detail: string }[]; workspace: string }>(
         'projects:create',
         parent,
         name,
         kind,
+        withSkills,
       ),
     reveal: (id: string) => call<void>('project:reveal', id),
   },

@@ -1,6 +1,9 @@
 ---
 name: adopt
 description: Take over an existing project's scattered plans, todos and decisions and map them into tickets and .factory/memory.md, so the harness becomes the single place work lives. Use straight after factory init on a repository that already existed, or when work is still being tracked somewhere else.
+menu: taking over an existing project's scattered plans and decisions
+order: 8
+harness: true
 ---
 
 # Adopt

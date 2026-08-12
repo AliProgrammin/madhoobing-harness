@@ -171,13 +171,33 @@ export async function readKind(dir: string): Promise<string> {
   }
 }
 
+/** The optional skills a project can be given. Read from the harness rather than listed
+ *  here, so a skill added to the harness shows up without the app being changed. */
+export async function optionalSkills(cli: string): Promise<{ name: string; summary: string }[]> {
+  const { stdout } = await run(process.execPath, [cli, 'skills', 'list', '--json'], {
+    env: AS_NODE,
+    timeout: 15_000,
+  }).catch(() => ({ stdout: '{}' }))
+  try {
+    return (JSON.parse(stdout)?.skills ?? []).filter((s: any) => s.optional)
+  } catch {
+    return []
+  }
+}
+
 /** Scaffold a new project with the harness the app carries, then declare its kind so a
  *  marketing or finance project renders in its own vocabulary. The CLI does the making;
- *  we only pass it a path. */
-export async function createProject(cli: string, parent: string, name: string, kind: string): Promise<string> {
+ *  we only pass it a path and the optional skills it was asked for. */
+export async function createProject(
+  cli: string,
+  parent: string,
+  name: string,
+  kind: string,
+  withSkills: string[] = [],
+): Promise<string> {
   const dir = path.join(parent, name)
   if (existsSync(dir)) throw new Error(`${name} already exists in that folder.`)
-  const { stdout } = await run(process.execPath, [cli, 'create', dir, '--json'], {
+  const { stdout } = await run(process.execPath, [cli, 'create', dir, ...skillArgs(withSkills), '--json'], {
     cwd: parent,
     env: AS_NODE,
     timeout: 30_000,
@@ -227,12 +247,21 @@ export async function prepareProject(dir: string): Promise<{ step: string; ok: b
 /** Take over a repository that already exists. `init` never overwrites a file the project
  *  already has, so this is safe to run on real work: anything present is left alone and
  *  reported as skipped. */
-export async function initProject(cli: string, dir: string, kind: string): Promise<string[]> {
+function skillArgs(withSkills: string[]): string[] {
+  return withSkills.length ? ['--with', withSkills.join(',')] : []
+}
+
+export async function initProject(
+  cli: string,
+  dir: string,
+  kind: string,
+  withSkills: string[] = [],
+): Promise<string[]> {
   if (!existsSync(dir)) throw new Error('That folder does not exist.')
   if (isProject(dir)) throw new Error('That project already has a harness.')
   let skipped: string[] = []
   try {
-    const { stdout } = await run(process.execPath, [cli, 'init', dir, '--json'], {
+    const { stdout } = await run(process.execPath, [cli, 'init', dir, ...skillArgs(withSkills), '--json'], {
       cwd: dir,
       env: AS_NODE,
       timeout: 30_000,

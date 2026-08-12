@@ -1,6 +1,9 @@
 ---
 name: browser
 description: Put a page in front of the user - a review session, the running app, a report - by handing the url to whatever is showing this project rather than launching a browser yourself. Use when a tool prints a url, when opening Lavish, when showing the app you just built, or any time the user should look at something.
+menu: putting a page in front of the user instead of printing its url
+order: 6
+harness: true
 ---
 
 # Browser

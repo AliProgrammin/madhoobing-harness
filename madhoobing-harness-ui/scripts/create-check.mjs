@@ -30,7 +30,7 @@ await page.waitForSelector('[aria-label="New project"]')
 await page.click('.btn:has-text("Browse")')
 await page.waitForTimeout(800)
 console.log('after browse, folder row reads:', (await page.locator('[aria-label="New project"] .btn').first().innerText()).replace(/\n/g, ' | '))
-await page.fill('[aria-label="New project"] input', 'q3-launch')
+await page.fill('[aria-label="New project"] input[type="text"], [aria-label="New project"] input:not([type])', 'q3-launch')
 await page.click('.btn:has-text("Market")')
 await page.screenshot({ path: '.factory/artifacts/e2e/13-new-project.png' })
 await page.click('.btn-primary:has-text("Create project")')
@@ -64,6 +64,9 @@ const results = [
   // The template ships no dependencies, so the proof that npm ran is the lockfile it
   // leaves, never a node_modules folder that would have nothing to put in it.
   ['npm install ran', await has('package-lock.json')],
+  // The vault is off unless it is ticked, and off has to mean the words go too.
+  ['the vault is not installed', !(await has('.claude/skills/secrets'))],
+  ['nor is it in the agreement', !/## Secrets|`secrets`/.test(await fs.readFile(path.join(made, 'AGENTS.md'), 'utf8'))],
   ['herdr has a workspace in it', (await import('node:child_process')).execFileSync('herdr', ['pane', 'list'], { encoding: 'utf8' }).includes(await fs.realpath(made))],
 ]
 for (const [name, pass] of results) console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}`)
@@ -86,6 +89,8 @@ await page.waitForSelector('[aria-label="New project"]')
 await page.click('.seg button:has-text("Take over an existing one")')
 await page.click('.btn:has-text("Browse")')
 await page.waitForTimeout(600)
+// Tick the vault on this one, so the same dialog is proven both ways.
+await page.locator('[aria-label="New project"] .pick:has-text("secrets") input').check()
 await page.click('.btn-primary:has-text("Add the harness")')
 await page.waitForTimeout(9000)
 
@@ -99,6 +104,8 @@ for (const row of [
   ['their AGENTS.md is left alone', theirAgents.includes('Their agreement')],
   ['their README is left alone', theirReadme.includes('Do not touch')],
   ['their source is untouched', await brownHas('src/app.ts')],
+  ['a ticked skill is installed', await brownHas('.claude/skills/secrets')],
+  ['and its words are in the agreement', /## Secrets/.test(await fs.readFile(path.join(brown, '.factory/working-agreement.md'), 'utf8'))],
   // Claude Code reads CLAUDE.md, so without this the agreement reaches every agent but Claude.
   ['Claude Code is pointed at the agreement', (await fs.readFile(path.join(brown, 'CLAUDE.md'), 'utf8').catch(() => '')).includes('working-agreement.md')],
   ['their AGENTS.md points at it too', theirAgents.includes('working-agreement.md')],

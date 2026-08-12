@@ -1,6 +1,9 @@
 ---
 name: grill
 description: Turn a vague requirement into something buildable by alternating grilling with research, so most open questions get answered without asking the user. Use before writing tickets, when a request is underspecified, at the start of a milestone, when a plan still has open questions, or when a feature has a UI that should be mocked before it is built.
+menu: turning a vague requirement into buildable tickets, by research before asking
+order: 1
+harness: true
 ---
 
 # Grill

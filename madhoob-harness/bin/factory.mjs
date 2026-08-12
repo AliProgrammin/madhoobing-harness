@@ -61,7 +61,7 @@ function parseArgs(argv) {
     const name = a.slice(2);
     if (name === "json" || name === "help" || name === "force") {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -119,6 +119,176 @@ function staleInstall(root) {
       `${missing.join(", ")}. The harness install is stale. Tell the user, and do not substitute ` +
       `something else for a missing skill.`,
   };
+}
+
+// ─────────────────────────────────────────── skills
+
+// A skill carries the words it needs in the agreement, so installing one and telling every
+// agent about it are the same act. The folders on disk are the truth; this region is
+// rendered from them, and nothing outside the markers is ever touched.
+const SKILLS_OPEN = "<!-- factory:skills -->";
+const SKILLS_CLOSE = "<!-- /factory:skills -->";
+
+function skillsDir(dir) {
+  return path.join(dir, ".claude", "skills");
+}
+
+function readSkill(from, name) {
+  const file = path.join(from, name, "SKILL.md");
+  if (!fs.existsSync(file)) return null;
+  const text = fs.readFileSync(file, "utf8");
+  const { data } = parseFrontmatter(text);
+  const agreement = text.match(/<!-- agreement\n([\s\S]*?)\n-->/);
+  return {
+    name,
+    menu: data.menu || "",
+    order: Number(data.order || 999),
+    optional: String(data.optional) === "true",
+    // Stamped into every skill the harness ships, so a project's own skills stay its own
+    // even when this CLI is the copy inside .factory and has no templates to compare with.
+    ours: String(data.harness) === "true",
+    agreement: agreement ? agreement[1].trim() : "",
+  };
+}
+
+/** Every skill the harness ships, whether or not this project has it.
+ *
+ *  A project's own `.factory/cli.mjs` is a copy of this file with no templates beside it,
+ *  so from in there the catalogue is only what the project already has. That is enough to
+ *  list and to turn one off; turning one on needs the harness, and says so. */
+function haveTemplates() {
+  return fs.existsSync(path.join(TEMPLATES, "basic", ".claude", "skills"));
+}
+
+function catalogue(dir) {
+  if (!haveTemplates()) return dir ? installedSkills(dir) : [];
+  const from = path.join(TEMPLATES, "basic", ".claude", "skills");
+  return fs
+    .readdirSync(from)
+    .map((n) => readSkill(from, n))
+    .filter(Boolean)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+}
+
+function installedSkills(dir) {
+  const here = skillsDir(dir);
+  if (!fs.existsSync(here)) return [];
+  // Only the harness's own skills. A project's other skills are its own business, and the
+  // agreement never claims to list them.
+  return fs
+    .readdirSync(here)
+    .map((n) => readSkill(here, n))
+    .filter((s) => s && s.ours)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+}
+
+function renderRegion(dir) {
+  const have = installedSkills(dir);
+  const owned = have.filter((s) => s.agreement).map((s) => s.agreement);
+  const listed = have.filter((s) => s.menu);
+  const menu = listed.length
+    ? [
+        "## Skills",
+        "`.claude/skills/` holds the working skills for this project. Read them when they apply:",
+        "",
+        ...listed.map((s) => `- \`${s.name}\` - ${s.menu}`),
+        "",
+        "The first four in order are the workflow: grill it, agree it, work it, look at it. Anything a user",
+        "will see gets a mock offered during grilling, before it gets built.",
+      ].join("\n")
+    : "";
+  return [SKILLS_OPEN, ...owned, menu, SKILLS_CLOSE].filter(Boolean).join("\n\n") + "\n";
+}
+
+/** Write the region into whichever file holds this project's agreement. A project adopted
+ *  before this existed has no markers, so the region is appended rather than replacing
+ *  anything they wrote. */
+function writeRegion(dir) {
+  const file = fs.existsSync(path.join(dir, HOME, "working-agreement.md"))
+    ? path.join(dir, HOME, "working-agreement.md")
+    : path.join(dir, "AGENTS.md");
+  if (!fs.existsSync(file)) return null;
+  const text = fs.readFileSync(file, "utf8");
+  const region = renderRegion(dir);
+  const open = text.indexOf(SKILLS_OPEN);
+  const close = text.indexOf(SKILLS_CLOSE);
+  const next =
+    open !== -1 && close > open
+      ? text.slice(0, open) + region + text.slice(close + SKILLS_CLOSE.length + 1)
+      : text.replace(/\n*$/, "\n\n") + region;
+  fs.writeFileSync(file, next);
+  return path.relative(dir, file);
+}
+
+/** Optional skills are the ones a project has to ask for. Anything not named in `--with`
+ *  comes straight back out, along with the words it owns - so an agent never reads about a
+ *  tool this project has not got. */
+function dropUnwanted(dir, flags) {
+  const wanted = new Set(
+    String(flags.with || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+  for (const skill of catalogue(dir))
+    if (skill.optional && !wanted.has(skill.name))
+      fs.rmSync(path.join(skillsDir(dir), skill.name), { recursive: true, force: true });
+  writeRegion(dir);
+}
+
+function cmdSkills(positional, flags) {
+  const sub = positional.shift();
+  // Listing is a question about the harness, so it answers from anywhere. Changing a
+  // project's skills obviously needs the project.
+  const root = !sub || sub === "list" ? findRoot(flags.project || process.cwd()) : requireRoot(flags);
+  const have = new Set(root ? installedSkills(root).map((s) => s.name) : []);
+  const all = catalogue(root).map((s) => ({
+    name: s.name,
+    optional: s.optional,
+    installed: have.has(s.name),
+    summary: s.menu,
+  }));
+
+  if (!sub || sub === "list") {
+    return out(
+      { status: "ok", command: "skills list", skills: all },
+      all
+        .map((s) => `  ${s.installed ? "on " : "off"} ${s.name.padEnd(16)}${s.optional ? "optional" : ""}`)
+        .join("\n"),
+    );
+  }
+
+  if (sub !== "enable" && sub !== "disable") {
+    fail("bad-args", "skills takes: list, enable, disable", { command: "factory help skills" });
+  }
+
+  const name = positional.shift();
+  if (sub === "enable" && !haveTemplates()) {
+    fail("no-harness-here", `${PATHS.cli} has no copy of the skills to install from`, {
+      command: "run factory skills enable from the harness, or reopen this project in the app",
+    });
+  }
+  const known = catalogue(root).find((s) => s.name === name);
+  if (!known) fail("no-such-skill", `no skill '${name}' in the harness`, { command: "./factory skills list" });
+  if (sub === "disable" && !known.optional) {
+    fail("not-optional", `${name} is part of the working agreement and cannot be turned off`);
+  }
+
+  const to = path.join(skillsDir(root), name);
+  if (sub === "enable") {
+    if (!fs.existsSync(to)) {
+      fs.mkdirSync(skillsDir(root), { recursive: true });
+      fs.cpSync(path.join(TEMPLATES, "basic", ".claude", "skills", name), to, { recursive: true });
+    }
+  } else {
+    fs.rmSync(to, { recursive: true, force: true });
+  }
+
+  const agreement = writeRegion(root);
+  out(
+    { status: "ok", command: `skills ${sub}`, skill: name, agreement, hint: "./factory skills list" },
+    `${sub}d ${name}\n  ${agreement} rewritten`,
+  );
 }
 
 // ─────────────────────────────────────────── frontmatter
@@ -285,6 +455,7 @@ function cmdCreate(positional, flags) {
 
   const template = path.join(TEMPLATES, "basic");
   fs.cpSync(template, dir, { recursive: true });
+  dropUnwanted(dir, flags);
 
   // Shipped without the dot so npm cannot rename it to .npmignore on publish.
   const shipped = path.join(dir, "gitignore");
@@ -402,11 +573,12 @@ function cmdUninstall(positional, flags) {
   };
   if (same(settings)) ours.push(settings);
   else if (fs.existsSync(path.join(dir, settings))) kept.push(`${settings} (yours)`);
+  // Ownership is stamped in each skill's own frontmatter, so this answers the same way
+  // whether it runs from the harness or from the copy inside a project.
   for (const skill of fs.existsSync(path.join(dir, ".claude", "skills"))
     ? fs.readdirSync(path.join(dir, ".claude", "skills"))
     : []) {
-    if (fs.existsSync(path.join(TEMPLATES, "basic", ".claude", "skills", skill)))
-      ours.push(`.claude/skills/${skill}`);
+    if (readSkill(skillsDir(dir), skill)?.ours) ours.push(`.claude/skills/${skill}`);
     else kept.push(`.claude/skills/${skill}`);
   }
 
@@ -513,6 +685,7 @@ function cmdInit(positional, flags) {
 
   const beside = placeAgreement(dir);
   if (beside) added.push(beside, "a pointer to it in your AGENTS.md");
+  dropUnwanted(dir, flags);
   const linked = linkClaudeToAgents(dir);
   if (linked === "written") added.push("CLAUDE.md");
   else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");
@@ -889,6 +1062,8 @@ function main(argv) {
       return cmdUninstall(positional, flags);
     case "next":
       return cmdNext(requireRoot(flags));
+    case "skills":
+      return cmdSkills(positional, flags);
     case "ticket": {
       const root = requireRoot(flags);
       const sub = positional.shift();
