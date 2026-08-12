@@ -50,6 +50,18 @@ export interface Project {
   addedAt: number
 }
 
+/** One line of the memory file's "Try it yourself" section: what a person needs to open
+ *  this project and use it. `vault` is the name of an Automic Vault entry, never a value -
+ *  the app can offer to use it without ever holding it. */
+export interface HandyNote {
+  label: string
+  body: string
+  url: string | null
+  vault: string | null
+  /** From credentials.md, which is gitignored and never leaves this machine. */
+  local: boolean
+}
+
 export interface ProjectState {
   id: string
   board: Board
@@ -59,6 +71,7 @@ export interface ProjectState {
   next: { action: string; item: string | null; title?: string; reason?: string; hint?: string } | null
   panes: Pane[]
   agent: AgentState
+  handy: HandyNote[]
   error: string | null
 }
 

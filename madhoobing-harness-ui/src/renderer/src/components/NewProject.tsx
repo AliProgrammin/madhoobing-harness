@@ -25,7 +25,7 @@ export function NewProject(): React.JSX.Element {
   const [kind, setKind] = useState('develop')
   // Optional skills come from the harness itself, so one added there needs no change here.
   // Each is off until ticked: a skill a project has not got must not be in its agreement.
-  const [skills, setSkills] = useState<{ name: string; summary: string }[]>([])
+  const [skills, setSkills] = useState<{ name: string; optional: boolean; summary: string }[]>([])
   const [wanted, setWanted] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -44,7 +44,9 @@ export function NewProject(): React.JSX.Element {
 
   const short = (p: string): string => p.replace(/^\/Users\/[^/]+/, '~')
   useEffect(() => {
-    void window.harness.projects.skills().then((r) => r.ok && setSkills(r.data))
+    void window.harness.projects.skills().then((r) => r.ok && setSkills(r.data.filter((s) => s.optional)))
+    // Whatever was chosen for new projects is what this dialog opens with.
+    void window.harness.skills.defaults().then((r) => r.ok && setWanted(r.data))
   }, [])
 
   const valid = mode === 'new' ? !!parent && SLUG.test(name) : !!existing

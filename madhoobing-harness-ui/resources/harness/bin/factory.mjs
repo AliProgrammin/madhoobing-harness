@@ -22,6 +22,7 @@ const PATHS = {
   artifacts: `${HOME}/artifacts/`,
   plans: `${HOME}/plans/`,
   state: `${HOME}/state/`,
+  credentials: `${HOME}/credentials.md`,
 };
 const TYPES = { feature: "F", bug: "B", chore: "C" };
 
@@ -234,6 +235,17 @@ function dropUnwanted(dir, flags) {
     if (skill.optional && !wanted.has(skill.name))
       fs.rmSync(path.join(skillsDir(dir), skill.name), { recursive: true, force: true });
   writeRegion(dir);
+}
+
+function ignoreCredentials(dir) {
+  const file = path.join(dir, ".gitignore");
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (existing.includes(PATHS.credentials)) return false;
+  fs.writeFileSync(
+    file,
+    `${existing.replace(/\n*$/, existing ? "\n\n" : "")}# Your test logins, on this machine only.\n${PATHS.credentials}\n`,
+  );
+  return true;
 }
 
 function cmdSkills(positional, flags) {
@@ -686,6 +698,9 @@ function cmdInit(positional, flags) {
   const beside = placeAgreement(dir);
   if (beside) added.push(beside, "a pointer to it in your AGENTS.md");
   dropUnwanted(dir, flags);
+  // A new project gets this through the shipped .gitignore. An existing repo has its own,
+  // and a credentials file that is not ignored is a credentials file in someone's history.
+  if (ignoreCredentials(dir)) added.push(`${PATHS.credentials} in your .gitignore`);
   const linked = linkClaudeToAgents(dir);
   if (linked === "written") added.push("CLAUDE.md");
   else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");

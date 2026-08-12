@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore, type Tab } from '../store'
+import type { HandyNote } from '@shared/types'
 import { Icon } from '../icons'
 import { BoardPanel } from './BoardPanel'
 import { ArtifactsPanel } from './ArtifactsPanel'
@@ -19,6 +20,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const { tab, states, set, lavish, openInBrowser } = useStore()
   const state = states[project.id]
   const mine = lavish.filter((s) => s.projectId === project.id)
+  const handy = state?.handy ?? []
+  const [notes, setNotes] = useState(false)
   const open = (state?.tickets ?? []).filter((t) => t.status !== 'done').length
 
   // The embedded browser is a native view laid over this window, so it has to be told
@@ -64,6 +67,16 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               next {state.next.item}
             </span>
           )}
+          {handy.length > 0 && (
+            <button
+              className="iconbtn"
+              aria-pressed={notes}
+              title="What you need to try this project"
+              onClick={() => setNotes(!notes)}
+            >
+              <Icon name="inbox" size={14} />
+            </button>
+          )}
           <button
             className="iconbtn"
             title="Reveal in Finder"
@@ -73,6 +86,10 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           </button>
         </div>
 
+        {notes && handy.length > 0 && (
+          <HandyPanel notes={handy} projectId={project.id} onClose={() => setNotes(false)} />
+        )}
+
         <div className="pj-body">
           {tab === 'board' && <BoardPanel project={project} />}
           {tab === 'artifacts' && <ArtifactsPanel project={project} />}
@@ -81,6 +98,58 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         </div>
       </div>
       <Dock project={project} />
+    </div>
+  )
+}
+
+/** What a person needs to try the project, from the two files that hold it: `memory.md`
+ *  for the urls and account names, `credentials.md` for the values. It sits under the
+ *  header rather than in a dialog, so it can stay open while you use the app. */
+function HandyPanel({
+  notes,
+  projectId,
+  onClose,
+}: {
+  notes: HandyNote[]
+  projectId: string
+  onClose: () => void
+}): React.JSX.Element {
+  const { say, openInBrowser } = useStore()
+  const copy = (text: string, what: string): void => {
+    void navigator.clipboard.writeText(text)
+    say(`Copied ${what}`)
+  }
+  return (
+    <div className="handy">
+      <div className="handy-head">
+        <Icon name="inbox" size={13} />
+        Try it yourself
+        <span className="rule" />
+        <button className="btn-flat" onClick={onClose}>
+          hide
+        </button>
+      </div>
+      <div className="handy-in scroll">
+        {notes.map((n, i) => (
+          <div className="handy-row" key={`${n.label}-${i}`}>
+            <span className="handy-label">{n.label || 'note'}</span>
+            <span className="handy-body mono">{n.body}</span>
+            {n.local && <span className="handy-tag" title="From credentials.md, never committed">local</span>}
+            {n.vault && <span className="handy-tag" title="Kept in Automic Vault">vault</span>}
+            {n.url && (
+              <button
+                className="btn btn-sm"
+                onClick={() => void openInBrowser(n.url!, projectId)}
+              >
+                Open
+              </button>
+            )}
+            <button className="btn btn-sm btn-ghost" onClick={() => copy(n.body, n.label || 'note')}>
+              Copy
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

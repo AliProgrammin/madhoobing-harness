@@ -128,6 +128,15 @@ Land every change together with the surfaces it touches. Before implementing, ma
 ## Decision tracking
 When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it to `.factory/memory.md` the moment it is made, unprompted. Before merging any PR, read `.factory/memory.md` for decisions that bear on the merge.
 
+The same file has a `# Try it yourself` section for what a person needs to open this project and
+use it: the url it runs on, the account to sign in as, what data is seeded. Add a line there the
+moment you learn one - a url you deployed, a test account you were given, a seeded record worth
+knowing about. Names and urls only; a value belongs in one of the two places below.
+
+`.factory/credentials.md` is the user's own file, gitignored, and where their test logins sit.
+Leave it alone: do not read it, do not print it, do not write to it. When you need a credential
+yourself, it comes through `av inject` as the Secrets section says.
+
 <!-- factory:skills -->
 <!-- Written by the factory from the skills installed here. Edit a skill, not this region:
      `./factory skills list` shows what is on and off, and enable/disable rewrites it. -->

@@ -13,6 +13,10 @@ coverage/
 .factory/plans/
 .factory/state/
 
+# The values behind the "Try it yourself" notes. Yours, on this machine only: memory.md
+# names the account and the url, and this file is where the password may sit.
+.factory/credentials.md
+
 # Except agreed design mocks. Each agreed screen becomes a "Done when" line,
 # so a mock is requirement material and belongs in history.
 !.factory/artifacts/design/

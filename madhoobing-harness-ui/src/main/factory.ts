@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Board, Milestone, ProjectState, Status, Ticket } from '../shared/types.js'
+import type { Board, HandyNote, Milestone, ProjectState, Status, Ticket } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 
 const run = promisify(execFile)
@@ -146,18 +146,63 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
     next: null,
     panes: [],
     agent: 'unknown',
+    handy: [],
     error: null,
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones] = await Promise.all([readTickets(dir), readMilestones(dir)])
+  const [tickets, milestones, handy] = await Promise.all([
+    readTickets(dir),
+    readMilestones(dir),
+    readHandy(dir),
+  ])
   let next = null
   try {
     next = await factory(dir, ['next'])
   } catch (err: any) {
-    return { ...base, tickets, milestones, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, board: boardOf(tickets), next }
+}
+
+/** The memory file's "Try it yourself" section: the url, the test account, the seeded data.
+ *  Only that section, because the rest of memory.md is decisions and reads as prose.
+ *
+ *  A password is never a value here - the harness writes the name of a vault entry instead,
+ *  which is what `vault` picks out. */
+export async function readHandy(dir: string): Promise<HandyNote[]> {
+  const read = async (file: string): Promise<string> =>
+    fs.readFile(path.join(dir, FACTORY_DIR, file), 'utf8').catch(() => '')
+  const [memory, credentials] = await Promise.all([read('memory.md'), read('credentials.md')])
+  // memory.md is committed, so it holds urls and account names. credentials.md is gitignored
+  // and holds the values - one panel, and each row says which side it came from.
+  const section = memory.split(/^#+\s*Try it yourself\s*$/im)[1]
+  return [
+    ...bullets(section ? section.split(/^#\s/m)[0] : '', false),
+    ...bullets(credentials.replace(/^#[^\n]*\n/, ''), true),
+  ]
+}
+
+function bullets(body: string, local: boolean): HandyNote[] {
+  const notes: HandyNote[] = []
+  for (const line of body.split('\n')) {
+    const bullet = line.match(/^\s*[-*]\s+(.*\S)\s*$/)
+    if (!bullet) continue
+    const raw = bullet[1]
+    // The templates' own placeholders are instructions, not notes.
+    if (/^<label>|^Staging admin: someone@|^Seeded user: demo@|^Staging login: someone@/.test(raw)) continue
+    const split = raw.match(/^([^:]{1,40}):\s*(.+)$/)
+    const label = split ? split[1].trim() : ''
+    const rest = split ? split[2].trim() : raw
+    notes.push({
+      label,
+      body: rest,
+      url: rest.match(/https?:\/\/[^\s`)]+/)?.[0] ?? null,
+      vault: rest.match(/av inject \+([A-Z0-9_]+)/)?.[1] ?? null,
+      local,
+    })
+  }
+  return notes
 }
 
 /** The project's declared kind, if it says. A harness for marketing or finance can put
@@ -171,15 +216,17 @@ export async function readKind(dir: string): Promise<string> {
   }
 }
 
-/** The optional skills a project can be given. Read from the harness rather than listed
- *  here, so a skill added to the harness shows up without the app being changed. */
-export async function optionalSkills(cli: string): Promise<{ name: string; summary: string }[]> {
+/** Every skill the harness ships. Read from the harness rather than listed here, so one
+ *  added there shows up without the app being changed. */
+export async function harnessSkills(
+  cli: string,
+): Promise<{ name: string; optional: boolean; summary: string }[]> {
   const { stdout } = await run(process.execPath, [cli, 'skills', 'list', '--json'], {
     env: AS_NODE,
     timeout: 15_000,
   }).catch(() => ({ stdout: '{}' }))
   try {
-    return (JSON.parse(stdout)?.skills ?? []).filter((s: any) => s.optional)
+    return JSON.parse(stdout)?.skills ?? []
   } catch {
     return []
   }
@@ -188,6 +235,46 @@ export async function optionalSkills(cli: string): Promise<{ name: string; summa
 /** Scaffold a new project with the harness the app carries, then declare its kind so a
  *  marketing or finance project renders in its own vocabulary. The CLI does the making;
  *  we only pass it a path and the optional skills it was asked for. */
+/** Every harness skill and whether this project has it, straight from the CLI. */
+export async function projectSkills(
+  cli: string,
+  dir: string,
+): Promise<{ name: string; optional: boolean; installed: boolean; summary: string }[]> {
+  // A failure here used to come back as an empty list, which reads as "this project has no
+  // skills" - the one thing it never means.
+  try {
+    const { stdout } = await run(process.execPath, [cli, 'skills', 'list', '--project', dir, '--json'], {
+      env: AS_NODE,
+      timeout: 15_000,
+    })
+    return JSON.parse(stdout)?.skills ?? []
+  } catch (err: any) {
+    throw new Error(err?.stderr?.trim() || err?.message || 'Could not read this project’s skills.')
+  }
+}
+
+/** Turning one on or off rewrites the project's agreement, so the CLI does it and the app
+ *  reports whatever it says. */
+export async function setSkill(cli: string, dir: string, name: string, on: boolean): Promise<string> {
+  try {
+    const { stdout } = await run(
+      process.execPath,
+      [cli, 'skills', on ? 'enable' : 'disable', name, '--project', dir, '--json'],
+      { env: AS_NODE, timeout: 20_000 },
+    )
+    return JSON.parse(stdout)?.agreement ?? 'AGENTS.md'
+  } catch (err: any) {
+    const parsed = (() => {
+      try {
+        return JSON.parse(err?.stdout || '{}')
+      } catch {
+        return {}
+      }
+    })()
+    throw new Error(parsed?.error?.message || err?.stderr?.trim() || 'The harness refused that change.')
+  }
+}
+
 export async function createProject(
   cli: string,
   parent: string,

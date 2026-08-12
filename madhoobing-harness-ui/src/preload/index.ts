@@ -12,7 +12,7 @@ const api = {
     add: () => call<Project | null>('projects:add'),
     scan: () => call<Project[]>('projects:scan'),
     remove: (id: string) => call<void>('projects:remove', id),
-    skills: () => call<{ name: string; summary: string }[]>('projects:skills'),
+    skills: () => call<{ name: string; optional: boolean; summary: string }[]>('projects:skills'),
     uninstallPlan: (id: string) => call<{ remove: string[]; keep: string[] }>('projects:uninstallPlan', id),
     uninstall: (id: string) => call<string[]>('projects:uninstall', id),
     pickFolder: (title: string) => call<string | null>('projects:pickFolder', title),
@@ -77,6 +77,13 @@ const api = {
     resize: (id: string, cols: number, rows: number) => call<boolean>('terminal:resize', id, cols, rows),
     scrollSettings: () => call<{ path: string; configured: boolean }>('terminal:scrollSettings'),
     configureScrolling: () => call<{ path: string; configured: boolean }>('terminal:configureScrolling'),
+  },
+  skills: {
+    defaults: () => call<string[]>('skills:defaults'),
+    setDefaults: (names: string[]) => call<string[]>('skills:setDefaults', names),
+    of: (id: string) =>
+      call<{ name: string; optional: boolean; installed: boolean; summary: string }[]>('skills:of', id),
+    set: (id: string, name: string, on: boolean) => call<string>('skills:set', id, name, on),
   },
   theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
   on: (

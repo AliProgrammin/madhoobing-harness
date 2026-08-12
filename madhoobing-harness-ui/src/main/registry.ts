@@ -82,3 +82,28 @@ export async function scan(root: string): Promise<Project[]> {
 export async function get(id: string): Promise<Project | undefined> {
   return (await list()).find((p) => p.id === id)
 }
+
+// ─────────────────────────────────────────── preferences
+
+/** Which optional skills a new project starts with. A preference of this app, kept beside
+ *  the project list rather than inside the harness: the harness has to keep working with no
+ *  window open, so it cannot depend on anything stored here. */
+function prefsFile(): string {
+  return path.join(app.getPath('userData'), 'preferences.json')
+}
+
+export async function skillDefaults(): Promise<string[]> {
+  try {
+    const raw = JSON.parse(await fs.readFile(prefsFile(), 'utf8'))
+    return Array.isArray(raw?.skills) ? raw.skills.map(String) : []
+  } catch {
+    return []
+  }
+}
+
+export async function setSkillDefaults(names: string[]): Promise<string[]> {
+  const clean = [...new Set(names.map(String))]
+  await fs.mkdir(path.dirname(prefsFile()), { recursive: true })
+  await fs.writeFile(prefsFile(), JSON.stringify({ skills: clean }, null, 2))
+  return clean
+}

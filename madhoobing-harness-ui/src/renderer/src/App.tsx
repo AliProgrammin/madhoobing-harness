@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { Icon, Mark } from './icons'
 import { Dashboard } from './components/Dashboard'
 import { Workspace } from './components/Workspace'
 import { Palette } from './components/Palette'
 import { NewProject } from './components/NewProject'
+import { Skills } from './components/Skills'
 import type { HarnessApi } from '../../preload/index'
 
 declare global {
@@ -19,6 +20,7 @@ function theme(): 'dark' | 'light' {
 
 export function App(): React.JSX.Element {
   const { openId, projects, loading, toast, palette, creating } = useStore()
+  const [skills, setSkills] = useState(false)
   const load = useStore((s) => s.load)
   const refresh = useStore((s) => s.refresh)
   const close = useStore((s) => s.close)
@@ -127,6 +129,14 @@ export function App(): React.JSX.Element {
         >
           <Icon name={theme() === 'dark' ? 'sun' : 'moon'} size={15} />
         </button>
+        <button
+          className="iconbtn"
+          title="Which skills new projects start with"
+          aria-label="Skills"
+          onClick={() => setSkills(true)}
+        >
+          <Icon name="bolt" size={15} />
+        </button>
         <button className="btn btn-primary" onClick={() => set('creating', true)}>
           <Icon name="plus" size={13} />
           New project
@@ -150,6 +160,7 @@ export function App(): React.JSX.Element {
 
       {palette && <Palette />}
       {creating && <NewProject />}
+      {skills && <Skills onClose={() => setSkills(false)} />}
       {toast && (
         <div className="toast">
           <Icon name="check" size={13} />

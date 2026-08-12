@@ -303,7 +303,22 @@ function register(): void {
     })
     return res.canceled ? null : res.filePaths[0]
   })
-  handle('projects:skills', () => factoryApi.optionalSkills(harnessCli()))
+  handle('projects:skills', () => factoryApi.harnessSkills(harnessCli()))
+  // Which optional skills a NEW project starts with is this app's preference, not the
+  // harness's - the harness has no idea this window exists, and must not grow a global
+  // config to serve it. Per project, the CLI stays the only writer.
+  handle('skills:defaults', () => registry.skillDefaults())
+  handle('skills:setDefaults', (names: string[]) => registry.setSkillDefaults(names))
+  handle('skills:of', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.projectSkills(harnessCli(), p.path)
+  })
+  handle('skills:set', async (id: string, name: string, on: boolean) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.setSkill(harnessCli(), p.path, name, on)
+  })
   handle('projects:init', async (dir: string, kind: string, withSkills: string[] = []) => {
     const skipped = await factoryApi.initProject(harnessCli(), dir, kind, withSkills)
     const project = await registry.add(dir)

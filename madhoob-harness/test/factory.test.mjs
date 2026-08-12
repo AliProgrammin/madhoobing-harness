@@ -940,3 +940,28 @@ test("taking over a repo never writes the region into their AGENTS.md", () => {
   assert.ok(!theirs.includes("factory:skills"), "their file only gains the pointer line");
   assert.match(fs.readFileSync(path.join(dir, ".factory/working-agreement.md"), "utf8"), /`grill`/);
 });
+
+// ─────────────────────────────────────────── the user's own credentials
+
+test("a new project ignores its credentials file", () => {
+  const dir = project();
+  assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /\.factory\/credentials\.md/);
+  assert.ok(fs.existsSync(path.join(dir, ".factory/credentials.md")), "and ships one to write in");
+});
+
+// An adopted repo has its own .gitignore, and a credentials file that is not ignored is a
+// credentials file in someone's history.
+test("taking over a repo adds the ignore rule to the one they have", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, ".gitignore"), "node_modules/\n");
+  json(["init", dir]);
+  const ignore = fs.readFileSync(path.join(dir, ".gitignore"), "utf8");
+  assert.match(ignore, /\.factory\/credentials\.md/);
+  assert.match(ignore, /node_modules\//, "and keeps what they had");
+});
+
+test("a repo with no .gitignore gets one", () => {
+  const dir = tmp();
+  json(["init", dir]);
+  assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /\.factory\/credentials\.md/);
+});

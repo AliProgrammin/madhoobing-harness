@@ -10,3 +10,16 @@ without waiting to be asked. Read this file before merging anything.
 
 Not for: ticket status, progress summaries, debug logs, or temporary notes. Those live in
 `tickets/`.
+
+# Try it yourself
+
+What a person needs to open this project and use it: where it runs, what to sign in as, what
+data is already seeded. Write a line the moment you learn one, so the next person does not
+have to ask you.
+
+- <label>: <url, account, or note>
+
+Names and urls only. A password goes in `credentials.md` beside this file, which is
+gitignored and yours, or into Automic Vault with `av save NAME`:
+
+- Staging login: someone@example.com / see credentials.md

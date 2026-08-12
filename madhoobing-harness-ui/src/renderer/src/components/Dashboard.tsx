@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import { Icon } from '../icons'
+import { Skills } from './Skills'
 import type { AgentState, Board, Project, ProjectState } from '@shared/types'
 
 const LABEL: Record<AgentState, string> = {
@@ -174,6 +175,7 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
 function Lane({ project, state }: { project: Project; state?: ProjectState }): React.JSX.Element {
   const { openLane, set, open } = useStore()
   const [removing, setRemoving] = useState(false)
+  const [skills, setSkills] = useState(false)
   const isOpen = openLane === project.id
   const board = state?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
   const agent = state?.agent ?? 'unknown'
@@ -284,6 +286,10 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
               <Icon name="folder" size={12} />
               Reveal
             </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setSkills(true)}>
+              <Icon name="bolt" size={12} />
+              Skills
+            </button>
             <div className="spacer" />
             <button className="btn btn-sm btn-ghost" onClick={() => setRemoving(true)}>
               <Icon name="x" size={12} />
@@ -291,6 +297,7 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
             </button>
           </div>
           {removing && <RemoveDialog project={project} onClose={() => setRemoving(false)} />}
+          {skills && <Skills projectId={project.id} onClose={() => setSkills(false)} />}
         </div>
       )}
     </div>
