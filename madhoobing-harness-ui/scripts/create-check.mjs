@@ -151,14 +151,18 @@ for (const row of [
 
 await fs.rm(brown, { recursive: true, force: true })
 
-// The workspace this test made points at a folder about to be deleted.
-try {
-  const { execFileSync } = await import('node:child_process')
-  const panes = JSON.parse(execFileSync('herdr', ['pane', 'list'], { encoding: 'utf8' }))
-  const real = await fs.realpath(made)
-  for (const w of new Set(panes.result.panes.filter((p) => String(p.cwd || '').startsWith(real)).map((p) => p.workspace_id)))
-    execFileSync('herdr', ['workspace', 'close', w], { stdio: 'ignore' })
-} catch { /* herdr may be off */ }
+// Every project this test opened got its own herdr session, named after it, and each one
+// outlives the app by design. Left behind they accumulate, one per run, all pointing at
+// folders that are about to be deleted.
+for (const dir of [made, brown]) {
+  try {
+    execFileSync('herdr', ['--session', path.basename(dir), 'server', 'stop'], { stdio: 'ignore' })
+  } catch { /* it may never have started */ }
+  await fs.rm(path.join(os.homedir(), '.config/herdr/sessions', path.basename(dir)), {
+    recursive: true,
+    force: true,
+  })
+}
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
 await fs.rm(ud, { recursive: true, force: true })
