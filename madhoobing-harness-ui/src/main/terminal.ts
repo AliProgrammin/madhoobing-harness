@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process'
 import type { BrowserWindow } from 'electron'
 import os from 'node:os'
 import path from 'node:path'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 export interface Terminal {
   projectId: string
@@ -120,6 +120,10 @@ export function open(
     env: agentEnv(),
   })
 
+  // The session may have been running since before these settings existed, and it read the
+  // config once at startup. Telling it again costs one call and is applied live.
+  if (scrollSettings().configured) setTimeout(() => reloadSession(sessionName(projectName)), 1500)
+
   const terminal: Terminal = { projectId, pty }
   terminals.set(projectId, terminal)
 
@@ -174,6 +178,27 @@ mouse_scroll_lines = 3
 redraw_on_focus_gained = true
 `
 
+/** Each project runs its own herdr server, and each reads the config once at startup. A
+ *  plain `herdr server reload-config` only reaches the default session, so the projects
+ *  that are actually open - the ones the setting was written for - would keep the old
+ *  settings until they were stopped, which would take their agents with them. Reloading is
+ *  applied live, so every running session gets told. */
+function reloadSession(name: string): void {
+  try {
+    execFileSync('herdr', [...(name ? ['--session', name] : []), 'server', 'reload-config'], {
+      stdio: 'ignore',
+      timeout: 5_000,
+    })
+  } catch {
+    /* that session is not running */
+  }
+}
+
+function reloadEverySession(): void {
+  const dir = path.join(os.homedir(), '.config', 'herdr', 'sessions')
+  for (const name of ['', ...(existsSync(dir) ? readdirSync(dir) : [])]) reloadSession(name)
+}
+
 export function scrollSettings(): { path: string; configured: boolean } {
   let text = ''
   try {
@@ -196,10 +221,6 @@ export function configureScrolling(): { path: string; configured: boolean } {
   }
   mkdirSync(path.dirname(HERDR_CONFIG), { recursive: true })
   writeFileSync(HERDR_CONFIG, `${existing.replace(/\n*$/, '')}\n${UI_BLOCK}`)
-  try {
-    execFileSync('herdr', ['server', 'reload-config'], { stdio: 'ignore' })
-  } catch {
-    /* no server running, so it will be read at the next start */
-  }
+  reloadEverySession()
   return scrollSettings()
 }

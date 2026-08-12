@@ -88,6 +88,38 @@ if (spot) {
   check('clicking a url in the terminal opens it here', false, 'no url on screen')
 }
 
+// Scrolling is herdr's, and the only honest proof is herdr's own answer. A wheel over the
+// terminal has to move the pane's offset from the bottom - if the event never reaches it,
+// this stays at zero however good the terminal looks.
+await page.keyboard.type(' ', { delay: 40 })
+await page.keyboard.type('seq 1 300', { delay: 10 })
+await page.keyboard.press('Enter')
+await page.waitForTimeout(3000)
+const paneScroll = () =>
+  JSON.parse(execFileSync('herdr', ['--session', session, 'pane', 'list'], { encoding: 'utf8' }))
+    .result.panes[0].scroll
+const rested = paneScroll()
+const hostBox = await page.locator('.dock .term-host').boundingBox()
+for (let i = 0; i < 6; i++) {
+  await page.mouse.move(hostBox.x + hostBox.width / 2, hostBox.y + hostBox.height / 2)
+  await page.mouse.wheel(0, -240)
+  await page.waitForTimeout(200)
+}
+const scrolled = paneScroll()
+check('herdr keeps scrollback to scroll through', rested.max_offset_from_bottom > 100, `${rested.max_offset_from_bottom} lines`)
+check(
+  'the wheel scrolls the pane',
+  scrolled.offset_from_bottom > 0,
+  `offset ${rested.offset_from_bottom} -> ${scrolled.offset_from_bottom}`,
+)
+// A wheel event is one notch however large its delta, so coming back takes as many
+// notches as it took to leave, plus a few to land on the bottom.
+for (let i = 0; i < 10; i++) {
+  await page.mouse.wheel(0, 240)
+  await page.waitForTimeout(160)
+}
+check('and scrolling back down returns to the live view', paneScroll().offset_from_bottom === 0)
+
 // Reattaching used to replay every byte herdr had printed, which painted its interface
 // over itself. What comes back now is one frame, so the sidebar appears exactly once.
 await page.click('[aria-label="All projects"]')
