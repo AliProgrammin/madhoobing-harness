@@ -33,14 +33,22 @@ await page.waitForSelector('.dock .xterm', { timeout: 15000 })
 await page.waitForTimeout(4000)
 
 // Ask, from inside the app's terminal, what Lavish will do about the browser.
+//
+// A herdr session that has just been started cold takes longer to reach a prompt than one
+// already running, so ask until it answers rather than assuming it was listening the first
+// time. Typing into a shell that is not up yet is how this check used to fail in a full run
+// and pass on its own.
 await page.locator('.dock .term-host').click()
 await page.keyboard.press('Escape')
 await page.waitForTimeout(700)
-await page.keyboard.type(' ', { delay: 40 })
-await page.keyboard.type('echo NOOPEN=$LAVISH_AXI_NO_OPEN UI=$HARNESS_UI', { delay: 20 })
-await page.keyboard.press('Enter')
-await page.waitForTimeout(3000)
-const screen = await page.locator('.dock .xterm-screen').innerText()
+let screen = ''
+for (let tries = 0; tries < 6 && !/NOOPEN=1/.test(screen); tries++) {
+  await page.keyboard.type(' ', { delay: 40 })
+  await page.keyboard.type('echo NOOPEN=$LAVISH_AXI_NO_OPEN UI=$HARNESS_UI', { delay: 20 })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(2500)
+  screen = await page.locator('.dock .xterm-screen').innerText()
+}
 check('agents in the app inherit the no-open setting', /NOOPEN=1/.test(screen), screen.replace(/\s+/g, ' ').slice(-70))
 check('agents in the app know they are in it', /UI=1/.test(screen))
 await page.screenshot({ path: '.factory/artifacts/e2e/17-lavish-env.png' })

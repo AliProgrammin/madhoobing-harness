@@ -64,7 +64,7 @@ Every feature you touch ships fully working, end to end: frontend, backend and d
 ## Plan -> implement -> verify pipeline
 Every non-trivial task:
 1. **Interview** - clarifying questions first (AskUserQuestion when useful). Use the `grill` skill: research what you can answer yourself, then ask the rest in one batch.
-2. **Plan** - present, wait for explicit approval. Use the `plan-review` skill so the plan is a page the user can annotate, not prose in a terminal.
+2. **Plan** - present, wait for explicit approval. The plan is a page the user can annotate rather than prose in a terminal, and the `plan-review` skill has the how.
 3. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
 4. **Blind verification** - separate agent receives only the original requirements, NOT the implementation plan. Independently checks the code meets the goals.
 
@@ -74,6 +74,19 @@ An open ticket is already an approved plan. Work described by a ticket goes stra
 its "Done when" list is the requirement set handed to blind verification in step 4. Run the full
 interview and plan cycle for non-trivial work that has no ticket yet, and write the result as a
 ticket.
+
+## Pages stay on this machine
+Every page you put in front of the user is served locally: plans and comparisons through Lavish
+(`npx -y lavish-axi`), mocks as a file under `.factory/artifacts/`, and the url handed over by the
+`browser` skill. Local is the whole point - the user annotates it, the project keeps it, and nothing
+about their work leaves the machine.
+
+So a hosted page is the wrong surface here, however convenient it looks. Publishing to claude.ai as
+an Artifact, to a gist, or to any other host sends project content to a third party, which is one of
+the things you stop and ask about rather than do.
+
+That holds when a skill is missing too. A page still goes to Lavish when `plan-review` is not
+installed, and the missing skill is worth telling the user about.
 
 ## Goal-driven execution
 Transform tasks into verifiable success criteria:

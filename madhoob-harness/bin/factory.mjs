@@ -96,6 +96,31 @@ function requireRoot(flags) {
   return root;
 }
 
+// A working agreement that names a skill the project does not have is worse than one that
+// names none: the agent reaches for it, finds nothing, and improvises a substitute. So the
+// CLI compares the two every time it is asked what to do, and says which are missing while
+// there is still time to fix it.
+function missingSkills(root) {
+  if (!root) return [];
+  const agreement = [path.join(root, HOME, "working-agreement.md"), path.join(root, "AGENTS.md")]
+    .find((p) => fs.existsSync(p));
+  if (!agreement) return [];
+  const named = [...fs.readFileSync(agreement, "utf8").matchAll(/^- `([a-z0-9-]+)`/gm)].map((m) => m[1]);
+  return [...new Set(named)].filter((s) => !fs.existsSync(path.join(root, ".claude", "skills", s)));
+}
+
+function staleInstall(root) {
+  const missing = missingSkills(root);
+  if (!missing.length) return null;
+  return {
+    missing,
+    message:
+      `the working agreement names ${missing.length} skill${missing.length === 1 ? "" : "s"} this project does not have: ` +
+      `${missing.join(", ")}. The harness install is stale. Tell the user, and do not substitute ` +
+      `something else for a missing skill.`,
+  };
+}
+
 // ─────────────────────────────────────────── frontmatter
 
 function parseFrontmatter(text) {
@@ -362,7 +387,21 @@ function cmdUninstall(positional, flags) {
   add(HOME);
   add("factory");
   add(".claude/hooks/keep-going.mjs");
-  add(".claude/settings.json");
+  // settings.json is the one file here a project plausibly wrote itself, and init leaves
+  // theirs alone when it finds one. Matching the template's byte for byte is what makes it
+  // ours to take back.
+  const settings = ".claude/settings.json";
+  const same = (rel) => {
+    const mine = path.join(TEMPLATES, "basic", rel);
+    const theirs = path.join(dir, rel);
+    return (
+      fs.existsSync(mine) &&
+      fs.existsSync(theirs) &&
+      fs.readFileSync(mine, "utf8") === fs.readFileSync(theirs, "utf8")
+    );
+  };
+  if (same(settings)) ours.push(settings);
+  else if (fs.existsSync(path.join(dir, settings))) kept.push(`${settings} (yours)`);
   for (const skill of fs.existsSync(path.join(dir, ".claude", "skills"))
     ? fs.readdirSync(path.join(dir, ".claude", "skills"))
     : []) {
@@ -443,18 +482,25 @@ function cmdInit(positional, flags) {
   const skipped = [];
 
   // Only the harness's own surface. The project keeps its package.json, README, tests.
-  const wanted = ["AGENTS.md", ".claude", HOME];
-  for (const name of wanted) {
-    const from = path.join(template, name);
-    const to = path.join(dir, name);
-    if (!fs.existsSync(from)) continue;
-    if (fs.existsSync(to)) {
-      skipped.push(name);
-      continue;
+  //
+  // Merge rather than copy-or-skip. A project that already has a `.claude/` - its own
+  // skills, its own settings - would otherwise be handed none of the harness's, and the
+  // working agreement would name skills that were never installed.
+  const merge = (from, to, rel) => {
+    if (!fs.existsSync(from)) return;
+    if (!fs.existsSync(to)) {
+      fs.cpSync(from, to, { recursive: true });
+      added.push(rel);
+      return;
     }
-    fs.cpSync(from, to, { recursive: true });
-    added.push(name);
-  }
+    if (!fs.statSync(from).isDirectory()) {
+      skipped.push(rel);
+      return;
+    }
+    for (const entry of fs.readdirSync(from))
+      merge(path.join(from, entry), path.join(to, entry), `${rel}/${entry}`);
+  };
+  for (const name of ["AGENTS.md", ".claude", HOME]) merge(path.join(template, name), path.join(dir, name), name);
 
   for (const d of [...STATUSES.map((s) => path.join(HOME, "tickets", s)), path.join(HOME, "milestones"),
                    path.join(HOME, "artifacts"), path.join(HOME, "plans"), path.join(HOME, "state")]) {
@@ -657,6 +703,12 @@ function cmdMilestoneList(root) {
 }
 
 function cmdNext(root) {
+  // Whatever the board says, a broken install is the more urgent answer, so it rides along
+  // with every shape `next` can return rather than only the ones that happen to be quiet.
+  const stale = staleInstall(root);
+  const say = (obj, human) =>
+    out(stale ? { ...obj, stale } : obj, human + (stale ? `\n\nstale install: ${stale.message}` : ""));
+
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
@@ -691,7 +743,7 @@ function cmdNext(root) {
       const hint = fresh
         ? `This project may already record work or decisions somewhere other than ${PATHS.tickets}. Look, and if it does, bring it in with the adopt skill before planning anything new. If it does not, agree the work with the user and write it down: ./factory ticket new "<title>". Product decisions go in ${PATHS.memory}.`
         : `Agree the next batch of work with the user and write it down: ./factory ticket new "<title>". Product decisions go in ${PATHS.memory}.`;
-      return out(
+      return say(
         { action: "plan", item: null, reason, hint },
         `plan\n  ${reason}\n  ${hint}`,
       );
@@ -700,7 +752,7 @@ function cmdNext(root) {
     // Genuinely stuck: work exists but every path is blocked.
     const waiting = [...new Set(blocked.flatMap((t) => t.missing))];
     const reason = `Nothing unblocked. ${blocked.length} item${blocked.length === 1 ? "" : "s"} remain, waiting on ${waiting.join(", ")}, which ${waiting.length === 1 ? "does" : "do"} not exist or ${waiting.length === 1 ? "is" : "are"} not in done/.`;
-    return out(
+    return say(
       { action: "stop", item: null, reason, hint: "./factory ticket list" },
       `stop\n  ${reason}`,
     );
@@ -714,7 +766,7 @@ function cmdNext(root) {
         ? `${pick.blockedBy.join(" and ")} ${pick.blockedBy.length === 1 ? "is" : "are"} in done/; ${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`
         : `${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`;
 
-  out(
+  say(
     {
       action: "implement",
       item: pick.id,
@@ -798,6 +850,7 @@ function cmdHelp(positional) {
     "factory help <command> for detail.",
   ].join("\n");
 
+  const stale = staleInstall(findRoot(process.cwd()));
   out(
     {
       status: "ok",
@@ -806,12 +859,14 @@ function cmdHelp(positional) {
       exitCodes: { 0: "ok", 2: "invalid request", 3: "not a factory project" },
       statuses: STATUSES,
       layout: layout(),
+      ...(stale ? { stale } : {}),
     },
     human +
       "\n\nWhere things live:\n" +
       Object.entries(layout())
         .map(([k, v]) => `  ${k.padEnd(11)} ${v}`)
-        .join("\n"),
+        .join("\n") +
+      (stale ? `\n\nstale install: ${stale.message}` : ""),
   );
 }
 

@@ -13,6 +13,11 @@ user meets the product standing on its own rather than framed inside a review to
 
 Runs on `lavish-axi`. No install needed: `npx -y lavish-axi <command>`.
 
+Lavish is the surface. It serves from this machine, so the page carries the user's annotations back
+to you and the project keeps it. Publishing the same html to claude.ai as an Artifact loses the
+annotations, and sends the plan to a third party - so it is not a substitute here, and neither is
+any other host.
+
 ## One session at a time
 
 **Never serve a second Lavish session while one is open.** Two live review surfaces means one of

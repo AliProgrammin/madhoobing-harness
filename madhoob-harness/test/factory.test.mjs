@@ -832,3 +832,51 @@ test("factory works from a subdirectory of the project", () => {
   fs.mkdirSync(sub, { recursive: true });
   assert.equal(json(["next"], { cwd: sub }).data.item, "F001");
 });
+
+// ─────────────────────────────────────────── a stale install
+
+// An agreement naming a skill the project has not got is how an agent ends up improvising a
+// substitute an hour into the work. The CLI is asked what to do far earlier than that.
+test("next reports skills the agreement names but the project lacks", () => {
+  const dir = project();
+  fs.rmSync(path.join(dir, ".claude/skills/plan-review"), { recursive: true });
+  const r = json(["next"], { cwd: dir });
+  assert.deepEqual(r.data.stale.missing, ["plan-review"]);
+  assert.match(r.data.stale.message, /stale/);
+});
+
+test("help reports it too, since that is the call the agreement asks for first", () => {
+  const dir = project();
+  fs.rmSync(path.join(dir, ".claude/skills/verify"), { recursive: true });
+  assert.deepEqual(json(["help"], { cwd: dir }).data.stale.missing, ["verify"]);
+});
+
+test("a complete install says nothing about staleness", () => {
+  const dir = project();
+  assert.equal(json(["next"], { cwd: dir }).data.stale, undefined);
+  assert.equal(json(["help"], { cwd: dir }).data.stale, undefined);
+});
+
+// This is how a project ends up with an agreement naming skills it has not got: adopting a
+// repository that already keeps its own .claude/ used to skip the whole directory.
+test("init installs the skills even when the project already has a .claude", () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, ".claude/skills/theirs"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".claude/skills/theirs/SKILL.md"), "theirs\n");
+  fs.writeFileSync(path.join(dir, ".claude/settings.json"), '{"theirs":true}\n');
+  json(["init", dir]);
+
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/plan-review/SKILL.md")));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/theirs/SKILL.md")), "and theirs stays");
+  assert.equal(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"), '{"theirs":true}\n');
+  assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "so nothing is stale");
+});
+
+test("uninstall leaves a settings.json the project wrote", () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, ".claude"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".claude/settings.json"), '{"theirs":true}\n');
+  json(["init", dir]);
+  json(["uninstall", dir, "--force"]);
+  assert.equal(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"), '{"theirs":true}\n');
+});

@@ -17,6 +17,12 @@ await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
 const checks = []
 const check = (n, pass, d = '') => { checks.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${n}${d ? ' — ' + d : ''}`) }
 
+// A herdr session keeps the environment it was born with, so a leftover one from an
+// earlier run would answer for that run and not this one.
+try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: 'ignore' }) } catch { /* none running */ }
+
+// This script is launched from a Claude Code session, so the app inherits CLAUDE_CODE_*
+// exactly as it does when a person starts it that way. That is the condition under test.
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
 await page.waitForSelector('.lane', { timeout: 15000 })
@@ -44,6 +50,20 @@ await page.waitForTimeout(3000)
 const screen = await shown()
 check('typing goes to the real shell', screen.includes(marker), screen.replace(/\s+/g, ' ').slice(-90))
 await page.screenshot({ path: '.factory/artifacts/e2e/16-dock-typed.png' })
+
+// An agent in here is its own session. Inheriting CLAUDE_CODE_CHILD_SESSION from whatever
+// launched the app turns its transcript off, which is discovered only when someone goes
+// looking for a transcript that was never written.
+await page.keyboard.type(' ', { delay: 40 })
+await page.keyboard.type("echo leaked:$(env | grep -c '^CLAUDE_')", { delay: 20 })
+await page.keyboard.press('Enter')
+await page.waitForTimeout(2500)
+const env = await shown()
+check(
+  'the app does not leak its own Claude Code session into agents',
+  /leaked:0\b/.test(env),
+  (env.match(/leaked:\d+/g) || ['(no answer)']).join(' '),
+)
 
 // A url printed in the terminal is the main thing worth clicking in there.
 await page.keyboard.type(' ', { delay: 40 })

@@ -28,6 +28,10 @@ One self-contained HTML file per screen family, with CSS and JavaScript inline, 
 `.factory/artifacts/design/<feature>.html`. Self-contained means the user double-clicks it and the
 product is there.
 
+The file is the deliverable, and it stays in the project: the artifacts panel shows it, the user
+opens it locally, and the next session still has it. Publishing it to claude.ai as an Artifact or to
+any other host puts the design somewhere the project cannot reach and a third party can.
+
 Reach for a local server only when the mock genuinely spans several pages and assets:
 
 ```

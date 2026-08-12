@@ -34,6 +34,18 @@ const AGENT_ENV: Record<string, string> = {
   LAVISH_AXI_NO_OPEN: '1',
   HARNESS_UI: '1',
 }
+/** An agent in the dock is its own session, not a continuation of whatever launched this
+ *  app. Start the app from a Claude Code session and its `CLAUDE_CODE_*` variables reach
+ *  every pane, where `CLAUDE_CODE_CHILD_SESSION` switches transcript saving off - so the
+ *  one session you would most want to read afterwards is the one that keeps no record.
+ *  The app's own environment is nobody else's business either way. */
+function agentEnv(): Record<string, string> {
+  const clean: Record<string, string> = {}
+  for (const [k, v] of Object.entries(process.env))
+    if (v !== undefined && !k.startsWith('CLAUDE_')) clean[k] = v
+  return { ...clean, TERM: 'xterm-256color', ...AGENT_ENV }
+}
+
 /** Enough scrollback that reattaching shows context, bounded so a chatty agent cannot
  *  grow the main process without limit. */
 const KEEP = 200_000
@@ -97,7 +109,7 @@ export function open(
     cwd: projectPath,
     cols,
     rows,
-    env: { ...process.env, TERM: 'xterm-256color', ...AGENT_ENV } as Record<string, string>,
+    env: agentEnv(),
   })
 
   const terminal: Terminal = { projectId, pty, buffer: '' }
