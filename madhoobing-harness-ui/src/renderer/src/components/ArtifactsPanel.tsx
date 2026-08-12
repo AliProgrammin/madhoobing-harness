@@ -103,45 +103,11 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
     return () => window.removeEventListener('keydown', onKey, true)
   }, [at, shown.length])
 
-  const review = (state?.tickets ?? []).filter((t) => t.status === 'in-review')
-
   if (!items) return <div className="panel" />
 
   return (
     <div className="panel scroll">
       <div className="panel-pad">
-        {review.length > 0 && (
-          <>
-            <div className="eyebrow">
-              Waiting on you<span className="rule" />
-            </div>
-            <div className="attn" style={{ marginBottom: 24 }}>
-              {review.map((t) => (
-                <div className="attn-card" key={t.id}>
-                  <span className="attn-icon">
-                    <Icon name="eye" size={15} />
-                  </span>
-                  <span className="attn-body">
-                    <div className="attn-title">{t.title}</div>
-                    <div className="attn-meta">
-                      {t.id} · in review{t.milestone ? ` · ${t.milestone}` : ''}
-                    </div>
-                  </span>
-                  <span className="attn-actions">
-                    <button className="btn btn-sm btn-primary" onClick={() => void move(project.id, t.id, 'done')}>
-                      <Icon name="check" size={12} />
-                      Approve
-                    </button>
-                    <button className="btn btn-sm" onClick={() => void move(project.id, t.id, 'in-progress')}>
-                      Send back
-                    </button>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
         <div className="toolbar" style={{ marginBottom: 12 }}>
           <div className="eyebrow" style={{ margin: 0 }}>
             All artifacts

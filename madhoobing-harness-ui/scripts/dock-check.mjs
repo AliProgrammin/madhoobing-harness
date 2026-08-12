@@ -88,6 +88,25 @@ if (spot) {
   check('clicking a url in the terminal opens it here', false, 'no url on screen')
 }
 
+// Reattaching used to replay every byte herdr had printed, which painted its interface
+// over itself. What comes back now is one frame, so the sidebar appears exactly once.
+await page.click('[aria-label="All projects"]')
+await page.waitForSelector('.lane', { timeout: 10000 })
+await page.waitForTimeout(600)
+// The lane remembers whether its drawer was open, so open it only when it is shut.
+if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
+await page.waitForSelector('.drawer-actions .btn-primary', { timeout: 10000 })
+await page.click('.drawer-actions .btn-primary')
+await page.waitForSelector('.dock .xterm')
+await page.waitForTimeout(3500)
+const back = (await shown()).replace(/\s+/g, ' ')
+check(
+  'reattaching redraws rather than replaying',
+  (back.match(/spaces/g) || []).length <= 1,
+  `"spaces" appears ${(back.match(/spaces/g) || []).length} time(s)`,
+)
+await page.screenshot({ path: '.factory/artifacts/e2e/24-dock-reattach.png' })
+
 // The session outlives the window: that is the whole reason herdr owns the processes.
 const sock = path.join(os.homedir(), '.config/herdr/sessions', session, 'herdr.sock')
 check("the project has its own herdr session", await fs.stat(sock).then(() => true).catch(() => false), sock.split('/').slice(-3).join('/'))

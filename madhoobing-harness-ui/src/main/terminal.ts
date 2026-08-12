@@ -13,12 +13,11 @@ import { execFileSync } from 'node:child_process'
 import type { BrowserWindow } from 'electron'
 import os from 'node:os'
 import path from 'node:path'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 export interface Terminal {
   projectId: string
   pty: IPty
-  buffer: string
 }
 
 const terminals = new Map<string, Terminal>()
@@ -45,10 +44,6 @@ function agentEnv(): Record<string, string> {
     if (v !== undefined && !k.startsWith('CLAUDE_')) clean[k] = v
   return { ...clean, TERM: 'xterm-256color', ...AGENT_ENV }
 }
-
-/** Enough scrollback that reattaching shows context, bounded so a chatty agent cannot
- *  grow the main process without limit. */
-const KEEP = 200_000
 
 /** herdr's own binary, wherever it was installed. `which` is the honest answer: the app
  *  should say it is missing rather than fail with a spawn error nobody can read. */
@@ -85,8 +80,14 @@ function send(win: BrowserWindow | null, projectId: string, data: string): void 
   win.webContents.send('terminal:data', { projectId, data })
 }
 
-/** Attach to a project's terminal, starting it if this is the first time. Returns the
- *  scrollback so a reattaching window is not blank. */
+/** Attach to a project's terminal, starting it if this is the first time.
+ *
+ *  What runs in here is herdr, a full-screen TUI, and a TUI has a screen rather than a
+ *  history. Replaying what it printed - which is what this used to do, to keep a
+ *  reattaching window from looking blank - paints every past frame of its interface one
+ *  over another, and the result is the doubled sidebars and overlapping tables that made
+ *  the dock look broken. So ask it to redraw instead: a resize it has to react to, then
+ *  back, and the next frame is the true current screen. */
 export function open(
   win: BrowserWindow | null,
   projectId: string,
@@ -94,15 +95,22 @@ export function open(
   projectName: string,
   cols = 100,
   rows = 30,
-): { buffer: string; herdr: boolean } {
+): { herdr: boolean } {
   const existing = terminals.get(projectId)
   if (existing) {
-    existing.pty.resize(cols, rows)
-    return { buffer: existing.buffer, herdr: true }
+    existing.pty.resize(Math.max(cols - 1, 2), rows)
+    setTimeout(() => {
+      try {
+        existing.pty.resize(cols, rows)
+      } catch {
+        /* it may have exited between the two halves of the nudge */
+      }
+    }, 40)
+    return { herdr: true }
   }
 
   const herdr = herdrPath()
-  if (!herdr) return { buffer: '', herdr: false }
+  if (!herdr) return { herdr: false }
 
   const pty = ptySpawn(herdr, ['--session', sessionName(projectName)], {
     name: 'xterm-256color',
@@ -112,20 +120,17 @@ export function open(
     env: agentEnv(),
   })
 
-  const terminal: Terminal = { projectId, pty, buffer: '' }
+  const terminal: Terminal = { projectId, pty }
   terminals.set(projectId, terminal)
 
-  pty.onData((data) => {
-    terminal.buffer = (terminal.buffer + data).slice(-KEEP)
-    send(win, projectId, data)
-  })
+  pty.onData((data) => send(win, projectId, data))
   pty.onExit(({ exitCode }) => {
     terminals.delete(projectId)
     if (!win || win.isDestroyed()) return
     send(win, projectId, `\r\n\x1b[38;5;244m[herdr detached, exit ${exitCode}]\x1b[0m\r\n`)
   })
 
-  return { buffer: '', herdr: true }
+  return { herdr: true }
 }
 
 export function write(projectId: string, data: string): void {
@@ -151,4 +156,50 @@ export function detach(projectId: string): void {
 
 export function detachAll(): void {
   for (const id of [...terminals.keys()]) detach(id)
+}
+
+// ─────────────────────────────────────────── herdr's own settings
+
+/** herdr captures the mouse, so the wheel belongs to it rather than to the terminal around
+ *  it, and how far a notch scrolls is its setting to make. Both live in a `[ui]` block that
+ *  a fresh install does not have - which is why scrolling in the dock can feel like it does
+ *  nothing at all. This is the user's own config file, so the app reads it and offers;
+ *  writing it is their call. */
+const HERDR_CONFIG = path.join(os.homedir(), '.config', 'herdr', 'config.toml')
+
+const UI_BLOCK = `
+[ui]
+mouse_capture = true
+mouse_scroll_lines = 3
+redraw_on_focus_gained = true
+`
+
+export function scrollSettings(): { path: string; configured: boolean } {
+  let text = ''
+  try {
+    text = readFileSync(HERDR_CONFIG, 'utf8')
+  } catch {
+    /* no config yet, which is the common case */
+  }
+  return { path: HERDR_CONFIG, configured: /^\s*\[ui\]/m.test(text) }
+}
+
+/** Append the block rather than rewriting the file: every other setting they have stays
+ *  exactly as they wrote it. */
+export function configureScrolling(): { path: string; configured: boolean } {
+  if (scrollSettings().configured) return scrollSettings()
+  let existing = ''
+  try {
+    existing = readFileSync(HERDR_CONFIG, 'utf8')
+  } catch {
+    /* writing it for the first time */
+  }
+  mkdirSync(path.dirname(HERDR_CONFIG), { recursive: true })
+  writeFileSync(HERDR_CONFIG, `${existing.replace(/\n*$/, '')}\n${UI_BLOCK}`)
+  try {
+    execFileSync('herdr', ['server', 'reload-config'], { stdio: 'ignore' })
+  } catch {
+    /* no server running, so it will be read at the next start */
+  }
+  return scrollSettings()
 }

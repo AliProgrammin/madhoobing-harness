@@ -395,6 +395,8 @@ function register(): void {
     terminal.resize(id, cols, rows)
     return true
   })
+  handle('terminal:scrollSettings', () => terminal.scrollSettings())
+  handle('terminal:configureScrolling', () => terminal.configureScrolling())
   handle('herdr:pane', (paneId: string) => herdr.readPane(paneId))
   handle('herdr:panes', async () => {
     const projects = await registry.list()

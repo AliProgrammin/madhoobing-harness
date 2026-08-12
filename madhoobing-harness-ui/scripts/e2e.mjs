@@ -109,12 +109,14 @@ check('a lane reads its board off disk', /\d+ done/.test(laneText), laneText.spl
 const noScroll = await page.evaluate(() => document.body.scrollHeight <= window.innerHeight + 1)
 check('the dashboard fits one screen', noScroll)
 
-const waiting = await page.locator('.stat', { hasText: 'Waiting on you' }).innerText()
-const queue = await page.locator('.box-attn .count').innerText()
+// The two numbers count different things - the stat counts projects, the queue counts the
+// items inside them - so they agree when neither can be true without the other.
+const waiting = Number((await page.locator('.stat', { hasText: 'Waiting on you' }).innerText()).match(/\d+/)?.[0])
+const queue = Number(await page.locator('.box-attn .count').innerText())
 check(
   'waiting-on-you agrees with the queue',
-  waiting.includes(queue) || (queue === '0' && waiting.includes('0')),
-  `stat says ${waiting.split('\n')[1]}, queue says ${queue}`,
+  (waiting > 0) === (queue > 0) && queue >= waiting,
+  `${waiting} project(s), ${queue} item(s)`,
 )
 
 /* ── the other two dashboard views ─────────────────────────────────────── */
@@ -165,6 +167,7 @@ await page.waitForTimeout(600)
 await shot('07-artifacts')
 const arts = await page.locator('.art').count()
 check('artifacts are found on disk', arts > 0, `${arts} artifacts`)
+check('no ticket queue in the artifacts panel', (await page.locator('.panel .attn-card').count()) === 0)
 
 /* ── files ─────────────────────────────────────────────────────────────── */
 await page.click('.tab:has-text("Files")')
@@ -175,10 +178,15 @@ if (await md.count()) {
   await md.click()
   await page.waitForTimeout(500)
   await shot('08-files-markdown')
-  check('markdown opens editable with a preview', (await page.locator('.ed-body textarea').count()) === 1)
+  // One pane at a time: a markdown file arrives as a page, and Edit swaps the source in.
+  check('markdown opens as a page, not a split', (await page.locator('.ed-body textarea').count()) === 0)
   check('the preview renders', (await page.locator('.ed-body .doc h1, .ed-body .doc h2').count()) > 0)
+  await page.click('.ed-head .seg button:has-text("Edit")')
+  await page.waitForTimeout(250)
+  check('Edit fills the panel with the source', (await page.locator('.ed-body textarea').count()) === 1)
+  check('and the preview is gone while editing', (await page.locator('.ed-body .doc').count()) === 0)
 } else {
-  check('markdown opens editable with a preview', false, 'no AGENTS.md in the tree')
+  check('markdown opens as a page, not a split', false, 'no AGENTS.md in the tree')
 }
 
 /* ── browser ───────────────────────────────────────────────────────────── */

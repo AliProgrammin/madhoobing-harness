@@ -104,6 +104,7 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
     setContent(r.data)
     setDraft(r.data.text ?? '')
     setDirty(false)
+    setPreview(true)
   }
 
   const save = async (): Promise<void> => {
@@ -167,10 +168,15 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
                     {dirty ? 'Unsaved changes' : 'Saved'}
                   </span>
                   {MARKDOWN.test(file) && (
-                    <button className="btn btn-sm btn-ghost" onClick={() => setPreview((p) => !p)}>
-                      <Icon name="eye" size={12} />
-                      {preview ? 'Edit only' : 'Preview'}
-                    </button>
+                    <div className="seg">
+                      <button aria-pressed={preview} onClick={() => setPreview(true)}>
+                        <Icon name="eye" size={12} />
+                        Preview
+                      </button>
+                      <button aria-pressed={!preview} onClick={() => setPreview(false)}>
+                        Edit
+                      </button>
+                    </div>
                   )}
                   <div className="spacer" />
                   <button className="btn btn-sm" disabled={!dirty} onClick={() => void save()}>
@@ -198,6 +204,7 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
             <div className="ed-body scroll" style={{ padding: 0, display: 'flex', minHeight: 0 }}>
               {canEdit ? (
                 <>
+                  {!(MARKDOWN.test(file) && preview) && (
                   <textarea
                     className="scroll"
                     value={draft}
@@ -225,10 +232,11 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
                       padding: '18px 22px',
                     }}
                   />
+                  )}
                   {MARKDOWN.test(file) && preview && (
                     <div
                       className="scroll"
-                      style={{ flex: 1, minWidth: 0, borderLeft: '1px solid var(--line)', padding: '18px 26px' }}
+                      style={{ flex: 1, minWidth: 0, padding: '20px 30px' }}
                     >
                       <div className="doc" dangerouslySetInnerHTML={{ __html: html }} />
                     </div>
@@ -245,7 +253,7 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
               <Icon name="file" size={20} />
             </div>
             <h3>Pick a file</h3>
-            <p>Markdown opens editable with a live preview. Everything else opens to read.</p>
+            <p>Markdown opens as a page, with an Edit toggle. Everything else opens to read.</p>
           </div>
         )}
       </div>

@@ -70,9 +70,11 @@ const api = {
   platform: process.platform,
   terminal: {
     open: (id: string, cols: number, rows: number) =>
-      call<{ buffer: string; herdr: boolean }>('terminal:open', id, cols, rows),
+      call<{ herdr: boolean }>('terminal:open', id, cols, rows),
     write: (id: string, data: string) => call<boolean>('terminal:write', id, data),
     resize: (id: string, cols: number, rows: number) => call<boolean>('terminal:resize', id, cols, rows),
+    scrollSettings: () => call<{ path: string; configured: boolean }>('terminal:scrollSettings'),
+    configureScrolling: () => call<{ path: string; configured: boolean }>('terminal:configureScrolling'),
   },
   theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
   on: (

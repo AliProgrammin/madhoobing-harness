@@ -14,6 +14,17 @@ const DOT: Record<AgentState, string> = {
   done: 'dot-work',
   unknown: 'dot-idle',
 }
+// herdr's own bindings, on its ctrl+b prefix. Printed here because the alternative is
+// finding them in a Rust binary, which is where they were.
+const KEYS: [string, string][] = [
+  ['ctrl+b [', 'scroll back through this pane'],
+  ['ctrl+b c', 'new tab'],
+  ['ctrl+b n', 'new workspace'],
+  ['ctrl+b |', 'split'],
+  ['ctrl+b z', 'zoom a pane'],
+  ['ctrl+b d', 'detach'],
+]
+
 const LABEL: Record<AgentState, string> = {
   working: 'Working',
   blocked: 'Blocked',
@@ -66,6 +77,10 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal | null>(null)
   const [missing, setMissing] = useState(false)
+  // herdr owns the wheel inside its own interface, and a fresh install has no [ui] block
+  // saying how far a notch goes. Offer it once rather than editing their config unasked.
+  const [scroll, setScroll] = useState<{ path: string; configured: boolean } | null>(null)
+  const [keys, setKeys] = useState(false)
 
   useEffect(() => {
     if (!host.current || !herdrInstalled) return
@@ -109,8 +124,8 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
       if (!live) return
       if (!res.ok) return say(res.error)
       if (!res.data.herdr) return setMissing(true)
-      // Reattaching to a session that was already running: replay what it printed before.
-      if (res.data.buffer) terminal.write(res.data.buffer)
+      // Nothing is replayed: the main process asks herdr to redraw instead, so what lands
+      // here is one clean frame of the session as it stands.
       terminal.focus()
     })
 
@@ -171,6 +186,10 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
     localStorage.setItem('dockWidth', String(width))
   }, [width])
 
+  useEffect(() => {
+    void window.harness.terminal.scrollSettings().then((r) => r.ok && setScroll(r.data))
+  }, [])
+
   return (
     <aside className="dock" style={{ width }}>
       <div className="dock-grip" onMouseDown={startDrag} title="Drag to resize" />
@@ -212,10 +231,47 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
         </div>
       )}
 
+      {scroll && !scroll.configured && herdrInstalled && !missing && (
+        <div className="dock-tip">
+          <span>
+            Scrolling here is herdr's to do, and its config has no <code>[ui]</code> block yet.
+          </span>
+          <button
+            className="btn btn-sm"
+            onClick={() =>
+              void window.harness.terminal.configureScrolling().then((r) => {
+                if (!r.ok) return say(r.error)
+                setScroll(r.data)
+                say('herdr will scroll three lines a notch')
+              })
+            }
+          >
+            Set it up
+          </button>
+          <button className="btn btn-sm btn-ghost" onClick={() => setScroll({ ...scroll, configured: true })}>
+            Not now
+          </button>
+        </div>
+      )}
+
+      {keys && (
+        <div className="dock-keys">
+          {KEYS.map(([k, what]) => (
+            <span key={k}>
+              <span className="kbd">{k}</span>
+              {what}
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="dock-foot">
         <span className={`dot ${DOT[rollup]}`} />
         <span>{LABEL[rollup]}</span>
         <span className="spacer" />
+        <button className="btn-flat" onClick={() => setKeys(!keys)} title="herdr's keys">
+          keys
+        </button>
         <span>{panes.length ? `${panes.length} pane${panes.length === 1 ? '' : 's'}` : 'session'}</span>
       </div>
     </aside>
