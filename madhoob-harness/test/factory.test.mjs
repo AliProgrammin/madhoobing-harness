@@ -7,6 +7,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
+const SKILLS_MARKER = "<!-- factory:skills -->";
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/factory.mjs");
 
 function run(args, opts = {}) {
@@ -993,4 +994,94 @@ test("create builds the tree even from a template with no directories in it", ()
     encoding: "utf8",
   });
   assert.equal(JSON.parse(next).action, "plan");
+});
+
+// A project adopted before the markers has those sections written out by hand. Appending a
+// region would leave two of everything, and the agent would read about a skill that is gone.
+function preMarkerAgreement() {
+  return [
+    "# Working Agreement",
+    "",
+    "## The factory CLI",
+    "`./factory` holds this project's work.",
+    "",
+    "## Our own rule",
+    "We use pnpm here.",
+    "",
+    "## Secrets",
+    "Never read, print, copy, or ask for a credential.",
+    "",
+    "## Test your work",
+    "A check is green only when you ran it.",
+    "",
+    "## Skills",
+    "`.claude/skills/` holds the working skills for this project.",
+    "",
+    "- `grill` - turning a vague requirement into buildable tickets",
+    "- `secrets` - using a credential through Automic Vault",
+    "",
+  ].join("\n");
+}
+
+test("turning a skill off on a pre-marker project takes its old words too", () => {
+  const dir = project();
+  json(["skills", "enable", "secrets", "--project", dir]);
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), preMarkerAgreement());
+
+  json(["skills", "disable", "secrets", "--project", dir]);
+  const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+
+  assert.ok(!/secrets/.test(after), "no mention of the skill that was removed");
+  assert.equal(after.split("## Skills").length - 1, 1, "exactly one Skills section");
+  assert.equal(after.split(SKILLS_MARKER).length - 1, 1, "and one generated region");
+  assert.match(after, /## Our own rule\nWe use pnpm here\./, "their own sections survive");
+  assert.match(after, /## Test your work/);
+  assert.match(after, /- `grill` - /, "and the remaining skills are listed");
+  assert.equal(json(["next"], { cwd: dir }).data.stale, undefined);
+});
+
+test("the region lands where the old sections were, not tacked on the end", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), preMarkerAgreement());
+  json(["skills", "enable", "secrets", "--project", dir]);
+  const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(
+    after.indexOf(SKILLS_MARKER) < after.indexOf("## Test your work"),
+    "the region takes the place of the first section it owns",
+  );
+  assert.match(after, /## Secrets/, "and the enabled skill brings its words back");
+});
+
+// A repository that wrote its own AGENTS.md keeps every word of it; the harness agreement
+// lives beside it in .factory instead.
+test("a project's own agreement is never rewritten", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Their agreement\n\n## Skills\n\nTheirs.\n");
+  json(["init", dir]);
+  json(["skills", "enable", "secrets", "--project", dir]);
+  assert.equal(
+    fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8").split("## Skills").length - 1,
+    1,
+    "their Skills section is untouched",
+  );
+  assert.ok(!fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8").includes(SKILLS_MARKER));
+  assert.match(fs.readFileSync(path.join(dir, ".factory/working-agreement.md"), "utf8"), /## Secrets/);
+});
+
+// Skills installed by an older harness carry no ownership stamp in their frontmatter. The
+// harness still has to recognise them, or a project's agreement comes out with no skills
+// listed at all - which is how Agentic-lab ended up with an empty region.
+test("skills installed before the frontmatter stamp are still recognised", () => {
+  const dir = project();
+  for (const name of fs.readdirSync(path.join(dir, ".claude/skills"))) {
+    const file = path.join(dir, ".claude/skills", name, "SKILL.md");
+    const text = fs.readFileSync(file, "utf8");
+    fs.writeFileSync(file, text.replace(/^(menu|order|harness|optional):.*\n/gm, ""));
+  }
+  json(["skills", "enable", "secrets", "--project", dir]);
+  const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.match(after, /- `grill` - turning a vague requirement/, "listed, with the harness's own words");
+  assert.match(after, /- `secrets` - /);
+  assert.equal(json(["next"], { cwd: dir }).data.stale, undefined);
+  assert.equal(json(["skills", "list", "--project", dir]).data.skills.filter((s) => s.installed).length, 11);
 });

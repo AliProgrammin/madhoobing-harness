@@ -171,13 +171,19 @@ function catalogue(dir) {
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
 
+/** The harness skills a project has. A project's other skills are its own business, and the
+ *  agreement never claims to list them.
+ *
+ *  Ownership is stamped in each skill's frontmatter, but a project installed before that
+ *  stamp existed has none - so when the harness is at hand, its own catalogue answers by
+ *  name. The description comes from the catalogue too: the copy on disk may be old, and what
+ *  the agreement should say about a skill is the harness's to know. */
 function installedSkills(dir) {
   const here = skillsDir(dir);
   if (!fs.existsSync(here)) return [];
-  // Only the harness's own skills. A project's other skills are its own business, and the
-  // agreement never claims to list them.
-  return fs
-    .readdirSync(here)
+  const present = new Set(fs.readdirSync(here));
+  if (haveTemplates()) return catalogue().filter((s) => present.has(s.name));
+  return [...present]
     .map((n) => readSkill(here, n))
     .filter((s) => s && s.ours)
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
@@ -201,9 +207,46 @@ function renderRegion(dir) {
   return [SKILLS_OPEN, ...owned, menu, SKILLS_CLOSE].filter(Boolean).join("\n\n") + "\n";
 }
 
-/** Write the region into whichever file holds this project's agreement. A project adopted
- *  before this existed has no markers, so the region is appended rather than replacing
- *  anything they wrote. */
+/** The headings this region owns: whatever the skills bring with them, plus the list.
+ *  Used to recognise the hand-written versions in an agreement written before the region
+ *  existed. */
+function ownedHeadings() {
+  const heads = new Set(["## Skills"]);
+  for (const skill of catalogue()) {
+    const first = skill.agreement.split("\n")[0];
+    if (/^##\s/.test(first)) heads.add(first.trim());
+  }
+  return heads;
+}
+
+/** An agreement written before the markers has those same sections in it by hand. Appending
+ *  the region would leave both, so the old ones are lifted out and the region takes the
+ *  place of the first of them.
+ *
+ *  Only ever applied to an agreement the harness wrote: a project's own AGENTS.md keeps
+ *  every word, and the harness's copy lives beside it in .factory instead. */
+function migrateRegion(text, region) {
+  if (!(text.includes("# Working Agreement") && text.includes("## The factory CLI"))) {
+    return text.replace(/\n*$/, "\n\n") + region;
+  }
+  const owned = ownedHeadings();
+  const lines = text.split("\n");
+  const kept = [];
+  let at = -1;
+  let dropping = false;
+  for (const line of lines) {
+    if (/^##\s/.test(line)) {
+      dropping = owned.has(line.trim());
+      if (dropping && at === -1) at = kept.length;
+    }
+    if (!dropping) kept.push(line);
+  }
+  if (at === -1) return text.replace(/\n*$/, "\n\n") + region;
+  kept.splice(at, 0, region.replace(/\n$/, ""), "");
+  return kept.join("\n").replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n");
+}
+
+/** Write the region into whichever file holds this project's agreement. */
 function writeRegion(dir) {
   const file = fs.existsSync(path.join(dir, HOME, "working-agreement.md"))
     ? path.join(dir, HOME, "working-agreement.md")
@@ -216,7 +259,7 @@ function writeRegion(dir) {
   const next =
     open !== -1 && close > open
       ? text.slice(0, open) + region + text.slice(close + SKILLS_CLOSE.length + 1)
-      : text.replace(/\n*$/, "\n\n") + region;
+      : migrateRegion(text, region);
   fs.writeFileSync(file, next);
   return path.relative(dir, file);
 }
