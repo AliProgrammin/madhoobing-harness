@@ -467,6 +467,7 @@ function cmdCreate(positional, flags) {
 
   const template = path.join(TEMPLATES, "basic");
   fs.cpSync(template, dir, { recursive: true });
+  makeTree(dir);
   dropUnwanted(dir, flags);
 
   // Shipped without the dot so npm cannot rename it to .npmignore on publish.
@@ -652,6 +653,24 @@ function cmdUninstall(positional, flags) {
 // Add the harness to a repository that already exists. Never overwrites anything
 // the project already has: an existing AGENTS.md, README or .gitignore is left alone
 // and reported, so adopting the harness cannot damage the project.
+/** The directories a project needs, made rather than copied.
+ *
+ *  They used to arrive with the template, which meant trusting empty directories to survive
+ *  git, a vendoring copy, and an installer - and the installer dropped them, so a packaged
+ *  app scaffolded projects with no ticket tree at all. A directory is cheap to make and
+ *  impossible to lose this way. */
+function makeTree(dir) {
+  for (const d of [
+    ...STATUSES.map((s) => path.join(HOME, "tickets", s)),
+    path.join(HOME, "milestones"),
+    path.join(HOME, "artifacts", "design"),
+    path.join(HOME, "plans"),
+    path.join(HOME, "state"),
+  ]) {
+    fs.mkdirSync(path.join(dir, d), { recursive: true });
+  }
+}
+
 function cmdInit(positional, flags) {
   const dir = path.resolve(positional[0] || flags.project || process.cwd());
   if (!fs.existsSync(dir)) fail("no-such-directory", `${dir} does not exist`);
@@ -686,10 +705,7 @@ function cmdInit(positional, flags) {
   };
   for (const name of ["AGENTS.md", ".claude", HOME]) merge(path.join(template, name), path.join(dir, name), name);
 
-  for (const d of [...STATUSES.map((s) => path.join(HOME, "tickets", s)), path.join(HOME, "milestones"),
-                   path.join(HOME, "artifacts"), path.join(HOME, "plans"), path.join(HOME, "state")]) {
-    fs.mkdirSync(path.join(dir, d), { recursive: true });
-  }
+  makeTree(dir);
 
   const hadShim = installCli(dir);
   added.push(PATHS.cli, "factory");

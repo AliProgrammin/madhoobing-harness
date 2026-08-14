@@ -57,6 +57,28 @@ check('the harness ships with the app', await fs.stat(cli).then(() => true).catc
 const skills = await fs.readdir(path.join(path.dirname(cli), '../templates/basic/.claude/skills')).catch(() => [])
 check('every skill ships with it', skills.length === 11, `${skills.length} skills`)
 
+// Shipping the harness is not the same as it working once shipped. The installer strips
+// directories that hold nothing but a .gitkeep, which silently produced projects with no
+// ticket tree - so the check is a real project made by the copy inside the bundle.
+const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'pkg-'))
+const made = path.join(scratch, 'packaged-create')
+let scaffold = ''
+try {
+  execFileSync(process.execPath, [cli, 'create', made, '--json'], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    stdio: 'pipe',
+  })
+} catch (err) {
+  scaffold = String(err.stdout || err.message).slice(0, 120)
+}
+const inMade = async (rel) => !!(await fs.stat(path.join(made, rel)).catch(() => null))
+check('the bundled harness can scaffold a project', !scaffold, scaffold)
+check('and it has its ticket tree', await inMade('.factory/tickets/todo'), 'tickets/todo')
+check('and the rest of the tree', (await Promise.all(
+  ['.factory/milestones', '.factory/artifacts', '.factory/plans', '.factory/state'].map(inMade),
+)).every(Boolean))
+await fs.rm(scratch, { recursive: true, force: true })
+
 await page.screenshot({ path: '.factory/artifacts/e2e/21-packaged.png' })
 check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 

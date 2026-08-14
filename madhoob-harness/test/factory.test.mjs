@@ -965,3 +965,32 @@ test("a repo with no .gitignore gets one", () => {
   json(["init", dir]);
   assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /\.factory\/credentials\.md/);
 });
+
+// An installer that drops empty directories is not a hypothetical: electron-builder did
+// exactly that to the templates, and every project the packaged app made came out with no
+// ticket tree. The scaffold makes its own directories, so a stripped template still works.
+test("create builds the tree even from a template with no directories in it", () => {
+  const stripped = path.join(tmp(), "harness");
+  fs.cpSync(path.resolve(CLI, "../.."), stripped, {
+    recursive: true,
+    filter: (src) => !/node_modules|\.git\b/.test(src),
+  });
+  for (const d of ["tickets", "milestones", "artifacts", "plans", "state"]) {
+    fs.rmSync(path.join(stripped, "templates/basic/.factory", d), { recursive: true, force: true });
+  }
+
+  // run() always uses this repo's CLI, and the point here is the stripped copy.
+  const dir = path.join(tmp(), "app");
+  execFileSync(process.execPath, [path.join(stripped, "bin/factory.mjs"), "create", dir, "--json"], {
+    stdio: "pipe",
+  });
+  for (const d of ["tickets/todo", "tickets/done", "milestones", "artifacts", "plans", "state"]) {
+    assert.ok(fs.existsSync(path.join(dir, ".factory", d)), `missing .factory/${d}`);
+  }
+  // And the CLI in it agrees that it is a project.
+  const next = execFileSync(process.execPath, [path.join(dir, ".factory/cli.mjs"), "next", "--json"], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  assert.equal(JSON.parse(next).action, "plan");
+});
