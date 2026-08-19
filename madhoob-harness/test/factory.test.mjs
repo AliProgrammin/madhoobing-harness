@@ -1816,7 +1816,7 @@ test("update refreshes a hook that matches a prior shipped version", () => {
     const bin = path.join(h, "bin/factory.mjs");
     fs.writeFileSync(
       bin,
-      fs.readFileSync(bin, "utf8").replace("const PRIOR_HOOK_HASHES = [];", `const PRIOR_HOOK_HASHES = ["${hash}"];`),
+      fs.readFileSync(bin, "utf8").replace(/const PRIOR_HOOK_HASHES = \[[^\]]*\];/, `const PRIOR_HOOK_HASHES = ["${hash}"];`),
     );
   });
   const r = JSON.parse(execFileSync(process.execPath, [cli2, "update", dir, "--json"], { encoding: "utf8" }));
@@ -1868,7 +1868,7 @@ test("update refreshes an agreement that matches a prior shipped version", () =>
     const bin = path.join(h, "bin/factory.mjs");
     fs.writeFileSync(
       bin,
-      fs.readFileSync(bin, "utf8").replace("const PRIOR_AGREEMENT_HASHES = [];", `const PRIOR_AGREEMENT_HASHES = ["${hash}"];`),
+      fs.readFileSync(bin, "utf8").replace(/const PRIOR_AGREEMENT_HASHES = \[[^\]]*\];/s, `const PRIOR_AGREEMENT_HASHES = ["${hash}"];`),
     );
   });
   const r = JSON.parse(execFileSync(process.execPath, [cli2, "update", dir, "--json"], { encoding: "utf8" }));

@@ -924,10 +924,20 @@ function sha256(bytes) {
 
 // Content hashes (sha256) of the hooks and the region-stripped agreement body as PRIOR
 // releases shipped them, so update can tell "an old shipped version" from "the user edited
-// this". The lists start empty at this release: until entries accrue, only matches-current
-// and differs are distinguishable, and a differing file is reported, never overwritten.
-const PRIOR_HOOK_HASHES = [];
-const PRIOR_AGREEMENT_HASHES = [];
+// this". A file matching one of these is a shipped copy and refreshes; anything else is
+// reported, never overwritten. Computed from every version in the harness repo's history.
+const PRIOR_HOOK_HASHES = [
+  "072f46e7ce062841f44f739d9f4aa571cf4b95ad847eb17f83288cbde6a5ce54",
+  "86c78aedb00682e6e450198a59592e0f600a3275d0030f5caa1458e4cb000018",
+];
+const PRIOR_AGREEMENT_HASHES = [
+  "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0",
+  "04faa24ae17b775edcdb5fa4046c16f5328025e4b73b30ceec622c7163628a9b",
+  "594c9e02a5ddf6149e5ea0de090c07742f360785437ce12548b4d2d0a1b713ca",
+  "869558e094a289565c65a45b418e246fad9fc1166ebe0f21c068a537f8186f81",
+  "06cd10478aeb0f782b5f9d3dba95c4af4fa1ed5af8b68f53ca09d43fc67cd44d",
+  "0d8a5965a68b1c367cb654ece2ee73c13487e803a799071367daefe13191e691",
+];
 
 /** Refresh the hooks the template ships, under the same ownership rule as skills: a hook
  *  matching any factory-shipped version is rewritten to current, a hook the user edited is
