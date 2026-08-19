@@ -1,8 +1,8 @@
 ---
 name: verify
-description: Check finished work against what was asked using a subagent that never saw how it was built, then file what it finds as tickets. Use whenever stopping to confirm the work holds, at whatever scope carries the risk, and always before telling the user something is done.
+description: Check finished work against what was asked using a subagent that never saw how it was built, then triage what it finds - Done-when breakers become tickets, the rest is parked. Use whenever stopping to confirm the work holds, at whatever scope carries the risk, and always before telling the user something is done.
 menu: a subagent that never saw your work checking it against what was asked
-order: 7
+order: 4
 harness: true
 ---
 
@@ -14,8 +14,8 @@ the result as if it says what you meant.
 This skill hands the judging to **fresh eyes**: a subagent that has the requirement and the running
 software, and knows nothing about how you built it.
 
-What it finds becomes tickets. A report nobody acts on is worse than no report, because it feels
-like verification happened.
+What it finds gets triaged: a Done-when breaker becomes a ticket, the rest is parked for the user.
+A report nobody acts on is worse than no report, because it feels like verification happened.
 
 ## 1. Pick the moment and the scope
 
@@ -39,24 +39,32 @@ else.
 Spawn a subagent. AGENTS.md pre-authorises this, so do not stop to ask permission first. Give it exactly this:
 
 - The **Goal** and **Done when** lines, quoted into the prompt.
-- How to run the app, and its URL.
-- Where to write findings.
+- How to reach the software: for an app with a UI, how to run it and its URL; otherwise the
+  project's own entry point - the CLI, the test command, or the library API.
+- The findings file: `.factory/artifacts/verify-<ticket-id>.md`. The verifier writes findings
+  there as it works, so partial findings survive a quiet agent.
 
 Give it **none** of this:
 
-- The ticket file path. `Notes` holds implementation direction and would tell it what to expect.
+- Anything under `.factory/tickets/`. The verifier gets the "Done when" list only, never the
+  ticket files: `Notes` holds implementation direction and would tell it what to expect.
 - Your diff, your plan, your commit messages, your reasoning.
 - Which parts you think are risky.
 
 Quote the requirement into the prompt rather than pointing at a file. A file path is a door to
 everything else in the repository.
 
+Spawn it as a tracked background task and keep working; never sit blocked on it. A verifier that
+stays quiet is noted and the work continues - message it once or respawn it once if judgement says
+so. A later pass catches what a lost one missed, and its partial findings are already on disk.
+
 **Done when:** the brief contains the requirement and nothing about the implementation.
 
 ## 3. Let it drive the real thing
 
-The subagent uses `playwright-cli`, headless, against the running app. It works the journey a user
-would, not the code path you wrote.
+Where the project has a UI, the subagent uses `playwright-cli`, headless, against the running app.
+Where it has none, it drives the project's own entry point: the CLI, the tests, or the library
+API. Either way it works the journey a user would, not the code path you wrote.
 
 For each **Done when** line it returns: holds, or does not hold, with a screenshot, a trace, or a
 console line behind the verdict. No verdict without evidence.
@@ -66,24 +74,34 @@ state. Those count.
 
 **Done when:** every "Done when" line has a verdict backed by evidence.
 
-## 4. Turn findings into tickets
+## 4. Triage the findings
 
-This is the step that makes verification real.
+This is the step that makes verification real, and it is a triage, not a copy. A finding that
+breaks a ticket's "Done when" becomes a ticket:
 
 ```
 ./factory ticket new "Reset link still works after being used" --type bug
 ```
 
-One ticket per finding. Put the evidence in `Notes`, and make the "Done when" line the thing the
+One ticket per breaker. Put the evidence in `Notes`, and make the "Done when" line the thing the
 subagent could not confirm.
 
-Findings inside a milestone reference it, so the milestone is not finished while they are open.
+Everything else - polish, ideas, the merely odd - is parked under a "## Parked findings" heading
+in the milestone's own file, for the user to promote. Work with no milestone parks into
+`.factory/milestones/M000-parked-findings.md`.
 
-**Done when:** every failed verdict is a ticket, and every ticket names its evidence.
+Tickets filed inside a milestone reference it, so the milestone is not finished while they are
+open.
+
+One blind pass per ticket is the norm. Findings are triaged and filed, never themselves
+re-verified.
+
+**Done when:** every Done-when breaker is a ticket naming its evidence, and the rest is parked.
 
 ## 5. Decide what happens next
 
-- **All verdicts hold, nothing else found** - move the work to `done` and say so, naming what ran.
+- **All verdicts hold** - park anything else it noticed, move the work to `done`, and say so,
+  naming what ran.
 - **Anything failed** - the original ticket goes back to `in-progress`, or stays `done` with the new
   bug tickets ahead of anything new. Never leave a failure noted but unqueued.
 

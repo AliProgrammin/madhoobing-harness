@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1005,7 +1005,7 @@ test("the stop hook lets the turn end when there is no work", () => {
 test("the hook only names the review gates while they are on", () => {
   const dir = project();
   json(["ticket", "new", "Still to do"], { cwd: dir });
-  assert.match(hook(dir).reason, /Stop only for a review gate/);
+  assert.match(hook(dir).reason, /review gate/);
 
   fs.rmSync(path.join(dir, ".claude/skills/review-gates"), { recursive: true, force: true });
   const off = hook(dir);
@@ -1123,17 +1123,23 @@ test("draining the board resets the continuation budget", () => {
 
 // ─────────────────────────────────────────── read-only guarantees
 
-test("next never writes to the project", () => {
+// Plain `next` keeps a record in .factory/state (the stall signal and the pause resume),
+// so its writes stay inside that one folder; --peek and the read commands write nothing.
+test("next writes only under .factory/state, and the read paths write nothing", () => {
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
   json(["ticket", "new", "Two", "--blocked-by", "F001"], { cwd: dir });
 
   const before = hashTree(dir);
-  json(["next"], { cwd: dir });
+  json(["next", "--peek"], { cwd: dir });
   json(["ticket", "list"], { cwd: dir });
   json(["ticket", "show", "F001"], { cwd: dir });
   json(["milestone", "list"], { cwd: dir });
   assert.equal(hashTree(dir), before);
+
+  const noState = (s) => s.split("\n").filter((l) => !l.startsWith(".factory/state/")).join("\n");
+  json(["next"], { cwd: dir });
+  assert.equal(noState(hashTree(dir)), noState(before));
 });
 
 test("factory works from a subdirectory of the project", () => {
@@ -1509,4 +1515,398 @@ test("the hook stays silent while background work runs", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   assert.equal(hook(dir, { background_tasks: [{ id: "b1" }] }), null);
+});
+
+// ─────────────────────────────────────────── writers under one lock
+
+test("8 parallel ticket new produce 8 distinct sequential ids", async () => {
+  const dir = project();
+  const runs = await Promise.all(
+    Array.from({ length: 8 }, (_, i) =>
+      new Promise((resolve) =>
+        execFile(process.execPath, [CLI, "ticket", "new", `Parallel ${i}`, "--json"], { cwd: dir }, (err, stdout) =>
+          resolve({ err, stdout }),
+        ),
+      ),
+    ),
+  );
+  for (const r of runs) assert.equal(r.err, null);
+  const ids = runs.map((r) => JSON.parse(r.stdout).item).sort();
+  assert.deepEqual(ids, ["F001", "F002", "F003", "F004", "F005", "F006", "F007", "F008"]);
+  assert.equal(json(["ticket", "list"], { cwd: dir }).data.count, 8, "and the board reads back whole");
+});
+
+test("a stale board lock is taken over", () => {
+  const dir = project();
+  const lock = path.join(dir, ".factory/state/board.lock");
+  fs.mkdirSync(lock, { recursive: true });
+  const old = new Date(Date.now() - 60_000);
+  fs.utimesSync(lock, old, old);
+  const r = json(["ticket", "new", "After a crash"], { cwd: dir });
+  assert.equal(r.code, 0);
+  assert.ok(!fs.existsSync(lock), "and the lock is released after");
+});
+
+test("a filename collision errors loudly instead of overwriting", () => {
+  const dir = project();
+  // a hand-written file whose name claims F001 but whose frontmatter says otherwise
+  const squatter = path.join(dir, ".factory/tickets/todo/F001-add-login.md");
+  fs.writeFileSync(squatter, "---\nid: Z999\ntitle: squatter\n---\n");
+  const r = json(["ticket", "new", "Add login"], { cwd: dir });
+  assert.equal(r.code, 4);
+  assert.equal(r.data.status, "error");
+  assert.match(fs.readFileSync(squatter, "utf8"), /squatter/, "nothing was overwritten");
+});
+
+// ─────────────────────────────────────────── same-folder duplicates and renumber
+
+test("a same-folder duplicate names both paths and the renumber repair", () => {
+  const dir = project();
+  json(["ticket", "new", "Real"], { cwd: dir });
+  fs.copyFileSync(
+    path.join(dir, ".factory/tickets/todo/F001-real.md"),
+    path.join(dir, ".factory/tickets/todo/F001-copy.md"),
+  );
+  const r = json(["ticket", "list"], { cwd: dir });
+  assert.equal(r.code, 2);
+  assert.equal(r.data.error.code, "duplicate-id");
+  assert.match(r.data.error.message, /F001-copy\.md/);
+  assert.match(r.data.error.message, /F001-real\.md/);
+  assert.match(r.data.next.command, /ticket renumber/);
+});
+
+test("ticket renumber reallocates the id and heals the board", () => {
+  const dir = project();
+  json(["ticket", "new", "Real"], { cwd: dir });
+  fs.copyFileSync(
+    path.join(dir, ".factory/tickets/todo/F001-real.md"),
+    path.join(dir, ".factory/tickets/todo/F001-copy.md"),
+  );
+  const r = json(["ticket", "renumber", ".factory/tickets/todo/F001-copy.md"], { cwd: dir });
+  assert.equal(r.code, 0);
+  assert.equal(r.data.item, "F002");
+  const healed = path.join(dir, ".factory/tickets/todo/F002-copy.md");
+  assert.ok(fs.existsSync(healed));
+  assert.match(fs.readFileSync(healed, "utf8"), /^id: F002$/m);
+  assert.equal(json(["ticket", "list"], { cwd: dir }).data.count, 2, "the board is readable again");
+});
+
+test("the cross-folder duplicate keeps the wrong-folder repair", () => {
+  const dir = project();
+  json(["ticket", "new", "Real"], { cwd: dir });
+  fs.copyFileSync(
+    path.join(dir, ".factory/tickets/todo/F001-real.md"),
+    path.join(dir, ".factory/tickets/done/F001-copy.md"),
+  );
+  const r = json(["ticket", "list"], { cwd: dir });
+  assert.match(r.data.next.command, /wrong folder/);
+});
+
+// ─────────────────────────────────────────── readers tolerate movers
+
+test("a reader skips a file that vanishes mid-scan", () => {
+  const dir = project();
+  json(["ticket", "new", "Real"], { cwd: dir });
+  // a dangling symlink is exactly what a file taken between readdir and read looks like
+  fs.symlinkSync(path.join(dir, "nowhere"), path.join(dir, ".factory/tickets/todo/F999-gone.md"));
+  const r = json(["ticket", "list"], { cwd: dir });
+  assert.equal(r.code, 0);
+  assert.equal(r.data.count, 1);
+  assert.equal(json(["next"], { cwd: dir }).code, 0);
+});
+
+// ─────────────────────────────────────────── the stall signal and --peek
+
+test("next flags the third identical answer as stalled", () => {
+  const dir = project();
+  json(["ticket", "new", "Stuck"], { cwd: dir });
+  assert.ok(!json(["next"], { cwd: dir }).data.stalled);
+  assert.ok(!json(["next"], { cwd: dir }).data.stalled);
+  const third = json(["next"], { cwd: dir }).data;
+  assert.deepEqual(
+    { item: third.stalled.item, times: third.stalled.times },
+    { item: "F001", times: 3 },
+  );
+  assert.ok(third.stalled.since);
+  assert.match(third.hint, /without moving/);
+  assert.match(third.hint, /ticket move F001 in-progress/, "the hint names the pending move");
+  assert.equal(third.action, "implement", "reporting only - nothing is blocked");
+
+  // moving the ticket resets the streak
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  assert.ok(!json(["next"], { cwd: dir }).data.stalled);
+});
+
+test("next --peek mutates nothing; plain next reports the resume", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["pause"], { cwd: dir });
+
+  const peek = json(["next", "--peek"], { cwd: dir });
+  assert.equal(peek.data.item, "F001");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/state/hook-pause")), "the pause survives a peek");
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/last-next")), "and nothing is recorded");
+  assert.ok(!peek.data.resumed);
+
+  const real = json(["next"], { cwd: dir });
+  assert.equal(real.data.resumed, true, "clearing the pause is said out loud");
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/hook-pause")));
+  assert.ok(fs.existsSync(path.join(dir, ".factory/state/last-next")));
+  assert.ok(!json(["next"], { cwd: dir }).data.resumed, "no pause, no resumed");
+});
+
+// ─────────────────────────────────────────── the next envelope and counts
+
+test("next carries its command name and keeps status as the ticket's board status", () => {
+  const dir = project();
+  assert.equal(json(["next"], { cwd: dir }).data.command, "next");
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  const d = json(["next"], { cwd: dir }).data;
+  assert.equal(d.command, "next");
+  assert.equal(d.status, "in-progress", "the stop hook branches on this field");
+});
+
+test("ticket new and next carry open and done counts", () => {
+  const dir = project();
+  const a = json(["ticket", "new", "One"], { cwd: dir });
+  assert.equal(a.data.open, 1);
+  assert.equal(a.data.done, 0);
+  json(["ticket", "new", "Two"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  const n = json(["next"], { cwd: dir }).data;
+  assert.equal(n.open, 1);
+  assert.equal(n.done, 1);
+});
+
+test("ticket new hints when the board grows while done stands still", () => {
+  const dir = project();
+  const first = json(["ticket", "new", "One"], { cwd: dir });
+  assert.ok(!first.data.hint, "no recorded counts, no hint");
+  json(["next"], { cwd: dir });
+  const second = json(["ticket", "new", "Two"], { cwd: dir });
+  assert.match(second.data.hint, /growing/);
+
+  // done moving quiets it: the comparison is against the counts next recorded
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  json(["next"], { cwd: dir });
+  json(["ticket", "move", "F002", "done"], { cwd: dir });
+  const after = json(["ticket", "new", "Three"], { cwd: dir });
+  assert.ok(!after.data.hint);
+});
+
+// ─────────────────────────────────────────── hints that run from anywhere
+
+test("hints run from a subdirectory of the project", () => {
+  const dir = project();
+  json(["ticket", "new", "Deep"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.hint, "./factory ticket move F001 in-progress");
+
+  const sub = path.join(dir, "src", "nested");
+  fs.mkdirSync(sub, { recursive: true });
+  const hint = json(["next"], { cwd: sub }).data.hint;
+  assert.equal(hint, "../../factory ticket move F001 in-progress");
+  assert.ok(fs.existsSync(path.resolve(sub, hint.split(" ")[0])), "the command it names resolves");
+});
+
+// ─────────────────────────────────────────── milestone ids, any case
+
+test("milestone ids are case-insensitive end to end", () => {
+  const dir = project();
+  json(["milestone", "new", "First"], { cwd: dir });
+  const t = json(["ticket", "new", "One", "--milestone", "m1"], { cwd: dir });
+  assert.equal(t.code, 0);
+  assert.match(fs.readFileSync(path.join(dir, t.data.path), "utf8"), /^milestone: M1$/m, "stored uppercased");
+  assert.equal(json(["ticket", "list", "--milestone", "m1"], { cwd: dir }).data.count, 1);
+  assert.deepEqual(json(["milestone", "list"], { cwd: dir }).data.milestones[0].tickets, { total: 1, done: 0 });
+  assert.equal(json(["milestone", "show", "m1"], { cwd: dir }).data.counts.total, 1);
+
+  // a hand-written lowercase milestone still counts everywhere
+  const file = path.join(dir, t.data.path);
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("milestone: M1", "milestone: m1"));
+  assert.equal(json(["ticket", "list", "--milestone", "M1"], { cwd: dir }).data.count, 1);
+  const done = json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.equal(done.data.milestoneComplete, "m1", "completion detection matches across case");
+});
+
+// ─────────────────────────────────────────── closing a milestone points at triage
+
+test("closing a milestone points at triage, not an endless file-and-loop", () => {
+  const dir = project();
+  json(["milestone", "new", "First release"], { cwd: dir });
+  json(["ticket", "new", "One", "--milestone", "M1"], { cwd: dir });
+  const r = json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.equal(r.data.milestoneComplete, "M1");
+  assert.match(r.data.hint, /becomes a ticket/);
+  assert.match(r.data.hint, /Parked findings/);
+  assert.match(r.data.hint, /\.factory\/milestones\/M1-first-release\.md/, "parked findings go in the milestone's own file");
+  assert.match(r.data.hint, /Proof rounds/);
+  assert.doesNotMatch(r.data.hint, /File what verifying finds as tickets/);
+});
+
+// ─────────────────────────────────────────── unexpected errors keep the contract
+
+test("an unexpected fs error emits the JSON error shape, not a stack", () => {
+  const dir = project();
+  fs.rmSync(path.join(dir, ".factory/tickets/in-progress"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".factory/tickets/in-progress"), "not a directory\n");
+  const r = json(["ticket", "list"], { cwd: dir });
+  assert.equal(r.code, 4);
+  assert.equal(r.data.status, "error");
+  assert.equal(r.data.error.code, "unexpected");
+
+  const human = run(["ticket", "list"], { cwd: dir });
+  assert.equal(human.code, 4);
+  assert.equal(human.stdout, "");
+  assert.match(human.stderr, /^error: /);
+  assert.doesNotMatch(human.stderr, /at .*factory\.mjs:\d/, "no stack trace");
+  assert.equal(json(["help"]).data.exitCodes["4"], "unexpected error");
+});
+
+// ─────────────────────────────────────────── the agreement names the loop
+
+test("the agreement names the loop skills instead of a positional claim", () => {
+  const dir = project();
+  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.doesNotMatch(agreement, /first four in order/i);
+  assert.match(agreement, /The loop runs on `grill`, `plan-review`, `harness-cli` and `verify`/);
+});
+
+// ─────────────────────────────────────────── create reports each file once
+
+test("create lists CLAUDE.md once", () => {
+  const dir = path.join(tmp(), "app");
+  const r = json(["create", dir]);
+  assert.equal(r.data.files.filter((f) => f === "CLAUDE.md").length, 1);
+  assert.equal(new Set(r.data.files).size, r.data.files.length, "no duplicates at all");
+});
+
+// ─────────────────────────────────────────── update's wider ownership sweep
+
+// A harness copy whose templates or embedded hash lists can be doctored, for exercising
+// the prior-version refresh path that a single release cannot reach on its own.
+function harnessCopy(mutate) {
+  const stripped = path.join(tmp(), "harness");
+  fs.cpSync(path.resolve(CLI, "../.."), stripped, {
+    recursive: true,
+    filter: (src) => !/node_modules|\.git\b/.test(src),
+  });
+  mutate(stripped);
+  return path.join(stripped, "bin", "factory.mjs");
+}
+
+function sha256Of(bytes) {
+  return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+// Mirrors the CLI's own region-stripping, so a test can compute the same agreement hash.
+function strippedAgreementOf(text) {
+  const open = text.indexOf("<!-- factory:skills -->");
+  const close = text.indexOf("<!-- /factory:skills -->");
+  const body = open !== -1 && close > open ? text.slice(0, open) + text.slice(close + "<!-- /factory:skills -->".length) : text;
+  return body.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n");
+}
+
+test("update refreshes a hook that matches a prior shipped version", () => {
+  const dir = project();
+  const rel = ".claude/hooks/keep-going.mjs";
+  const hash = sha256Of(fs.readFileSync(path.join(dir, rel)));
+  const cli2 = harnessCopy((h) => {
+    fs.appendFileSync(path.join(h, "templates/basic", rel), "\n// a newer shipped hook\n");
+    const bin = path.join(h, "bin/factory.mjs");
+    fs.writeFileSync(
+      bin,
+      fs.readFileSync(bin, "utf8").replace("const PRIOR_HOOK_HASHES = [];", `const PRIOR_HOOK_HASHES = ["${hash}"];`),
+    );
+  });
+  const r = JSON.parse(execFileSync(process.execPath, [cli2, "update", dir, "--json"], { encoding: "utf8" }));
+  assert.equal(r.surfaces.hooks[rel], "refreshed");
+  assert.match(fs.readFileSync(path.join(dir, rel), "utf8"), /a newer shipped hook/);
+});
+
+test("update keeps an edited hook and reports it", () => {
+  const dir = project();
+  const hookFile = path.join(dir, ".claude/hooks/keep-going.mjs");
+  fs.writeFileSync(hookFile, "// mine now\n");
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.hooks[".claude/hooks/keep-going.mjs"], "kept-yours");
+  assert.ok(r.data.kept.includes(".claude/hooks/keep-going.mjs"), "and it is named in the report");
+  assert.equal(fs.readFileSync(hookFile, "utf8"), "// mine now\n");
+});
+
+test("update merges settings additively", () => {
+  const dir = project();
+  const file = path.join(dir, ".claude/settings.json");
+  const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+  // the user replaced the factory's Stop entry with their own
+  cfg.hooks.Stop = [{ hooks: [{ type: "command", command: "echo mine" }] }];
+  fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
+
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.settings, "refreshed");
+  const after = JSON.parse(fs.readFileSync(file, "utf8"));
+  const commands = after.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
+  assert.ok(commands.some((c) => c.includes("keep-going.mjs")), "the factory entry is back");
+  assert.ok(commands.includes("echo mine"), "and the user's entry survives");
+});
+
+test("update reports an unparseable settings.json and leaves it", () => {
+  const dir = project();
+  const file = path.join(dir, ".claude/settings.json");
+  fs.writeFileSync(file, "{not json");
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.settings, "kept-yours");
+  assert.equal(fs.readFileSync(file, "utf8"), "{not json");
+});
+
+test("update refreshes an agreement that matches a prior shipped version", () => {
+  const dir = project();
+  const hash = sha256Of(strippedAgreementOf(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8")));
+  const cli2 = harnessCopy((h) => {
+    const t = path.join(h, "templates/basic/AGENTS.md");
+    fs.writeFileSync(t, fs.readFileSync(t, "utf8").replace("# Working Agreement", "# Working Agreement\n\nA newer shipped line."));
+    const bin = path.join(h, "bin/factory.mjs");
+    fs.writeFileSync(
+      bin,
+      fs.readFileSync(bin, "utf8").replace("const PRIOR_AGREEMENT_HASHES = [];", `const PRIOR_AGREEMENT_HASHES = ["${hash}"];`),
+    );
+  });
+  const r = JSON.parse(execFileSync(process.execPath, [cli2, "update", dir, "--json"], { encoding: "utf8" }));
+  assert.equal(r.surfaces.agreement, "refreshed");
+  const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.match(after, /A newer shipped line\./);
+  assert.match(after, /- `grill` - /, "and the skills region is re-rendered");
+});
+
+test("update keeps an edited agreement and reports the divergence", () => {
+  const dir = project();
+  const file = path.join(dir, "AGENTS.md");
+  fs.writeFileSync(
+    file,
+    fs.readFileSync(file, "utf8").replace("# Working Agreement", "# Working Agreement\n\nWe use pnpm here."),
+  );
+  const before = fs.readFileSync(file, "utf8");
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.agreement, "kept-yours");
+  assert.match(r.data.divergence, /AGENTS\.md/);
+  assert.equal(fs.readFileSync(file, "utf8"), before, "never overwritten");
+});
+
+test("update re-chmods a shim that lost its exec bit", () => {
+  const dir = project();
+  fs.chmodSync(path.join(dir, "factory"), 0o644);
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, true);
+  assert.ok(fs.statSync(path.join(dir, "factory")).mode & 0o111, "executable again");
+});
+
+test("update on a current project calls every surface already-current", () => {
+  const dir = project();
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, false);
+  assert.equal(r.data.surfaces.cli, "already-current");
+  assert.equal(r.data.surfaces.skills, "already-current");
+  assert.equal(r.data.surfaces.settings, "already-current");
+  assert.equal(r.data.surfaces.agreement, "already-current");
+  assert.equal(r.data.surfaces.hooks[".claude/hooks/keep-going.mjs"], "already-current");
 });

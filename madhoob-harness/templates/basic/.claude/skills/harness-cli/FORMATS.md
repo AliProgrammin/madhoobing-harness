@@ -11,7 +11,9 @@ Read this before writing or editing a ticket or a milestone. The loop itself doe
 - **Id** is a letter plus three digits: `F` feature, `B` bug, `C` chore. Pick the letter with
   `./factory ticket new "<title>" --type feature|bug|chore`, which defaults to `feature`.
   The number is the highest existing one for that letter plus one, counted across all four folders,
-  so ids are never reused.
+  so ids are never reused. The same id in two folders - or twice in one folder - makes the board
+  ambiguous, and the CLI refuses to work from it. `./factory ticket renumber <path>` gives the
+  named file a fresh id and repairs it.
 - **Filename** is `<id>-<slug>.md`. Everything resolves by id alone, so the slug is decoration and
   retitling a ticket is always safe.
 - **No `status:` field.** The folder is the status.
@@ -68,5 +70,5 @@ One sentence on what shipping this milestone gets us.
 
 A ticket points at a milestone by id. Milestones carry no dates and no estimates.
 
-`next` orders by milestone before id, so a ticket with `milestone: M1` comes before one with `M2`,
-and both come before a ticket with no milestone at all.
+`next` does not order by milestone: a milestone groups tickets, it is not a priority. Status rank
+decides - `in-progress`, then `in-review`, then `todo` - and id breaks the ties.

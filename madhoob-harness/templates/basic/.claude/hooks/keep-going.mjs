@@ -14,6 +14,14 @@ import { spawnSync } from "node:child_process";
 // below 8 - the polite hand-back must print before the forced one.
 const MAX_CONTINUATIONS = 6;
 
+// How many stops in a row may pass silently on background work before an unmoved
+// board earns one quiet mention.
+const BG_STOPS_BEFORE_NOTE = 3;
+
+// The transcript scan only needs the recent commands, and a long session's file can
+// be large, so only this much of its tail is read.
+const TRANSCRIPT_TAIL_BYTES = 256 * 1024;
+
 function allowStop() {
   process.exit(0);
 }
@@ -40,14 +48,14 @@ try {
   allowStop();
 }
 
+// stop_hook_active means a continuation this hook asked for is already running.
+// Asking again on top of it would stack continuations, so let the stop pass.
+if (input.stop_hook_active) allowStop();
+
 // Never hold a subagent open. A verification subagent finishing its brief must be
 // able to return, or verify deadlocks. agent_id alone: agent_type also marks a session
 // started with --agent, and that session's main thread still owns its board.
 if (input.agent_id) allowStop();
-
-// A turn that ends while background work runs is a pause, not a stop. Waking the agent
-// here buys a status message and nothing else - the task's own report is the wake-up.
-if (Array.isArray(input.background_tasks) && input.background_tasks.length) allowStop();
 
 // A session that never took work is not abandoning any. Questions and read-only looks
 // end when they end - another session may hold the same board. Only a session that ran
@@ -55,7 +63,13 @@ if (Array.isArray(input.background_tasks) && input.background_tasks.length) allo
 // those words, so only commands the session actually ran count: tool calls in the
 // transcript, never message prose.
 try {
-  const lines = fs.readFileSync(input.transcript_path, "utf8").split("\n");
+  const fd = fs.openSync(input.transcript_path, "r");
+  const size = fs.fstatSync(fd).size;
+  const len = Math.min(size, TRANSCRIPT_TAIL_BYTES);
+  const buf = Buffer.alloc(len);
+  fs.readSync(fd, buf, 0, len, size - len);
+  fs.closeSync(fd);
+  const lines = buf.toString("utf8").split("\n");
   let tookWork = false;
   for (const line of lines) {
     if (!line.includes('"tool_use"') || !line.includes("factory")) continue;
@@ -69,7 +83,8 @@ try {
     if (!Array.isArray(blocks)) continue;
     for (const b of blocks) {
       const cmd = b?.type === "tool_use" ? String(b.input?.command || "") : "";
-      if (/factory(\.mjs)?["']? +(next|ticket +move)/.test(cmd)) {
+      // ./factory, factory.mjs, or the vendored .factory/cli.mjs, quoted or not.
+      if (/(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +move)/.test(cmd)) {
         tookWork = true;
         break;
       }
@@ -101,44 +116,32 @@ if (!fs.existsSync(cli)) allowStop();
 // and the next `factory next` clears it - the loop stays quiet in between.
 if (fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) allowStop();
 
-const run = spawnSync(process.execPath, [cli, "next", "--json"], {
-  cwd: root,
-  encoding: "utf8",
-  timeout: 10_000,
-});
-if (run.status !== 0 || !run.stdout) allowStop();
-
-let next;
-try {
-  next = JSON.parse(run.stdout);
-} catch {
-  allowStop();
-}
-
 // Runtime scratch belongs to the harness, not to Claude Code's own directory.
 const stateDir = path.join(root, ".factory", "state");
 const session = input.session_id || "session";
 const counter = path.join(stateDir, `keep-going-${session}`);
 const spoken = path.join(stateDir, `keep-going-said-${session}`);
 const boardSeen = path.join(stateDir, `keep-going-board-${session}`);
+const bgStops = path.join(stateDir, `keep-going-bg-${session}`);
 
 // The budget is a fuse against a stuck agent, not a ceiling on a big build. Progress
 // resets it: a push that moved the board was a push that worked, and only pushes that
-// move nothing count toward the cut-off. The board's shape is its files.
-function boardSignature() {
-  const parts = [];
-  for (const status of ["todo", "in-progress", "in-review", "done"]) {
-    const dir = path.join(root, ".factory", "tickets", status);
-    let files = [];
-    try {
-      files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
-    } catch {}
-    parts.push(status + ":" + files.join(","));
+// move nothing count toward the cut-off. The board's shape is its files. todo is left
+// out on purpose - filing a ticket is planning, not movement, so new tickets do not
+// reset the fuse.
+const boardFiles = {};
+for (const status of ["in-progress", "in-review", "done"]) {
+  const dir = path.join(root, ".factory", "tickets", status);
+  try {
+    boardFiles[status] = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
+  } catch {
+    boardFiles[status] = [];
   }
-  return parts.join("|");
 }
+const signature = Object.entries(boardFiles)
+  .map(([status, files]) => status + ":" + files.join(","))
+  .join("|");
 
-const signature = boardSignature();
 let lastSignature = "";
 try {
   lastSignature = fs.readFileSync(boardSeen, "utf8");
@@ -147,21 +150,63 @@ if (signature !== lastSignature) {
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(boardSeen, signature);
   fs.rmSync(counter, { force: true });
+  fs.rmSync(bgStops, { force: true });
 }
 
 // Speak when the situation has changed since the last thing said, and stay quiet while
-// it holds. The key is the situation: same board, same ticket, same status - nothing
-// new to say.
+// it holds. The store is a small per-session map of keys already said, so situations
+// that alternate are each said exactly once.
 sayOnce = (key, text) => {
-  let last = "";
+  let said = {};
   try {
-    last = fs.readFileSync(spoken, "utf8");
+    said = JSON.parse(fs.readFileSync(spoken, "utf8")) || {};
   } catch {}
-  if (last === key) allowStop();
+  if (said[key]) allowStop();
+  said[key] = true;
   fs.mkdirSync(stateDir, { recursive: true });
-  fs.writeFileSync(spoken, key);
+  fs.writeFileSync(spoken, JSON.stringify(said));
   speak(text);
 };
+
+// A turn that ends while background work runs is a pause, not a stop: the task's own
+// report is the wake-up, and waking the agent here buys a status message and nothing
+// else. So these stops pass silently - except when the board has open work and has not
+// moved across several of them in a row, which earns one quiet mention. The board's
+// shape above is a folder listing, so this path never spawns the CLI.
+if (Array.isArray(input.background_tasks) && input.background_tasks.length) {
+  let stops = 0;
+  try {
+    stops = Number(fs.readFileSync(bgStops, "utf8")) || 0;
+  } catch {}
+  stops += 1;
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(bgStops, String(stops));
+  const openWork = boardFiles["in-progress"].length + boardFiles["in-review"].length;
+  if (stops >= BG_STOPS_BEFORE_NOTE && openWork) {
+    sayOnce(
+      `bg:${signature}`,
+      "Waiting on background work is right - its report is the wake-up. One note, said once: the board has open work and has not moved across the last few stops. When the next report lands, check that its ticket moves too.",
+    );
+  }
+  allowStop();
+}
+// A stop with no background work breaks the run this counter measures.
+fs.rmSync(bgStops, { force: true });
+
+// --peek is the read-only look: plain `next` clears a pause, and this hook must never
+// resume a loop the user paused. An older vendored CLI does not know the flag, so a
+// failure retries without it - the pause file was already checked above.
+const opts = { cwd: root, encoding: "utf8", timeout: 10_000 };
+let run = spawnSync(process.execPath, [cli, "next", "--json", "--peek"], opts);
+if (run.status !== 0) run = spawnSync(process.execPath, [cli, "next", "--json"], opts);
+if (run.status !== 0 || !run.stdout) allowStop();
+
+let next;
+try {
+  next = JSON.parse(run.stdout);
+} catch {
+  allowStop();
+}
 
 // Anything other than work to do is a legitimate place to stop: an empty board needs
 // the user, and a blocked board cannot progress.
@@ -216,8 +261,8 @@ process.stdout.write(
       `Take it now: ${next.hint}`,
       "",
       gates
-        ? "Stop only for a review gate: destructive or irreversible actions, anything external-facing or security-sensitive, or a decision about what the product should be. Saying so plainly is a valid stop; announcing the next item and then ending the turn is not."
-        : "Announcing the next item and then ending the turn is not a stop.",
+        ? "The legitimate stops: a review gate (destructive or irreversible actions, anything external-facing or security-sensitive, or a decision about what the product should be), a question the board cannot answer, a plan awaiting approval, or a live wait. Say which one plainly. Announcing the next item and then ending the turn is none of them."
+        : "The legitimate stops: a question the board cannot answer, a plan awaiting approval, or a live wait. Say which one plainly. Announcing the next item and then ending the turn is none of them.",
     ].join("\n"),
   }) + "\n",
 );
