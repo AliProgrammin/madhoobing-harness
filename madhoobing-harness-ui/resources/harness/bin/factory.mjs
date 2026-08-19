@@ -929,6 +929,8 @@ function sha256(bytes) {
 const PRIOR_HOOK_HASHES = [
   "072f46e7ce062841f44f739d9f4aa571cf4b95ad847eb17f83288cbde6a5ce54",
   "86c78aedb00682e6e450198a59592e0f600a3275d0030f5caa1458e4cb000018",
+  // Shipped through the app's embed between commits; found verbatim in real projects.
+  "763b5ee1e9ee1b1a218dbc06a228f0b5a5b06f322a617d2a541376e2bdfdc15e",
 ];
 const PRIOR_AGREEMENT_HASHES = [
   "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0",
@@ -937,6 +939,10 @@ const PRIOR_AGREEMENT_HASHES = [
   "869558e094a289565c65a45b418e246fad9fc1166ebe0f21c068a537f8186f81",
   "06cd10478aeb0f782b5f9d3dba95c4af4fa1ed5af8b68f53ca09d43fc67cd44d",
   "0d8a5965a68b1c367cb654ece2ee73c13487e803a799071367daefe13191e691",
+  // Shipped through the app's embed between commits; found verbatim in real projects.
+  "0db3a9cc0ace59168e40288e493528c4914e8109b267c9a607bc3fe5d427947b",
+  "d60fe8f4ce850392dfd396445a2e525651f7e0d5ec9293bb0782ef85f25dca4d",
+  "0d3b01c7adf5edcf657362e0984cbc1f744abe1c1030f7520581b96016527bd2",
 ];
 
 /** Refresh the hooks the template ships, under the same ownership rule as skills: a hook
