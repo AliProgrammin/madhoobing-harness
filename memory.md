@@ -3,6 +3,13 @@
 Durable choices only: things that stay true after the task that produced them is finished.
 One line each, dated, with the reason.
 
+- 2026-08-19: **Proof rounds converge by triage and a cap.** A verifying round files a must-fix
+  ticket only for a defect that breaks a ticket's "Done when"; minor findings are parked in a
+  backlog milestone that does not auto-continue. At most two proof-fix rounds per milestone, then
+  the agent reports residual findings and hands back. Chosen over gating every new milestone on the
+  user, which was rejected for costing the autonomy the harness exists for. Reason: marketing-folder
+  ran proof -> tickets -> proof for three milestones (M6-M8), filing 17 tickets while closing 0.
+
 - 2026-08-05: **The CLI never hardcodes judgement about a project.** It reports the state of the
   board and hands back an instruction telling the agent what to weigh. It does not inspect source,
   scan for known filenames, or guess what a project is. A heuristic list of "legacy work files"

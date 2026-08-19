@@ -11,6 +11,8 @@ node_modules/
 # OS / editor noise
 .DS_Store
 *.log
+*.tsbuildinfo
 cockpit/
 cockpit-reference/
 t3code-reference/
+marketing-video/
