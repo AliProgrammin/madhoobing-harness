@@ -8,6 +8,8 @@ interface State {
   projects: Project[]
   states: Record<string, ProjectState>
   attention: Attention[]
+  /** Projects whose vendored CLI is older than the app's harness. */
+  behind: string[]
   lavish: LavishSession[]
   openId: string | null
   tab: Tab
@@ -44,6 +46,7 @@ export const useStore = create<State>((set, get) => ({
   projects: [],
   states: {},
   attention: [],
+  behind: [],
   lavish: [],
   openId: null,
   tab: 'board',
@@ -79,8 +82,12 @@ export const useStore = create<State>((set, get) => ({
       herdrInstalled: herdr.ok ? herdr.data.installed : false,
     })
     await Promise.all(list.map((p) => get().refresh(p.id)))
-    const attn = await window.harness.project.attention()
+    const [attn, behind] = await Promise.all([
+      window.harness.project.attention(),
+      window.harness.projects.behind(),
+    ])
     if (attn.ok) set({ attention: attn.data })
+    if (behind.ok) set({ behind: behind.data })
   },
 
   // herdr changes without touching the filesystem, so the watcher never hears about it.

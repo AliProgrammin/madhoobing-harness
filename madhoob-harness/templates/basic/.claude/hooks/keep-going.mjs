@@ -9,8 +9,10 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 // Hard ceiling on continuations per session. Without it a Stop hook can hold a
-// session open indefinitely and the user never gets a turn back.
-const MAX_CONTINUATIONS = 25;
+// session open indefinitely and the user never gets a turn back. Claude Code force-
+// overrides any Stop hook after 8 consecutive continuations, so the ceiling sits
+// below 8 - the polite hand-back must print before the forced one.
+const MAX_CONTINUATIONS = 6;
 
 function allowStop() {
   process.exit(0);
@@ -39,8 +41,45 @@ try {
 }
 
 // Never hold a subagent open. A verification subagent finishing its brief must be
-// able to return, or verify deadlocks.
-if (input.agent_id || input.agent_type) allowStop();
+// able to return, or verify deadlocks. agent_id alone: agent_type also marks a session
+// started with --agent, and that session's main thread still owns its board.
+if (input.agent_id) allowStop();
+
+// A turn that ends while background work runs is a pause, not a stop. Waking the agent
+// here buys a status message and nothing else - the task's own report is the wake-up.
+if (Array.isArray(input.background_tasks) && input.background_tasks.length) allowStop();
+
+// A session that never took work is not abandoning any. Questions and read-only looks
+// end when they end - another session may hold the same board. Only a session that ran
+// `next` or moved a ticket has a loop to be held to. The agreement's own text contains
+// those words, so only commands the session actually ran count: tool calls in the
+// transcript, never message prose.
+try {
+  const lines = fs.readFileSync(input.transcript_path, "utf8").split("\n");
+  let tookWork = false;
+  for (const line of lines) {
+    if (!line.includes('"tool_use"') || !line.includes("factory")) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const blocks = entry?.message?.content;
+    if (!Array.isArray(blocks)) continue;
+    for (const b of blocks) {
+      const cmd = b?.type === "tool_use" ? String(b.input?.command || "") : "";
+      if (/factory(\.mjs)?["']? +(next|ticket +move)/.test(cmd)) {
+        tookWork = true;
+        break;
+      }
+    }
+    if (tookWork) break;
+  }
+  if (!tookWork) allowStop();
+} catch {
+  allowStop();
+}
 
 function findRoot(from) {
   let dir = path.resolve(from || process.cwd());
@@ -57,6 +96,10 @@ if (!root) allowStop();
 
 const cli = path.join(root, ".factory", "cli.mjs");
 if (!fs.existsSync(cli)) allowStop();
+
+// The user's stop wins over the board, every time. `factory pause` writes this file
+// and the next `factory next` clears it - the loop stays quiet in between.
+if (fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) allowStop();
 
 const run = spawnSync(process.execPath, [cli, "next", "--json"], {
   cwd: root,
@@ -77,6 +120,34 @@ const stateDir = path.join(root, ".factory", "state");
 const session = input.session_id || "session";
 const counter = path.join(stateDir, `keep-going-${session}`);
 const spoken = path.join(stateDir, `keep-going-said-${session}`);
+const boardSeen = path.join(stateDir, `keep-going-board-${session}`);
+
+// The budget is a fuse against a stuck agent, not a ceiling on a big build. Progress
+// resets it: a push that moved the board was a push that worked, and only pushes that
+// move nothing count toward the cut-off. The board's shape is its files.
+function boardSignature() {
+  const parts = [];
+  for (const status of ["todo", "in-progress", "in-review", "done"]) {
+    const dir = path.join(root, ".factory", "tickets", status);
+    let files = [];
+    try {
+      files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
+    } catch {}
+    parts.push(status + ":" + files.join(","));
+  }
+  return parts.join("|");
+}
+
+const signature = boardSignature();
+let lastSignature = "";
+try {
+  lastSignature = fs.readFileSync(boardSeen, "utf8");
+} catch {}
+if (signature !== lastSignature) {
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(boardSeen, signature);
+  fs.rmSync(counter, { force: true });
+}
 
 // Speak when the situation has changed since the last thing said, and stay quiet while
 // it holds. The key is the situation: same board, same ticket, same status - nothing
@@ -100,11 +171,14 @@ if (next.action !== "implement") {
   allowStop();
 }
 
-// Work already in flight is not work being abandoned. A ticket sits in in-progress
-// while a delegated agent builds it, and in in-review while the user looks at it, and
-// the turn ends so that result can wake the agent. Nudging here asks for work already
-// taken, which it can answer only by waiting, so it gets said once and then held.
-if (next.status !== "todo") {
+// The review gates are a per-project switch (the review-gates skill), and they decide
+// who in-review waits for. With them on, a ticket may genuinely be parked for the user,
+// so the nudge is said once and then held. With them off, nothing on the board waits on
+// the user: in-review is work this agent finishes - verify it and move it to done - so
+// it is pushed like any other work. in-progress is different either way: a delegated
+// agent is building it, and the background_tasks check above already covers that wait.
+const gates = fs.existsSync(path.join(root, ".claude", "skills", "review-gates"));
+if (next.status === "in-progress" || (next.status === "in-review" && gates)) {
   fs.rmSync(counter, { force: true });
   sayOnce(
     `${next.item}:${next.status}`,
@@ -141,7 +215,9 @@ process.stdout.write(
       "AGENTS.md: keep going while next returns an item, and a milestone boundary is not a checkpoint to ask at.",
       `Take it now: ${next.hint}`,
       "",
-      "Stop only for a gate in AGENTS.md: destructive or irreversible actions, anything external-facing or security-sensitive, or a decision about what the product should be. Saying so plainly is a valid stop; announcing the next item and then ending the turn is not.",
+      gates
+        ? "Stop only for a review gate: destructive or irreversible actions, anything external-facing or security-sensitive, or a decision about what the product should be. Saying so plainly is a valid stop; announcing the next item and then ending the turn is not."
+        : "Announcing the next item and then ending the turn is not a stop.",
     ].join("\n"),
   }) + "\n",
 );

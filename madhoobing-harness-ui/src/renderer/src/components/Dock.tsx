@@ -77,9 +77,6 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal | null>(null)
   const [missing, setMissing] = useState(false)
-  // herdr owns the wheel inside its own interface, and a fresh install has no [ui] block
-  // saying how far a notch goes. Offer it once rather than editing their config unasked.
-  const [scroll, setScroll] = useState<{ path: string; configured: boolean } | null>(null)
   const [keys, setKeys] = useState(false)
 
   useEffect(() => {
@@ -93,7 +90,10 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
       cursorBlink: true,
       allowProposedApi: true,
       theme: themeColors(),
-      scrollback: 5000,
+      // Herdr and the focused app own history, so wheel events still pass through to them.
+      // xterm itself keeps none: recording Herdr's full-screen redraws here would expose
+      // blank and half-painted old frames instead of the application's real history.
+      scrollback: 0,
       // OSC 8 links - the ones a program marks up itself - go the same way.
       linkHandler: {
         activate: (_e, uri) => void window.harness.preview.navigate(uri),
@@ -131,13 +131,20 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
 
     terminal.onData((data) => void window.harness.terminal.write(project.id, data))
 
+    // Every resize is a SIGWINCH to every process in the session, and a full-screen TUI
+    // answers each one by repainting everything. Dragging the dock edge fires one per
+    // mouse move, so the pty hears about a drag once, when it settles.
+    let settle: ReturnType<typeof setTimeout> | undefined
     const resize = (): void => {
-      try {
-        fit.fit()
-        void window.harness.terminal.resize(project.id, terminal.cols, terminal.rows)
-      } catch {
-        /* the pane can be measured mid-layout */
-      }
+      clearTimeout(settle)
+      settle = setTimeout(() => {
+        try {
+          fit.fit()
+          void window.harness.terminal.resize(project.id, terminal.cols, terminal.rows)
+        } catch {
+          /* the pane can be measured mid-layout */
+        }
+      }, 150)
     }
     const ro = new ResizeObserver(resize)
     ro.observe(host.current)
@@ -146,6 +153,7 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
     return () => {
       live = false
       off()
+      clearTimeout(settle)
       ro.disconnect()
       window.removeEventListener('resize', resize)
       terminal.dispose()
@@ -186,10 +194,6 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
     localStorage.setItem('dockWidth', String(width))
   }, [width])
 
-  useEffect(() => {
-    void window.harness.terminal.scrollSettings().then((r) => r.ok && setScroll(r.data))
-  }, [])
-
   return (
     <aside className="dock" style={{ width }}>
       <div className="dock-grip" onMouseDown={startDrag} title="Drag to resize" />
@@ -228,29 +232,6 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
               brew install herdr
             </code>
           </div>
-        </div>
-      )}
-
-      {scroll && !scroll.configured && herdrInstalled && !missing && (
-        <div className="dock-tip">
-          <span>
-            Scrolling here is herdr's to do, and its config has no <code>[ui]</code> block yet.
-          </span>
-          <button
-            className="btn btn-sm"
-            onClick={() =>
-              void window.harness.terminal.configureScrolling().then((r) => {
-                if (!r.ok) return say(r.error)
-                setScroll(r.data)
-                say('herdr will scroll three lines a notch')
-              })
-            }
-          >
-            Set it up
-          </button>
-          <button className="btn btn-sm btn-ghost" onClick={() => setScroll({ ...scroll, configured: true })}>
-            Not now
-          </button>
         </div>
       )}
 

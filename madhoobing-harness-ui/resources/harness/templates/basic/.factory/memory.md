@@ -20,6 +20,6 @@ have to ask you.
 - <label>: <url, account, or note>
 
 Names and urls only. A password goes in `credentials.md` beside this file, which is
-gitignored and yours, or into Automic Vault with `av save NAME`:
+gitignored and yours:
 
 - Staging login: someone@example.com / see credentials.md

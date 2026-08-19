@@ -1,6 +1,9 @@
 ---
 name: harness-cli
 description: Use the factory CLI to read this project's work items, write tickets, and pick up the next one. Use at the start of a session, after finishing an item, when writing a ticket, or when unsure what to work on next.
+menu: how to drive the CLI, the ticket format, and the work loop
+order: 4
+harness: true
 ---
 
 # The factory CLI
@@ -33,20 +36,31 @@ milestone: a natural place to stop and verify, though not the only one. Whether 
 did it earlier at a ticket that carried more risk, is your call. Then keep going - a milestone
 boundary is somewhere to check the work, not somewhere to hand back the turn.
 
-Keep going while `next` returns an item.
+Keep going while `next` returns an item. A finished ticket is not an ending: the report that
+closes it is written in passing, and `./factory next` runs in the same turn. The only reply
+that hands the session back is `stop` - or a review gate, when this project has that skill on.
+
+## Milestones
+
+A milestone is created with its Goal and its "Ships when" list written in the same breath: run
+`./factory milestone new "<title>"`, then fill in the file it names, before writing any ticket for
+it. A title alone is not a milestone, and `./factory milestone list` marks one whose Goal was never
+written as `undefined`.
+
+`./factory milestone show <id>` is how a fresh session orients: it prints the milestone and its
+tickets grouped by status, so you can see what it is and where it stands in one command.
 
 A returned item is not a moment to check in: take it. Every result carries a `hint` with the exact
 command to run next, so there is never a guess about the next move. The reason `next` exists is so
 the work continues without a human in the loop for every step.
 
-**Done when:** `next` returns `stop`, or you have hit one of the gates below.
+**Done when:** `next` returns `stop`, or you have hit a review gate (if this project has them on).
 
 ## Where you genuinely stop and ask
 
-- Destructive or irreversible actions.
-- Anything external-facing, or that sends project content to a third party.
-- Anything security-sensitive, including credentials.
-- A decision about what the product should be, rather than how to build it.
+The `review-gates` skill holds the four cases that wait for the user: destructive,
+external-facing, security-sensitive, or a product decision. It is a per-project switch -
+when the project has turned it off, none of those pause the loop, and only `stop` ends it.
 
 Ask, get an answer, then carry on with the loop.
 
@@ -58,11 +72,13 @@ todo  ->  in-progress  ->  in-review  ->  done
 
 - `todo` - agreed but not started, including what is still being discussed
 - `in-progress` - being built right now
-- `in-review` - built, and you are verifying it: checks green, browser QA where it is user facing
+- `in-review` - built, and you are verifying it: the `verify` skill blind, browser QA where it is
+  user facing
 - `done` - verified
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
-for a human to bless it.
+for a human to bless it. The one exception is a ticket sitting at a review gate, in a project that
+has that skill on: that one parks in `in-review` until the user answers.
 
 Move a ticket when its real state changes, not when you start thinking about it. The folder is the
 status, so a ticket file carries no `status:` field and there is nothing to keep in sync.

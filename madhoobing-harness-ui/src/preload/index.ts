@@ -12,9 +12,11 @@ const api = {
     add: () => call<Project | null>('projects:add'),
     scan: () => call<Project[]>('projects:scan'),
     remove: (id: string) => call<void>('projects:remove', id),
-    skills: () => call<{ name: string; optional: boolean; summary: string }[]>('projects:skills'),
+    skills: () => call<{ name: string; optional: boolean; default: boolean; summary: string }[]>('projects:skills'),
     uninstallPlan: (id: string) => call<{ remove: string[]; keep: string[] }>('projects:uninstallPlan', id),
     uninstall: (id: string) => call<string[]>('projects:uninstall', id),
+    behind: () => call<string[]>('projects:behind'),
+    update: (id: string) => call<boolean>('projects:update', id),
     pickFolder: (title: string) => call<string | null>('projects:pickFolder', title),
     init: (dir: string, kind: string, withSkills: string[] = []) =>
       call<{ project: Project; skipped: string[]; workspace: string }>('projects:init', dir, kind, withSkills),
@@ -82,7 +84,7 @@ const api = {
     defaults: () => call<string[]>('skills:defaults'),
     setDefaults: (names: string[]) => call<string[]>('skills:setDefaults', names),
     of: (id: string) =>
-      call<{ name: string; optional: boolean; installed: boolean; summary: string }[]>('skills:of', id),
+      call<{ name: string; optional: boolean; default: boolean; installed: boolean; summary: string }[]>('skills:of', id),
     set: (id: string, name: string, on: boolean) => call<string>('skills:set', id, name, on),
   },
   theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },

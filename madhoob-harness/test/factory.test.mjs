@@ -296,6 +296,42 @@ test("a milestone-less ticket never reports a milestone", () => {
   assert.ok(!r.data.milestoneComplete);
 });
 
+// A done move is where sessions drift into reporting and stopping, so it is the one move
+// that must never come back silent: the hint says the board is still full and names the
+// exact next command.
+test("a done move with open work left carries a keep-going hint", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "new", "Two"], { cwd: dir });
+  const r = json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.match(r.data.hint, /1 ticket still open/);
+  assert.match(r.data.hint, /\.\/factory next/);
+});
+
+test("a done move that empties the board says so and points at next", () => {
+  const dir = project();
+  json(["ticket", "new", "Only one"], { cwd: dir });
+  const r = json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.match(r.data.hint, /board is empty/i);
+  assert.match(r.data.hint, /\.\/factory next/);
+});
+
+test("a move recreates a status folder git dropped", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  fs.rmSync(path.join(dir, ".factory/tickets/in-review"), { recursive: true, force: true });
+  const r = json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  assert.equal(r.data.to, "in-review");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/tickets/in-review", path.basename(r.data.path))));
+});
+
+test("a non-done move stays hintless", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  const r = json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  assert.ok(!r.data.hint);
+});
+
 test("another milestone still open does not suppress the signal", () => {
   const dir = project();
   json(["milestone", "new", "First"], { cwd: dir });
@@ -318,6 +354,78 @@ test("milestone new and list", () => {
   const list = json(["milestone", "list"], { cwd: dir });
   assert.equal(list.data.count, 2);
   assert.equal(list.data.milestones[0].title, "First release");
+});
+
+test("milestone new hands back the file to write the goal in", () => {
+  const dir = project();
+  const r = json(["milestone", "new", "First release"], { cwd: dir });
+  assert.match(r.data.hint, /\.factory\/milestones\/M1-first-release\.md/);
+  assert.match(r.data.hint, /Ships when/);
+  assert.match(
+    run(["milestone", "new", "Second release"], { cwd: dir }).stdout,
+    /\.factory\/milestones\/M2-second-release\.md/,
+  );
+});
+
+test("milestone list counts tickets and marks an unwritten goal undefined", () => {
+  const dir = project();
+  json(["milestone", "new", "First release"], { cwd: dir });
+  json(["ticket", "new", "One", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Two", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Loose"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+
+  const before = json(["milestone", "list"], { cwd: dir });
+  assert.deepEqual(before.data.milestones[0].tickets, { total: 2, done: 1 });
+  assert.equal(before.data.milestones[0].goalUndefined, true);
+  assert.match(run(["milestone", "list"], { cwd: dir }).stdout, /1\/2 done {2}undefined/);
+
+  const file = path.join(dir, ".factory", "milestones", "M1-first-release.md");
+  fs.writeFileSync(
+    file,
+    fs.readFileSync(file, "utf8").replace("One sentence on what shipping this gets us.", "Users can log in."),
+  );
+
+  const after = json(["milestone", "list"], { cwd: dir });
+  assert.equal(after.data.milestones[0].goal, "Users can log in.");
+  assert.equal(after.data.milestones[0].goalUndefined, false);
+  assert.doesNotMatch(run(["milestone", "list"], { cwd: dir }).stdout, /undefined/);
+});
+
+test("milestone show groups the tickets by status", () => {
+  const dir = project();
+  json(["milestone", "new", "First release"], { cwd: dir });
+  json(["ticket", "new", "One", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Two", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Three", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Elsewhere"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  json(["ticket", "move", "F002", "in-progress"], { cwd: dir });
+
+  const { code, data } = json(["milestone", "show", "m1"], { cwd: dir });
+  assert.equal(code, 0);
+  assert.equal(data.id, "M1");
+  assert.deepEqual(data.counts, { total: 3, done: 1 });
+  const by = Object.fromEntries(data.groups.map((g) => [g.status, g.tickets]));
+  assert.deepEqual(by.todo, [{ id: "F003", title: "Three" }]);
+  assert.deepEqual(by["in-progress"], [{ id: "F002", title: "Two" }]);
+  assert.deepEqual(by["in-review"], []);
+  assert.deepEqual(by.done, [{ id: "F001", title: "One" }]);
+  assert.match(data.hint, /no Goal/);
+
+  const human = run(["milestone", "show", "M1"], { cwd: dir }).stdout;
+  assert.match(human, /## Ships when/);
+  assert.match(human, /in-progress \(1\)\n {2}F002 {3}Two/);
+  assert.match(human, /1\/3 done/);
+  assert.doesNotMatch(human, /Elsewhere/);
+});
+
+test("milestone show refuses an id that does not exist", () => {
+  const dir = project();
+  const r = json(["milestone", "show", "M9"], { cwd: dir });
+  assert.equal(r.code, 2);
+  assert.equal(r.data.error.code, "no-such-milestone");
+  assert.match(r.data.next.command, /milestone list/);
 });
 
 // ─────────────────────────────────────────── step 7: next
@@ -347,12 +455,20 @@ test("every next result carries an actionable hint", () => {
   assert.equal(impl.hint, "./factory ticket move F001 in-progress");
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
 
-  // a taken ticket is waiting on something, and the hint says so before it names the
-  // move: "move it to done" alone reads as permission to close work the user owns
+  // in-progress waits on the build; in-review waits on nobody - the agent verifies
+  // and closes it itself, and the hint only mentions the user where gates are on
   const taken = json(["next"], { cwd: dir }).data.hint;
   assert.match(taken, /waiting on/);
   assert.match(taken, /\.\/factory ticket move F001 in-review/);
-  assert.match(taken, /waits on the user, say what you need and stop/);
+
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  const review = json(["next"], { cwd: dir }).data.hint;
+  assert.match(review, /Verify F001 yourself/);
+  assert.match(review, /\.\/factory ticket move F001 done/);
+  assert.match(review, /Only at a review gate/, "gates are on in a fresh project");
+
+  json(["skills", "disable", "review-gates", "--project", dir]);
+  assert.match(json(["next"], { cwd: dir }).data.hint, /Nothing on this board waits on the user/);
 });
 
 test("unknown milestone is refused with the command that fixes it", () => {
@@ -685,11 +801,179 @@ test("a project can be uninstalled and adopted again", () => {
   assert.equal(json(["next"], { cwd: dir }).data.action, "plan", "on a fresh board");
 });
 
+// ─────────────────────────────────────────── catching an old project up
+
+// What an adopted project's CLI looks like when it predates a command.
+const OLD_CLI =
+  "#!/usr/bin/env node\nprocess.stderr.write(`error: no command '${process.argv[2]}'\\n`);\nprocess.exit(2);\n";
+
+function vendored(dir, args) {
+  try {
+    return { code: 0, stdout: execFileSync(process.execPath, [path.join(dir, ".factory/cli.mjs"), ...args], {
+      encoding: "utf8",
+      cwd: dir,
+      stdio: ["ignore", "pipe", "pipe"],
+    }) };
+  } catch (e) {
+    return { code: e.status, stdout: e.stdout || "", stderr: e.stderr || "" };
+  }
+}
+
+test("update gives a project adopted before a command the command", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".factory/cli.mjs"), OLD_CLI);
+  fs.writeFileSync(path.join(dir, ".factory/version"), "0\n");
+  assert.equal(vendored(dir, ["skills", "list"]).code, 2, "the old copy has no skills command");
+
+  const r = json(["update", dir]);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.updated, true);
+  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), "1\n");
+
+  const after = vendored(dir, ["skills", "list"]);
+  assert.equal(after.code, 0);
+  assert.match(after.stdout, /verify/);
+});
+
+// A current CLI with no ./factory in front of it is still a project nobody can run a
+// command in, so "already current" has to mean the whole install, not one file.
+test("update restores a deleted shim", () => {
+  const dir = project();
+  fs.rmSync(path.join(dir, "factory"));
+
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, true);
+
+  const shim = execFileSync(path.join(dir, "factory"), ["skills", "list"], { cwd: dir, encoding: "utf8" });
+  assert.match(shim, /verify/);
+});
+
+test("update on a current project writes nothing", () => {
+  const dir = project();
+  // Dated back, so a rewrite with identical bytes still shows up as a new mtime.
+  // AGENTS.md is here so an unconditional rewrite of the skills region cannot pass either.
+  const files = [".factory/cli.mjs", ".factory/version", "factory", ".claude/skills/verify/SKILL.md", "AGENTS.md"];
+  const old = new Date("2020-01-01T00:00:00Z");
+  for (const f of files) fs.utimesSync(path.join(dir, f), old, old);
+
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, false);
+  for (const f of files) {
+    assert.equal(fs.statSync(path.join(dir, f)).mtime.getTime(), old.getTime(), `${f} was rewritten`);
+  }
+});
+
+test("update outside a project refuses and says so", () => {
+  const r = run(["update", tmp()]);
+  assert.equal(r.code, 3);
+  assert.match(r.stderr, /not a factory project/);
+});
+
+// A skill fix shipped in the templates has to reach the projects that already exist, or it
+// only ever reaches the ones created after it.
+test("update rewrites a skill that has drifted from the template", () => {
+  const dir = project();
+  const skill = path.join(dir, ".claude/skills/plan-review/SKILL.md");
+  const template = fs.readFileSync(skill, "utf8");
+  fs.writeFileSync(skill, "---\nname: plan-review\nharness: true\n---\n\nthe old text\n");
+  // A file the project added inside a harness skill goes with the rest of the old copy.
+  fs.writeFileSync(path.join(dir, ".claude/skills/plan-review/STALE.md"), "left over\n");
+
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, true);
+  assert.deepEqual(r.data.skills, ["plan-review"]);
+  assert.match(r.stdout, /\.claude\/skills\/plan-review/);
+  assert.equal(fs.readFileSync(skill, "utf8"), template, "the template text is back");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/plan-review/STALE.md")));
+  assert.ok(r.data.agreement, "and the agreement's skills region was rewritten");
+});
+
+// Every file of a skill, not just its SKILL.md.
+test("update rewrites the other files a skill carries", () => {
+  const dir = project();
+  const formats = path.join(dir, ".claude/skills/harness-cli/FORMATS.md");
+  const template = fs.readFileSync(formats, "utf8");
+  fs.writeFileSync(formats, "stale\n");
+
+  const r = json(["update", dir]);
+  assert.deepEqual(r.data.skills, ["harness-cli"], "the skill that drifted is the one named");
+  assert.equal(fs.readFileSync(formats, "utf8"), template);
+});
+
+test("update leaves a skill the project wrote itself byte-identical", () => {
+  const dir = project();
+  fs.mkdirSync(path.join(dir, ".claude/skills/theirs"));
+  fs.writeFileSync(path.join(dir, ".claude/skills/theirs/SKILL.md"), "theirs\n");
+  const before = hashTree(path.join(dir, ".claude/skills/theirs"));
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "stale\n");
+
+  const r = json(["update", dir]);
+  assert.deepEqual(r.data.skills, ["verify"], "only the harness's own is named");
+  assert.equal(hashTree(path.join(dir, ".claude/skills/theirs")), before);
+});
+
+// The oldest installs are exactly the ones whose skills predate the harness: true stamp, so
+// ownership is answered by the catalogue's names rather than by what is on disk.
+test("update refreshes harness skills installed before the frontmatter stamp", () => {
+  const dir = project();
+  const skill = path.join(dir, ".claude/skills/verify/SKILL.md");
+  const template = fs.readFileSync(skill, "utf8");
+  fs.writeFileSync(skill, template.replace(/^harness: true\n/m, "").replace(/\n$/, "\nold text\n"));
+
+  const r = json(["update", dir]);
+  assert.ok(r.data.skills.includes("verify"));
+  assert.equal(fs.readFileSync(skill, "utf8"), template);
+});
+
+test("update does not install a skill the project turned off", () => {
+  const dir = path.join(tmp(), "app");
+  json(["create", dir]);
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")), "optional, so absent");
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "stale\n");
+
+  json(["update", dir]);
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")), "and still absent");
+});
+
+// The copy inside a project has no templates beside it, so it can say the CLI is current but
+// must not claim the same about skills it cannot see.
+test("update from a project's own copy says the skills were left alone", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "stale\n");
+
+  const r = vendored(dir, ["update", "--json"]);
+  assert.equal(r.code, 0);
+  const data = JSON.parse(r.stdout);
+  assert.equal(data.updated, false);
+  assert.equal(data.skills, null, "unknown, not empty");
+  assert.match(data.note, /no copy of them/);
+  assert.equal(fs.readFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "utf8"), "stale\n");
+});
+
 // ─────────────────────────────────────────── the stop hook
 
+// One transcript line as Claude Code writes them: prose is message text, work is a tool
+// call. The hook must tell the difference - the agreement's own prose contains the words
+// "ticket move", so only a tool call may count as having taken work.
+const PROSE_LINE = JSON.stringify({
+  message: { content: [{ type: "text", text: "carry it to done: ticket move and factory next live in the loop." }] },
+});
+const WORK_LINE = JSON.stringify({
+  message: { content: [{ type: "tool_use", input: { command: "./factory next --json" } }] },
+});
+
+function transcriptOf(...lines) {
+  const p = path.join(tmp(), "transcript.jsonl");
+  fs.writeFileSync(p, lines.join("\n") + "\n");
+  return p;
+}
+
 function hook(dir, input) {
+  // The default caller is a session that took work: that is the case every pre-existing
+  // test means, and the question-session tests pass their own transcript instead.
+  const transcript_path = input?.transcript_path ?? transcriptOf(PROSE_LINE, WORK_LINE);
   const r = execFileSync(process.execPath, [path.join(dir, ".claude/hooks/keep-going.mjs")], {
-    input: JSON.stringify({ session_id: "test", cwd: dir, ...input }),
+    input: JSON.stringify({ session_id: "test", cwd: dir, transcript_path, ...input }),
     encoding: "utf8",
   });
   return r.trim() ? JSON.parse(r) : null;
@@ -716,6 +1000,19 @@ test("the stop hook lets the turn end when there is no work", () => {
   assert.equal(hook(dir), null);
 });
 
+// The hook's closing line points at the review gates, which are a per-project switch. With
+// the skill off, the line must not send the agent to gates the agreement no longer has.
+test("the hook only names the review gates while they are on", () => {
+  const dir = project();
+  json(["ticket", "new", "Still to do"], { cwd: dir });
+  assert.match(hook(dir).reason, /Stop only for a review gate/);
+
+  fs.rmSync(path.join(dir, ".claude/skills/review-gates"), { recursive: true, force: true });
+  const off = hook(dir);
+  assert.equal(off.decision, "block", "the loop itself still holds");
+  assert.ok(!/review gate/.test(off.reason));
+});
+
 test("the stop hook blocks the turn ending while work is unblocked", () => {
   const dir = project();
   json(["ticket", "new", "Still to do"], { cwd: dir });
@@ -738,7 +1035,21 @@ test("the stop hook lets the turn end while work is in flight", () => {
   assert.match(r.hookSpecificOutput.additionalContext, /F001/);
 
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
-  assert.notEqual(hook(dir)?.decision, "block", "in-review work must not trap the turn either");
+  assert.notEqual(hook(dir)?.decision, "block", "with gates on, in-review may be parked for the user");
+});
+
+// With the gates off, nothing on the board waits on the user - in-review is work the
+// agent finishes itself (verify, then done), so the hook pushes it like todo work.
+test("with review gates off, in-review work is pushed, not parked", () => {
+  const dir = project();
+  json(["skills", "disable", "review-gates", "--project", dir]);
+  json(["ticket", "new", "Built, unverified"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+
+  const r = hook(dir);
+  assert.equal(r.decision, "block");
+  assert.match(r.reason, /Verify F001 yourself/);
+  assert.match(r.reason, /Nothing on this board waits on the user/);
 });
 
 test("the reminder is said once and then the hook goes quiet", () => {
@@ -759,7 +1070,7 @@ test("the reminder is said once and then the hook goes quiet", () => {
 test("the spent budget is announced once rather than every turn", () => {
   const dir = project();
   json(["ticket", "new", "Endless"], { cwd: dir });
-  for (let i = 0; i < 25; i++) hook(dir);
+  for (let i = 0; i < 6; i++) hook(dir);
 
   assert.match(hook(dir).hookSpecificOutput.additionalContext, /handing control back|hand control back/i);
   for (let i = 0; i < 10; i++) assert.equal(hook(dir), null, "the cap must end the session, not narrate it");
@@ -793,7 +1104,7 @@ test("the stop hook gives control back after its continuation budget", () => {
 
   let blocked = 0;
   for (let i = 0; i < 30; i++) if (hook(dir)?.decision === "block") blocked++;
-  assert.equal(blocked, 25, "must stop blocking at the cap and stay stopped");
+  assert.equal(blocked, 6, "must stop blocking at the cap and stay stopped");
 
   // spent budget stays spent: no single release then blocking again
   assert.equal(hook(dir)?.decision, undefined);
@@ -802,7 +1113,7 @@ test("the stop hook gives control back after its continuation budget", () => {
 test("draining the board resets the continuation budget", () => {
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
-  for (let i = 0; i < 26; i++) hook(dir);
+  for (let i = 0; i < 8; i++) hook(dir);
   json(["ticket", "move", "F001", "done"], { cwd: dir });
   assert.equal(hook(dir), null);
 
@@ -892,6 +1203,21 @@ test("a new project has no vault unless it asks for one", () => {
   assert.ok(!/## Secrets/.test(agreement), "and nothing about it in the agreement");
   assert.ok(!/`secrets`/.test(agreement), "nor in the skills list");
   assert.ok(/`grill`/.test(agreement), "while the rest are still listed");
+
+  // An unchecked skill is unmentionable: a scaffold that name-drops the vault sends the
+  // agent reaching for a tool the project has not got. Sweep everything the harness wrote.
+  const walk = (d) =>
+    fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+      const full = path.join(d, e.name);
+      return e.isDirectory() ? walk(full) : /\.(md|mjs|json)$/.test(e.name) ? [full] : [];
+    });
+  for (const file of walk(dir)) {
+    const text = fs.readFileSync(file, "utf8");
+    assert.ok(
+      !/Automic|av inject|av save|\bvault\b/i.test(text),
+      `${path.relative(dir, file)} mentions the vault without the secrets skill`,
+    );
+  }
 });
 
 test("--with installs an optional skill and the words that go with it", () => {
@@ -915,6 +1241,57 @@ test("enable and disable rewrite the agreement both ways", () => {
   assert.ok(!/`secrets`/.test(after));
   assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")));
   assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "and nothing is stale");
+});
+
+// The review gates are agreement text carried by a skill, so on/off is the same switch as
+// every other optional skill - except this one starts on. A user who wants the agent to
+// push and deploy without asking turns it off per project, and the words leave with it.
+test("a new project has the review gates on", () => {
+  const dir = project();
+  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/review-gates/SKILL.md")));
+  assert.match(agreement, /## Review gates/);
+  assert.match(agreement, /Stop and say so plainly for/);
+  const listed = json(["skills", "list", "--project", dir]).data.skills.find((s) => s.name === "review-gates");
+  assert.deepEqual(
+    { optional: listed.optional, default: listed.default, installed: listed.installed },
+    { optional: true, default: true, installed: true },
+  );
+});
+
+test("disabling review-gates takes the stop-and-ask words out of the agreement", () => {
+  const dir = project();
+  json(["skills", "disable", "review-gates", "--project", dir]);
+  const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(!/Stop and say so plainly/.test(after));
+  assert.ok(!/`review-gates`/.test(after));
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")));
+  assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "and nothing is stale");
+
+  json(["skills", "enable", "review-gates", "--project", dir]);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /Stop and say so plainly for/);
+});
+
+// Removing a skill removes its words from the agreement, but memory and open tickets are
+// the project's own - a line saying "run av inject" re-teaches the tool to every future
+// session. Disable cannot rewrite them, so it must name them.
+test("disable warns when memory or open tickets still teach the removed tool", () => {
+  const dir = path.join(tmp(), "app");
+  json(["create", dir, "--with", "secrets"]);
+  fs.appendFileSync(path.join(dir, ".factory/memory.md"), "\n- the password is behind `av inject`.\n");
+  json(["ticket", "new", "Needs staging login"], { cwd: dir });
+  const ticket = fs.readdirSync(path.join(dir, ".factory/tickets/todo")).find((f) => f.endsWith(".md"));
+  fs.appendFileSync(path.join(dir, ".factory/tickets/todo", ticket), "\nRun av bless on the script first.\n");
+
+  const r = json(["skills", "disable", "secrets", "--project", dir]);
+  assert.deepEqual(r.data.lingering.sort(), [".factory/memory.md", `.factory/tickets/todo/${ticket}`]);
+  assert.match(r.data.note, /reword/);
+
+  // a clean project gets no warning at all
+  const clean = path.join(tmp(), "app");
+  json(["create", clean, "--with", "secrets"]);
+  const r2 = json(["skills", "disable", "secrets", "--project", clean]);
+  assert.equal(r2.data.lingering, undefined);
 });
 
 test("a skill the agreement depends on cannot be turned off", () => {
@@ -1083,5 +1460,53 @@ test("skills installed before the frontmatter stamp are still recognised", () =>
   assert.match(after, /- `grill` - turning a vague requirement/, "listed, with the harness's own words");
   assert.match(after, /- `secrets` - /);
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined);
-  assert.equal(json(["skills", "list", "--project", dir]).data.skills.filter((s) => s.installed).length, 11);
+  assert.equal(json(["skills", "list", "--project", dir]).data.skills.filter((s) => s.installed).length, 12);
+});
+
+// ─────────────────────────────────────────── the keep-going hook and session intent
+
+test("the hook stays silent for a session that only answered questions", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  assert.equal(hook(dir, { transcript_path: transcriptOf(PROSE_LINE) }), null);
+});
+
+test("the hook speaks for a session that took work and left the board full", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  assert.equal(hook(dir).decision, "block");
+});
+
+test("factory pause quiets the hook and next lifts the pause", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const p = json(["pause"], { cwd: dir });
+  assert.equal(p.code, 0);
+  assert.equal(hook(dir), null);
+  json(["next"], { cwd: dir });
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/hook-pause")));
+  assert.equal(hook(dir).decision, "block");
+});
+
+test("progress resets the continuation budget, so a big build is never capped", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "new", "Two"], { cwd: dir });
+
+  // five fruitless pushes on an unchanged board: most of the budget is spent
+  for (let i = 0; i < 5; i++) hook(dir);
+
+  // real progress: a ticket moves, the board changes, the fuse rewinds
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+
+  let blocked = 0;
+  for (let i = 0; i < 10; i++) if (hook(dir)?.decision === "block") blocked++;
+  assert.equal(blocked, 6, "a fresh budget after progress, not the tail of the old one");
+});
+
+test("the hook stays silent while background work runs", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  assert.equal(hook(dir, { background_tasks: [{ id: "b1" }] }), null);
 });

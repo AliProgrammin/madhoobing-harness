@@ -80,14 +80,14 @@ function send(win: BrowserWindow | null, projectId: string, data: string): void 
   win.webContents.send('terminal:data', { projectId, data })
 }
 
-/** Attach to a project's terminal, starting it if this is the first time.
+/** Attach to a project's terminal. Always a fresh herdr client.
  *
- *  What runs in here is herdr, a full-screen TUI, and a TUI has a screen rather than a
- *  history. Replaying what it printed - which is what this used to do, to keep a
- *  reattaching window from looking blank - paints every past frame of its interface one
- *  over another, and the result is the doubled sidebars and overlapping tables that made
- *  the dock look broken. So ask it to redraw instead: a resize it has to react to, then
- *  back, and the next frame is the true current screen. */
+ *  A reused client looks cheaper, but the xterm in the window is new every time the dock
+ *  opens, and only an attach makes herdr send its terminal setup - alternate screen,
+ *  bracketed paste, and above all mouse tracking. An xterm that never heard mouse
+ *  tracking is on falls back to turning the wheel into arrow keys, which is how
+ *  scrolling in a reopened dock ended up typing into the agent. The client is only a
+ *  view: agents live in the session server, which this never touches. */
 export function open(
   win: BrowserWindow | null,
   projectId: string,
@@ -98,15 +98,8 @@ export function open(
 ): { herdr: boolean } {
   const existing = terminals.get(projectId)
   if (existing) {
-    existing.pty.resize(Math.max(cols - 1, 2), rows)
-    setTimeout(() => {
-      try {
-        existing.pty.resize(cols, rows)
-      } catch {
-        /* it may have exited between the two halves of the nudge */
-      }
-    }, 40)
-    return { herdr: true }
+    terminals.delete(projectId)
+    existing.pty.kill()
   }
 
   const herdr = herdrPath()
@@ -127,8 +120,13 @@ export function open(
   const terminal: Terminal = { projectId, pty }
   terminals.set(projectId, terminal)
 
-  pty.onData((data) => send(win, projectId, data))
+  pty.onData((data) => {
+    if (terminals.get(projectId) === terminal) send(win, projectId, data)
+  })
   pty.onExit(({ exitCode }) => {
+    // A replaced client exits after its successor is already in the map; only the client
+    // still on record gets to clean up or announce anything.
+    if (terminals.get(projectId) !== terminal) return
     terminals.delete(projectId)
     if (!win || win.isDestroyed()) return
     send(win, projectId, `\r\n\x1b[38;5;244m[herdr detached, exit ${exitCode}]\x1b[0m\r\n`)

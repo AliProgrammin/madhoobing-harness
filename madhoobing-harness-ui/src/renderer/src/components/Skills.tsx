@@ -5,6 +5,7 @@ import { Icon } from '../icons'
 interface Skill {
   name: string
   optional: boolean
+  default: boolean
   installed: boolean
   summary: string
 }
@@ -76,8 +77,11 @@ export function Skills({
   }
 
   // A skill the agreement leans on is not a choice, so it is shown as the fixture it is.
-  const optional = skills.filter((s) => s.optional)
+  // A default-on skill (review-gates) starts on in every new project, so without a project
+  // it is not a checkbox: the off switch lives inside each project.
+  const optional = skills.filter((s) => s.optional && (projectId || !s.default))
   const fixed = skills.filter((s) => !s.optional)
+  const preset = projectId ? [] : skills.filter((s) => s.optional && s.default)
 
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
@@ -118,6 +122,23 @@ export function Skills({
                   </label>
                 )
               })}
+            </div>
+          )}
+
+          {preset.length > 0 && (
+            <div>
+              <div className="stat-k" style={{ marginBottom: 7 }}>On to start - turn off inside a project</div>
+              <div className="picks">
+                {preset.map((s) => (
+                  <div key={s.name} className="pick" style={{ opacity: 0.62, cursor: 'default' }}>
+                    <Icon name="bolt" size={12} />
+                    <span>
+                      <b>{s.name}</b>
+                      <small>{s.summary || 'on in every new project'}</small>
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

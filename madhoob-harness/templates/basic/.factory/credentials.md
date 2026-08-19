@@ -9,6 +9,5 @@ Write whatever helps. One line each, label first:
 - Staging admin: someone@example.com / hunter2
 - Seeded user: demo@example.com / demo1234
 
-For anything that would hurt to lose, use Automic Vault instead - `av save NAME` keeps the
-value out of every file, and `av inject +NAME -- <command>` gets it to the process that needs
-it without it passing through anyone.
+Keep it to test logins - throwaway values for this project. Anything that would really hurt
+to lose belongs in a proper secret store, not in a file.

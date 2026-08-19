@@ -1,6 +1,9 @@
 ---
 name: design-mock
 description: Build a standalone high-fidelity mock of a UI and put it in front of the user before any of it is implemented. Use when a feature has a user-facing surface, when the user asks for a mock, prototype or design, or before writing tickets for anything with screens.
+menu: a clickable high-fidelity mock in front of the user before anything is implemented
+order: 9
+harness: true
 ---
 
 # Design mock

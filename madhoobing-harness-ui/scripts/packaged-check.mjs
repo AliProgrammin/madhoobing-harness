@@ -8,7 +8,17 @@ import os from 'node:os'; import path from 'node:path'; import crypto from 'node
 
 const ROOT = process.cwd(), LAB = path.resolve(ROOT, '..')
 const APP = path.join(ROOT, 'dist/mac-arm64/Harness.app/Contents/MacOS/Harness')
-const project = path.join(LAB, 'project9-lxin-lklrg')
+const bundledCli = path.join(ROOT, 'dist/mac-arm64/Harness.app/Contents/Resources/harness/bin/factory.mjs')
+
+// The probe project is scaffolded fresh by the bundle under test, so this check never
+// depends on a scratch project someone may have reset since the last run.
+const probe = await fs.mkdtemp(path.join(os.tmpdir(), 'pk-probe-'))
+const project = path.join(probe, 'packaged-probe')
+execFileSync(process.execPath, [bundledCli, 'create', project])
+execFileSync(process.execPath, [bundledCli, 'ticket', 'new', 'Probe one', '--project', project])
+execFileSync(process.execPath, [bundledCli, 'ticket', 'new', 'Probe two', '--project', project])
+execFileSync(process.execPath, [bundledCli, 'ticket', 'move', 'F001', 'done', '--project', project])
+
 const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'pk-'))
 await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
   id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
@@ -54,8 +64,12 @@ if (hasTerminal) {
 // The embedded harness has to be found at its packaged location.
 const cli = path.join(ROOT, 'dist/mac-arm64/Harness.app/Contents/Resources/harness/bin/factory.mjs')
 check('the harness ships with the app', await fs.stat(cli).then(() => true).catch(() => false))
+// Compared against the repo's embedded copy rather than a count, so adding a skill to the
+// harness can never leave this check behind.
 const skills = await fs.readdir(path.join(path.dirname(cli), '../templates/basic/.claude/skills')).catch(() => [])
-check('every skill ships with it', skills.length === 11, `${skills.length} skills`)
+const expected = await fs.readdir(path.join(ROOT, 'resources/harness/templates/basic/.claude/skills')).catch(() => [])
+const missing = expected.filter((s) => !skills.includes(s))
+check('every skill ships with it', expected.length > 0 && missing.length === 0, missing.length ? `missing ${missing.join(', ')}` : `${skills.length} skills`)
 
 // Shipping the harness is not the same as it working once shipped. The installer strips
 // directories that hold nothing but a .gitkeep, which silently produced projects with no

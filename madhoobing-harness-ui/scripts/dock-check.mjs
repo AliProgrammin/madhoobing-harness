@@ -88,9 +88,8 @@ if (spot) {
   check('clicking a url in the terminal opens it here', false, 'no url on screen')
 }
 
-// Scrolling is herdr's, and the only honest proof is herdr's own answer. A wheel over the
-// terminal has to move the pane's offset from the bottom - if the event never reaches it,
-// this stays at zero however good the terminal looks.
+// The wheel belongs to the focused application. Herdr uses it for shell history and Claude
+// Code uses it for earlier conversation messages. xterm's own duplicate history stays off.
 await page.keyboard.type(' ', { delay: 40 })
 await page.keyboard.type('seq 1 300', { delay: 10 })
 await page.keyboard.press('Enter')
@@ -108,17 +107,29 @@ for (let i = 0; i < 6; i++) {
 const scrolled = paneScroll()
 check('herdr keeps scrollback to scroll through', rested.max_offset_from_bottom > 100, `${rested.max_offset_from_bottom} lines`)
 check(
-  'the wheel scrolls the pane',
+  'the wheel reaches the focused pane',
   scrolled.offset_from_bottom > 0,
   `offset ${rested.offset_from_bottom} -> ${scrolled.offset_from_bottom}`,
 )
-// A wheel event is one notch however large its delta, so coming back takes as many
-// notches as it took to leave, plus a few to land on the bottom.
+const outerScroll = await page.evaluate(() => {
+  const viewport = document.querySelector('.dock .xterm-viewport')
+  const terminal = document.querySelector('.dock .xterm')
+  return {
+    top: viewport?.scrollTop ?? -1,
+    extra: viewport && terminal ? viewport.scrollHeight - terminal.clientHeight : -1,
+  }
+})
+check(
+  'xterm does not keep a second history of herdr redraws',
+  outerScroll.top === 0 && outerScroll.extra <= 1,
+  `scrollTop ${outerScroll.top}, extra height ${outerScroll.extra}`,
+)
+await page.screenshot({ path: '.factory/artifacts/e2e/21-dock-scroll.png' })
 for (let i = 0; i < 10; i++) {
   await page.mouse.wheel(0, 240)
   await page.waitForTimeout(160)
 }
-check('and scrolling back down returns to the live view', paneScroll().offset_from_bottom === 0)
+check('scrolling down returns to the live view', paneScroll().offset_from_bottom === 0)
 
 // Reattaching used to replay every byte herdr had printed, which painted its interface
 // over itself. What comes back now is one frame, so the sidebar appears exactly once.
@@ -138,6 +149,26 @@ check(
   `"spaces" appears ${(back.match(/spaces/g) || []).length} time(s)`,
 )
 await page.screenshot({ path: '.factory/artifacts/e2e/24-dock-reattach.png' })
+
+// The wheel after a reattach is the real test of the attach: the new xterm only knows
+// herdr owns the mouse if the attach told it so. A reused client never says it again,
+// and the fallback - the wheel typing arrow keys into the agent - is what this catches.
+const backBox = await page.locator('.dock .term-host').boundingBox()
+for (let i = 0; i < 6; i++) {
+  await page.mouse.move(backBox.x + backBox.width / 2, backBox.y + backBox.height / 2)
+  await page.mouse.wheel(0, -240)
+  await page.waitForTimeout(200)
+}
+check(
+  'the wheel still scrolls after reattaching',
+  paneScroll().offset_from_bottom > 0,
+  `offset ${paneScroll().offset_from_bottom}`,
+)
+for (let i = 0; i < 10; i++) {
+  await page.mouse.wheel(0, 240)
+  await page.waitForTimeout(160)
+}
+check('and returns to the live view', paneScroll().offset_from_bottom === 0)
 
 // The session outlives the window: that is the whole reason herdr owns the processes.
 const sock = path.join(os.homedir(), '.config/herdr/sessions', session, 'herdr.sock')

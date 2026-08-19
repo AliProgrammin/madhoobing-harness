@@ -132,7 +132,10 @@ svg{display:block;flex:none}
   grid-template-areas:"now attn" "lav lav" "proj proj";
   grid-template-rows:auto auto minmax(0,1fr);
 }
-.box-now{grid-area:now} .box-attn{grid-area:attn}
+.box-now{grid-area:now}
+/* The queue is capped and scrolls inside, so a long one cannot push Review sessions and
+   Projects off the screen. The header, and its count, stay put. */
+.box-attn{grid-area:attn;max-height:296px}
 /* Hugs its content when there are few projects, fills and scrolls when there are many.
    An empty bordered box stretched down the screen reads as something missing. */
 .box-proj{grid-area:proj;align-self:start;max-height:100%}
@@ -267,7 +270,7 @@ svg{display:block;flex:none}
 
 .lane-app{font:11.5px/1 var(--f-mono);color:var(--text-3);display:flex;align-items:center;gap:6px}
 .live{width:5px;height:5px;border-radius:var(--r-full);background:var(--work)}
-.lane-need{display:flex;justify-content:flex-end}
+.lane-need{display:flex;justify-content:flex-end;gap:6px}
 .need-pill{
   display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:var(--r-full);
   background:#FFB0201F;color:var(--wait);font:600 11px/1 var(--f-sans);white-space:nowrap;
@@ -621,3 +624,13 @@ svg{display:block;flex:none}
   padding:3px 5px;border-radius:4px;background:var(--track);color:var(--text-3);
   border:1px solid var(--line-soft);
 }
+
+/* The behind-gate: an old harness is asked about where the terminal would be. */
+.behind-ask{display:flex;align-items:center;justify-content:center;height:100%;padding:24px;background:var(--bg-2, var(--bg))}
+.behind-card{
+  display:flex;flex-direction:column;gap:12px;max-width:420px;
+  padding:20px 22px;border:1px solid var(--line-soft);border-radius:10px;background:var(--panel, var(--bg));
+}
+.behind-card b{font-size:14px}
+.behind-card p{font-size:12px;line-height:1.55;margin:0}
+.behind-actions{display:flex;gap:10px;margin-top:4px}

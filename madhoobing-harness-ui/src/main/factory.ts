@@ -409,6 +409,25 @@ export async function uninstall(cli: string, dir: string): Promise<string[]> {
   return res?.removed ?? []
 }
 
+/** Whether a project's vendored CLI is older than the one the app carries. A project keeps
+ *  whatever CLI it was adopted with, so an old one silently lacks newer commands. The app
+ *  only reports it: fixing it is a write to .factory, which only the CLI does. */
+export async function behind(cli: string, dir: string): Promise<boolean> {
+  try {
+    const [ours, theirs] = await Promise.all([fs.readFile(cli, 'utf8'), fs.readFile(cliPath(dir), 'utf8')])
+    return ours !== theirs
+  } catch {
+    // A project with no CLI to compare is a broken install, not a stale one, and the
+    // board's own error already says so.
+    return false
+  }
+}
+
+export async function update(cli: string, dir: string): Promise<boolean> {
+  const res = await embedded(cli, dir, ['update'])
+  return Boolean(res?.updated)
+}
+
 export async function moveTicket(dir: string, id: string, to: Status): Promise<any> {
   return factory(dir, ['ticket', 'move', id, to])
 }

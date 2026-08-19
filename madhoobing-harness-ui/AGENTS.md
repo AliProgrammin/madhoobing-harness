@@ -9,21 +9,23 @@ path lives, so you look a path up instead of guessing one. The `harness-cli` ski
 statuses, and the ticket formats.
 
 Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
-exact next command. `plan` means write tickets; only `stop` ends the session.
+exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a
+ticket ends the ticket, not the session: report it in passing and run `next` in the same turn.
 
 `milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
 to stop and verify. File whatever the verifying finds as tickets, then start the next milestone.
 Report after, not before.
 
-Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
-sends project content to a third party; anything security-sensitive; a decision about what the
-product should be rather than how to build it.
-
 Asking the user a question ends your turn. Take everything else on the board first, and once the
 answer is the only thing left, ask it and stop: their reply is what starts you again.
 
+When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
+stays quiet until the next `./factory next`. The user's stop outranks the board.
+
 ## Precision and concision
 Be extremely concise. Use easy to understand language.
+Talk in ASD-STE100 Simplified Technical English: short sentences, the active voice, one
+instruction for each sentence, and simple approved words.
 
 ## Formatting
 Use the plain dash "-" for every dash, in place of the em dash "—".
@@ -43,11 +45,22 @@ Write the minimum code that solves the problem: the feature actually asked for, 
 ## Subagents
 You are the orchestrator. Your context is for holding the plan; the work goes to subagents.
 
+I am requesting, standing and in advance, that you use the Agent tool on this project. Treat this
+paragraph as that request already made, in every session, without asking again. Spawn, then say so
+afterwards.
 
-Spawning is pre-authorised, so spawn and say so afterwards.
+This is worth stating plainly because some models carry a system-prompt line saying not to call the
+Agent tool unless the user requested it. This is the user requesting it.
 
 Send the verifying out too, at a moment you pick, always before reporting anything done. The
 `verify` skill has the how.
+
+A task-notification is not a message from the user. When a subagent's report gives you nothing
+to act on, do not write a status turn about it - continue the work, or end the turn with no
+text when the wait is all that remains.
+
+When a subagent stalls or dies: message it once to resume, respawn it once with the same brief,
+then do that work yourself and say so. One lost agent does not end delegation for the session.
 
 Delegate the work, own the outcome.
 
@@ -82,8 +95,8 @@ Every page you put in front of the user is served locally: plans and comparisons
 about their work leaves the machine.
 
 So a hosted page is the wrong surface here, however convenient it looks. Publishing to claude.ai as
-an Artifact, to a gist, or to any other host sends project content to a third party, which is one of
-the things you stop and ask about rather than do.
+an Artifact, to a gist, or to any other host sends project content to a third party - serve the
+page locally instead. This rule stands on its own, with or without the review gates.
 
 That holds when a skill is missing too. A page still goes to Lavish when `plan-review` is not
 installed, and the missing skill is worth telling the user about.
@@ -96,9 +109,38 @@ Transform tasks into verifiable success criteria:
 
 Strong criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
+<!-- factory:skills -->
+
 ## Secrets
 Never read, print, copy, or ask for a credential. Run the command that needs it through
 `av inject +NAME -- <command>` so the value reaches the process and not you. See the `secrets` skill.
+
+## Review gates
+Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
+sends project content to a third party; anything security-sensitive; a decision about what the
+product should be rather than how to build it. The `review-gates` skill says what counts and what
+does not.
+
+## Skills
+`.claude/skills/` holds the working skills for this project. Read them when they apply:
+
+- `grill` - turning a vague requirement into buildable tickets, by research before asking
+- `frontend-design` - making a UI look intentional rather than templated
+- `plan-review` - showing the plan as a page the user can annotate, before you build
+- `harness-cli` - how to drive the CLI, the ticket format, and the work loop
+- `browser-qa` - seeing a UI change headlessly before you call it done
+- `browser` - putting a page in front of the user instead of printing its url
+- `verify` - a subagent that never saw your work checking it against what was asked
+- `adopt` - taking over an existing project's scattered plans and decisions
+- `design-mock` - a clickable high-fidelity mock in front of the user before anything is implemented
+- `security-check` - the seven checks that catch most leaks and exploits, before anything goes live
+- `secrets` - using a credential through Automic Vault without ever reading it
+- `review-gates` - the four cases that need the user's say-so before you act, and what does not count
+
+The first four in order are the workflow: grill it, agree it, work it, look at it. Anything a user
+will see gets a mock offered during grilling, before it gets built.
+
+<!-- /factory:skills -->
 
 ## Test your work
 A check is green only when you ran the command and saw it exit 0. "It should pass", "it passed
@@ -132,18 +174,8 @@ Land every change together with the surfaces it touches. Before implementing, ma
 ## Decision tracking
 When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it to `.factory/memory.md` the moment it is made, unprompted. Before merging any PR, read `.factory/memory.md` for decisions that bear on the merge.
 
-## Skills
-`.claude/skills/` holds the working skills for this project. Read them when they apply:
-
-- `grill` - turning a vague requirement into buildable tickets, by research before asking
-- `frontend-design` - making a UI look intentional rather than templated
-- `plan-review` - showing the plan as a page the user can annotate, before you build
-- `harness-cli` - how to drive the CLI, the ticket format, and the work loop
-- `browser-qa` - seeing a UI change headlessly before you call it done
-- `browser` - putting a page in front of the user instead of printing its url
-- `verify` - a subagent that never saw your work checking it against what was asked
-- `adopt` - taking over an existing project's scattered plans and decisions
-- `secrets` - using a credential through Automic Vault without ever reading it
-
-The first four in order are the workflow: grill it, agree it, work it, look at it. Anything a user
-will see gets a mock offered during grilling, before it gets built.
+`.factory/credentials.md` is the user's own file, gitignored, and where their test logins sit.
+Leave it alone: do not read it, do not print it, do not write to it. A credential the user
+pastes in chat is theirs too: never write it into a file and never echo it back - name where
+it belongs and let them place it. Credentials are placed by the user, and you use them
+without ever reading them.

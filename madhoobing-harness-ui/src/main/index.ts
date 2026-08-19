@@ -296,6 +296,19 @@ function register(): void {
     terminal.detach(id)
     return removed
   })
+  // Which projects are on an older CLI than the app's. Answered for the whole list at
+  // once, because the dashboard asks about every lane at the same moment.
+  handle('projects:behind', async () => {
+    const cli = harnessCli()
+    const projects = await registry.list()
+    const stale = await Promise.all(projects.map((p) => factoryApi.behind(cli, p.path)))
+    return projects.filter((_, i) => stale[i]).map((p) => p.id)
+  })
+  handle('projects:update', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.update(harnessCli(), p.path)
+  })
   handle('projects:pickFolder', async (title: string) => {
     const res = await dialog.showOpenDialog(win!, {
       properties: ['openDirectory', 'createDirectory'],

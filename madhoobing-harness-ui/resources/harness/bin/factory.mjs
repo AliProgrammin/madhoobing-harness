@@ -145,6 +145,13 @@ function readSkill(from, name) {
     menu: data.menu || "",
     order: Number(data.order || 999),
     optional: String(data.optional) === "true",
+    // An optional skill is off until asked for; `default: on` flips that one way - it is
+    // installed at create and init, and stays a per-project switch the user can turn off.
+    defaultOn: String(data.default) === "on",
+    // Words that betray the skill's tool. Disable scans the project's memory and open
+    // tickets for them, because a memory line naming the tool keeps teaching it after
+    // the project turned it off.
+    keywords: String(data.keywords || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
     // Stamped into every skill the harness ships, so a project's own skills stay its own
     // even when this CLI is the copy inside .factory and has no templates to compare with.
     ours: String(data.harness) === "true",
@@ -275,9 +282,66 @@ function dropUnwanted(dir, flags) {
       .filter(Boolean),
   );
   for (const skill of catalogue(dir))
-    if (skill.optional && !wanted.has(skill.name))
+    if (skill.optional && !skill.defaultOn && !wanted.has(skill.name))
       fs.rmSync(path.join(skillsDir(dir), skill.name), { recursive: true, force: true });
   writeRegion(dir);
+}
+
+/** Every file under a directory as relative path -> bytes, so two skill folders can be
+ *  compared whole. A skill is more than its SKILL.md - harness-cli ships a FORMATS.md beside
+ *  it - and a refresh that only looked at SKILL.md would leave the rest frozen. */
+function dirFiles(dir) {
+  const files = new Map();
+  const walk = (at, prefix) => {
+    for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(path.join(at, entry.name), rel);
+      else files.set(rel, fs.readFileSync(path.join(at, entry.name)));
+    }
+  };
+  walk(dir, "");
+  return files;
+}
+
+function sameTree(a, b) {
+  if (!fs.existsSync(a) || !fs.existsSync(b)) return false;
+  const ours = dirFiles(a);
+  const theirs = dirFiles(b);
+  if (ours.size !== theirs.size) return false;
+  for (const [rel, bytes] of ours) {
+    const other = theirs.get(rel);
+    if (!other || !bytes.equals(other)) return false;
+  }
+  return true;
+}
+
+/** The harness skills a project has that no longer match the templates.
+ *
+ *  Ownership here is by name against the catalogue rather than the `harness: true` stamp:
+ *  a project installed before that stamp existed has skills carrying no stamp at all, and
+ *  those are exactly the oldest and stalest copies. A directory the templates do not name is
+ *  the project's own and never appears in this list. Skills the project does not have are not
+ *  installed either - a refresh is not an enable. */
+function staleSkills(root) {
+  const from = path.join(TEMPLATES, "basic", ".claude", "skills");
+  const here = skillsDir(root);
+  if (!haveTemplates() || !fs.existsSync(here)) return [];
+  const present = new Set(fs.readdirSync(here));
+  return catalogue()
+    .filter((s) => present.has(s.name) && !sameTree(path.join(from, s.name), path.join(here, s.name)))
+    .map((s) => s.name);
+}
+
+/** Rewrite each named skill from the template, whole directory at a time, then put the
+ *  agreement's skills region back in step with what is now on disk. */
+function refreshSkills(root, names) {
+  const from = path.join(TEMPLATES, "basic", ".claude", "skills");
+  for (const name of names) {
+    const to = path.join(skillsDir(root), name);
+    fs.rmSync(to, { recursive: true, force: true });
+    fs.cpSync(path.join(from, name), to, { recursive: true });
+  }
+  return writeRegion(root);
 }
 
 function ignoreCredentials(dir) {
@@ -300,6 +364,7 @@ function cmdSkills(positional, flags) {
   const all = catalogue(root).map((s) => ({
     name: s.name,
     optional: s.optional,
+    default: s.defaultOn,
     installed: have.has(s.name),
     summary: s.menu,
   }));
@@ -340,9 +405,48 @@ function cmdSkills(positional, flags) {
   }
 
   const agreement = writeRegion(root);
+
+  // Removing the skill removes its words from the agreement, but not from what the
+  // project wrote for itself. A memory line or an open ticket that names the tool keeps
+  // teaching it, so disable names those files while someone is looking.
+  let lingering = [];
+  if (sub === "disable" && known.keywords.length) {
+    const candidates = [path.join(root, HOME, "memory.md")];
+    for (const status of ["todo", "in-progress", "in-review"]) {
+      const dir = path.join(root, HOME, "tickets", status);
+      if (fs.existsSync(dir))
+        for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) candidates.push(path.join(dir, f));
+    }
+    lingering = candidates
+      .filter((f) => {
+        try {
+          const text = fs.readFileSync(f, "utf8").toLowerCase();
+          return known.keywords.some((k) => text.includes(k));
+        } catch {
+          return false;
+        }
+      })
+      .map((f) => path.relative(root, f));
+  }
+
   out(
-    { status: "ok", command: `skills ${sub}`, skill: name, agreement, hint: "./factory skills list" },
-    `${sub}d ${name}\n  ${agreement} rewritten`,
+    {
+      status: "ok",
+      command: `skills ${sub}`,
+      skill: name,
+      agreement,
+      ...(lingering.length
+        ? {
+            lingering,
+            note: `these still mention ${name}'s tool - reword them, or agents will keep reaching for it`,
+          }
+        : {}),
+      hint: "./factory skills list",
+    },
+    `${sub}d ${name}\n  ${agreement} rewritten` +
+      (lingering.length
+        ? `\n\n  still mentioning its tool - reword these, or agents will keep reaching for it:\n${lingering.map((f) => `    ${f}`).join("\n")}`
+        : ""),
   );
 }
 
@@ -447,14 +551,30 @@ function allocateId(root, letter) {
   return letter + String(max + 1).padStart(3, "0");
 }
 
+// Kept exact so a milestone nobody has written yet can be told apart from one that was.
+const MILESTONE_GOAL_PLACEHOLDER = "One sentence on what shipping this gets us.";
+
+// "" means the milestone has no goal: either empty or still the scaffold's line.
+function milestoneGoal(body) {
+  const m = body.match(/^## Goal\s*\n([\s\S]*?)(?=\n## |$)/m);
+  const text = m ? m[1].trim() : "";
+  return text === MILESTONE_GOAL_PLACEHOLDER ? "" : text;
+}
+
 function readMilestones(root) {
   const dir = path.join(root, HOME, "milestones");
   if (!fs.existsSync(dir)) return [];
   const out = [];
   for (const file of fs.readdirSync(dir).sort()) {
     if (!file.endsWith(".md")) continue;
-    const { data } = parseFrontmatter(fs.readFileSync(path.join(dir, file), "utf8"));
-    out.push({ id: data.id || file.split("-")[0], title: data.title || "", path: path.join(HOME, "milestones", file) });
+    const { data, body } = parseFrontmatter(fs.readFileSync(path.join(dir, file), "utf8"));
+    out.push({
+      id: data.id || file.split("-")[0],
+      title: data.title || "",
+      path: path.join(HOME, "milestones", file),
+      goal: milestoneGoal(body),
+      body,
+    });
   }
   return out;
 }
@@ -472,6 +592,8 @@ const STATUS_RANK = { "in-progress": 0, "in-review": 1, todo: 2, done: 99 };
 
 const VERSION = "1";
 
+const SHIM = `#!/bin/sh\nexec node "$(dirname "$0")/${PATHS.cli}" "$@"\n`;
+
 // The CLI travels with the project: nothing is installed globally, so a project is
 // self-contained and works on any machine with node.
 function installCli(dir) {
@@ -481,9 +603,24 @@ function installCli(dir) {
 
   const shim = path.join(dir, "factory");
   const existed = fs.existsSync(shim);
-  fs.writeFileSync(shim, `#!/bin/sh\nexec node "$(dirname "$0")/${PATHS.cli}" "$@"\n`);
+  fs.writeFileSync(shim, SHIM);
   fs.chmodSync(shim, 0o755);
   return existed;
+}
+
+/** Everything installCli writes, exactly as it writes it. A project is only current when
+ *  all three are: a current CLI with no ./factory in front of it is still a project nobody
+ *  can run a command in. */
+function cliIsCurrent(root) {
+  const is = (rel, text) => {
+    const file = path.join(root, rel);
+    return fs.existsSync(file) && fs.readFileSync(file, "utf8") === text;
+  };
+  return (
+    is(PATHS.cli, fs.readFileSync(fileURLToPath(import.meta.url), "utf8")) &&
+    is(PATHS.version, VERSION + "\n") &&
+    is("factory", SHIM)
+  );
 }
 
 // Every command ends by saying where things live. An agent that has just been told
@@ -693,6 +830,63 @@ function cmdUninstall(positional, flags) {
   );
 }
 
+// The CLI and the skills are both vendored on the day a project is adopted and nothing
+// refreshed them, so a project kept whatever commands and whatever skill text existed then -
+// a skill fix shipped in the templates never reached a project that already existed. This is
+// the refresh for both. The board and memory are the project's own work and are never touched.
+//
+// Only skills the project already has are rewritten: an optional skill left off stays off,
+// and a skill the project wrote itself is not the harness's to rewrite.
+const NO_TEMPLATES = `skills were left alone: ${PATHS.cli} has no copy of them to refresh from - run factory update from the harness, or use the app`;
+
+function cmdUpdate(positional, flags) {
+  const from = path.resolve(positional[0] || flags.project || process.cwd());
+  const root = findRoot(from);
+  if (!root) {
+    fail("not-a-project", `${from} is not a factory project (looked for ${HOME}/tickets/todo upwards)`, {
+      command: "factory init <directory>",
+    });
+  }
+
+  const cliStale = !cliIsCurrent(root);
+  // null, not [], when there are no templates beside this copy: "none were stale" and "none
+  // could be looked at" are different answers and only one of them is safe to call current.
+  const stale = haveTemplates() ? staleSkills(root) : null;
+
+  if (!cliStale && !stale?.length) {
+    return out(
+      // null, not [], so a reader of `skills` alone cannot mistake "could not look" for
+      // "nothing stale".
+      { status: "ok", command: "update", project: root, updated: false, version: VERSION, skills: stale,
+        ...(stale ? {} : { note: NO_TEMPLATES }) },
+      `${root} already has this harness's CLI${stale ? " and skills" : ""}` + (stale ? "" : `\n\n${NO_TEMPLATES}`),
+    );
+  }
+
+  const files = [];
+  const lines = [];
+  if (cliStale) {
+    installCli(root);
+    files.push(PATHS.cli, PATHS.version, "factory");
+    lines.push(`  ${PATHS.cli}`, `  ${PATHS.version} -> ${VERSION}`, "  factory");
+  }
+  const skills = stale || [];
+  const agreement = skills.length ? refreshSkills(root, skills) : null;
+  for (const name of skills) {
+    files.push(`.claude/skills/${name}`);
+    lines.push(`  .claude/skills/${name}`);
+  }
+  if (agreement) lines.push(`  ${agreement} rewritten`);
+
+  out(
+    { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
+      ...(stale ? {} : { note: NO_TEMPLATES }) },
+    `updated ${root}\n\n${lines.join("\n")}\n\n` +
+      (stale ? "" : `${NO_TEMPLATES}\n\n`) +
+      `the board and ${PATHS.memory} were not touched`,
+  );
+}
+
 // Add the harness to a repository that already exists. Never overwrites anything
 // the project already has: an existing AGENTS.md, README or .gitignore is left alone
 // and reported, so adopting the harness cannot damage the project.
@@ -860,21 +1054,29 @@ function cmdTicketMove(root, positional) {
 
   const from = path.join(root, ticket.path);
   const rel = path.join(HOME, "tickets", status, ticket.file);
+  // git does not keep an empty folder, so a status nobody used since the last clone is a
+  // folder that is not there.
+  fs.mkdirSync(path.join(root, HOME, "tickets", status), { recursive: true });
   fs.renameSync(from, path.join(root, rel));
 
   const body = { status: "ok", command: "ticket move", item: ticket.id, from: ticket.status, to: status, path: rel };
   let human = `${ticket.id}  ${ticket.status} -> ${status}`;
 
-  // Board state, reported once, at the only moment it becomes true: this move emptied
-  // the milestone. What that is worth doing about lives in AGENTS.md, not here.
-  if (status === "done" && ticket.milestone) {
-    const stillOpen = readTickets(root).filter(
-      (t) => t.milestone === ticket.milestone && t.status !== "done",
-    );
-    if (!stillOpen.length) {
+  // A ticket landing in done/ is where sessions drift: the report gets written and the
+  // turn ends with the board still full. So this move, of all moves, never goes silent -
+  // it says what is left and names the next command.
+  if (status === "done") {
+    const open = readTickets(root).filter((t) => t.status !== "done");
+    if (ticket.milestone && !open.some((t) => t.milestone === ticket.milestone)) {
       body.milestoneComplete = ticket.milestone;
-      body.hint = `Every ticket in ${ticket.milestone} is now in done/, which is a natural place to stop and verify before the next one.`;
+      body.hint = `Every ticket in ${ticket.milestone} is now in done/, which is a natural place to verify. File what verifying finds as tickets, then ./factory next.`;
       human += `\n\n  ${ticket.milestone} is complete: every ticket is in done/.\n  ${body.hint}`;
+    } else if (open.length) {
+      body.hint = `${open.length} ticket${open.length === 1 ? "" : "s"} still open - report in passing and run ./factory next in the same turn.`;
+      human += `\n  ${body.hint}`;
+    } else {
+      body.hint = "The board is empty - ./factory next has the close-out.";
+      human += `\n  ${body.hint}`;
     }
   }
 
@@ -923,33 +1125,112 @@ function cmdMilestoneNew(root, positional) {
 
   fs.writeFileSync(
     path.join(root, rel),
-    `---\nid: ${id}\ntitle: ${title}\n---\n\n## Goal\n\nOne sentence on what shipping this gets us.\n\n## Ships when\n\n- [ ] \n`,
+    `---\nid: ${id}\ntitle: ${title}\n---\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
   );
 
-  out({ status: "ok", command: "milestone new", item: id, title, path: rel }, `created ${id}  ${title}\n  ${rel}`);
+  const hint = `Write the Goal and the "Ships when" list in ${rel} now, before any tickets - a title alone is not a milestone.`;
+  out(
+    { status: "ok", command: "milestone new", item: id, title, path: rel, hint },
+    `created ${id}  ${title}\n  ${rel}\n  ${hint}`,
+  );
 }
 
 function cmdMilestoneList(root) {
-  const dir = path.join(root, HOME, "milestones");
-  const milestones = [];
-  if (fs.existsSync(dir)) {
-    for (const file of fs.readdirSync(dir).sort()) {
-      if (!file.endsWith(".md")) continue;
-      const { data } = parseFrontmatter(fs.readFileSync(path.join(dir, file), "utf8"));
-      milestones.push({
-        id: data.id || file.split("-")[0],
-        title: data.title || "",
-        path: path.join(HOME, "milestones", file),
-      });
-    }
-  }
+  const tickets = readTickets(root);
+  const milestones = readMilestones(root).map(({ body, ...m }) => {
+    const own = tickets.filter((t) => t.milestone === m.id);
+    return {
+      ...m,
+      tickets: { total: own.length, done: own.filter((t) => t.status === "done").length },
+      goalUndefined: !m.goal,
+    };
+  });
+
+  const width = Math.max(0, ...milestones.map((m) => m.title.length));
   const human = milestones.length
-    ? milestones.map((m) => `  ${m.id.padEnd(5)} ${m.title}`).join("\n")
+    ? milestones
+        .map(
+          (m) =>
+            `  ${m.id.padEnd(5)} ${m.title.padEnd(width)}  ${m.tickets.done}/${m.tickets.total} done` +
+            (m.goalUndefined ? "  undefined" : ""),
+        )
+        .join("\n")
     : "  no milestones";
   out({ status: "ok", command: "milestone list", count: milestones.length, milestones }, human);
 }
 
+function cmdMilestoneShow(root, positional) {
+  const id = positional[0];
+  if (!id) fail("bad-args", "factory milestone show <id>");
+  const wanted = String(id).toUpperCase();
+  const milestone = readMilestones(root).find((m) => m.id.toUpperCase() === wanted);
+  if (!milestone) {
+    fail("no-such-milestone", `no milestone with id ${id}`, { command: "./factory milestone list" });
+  }
+
+  const tickets = readTickets(root).filter((t) => t.milestone === milestone.id);
+  const groups = STATUSES.map((status) => ({
+    status,
+    tickets: tickets.filter((t) => t.status === status).map(({ id, title }) => ({ id, title })),
+  }));
+  const counts = { total: tickets.length, done: tickets.filter((t) => t.status === "done").length };
+
+  // A milestone with no goal is the thing a fresh session most needs told, so it leads the hint.
+  const hint = milestone.goal
+    ? "./factory next"
+    : `${milestone.id} has no Goal. Write the Goal and the "Ships when" list in ${milestone.path} - a title alone is not a milestone.`;
+
+  const human = [
+    `${milestone.id}  ${milestone.title}`,
+    `  ${milestone.path}`,
+    "",
+    milestone.body.trim() || "  (empty)",
+    "",
+    ...groups.map((g) =>
+      [
+        `${g.status} (${g.tickets.length})`,
+        ...(g.tickets.length ? g.tickets.map((t) => `  ${t.id.padEnd(6)} ${t.title}`) : ["  none"]),
+      ].join("\n"),
+    ),
+    "",
+    `${counts.done}/${counts.total} done`,
+    `  ${hint}`,
+  ].join("\n");
+
+  out(
+    {
+      status: "ok",
+      command: "milestone show",
+      id: milestone.id,
+      title: milestone.title,
+      path: milestone.path,
+      goal: milestone.goal,
+      goalUndefined: !milestone.goal,
+      body: milestone.body,
+      counts,
+      groups,
+      hint,
+    },
+    human,
+  );
+}
+
+// The user's stop outranks the loop. `pause` quiets the keep-going hook; the next
+// `factory next` is the declaration that work resumes, so it lifts the pause itself.
+const PAUSE_FILE = ["state", "hook-pause"];
+
+function cmdPause(root) {
+  const p = path.join(root, HOME, ...PAUSE_FILE);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, new Date().toISOString() + "\n");
+  out(
+    { status: "ok", command: "pause", path: path.join(HOME, ...PAUSE_FILE) },
+    "paused - the keep-going nudge stays quiet until the next ./factory next",
+  );
+}
+
 function cmdNext(root) {
+  fs.rmSync(path.join(root, HOME, ...PAUSE_FILE), { force: true });
   // Whatever the board says, a broken install is the more urgent answer, so it rides along
   // with every shape `next` can return rather than only the ones that happen to be quiet.
   const stale = staleInstall(root);
@@ -1022,13 +1303,18 @@ function cmdNext(root) {
       milestone: pick.milestone,
       status: pick.status,
       reason: why,
-      // A ticket already taken is waiting on something. Naming the move alone reads as
-      // an instruction to close it, so the hint names the wait first: work that waits
-      // on the user ends the turn rather than being carried over their head.
+      // in-progress waits on a build; in-review waits on nobody - the agent verifies
+      // and closes it itself. Only a review gate parks work for the user, so the hint
+      // mentions the user exactly when that skill is installed.
       hint:
         pick.status === "todo"
           ? `./factory ticket move ${pick.id} in-progress`
-          : `Finish what ${pick.id} is waiting on, then ./factory ticket move ${pick.id} ${pick.status === "in-progress" ? "in-review" : "done"}. When it waits on the user, say what you need and stop.`,
+          : pick.status === "in-progress"
+            ? `Finish what ${pick.id} is waiting on, then ./factory ticket move ${pick.id} in-review.`
+            : `Verify ${pick.id} yourself - the verify skill, browser-qa where there is a UI - then ./factory ticket move ${pick.id} done.` +
+              (fs.existsSync(path.join(root, ".claude", "skills", "review-gates"))
+                ? " Only at a review gate does it wait: say what you need and stop."
+                : " Nothing on this board waits on the user."),
     },
     `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}`,
   );
@@ -1054,6 +1340,18 @@ const HELP = {
     detail:
       "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites a file the project already has; anything present is left alone and listed as skipped. Follow it with the adopt skill to map existing decisions and todos into tickets.",
   },
+  update: {
+    usage: "factory update [directory]",
+    summary: "Refresh a project's vendored CLI and its harness skills from this harness.",
+    detail:
+      "Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
+  },
+  pause: {
+    usage: "factory pause",
+    summary: "Quiet the keep-going nudge until the next `factory next`. Run it when the user says stop.",
+    detail:
+      "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The next `factory next` removes the file, because asking for work is the declaration that the loop is back on.",
+  },
   next: {
     usage: "factory next [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Read-only.",
@@ -1067,9 +1365,16 @@ const HELP = {
       "Status is the folder, so a ticket file has no status field. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents.",
   },
   milestone: {
-    usage: 'factory milestone new "<title>"\nfactory milestone list',
-    summary: "Create and list milestones.",
-    detail: "Milestones carry no dates and no estimates. Tickets reference one by id.",
+    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>',
+    summary: "Create, list, and show milestones.",
+    detail:
+      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. list gives each milestone its ticket counts and marks one whose Goal is still the scaffold placeholder as undefined. show prints the file plus its tickets grouped by status - one command to see what a milestone is and where it stands.",
+  },
+  skills: {
+    usage: "factory skills list\nfactory skills enable <name>\nfactory skills disable <name>",
+    summary: "Turn a project's harness skills on and off. Each change rewrites the agreement.",
+    detail:
+      "A skill is a folder under .claude/skills/, and on means the folder is there. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on (review-gates) starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work.",
   },
   help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
 };
@@ -1134,8 +1439,12 @@ function main(argv) {
       return cmdInit(positional, flags);
     case "uninstall":
       return cmdUninstall(positional, flags);
+    case "update":
+      return cmdUpdate(positional, flags);
     case "next":
       return cmdNext(requireRoot(flags));
+    case "pause":
+      return cmdPause(requireRoot(flags));
     case "skills":
       return cmdSkills(positional, flags);
     case "ticket": {
@@ -1152,7 +1461,8 @@ function main(argv) {
       const sub = positional.shift();
       if (sub === "new") return cmdMilestoneNew(root, positional);
       if (sub === "list") return cmdMilestoneList(root);
-      return fail("bad-args", "milestone takes: new, list", { command: "factory help milestone" });
+      if (sub === "show") return cmdMilestoneShow(root, positional);
+      return fail("bad-args", "milestone takes: new, list, show", { command: "factory help milestone" });
     }
     default:
       return fail("no-such-command", `no command '${command}'`, { command: "factory help" });

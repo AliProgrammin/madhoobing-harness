@@ -1,6 +1,9 @@
 ---
 name: plan-review
 description: Show a plan, comparison, or diagram as a reviewable Lavish page so the user can see it and annotate it before you build. Use before implementing any change big or small, after grilling a requirement, and whenever the answer is easier to see than to read.
+menu: showing the plan as a page the user can annotate, before you build
+order: 3
+harness: true
 ---
 
 # Plan review
@@ -75,17 +78,27 @@ Show, do not describe. If the page is about existing UI, screenshot it and embed
 
 **Done when:** someone who was not in the conversation could act on the page.
 
-## 4. Open it and wait
+## 4. Open it, hand it over, and wait
 
 ```
-npx -y lavish-axi .factory/plans/plan.html
+npx -y lavish-axi .factory/plans/plan.html --no-open
+mkdir -p .factory/state && echo "<the url it printed>" > .factory/state/browser.url
 npx -y lavish-axi poll .factory/plans/plan.html --agent-reply "<what you built, what to look at first>"
 ```
+
+Serving prints a url; a printed url is one the user has to go and fetch. Writing it to
+`.factory/state/browser.url` puts the page in front of whatever is showing this project,
+which opens it and clears the file. With nothing watching, the file sits there harmlessly
+and the printed url still works, so do this every time. That is the `browser` skill's
+mechanism - see it for what else is worth handing over.
+
+`--no-open` keeps the tool from reaching past that viewer into a system browser. Do the
+same on every reopen.
 
 The poll stays silent until the user acts. Leave it running; never kill it. Run it in the
 foreground unless your harness has a tracked background job that is guaranteed to wake you.
 
-**Done when:** the poll has returned the user's feedback.
+**Done when:** the url is in the file and the poll has returned the user's feedback.
 
 ## 5. Apply, reply, repeat
 

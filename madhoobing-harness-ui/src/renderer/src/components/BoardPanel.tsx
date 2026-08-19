@@ -120,6 +120,22 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
                         )}
                       </div>
                       <div className="card-title">{t.title}</div>
+                      {/* Approving is the whole point of this column, so it happens here
+                          rather than only from the dashboard. No Look - you are already in
+                          the project. */}
+                      {status === 'in-review' && (
+                        <div className="card-foot">
+                          <button
+                            className="btn btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              void move(project.id, t.id, 'done')
+                            }}
+                          >
+                            Approve
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (

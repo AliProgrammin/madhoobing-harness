@@ -173,10 +173,13 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
 }
 
 function Lane({ project, state }: { project: Project; state?: ProjectState }): React.JSX.Element {
-  const { openLane, set, open } = useStore()
+  const { openLane, set, open, behind, say, load } = useStore()
   const [removing, setRemoving] = useState(false)
   const [skills, setSkills] = useState(false)
+  const [updating, setUpdating] = useState(false)
   const isOpen = openLane === project.id
+  // The app never writes .factory, so an old CLI is reported here and mended by the CLI.
+  const stale = behind.includes(project.id)
   const board = state?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
   const agent = state?.agent ?? 'unknown'
   const openTickets = (state?.tickets ?? []).filter((t) => t.status !== 'done')
@@ -225,6 +228,12 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
         </span>
         <span className="lane-app dim3">{state?.error ? 'unreadable' : `${total(board)} tickets`}</span>
         <span className="lane-need">
+          {stale && (
+            <span className="need-pill" title="This project's factory CLI is older than the app's">
+              <Icon name="reload" size={11} />
+              harness behind
+            </span>
+          )}
           {review > 0 && (
             <span className="need-pill">
               <Icon name="bolt" size={11} />
@@ -290,6 +299,23 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
               <Icon name="bolt" size={12} />
               Skills
             </button>
+            {stale && (
+              <button
+                className="btn btn-sm btn-ghost"
+                disabled={updating}
+                onClick={async () => {
+                  setUpdating(true)
+                  const r = await window.harness.projects.update(project.id)
+                  setUpdating(false)
+                  if (!r.ok) say(r.error)
+                  else say(r.data ? `${project.name} is on the current harness` : `${project.name} was already current`)
+                  await load()
+                }}
+              >
+                <Icon name="reload" size={12} />
+                {updating ? 'Updating…' : 'Update harness'}
+              </button>
+            )}
             <div className="spacer" />
             <button className="btn btn-sm btn-ghost" onClick={() => setRemoving(true)}>
               <Icon name="x" size={12} />

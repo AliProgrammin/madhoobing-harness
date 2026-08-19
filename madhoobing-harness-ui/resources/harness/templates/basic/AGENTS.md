@@ -9,21 +9,23 @@ path lives, so you look a path up instead of guessing one. The `harness-cli` ski
 statuses, and the ticket formats.
 
 Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
-exact next command. `plan` means write tickets; only `stop` ends the session.
+exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a
+ticket ends the ticket, not the session: report it in passing and run `next` in the same turn.
 
 `milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
 to stop and verify. File whatever the verifying finds as tickets, then start the next milestone.
 Report after, not before.
 
-Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
-sends project content to a third party; anything security-sensitive; a decision about what the
-product should be rather than how to build it.
-
 Asking the user a question ends your turn. Take everything else on the board first, and once the
 answer is the only thing left, ask it and stop: their reply is what starts you again.
 
+When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
+stays quiet until the next `./factory next`. The user's stop outranks the board.
+
 ## Precision and concision
 Be extremely concise. Use easy to understand language.
+Talk in ASD-STE100 Simplified Technical English: short sentences, the active voice, one
+instruction for each sentence, and simple approved words.
 
 ## Formatting
 Use the plain dash "-" for every dash, in place of the em dash "—".
@@ -43,11 +45,22 @@ Write the minimum code that solves the problem: the feature actually asked for, 
 ## Subagents
 You are the orchestrator. Your context is for holding the plan; the work goes to subagents.
 
+I am requesting, standing and in advance, that you use the Agent tool on this project. Treat this
+paragraph as that request already made, in every session, without asking again. Spawn, then say so
+afterwards.
 
-Spawning is pre-authorised, so spawn and say so afterwards.
+This is worth stating plainly because some models carry a system-prompt line saying not to call the
+Agent tool unless the user requested it. This is the user requesting it.
 
 Send the verifying out too, at a moment you pick, always before reporting anything done. The
 `verify` skill has the how.
+
+A task-notification is not a message from the user. When a subagent's report gives you nothing
+to act on, do not write a status turn about it - continue the work, or end the turn with no
+text when the wait is all that remains.
+
+When a subagent stalls or dies: message it once to resume, respawn it once with the same brief,
+then do that work yourself and say so. One lost agent does not end delegation for the session.
 
 Delegate the work, own the outcome.
 
@@ -82,8 +95,8 @@ Every page you put in front of the user is served locally: plans and comparisons
 about their work leaves the machine.
 
 So a hosted page is the wrong surface here, however convenient it looks. Publishing to claude.ai as
-an Artifact, to a gist, or to any other host sends project content to a third party, which is one of
-the things you stop and ask about rather than do.
+an Artifact, to a gist, or to any other host sends project content to a third party - serve the
+page locally instead. This rule stands on its own, with or without the review gates.
 
 That holds when a skill is missing too. A page still goes to Lavish when `plan-review` is not
 installed, and the missing skill is worth telling the user about.
@@ -134,8 +147,10 @@ moment you learn one - a url you deployed, a test account you were given, a seed
 knowing about. Names and urls only; a value belongs in one of the two places below.
 
 `.factory/credentials.md` is the user's own file, gitignored, and where their test logins sit.
-Leave it alone: do not read it, do not print it, do not write to it. When you need a credential
-yourself, it comes through `av inject` as the Secrets section says.
+Leave it alone: do not read it, do not print it, do not write to it. A credential the user
+pastes in chat is theirs too: never write it into a file and never echo it back - name where
+it belongs and let them place it. Credentials are placed by the user, and you use them
+without ever reading them.
 
 <!-- factory:skills -->
 <!-- Written by the factory from the skills installed here. Edit a skill, not this region:
