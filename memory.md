@@ -3,12 +3,37 @@
 Durable choices only: things that stay true after the task that produced them is finished.
 One line each, dated, with the reason.
 
+- 2026-08-19: **Guidelines-not-gates extends to agent behavior.** A PreToolUse hook denying
+  backgrounded sleep polls was proposed and rejected by the user ("not needed"): misbehavior is
+  fixed by teaching the correct mechanism in the agreement, not by deny-hooks. The root cause of
+  the marketing-folder sleep storm was an agent told to wait on a sibling's files - a wait nothing
+  can wake; the agreement now says agents wait only on their own children and the orchestrator owns
+  cross-agent coordination.
+
+- 2026-08-19: **A waiting turn names its wait, once.** Rejected "end the turn with no text": the
+  agent ends a waiting turn by saying in one line what it is waiting on, then repeats nothing on
+  later turns while the wait holds. Visibility without status churn.
+
+- 2026-08-19: **Verification is agile, not a protocol.** No deadline contract: the one hard rule
+  is that a parent never sits blocked on a verifier (spawn tracked, keep working, read the report
+  when it lands). A quiet verifier is noted and the work continues - a later pass catches what a
+  lost one missed. The verifier writes findings to `.factory/artifacts/verify-<id>.md` as it goes,
+  so partial findings survive. One blind pass per ticket is guidance, not enforcement.
+
+- 2026-08-19: **The stop hook is supportive, never an enforcer.** Its whole job is reminding an
+  agent that stopped for no reason that work remains; an agent that continues on its own never
+  hears from it. Stops caused by network loss or a closed laptop fire no Stop event and are out of
+  any hook's reach - session auto-resume is an app concern, filed as a ticket.
+
 - 2026-08-19: **Proof rounds converge by triage and a cap.** A verifying round files a must-fix
-  ticket only for a defect that breaks a ticket's "Done when"; minor findings are parked in a
-  backlog milestone that does not auto-continue. At most two proof-fix rounds per milestone, then
-  the agent reports residual findings and hands back. Chosen over gating every new milestone on the
-  user, which was rejected for costing the autonomy the harness exists for. Reason: marketing-folder
-  ran proof -> tickets -> proof for three milestones (M6-M8), filing 17 tickets while closing 0.
+  ticket only for a defect that breaks a ticket's "Done when"; minor findings are parked as bullets
+  under "## Parked findings" in the milestone's own file (never as ticket files, so `next` cannot
+  serve them; milestone-less work parks into `.factory/milestones/M000-parked-findings.md`), for
+  the user to promote. At most two proof-fix rounds per milestone, recorded as "Proof rounds: N" in
+  the milestone file, then the agent parks what remains, reports it, and moves on or hands back.
+  Chosen over gating every new milestone on the user, which was rejected for costing the autonomy
+  the harness exists for. Reason: marketing-folder ran proof -> tickets -> proof for three
+  milestones (M6-M8), filing 17 tickets while closing 0.
 
 - 2026-08-05: **The CLI never hardcodes judgement about a project.** It reports the state of the
   board and hands back an instruction telling the agent what to weigh. It does not inspect source,
