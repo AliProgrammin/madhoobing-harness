@@ -2,7 +2,7 @@
 name: harness-cli
 description: Use the factory CLI to read this project's work items, write tickets, and pick up the next one. Use at the start of a session, after finishing an item, when writing a ticket, or when unsure what to work on next.
 menu: how to drive the CLI, the ticket format, and the work loop
-order: 4
+order: 3
 harness: true
 ---
 
@@ -25,8 +25,10 @@ this skill does not restate them.
 ./factory next --json                      ->  the next unblocked item, or nothing
 ./factory ticket move <id> in-progress
    build it
-./factory ticket move <id> in-review
    test it, per AGENTS.md "Test your work"
+   commit it - the commit lands only after the checks ran green
+./factory ticket move <id> in-review
+   verify it, per the `verify` skill
 ./factory ticket move <id> done            ->  may report milestoneComplete
 ./factory next --json                      ->  again
 ```
@@ -98,13 +100,16 @@ the file anatomy, the id scheme, and the milestone format.
 The CLI reports the state of the board and hands back an instruction. It never reads your source,
 never guesses what your project is, and has no opinion baked into it: the judging is yours.
 
-`next` is read-only. It scans the ticket folders, skips anything whose `blocked-by` is not all in
-`done/`, and returns the first item that is left. Order:
+Plain `next` also resumes: it clears a pause set by `./factory pause` and reports `resumed: true`
+when it did. `next --peek` is the read-only form - use it to look at the board without resuming.
 
-1. Unfinished work first: `in-progress`, then `in-review`. A ticket you already started gets
-   finished before you begin a new one.
-2. Then milestone order.
-3. Then id.
+`next` scans the ticket folders, skips anything whose `blocked-by` is not all in `done/`, and
+returns the first item that is left. Order is status rank, then id:
+
+1. `in-progress` first: a ticket you already started gets finished before you begin a new one.
+2. Then `in-review`, then `todo`. Built work gets verified and closed before anything new starts.
+
+Milestones do not affect the order. Ids (creation order) break the ties.
 
 ```json
 {
@@ -117,6 +122,10 @@ never guesses what your project is, and has no opinion baked into it: the judgin
   "reason": "F001 and F002 are in done/; F003 is the next unblocked item in M1."
 }
 ```
+
+Every result also carries `open` and `done` counts for the board and a `command` field with the
+exact command to run next. `stalled: true` appears when `next` has returned the same item three
+times with nothing moving on the board - finish it, or say what blocks it.
 
 `action` is one of three:
 

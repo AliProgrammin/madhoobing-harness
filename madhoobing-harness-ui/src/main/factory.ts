@@ -158,7 +158,15 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   ])
   let next = null
   try {
-    next = await factory(dir, ['next'])
+    // --peek looks without touching: a plain `next` deletes the pause file, and a dashboard
+    // refresh must never cancel the user's stop. A vendored CLI from before the flag refuses
+    // it, so fall back to plain `next` there - degraded, healed by `factory update`.
+    try {
+      next = await factory(dir, ['next', '--peek'])
+    } catch (err: any) {
+      if (!/peek|bad-flag|unknown flag/i.test(err?.message || '')) throw err
+      next = await factory(dir, ['next'])
+    }
   } catch (err: any) {
     return { ...base, tickets, milestones, handy, board: boardOf(tickets), error: err.message }
   }

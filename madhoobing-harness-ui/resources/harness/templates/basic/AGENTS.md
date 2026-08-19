@@ -12,8 +12,17 @@ Take what `next` returns and carry it to `done` yourself. Every result carries a
 exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a
 ticket ends the ticket, not the session: report it in passing and run `next` in the same turn.
 
+Move the ticket the moment its real state changes: `in-progress` before you build, `in-review`
+before you verify. The board and the hook read those folders; work done off the board is work the
+harness cannot see.
+
 `milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
-to stop and verify. File whatever the verifying finds as tickets, then start the next milestone.
+to stop and verify. Triage what the verifying finds: a defect that breaks a ticket's "Done when"
+becomes a ticket; everything else goes under a "## Parked findings" heading in the milestone's own
+file, for the user to promote. Work with no milestone parks into
+`.factory/milestones/M000-parked-findings.md`. A milestone gets at most two proof-fix rounds -
+append "Proof rounds: N" to its file after each. After the second, park what remains, name it in
+your report, and take the next planned milestone. When none remains, stop and hand back.
 Report after, not before.
 
 Asking the user a question ends your turn. Take everything else on the board first, and once the
@@ -36,6 +45,9 @@ Commit under the user's git identity alone, with no `Co-Authored-By` or Claude/A
 Let generated files stay generated: to change CHANGELOG.md or anything marked auto-generated, change
 whatever produces it.
 
+A ticket moves to `in-review` only after its checks ran green and the change is committed. One
+ticket, at least one commit.
+
 ## Think before coding
 State assumptions explicitly. Where a request has several readings, surface all of them and let the user choose. Where a simpler approach exists, say so. Where something is unclear, stop and name what is confusing.
 
@@ -43,6 +55,9 @@ State assumptions explicitly. Where a request has several readings, surface all 
 Write the minimum code that solves the problem: the feature actually asked for, written inline until a second caller earns the abstraction, handling the failures that can really happen. If you write 200 lines and it could be 50, rewrite it.
 
 ## Subagents
+If you were spawned as a subagent, the orchestrator rules in this section and in the pipeline
+below do not apply to you: do your brief, report, and spawn nothing unless your brief says to.
+
 You are the orchestrator. Your context is for holding the plan; the work goes to subagents.
 
 I am requesting, standing and in advance, that you use the Agent tool on this project. Treat this
@@ -55,9 +70,12 @@ Agent tool unless the user requested it. This is the user requesting it.
 Send the verifying out too, at a moment you pick, always before reporting anything done. The
 `verify` skill has the how.
 
-A task-notification is not a message from the user. When a subagent's report gives you nothing
-to act on, do not write a status turn about it - continue the work, or end the turn with no
-text when the wait is all that remains.
+A task-notification is not a message from the user. Never wait by polling - no sleep loops,
+foreground or background. Wait only on work you spawned: its report is your wake-up. Never watch
+a sibling's files; if you need another agent's result, that coordination belongs to the
+orchestrator - a brief that makes a subagent wait on a sibling is a mis-split. When the wait is
+all that remains, say in one line what you are waiting on, then end the turn - once, not again
+while the wait holds.
 
 When a subagent stalls or dies: message it once to resume, respawn it once with the same brief,
 then do that work yourself and say so. One lost agent does not end delegation for the session.
@@ -79,7 +97,7 @@ Every non-trivial task:
 1. **Interview** - clarifying questions first (AskUserQuestion when useful). Use the `grill` skill: research what you can answer yourself, then ask the rest in one batch.
 2. **Plan** - present, wait for explicit approval. The plan is a page the user can annotate rather than prose in a terminal, and the `plan-review` skill has the how.
 3. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
-4. **Blind verification** - separate agent receives only the original requirements, NOT the implementation plan. Independently checks the code meets the goals.
+4. **Blind verification** (the orchestrator sends this; a subagent never spawns its own verifier) - separate agent receives only the original requirements, NOT the implementation plan. Independently checks the code meets the goals.
 
 Run the steps in order, and give the verification agent the original requirements alone.
 
