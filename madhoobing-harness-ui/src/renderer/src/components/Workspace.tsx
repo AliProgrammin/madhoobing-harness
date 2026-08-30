@@ -213,7 +213,6 @@ function HandyPanel({
             <span className="handy-label">{n.label || 'note'}</span>
             <span className="handy-body mono">{n.body}</span>
             {n.local && <span className="handy-tag" title="From credentials.md, never committed">local</span>}
-            {n.vault && <span className="handy-tag" title="Kept in Automic Vault">vault</span>}
             {n.url && (
               <button
                 className="btn btn-sm"

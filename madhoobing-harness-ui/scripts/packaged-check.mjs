@@ -91,6 +91,11 @@ check('and it has its ticket tree', await inMade('.factory/tickets/todo'), 'tick
 check('and the rest of the tree', (await Promise.all(
   ['.factory/milestones', '.factory/artifacts', '.factory/plans', '.factory/state'].map(inMade),
 )).every(Boolean))
+// How the agent speaks is a file plus one key in settings.json, and a packaged project
+// with neither reads exactly like a working one until you look at the prose.
+check('and the output style that says how the agent speaks', await inMade('.claude/output-styles/simple-english.md'))
+const packagedSettings = await fs.readFile(path.join(made, '.claude/settings.json'), 'utf8').catch(() => '{}')
+check('asked for by name in its settings', JSON.parse(packagedSettings).outputStyle === 'simple-english', packagedSettings.slice(0, 60))
 await fs.rm(scratch, { recursive: true, force: true })
 
 await page.screenshot({ path: '.factory/artifacts/e2e/21-packaged.png' })

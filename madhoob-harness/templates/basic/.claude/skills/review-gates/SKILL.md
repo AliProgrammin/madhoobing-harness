@@ -4,7 +4,6 @@ description: The four cases where you stop and ask the user before you act - des
 menu: the four cases that need the user's say-so before you act, and what does not count
 order: 12
 optional: true
-default: on
 harness: true
 ---
 
@@ -52,7 +51,8 @@ Stopping one step early wastes the user's turn and yours. Walk up to the gate, t
 Say plainly which gate you are at and what you need: "The change is committed. Pushing to GitHub
 is external-facing, so it is yours to trigger - or tell me to push." One sentence, then stop.
 
-## Turning this off
+## Turning this on and off
 
-This skill is a per-project switch. `./factory skills disable review-gates` removes it and its
-paragraph from the agreement, and the agent stops asking. `enable` puts it back.
+This skill is a per-project switch, and it starts off: a new project has no gates, and the agent
+pushes, deploys and decides without stopping. `./factory skills enable review-gates` installs it
+and adds its paragraph to the agreement; `disable` removes both and the agent stops asking again.

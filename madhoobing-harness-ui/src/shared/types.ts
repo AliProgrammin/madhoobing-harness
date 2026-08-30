@@ -51,13 +51,12 @@ export interface Project {
 }
 
 /** One line of the memory file's "Try it yourself" section: what a person needs to open
- *  this project and use it. `vault` is the name of an Automic Vault entry, never a value -
- *  the app can offer to use it without ever holding it. */
+ *  this project and use it. Never a credential value - memory.md holds names and urls, and
+ *  the values live in credentials.md, which is the user's own file. */
 export interface HandyNote {
   label: string
   body: string
   url: string | null
-  vault: string | null
   /** From credentials.md, which is gitignored and never leaves this machine. */
   local: boolean
 }

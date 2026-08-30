@@ -465,10 +465,10 @@ test("every next result carries an actionable hint", () => {
   const review = json(["next"], { cwd: dir }).data.hint;
   assert.match(review, /Verify F001 yourself/);
   assert.match(review, /\.\/factory ticket move F001 done/);
-  assert.match(review, /Only at a review gate/, "gates are on in a fresh project");
+  assert.match(review, /Nothing on this board waits on the user/, "no gates in a fresh project");
 
-  json(["skills", "disable", "review-gates", "--project", dir]);
-  assert.match(json(["next"], { cwd: dir }).data.hint, /Nothing on this board waits on the user/);
+  json(["skills", "enable", "review-gates", "--project", dir]);
+  assert.match(json(["next"], { cwd: dir }).data.hint, /Only at a review gate/);
 });
 
 test("unknown milestone is refused with the command that fixes it", () => {
@@ -928,11 +928,11 @@ test("update refreshes harness skills installed before the frontmatter stamp", (
 test("update does not install a skill the project turned off", () => {
   const dir = path.join(tmp(), "app");
   json(["create", dir]);
-  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")), "optional, so absent");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/unslop")), "optional, so absent");
   fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "stale\n");
 
   json(["update", dir]);
-  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")), "and still absent");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/unslop")), "and still absent");
 });
 
 // The copy inside a project has no templates beside it, so it can say the CLI is current but
@@ -1004,6 +1004,7 @@ test("the stop hook lets the turn end when there is no work", () => {
 // the skill off, the line must not send the agent to gates the agreement no longer has.
 test("the hook only names the review gates while they are on", () => {
   const dir = project();
+  json(["skills", "enable", "review-gates", "--project", dir]);
   json(["ticket", "new", "Still to do"], { cwd: dir });
   assert.match(hook(dir).reason, /review gate/);
 
@@ -1024,6 +1025,7 @@ test("the stop hook blocks the turn ending while work is unblocked", () => {
 
 test("the stop hook lets the turn end while work is in flight", () => {
   const dir = project();
+  json(["skills", "enable", "review-gates", "--project", dir]);
   json(["ticket", "new", "Delegated"], { cwd: dir });
   assert.equal(hook(dir).decision, "block", "todo work must still block");
 
@@ -1042,7 +1044,6 @@ test("the stop hook lets the turn end while work is in flight", () => {
 // agent finishes itself (verify, then done), so the hook pushes it like todo work.
 test("with review gates off, in-review work is pushed, not parked", () => {
   const dir = project();
-  json(["skills", "disable", "review-gates", "--project", dir]);
   json(["ticket", "new", "Built, unverified"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
 
@@ -1054,6 +1055,7 @@ test("with review gates off, in-review work is pushed, not parked", () => {
 
 test("the reminder is said once and then the hook goes quiet", () => {
   const dir = project();
+  json(["skills", "enable", "review-gates", "--project", dir]);
   json(["ticket", "new", "With the user"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
 
@@ -1185,33 +1187,57 @@ test("init installs the skills even when the project already has a .claude", () 
 
   assert.ok(fs.existsSync(path.join(dir, ".claude/skills/plan-review/SKILL.md")));
   assert.ok(fs.existsSync(path.join(dir, ".claude/skills/theirs/SKILL.md")), "and theirs stays");
-  assert.equal(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"), '{"theirs":true}\n');
   assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "so nothing is stale");
+
+  // A project with its own settings.json used to be handed the harness and none of the
+  // things settings.json turns on: no stop hook, no output style. It is merged instead,
+  // additively, so their keys survive and the harness works.
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  assert.equal(settings.theirs, true, "their own keys survive");
+  assert.equal(settings.outputStyle, "simple-english", "and the harness's output style arrives");
+  assert.match(JSON.stringify(settings.hooks), /keep-going\.mjs/, "and the stop hook is registered");
 });
 
-test("uninstall leaves a settings.json the project wrote", () => {
+// init merges the hook and the output style into a settings.json the project owns, so
+// uninstall has to take exactly those back out. Leaving them would point Claude Code at a
+// hook script uninstall has just deleted.
+test("uninstall takes our entries out of a settings.json the project wrote", () => {
   const dir = tmp();
   fs.mkdirSync(path.join(dir, ".claude"), { recursive: true });
   fs.writeFileSync(path.join(dir, ".claude/settings.json"), '{"theirs":true}\n');
   json(["init", dir]);
   json(["uninstall", dir, "--force"]);
-  assert.equal(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"), '{"theirs":true}\n');
+  const after = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  assert.deepEqual(after, { theirs: true }, "their file, and nothing of ours left in it");
+});
+
+// A hook the project registered itself is not ours to remove, even from the same event.
+test("uninstall keeps a hook the project registered itself", () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, ".claude"), { recursive: true });
+  const mine = { hooks: { Stop: [{ hooks: [{ type: "command", command: "echo mine" }] }] } };
+  fs.writeFileSync(path.join(dir, ".claude/settings.json"), JSON.stringify(mine) + "\n");
+  json(["init", dir]);
+  assert.match(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"), /keep-going/);
+  json(["uninstall", dir, "--force"]);
+  const after = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  assert.deepEqual(after, mine, "theirs survives untouched");
 });
 
 // ─────────────────────────────────────────── skills a project chooses
 
-// The vault is a skill AND a section of the agreement. Turning it off has to take both,
-// or an agent is told to use a tool this machine has not got.
-test("a new project has no vault unless it asks for one", () => {
+// An optional skill is a folder AND a section of the agreement. Turning it off has to take
+// both, or an agent is told to do something the project did not sign up for.
+test("a new project has no optional skill unless it asks for one", () => {
   const dir = project();
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
-  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")));
-  assert.ok(!/## Secrets/.test(agreement), "and nothing about it in the agreement");
-  assert.ok(!/`secrets`/.test(agreement), "nor in the skills list");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")));
+  assert.ok(!/## Review gates/.test(agreement), "and nothing about it in the agreement");
+  assert.ok(!/`review-gates`/.test(agreement), "nor in the skills list");
   assert.ok(/`grill`/.test(agreement), "while the rest are still listed");
 
-  // An unchecked skill is unmentionable: a scaffold that name-drops the vault sends the
-  // agent reaching for a tool the project has not got. Sweep everything the harness wrote.
+  // An unchecked skill is unmentionable: a scaffold that name-drops one sends the agent
+  // reaching for something the project has not got. Sweep everything the harness wrote.
   const walk = (d) =>
     fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
       const full = path.join(d, e.name);
@@ -1220,53 +1246,64 @@ test("a new project has no vault unless it asks for one", () => {
   for (const file of walk(dir)) {
     const text = fs.readFileSync(file, "utf8");
     assert.ok(
-      !/Automic|av inject|av save|\bvault\b/i.test(text),
-      `${path.relative(dir, file)} mentions the vault without the secrets skill`,
+      !/Stop and say so plainly|## Review gates/.test(text),
+      `${path.relative(dir, file)} carries review-gates words without the skill`,
+    );
+    // And nothing anywhere still teaches a tool the harness retired.
+    assert.ok(
+      /\.factory\/cli\.mjs$/.test(file) || !/Automic|av inject|av save/i.test(text),
+      `${path.relative(dir, file)} teaches a retired tool`,
     );
   }
 });
 
 test("--with installs an optional skill and the words that go with it", () => {
   const dir = path.join(tmp(), "app");
-  json(["create", dir, "--with", "secrets"]);
+  json(["create", dir, "--with", "review-gates"]);
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/secrets/SKILL.md")));
-  assert.match(agreement, /## Secrets/);
-  assert.match(agreement, /- `secrets` - /);
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/review-gates/SKILL.md")));
+  assert.match(agreement, /## Review gates/);
+  assert.match(agreement, /- `review-gates` - /);
 });
 
 test("enable and disable rewrite the agreement both ways", () => {
   const dir = project();
-  json(["skills", "enable", "secrets", "--project", dir]);
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /## Secrets/);
+  json(["skills", "enable", "review-gates", "--project", dir]);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /## Review gates/);
   assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined);
 
-  json(["skills", "disable", "secrets", "--project", dir]);
+  json(["skills", "disable", "review-gates", "--project", dir]);
   const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
-  assert.ok(!/## Secrets/.test(after));
-  assert.ok(!/`secrets`/.test(after));
-  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/secrets")));
+  assert.ok(!/## Review gates/.test(after));
+  assert.ok(!/`review-gates`/.test(after));
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")));
   assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "and nothing is stale");
 });
 
 // The review gates are agreement text carried by a skill, so on/off is the same switch as
-// every other optional skill - except this one starts on. A user who wants the agent to
-// push and deploy without asking turns it off per project, and the words leave with it.
-test("a new project has the review gates on", () => {
+// every other optional skill, and like every other one it starts off. A new project's agent
+// pushes, deploys and decides without stopping; a user who wants to be asked enables it.
+test("a new project has no review gates", () => {
   const dir = project();
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/review-gates/SKILL.md")));
-  assert.match(agreement, /## Review gates/);
-  assert.match(agreement, /Stop and say so plainly for/);
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")));
+  assert.ok(!/## Review gates/.test(agreement));
+  assert.ok(!/Stop and say so plainly/.test(agreement));
   const listed = json(["skills", "list", "--project", dir]).data.skills.find((s) => s.name === "review-gates");
   assert.deepEqual(
     { optional: listed.optional, default: listed.default, installed: listed.installed },
-    { optional: true, default: true, installed: true },
+    { optional: true, default: false, installed: false },
   );
+
+  // and --with is how a project that wants them says so
+  const asked = path.join(tmp(), "gated");
+  json(["create", asked, "--with", "review-gates"]);
+  assert.match(fs.readFileSync(path.join(asked, "AGENTS.md"), "utf8"), /Stop and say so plainly for/);
 });
 
 test("disabling review-gates takes the stop-and-ask words out of the agreement", () => {
   const dir = project();
+  json(["skills", "enable", "review-gates", "--project", dir]);
   json(["skills", "disable", "review-gates", "--project", dir]);
   const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.ok(!/Stop and say so plainly/.test(after));
@@ -1278,26 +1315,53 @@ test("disabling review-gates takes the stop-and-ask words out of the agreement",
   assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /Stop and say so plainly for/);
 });
 
-// Removing a skill removes its words from the agreement, but memory and open tickets are
-// the project's own - a line saying "run av inject" re-teaches the tool to every future
-// session. Disable cannot rewrite them, so it must name them.
-test("disable warns when memory or open tickets still teach the removed tool", () => {
+// A skill's keywords live in its own frontmatter, so deleting the folder deletes the record
+// of what it taught - and a project still naming the tool goes quiet at the moment it most
+// needs telling. RETIRED is that record, and it is what makes drift outlive the skill.
+test("drift names what a project still teaches after a skill is retired", () => {
   const dir = path.join(tmp(), "app");
-  json(["create", dir, "--with", "secrets"]);
+  json(["create", dir]);
   fs.appendFileSync(path.join(dir, ".factory/memory.md"), "\n- the password is behind `av inject`.\n");
   json(["ticket", "new", "Needs staging login"], { cwd: dir });
   const ticket = fs.readdirSync(path.join(dir, ".factory/tickets/todo")).find((f) => f.endsWith(".md"));
   fs.appendFileSync(path.join(dir, ".factory/tickets/todo", ticket), "\nRun av bless on the script first.\n");
 
-  const r = json(["skills", "disable", "secrets", "--project", dir]);
-  assert.deepEqual(r.data.lingering.sort(), [".factory/memory.md", `.factory/tickets/todo/${ticket}`]);
-  assert.match(r.data.note, /reword/);
+  const r = json(["skills", "drift", "--project", dir]).data;
+  assert.equal(r.drift.length, 1);
+  assert.equal(r.drift[0].skill, "secrets");
+  assert.deepEqual(r.drift[0].lingering.sort(), [".factory/memory.md", `.factory/tickets/todo/${ticket}`]);
+  assert.match(r.drift[0].reconcile, /was retired from the harness/);
+  assert.match(r.drift[0].reconcile, /What replaces it:/, "or the agent invents a replacement");
+  assert.match(r.drift[0].reconcile, /Done when:/);
+});
 
-  // a clean project gets no warning at all
-  const clean = path.join(tmp(), "app");
-  json(["create", clean, "--with", "secrets"]);
-  const r2 = json(["skills", "disable", "secrets", "--project", clean]);
-  assert.equal(r2.data.lingering, undefined);
+// The scan runs on demand, because a project that drifted before the scan existed is the
+// common case - it never gets a toggle to hang the report off.
+test("drift is quiet on a project that teaches nothing retired", () => {
+  const dir = path.join(tmp(), "app");
+  json(["create", dir]);
+  assert.deepEqual(json(["skills", "drift", "--project", dir]).data.drift, []);
+});
+
+// Bringing a project current is exactly where a retired tool still taught should surface,
+// and it is the one thing update cannot fix by copying a folder.
+test("update names a retired tool the project still teaches", () => {
+  const dir = path.join(tmp(), "app");
+  json(["create", dir]);
+  fs.appendFileSync(path.join(dir, ".factory/memory.md"), "\n- run `av inject` for the password.\n");
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "stale\n");
+
+  const r = json(["update", dir]).data;
+  assert.deepEqual(r.surfaces.drift, [{ skill: "secrets", lingering: [".factory/memory.md"] }]);
+});
+
+// An installed skill naming its own tool is the skill working, not drift.
+test("drift refuses a skill this project has installed", () => {
+  const dir = project();
+  json(["skills", "enable", "review-gates", "--project", dir]);
+  const r = json(["skills", "drift", "review-gates", "--project", dir]);
+  assert.equal(r.data.error.code, "no-such-skill");
+  assert.match(r.data.error.message, /is installed here/);
 });
 
 test("a skill the agreement depends on cannot be turned off", () => {
@@ -1312,7 +1376,7 @@ test("the generated region leaves the rest of the agreement alone", () => {
   const before = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   const mine = before.replace("# Working Agreement", "# Working Agreement\n\nWe use pnpm here.");
   fs.writeFileSync(path.join(dir, "AGENTS.md"), mine);
-  json(["skills", "enable", "secrets", "--project", dir]);
+  json(["skills", "enable", "review-gates", "--project", dir]);
   assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /We use pnpm here\./);
 });
 
@@ -1401,20 +1465,20 @@ function preMarkerAgreement() {
     "`.claude/skills/` holds the working skills for this project.",
     "",
     "- `grill` - turning a vague requirement into buildable tickets",
-    "- `secrets` - using a credential through Automic Vault",
+    "- `review-gates` - the four cases that need the user's say-so before you act",
     "",
   ].join("\n");
 }
 
 test("turning a skill off on a pre-marker project takes its old words too", () => {
   const dir = project();
-  json(["skills", "enable", "secrets", "--project", dir]);
+  json(["skills", "enable", "review-gates", "--project", dir]);
   fs.writeFileSync(path.join(dir, "AGENTS.md"), preMarkerAgreement());
 
-  json(["skills", "disable", "secrets", "--project", dir]);
+  json(["skills", "disable", "review-gates", "--project", dir]);
   const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
 
-  assert.ok(!/secrets/.test(after), "no mention of the skill that was removed");
+  assert.ok(!/review-gates/.test(after), "no mention of the skill that was removed");
   assert.equal(after.split("## Skills").length - 1, 1, "exactly one Skills section");
   assert.equal(after.split(SKILLS_MARKER).length - 1, 1, "and one generated region");
   assert.match(after, /## Our own rule\nWe use pnpm here\./, "their own sections survive");
@@ -1426,13 +1490,13 @@ test("turning a skill off on a pre-marker project takes its old words too", () =
 test("the region lands where the old sections were, not tacked on the end", () => {
   const dir = project();
   fs.writeFileSync(path.join(dir, "AGENTS.md"), preMarkerAgreement());
-  json(["skills", "enable", "secrets", "--project", dir]);
+  json(["skills", "enable", "review-gates", "--project", dir]);
   const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.ok(
     after.indexOf(SKILLS_MARKER) < after.indexOf("## Test your work"),
     "the region takes the place of the first section it owns",
   );
-  assert.match(after, /## Secrets/, "and the enabled skill brings its words back");
+  assert.match(after, /## Review gates/, "and the enabled skill brings its words back");
 });
 
 // A repository that wrote its own AGENTS.md keeps every word of it; the harness agreement
@@ -1441,14 +1505,14 @@ test("a project's own agreement is never rewritten", () => {
   const dir = tmp();
   fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Their agreement\n\n## Skills\n\nTheirs.\n");
   json(["init", dir]);
-  json(["skills", "enable", "secrets", "--project", dir]);
+  json(["skills", "enable", "review-gates", "--project", dir]);
   assert.equal(
     fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8").split("## Skills").length - 1,
     1,
     "their Skills section is untouched",
   );
   assert.ok(!fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8").includes(SKILLS_MARKER));
-  assert.match(fs.readFileSync(path.join(dir, ".factory/working-agreement.md"), "utf8"), /## Secrets/);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/working-agreement.md"), "utf8"), /## Review gates/);
 });
 
 // Skills installed by an older harness carry no ownership stamp in their frontmatter. The
@@ -1461,10 +1525,10 @@ test("skills installed before the frontmatter stamp are still recognised", () =>
     const text = fs.readFileSync(file, "utf8");
     fs.writeFileSync(file, text.replace(/^(menu|order|harness|optional):.*\n/gm, ""));
   }
-  json(["skills", "enable", "secrets", "--project", dir]);
+  json(["skills", "enable", "review-gates", "--project", dir]);
   const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.match(after, /- `grill` - turning a vague requirement/, "listed, with the harness's own words");
-  assert.match(after, /- `secrets` - /);
+  assert.match(after, /- `review-gates` - /);
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined);
   assert.equal(json(["skills", "list", "--project", dir]).data.skills.filter((s) => s.installed).length, 12);
 });
@@ -1909,4 +1973,239 @@ test("update on a current project calls every surface already-current", () => {
   assert.equal(r.data.surfaces.settings, "already-current");
   assert.equal(r.data.surfaces.agreement, "already-current");
   assert.equal(r.data.surfaces.hooks[".claude/hooks/keep-going.mjs"], "already-current");
+});
+
+// ─────────────────────────────────────────── waiting on a person
+
+// `blocked-by` can only name another ticket, so a real human dependency - a credential,
+// an account, a product decision - had nowhere to live. The agent expressed it by ending
+// its turn with an explanation, and the stop hook fought it, because from the board's
+// point of view nothing was in the way. Both were behaving correctly.
+test("a ticket can wait on the user, and next stops instead of handing it out", () => {
+  const dir = project();
+  json(["ticket", "new", "Needs a token"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.action, "implement");
+
+  json(["ticket", "wait", "F001", "an admin token from /settings/api-tokens"], { cwd: dir });
+  const next = json(["next"], { cwd: dir }).data;
+  assert.equal(next.action, "stop", "nothing here is the agent's to take");
+  assert.match(next.reason, /F001 waits on you: an admin token/);
+  assert.deepEqual(next.waiting, [{ item: "F001", on: "an admin token from /settings/api-tokens" }]);
+});
+
+// A flag nothing clears parks work forever, so the move that answers the wait clears it.
+test("moving a waiting ticket clears what it waited on", () => {
+  const dir = project();
+  json(["ticket", "new", "Needs a token"], { cwd: dir });
+  json(["ticket", "wait", "F001", "a token"], { cwd: dir });
+  const moved = json(["ticket", "move", "F001", "in-progress"], { cwd: dir }).data;
+  assert.equal(moved.waitingOnCleared, "a token");
+  assert.equal(json(["next"], { cwd: dir }).data.action, "implement", "and it is work again");
+
+  json(["ticket", "wait", "F001", "--clear"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.action, "implement");
+});
+
+// The whole point is that the stop hook can now tell a real human dependency from an
+// agent talking itself out of work, without reading a word of prose.
+test("the stop hook lets the turn end once the wait is on the ticket", () => {
+  const dir = project();
+  json(["ticket", "new", "Needs a token"], { cwd: dir });
+  assert.equal(hook(dir).decision, "block", "unrecorded, the stop is refused");
+
+  json(["ticket", "wait", "F001", "an admin token"], { cwd: dir });
+  assert.notEqual(hook(dir)?.decision, "block", "recorded, the stop is legitimate");
+});
+
+// It said this while a ticket on the same board said the opposite.
+test("next never claims nothing waits on the user while something does", () => {
+  const dir = project();
+  json(["ticket", "new", "Parked"], { cwd: dir });
+  json(["ticket", "new", "Mine"], { cwd: dir });
+  json(["ticket", "move", "F002", "in-review"], { cwd: dir });
+  assert.match(json(["next"], { cwd: dir }).data.hint, /Nothing on this board waits on the user/);
+
+  json(["ticket", "wait", "F001", "a decision"], { cwd: dir });
+  const hint = json(["next"], { cwd: dir }).data.hint;
+  assert.ok(!/Nothing on this board waits on the user/.test(hint));
+  assert.match(hint, /F001 waits on the user; F002 does not/);
+});
+
+// ─────────────────────────────────────────── an order that binds
+
+// A ticket carrying "sequence this after B053" in its body, with blocked-by empty, is how
+// an agent talks itself out of buildable work: it wrote the note, then obeyed it. next
+// reads the field and never the prose, so the contradiction is reported where it is seen.
+test("next reports a body that claims an order the field does not", () => {
+  const dir = project();
+  json(["ticket", "new", "First"], { cwd: dir });
+  json(["ticket", "new", "Second"], { cwd: dir });
+  const file = path.join(dir, ".factory/tickets/todo/F002-second.md");
+  fs.appendFileSync(file, "\nSequence it after F001, for the same reason those are sequenced.\n");
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+
+  const next = json(["next"], { cwd: dir }).data;
+  assert.equal(next.item, "F002");
+  assert.deepEqual(next.ordering.names, ["F001"]);
+  assert.match(next.ordering.message, /Prose blocks nobody/);
+  assert.match(next.ordering.message, /ticket block F002 F001/);
+
+  // and the fix the message names actually works
+  json(["ticket", "block", "F002", "F001"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.ordering, undefined);
+});
+
+test("an ordinary body is not reported as an order", () => {
+  const dir = project();
+  json(["ticket", "new", "First"], { cwd: dir });
+  fs.appendFileSync(path.join(dir, ".factory/tickets/todo/F001-first.md"), "\nThe cache is read before the database.\n");
+  assert.equal(json(["next"], { cwd: dir }).data.ordering, undefined);
+});
+
+// ─────────────────────────────────────────── how the agent speaks
+
+test("a new project ships the output style and asks Claude Code for it", () => {
+  const dir = project();
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  assert.equal(cfg.outputStyle, "simple-english");
+  assert.ok(fs.existsSync(path.join(dir, ".claude/output-styles/simple-english.md")));
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /Simplified Technical English/);
+});
+
+test("the output style is refreshed like a hook, and an edited one is kept", () => {
+  const dir = project();
+  const rel = ".claude/output-styles/simple-english.md";
+  fs.writeFileSync(path.join(dir, rel), "mine\n");
+  const first = json(["update", dir]).data;
+  assert.equal(first.surfaces.outputStyles[rel], "kept-yours");
+  assert.equal(fs.readFileSync(path.join(dir, rel), "utf8"), "mine\n");
+
+  fs.rmSync(path.join(dir, rel));
+  const second = json(["update", dir]).data;
+  assert.equal(second.surfaces.outputStyles[rel], "refreshed");
+  assert.ok(fs.existsSync(path.join(dir, rel)));
+});
+
+test("a project that chose its own output style keeps it", () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, ".claude"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".claude/settings.json"), '{"outputStyle":"mine"}\n');
+  json(["init", dir]);
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  assert.equal(cfg.outputStyle, "mine", "their choice is how this is turned off");
+});
+
+// ─────────────────────────────────────────── what a project still teaches
+
+// The scan used to read memory and open tickets only. A README step and a script header
+// are what an agent actually reads when it looks for how to do something, which is how a
+// tool nobody sanctions kept getting used.
+test("the scan reads the project's own files, not just the board", () => {
+  const dir = path.join(tmp(), "app");
+  json(["create", dir]);
+  execFileSync("git", ["init", "-q", "."], { cwd: dir });
+  fs.writeFileSync(path.join(dir, "README.md"), "Run `av inject -- pnpm verify` to check staging.\n");
+  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "src/verify.ts"), "// av inject -- pnpm verify\n");
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+
+  const found = json(["skills", "drift", "--project", dir]).data.drift[0];
+  assert.ok(found.lingering.includes("README.md"), found.lingering?.join(", "));
+  assert.ok(found.lingering.includes("src/verify.ts"));
+  assert.ok(!found.lingering.some((f) => f.startsWith(".claude/skills/")), "not a skill's own files");
+  assert.ok(!found.lingering.includes("AGENTS.md"), "nor the agreement the harness owns");
+
+  // Naming the files is not fixing them, so it hands over something that can.
+  assert.match(found.reconcile, /Done when:/);
+  assert.match(found.reconcile, /README\.md, src\/verify\.ts/);
+  assert.match(found.reconcile, /not as the boundary/, "or it fixes the two named and misses the third");
+  assert.match(found.reconcile, /do not invent one/, "and does not make up a replacement");
+});
+
+// Turning a skill off is still the moment worth reporting at, even though the scan no
+// longer depends on it.
+test("disable reports drift at the moment the skill goes", () => {
+  const dir = path.join(tmp(), "app");
+  json(["create", dir, "--with", "review-gates"]);
+  const r = json(["skills", "disable", "review-gates", "--project", dir]).data;
+  assert.equal(r.lingering, undefined, "review-gates names no tool, so there is nothing to drift from");
+  assert.equal(r.reconcile, undefined);
+});
+
+// The push used to be free to ignore once: stop_hook_active let every stop inside a
+// continuation pass, so the pattern "stop, get pushed, do a little, stop again" was never
+// challenged a second time. A stop that moved the board is progress and still passes.
+test("a second stop inside a continuation is refused unless the board moved", () => {
+  const dir = project();
+  json(["ticket", "new", "Real work"], { cwd: dir });
+  assert.equal(hook(dir).decision, "block", "the first stop is pushed");
+
+  const again = hook(dir, { stop_hook_active: true });
+  assert.equal(again?.decision, "block", "and so is the same stop again");
+
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  json(["ticket", "new", "More"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.notEqual(hook(dir, { stop_hook_active: true })?.decision, "block", "a stop that moved it passes");
+});
+
+// A hook that spends its whole budget pushing an agent that cannot move is a session the
+// user never gets back, so the budget still has to run out.
+test("the continuation budget still runs out inside a continuation", () => {
+  const dir = project();
+  json(["ticket", "new", "Stuck"], { cwd: dir });
+  for (let i = 0; i < 8; i++) hook(dir, { stop_hook_active: true });
+  const r = hook(dir, { stop_hook_active: true });
+  assert.notEqual(r?.decision, "block", "the fuse blows and the turn is handed back");
+});
+
+// A skill the agreement leans on is not a choice, so a project adopted before the harness
+// shipped one would read an agreement naming a folder that is not there - the stale-install
+// failure. An optional skill that is absent is one the user turned off, and stays off.
+test("update installs a required skill the project never had, and leaves an optional one off", () => {
+  const dir = project();
+  fs.rmSync(path.join(dir, ".claude/skills/simple-english"), { recursive: true, force: true });
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")), "optional, never asked for");
+
+  const r = json(["update", dir]).data;
+  assert.ok(r.skills.includes("simple-english"), r.skills?.join(", "));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/simple-english/SKILL.md")));
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")), "and the optional one stays off");
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /Simplified Technical English/);
+  assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "and nothing is stale after");
+});
+
+// A repo that vendors the harness carries the whole RETIRED record, so it names every
+// retired tool by design. Matching by content catches it under any filename.
+test("drift never reports a copy of the CLI as drift", () => {
+  const dir = path.join(tmp(), "app");
+  json(["create", dir]);
+  execFileSync("git", ["init", "-q", "."], { cwd: dir });
+  fs.mkdirSync(path.join(dir, "resources/harness/bin"), { recursive: true });
+  fs.copyFileSync(CLI, path.join(dir, "resources/harness/bin/factory.mjs"));
+  fs.writeFileSync(path.join(dir, "README.md"), "Run `av inject -- pnpm verify`.\n");
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+
+  const found = json(["skills", "drift", "--project", dir]).data.drift[0];
+  assert.deepEqual(found.lingering, ["README.md"], "the vendored CLI is the reporter, not the drift");
+});
+
+// The exit handler runs after the finally-release has already let the next writer in, so
+// without an owner guard it deletes *their* lock and two processes allocate the same id.
+// 24 writers, because the window is small and one round of 8 can miss it.
+test("parallel writers never share an id, however many there are", async () => {
+  const dir = project();
+  const runs = await Promise.all(
+    Array.from({ length: 24 }, (_, i) =>
+      new Promise((resolve) =>
+        execFile(process.execPath, [CLI, "ticket", "new", `Racer ${i}`, "--json"], { cwd: dir }, (err, stdout) =>
+          resolve({ err, stdout }),
+        ),
+      ),
+    ),
+  );
+  for (const r of runs) assert.equal(r.err, null, String(r.err).slice(0, 200));
+  const ids = runs.map((r) => JSON.parse(r.stdout).item);
+  assert.equal(new Set(ids).size, 24, "every writer got its own id");
+  assert.equal(json(["ticket", "list"], { cwd: dir }).data.count, 24, "and the board reads back whole");
 });

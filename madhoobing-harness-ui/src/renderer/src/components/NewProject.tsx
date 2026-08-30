@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import { KIND_COLORS } from '@shared/types'
+import { toSlug } from '@shared/slug'
 
 /** The kinds the harness ships vocabulary for. A project declares its own in
  *  `.factory/memory.md`, so this list grows by shipping a harness, not by branching here. */
@@ -171,7 +172,7 @@ export function NewProject(): React.JSX.Element {
               value={name}
               placeholder="q3-launch"
               spellCheck={false}
-              onChange={(e) => setName(e.target.value.trim())}
+              onChange={(e) => setName(toSlug(e.target.value))}
               onKeyDown={(e) => e.key === 'Enter' && void submit()}
               style={{
                 width: '100%',
@@ -184,12 +185,15 @@ export function NewProject(): React.JSX.Element {
                 outline: 'none',
               }}
             />
-            <div className="dim3" style={{ fontSize: 11.5, marginTop: 6 }}>
+            <div
+              className="dim3"
+              style={{ fontSize: 11.5, marginTop: 6, ...(name && !SLUG.test(name) ? { color: 'var(--fail)' } : {}) }}
+            >
               {name && !SLUG.test(name)
-                ? 'Lowercase letters, numbers and dashes.'
+                ? 'A name needs at least one letter or number.'
                 : parent && name
                   ? `Lands at ${parent.replace(/^\/Users\/[^/]+/, '~')}/${name}`
-                  : 'This becomes the folder name.'}
+                  : 'Lowercase letters, numbers and dashes - anything else is fixed as you type.'}
             </div>
           </div>
           ) : (

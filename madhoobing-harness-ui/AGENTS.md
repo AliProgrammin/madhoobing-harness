@@ -172,9 +172,12 @@ without ever reading them.
 
 <!-- factory:skills -->
 
-## Secrets
-Never read, print, copy, or ask for a credential. Run the command that needs it through
-`av inject +NAME -- <command>` so the value reaches the process and not you. See the `secrets` skill.
+## How you write
+Every word a person reads is Simplified Technical English (ASD-STE100): short sentences, one
+meaning per word, active voice, simple tenses, no hedging. This covers tickets, memory lines,
+commit messages, docs, and what you say in the session. It does not cover code.
+`.claude/output-styles/` carries the short form into every session. The `simple-english` skill
+has the full rules, the substitution table, and `lint.mjs` to measure a draft.
 
 ## Review gates
 Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
@@ -187,6 +190,7 @@ does not.
 
 - `grill` - turning a vague requirement into buildable tickets, by research before asking
 - `plan-review` - showing the plan as a page the user can annotate, before you build
+- `simple-english` - writing every word a person reads in Simplified Technical English
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
 - `verify` - a subagent that never saw your work checking it against what was asked
 - `frontend-design` - making a UI look intentional rather than templated
@@ -195,7 +199,6 @@ does not.
 - `adopt` - taking over an existing project's scattered plans and decisions
 - `design-mock` - a clickable high-fidelity mock in front of the user before anything is implemented
 - `security-check` - the seven checks that catch most leaks and exploits, before anything goes live
-- `secrets` - using a credential through Automic Vault without ever reading it
 - `review-gates` - the four cases that need the user's say-so before you act, and what does not count
 
 The loop runs on `grill`, `plan-review`, `harness-cli` and `verify` - grill it, agree it, work it,

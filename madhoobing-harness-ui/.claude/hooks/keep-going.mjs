@@ -49,8 +49,13 @@ try {
 }
 
 // stop_hook_active means a continuation this hook asked for is already running.
-// Asking again on top of it would stack continuations, so let the stop pass.
-if (input.stop_hook_active) allowStop();
+// Blocking again unconditionally would stack continuations and loop, so this used to
+// let every such stop pass - which handed the agent a free second stop: end the turn,
+// get pushed, do a little, end again, unchallenged. The fuse against the loop is the
+// continuation budget below, not this flag, so the flag now only suppresses the
+// *duplicate* push. It is checked once the board is read: a stop that left the board
+// where the last push found it is still refused.
+const inContinuation = Boolean(input.stop_hook_active);
 
 // Never hold a subagent open. A verification subagent finishing its brief must be
 // able to return, or verify deadlocks. agent_id alone: agent_type also marks a session
@@ -146,12 +151,18 @@ let lastSignature = "";
 try {
   lastSignature = fs.readFileSync(boardSeen, "utf8");
 } catch {}
-if (signature !== lastSignature) {
+const boardMoved = signature !== lastSignature;
+if (boardMoved) {
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(boardSeen, signature);
   fs.rmSync(counter, { force: true });
   fs.rmSync(bgStops, { force: true });
 }
+
+// Inside a continuation this hook asked for, a stop that moved the board is progress
+// and gets to end its turn. A stop that moved nothing is the same stop again, so the
+// push stands. Without this the budget below could never be spent on a real stall.
+if (inContinuation && boardMoved) allowStop();
 
 // Speak when the situation has changed since the last thing said, and stay quiet while
 // it holds. The store is a small per-session map of keys already said, so situations
@@ -261,8 +272,10 @@ process.stdout.write(
       `Take it now: ${next.hint}`,
       "",
       gates
-        ? "The legitimate stops: a review gate (destructive or irreversible actions, anything external-facing or security-sensitive, or a decision about what the product should be), a question the board cannot answer, a plan awaiting approval, or a live wait. Say which one plainly. Announcing the next item and then ending the turn is none of them."
-        : "The legitimate stops: a question the board cannot answer, a plan awaiting approval, or a live wait. Say which one plainly. Announcing the next item and then ending the turn is none of them.",
+        ? "The legitimate stops: a review gate (destructive or irreversible actions, anything external-facing or security-sensitive, or a decision about what the product should be), a plan awaiting approval, or a live wait. Say which one plainly. Announcing the next item and then ending the turn is none of them."
+        : "The legitimate stops: a plan awaiting approval, or a live wait. Say which one plainly. Announcing the next item and then ending the turn is none of them.",
+      "",
+      `If ${next.item} genuinely needs something only the user can give - a credential, an account, a product decision - that is not a reason to write it in a message and stop. Record it where this hook reads it: ./factory ticket wait ${next.item} "<what you need>". Then next skips it, the stop is legitimate, and the turn ends.`,
     ].join("\n"),
   }) + "\n",
 );

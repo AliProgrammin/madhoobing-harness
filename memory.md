@@ -125,4 +125,53 @@ One line each, dated, with the reason.
 - 2026-08-05: **One Lavish session served at a time.** Write as many artifacts as the work needs,
   but only one may be open, because a second review surface means the first gets forgotten.
 
+- 2026-08-22: **Skill-drift reconciliation ships as a copyable prompt, not a runner.** When a
+  project still contradicts a skill it turned off, the harness offers a generated, goal-based prompt
+  the user copies into an agent. It does not launch a session itself: owning a session is a bigger
+  thing than this feature. The scan reads tracked source, docs and README as well as the board,
+  because a README step is what an agent reads when it looks for how to do something.
+
+- 2026-08-24: **A ticket can wait on a person, and that is the only prose-free stop.** `blocked-by`
+  names tickets only, so a real human dependency - a credential, an account, a product decision -
+  had nowhere to live, and the agent expressed it by ending its turn while the stop hook fought it.
+  `./factory ticket wait <id> "<what>"` records it where `next` and the hook both read it. Any
+  `ticket move` clears it, because the move is the proof the wait ended.
+
+- 2026-08-24: **An order that matters lives in `blocked-by`, never in the body.** A ticket carrying
+  "sequence this after B053" with `blocked-by: []` is how an agent talks itself out of buildable
+  work: it wrote the note, then obeyed it. `next` reports the contradiction when it hands the ticket
+  out, and `./factory ticket block` is the fix it names.
+
+- 2026-08-24: **Every word a person reads is Simplified Technical English.** Enforced per project,
+  not globally: `.claude/output-styles/simple-english.md` plus `"outputStyle"` in the project's
+  settings.json, so it reaches every session in a harness project and nothing else. A project that
+  names a different output style keeps its own - that is the off switch. No linter can prove
+  compliance; `lint.mjs` measures the mechanical subset and the rest is judgment.
+
+- 2026-08-24: **A skill that is not optional is not a choice, so `update` installs it.** An optional
+  skill that is absent is one the user turned off and stays off. Without this rule a project adopted
+  before a required skill existed reads an agreement naming a folder that is not there.
+
+- 2026-08-28: **Automic Vault is uninstalled, and the `secrets` skill is retired from the harness.**
+  The product decision is the user's: the tool is gone from this machine, so a skill teaching it
+  teaches a command that does not exist.
+
+- 2026-08-28: **A skill that leaves the harness goes into `RETIRED`, it is not just deleted.**
+  Keywords live in a skill's own frontmatter, so deleting the folder deletes the only record of
+  what it taught - and a project still naming the tool goes silent exactly when it most needs
+  telling. `RETIRED` keeps the name, the date, the reason, the keywords and what replaces it.
+  It is what `skills drift` reports against, and it is what lets the pre-marker migration lift a
+  retired skill's old section out of an agreement.
+
+- 2026-08-28: **Drift is asked for, not only reported at the toggle.** `./factory skills drift`
+  runs the scan on demand, `update` reports it, and the app's skills panel reads it when it opens.
+  Reporting only at the moment a skill is switched off missed every project that drifted before
+  the scan existed, which is all of them.
+
+- 2026-08-28: **The board lock releases only if it still owns the lock.** `withBoardLock`
+  released twice - once in `finally`, once from the exit handler - and the exit handler ran after
+  the next writer had already taken the lock, so it deleted theirs. Two writers then allocated the
+  same ticket id. Found as an intermittent failure in the 8-parallel test; a 24-writer test now
+  covers it.
+
 Not for: ticket status, progress summaries, debug logs, or temporary notes.

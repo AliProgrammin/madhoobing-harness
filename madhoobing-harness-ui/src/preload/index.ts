@@ -85,7 +85,10 @@ const api = {
     setDefaults: (names: string[]) => call<string[]>('skills:setDefaults', names),
     of: (id: string) =>
       call<{ name: string; optional: boolean; default: boolean; installed: boolean; summary: string }[]>('skills:of', id),
-    set: (id: string, name: string, on: boolean) => call<string>('skills:set', id, name, on),
+    drift: (id: string) =>
+      call<{ skill: string; lingering: string[]; reconcile: string }[]>('skills:drift', id),
+    set: (id: string, name: string, on: boolean) =>
+      call<{ agreement: string; lingering?: string[]; reconcile?: string }>('skills:set', id, name, on),
   },
   theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
   on: (

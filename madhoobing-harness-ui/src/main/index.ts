@@ -327,6 +327,11 @@ function register(): void {
     if (!p) throw new Error('Unknown project')
     return factoryApi.projectSkills(harnessCli(), p.path)
   })
+  handle('skills:drift', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.skillDrift(harnessCli(), p.path)
+  })
   handle('skills:set', async (id: string, name: string, on: boolean) => {
     const p = await registry.get(id)
     if (!p) throw new Error('Unknown project')

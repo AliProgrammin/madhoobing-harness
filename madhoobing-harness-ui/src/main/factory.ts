@@ -176,8 +176,7 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
 /** The memory file's "Try it yourself" section: the url, the test account, the seeded data.
  *  Only that section, because the rest of memory.md is decisions and reads as prose.
  *
- *  A password is never a value here - the harness writes the name of a vault entry instead,
- *  which is what `vault` picks out. */
+ *  Never a credential value: memory.md is committed, so it carries names and urls only. */
 export async function readHandy(dir: string): Promise<HandyNote[]> {
   const read = async (file: string): Promise<string> =>
     fs.readFile(path.join(dir, FACTORY_DIR, file), 'utf8').catch(() => '')
@@ -193,7 +192,15 @@ export async function readHandy(dir: string): Promise<HandyNote[]> {
 
 function bullets(body: string, local: boolean): HandyNote[] {
   const notes: HandyNote[] = []
+  // A bullet that wraps over several lines used to lose every line after the first, so the
+  // panel showed a fragment and Copy handed over that same fragment. Join the continuation
+  // lines back on before anything is parsed.
+  const joined: string[] = []
   for (const line of body.split('\n')) {
+    if (/^\s*([-*]|\d+\.)\s+/.test(line) || !line.trim() || !joined.length) joined.push(line)
+    else joined[joined.length - 1] += ' ' + line.trim()
+  }
+  for (const line of joined) {
     const bullet = line.match(/^\s*[-*]\s+(.*\S)\s*$/)
     if (!bullet) continue
     const raw = bullet[1]
@@ -206,7 +213,6 @@ function bullets(body: string, local: boolean): HandyNote[] {
       label,
       body: rest,
       url: rest.match(/https?:\/\/[^\s`)]+/)?.[0] ?? null,
-      vault: rest.match(/av inject \+([A-Z0-9_]+)/)?.[1] ?? null,
       local,
     })
   }
@@ -263,14 +269,46 @@ export async function projectSkills(
 
 /** Turning one on or off rewrites the project's agreement, so the CLI does it and the app
  *  reports whatever it says. */
-export async function setSkill(cli: string, dir: string, name: string, on: boolean): Promise<string> {
+/** Turning a skill off rewrites the agreement, but not what the project wrote for itself.
+ *  The CLI reports which of the project's own files still teach the skill's tool, and hands
+ *  back a prompt that puts an agent on the job - so both come through to the window. */
+export interface SkillChange {
+  agreement: string
+  lingering?: string[]
+  reconcile?: string
+}
+
+/** What this project still teaches that no installed skill sanctions - a retired tool most
+ *  of the time. Asked for when the skills panel opens, not only when a box is unticked: a
+ *  project that drifted before anyone touched a box never gets a toggle to report against. */
+export async function skillDrift(cli: string, dir: string): Promise<SkillDrift[]> {
+  try {
+    const { stdout } = await run(process.execPath, [cli, 'skills', 'drift', '--project', dir, '--json'], {
+      env: AS_NODE,
+      timeout: 20_000,
+    })
+    return JSON.parse(stdout)?.drift ?? []
+  } catch {
+    // An older vendored CLI has no drift command. Nothing to report is the honest answer.
+    return []
+  }
+}
+
+export interface SkillDrift {
+  skill: string
+  lingering: string[]
+  reconcile: string
+}
+
+export async function setSkill(cli: string, dir: string, name: string, on: boolean): Promise<SkillChange> {
   try {
     const { stdout } = await run(
       process.execPath,
       [cli, 'skills', on ? 'enable' : 'disable', name, '--project', dir, '--json'],
       { env: AS_NODE, timeout: 20_000 },
     )
-    return JSON.parse(stdout)?.agreement ?? 'AGENTS.md'
+    const r = JSON.parse(stdout) || {}
+    return { agreement: r.agreement ?? 'AGENTS.md', lingering: r.lingering, reconcile: r.reconcile }
   } catch (err: any) {
     const parsed = (() => {
       try {

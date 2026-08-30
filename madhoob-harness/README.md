@@ -37,8 +37,14 @@ There are no runtime dependencies and nothing to add to your PATH.
 
 ./factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>]
 ./factory ticket move <id> <todo|in-progress|in-review|done>
+./factory ticket wait <id> "<what you need from the user>" | --clear
+./factory ticket block <id> <blocker-ids...> | --clear
 ./factory ticket list [--status <s>] [--milestone <id>]
 ./factory ticket show <id>
+
+./factory skills list
+./factory skills drift [<skill>]   # what this project still teaches that no skill sanctions
+./factory skills enable|disable <skill>
 
 ./factory milestone new "<title>"
 ./factory milestone list
@@ -186,9 +192,41 @@ Guards, because a Stop hook that always blocks would trap the session:
 - **25 continuations per session**, then it releases and stays released until the board drains.
 - **Never holds a subagent open**, or verification would deadlock.
 - **Silent outside a factory project**, and on any error.
+- **A stop inside its own continuation passes only if the board moved.** Without that clause the
+  agent got a free second stop: end the turn, get pushed, do a little, end again unchallenged.
 
-Remove it by deleting `.claude/settings.json`. The rest of the harness works without it; the hook
-only makes the AGENTS.md rule mechanical instead of advisory.
+The one thing an agent legitimately stops for is something only a person can give - a credential,
+an account, a product decision. `blocked-by` cannot say that, because it only names other tickets,
+so the agent used to say it in prose and the hook fought it. `./factory ticket wait <id> "<what>"`
+records it where both `next` and the hook read it: `next` skips the ticket, the stop is legitimate,
+and any `ticket move` clears the flag so it cannot rot.
+
+Remove the hook by deleting `.claude/settings.json`. The rest of the harness works without it; the
+hook only makes the AGENTS.md rule mechanical instead of advisory.
+
+## Retiring a skill
+
+A skill's `keywords:` frontmatter names the words that betray its tool. Deleting the folder
+deletes that record, and a project still naming the tool goes quiet at the moment it most needs
+telling. So a skill that leaves the harness is added to `RETIRED` in the CLI - a name, a date, why
+it went, its keywords, and what replaces it.
+
+`./factory skills drift` reads that list plus any shipped skill this project does not have, scans
+the board, memory, README, docs and tracked source, and hands over a goal-based prompt with a
+"Done when". `update` reports the same thing, because a retired tool still taught is the one kind
+of stale a copied folder cannot fix.
+
+## How the agent speaks
+
+`.claude/output-styles/simple-english.md` and `"outputStyle": "simple-english"` in
+`.claude/settings.json` put ASD-STE100 Simplified Technical English into the system prompt of every
+session in the project, and nowhere else. The `simple-english` skill carries the full rules, a
+substitution table, and `lint.mjs`, which counts the violations a regex can see.
+
+A project that names a different `outputStyle` keeps its own choice - that is how this is turned
+off. Rules and reference tables are adapted from
+[AminBlg/SimpleEnglish](https://github.com/AminBlg/SimpleEnglish) (MIT). The standard itself is a
+free download at [asd-ste100.org](https://asd-ste100.org).
 
 ## Tests
 

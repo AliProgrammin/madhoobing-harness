@@ -29,12 +29,25 @@ export function Skills({
   const [defaults, setDefaults] = useState<string[]>([])
   const [busy, setBusy] = useState('')
   const [failed, setFailed] = useState('')
+  // What this project still says about a tool no installed skill sanctions, and the prompt
+  // that fixes it. Read when the panel opens, not only after a toggle: a project that
+  // drifted before anyone touched a box - or that still names a skill the harness has
+  // since retired - never gets a toggle to hang the report off.
+  const [drift, setDrift] = useState<{ skill: string; files: string[]; prompt: string } | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const refresh = async (): Promise<void> => {
     if (projectId) {
-      const r = await window.harness.skills.of(projectId)
+      const [r, d] = await Promise.all([
+        window.harness.skills.of(projectId),
+        window.harness.skills.drift(projectId),
+      ])
       if (r.ok) setSkills(r.data)
       else setFailed(r.error)
+      if (d.ok && d.data.length) {
+        setCopied(false)
+        setDrift({ skill: d.data[0].skill, files: d.data[0].lingering, prompt: d.data[0].reconcile })
+      }
       return
     }
     const [all, chosen] = await Promise.all([
@@ -71,14 +84,32 @@ export function Skills({
     const r = await window.harness.skills.set(projectId, s.name, on)
     setBusy('')
     if (!r.ok) return say(r.error)
-    say(`${on ? 'Added' : 'Removed'} ${s.name} - ${r.data} rewritten`)
+    say(`${on ? 'Added' : 'Removed'} ${s.name} - ${r.data.agreement} rewritten`)
+    // Removing a skill takes its words out of the agreement and out of nothing else. A
+    // README step or a script header that still names its tool is what an agent reads when
+    // it looks for how to do something, so it keeps using a skill this project turned off.
+    if (r.data.reconcile && r.data.lingering?.length) {
+      setCopied(false)
+      setDrift({ skill: s.name, files: r.data.lingering, prompt: r.data.reconcile })
+    }
     await refresh()
     await load()
   }
 
+  const copyPrompt = async (): Promise<void> => {
+    if (!drift) return
+    try {
+      await navigator.clipboard.writeText(drift.prompt)
+      setCopied(true)
+    } catch {
+      say('Could not reach the clipboard - select the prompt and copy it.')
+    }
+  }
+
   // A skill the agreement leans on is not a choice, so it is shown as the fixture it is.
-  // A default-on skill (review-gates) starts on in every new project, so without a project
-  // it is not a checkbox: the off switch lives inside each project.
+  // A default-on skill starts on in every new project, so without a project it is not a
+  // checkbox: the off switch lives inside each project. Nothing ships default-on today -
+  // the review gates were the last, and they now start off - so this group is usually empty.
   const optional = skills.filter((s) => s.optional && (projectId || !s.default))
   const fixed = skills.filter((s) => !s.optional)
   const preset = projectId ? [] : skills.filter((s) => s.optional && s.default)
@@ -96,11 +127,63 @@ export function Skills({
           <div className="dim3" style={{ fontSize: 12 }}>
             {projectId
               ? 'Each change rewrites this project’s agreement, so its agents read the same list.'
-              : 'What a project starts with. Every project can still be changed afterwards.'}
+              : 'What a new project starts with. This does not reach a project you already have - open that project and use its own skills list.'}
           </div>
 
           {failed && (
             <div className="dim3" style={{ fontSize: 12, color: 'var(--fail)' }}>{failed}</div>
+          )}
+
+          {drift && (
+            <div
+              style={{
+                border: '1px solid var(--warn, #8a6d1f)',
+                borderRadius: 8,
+                padding: '11px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 9,
+              }}
+            >
+              <b style={{ fontSize: 12.5 }}>
+                {drift.files.length} file{drift.files.length === 1 ? '' : 's'} still tell an agent to use {drift.skill}
+              </b>
+              <div className="dim3" style={{ fontSize: 11.5, lineHeight: 1.5 }}>
+                The agreement no longer mentions it. These are the project&apos;s own words, so the
+                harness will not rewrite them:
+                <br />
+                {drift.files.map((f) => (
+                  <code key={f} style={{ marginRight: 8 }}>{f}</code>
+                ))}
+              </div>
+              <textarea
+                readOnly
+                value={drift.prompt}
+                onFocus={(e) => e.currentTarget.select()}
+                style={{
+                  width: '100%',
+                  minHeight: 96,
+                  resize: 'vertical',
+                  fontFamily: 'inherit',
+                  fontSize: 11,
+                  lineHeight: 1.5,
+                  background: 'transparent',
+                  color: 'inherit',
+                  border: '1px solid var(--line, #333)',
+                  borderRadius: 6,
+                  padding: 8,
+                }}
+              />
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <button type="button" onClick={() => void copyPrompt()}>
+                  {copied ? 'Copied' : 'Copy the prompt'}
+                </button>
+                <button type="button" onClick={() => setDrift(null)}>Dismiss</button>
+                <span className="dim3" style={{ fontSize: 11 }}>
+                  Paste it into an agent in this project.
+                </span>
+              </div>
+            </div>
           )}
 
           {optional.length > 0 && (
