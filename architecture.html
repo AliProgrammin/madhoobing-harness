@@ -17,7 +17,12 @@
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #34d399; animation: pulse 2s infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
   h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-  .subtitle { color: #94a3b8; font-size: 12px; margin-top: 6px; max-width: 72ch; }
+  .subtitle { color: #94a3b8; font-size: 12px; margin-top: 6px; max-width: 76ch; line-height: 1.6; }
+  h2 { font-size: 15px; font-weight: 700; margin: 34px 0 4px; }
+  h2 .sec { color: #475569; font-weight: 500; margin-right: 8px; }
+  .lede { color: #94a3b8; font-size: 12px; margin-bottom: 12px; max-width: 82ch; line-height: 1.65; }
+  .lede b, .lede code { color: #cbd5e1; }
+  code { font-family: inherit; background: #0f172a; border: 1px solid #1e293b; border-radius: 4px; padding: 0 4px; font-size: 11px; }
   .toolbar { position: relative; }
   .toolbar-toggle {
     background: #0f172a; color: #94a3b8; border: 1px solid #1e293b; border-radius: 6px;
@@ -33,6 +38,19 @@
   @media print { .toolbar { display: none !important; } }
   .diagram-card { border: 1px solid #1e293b; border-radius: 12px; padding: 16px; background: #0b1120; overflow-x: auto; }
   svg { display: block; min-width: 900px; width: 100%; height: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; overflow: hidden; }
+  .table-wrap { border: 1px solid #1e293b; border-radius: 10px; overflow-x: auto; }
+  .table-wrap table { border: none; min-width: 760px; }
+  th { text-align: left; color: #cbd5e1; font-weight: 600; padding: 10px 12px; border-bottom: 1px solid #1e293b; background: #0f172a; font-size: 11px; }
+  td { color: #94a3b8; padding: 9px 12px; border-bottom: 1px solid #131c2e; vertical-align: top; line-height: 1.55; }
+  tr:last-child td { border-bottom: none; }
+  td b { color: #cbd5e1; font-weight: 600; }
+  .chip { display: inline-block; border-radius: 4px; padding: 1px 7px; font-size: 9.5px; font-weight: 600; white-space: nowrap; }
+  .chip.det { background: rgba(6,78,59,0.5); color: #34d399; border: 1px solid #34d399; }
+  .chip.jud { background: rgba(8,51,68,0.5); color: #22d3ee; border: 1px solid #22d3ee; }
+  .chip.hard { background: rgba(136,19,55,0.5); color: #fb7185; border: 1px solid #fb7185; }
+  .chip.soft { background: rgba(120,53,15,0.4); color: #fbbf24; border: 1px solid #fbbf24; }
+  .chip.none { background: #1e293b; color: #94a3b8; border: 1px solid #475569; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 18px; }
   .card { border: 1px solid #1e293b; border-radius: 10px; background: #0b1120; padding: 16px; }
   .card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -44,7 +62,7 @@
   .card ul { list-style: none; }
   .card li { font-size: 11.5px; color: #94a3b8; line-height: 1.7; }
   .card li b { color: #cbd5e1; font-weight: 600; }
-  footer { margin-top: 16px; color: #475569; font-size: 10px; display: flex; justify-content: space-between; }
+  footer { margin-top: 24px; color: #475569; font-size: 10px; display: flex; justify-content: space-between; }
 </style>
 
 <div class="container" id="report-container">
@@ -54,9 +72,10 @@
         <div class="dot"></div>
         <h1>Madhoobing Harness</h1>
       </div>
-      <p class="subtitle">A file-based work loop for Claude Code. The agent takes tickets off a board,
-      builds, verifies blind, and commits - and every fact it needs to keep going lives on disk,
-      so a lost context or a killed terminal costs nothing.</p>
+      <p class="subtitle">A file-based work loop for Claude Code, written to be audited. The agent takes
+      tickets off a folder-based board, builds, verifies blind, and commits. Every rule is either
+      deterministic code you can read, or a written instruction the model follows - and this page says
+      which is which, step by step, including where the agent can deviate and what catches it.</p>
     </div>
     <div class="toolbar">
       <button class="toolbar-toggle" onclick="document.querySelector('.toolbar-actions').classList.toggle('open')">&#8943;</button>
@@ -67,6 +86,12 @@
       </div>
     </div>
   </header>
+
+  <h2><span class="sec">1</span>The system map</h2>
+  <p class="lede">Three pieces. The <b>source repo</b> (bottom) holds the one CLI and the templates.
+  A <b>project</b> (center) vendors its own copy of everything, so node and a terminal are enough to run it.
+  The <b>agent</b> (left) is any Claude Code session pointed at the project. The Electron UI (right) is a
+  viewer: it reads the same files and shells the same CLI, and deleting it changes nothing.</p>
 
   <div class="diagram-card">
   <svg viewBox="0 0 1080 906" xmlns="http://www.w3.org/2000/svg" font-family="'JetBrains Mono', monospace">
@@ -83,35 +108,22 @@
     </defs>
     <rect width="1080" height="906" fill="url(#grid)"/>
 
-    <!-- ══ arrows first, so boxes paint over them ══ -->
-    <!-- you -> claude code -->
+    <!-- arrows first, so boxes paint over them -->
     <line x1="120" y1="112" x2="120" y2="162" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- claude code -> cli: next -->
     <line x1="204" y1="195" x2="296" y2="195" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- cli <-> tickets -->
     <line x1="504" y1="176" x2="576" y2="130" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- claude code -> subagents -->
     <line x1="120" y1="254" x2="120" y2="318" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- subagents -> briefs -->
     <path d="M 204 356 C 420 356, 480 262, 574 240" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- subagents -> verify reports -->
     <path d="M 204 380 C 430 400, 500 330, 574 316" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- stop -> keep-going, nudge back -->
     <path d="M 176 254 C 220 300, 250 350, 296 396" fill="none" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrowrose)"/>
     <path d="M 296 420 C 240 400, 190 320, 158 258" fill="none" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrowrose)"/>
-    <!-- board-commit -> local commits -->
     <line x1="504" y1="500" x2="576" y2="480" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- context-recovery reads board / feeds session -->
     <path d="M 296 596 C 200 570, 140 420, 112 258" fill="none" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrowrose)"/>
-    <!-- local commits -> gate -> github -->
     <line x1="696" y1="512" x2="696" y2="556" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
     <path d="M 816 592 C 880 592, 920 400, 924 262" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- ui reads board / shells factory -->
     <path d="M 902 434 C 860 380, 830 300, 822 260" fill="none" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-    <!-- source -> project: create / update -->
     <line x1="530" y1="806" x2="530" y2="700" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
 
-    <!-- arrow labels -->
     <text x="212" y="186" fill="#64748b" font-size="8">./factory next</text>
     <text x="330" y="148" fill="#64748b" font-size="8">reads the folders</text>
     <text x="230" y="330" fill="#64748b" font-size="8">brief written at spawn</text>
@@ -125,7 +137,6 @@
     <text x="540" y="760" fill="#64748b" font-size="8">create / init / update</text>
     <text x="540" y="772" fill="#64748b" font-size="8">copies in, rewrites drift</text>
 
-    <!-- ══ left column: the people and the agent ══ -->
     <rect x="36" y="62" width="168" height="50" rx="6" fill="#0f172a"/>
     <rect x="36" y="62" width="168" height="50" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
     <text x="120" y="84" fill="white" font-size="12" font-weight="600" text-anchor="middle">You</text>
@@ -145,12 +156,10 @@
     <text x="120" y="374" fill="#94a3b8" font-size="8" text-anchor="middle">the verifier gets the ticket's goals</text>
     <text x="120" y="386" fill="#94a3b8" font-size="8" text-anchor="middle">and never the plan</text>
 
-    <!-- ══ the project region ══ -->
     <rect x="250" y="30" width="580" height="654" rx="12" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="8,4"/>
     <text x="266" y="52" fill="#fbbf24" font-size="10" font-weight="600">A PROJECT THE HARNESS RUNS</text>
     <text x="470" y="52" fill="#78716c" font-size="8">self-contained: node + a terminal is enough</text>
 
-    <!-- factory shim + vendored cli -->
     <rect x="296" y="72" width="208" height="46" rx="6" fill="#0f172a"/>
     <rect x="296" y="72" width="208" height="46" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
     <text x="400" y="92" fill="white" font-size="11" font-weight="600" text-anchor="middle">./factory</text>
@@ -163,7 +172,6 @@
     <text x="400" y="210" fill="#94a3b8" font-size="8" text-anchor="middle">reports state, hands back a hint,</text>
     <text x="400" y="222" fill="#94a3b8" font-size="8" text-anchor="middle">judges nothing</text>
 
-    <!-- the board (violet stack) -->
     <rect x="576" y="72" width="228" height="86" rx="6" fill="#0f172a"/>
     <rect x="576" y="72" width="228" height="86" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
     <text x="690" y="92" fill="white" font-size="11" font-weight="600" text-anchor="middle">tickets/</text>
@@ -204,7 +212,6 @@
     <text x="690" y="490" fill="#fbbf24" font-size="8" text-anchor="middle">"C026: ..." from the agent</text>
     <text x="690" y="502" fill="#fbbf24" font-size="8" text-anchor="middle">"board: ..." from the Stop hook</text>
 
-    <!-- hooks (rose stack) -->
     <rect x="296" y="396" width="208" height="52" rx="6" fill="#0f172a"/>
     <rect x="296" y="396" width="208" height="52" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
     <text x="400" y="416" fill="white" font-size="11" font-weight="600" text-anchor="middle">keep-going.mjs</text>
@@ -220,14 +227,12 @@
     <text x="400" y="568" fill="white" font-size="11" font-weight="600" text-anchor="middle">context-recovery.mjs</text>
     <text x="400" y="584" fill="#94a3b8" font-size="8" text-anchor="middle">SessionStart on compact: reads it all back</text>
 
-    <!-- push gate -->
     <rect x="576" y="556" width="240" height="72" rx="6" fill="none" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4"/>
     <text x="696" y="578" fill="#fb7185" font-size="11" font-weight="600" text-anchor="middle">.githooks gate</text>
     <text x="696" y="594" fill="#94a3b8" font-size="8" text-anchor="middle">pre-push: lint, typecheck, test:cov,</text>
     <text x="696" y="606" fill="#94a3b8" font-size="8" text-anchor="middle">build, shellcheck - all green or no push</text>
     <text x="696" y="618" fill="#94a3b8" font-size="8" text-anchor="middle">commit-msg: warns on a ticketless message</text>
 
-    <!-- ══ right column ══ -->
     <rect x="856" y="182" width="188" height="80" rx="6" fill="#0f172a"/>
     <rect x="856" y="182" width="188" height="80" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
     <text x="950" y="206" fill="white" font-size="12" font-weight="600" text-anchor="middle">GitHub</text>
@@ -242,7 +247,6 @@
     <text x="950" y="490" fill="#94a3b8" font-size="8" text-anchor="middle">reads .factory/, shells ./factory</text>
     <text x="950" y="502" fill="#94a3b8" font-size="8" text-anchor="middle">remove it and everything still works</text>
 
-    <!-- ══ the source, below ══ -->
     <rect x="250" y="756" width="580" height="120" rx="12" fill="none" stroke="#34d399" stroke-width="1.5" stroke-dasharray="8,4"/>
     <text x="266" y="778" fill="#34d399" font-size="10" font-weight="600">MADHOOB-HARNESS - THE SOURCE</text>
 
@@ -260,36 +264,253 @@
   </svg>
   </div>
 
+  <h2><span class="sec">2</span>One turn, start to finish</h2>
+  <p class="lede">This is the unit everything else hangs off: what happens between one message and the
+  next quiet moment. Green chips mark steps that are <b>deterministic code</b> - same input, same result,
+  auditable by reading the script. Cyan chips mark <b>model judgment</b> - the agent deciding, guided by
+  the written agreement. The whole design is judgment in the middle, determinism at every edge.</p>
+
+  <div class="diagram-card">
+  <svg viewBox="0 0 1080 700" xmlns="http://www.w3.org/2000/svg" font-family="'JetBrains Mono', monospace">
+    <rect width="1080" height="700" fill="url(#grid)"/>
+
+    <!-- spine arrows -->
+    <line x1="240" y1="94" x2="240" y2="122" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <line x1="240" y1="176" x2="240" y2="204" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <line x1="240" y1="258" x2="240" y2="286" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <line x1="240" y1="356" x2="240" y2="384" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <line x1="240" y1="438" x2="240" y2="466" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <line x1="240" y1="520" x2="240" y2="548" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <!-- loop back from decision to step 2 -->
+    <path d="M 344 594 C 560 594, 560 150, 348 150" fill="none" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrowrose)"/>
+    <text x="568" y="380" fill="#fb7185" font-size="8">"work remains" - the model</text>
+    <text x="568" y="392" fill="#fb7185" font-size="8">continues, at most 6 times</text>
+    <!-- end -->
+    <line x1="136" y1="594" x2="60" y2="594" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <text x="16" y="586" fill="#94a3b8" font-size="8">turn truly</text>
+    <text x="16" y="598" fill="#94a3b8" font-size="8">ends</text>
+
+    <!-- step boxes -->
+    <rect x="136" y="42" width="208" height="52" rx="6" fill="#0f172a"/>
+    <rect x="136" y="42" width="208" height="52" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="240" y="64" fill="white" font-size="11" font-weight="600" text-anchor="middle">1 &#183; a message arrives</text>
+    <text x="240" y="80" fill="#94a3b8" font-size="8" text-anchor="middle">from you, or from the previous nudge</text>
+
+    <rect x="136" y="122" width="208" height="54" rx="6" fill="#0f172a"/>
+    <rect x="136" y="122" width="208" height="54" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+    <text x="240" y="144" fill="white" font-size="11" font-weight="600" text-anchor="middle">2 &#183; ./factory next</text>
+    <text x="240" y="160" fill="#94a3b8" font-size="8" text-anchor="middle">lowest open id, skips waiting + blocked</text>
+
+    <rect x="136" y="204" width="208" height="54" rx="6" fill="#0f172a"/>
+    <rect x="136" y="204" width="208" height="54" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+    <text x="240" y="226" fill="white" font-size="11" font-weight="600" text-anchor="middle">3 &#183; claim the work</text>
+    <text x="240" y="242" fill="#94a3b8" font-size="8" text-anchor="middle">move to in-progress, agent start = brief</text>
+
+    <rect x="136" y="286" width="208" height="70" rx="6" fill="#0f172a"/>
+    <rect x="136" y="286" width="208" height="70" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+    <text x="240" y="308" fill="white" font-size="11" font-weight="600" text-anchor="middle">4 &#183; build and verify</text>
+    <text x="240" y="324" fill="#94a3b8" font-size="8" text-anchor="middle">subagents build; a blind verifier proves;</text>
+    <text x="240" y="336" fill="#94a3b8" font-size="8" text-anchor="middle">the agent runs the checks and watches</text>
+    <text x="240" y="348" fill="#94a3b8" font-size="8" text-anchor="middle">them exit 0</text>
+
+    <rect x="136" y="384" width="208" height="54" rx="6" fill="#0f172a"/>
+    <rect x="136" y="384" width="208" height="54" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+    <text x="240" y="406" fill="white" font-size="11" font-weight="600" text-anchor="middle">5 &#183; commit + record</text>
+    <text x="240" y="422" fill="#94a3b8" font-size="8" text-anchor="middle">commit names the id &#183; ticket checks &#183; move</text>
+
+    <rect x="136" y="466" width="208" height="54" rx="6" fill="#0f172a"/>
+    <rect x="136" y="466" width="208" height="54" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+    <text x="240" y="488" fill="white" font-size="11" font-weight="600" text-anchor="middle">6 &#183; turn ends: Stop event</text>
+    <text x="240" y="504" fill="#94a3b8" font-size="8" text-anchor="middle">both Stop hooks run, in settings order</text>
+
+    <rect x="136" y="548" width="208" height="92" rx="6" fill="#0f172a"/>
+    <rect x="136" y="548" width="208" height="92" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+    <text x="240" y="570" fill="white" font-size="11" font-weight="600" text-anchor="middle">7 &#183; the hooks decide</text>
+    <text x="240" y="586" fill="#94a3b8" font-size="8" text-anchor="middle">keep-going: open work + quiet stop?</text>
+    <text x="240" y="598" fill="#94a3b8" font-size="8" text-anchor="middle">say so once. otherwise allow.</text>
+    <text x="240" y="612" fill="#94a3b8" font-size="8" text-anchor="middle">board-commit: board dirty?</text>
+    <text x="240" y="624" fill="#94a3b8" font-size="8" text-anchor="middle">commit .factory + factory only.</text>
+
+    <!-- chips column -->
+    <text x="370" y="72" fill="#94a3b8" font-size="9">who decides:</text>
+    <rect x="370" y="132" width="112" height="18" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
+    <text x="426" y="145" fill="#34d399" font-size="9" font-weight="600" text-anchor="middle">DETERMINISTIC</text>
+    <rect x="370" y="216" width="112" height="18" rx="4" fill="rgba(8,51,68,0.5)" stroke="#22d3ee" stroke-width="1"/>
+    <text x="426" y="229" fill="#22d3ee" font-size="9" font-weight="600" text-anchor="middle">JUDGMENT</text>
+    <rect x="370" y="304" width="112" height="18" rx="4" fill="rgba(8,51,68,0.5)" stroke="#22d3ee" stroke-width="1"/>
+    <text x="426" y="317" fill="#22d3ee" font-size="9" font-weight="600" text-anchor="middle">JUDGMENT</text>
+    <rect x="370" y="396" width="112" height="18" rx="4" fill="rgba(8,51,68,0.5)" stroke="#22d3ee" stroke-width="1"/>
+    <text x="426" y="409" fill="#22d3ee" font-size="9" font-weight="600" text-anchor="middle">JUDGMENT</text>
+    <text x="490" y="409" fill="#64748b" font-size="8">+ deterministic recorders</text>
+    <rect x="370" y="478" width="112" height="18" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
+    <text x="426" y="491" fill="#34d399" font-size="9" font-weight="600" text-anchor="middle">DETERMINISTIC</text>
+    <rect x="370" y="560" width="112" height="18" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
+    <text x="426" y="573" fill="#34d399" font-size="9" font-weight="600" text-anchor="middle">DETERMINISTIC</text>
+
+    <!-- right panel: keep-going decision order -->
+    <rect x="620" y="42" width="424" height="420" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1"/>
+    <text x="640" y="68" fill="#fb7185" font-size="11" font-weight="600">keep-going.mjs, exact decision order</text>
+    <text x="640" y="84" fill="#64748b" font-size="8">every branch exits 0; "block" is advice the model reads, not force</text>
+    <text x="640" y="112" fill="#94a3b8" font-size="9">1  a subagent is stopping &#8594; allow</text>
+    <text x="640" y="134" fill="#94a3b8" font-size="9">2  transcript shows no `next` or `ticket move` &#8594; allow</text>
+    <text x="640" y="148" fill="#64748b" font-size="8">   (a session that never took board work is not held)</text>
+    <text x="640" y="170" fill="#94a3b8" font-size="9">3  .factory/state/hook-pause exists &#8594; allow</text>
+    <text x="640" y="184" fill="#64748b" font-size="8">   (./factory pause - the user's stop outranks the board)</text>
+    <text x="640" y="206" fill="#94a3b8" font-size="9">4  the board moved since last stop &#8594; allow</text>
+    <text x="640" y="220" fill="#64748b" font-size="8">   (progress happened; let the turn end)</text>
+    <text x="640" y="242" fill="#94a3b8" font-size="9">5  background tasks still running &#8594; count stops,</text>
+    <text x="640" y="256" fill="#94a3b8" font-size="9">   one note after 3, then allow</text>
+    <text x="640" y="278" fill="#94a3b8" font-size="9">6  ask the CLI: next --json --peek</text>
+    <text x="640" y="292" fill="#64748b" font-size="8">   (peek = read-only, records nothing)</text>
+    <text x="640" y="314" fill="#94a3b8" font-size="9">7  action is not "implement" &#8594; reset counters, allow</text>
+    <text x="640" y="328" fill="#64748b" font-size="8">   (plan / wait / stop are legitimate quiet states)</text>
+    <text x="640" y="350" fill="#94a3b8" font-size="9">8  6 continuations spent &#8594; say so once, allow</text>
+    <text x="640" y="372" fill="#94a3b8" font-size="9">9  otherwise &#8594; block, with the ticket and the hint</text>
+    <text x="640" y="386" fill="#64748b" font-size="8">   (the model wakes, reads the reason, continues)</text>
+    <text x="640" y="414" fill="#fbbf24" font-size="9">every "say" is said once per situation - a message</text>
+    <text x="640" y="428" fill="#fbbf24" font-size="9">repeats only when the board state it names changes.</text>
+    <text x="640" y="442" fill="#fbbf24" font-size="9">silence is what lets a turn truly end.</text>
+
+    <!-- right panel: board-commit -->
+    <rect x="620" y="486" width="424" height="154" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1"/>
+    <text x="640" y="512" fill="#fb7185" font-size="11" font-weight="600">board-commit.mjs, exact behavior</text>
+    <text x="640" y="536" fill="#94a3b8" font-size="9">git status --porcelain -- .factory factory &#8594; clean? exit</text>
+    <text x="640" y="554" fill="#94a3b8" font-size="9">detached HEAD or mid-merge &#8594; exit, ride the next Stop</text>
+    <text x="640" y="572" fill="#94a3b8" font-size="9">git add + git commit, pathspec-limited to those two paths</text>
+    <text x="640" y="590" fill="#94a3b8" font-size="9">message derived from the staged diff: "board: C026 to done"</text>
+    <text x="640" y="608" fill="#94a3b8" font-size="9">never prints to stdout, always exits 0</text>
+    <text x="640" y="626" fill="#64748b" font-size="8">stdout from a Stop hook wakes the model - silence is a feature</text>
+  </svg>
+  </div>
+
+  <h2><span class="sec">3</span>The ticket state machine</h2>
+  <p class="lede">A ticket is one markdown file. Its status is which folder holds it - there is no status
+  field to drift out of sync. Only the agent moves tickets, through <code>./factory ticket move</code>,
+  and each transition has written conditions and deterministic side effects.</p>
+
+  <div class="diagram-card">
+  <svg viewBox="0 0 1080 320" xmlns="http://www.w3.org/2000/svg" font-family="'JetBrains Mono', monospace">
+    <rect width="1080" height="320" fill="url(#grid)"/>
+
+    <line x1="238" y1="90" x2="306" y2="90" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <line x1="512" y1="90" x2="580" y2="90" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+    <line x1="786" y1="90" x2="854" y2="90" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+    <rect x="64" y="62" width="174" height="56" rx="6" fill="#0f172a"/>
+    <rect x="64" y="62" width="174" height="56" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="151" y="86" fill="white" font-size="12" font-weight="600" text-anchor="middle">todo</text>
+    <text x="151" y="102" fill="#94a3b8" font-size="8" text-anchor="middle">filed by ticket new, id = highest + 1</text>
+
+    <rect x="306" y="62" width="206" height="56" rx="6" fill="#0f172a"/>
+    <rect x="306" y="62" width="206" height="56" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="409" y="86" fill="white" font-size="12" font-weight="600" text-anchor="middle">in-progress</text>
+    <text x="409" y="102" fill="#94a3b8" font-size="8" text-anchor="middle">before building - the claim, on the record</text>
+
+    <rect x="580" y="62" width="206" height="56" rx="6" fill="#0f172a"/>
+    <rect x="580" y="62" width="206" height="56" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="683" y="86" fill="white" font-size="12" font-weight="600" text-anchor="middle">in-review</text>
+    <text x="683" y="102" fill="#94a3b8" font-size="8" text-anchor="middle">checks green + change committed, first</text>
+
+    <rect x="854" y="62" width="174" height="56" rx="6" fill="#0f172a"/>
+    <rect x="854" y="62" width="174" height="56" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="941" y="86" fill="white" font-size="12" font-weight="600" text-anchor="middle">done</text>
+    <text x="941" y="102" fill="#94a3b8" font-size="8" text-anchor="middle">verified, recorded, closed by the agent</text>
+
+    <text x="64" y="160" fill="#cbd5e1" font-size="10" font-weight="600">what every move does, deterministically (cmdTicketMove):</text>
+    <text x="64" y="182" fill="#94a3b8" font-size="9">&#8226; a pure file rename - the move never edits the body, except it clears waiting-on (the move proves the wait ended)</text>
+    <text x="64" y="200" fill="#94a3b8" font-size="9">&#8226; rewrites the ticket's ## Commits section from `git log` - every commit whose message names this id, nothing else</text>
+    <text x="64" y="218" fill="#94a3b8" font-size="9">&#8226; on a move to done: warns if no ## Checks section, warns if no verify-&lt;id&gt;.md exists - warns, never blocks</text>
+    <text x="64" y="236" fill="#94a3b8" font-size="9">&#8226; runs under a board lock, so two writers cannot allocate one id or race a rename</text>
+
+    <text x="64" y="270" fill="#cbd5e1" font-size="10" font-weight="600">two side states, both visible to next and the hooks:</text>
+    <text x="64" y="292" fill="#94a3b8" font-size="9">&#8226; ticket wait "&lt;needs a person&gt;" - next skips it, the stop hook counts the stop as legitimate &#8226; ticket block &lt;ids&gt; - ordering lives in blocked-by, never in prose</text>
+  </svg>
+  </div>
+
+  <h2><span class="sec">4</span>Deterministic or judgment - the audit table</h2>
+  <p class="lede">The design rule, recorded in this repo's own memory: <b>the harness sets guidelines, it
+  does not gate</b>. Code owns state and records; the model owns decisions; the agreement (AGENTS.md,
+  loaded into every session) is the contract between them. Here is every mechanism, classified.</p>
+
+  <div class="table-wrap"><table>
+    <tr><th>Mechanism</th><th>Kind</th><th>Exactly what it does</th><th>Lives in</th></tr>
+    <tr><td><b>Ticket status</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Status is the folder holding the file. No field, no cache, nothing to drift.</td><td>.factory/tickets/*</td></tr>
+    <tr><td><b>next</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Scans the folders, returns the lowest open id, skipping tickets that wait on a person or are blocked. Same board, same answer. The hint text is fixed per state.</td><td>cli.mjs</td></tr>
+    <tr><td><b>Taking the hint</b></td><td><span class="chip jud">JUDGMENT</span></td><td>The model reads next's answer and acts on it. The CLI cannot make it; the agreement says carry the ticket to done yourself.</td><td>AGENTS.md</td></tr>
+    <tr><td><b>What to build, how</b></td><td><span class="chip jud">JUDGMENT</span></td><td>Plans, code, subagent briefs, when to ask you. Bounded by the ticket's written "Done when" list - which is why tickets state proof commands, not vibes.</td><td>the model + ticket file</td></tr>
+    <tr><td><b>Checks are green</b></td><td><span class="chip jud">JUDGMENT</span></td><td>The agent runs the project's own commands and must watch them exit 0. The harness never runs checks and never decides a pass.</td><td>AGENTS.md + package.json</td></tr>
+    <tr><td><b>ticket checks</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Appends a dated green line to the ticket under ## Checks. A recorder, not a judge - it writes what the agent claims.</td><td>cli.mjs</td></tr>
+    <tr><td><b>## Commits rewrite</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>On every move, greps git log for commits naming the id and rewrites the section. Cannot be faked by prose - the commits either exist or they do not.</td><td>cli.mjs + git</td></tr>
+    <tr><td><b>agent start / done</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Writes and stamps the brief file. The spawn itself, and honoring the record, is the model's discipline per the agreement.</td><td>cli.mjs</td></tr>
+    <tr><td><b>Blind verification</b></td><td><span class="chip jud">JUDGMENT</span></td><td>A separate agent gets the goals and never the plan, runs the proofs, writes verify-&lt;id&gt;.md. The blindness is orchestrator discipline; the report on disk is the audit trail.</td><td>AGENTS.md + artifacts/</td></tr>
+    <tr><td><b>keep-going hook</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>The nine-branch decision list in section 2. Advice with a budget of 6; it can never force a continuation, and the user's pause file silences it.</td><td>.claude/hooks/</td></tr>
+    <tr><td><b>board-commit hook</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Pathspec-limited commit of .factory and the launcher on every Stop. Structurally cannot commit code.</td><td>scripts/</td></tr>
+    <tr><td><b>context-recovery hook</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>On the compact event only: prints the board, open briefs, last green run, next's hint. Reads files, decides nothing, ~300 tokens.</td><td>scripts/</td></tr>
+    <tr><td><b>commit-msg hook</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Regex for a ticket id in the message; warns on stderr, exits 0. board: prefix exempt.</td><td>.githooks/</td></tr>
+    <tr><td><b>pre-push gate</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>lint, typecheck, test:cov, build, shellcheck - any red kills the push. The one hard gate in the system, placed where wrong work would leave the machine.</td><td>.githooks/</td></tr>
+  </table></div>
+
+  <h2><span class="sec">5</span>Where the agent can deviate, and what catches it</h2>
+  <p class="lede">The honest section. An agent is a model: it can skip a step, misreport, or stop early.
+  Each row is a deviation, the mechanism that catches it, and how hard that catch is. Two rows are open
+  gaps - known, written down, not yet closed.</p>
+
+  <div class="table-wrap"><table>
+    <tr><th>Deviation</th><th>Caught by</th><th>Strength</th></tr>
+    <tr><td>Stops with open work on the board</td><td>keep-going hook names the ticket and the exact next command, up to 6 times</td><td><span class="chip soft">SOFT - reminds</span></td></tr>
+    <tr><td>Works off the board (never files or moves a ticket)</td><td>The board and git history show no trace; the agreement forbids it; keep-going cannot see it by design (branch 2 allows quiet sessions)</td><td><span class="chip soft">SOFT - agreement</span></td></tr>
+    <tr><td>Forgets to commit the board / loses board history</td><td>board-commit hook commits it on every Stop, automatically</td><td><span class="chip hard">HARD - automatic</span></td></tr>
+    <tr><td>Commit message names no ticket</td><td>commit-msg hook warns; the ## Commits rewrite then finds nothing, so the ticket visibly lacks its closing commits</td><td><span class="chip soft">SOFT - warns</span></td></tr>
+    <tr><td>Moves a ticket to done without recorded checks or a verify report</td><td>cmdTicketMove prints a warning naming exactly what is missing</td><td><span class="chip soft">SOFT - warns</span></td></tr>
+    <tr><td>Moves a ticket to in-review/done with zero commits naming it</td><td><b>Nothing today.</b> The ## Commits section silently fails to appear. Known gap; the fix is one more warning in cmdTicketMove</td><td><span class="chip none">GAP - open</span></td></tr>
+    <tr><td>Claims a check was green without running it</td><td>Nothing at claim time - ticket checks records the claim. The pre-push gate re-runs everything and blocks red work from leaving the machine; a blind verifier re-runs the proofs independently</td><td><span class="chip hard">HARD - at push</span></td></tr>
+    <tr><td>Pushes red work</td><td>pre-push gate: five checks, any red kills the push. SKIP_GATE=1 exists as a loud, visible escape - a deliberate choice over a silent one</td><td><span class="chip hard">HARD - gate</span></td></tr>
+    <tr><td>Leaks the plan to the verifier</td><td>Nothing mechanical - blindness is orchestrator discipline per the agreement. The verify report on disk lets you audit what the verifier was told</td><td><span class="chip none">GAP - discipline</span></td></tr>
+    <tr><td>Dies mid-work (crash, kill, sleep)</td><td>Board, briefs, checks and commits are already on disk and committed; the next session reads them and resumes. Open briefs name what was in flight</td><td><span class="chip hard">HARD - by design</span></td></tr>
+    <tr><td>Loses its context to compaction</td><td>context-recovery re-injects board, briefs and last green run; Claude Code itself re-injects CLAUDE.md and the agreement</td><td><span class="chip hard">HARD - automatic</span></td></tr>
+    <tr><td>Two sessions take the same ticket</td><td>An open brief in agents/ names the owner; the agreement's "Two sessions, one board" rules say check it first. The board lock stops file races, not ownership races</td><td><span class="chip soft">SOFT - agreement</span></td></tr>
+    <tr><td>Edits the vendored CLI and forgets the source</td><td>The vendored copy is tracked, so the drift shows as a git diff; factory update rewrites unmirrored edits - loudly visible, after the fact</td><td><span class="chip soft">SOFT - visible</span></td></tr>
+  </table></div>
+
+  <h2><span class="sec">6</span>Hook wiring - what runs, when, from where</h2>
+  <p class="lede">Hooks are how deterministic code gets a turn at the right moments. Claude Code fires the
+  events; git fires its own. The wiring itself lives in <code>.claude/settings.json</code>, which is
+  per-machine and untracked - so every hook keeps a tracked recovery copy, and losing the machine
+  loses nothing.</p>
+
+  <div class="table-wrap"><table>
+    <tr><th>Event</th><th>Fires when</th><th>Script</th><th>Tracked recovery copy</th></tr>
+    <tr><td><b>Stop</b> (Claude Code)</td><td>The model finishes a turn</td><td>keep-going.mjs, then board-commit.mjs, in settings order</td><td>board-commit: scripts/board-commit.hook.json &#183; keep-going ships with the harness template</td></tr>
+    <tr><td><b>SessionStart, matcher compact</b> (Claude Code)</td><td>Right after a compaction, before the model continues</td><td>context-recovery.mjs</td><td>scripts/context-recovery.hook.json</td></tr>
+    <tr><td><b>PreToolUse, matcher Bash</b> (Claude Code)</td><td>Before any shell command runs</td><td>sst-guard.mjs - refuses the commands that once printed live secrets or rewrote production state</td><td>scripts/sst-guard.hook.json</td></tr>
+    <tr><td><b>commit-msg</b> (git)</td><td>Every commit</td><td>.githooks/commit-msg</td><td>tracked directly; live once `pnpm run hooks` sets core.hooksPath</td></tr>
+    <tr><td><b>pre-push</b> (git)</td><td>Every push</td><td>.githooks/pre-push</td><td>tracked directly; same activation</td></tr>
+  </table></div>
+
+  <h2><span class="sec">7</span>The design in three sentences</h2>
   <div class="cards">
     <div class="card">
-      <div class="card-header"><div class="card-dot emerald"></div><h3>The loop</h3></div>
+      <div class="card-header"><div class="card-dot emerald"></div><h3>Judgment in the middle</h3></div>
       <ul>
-        <li>&#8226; <b>next</b> names one ticket and a hint. The agent takes it to done itself.</li>
-        <li>&#8226; Move on real state: in-progress before building, in-review before verifying.</li>
-        <li>&#8226; The verifier is blind. It gets the goals, runs the proofs, writes its report to disk.</li>
-        <li>&#8226; Done needs green checks the agent watched exit 0, and at least one commit naming the ticket.</li>
+        <li>&#8226; The model decides what to build, how to verify, and when to ask. Nothing schedules it, nothing scripts it - a scripted agent is just a worse program.</li>
       </ul>
     </div>
     <div class="card">
-      <div class="card-header"><div class="card-dot violet"></div><h3>What survives a lost context</h3></div>
+      <div class="card-header"><div class="card-dot violet"></div><h3>Determinism at the edges</h3></div>
       <ul>
-        <li>&#8226; Everything. The board, the briefs, the decisions, the check runs and the closing commits are files in git.</li>
-        <li>&#8226; A compaction triggers context-recovery, which prints it all back.</li>
-        <li>&#8226; An open brief in agents/ is the ownership record - two sessions on one board read it before taking work.</li>
+        <li>&#8226; State, records and gates are code: the folder is the status, git is the memory, the push gate is the wall. Everything the model claims gets written where code and people can check it.</li>
       </ul>
     </div>
     <div class="card">
-      <div class="card-header"><div class="card-dot rose"></div><h3>Guidelines, not gates</h3></div>
+      <div class="card-header"><div class="card-dot rose"></div><h3>Loss is priced at zero</h3></div>
       <ul>
-        <li>&#8226; The CLI reports and hints. It never judges the work.</li>
-        <li>&#8226; keep-going says a thing once, then stays silent. A user's stop outranks it.</li>
-        <li>&#8226; The one hard gate is pre-push: five checks green or the push does not happen.</li>
+        <li>&#8226; Kill the terminal, compact the context, rm the checkout - the board, briefs, decisions, checks and commits are files in a pushed git history, and the next session reads them back.</li>
       </ul>
     </div>
   </div>
 
   <footer>
-    <span>madhoobing-harness &#183; one repo: CLI source, templates, Electron UI</span>
+    <span>madhoobing-harness &#183; one repo: CLI source, templates, Electron UI &#183; audit anchors: cli.mjs, keep-going.mjs, board-commit.mjs, context-recovery.mjs, .githooks/, AGENTS.md</span>
     <span>2026-08-31</span>
   </footer>
 </div>
