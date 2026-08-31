@@ -174,4 +174,16 @@ One line each, dated, with the reason.
   same ticket id. Found as an intermittent failure in the 8-parallel test; a 24-writer test now
   covers it.
 
+- 2026-08-31: **A vendored CLI edit is mirrored into `madhoob-harness/bin/factory.mjs` in the same
+  session.** `factory update` rewrites a vendored copy that differs from the source, so a feature
+  added only in a project's `.factory/cli.mjs` dies on the next update. Learned on C026 in
+  Agentic-lab, where `ticket checks`, the `## Commits` rewrite and `agent start/done` landed in the
+  vendored copy first. This whole project pushes to the private remote
+  `github.com/AliProgrammin/madhoobing-harness` - one repo; the old `madhoob-harness` and
+  `madhoobing-harness-ui` repos on GitHub are stale August-10 snapshots.
+
+- 2026-08-31: **All memory lives in the project's memory.md, never in Claude's built-in memory
+  folder.** The user's call: one visible, git-tracked file per project. The global CLAUDE.md now
+  carries the rule, and the one built-in memory that existed was migrated here and deleted.
+
 Not for: ticket status, progress summaries, debug logs, or temporary notes.
