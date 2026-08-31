@@ -23,6 +23,7 @@ const PATHS = {
   memory: `${HOME}/memory.md`,
   artifacts: `${HOME}/artifacts/`,
   plans: `${HOME}/plans/`,
+  agents: `${HOME}/agents/`,
   state: `${HOME}/state/`,
   credentials: `${HOME}/credentials.md`,
 };
@@ -62,9 +63,9 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (name === "json" || name === "help" || name === "force" || name === "peek" || name === "clear") {
+    if (["json", "help", "force", "peek", "clear", "all"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -921,6 +922,7 @@ function layout() {
     memory: PATHS.memory,
     artifacts: PATHS.artifacts,
     plans: PATHS.plans,
+    agents: PATHS.agents,
   };
 }
 
@@ -1678,6 +1680,83 @@ function setField(root, ticket, key, value) {
   fs.writeFileSync(file, `---\n${front}\n---\n` + text.slice(m[0].length));
 }
 
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Replace a named `## ` section of a ticket body, or append it when it is absent.
+ *  A ticket is the only durable record of a piece of work, so what a session learned
+ *  about it - the checks it ran, the commits that closed it - is written here rather
+ *  than said in a transcript that a compaction throws away. */
+function sectionRange(text, heading) {
+  const start = text.search(new RegExp(`^## ${heading}[ \\t]*$`, "m"));
+  if (start < 0) return null;
+  // Search from one character in, so the heading line itself is not the match found.
+  const after = text.slice(start + 1).search(/^## /m);
+  return { start, end: after < 0 ? text.length : start + 1 + after };
+}
+
+function setSection(root, ticket, heading, lines) {
+  const file = path.join(root, ticket.path);
+  const text = fs.readFileSync(file, "utf8");
+  const block = `## ${heading}\n\n${lines.join("\n")}\n\n`;
+  const at = sectionRange(text, heading);
+  const next = at ? text.slice(0, at.start) + block + text.slice(at.end) : text.replace(/\n*$/, "\n\n") + block;
+  fs.writeFileSync(file, next.replace(/\n*$/, "\n"));
+}
+
+/** The list lines already under a `## ` heading, so a second run appends rather than
+ *  overwrites the first. */
+function readSection(root, ticket, heading) {
+  const text = fs.readFileSync(path.join(root, ticket.path), "utf8");
+  const at = sectionRange(text, heading);
+  if (!at) return [];
+  return text
+    .slice(at.start, at.end)
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("- "));
+}
+
+/** The commits that name this ticket's id. 118 of 238 commits named no ticket once, so
+ *  for that half there was no way to tell which code closed which work. Deriving it on
+ *  every move is what stops the record depending on somebody remembering. */
+function ticketCommits(root, id) {
+  const run = spawnSync("git", ["log", "--grep", id, "-i", "--format=%h %s", "--max-count=40"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  if (run.status !== 0 || !run.stdout) return [];
+  return run.stdout.trim().split("\n").filter(Boolean).reverse();
+}
+
+/** Which checks ran green, and when. Three tickets of 154 carried this, so "it passed"
+ *  lived in a transcript and died with it. */
+function cmdTicketChecks(root, positional, flags) {
+  const [id, ...commands] = positional;
+  if (!id) {
+    fail("bad-args", `${FACTORY} ticket checks <id> "<command>"...   # the checks you ran and watched exit 0`);
+  }
+  const ran = commands.flatMap((c) => String(c).split(",")).map((c) => c.trim()).filter(Boolean);
+  if (!ran.length) {
+    fail("bad-args", "name the commands you ran and watched exit 0", {
+      command: `${FACTORY} ticket checks ${id} "pnpm lint" "pnpm typecheck" "pnpm test:cov" "pnpm build"`,
+    });
+  }
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    const line = `- ${today()} green: ${ran.join(", ")}`;
+    const lines = flags.clear ? [line] : [...readSection(root, ticket, "Checks").filter((l) => l !== line), line];
+    setSection(root, ticket, "Checks", lines);
+    out(
+      { status: "ok", command: "ticket checks", item: ticket.id, date: today(), checks: ran, path: ticket.path },
+      `${ticket.id}  checks recorded: ${ran.join(", ")}`,
+    );
+  });
+}
+
 /** A ticket that needs a person, said in the one place `next` and the stop hook both
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
@@ -1787,9 +1866,25 @@ function cmdTicketMove(root, positional) {
     const moved = { ...ticket, path: rel };
     if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
 
+    // The commits that closed this ticket, written into the ticket itself. A move is the
+    // one moment the CLI is certain to be called, so deriving it here is what keeps the
+    // record from depending on an agent remembering to write it.
+    const commits = ticketCommits(root, ticket.id);
+    if (commits.length) setSection(root, moved, "Commits", commits.map((c) => `- ${c}`));
+
     const body = { status: "ok", command: "ticket move", item: ticket.id, from: ticket.status, to: status, path: rel };
     if (ticket.waitingOn) body.waitingOnCleared = ticket.waitingOn;
+    if (commits.length) body.commits = commits;
     let human = `${ticket.id}  ${ticket.status} -> ${status}`;
+    if (commits.length) human += `\n  ${commits.length} commit${commits.length === 1 ? "" : "s"} recorded in the ticket`;
+
+    // in-review means the checks ran green and the change is committed. Neither is the
+    // CLI's to judge, but a ticket arriving there with no record of either is worth
+    // saying once, while the session still remembers what it ran.
+    if ((status === "in-review" || status === "done") && !readSection(root, moved, "Checks").length) {
+      body.checksMissing = true;
+      human += `\n  no checks recorded - ${FACTORY} ticket checks ${ticket.id} "<the commands you watched exit 0>"`;
+    }
 
     // A ticket landing in done/ is where sessions drift: the report gets written and the
     // turn ends with the board still full. So this move, of all moves, never goes silent -
@@ -1959,6 +2054,125 @@ function cmdMilestoneShow(root, positional) {
 
 // The user's stop outranks the loop. `pause` quiets the keep-going hook; the next
 // `factory next` is the declaration that work resumes, so it lifts the pause itself.
+// ─────────────────────────────────────────── agents
+
+// A spawned agent's brief lived in the orchestrator's transcript and nowhere else, so a
+// compaction erased it - and AGENTS.md tells the orchestrator to respawn a stalled agent
+// "with the same brief". Twice that could not be done and the work was redone by hand.
+// So a brief is a file, under .factory/agents/ rather than .factory/state/: state is
+// per-session scratch and untracked, while a brief has to survive both a compaction and
+// a delete. The record is transient in one sense only - it stops being in flight - and
+// that is a field in the file, not a reason to keep the file somewhere disposable.
+function agentsDir(root) {
+  return path.join(root, HOME, "agents");
+}
+
+function agentName(given) {
+  const name = String(given || "")
+    .trim()
+    .replace(/\.md$/, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!name) fail("bad-args", "an agent needs a name, such as build-F003 or verify-F003");
+  return name;
+}
+
+function readAgents(root) {
+  const dir = agentsDir(root);
+  if (!fs.existsSync(dir)) return [];
+  const agents = [];
+  for (const file of fs.readdirSync(dir).sort()) {
+    if (!file.endsWith(".md")) continue;
+    let text;
+    try {
+      text = fs.readFileSync(path.join(dir, file), "utf8");
+    } catch (e) {
+      if (e.code === "ENOENT") continue;
+      throw e;
+    }
+    const { data, body } = parseFrontmatter(text);
+    const at = sectionRange(body, "Brief");
+    const brief = (at ? body.slice(at.start, at.end).replace(/^## Brief[ \t]*\n/, "") : body).trim();
+    agents.push({
+      name: data.agent || file.replace(/\.md$/, ""),
+      ticket: data.ticket || null,
+      kind: data.kind || null,
+      started: String(data.started || "").trim(),
+      finished: String(data.finished || "").trim(),
+      inFlight: !String(data.finished || "").trim(),
+      brief,
+      path: path.join(PATHS.agents, file),
+    });
+  }
+  return agents;
+}
+
+function cmdAgentStart(root, positional, flags) {
+  const name = agentName(positional[0] || flags.name);
+  const brief = String(flags.brief || positional.slice(1).join(" ") || "").replace(/\s+/g, " ").trim();
+  if (!brief) {
+    fail("bad-args", "say what the agent was asked to do, in the words it was given", {
+      command: `${FACTORY} agent start build-F003 --ticket F003 --brief "make F003's Done when list true"`,
+    });
+  }
+  const ticket = flags.ticket ? String(flags.ticket).toUpperCase() : "";
+  if (ticket && !findTicket(root, ticket)) fail("no-such-ticket", `no ticket with id ${ticket}`);
+  fs.mkdirSync(agentsDir(root), { recursive: true });
+  const file = path.join(agentsDir(root), `${name}.md`);
+  fs.writeFileSync(
+    file,
+    [
+      "---",
+      `agent: ${name}`,
+      `ticket: ${ticket}`,
+      `kind: ${flags.kind || ""}`,
+      `started: ${new Date().toISOString()}`,
+      "finished:",
+      "---",
+      "",
+      "## Brief",
+      "",
+      brief,
+      "",
+    ].join("\n"),
+  );
+  const rel = path.join(PATHS.agents, `${name}.md`);
+  out(
+    { status: "ok", command: "agent start", agent: name, ticket: ticket || null, path: rel },
+    `${name} is in flight, brief at ${rel}\n  when it reports: ${FACTORY} agent done ${name}`,
+  );
+}
+
+function cmdAgentDone(root, positional) {
+  const name = agentName(positional[0]);
+  const file = path.join(agentsDir(root), `${name}.md`);
+  if (!fs.existsSync(file)) {
+    fail("no-such-agent", `no brief for ${name}`, { command: `${FACTORY} agent list` });
+  }
+  const text = fs.readFileSync(file, "utf8");
+  const stamp = new Date().toISOString();
+  const has = /^finished:.*$/m;
+  fs.writeFileSync(file, has.test(text) ? text.replace(has, `finished: ${stamp}`) : text);
+  const rel = path.join(PATHS.agents, `${name}.md`);
+  out(
+    { status: "ok", command: "agent done", agent: name, finished: stamp, path: rel },
+    `${name} is no longer in flight; its brief stays at ${rel}`,
+  );
+}
+
+function cmdAgentList(root, flags) {
+  const all = readAgents(root);
+  const agents = flags.all ? all : all.filter((a) => a.inFlight);
+  const human = agents.length
+    ? agents
+        .map((a) => `  ${a.name.padEnd(22)} ${a.ticket || "-"}  started ${a.started || "?"}${a.inFlight ? "" : "  finished"}\n    ${a.brief.split("\n")[0]}`)
+        .join("\n")
+    : flags.all
+      ? "no agent briefs recorded"
+      : "no agent is in flight";
+  out({ status: "ok", command: "agent list", agents, inFlight: all.filter((a) => a.inFlight).length }, human);
+}
+
 const PAUSE_FILE = ["state", "hook-pause"];
 
 function cmdPause(root) {
@@ -2172,10 +2386,16 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>]\nfactory ticket move <id> <' + STATUSES.join("|") + '>\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>]\nfactory ticket show <id>\nfactory ticket renumber <path>',
-    summary: "Create, list, show, move, and renumber tickets.",
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>]\nfactory ticket move <id> <' + STATUSES.join("|") + '>\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket renumber <path>',
+    summary: "Create, list, show, move, record checks on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it.",
+      "Status is the folder, so a ticket file has no status field. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction.",
+  },
+  agent: {
+    usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
+    summary: "Record a spawned agent's brief on disk, so a lost context can respawn it.",
+    detail:
+      "A brief written only in the orchestrator's transcript dies with the transcript, and the working agreement says to respawn a stalled agent with the same brief. start writes .factory/agents/<name>.md with the brief, the ticket and the start time; done stamps it finished and leaves the file; list names the agents still in flight. The folder is tracked in git, unlike .factory/state/, because a brief has to survive both a compaction and a delete.",
   },
   milestone: {
     usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>',
@@ -2260,6 +2480,14 @@ function main(argv) {
       return cmdPause(requireRoot(flags));
     case "skills":
       return cmdSkills(positional, flags);
+    case "agent": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "start") return cmdAgentStart(root, positional, flags);
+      if (sub === "done") return cmdAgentDone(root, positional);
+      if (sub === "list" || !sub) return cmdAgentList(root, flags);
+      return fail("bad-args", "agent takes: start, done, list", { command: "factory help agent" });
+    }
     case "ticket": {
       const root = requireRoot(flags);
       const sub = positional.shift();
@@ -2270,7 +2498,8 @@ function main(argv) {
       if (sub === "list") return cmdTicketList(root, flags);
       if (sub === "show") return cmdTicketShow(root, positional);
       if (sub === "renumber") return cmdTicketRenumber(root, positional);
-      return fail("bad-args", "ticket takes: new, move, list, show, renumber", { command: "factory help ticket" });
+      if (sub === "checks") return cmdTicketChecks(root, positional, flags);
+      return fail("bad-args", "ticket takes: new, move, checks, list, show, renumber", { command: "factory help ticket" });
     }
     case "milestone": {
       const root = requireRoot(flags);
