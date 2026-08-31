@@ -588,6 +588,7 @@ test("the CLI tells the agent where everything lives", () => {
     memory: ".factory/memory.md",
     artifacts: ".factory/artifacts/",
     plans: ".factory/plans/",
+    agents: ".factory/agents/",
   });
 });
 
