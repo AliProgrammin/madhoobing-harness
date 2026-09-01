@@ -2976,6 +2976,74 @@ test("milestone show says what is still outstanding", () => {
   assert.match(run(["milestone", "show", "M1"], { cwd: dir }).stdout, /still outstanding: F002 \(todo\)/);
 });
 
+// `requires:` exists to stop one cancelled or handed-over ticket stranding a milestone for
+// good. Naming a ticket in it used to put that trap straight back.
+test("a named requirement that is cancelled or handed to a person still does not strand the milestone", () => {
+  const dir = project();
+  json(["milestone", "new", "First release"], { cwd: dir });
+  for (const t of ["Core", "Dropped", "Ali's"]) json(["ticket", "new", t, "--milestone", "M1"], { cwd: dir });
+  json(["milestone", "requires", "M1", "F001", "F002", "F003"], { cwd: dir });
+
+  // Said where it happens: the milestone by name, and the command that repairs it.
+  const cancelled = json(["ticket", "move", "F002", "cancelled"], { cwd: dir });
+  assert.deepEqual(cancelled.data.excusedFrom, ["M1"]);
+  const owned = json(["ticket", "own", "F003", "Ali"], { cwd: dir });
+  assert.deepEqual(owned.data.excusedFrom, ["M1"]);
+  assert.match(run(["ticket", "own", "F003", "Ali"], { cwd: dir }).stdout, /M1 requires F003.*factory milestone requires M1 <ids>/s);
+
+  const done = json(["ticket", "move", "F001", "done"], { cwd: dir }).data;
+  assert.equal(done.milestoneComplete, "M1");
+  assert.deepEqual(done.milestoneStanding.required, ["F001"]);
+  assert.deepEqual(done.milestoneStanding.stranded.map((s) => s.item).sort(), ["F002", "F003"]);
+  assert.equal(json(["milestone", "show", "M1"], { cwd: dir }).data.standing.complete, true);
+});
+
+// Three false-report bugs were fixed here in one day. This hint claimed a done/ folder that
+// anybody looking at the board could see was not full.
+test("a milestone completed with excused work never claims every ticket is in done/", () => {
+  const dir = project();
+  json(["milestone", "new", "First release"], { cwd: dir });
+  for (const t of ["Core", "Dropped"]) json(["ticket", "new", t, "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "move", "F002", "cancelled"], { cwd: dir });
+
+  const hint = json(["ticket", "move", "F001", "done"], { cwd: dir }).data.hint;
+  assert.match(hint, /every ticket in it, less what is cancelled or owned by a person, is in done\//);
+  assert.doesNotMatch(hint, /every ticket in it is in done\//);
+});
+
+test("a milestone held open only by a ghost requirement prints no empty outstanding list", () => {
+  const dir = project();
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["ticket", "new", "One", "--milestone", "M1"], { cwd: dir });
+  json(["milestone", "requires", "M1", "F001"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  const file = path.join(dir, ".factory/milestones/M1-first.md");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("requires: [F001]", "requires: [F001, F404]"));
+
+  const shown = run(["milestone", "show", "M1"], { cwd: dir }).stdout;
+  assert.equal(json(["milestone", "show", "M1"], { cwd: dir }).data.standing.complete, false);
+  assert.doesNotMatch(shown, /still outstanding:\s*$/m);
+  assert.match(shown, /requires F404, which is not on the board at all/);
+});
+
+// `milestone requires` refuses this with wrong-milestone; a hand-edited `requires:` used to
+// report the ticket as absent, which it is not.
+test("a required ticket that sits in another milestone is reported as elsewhere, not as absent", () => {
+  const dir = project();
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["milestone", "new", "Second"], { cwd: dir });
+  json(["ticket", "new", "Mine", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Theirs", "--milestone", "M2"], { cwd: dir });
+  const file = path.join(dir, ".factory/milestones/M1-first.md");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("requires: []", "requires: [F001, F002]"));
+
+  const { data } = json(["milestone", "show", "M1"], { cwd: dir });
+  assert.deepEqual(data.standing.elsewhere, [{ item: "F002", milestone: "M2" }]);
+  const shown = run(["milestone", "show", "M1"], { cwd: dir }).stdout;
+  assert.match(shown, /requires F002 \(in M2\), which is not in M1/);
+  assert.doesNotMatch(shown, /not on the board at all/);
+});
+
 // ─────────────────────────────────────────── shape warnings, never refusals
 
 test("a ticket four others wait on is called a hub, and still created", () => {
@@ -3038,4 +3106,23 @@ test("a cycle in blocked-by does not hang the shape check", () => {
   const r = json(["next"], { cwd: dir });
   assert.equal(r.code, 0);
   assert.equal(r.data.action, "stop");
+});
+
+// The one board state a session could not read its way out of: every ticket waits on
+// another that is also waiting, so counting the blockers says nothing.
+test("a cycle in blocked-by is called a cycle, and next names the way out", () => {
+  const dir = project();
+  for (let i = 1; i <= 5; i++) json(["ticket", "new", `Step ${i}`], { cwd: dir });
+  for (let i = 1; i <= 5; i++) json(["ticket", "block", `F00${i}`, `F00${(i % 5) + 1}`], { cwd: dir });
+
+  const { data } = json(["next"], { cwd: dir });
+  assert.equal(data.action, "stop");
+  assert.equal(data.cycles.length, 1);
+  assert.deepEqual([...data.cycles[0]].sort(), ["F001", "F002", "F003", "F004", "F005"]);
+  assert.match(data.reason, /is a cycle: each waits on the next/);
+  assert.match(data.reason, /factory ticket block <id> --clear/);
+  assert.match(data.hint, /--clear on one ticket of the cycle/);
+
+  json(["ticket", "block", "F001", "--clear"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F001");
 });

@@ -1059,13 +1059,17 @@ const STATUS_RANK = { "in-progress": 0, "in-review": 1, todo: 2, blocked: 98, ca
 function milestoneStanding(milestone, tickets) {
   const own = tickets.filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase());
   const named = milestone.requires.length;
-  const required = named
-    ? own.filter((t) => milestone.requires.includes(t.id.toUpperCase()))
-    : own.filter((t) => t.status !== "cancelled" && t.owner === AGENT_OWNER);
+  // Nothing on this board can move a cancelled ticket or a person's, so neither decides -
+  // on either path. Naming one in `requires:` must not put back the trap `requires:` exists
+  // to remove.
+  const movable = (t) => t.status !== "cancelled" && t.owner === AGENT_OWNER;
+  const chosen = named ? own.filter((t) => milestone.requires.includes(t.id.toUpperCase())) : own;
+  const required = chosen.filter(movable);
   const outstanding = required.filter((t) => t.status !== "done");
   const excused = own
     .filter((t) => !required.some((r) => r.id === t.id))
     .map((t) => ({ item: t.id, status: t.status, owner: t.owner }));
+  const missing = milestone.requires.filter((r) => !own.some((t) => t.id.toUpperCase() === r));
   return {
     total: own.length,
     done: own.filter((t) => t.status === "done").length,
@@ -1073,11 +1077,38 @@ function milestoneStanding(milestone, tickets) {
     required: required.map((t) => t.id),
     outstanding: outstanding.map((t) => ({ item: t.id, status: t.status, owner: t.owner })),
     excused,
+    // Would have decided, and cannot: cancelled work, and work a person owns. Completion is
+    // reported off what was left, so it must never be told as "everything is in done/".
+    stranded: chosen.filter((t) => !movable(t)).map((t) => ({ item: t.id, status: t.status, owner: t.owner })),
     // Named in `requires:` and not on the board at all: a hand-edit, or a ticket deleted
     // instead of cancelled. A milestone cannot be complete while it requires a ghost.
-    missing: milestone.requires.filter((r) => !own.some((t) => t.id.toUpperCase() === r)),
-    complete: required.length > 0 && outstanding.length === 0 &&
-      milestone.requires.every((r) => own.some((t) => t.id.toUpperCase() === r)),
+    missing,
+    // The half of `missing` that is on the board, just in another milestone. `milestone
+    // requires` refuses those; a hand-edited `requires:` can still name one.
+    elsewhere: missing
+      .map((r) => tickets.find((t) => t.id.toUpperCase() === r))
+      .filter(Boolean)
+      .map((t) => ({ item: t.id, milestone: t.milestone || "" })),
+    complete: required.length > 0 && outstanding.length === 0 && missing.length === 0,
+  };
+}
+
+/** Said when a ticket a milestone names in `requires:` stops being able to reach done/.
+ *  The milestone still completes - it is excused - but which outcome just fell out of the
+ *  shipping decision is only obvious at the moment it falls, so it is said there. */
+function excusedFromMilestones(root, ticket, why) {
+  const wanted = ticket.id.toUpperCase();
+  const ids = readMilestones(root)
+    .filter((m) => m.requires.includes(wanted))
+    .map((m) => m.id);
+  if (!ids.length) return null;
+  const one = ids.length === 1;
+  return {
+    milestones: ids,
+    message:
+      `${ids.join(", ")} ${one ? "requires" : "require"} ${ticket.id}, and ${why} never blocks a milestone, so ` +
+      `${one ? "it completes" : "they complete"} without that outcome. If it still has to ship, say what carries it: ` +
+      `${FACTORY} milestone requires ${one ? ids[0] : "<milestone>"} <ids>.`,
   };
 }
 
@@ -1131,6 +1162,40 @@ function longestChain(tickets) {
     if (chain.length > longest.length) longest = chain;
   }
   return longest;
+}
+
+/** Rings in blocked-by: a ticket ordered behind itself, however long the way round. Nothing
+ *  on a ring can ever reach done/, and no single ticket shows it - `ticket show` on any of
+ *  them looks like an ordinary wait - so the ring has to be named where the board is read
+ *  whole. Each ring is returned in waiting order: the first waits on the second, and the
+ *  last waits on the first. */
+function blockedCycles(tickets) {
+  const byId = new Map(tickets.map((t) => [t.id.toUpperCase(), t]));
+  const settled = new Set();
+  const at = new Map(); // id -> where it sits on the path being walked now
+  const path = [];
+  const rings = [];
+  const seen = new Set();
+  const walk = (id) => {
+    if (settled.has(id)) return;
+    if (at.has(id)) {
+      const ring = path.slice(at.get(id));
+      const key = [...ring].sort().join(",");
+      if (!seen.has(key)) {
+        seen.add(key);
+        rings.push(ring);
+      }
+      return;
+    }
+    at.set(id, path.length);
+    path.push(id);
+    for (const b of byId.get(id).blockedBy.map((x) => x.toUpperCase())) if (byId.has(b)) walk(b);
+    path.pop();
+    at.delete(id);
+    settled.add(id);
+  };
+  for (const id of byId.keys()) walk(id);
+  return rings;
 }
 
 /** Warn about the shape of the work in front of the agent right now: the tickets named in
@@ -2340,12 +2405,17 @@ function cmdTicketOwn(root, positional, flags) {
     const owner = flags.clear ? AGENT_OWNER : given;
     setField(root, ticket, "owner", owner);
     const theirs = owner.toLowerCase() !== AGENT_OWNER;
-    out(
-      { status: "ok", command: "ticket own", item: ticket.id, owner, agentOwned: !theirs, path: ticket.path },
-      theirs
-        ? `${ticket.id} belongs to ${owner}\n  ${FACTORY} next skips it; ${FACTORY} next --as ${owner} still returns it`
-        : `${ticket.id} is back with the agent - ${FACTORY} next can hand it out again`,
-    );
+    const body = { status: "ok", command: "ticket own", item: ticket.id, owner, agentOwned: !theirs, path: ticket.path };
+    let human = theirs
+      ? `${ticket.id} belongs to ${owner}\n  ${FACTORY} next skips it; ${FACTORY} next --as ${owner} still returns it`
+      : `${ticket.id} is back with the agent - ${FACTORY} next can hand it out again`;
+
+    const excused = theirs && excusedFromMilestones(root, ticket, `work ${owner} owns`);
+    if (excused) {
+      body.excusedFrom = excused.milestones;
+      human += `\n  ${excused.message}`;
+    }
+    out(body, human);
   });
 }
 
@@ -2469,6 +2539,12 @@ function cmdTicketMove(root, positional) {
           : "");
       if (waiting.length) body.blocking = waiting.map((t) => t.id);
       human += `\n  ${body.hint}`;
+
+      const excused = excusedFromMilestones(root, ticket, "a cancelled ticket");
+      if (excused) {
+        body.excusedFrom = excused.milestones;
+        human += `\n  ${excused.message}`;
+      }
     }
 
     // A ticket landing in done/ is where sessions drift: the report gets written and the
@@ -2487,9 +2563,12 @@ function cmdTicketMove(root, positional) {
         : null;
       if (standing?.complete) {
         const where = milestone ? milestone.path : "the milestone's own file";
+        // Said exactly: work nothing here could move was excused, and the sentence has to
+        // carry that or it claims a done/ folder that anyone can see is not full.
+        const reach = standing.stranded.length ? ", less what is cancelled or owned by a person," : "";
         const met = standing.declared
-          ? `every ticket ${ticket.milestone} requires is in done/`
-          : "every ticket in it is in done/";
+          ? `every ticket ${ticket.milestone} requires${reach} is in done/`
+          : `every ticket in it${reach} is in done/`;
         const aside = standing.excused.length
           ? ` ${standing.excused.map((e) => `${e.item} (${e.owner === AGENT_OWNER ? e.status : e.owner + "'s"})`).join(", ")} ` +
             `${standing.excused.length === 1 ? "does" : "do"} not block it.`
@@ -2672,14 +2751,24 @@ function standingLine(milestone, standing) {
   const named = standing.declared
     ? `requires ${milestone.requires.join(", ")}`
     : "requires every ticket in it, less what is cancelled or owned by a person";
-  const left = standing.complete
-    ? "complete"
-    : `still outstanding: ${standing.outstanding.map((o) => `${o.item} (${o.owner === AGENT_OWNER ? o.status : o.owner})`).join(", ")}`;
-  const ghosts = standing.missing.length ? `\n  requires ${standing.missing.join(", ")}, which ${standing.missing.length === 1 ? "is" : "are"} not on the board at all` : "";
-  const aside = standing.excused.length
-    ? `\n  not blocking it: ${standing.excused.map((e) => `${e.item} (${e.owner === AGENT_OWNER ? e.status : e.owner})`).join(", ")}`
-    : "";
-  return `  ${named}\n  ${left}${ghosts}${aside}`;
+  const who = (o) => `${o.item} (${o.owner === AGENT_OWNER ? o.status : o.owner})`;
+  const lines = [`  ${named}`];
+  // A ghost or a ticket in another milestone holds the milestone open on its own, and each
+  // says so on its own line - so the outstanding line is only printed when it has names.
+  if (standing.complete) lines.push("  complete");
+  else if (standing.outstanding.length) lines.push(`  still outstanding: ${standing.outstanding.map(who).join(", ")}`);
+  else if (!standing.missing.length) lines.push("  nothing outstanding - nothing it requires can reach done/");
+
+  const gone = standing.missing.filter((r) => !standing.elsewhere.some((e) => e.item.toUpperCase() === r));
+  if (gone.length)
+    lines.push(`  requires ${gone.join(", ")}, which ${gone.length === 1 ? "is" : "are"} not on the board at all`);
+  if (standing.elsewhere.length)
+    lines.push(
+      `  requires ${standing.elsewhere.map((e) => `${e.item} (in ${e.milestone || "no milestone"})`).join(", ")}, ` +
+        `which ${standing.elsewhere.length === 1 ? "is" : "are"} not in ${milestone.id}`,
+    );
+  if (standing.excused.length) lines.push(`  not blocking it: ${standing.excused.map(who).join(", ")}`);
+  return lines.join("\n");
 }
 
 function cmdMilestoneShow(root, positional) {
@@ -2987,6 +3076,18 @@ function cmdNext(root, flags) {
           `${blocked.filter((t) => t.dead.length).map((t) => t.id).join(", ")} can never unblock: ${FACTORY} ticket block <id> --clear, or cancel ${blocked.filter((t) => t.dead.length).length === 1 ? "it" : "them"} too.`,
       );
     }
+    // A ring of blocked-by is the one board state a session cannot read its way out of:
+    // every ticket on it points at another that is also waiting, so counting what they wait
+    // on says nothing. Name the ring, say the word, and name the way out.
+    const rings = blockedCycles(open).filter((ring) =>
+      ring.some((id) => blocked.some((t) => t.id.toUpperCase() === id)),
+    );
+    for (const ring of rings) {
+      parts.push(
+        `${[...ring, ring[0]].join(" -> ")} is a cycle: each waits on the next, so none of them can ever reach ` +
+          `done/. Break it with ${FACTORY} ticket block <id> --clear on any one of them, or cancel them.`,
+      );
+    }
     for (const t of stalledOutside) parts.push(`${t.id} is blocked on something outside this board.`);
     for (const t of theirs) parts.push(`${t.id} belongs to ${t.owner}, not to you.`);
     for (const t of waiting) parts.push(`${t.id} waits on you: ${t.waitingOn}`);
@@ -3000,13 +3101,16 @@ function cmdNext(root, flags) {
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(dead.length ? { cancelledBlockers: dead } : {}),
+        ...(rings.length ? { cycles: rings } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.`
           : theirs.length
             ? `Everything left belongs to somebody else. ${FACTORY} next --as <your name> if one of these is yours, or ${FACTORY} ticket own <id> --clear to take it back.`
             : stalledOutside.length
               ? `${FACTORY} ticket move <id> todo puts one back in the queue when the outside change lands.`
-              : `${FACTORY} ticket list`,
+              : rings.length
+                ? `${FACTORY} ticket block <id> --clear on one ticket of the cycle, then ${FACTORY} next.`
+                : `${FACTORY} ticket list`,
       },
       `stop\n  ${reason}`,
     );
