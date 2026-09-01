@@ -1190,6 +1190,44 @@ test("the board-commit hook is silent and exits 0 on a clean board", () => {
   assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }), before);
 });
 
+// A pathspec commit is refused outright during a merge ("cannot do a partial commit during
+// a merge"), the hook swallows stderr and exits 0, and the board files it staged then ride
+// silently into whatever the user commits next. HEAD is still a branch all through a merge,
+// so `symbolic-ref` alone never saw this.
+test("the board-commit hook stays out of a merge in flight", () => {
+  const dir = project();
+  gitRepo(dir);
+  const git = (...a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", stdio: "pipe" });
+  git("commit", "-qm", "F001 initial");
+  fs.writeFileSync(path.join(dir, "conflict.txt"), "ours\n");
+  git("add", "-A");
+  git("commit", "-qm", "F001 ours");
+  git("checkout", "-q", "-b", "side", "HEAD~1");
+  fs.writeFileSync(path.join(dir, "conflict.txt"), "theirs\n");
+  git("add", "-A");
+  git("commit", "-qm", "F001 theirs");
+  git("checkout", "-q", "main");
+
+  assert.notEqual(spawnSync("git", ["merge", "side"], { cwd: dir }).status, 0, "the merge stops on a conflict");
+  assert.ok(fs.existsSync(path.join(dir, ".git/MERGE_HEAD")), "and stands there");
+  assert.equal(spawnSync("git", ["symbolic-ref", "-q", "HEAD"], { cwd: dir }).status, 0, "with HEAD still a branch");
+
+  const head = git("rev-parse", "HEAD").trim();
+  fs.writeFileSync(path.join(dir, ".factory/plans/mid-merge.md"), "# a plan\n");
+  assert.equal(execFileSync(process.execPath, [path.join(dir, ".factory/hooks/board-commit.mjs")], { cwd: dir, encoding: "utf8" }), "");
+  assert.equal(git("rev-parse", "HEAD").trim(), head, "nothing was committed");
+  assert.ok(
+    !git("diff", "--cached", "--name-only").includes(".factory/"),
+    "and nothing of the board is staged to ride the merge commit the user makes next",
+  );
+  // The work is not lost - it rides the Stop after the merge is finished.
+  git("checkout", "--theirs", "conflict.txt");
+  git("add", "conflict.txt");
+  git("commit", "-qm", "F001 merge side");
+  execFileSync(process.execPath, [path.join(dir, ".factory/hooks/board-commit.mjs")], { cwd: dir });
+  assert.match(git("show", "--name-only", "--format=", "HEAD"), /mid-merge\.md/);
+});
+
 // Outside a repository there is nothing to commit to. The hook must not care.
 test("the board-commit hook exits 0 where there is no repository", () => {
   const dir = project();
@@ -1240,6 +1278,17 @@ test("the commit-msg hook warns on a message with no ticket id, and never blocks
   assert.deepEqual(check("F012 tidy up the parser\n"), { code: 0, warned: false });
   // The board hook's own commits name no ticket by design and must not be nagged about.
   assert.deepEqual(check("board: F012 to in-review\n"), { code: 0, warned: false });
+
+  // `git commit -v` puts the whole diff in git's comment block. A changed file whose path
+  // happens to hold a ticket id is not a message that names one, and grepping the file read
+  // it as one - so the warning went quiet exactly where the message was worst.
+  const verbose =
+    "\n# Please enter the commit message for your changes.\n#\n# Changes to be committed:\n" +
+    "#\tmodified:   .factory/tickets/done/F031-add-login.md\n";
+  assert.deepEqual(check("tidy up the parser\n" + verbose), { code: 0, warned: true });
+  // and an id in the subject still counts, comment block or not
+  assert.deepEqual(check("F031 tidy up the parser\n" + verbose), { code: 0, warned: false });
+  assert.deepEqual(check("board: F031 new\n" + verbose), { code: 0, warned: false });
 });
 
 test("the stop hook lets the turn end when there is no work", () => {
@@ -1659,6 +1708,126 @@ test("a repo with no .gitignore gets one", () => {
   const dir = tmp();
   json(["init", dir]);
   assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /\.factory\/credentials\.md/);
+});
+
+// ─────────────────────────────────────────── what git is told to ignore
+
+/** Ask git itself, because a rule that reads right and matches nothing is the failure mode
+ *  here. --no-index, so a file already in the index still answers about the rules. */
+function ignoredIn(dir) {
+  return (rel) => spawnSync("git", ["check-ignore", "-q", "--no-index", "--", rel], { cwd: dir }).status === 0;
+}
+
+const BOARD_TEXT = [
+  ".factory/tickets/todo/F001-x.md",
+  ".factory/milestones/M1-x.md",
+  ".factory/memory.md",
+  ".factory/plans/a-plan.md",
+  ".factory/artifacts/verify-F001.md",
+  ".factory/agents/checker.md",
+];
+const BOARD_OUT = [
+  ".factory/state/next.json",
+  ".factory/credentials.md",
+  ".factory/artifacts/design/home.png",
+  ".factory/artifacts/shot.jpg",
+  ".factory/artifacts/deck.pptx",
+];
+
+// The gitignore two templates ago hid the board's own text - plans, verify reports, every
+// artifact but a design mock. Those are the harness's own lines, so update takes them back
+// out; a project that shipped with them had a Stop hook committing nothing at all.
+const OLD_TEMPLATE_GITIGNORE = `node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+
+# Harness evidence and scratch: useful in the moment, not source.
+# Contents, not the directory itself - git cannot re-include a file whose
+# parent directory is excluded, and design/ below needs re-including.
+.factory/artifacts/*
+.factory/plans/
+.factory/state/
+
+# The values behind the "Try it yourself" notes. Yours, on this machine only: memory.md
+# names the account and the url, and this file is where the password may sit.
+.factory/credentials.md
+
+# Except agreed design mocks. Each agreed screen becomes a "Done when" line,
+# so a mock is requirement material and belongs in history.
+!.factory/artifacts/design/
+
+.DS_Store
+*.log
+`;
+
+test("update frees a board a previous template's gitignore hid", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".gitignore"), OLD_TEMPLATE_GITIGNORE);
+  gitRepo(dir);
+  const ignored = ignoredIn(dir);
+  assert.ok(ignored(".factory/plans/a-plan.md"), "the board really is buried before the fix runs");
+
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.gitignore, "refreshed");
+  assert.ok(r.data.files.includes(".gitignore"), "and the file is named as one this run wrote");
+  assert.ok(!r.data.warning, "nothing is left to warn about");
+
+  for (const rel of BOARD_TEXT) assert.ok(!ignored(rel), `${rel} is history and must be trackable`);
+  for (const rel of BOARD_OUT) assert.ok(ignored(rel), `${rel} must stay out`);
+  assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /node_modules\//, "the project's own lines stay");
+
+  // End to end: the Stop hook can only commit what git will take.
+  execFileSync("git", ["commit", "-qm", "F001 initial"], { cwd: dir });
+  fs.writeFileSync(path.join(dir, ".factory/plans/a-plan.md"), "# a plan\n");
+  execFileSync(process.execPath, [path.join(dir, ".factory/hooks/board-commit.mjs")], { cwd: dir });
+  assert.match(
+    execFileSync("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir, encoding: "utf8" }),
+    /\.factory\/plans\/a-plan\.md/,
+    "and the board commit now carries the plan it used to drop",
+  );
+});
+
+// A rule the project wrote is not the harness's to rewrite, and guessing at what somebody
+// meant by `.factory/` is how a tool destroys work. So it says so instead - loudly, in both
+// the report that changed something and the one that had nothing to change.
+test("update warns rather than reporting success over a board its own rules bury", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".gitignore"), "node_modules/\n.factory/\n");
+  gitRepo(dir);
+
+  const r = json(["update", dir]);
+  assert.match(r.data.warning, /NOT durable/);
+  const blocked = r.data.surfaces.boardIgnored;
+  assert.ok(blocked.map((b) => b.path).includes(".factory/memory.md"), "and it names what git refuses");
+  assert.ok(blocked.every((b) => b.rule === ".factory/"), "and the rule doing it");
+  assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /^\.factory\/$/m, "their rule is never rewritten");
+
+  // Second run: every surface is current now, and the warning must still be the last thing
+  // read. "already up to date" over a board git will not take is the failure B003 exists for.
+  const again = json(["update", dir]);
+  assert.equal(again.data.updated, false);
+  assert.match(again.data.warning, /NOT durable/);
+  assert.match(run(["update", dir]).stdout, /warning: the board is NOT durable/);
+});
+
+// init wrote one line into a project's .gitignore and nothing else, so an adopted repo
+// committed its screenshots and its transient state from the day it was adopted.
+test("init keeps an adopted repo's scratch state and screenshots out of git", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, ".gitignore"), "node_modules/\n");
+  fs.writeFileSync(path.join(dir, "README.md"), "# mine\n");
+  gitRepo(dir);
+  const r = json(["init", dir]);
+  assert.equal(r.data.gitignore, "refreshed");
+
+  const ignored = ignoredIn(dir);
+  for (const rel of BOARD_OUT) assert.ok(ignored(rel), `${rel} must stay out`);
+  for (const rel of BOARD_TEXT) assert.ok(!ignored(rel), `${rel} is history and must be trackable`);
+  assert.match(fs.readFileSync(path.join(dir, ".gitignore"), "utf8"), /node_modules\//, "and keeps what they had");
 });
 
 // An installer that drops empty directories is not a hypothetical: electron-builder did
@@ -2160,6 +2329,22 @@ test("update carries the durability hooks into a project that has none", () => {
   assert.ok(commands.some((c) => c.includes("board-commit.mjs")), "the board hook is registered");
   assert.ok(commands.some((c) => c.includes("context-recovery.mjs")), "so is the recovery hook");
   assert.ok(commands.includes("echo mine"), "and the project's own entry survives");
+});
+
+// update made the agent home with mkdir and nothing else, so git - which carries files, not
+// directories - did not have it, and it was gone from the next clone. create and init get it
+// right only because they copy the template's .gitkeep.
+test("update gives the agent home the .gitkeep that makes a clone keep it", () => {
+  const dir = project();
+  fs.rmSync(path.join(dir, ".factory/agents"), { recursive: true });
+  json(["update", dir]);
+  assert.ok(fs.existsSync(path.join(dir, ".factory/agents/.gitkeep")));
+
+  gitRepo(dir);
+  execFileSync("git", ["commit", "-qm", "C001 initial"], { cwd: dir });
+  const clone = path.join(tmp(), "clone");
+  execFileSync("git", ["clone", "-q", dir, clone], { stdio: "pipe" });
+  assert.ok(fs.statSync(path.join(clone, ".factory/agents")).isDirectory(), "agent start needs a home here too");
 });
 
 test("update points git at the hooks, and leaves a hooksPath the project chose", () => {

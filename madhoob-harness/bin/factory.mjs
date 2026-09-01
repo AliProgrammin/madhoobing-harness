@@ -385,15 +385,120 @@ function refreshSkills(root, names) {
   return writeRegion(root);
 }
 
-function ignoreCredentials(dir) {
+// ─────────────────────────────────────────── what git is told to ignore
+
+// The board's text is this project's history, so it has to be trackable: the Stop hook
+// commits what git will take and nothing else, and a board git is told to ignore is a board
+// that is committed nowhere. These are the only rules the harness needs in a .gitignore -
+// what is transient, private, or regenerable.
+const IGNORE_RULES = [PATHS.state, PATHS.credentials, `${HOME}/**/*.png`, `${HOME}/**/*.jpg`, `${HOME}/**/*.pptx`];
+const IGNORE_NOTE = [
+  "# The board's text is this project's history and is tracked: tickets, milestones,",
+  "# memory.md, plans and verify reports. Only what is transient, private or regenerable",
+  "# stays out - the agents' scratch state, your test logins, and captured images.",
+];
+
+// Rules earlier templates shipped that hide the board's own text. Written out as the
+// literals they were shipped as, because that is what they are: a record of our own past
+// words, matched exactly. A line here is the harness's to withdraw; every other line in a
+// project's .gitignore is the project's and is never touched.
+const RETIRED_IGNORES = [
+  "# Harness evidence and scratch: useful in the moment, not source.",
+  "# Contents, not the directory itself - git cannot re-include a file whose",
+  "# parent directory is excluded, and design/ below needs re-including.",
+  ".factory/artifacts/*",
+  ".factory/plans/",
+  '# Except agreed design mocks. Each agreed screen becomes a "Done when" line,',
+  "# so a mock is requirement material and belongs in history.",
+  "!.factory/artifacts/design/",
+];
+
+// The board paths that must stay trackable. Real names rather than a pattern, because git
+// answers about a path and these are the paths the board actually writes.
+const BOARD_TRACKED = [
+  `${PATHS.tickets}todo/F001-a-ticket.md`,
+  `${PATHS.milestones}M1-a-milestone.md`,
+  PATHS.memory,
+  `${PATHS.plans}a-plan.md`,
+  `${PATHS.artifacts}verify-a-report.md`,
+  `${PATHS.artifacts}design/a-mock.md`,
+  `${PATHS.agents}an-agent.md`,
+  `${HOME}/hooks/board-commit.mjs`,
+  ".githooks/commit-msg",
+];
+
+/** Ask git which of these paths its ignore rules would refuse, and which rule refuses each.
+ *  Reading .gitignore by hand cannot answer that - negations, nested .gitignore files and the
+ *  user's own global excludes all count, and git is the only thing that knows all of them.
+ *  --no-index, so a board file that is already tracked still reports the rule that will keep
+ *  the next one out. Returns null where there is no repository to ask. */
+function ignoredPaths(dir, paths) {
+  const r = spawnSync("git", ["check-ignore", "--no-index", "-v", "--", ...paths], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  // 0 = some are ignored, 1 = none are. Anything else means there is no repository here.
+  if (r.status !== 0 && r.status !== 1) return null;
+  return r.stdout
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      // "<source>:<line>:<pattern>\t<path>"
+      const m = line.match(/^(.+?):(\d+):(.*)\t(.+)$/);
+      return m ? { path: m[4], rule: m[3], source: `${m[1]}:${m[2]}` } : { path: line, rule: "", source: "" };
+    });
+}
+
+/** Keep a project's .gitignore honest about the board.
+ *
+ *  Two different things, deliberately kept apart. Rules the harness itself once shipped and
+ *  no longer wants are taken back out, and the ones it needs are appended - the same
+ *  ownership rule the hooks and the agreement follow: our words are ours to withdraw.
+ *  Rules the project wrote are never rewritten, even when they bury the whole board, because
+ *  guessing at what somebody meant by `.factory/` is how a tool destroys work. So git itself
+ *  is asked afterwards whether the board is still trackable, and whatever is left is
+ *  reported - a project that looks updated and is not durable is the failure to avoid.
+ *
+ *  Returns { state, blocked }: state is refreshed/already-current, blocked is the board paths
+ *  git would still refuse (null where there is no repository to ask). */
+function ignoreBoard(dir) {
   const file = path.join(dir, ".gitignore");
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-  if (existing.includes(PATHS.credentials)) return false;
-  fs.writeFileSync(
-    file,
-    `${existing.replace(/\n*$/, existing ? "\n\n" : "")}# Your test logins, on this machine only.\n${PATHS.credentials}\n`,
+  const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const lines = before.split("\n");
+  const kept = lines.filter((l) => !RETIRED_IGNORES.includes(l.trim()));
+  const have = new Set(kept.map((l) => l.trim()));
+  const missing = IGNORE_RULES.filter((r) => !have.has(r));
+
+  // Only normalise the blank runs a withdrawal left behind. A file nothing was taken out of
+  // is reflowed by nobody.
+  let text = kept.length === lines.length ? kept.join("\n") : kept.join("\n").replace(/\n{3,}/g, "\n\n");
+  if (missing.length) {
+    text = text.replace(/\n*$/, text.trim() ? "\n\n" : "") + [...IGNORE_NOTE, ...missing].join("\n") + "\n";
+  }
+  if (text !== before) fs.writeFileSync(file, text);
+
+  return { state: text === before ? "already-current" : "refreshed", blocked: ignoredPaths(dir, BOARD_TRACKED) };
+}
+
+/** The one thing init and update must never do quietly: report success over a project whose
+ *  own ignore rules keep the board out of git. The hooks are installed and the board is still
+ *  not durable, and only a person can decide what to do about a rule they wrote. */
+function boardIgnoredWarning(blocked) {
+  if (!blocked?.length) return null;
+  const rules = [...new Set(blocked.map((b) => `\`${b.rule}\` (${b.source})`))];
+  return (
+    `the board is NOT durable here: git is told to ignore ${blocked.length} of its paths by ` +
+    `${rules.join(", ")}. Those rules are yours, so they were left alone - but the Stop hook ` +
+    `commits only what git will take, so until they go, or narrow to ${PATHS.state}, this ` +
+    "board's history is one `rm -rf` from gone"
   );
-  return true;
+}
+
+function boardIgnoredLines(blocked) {
+  const warning = boardIgnoredWarning(blocked);
+  if (!warning) return "";
+  return `\n\nwarning: ${warning}:\n` + blocked.map((b) => `    ${b.path}`).join("\n");
 }
 
 function cmdSkills(positional, flags) {
@@ -1196,10 +1301,17 @@ const PRIOR_HOOK_HASHES = [
   // The version before a stop inside a continuation had to move the board to be allowed,
   // and before the hook named `ticket wait` as the way to record a real human dependency.
   "46f5a61a2843e71c0da567a5a45f8a5ab2f092fbdf50ce5cb5a6307af40ecd8d",
-  // board-commit.mjs, context-recovery.mjs and .githooks/commit-msg have no entry here and
-  // need none yet: nothing shipped a version of them before this one, so the only copy that
-  // can exist in a project is one matching the template byte for byte. Add a hash here when
-  // one of them changes, or update will call every project's copy "kept-yours" for ever.
+  // board-commit.mjs as B003 first shipped it, before its only mid-operation guard was
+  // `symbolic-ref -q HEAD` - which succeeds all the way through a merge, so the hook staged
+  // the board, had its pathspec commit refused, and left it to ride the user's merge commit.
+  "0b45029f4a0997b08a4dc8052e6d7327fa73afbb762b616f00b2ec9e32638ce8",
+  // .githooks/commit-msg as B003 first shipped it, before the ticket-id check was narrowed
+  // to the subject line: under `git commit -v` it read the diff in git's comment block.
+  "b00eff970751c43a958812775bea0e394e90ea726d510b98c5c459743fd86988",
+  // context-recovery.mjs has no entry here and needs none yet: nothing shipped a version of
+  // it before this one, so the only copy that can exist in a project is one matching the
+  // template byte for byte. Add a hash here when it changes, or update will call every
+  // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
   "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0",
@@ -1508,10 +1620,14 @@ function cmdUpdate(positional, flags) {
   const agreementBody = haveTemplates() ? refreshAgreement(root) : null;
   // The folder `factory agent start` writes into. Made rather than copied, for the same
   // reason the ticket tree is: an empty directory does not survive a copy.
-  fs.mkdirSync(path.join(root, HOME, "agents"), { recursive: true });
+  keepDir(path.join(root, HOME, "agents"));
   // refreshHooks may have just written .githooks/ into a project that never had it, so
   // pointing git at it belongs here and not only in init.
   const gitHooks = enableGitHooks(root);
+  // A hook that commits the board is worth nothing while git is told to ignore the board.
+  // An existing project has its own .gitignore and, until now, nothing ever looked at it.
+  const ignore = ignoreBoard(root);
+  const warning = boardIgnoredWarning(ignore.blocked);
 
   // A skill can be brought up to date by copying a folder. A tool the harness retired
   // cannot: the words live in the project's own README, memory and scripts, and only a
@@ -1541,12 +1657,14 @@ function cmdUpdate(positional, flags) {
     outputStyles: styles,
     settings,
     gitHooks,
+    gitignore: ignore.state,
+    ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
     ...(drift.length ? { drift } : {}),
     agreement: agreementBody,
   };
   const updated =
     cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || settings === "refreshed" ||
-    agreementBody === "refreshed" || gitHooks === "enabled";
+    agreementBody === "refreshed" || gitHooks === "enabled" || ignore.state === "refreshed";
 
   if (!updated) {
     return out(
@@ -1554,13 +1672,14 @@ function cmdUpdate(positional, flags) {
       // "nothing stale".
       { status: "ok", command: "update", project: root, updated: false, version: VERSION, skills: stale, surfaces,
         ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
-        ...(stale ? {} : { note: NO_TEMPLATES }) },
+        ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES }) },
       `${root} already has this harness's CLI${stale ? " and skills" : ""}` +
         (kept.length ? `\n\nkept as yours: ${kept.join(", ")}` : "") +
         (gitHooks === "pending" ? `\n\n.githooks is shipped but idle - run: ${HOOKS_PATH_HINT}` : "") +
         (divergence ? `\n  ${divergence}` : "") +
         driftLines(drift) +
-        (stale ? "" : `\n\n${NO_TEMPLATES}`),
+        (stale ? "" : `\n\n${NO_TEMPLATES}`) +
+        boardIgnoredLines(ignore.blocked),
     );
   }
 
@@ -1590,6 +1709,10 @@ function cmdUpdate(positional, flags) {
     files.push(agreementFile(root));
     lines.push(`  ${agreementFile(root)}`);
   }
+  if (ignore.state === "refreshed") {
+    files.push(".gitignore");
+    lines.push("  .gitignore (the board's text tracked; state, logins and images kept out)");
+  }
   if (gitHooks === "enabled") lines.push("  core.hooksPath -> .githooks");
   if (gitHooks === "pending") lines.push(`  .githooks is shipped but idle - run: ${HOOKS_PATH_HINT}`);
   if (kept.length) lines.push(`  kept as yours: ${kept.join(", ")}`);
@@ -1600,10 +1723,11 @@ function cmdUpdate(positional, flags) {
   out(
     { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
       surfaces, ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
-      ...(stale ? {} : { note: NO_TEMPLATES }) },
+      ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES }) },
     `updated ${root}\n\n${lines.join("\n")}\n\n` +
       (stale ? "" : `${NO_TEMPLATES}\n\n`) +
-      `the board and ${PATHS.memory} were not touched`,
+      `the board and ${PATHS.memory} were not touched` +
+      boardIgnoredLines(ignore.blocked),
   );
 }
 
@@ -1625,8 +1749,17 @@ function makeTree(dir) {
     path.join(HOME, "agents"),
     path.join(HOME, "state"),
   ]) {
-    fs.mkdirSync(path.join(dir, d), { recursive: true });
+    keepDir(path.join(dir, d));
   }
+}
+
+/** Make a directory the board needs, with the .gitkeep that makes git carry it. Git tracks
+ *  files and not directories, so a directory made without one is a directory that is not in
+ *  the clone - and `factory agent start` then writes into a folder nobody else has. */
+function keepDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const keep = path.join(dir, ".gitkeep");
+  if (!fs.existsSync(keep)) fs.writeFileSync(keep, "");
 }
 
 function cmdInit(positional, flags) {
@@ -1706,8 +1839,11 @@ function cmdInit(positional, flags) {
     if (at !== -1) added.splice(at, 1);
   }
   // A new project gets this through the shipped .gitignore. An existing repo has its own,
-  // and a credentials file that is not ignored is a credentials file in someone's history.
-  if (ignoreCredentials(dir)) added.push(`${PATHS.credentials} in your .gitignore`);
+  // and it has to say the same three things: the board's text is trackable, and the scratch
+  // state, the logins and the captured images are not.
+  const ignore = ignoreBoard(dir);
+  const warning = boardIgnoredWarning(ignore.blocked);
+  if (ignore.state === "refreshed") added.push(".gitignore (state, logins and images kept out; the board's text tracked)");
   // A git hook only runs when core.hooksPath names the folder it is in. An adopted project
   // is a repository already, so this is the run that can set it.
   const gitHooks = enableGitHooks(dir);
@@ -1736,12 +1872,14 @@ function cmdInit(positional, flags) {
 
   out(
     { status: "ok", command: "init", project: dir, added, skipped: left, gitHooks, layout: layout(),
-      ...(gone.length ? { gone } : {}), next: { kind: "adopt" } },
+      gitignore: ignore.state, ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
+      ...(warning ? { warning } : {}), ...(gone.length ? { gone } : {}), next: { kind: "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
       (gitHooks === "pending" ? `not a git repo yet - for the commit-msg warning run:\n  ${HOOKS_PATH_HINT}\n\n` : "") +
       (gitHooks === "kept-yours" ? "core.hooksPath already points elsewhere - yours, so it stays\n\n" : "") +
       `everything the harness owns is in ${PATHS.home}, including memory.md\n\n` +
-      `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}`,
+      `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}` +
+      boardIgnoredLines(ignore.blocked),
   );
 }
 
@@ -2532,13 +2670,13 @@ const HELP = {
     usage: "factory init [directory]",
     summary: "Add the harness to a repository that already exists.",
     detail:
-      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. Follow it with the adopt skill to map existing decisions and todos into tickets.",
   },
   update: {
     usage: "factory update [directory]",
     summary: "Refresh a project's vendored CLI and its harness skills from this harness.",
     detail:
-      "Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
+      "Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
   },
   pause: {
     usage: "factory pause",
