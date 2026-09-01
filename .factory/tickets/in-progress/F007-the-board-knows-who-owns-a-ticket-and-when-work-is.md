@@ -25,3 +25,4 @@ One sentence on what has to become true.
 
 - 607f6e0 board: F006 new, F007 new, F008 new
 - c721fcc F007: the board records ownership, cancellation and what a milestone really needs
+- be87624 board: F007 to in-review
