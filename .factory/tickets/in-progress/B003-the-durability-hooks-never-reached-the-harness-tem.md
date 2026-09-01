@@ -62,3 +62,7 @@ harness dies at the next `factory update`, or never reaches anybody else at all.
 ## Commits
 
 - 1db76db The harness runs its own board, and M1 is filed
+
+## Checks
+
+- 2026-09-01 green: npm test (186 pass), a fresh project by hand: commit-msg warns, board-commit takes only the board and leaves src.js, context-recovery prints board and briefs on compact

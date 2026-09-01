@@ -11,6 +11,29 @@
             "statusMessage": "Checking the board"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/board-commit.mjs\"",
+            "timeout": 20,
+            "statusMessage": "Committing the board"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/context-recovery.mjs\"",
+            "timeout": 20,
+            "statusMessage": "Reading the board back"
+          }
+        ]
       }
     ]
   }

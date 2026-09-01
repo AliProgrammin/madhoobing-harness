@@ -293,18 +293,29 @@ function writeRegion(dir) {
 
 /** Optional skills are the ones a project has to ask for. Anything not named in `--with`
  *  comes straight back out, along with the words it owns - so an agent never reads about a
- *  tool this project has not got. */
-function dropUnwanted(dir, flags) {
+ *  tool this project has not got.
+ *
+ *  `keep` names the skill folders that were already on disk before the harness copied
+ *  anything in. At `create` there are none: the directory was empty, so every optional
+ *  skill there arrived from the template and is the harness's to take back. At `init` a
+ *  folder of the same name may be the project's own and predate the harness by years, and
+ *  removing it would be init overwriting - deleting, even - a file the project brought. */
+function dropUnwanted(dir, flags, keep = new Set()) {
   const wanted = new Set(
     String(flags.with || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean),
   );
+  const dropped = [];
   for (const skill of catalogue(dir))
-    if (skill.optional && !skill.defaultOn && !wanted.has(skill.name))
+    if (skill.optional && !skill.defaultOn && !wanted.has(skill.name) && !keep.has(skill.name)) {
       fs.rmSync(path.join(skillsDir(dir), skill.name), { recursive: true, force: true });
+      dropped.push(skill.name);
+    }
   writeRegion(dir);
+  // Named back to the caller so a report written before this ran can be put right.
+  return dropped;
 }
 
 /** Every file under a directory as relative path -> bytes, so two skill folders can be
@@ -959,10 +970,18 @@ function cmdCreate(positional, flags) {
   walk(dir);
   if (!created.includes("CLAUDE.md")) created.push("CLAUDE.md");
 
+  // A brand new directory is not a repository yet, so the commit-msg hook is shipped but
+  // unreachable until git exists here and is pointed at it. Say so rather than leave a hook
+  // that silently never runs.
+  const gitHooks = enableGitHooks(dir);
+
   out(
-    { status: "ok", command: "create", project: dir, files: created, layout: layout() },
+    { status: "ok", command: "create", project: dir, files: created, gitHooks, layout: layout() },
     `created ${dir}\n\n${created.map((f) => "  " + f).join("\n")}\n\n` +
       `the harness lives in ${PATHS.home} - tickets, milestones, and memory.md are all in there\n\n` +
+      (gitHooks === "pending"
+        ? `the board commits itself once this is a git repo:\n  cd ${target} && ${HOOKS_PATH_HINT}\n\n`
+        : "") +
       `next: cd ${target} && ./factory next`,
   );
 }
@@ -1041,7 +1060,19 @@ function cmdUninstall(positional, flags) {
   };
   add(HOME);
   add("factory");
+  // Named outright, so a copy of the CLI with no templates beside it still takes the stop
+  // hook back out rather than leaving one pointed at a deleted board.
   add(".claude/hooks/keep-going.mjs");
+  // Every other hook the template ships, by name, from each folder hooks live in.
+  // .factory/hooks/ and .factory/agents/ go with HOME above; only the names outside it need
+  // listing. A hook the project wrote itself is not named here and is not touched.
+  for (const { rel, keep } of HOOK_DIRS) {
+    if (rel.startsWith(HOME + "/")) continue;
+    const from = path.join(TEMPLATES, "basic", ...rel.split("/"));
+    for (const name of fs.existsSync(from) ? fs.readdirSync(from).filter(keep) : []) {
+      if (!ours.includes(`${rel}/${name}`)) add(`${rel}/${name}`);
+    }
+  }
   // An output style is the harness's the same way a hook is - it is how the agent speaks,
   // and the agreement is what asked for it. A style the project wrote itself is not here:
   // only the names the template ships are removed.
@@ -1121,7 +1152,11 @@ function cmdUninstall(positional, flags) {
     if (stripped !== text) fs.writeFileSync(file, stripped.trimEnd() + "\n");
   }
 
-  const emptied = [".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
+  // The hooks are gone, so the setting that points git at them is a setting pointing at
+  // nothing. Only ours is unset: a hooksPath naming any other folder was never ours to set.
+  disableGitHooks(dir);
+
+  const emptied = [".githooks", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
   for (const rel of emptied) {
     const full = path.join(dir, rel);
     try {
@@ -1161,6 +1196,10 @@ const PRIOR_HOOK_HASHES = [
   // The version before a stop inside a continuation had to move the board to be allowed,
   // and before the hook named `ticket wait` as the way to record a real human dependency.
   "46f5a61a2843e71c0da567a5a45f8a5ab2f092fbdf50ce5cb5a6307af40ecd8d",
+  // board-commit.mjs, context-recovery.mjs and .githooks/commit-msg have no entry here and
+  // need none yet: nothing shipped a version of them before this one, so the only copy that
+  // can exist in a project is one matching the template byte for byte. Add a hash here when
+  // one of them changes, or update will call every project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
   "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0",
@@ -1175,31 +1214,108 @@ const PRIOR_AGREEMENT_HASHES = [
   "0d3b01c7adf5edcf657362e0984cbc1f744abe1c1030f7520581b96016527bd2",
 ];
 
+/** The three directories of shipped hook scripts, and what makes a file in each one a hook.
+ *
+ *  `.claude/hooks/` is the Claude-Code-shaped stop hook. `.factory/hooks/` is where harness
+ *  hooks live from now on, beside the CLI: board-commit is host-neutral and context-recovery
+ *  wants an adapter per host, so neither belongs under one host's folder. `.githooks/` is
+ *  reached by git rather than by an agent, through core.hooksPath, and its files are made
+ *  executable because git runs them directly. */
+const HOOK_DIRS = [
+  { rel: ".claude/hooks", keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
+  { rel: `${HOME}/hooks`, keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
+  { rel: ".githooks", keep: (f) => !f.startsWith("."), mode: 0o755, inSettings: false },
+];
+
+/** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be
+ *  told apart there. Git hooks are reached by core.hooksPath and never named in
+ *  settings.json, so they are not in this list. */
+function shippedHookScripts() {
+  const names = [];
+  for (const { rel, keep, inSettings } of HOOK_DIRS) {
+    if (!inSettings) continue;
+    const from = path.join(TEMPLATES, "basic", ...rel.split("/"));
+    if (!fs.existsSync(from)) continue;
+    names.push(...fs.readdirSync(from).filter(keep));
+  }
+  return names;
+}
+
 /** Refresh the hooks the template ships, under the same ownership rule as skills: a hook
  *  matching any factory-shipped version is rewritten to current, a hook the user edited is
- *  reported as theirs and left alone. Returns rel path -> refreshed/kept-yours/already-current. */
+ *  reported as theirs and left alone. A hook a project never had is simply written, which is
+ *  how an existing project gets a hook that shipped after it was created.
+ *  Returns rel path -> refreshed/kept-yours/already-current. */
 function refreshHooks(root) {
-  const from = path.join(TEMPLATES, "basic", ".claude", "hooks");
   const report = {};
-  if (!fs.existsSync(from)) return report;
-  for (const name of fs.readdirSync(from).filter((f) => f.endsWith(".mjs"))) {
-    const shipped = fs.readFileSync(path.join(from, name));
-    const rel = `.claude/hooks/${name}`;
-    const file = path.join(root, rel);
-    if (!fs.existsSync(file)) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, shipped);
-      report[rel] = "refreshed";
-      continue;
+  for (const { rel: dirRel, keep, mode } of HOOK_DIRS) {
+    const from = path.join(TEMPLATES, "basic", ...dirRel.split("/"));
+    if (!fs.existsSync(from)) continue;
+    for (const name of fs.readdirSync(from).filter(keep)) {
+      const shipped = fs.readFileSync(path.join(from, name));
+      const rel = `${dirRel}/${name}`;
+      const file = path.join(root, rel);
+      const write = () => {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, shipped);
+        fs.chmodSync(file, mode);
+      };
+      if (!fs.existsSync(file)) {
+        write();
+        report[rel] = "refreshed";
+        continue;
+      }
+      const theirs = fs.readFileSync(file);
+      if (theirs.equals(shipped)) report[rel] = "already-current";
+      else if (PRIOR_HOOK_HASHES.includes(sha256(theirs))) {
+        write();
+        report[rel] = "refreshed";
+      } else report[rel] = "kept-yours";
     }
-    const theirs = fs.readFileSync(file);
-    if (theirs.equals(shipped)) report[rel] = "already-current";
-    else if (PRIOR_HOOK_HASHES.includes(sha256(theirs))) {
-      fs.writeFileSync(file, shipped);
-      report[rel] = "refreshed";
-    } else report[rel] = "kept-yours";
   }
   return report;
+}
+
+/** Point git at the hooks the template ships. A git hook only runs when core.hooksPath says
+ *  where to look, and nothing else sets it, so the CLI does - explicitly, and only on a
+ *  repository whose top level is this project.
+ *
+ *  `create` makes a directory that is not a repository yet, so it reports "pending" and
+ *  prints the one command that finishes the job; `init` and `update` run on a repository
+ *  and set it. A hooksPath already pointing somewhere else is the project's own choice and
+ *  is left alone. */
+function enableGitHooks(dir) {
+  if (!fs.existsSync(path.join(dir, ".githooks"))) return null;
+  const git = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8", timeout: 10_000 });
+  const top = git("rev-parse", "--show-toplevel");
+  // A subdirectory of some other repository is not this project's repository: setting
+  // core.hooksPath there would point that repository at a folder it does not have.
+  // Compared through realpath, because git answers with symlinks resolved and a temp
+  // directory on macOS is reached through one.
+  const real = (p) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  if (top.status !== 0 || real(top.stdout.trim()) !== real(dir)) return "pending";
+  const current = git("config", "--local", "--get", "core.hooksPath");
+  const value = current.status === 0 ? current.stdout.trim() : "";
+  if (value === ".githooks") return "already-current";
+  if (value) return "kept-yours";
+  return git("config", "--local", "core.hooksPath", ".githooks").status === 0 ? "enabled" : "pending";
+}
+
+const HOOKS_PATH_HINT = "git init && git config core.hooksPath .githooks";
+
+/** The other half of enableGitHooks: unset core.hooksPath, but only when it still names the
+ *  folder the harness put there. */
+function disableGitHooks(dir) {
+  const git = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8", timeout: 10_000 });
+  const current = git("config", "--local", "--get", "core.hooksPath");
+  if (current.status !== 0 || current.stdout.trim() !== ".githooks") return false;
+  return git("config", "--local", "--unset", "core.hooksPath").status === 0;
 }
 
 /** Refresh the output styles the template ships. An output style is how the agent speaks, so
@@ -1255,9 +1371,7 @@ function mergeSettings(root) {
     return "kept-yours";
   }
   const shipped = JSON.parse(shippedText);
-  const scripts = fs
-    .readdirSync(path.join(TEMPLATES, "basic", ".claude", "hooks"))
-    .filter((f) => f.endsWith(".mjs"));
+  const scripts = shippedHookScripts();
   const ours = (entry) =>
     (entry?.hooks || []).some((h) => scripts.some((s) => String(h?.command || "").includes(s)));
 
@@ -1296,8 +1410,7 @@ function readOurSettings(root) {
   } catch {
     return null;
   }
-  const hooksDir = path.join(TEMPLATES, "basic", ".claude", "hooks");
-  const scripts = fs.existsSync(hooksDir) ? fs.readdirSync(hooksDir).filter((f) => f.endsWith(".mjs")) : [];
+  const scripts = shippedHookScripts();
   const ours = (entry) =>
     (entry?.hooks || []).some((h) => scripts.some((s) => String(h?.command || "").includes(s)));
   let shipped = {};
@@ -1393,6 +1506,12 @@ function cmdUpdate(positional, flags) {
   const styles = haveTemplates() ? refreshOutputStyles(root) : null;
   const settings = haveTemplates() ? mergeSettings(root) : null;
   const agreementBody = haveTemplates() ? refreshAgreement(root) : null;
+  // The folder `factory agent start` writes into. Made rather than copied, for the same
+  // reason the ticket tree is: an empty directory does not survive a copy.
+  fs.mkdirSync(path.join(root, HOME, "agents"), { recursive: true });
+  // refreshHooks may have just written .githooks/ into a project that never had it, so
+  // pointing git at it belongs here and not only in init.
+  const gitHooks = enableGitHooks(root);
 
   // A skill can be brought up to date by copying a folder. A tool the harness retired
   // cannot: the words live in the project's own README, memory and scripts, and only a
@@ -1421,11 +1540,13 @@ function cmdUpdate(positional, flags) {
     hooks,
     outputStyles: styles,
     settings,
+    gitHooks,
     ...(drift.length ? { drift } : {}),
     agreement: agreementBody,
   };
   const updated =
-    cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || settings === "refreshed" || agreementBody === "refreshed";
+    cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || settings === "refreshed" ||
+    agreementBody === "refreshed" || gitHooks === "enabled";
 
   if (!updated) {
     return out(
@@ -1436,6 +1557,7 @@ function cmdUpdate(positional, flags) {
         ...(stale ? {} : { note: NO_TEMPLATES }) },
       `${root} already has this harness's CLI${stale ? " and skills" : ""}` +
         (kept.length ? `\n\nkept as yours: ${kept.join(", ")}` : "") +
+        (gitHooks === "pending" ? `\n\n.githooks is shipped but idle - run: ${HOOKS_PATH_HINT}` : "") +
         (divergence ? `\n  ${divergence}` : "") +
         driftLines(drift) +
         (stale ? "" : `\n\n${NO_TEMPLATES}`),
@@ -1468,6 +1590,8 @@ function cmdUpdate(positional, flags) {
     files.push(agreementFile(root));
     lines.push(`  ${agreementFile(root)}`);
   }
+  if (gitHooks === "enabled") lines.push("  core.hooksPath -> .githooks");
+  if (gitHooks === "pending") lines.push(`  .githooks is shipped but idle - run: ${HOOKS_PATH_HINT}`);
   if (kept.length) lines.push(`  kept as yours: ${kept.join(", ")}`);
   if (divergence) lines.push(`  ${divergence}`);
   const driftText = driftLines(drift);
@@ -1498,6 +1622,7 @@ function makeTree(dir) {
     path.join(HOME, "milestones"),
     path.join(HOME, "artifacts", "design"),
     path.join(HOME, "plans"),
+    path.join(HOME, "agents"),
     path.join(HOME, "state"),
   ]) {
     fs.mkdirSync(path.join(dir, d), { recursive: true });
@@ -1516,6 +1641,11 @@ function cmdInit(positional, flags) {
   const template = path.join(TEMPLATES, "basic");
   const added = [];
   const skipped = [];
+
+  // Read before a single file is copied in: a skill folder standing here now is the
+  // project's own, whatever the template happens to call it. dropUnwanted is handed this
+  // set and leaves every name in it alone.
+  const theirSkills = new Set(fs.existsSync(skillsDir(dir)) ? fs.readdirSync(skillsDir(dir)) : []);
 
   // Only the harness's own surface. The project keeps its package.json, README, tests.
   //
@@ -1536,7 +1666,8 @@ function cmdInit(positional, flags) {
     for (const entry of fs.readdirSync(from))
       merge(path.join(from, entry), path.join(to, entry), `${rel}/${entry}`);
   };
-  for (const name of ["AGENTS.md", ".claude", HOME]) merge(path.join(template, name), path.join(dir, name), name);
+  for (const name of ["AGENTS.md", ".claude", ".githooks", HOME])
+    merge(path.join(template, name), path.join(dir, name), name);
 
   // merge() leaves a file that already exists, which for settings.json meant a repo with
   // its own Claude Code settings got the harness without the stop hook or the output
@@ -1552,27 +1683,63 @@ function cmdInit(positional, flags) {
 
   makeTree(dir);
 
+  // The shim is the one thing init does overwrite - it has to point at the CLI just
+  // installed - so it is reported as written, not as left alone.
   const hadShim = installCli(dir);
-  added.push(PATHS.cli, "factory");
-  if (hadShim) skipped.push("an existing ./factory (overwritten to point at the new CLI)");
+  added.push(PATHS.cli, hadShim ? "factory (your existing shim now points at the new CLI)" : "factory");
 
+  // A repository with its own AGENTS.md keeps it and gets the agreement beside it, with one
+  // pointer appended. That is an edit, so AGENTS.md moves out of "left alone" and is named
+  // the way settings.json and CLAUDE.md already are - a file this run changed.
   const beside = placeAgreement(dir);
-  if (beside) added.push(beside, "a pointer to it in your AGENTS.md");
-  dropUnwanted(dir, flags);
+  if (beside) {
+    added.push(beside);
+    const agreementRel = "AGENTS.md";
+    if (skipped.includes(agreementRel)) skipped.splice(skipped.indexOf(agreementRel), 1);
+    added.push(`${agreementRel} (the pointer added to the one already there)`);
+  }
+  // A repository that already keeps a .claude/ is merged folder by folder, so each optional
+  // skill arrives as its own line in the report and is then taken back out again. Reporting
+  // the copy would name a folder that is not there by the time the report is read.
+  for (const name of dropUnwanted(dir, flags, theirSkills)) {
+    const at = added.indexOf(`.claude/skills/${name}`);
+    if (at !== -1) added.splice(at, 1);
+  }
   // A new project gets this through the shipped .gitignore. An existing repo has its own,
   // and a credentials file that is not ignored is a credentials file in someone's history.
   if (ignoreCredentials(dir)) added.push(`${PATHS.credentials} in your .gitignore`);
+  // A git hook only runs when core.hooksPath names the folder it is in. An adopted project
+  // is a repository already, so this is the run that can set it.
+  const gitHooks = enableGitHooks(dir);
+  if (gitHooks === "enabled") added.push("core.hooksPath -> .githooks");
   const linked = linkClaudeToAgents(dir);
   if (linked === "written") added.push("CLAUDE.md");
   else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");
 
-  const note = skipped.length
-    ? `left alone (already present): ${skipped.join(", ")}`
+  // The list is read back off the disk before it is printed. Init once named a skill under
+  // "left alone" and deleted it in the same run, and the report is the reason nobody
+  // noticed: a claim about a file that is never checked against the file is a check that
+  // passes without checking. Anything that did not survive is named as gone instead of
+  // being quietly dropped, so the next such bug arrives with a witness.
+  const here = (rel) => fs.existsSync(path.join(dir, rel));
+  const left = skipped.filter(here);
+  const gone = skipped.filter((rel) => !here(rel));
+
+  // With nothing to list, the line says nothing was touched - which is a claim, and the
+  // shim is the one file that makes it untrue.
+  const none = hadShim
+    ? "nothing existing was touched but ./factory, which has to point at the new CLI"
     : "nothing existing was touched";
+  const note =
+    (left.length ? `left alone (already present): ${left.join(", ")}` : none) +
+    (gone.length ? `\n\ngone (init must never remove these - please report it): ${gone.join(", ")}` : "");
 
   out(
-    { status: "ok", command: "init", project: dir, added, skipped, layout: layout(), next: { kind: "adopt" } },
+    { status: "ok", command: "init", project: dir, added, skipped: left, gitHooks, layout: layout(),
+      ...(gone.length ? { gone } : {}), next: { kind: "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
+      (gitHooks === "pending" ? `not a git repo yet - for the commit-msg warning run:\n  ${HOOKS_PATH_HINT}\n\n` : "") +
+      (gitHooks === "kept-yours" ? "core.hooksPath already points elsewhere - yours, so it stays\n\n" : "") +
       `everything the harness owns is in ${PATHS.home}, including memory.md\n\n` +
       `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}`,
   );
@@ -2365,7 +2532,7 @@ const HELP = {
     usage: "factory init [directory]",
     summary: "Add the harness to a repository that already exists.",
     detail:
-      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites a file the project already has; anything present is left alone and listed as skipped. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. Follow it with the adopt skill to map existing decisions and todos into tickets.",
   },
   update: {
     usage: "factory update [directory]",
