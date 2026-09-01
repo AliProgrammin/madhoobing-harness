@@ -58,3 +58,4 @@ during M1's first step because that step ran init on this repository.
 ## Checks
 
 - 2026-09-01 green: npm test (171 pass), the original repro by hand: init on a repo holding unslop keeps the file
+- 2026-09-01 green: npm test (172 pass), the AGENTS.md report checked by hand on a fresh repo

@@ -39,3 +39,10 @@ consistently in `staleSkills` and in the uninstall sweep.
 
 Related and worth reading together: B002's notes, and the memory.md line about a report that does
 not match the disk being the defect that hides the next one.
+
+Third surface, found the same day by B002's blind verification: **`factory skills list` and the
+agreement disagree.** In a repository where the project's own `unslop` was correctly kept, AGENTS.md
+lists it while `./factory skills list` omits it entirely - neither on nor off - though
+`factory help skills` says on means the folder is there. The same happens for a project-owned
+`verify`. Two harness surfaces report different skill sets for one repository, from this same
+name-based ownership test.
