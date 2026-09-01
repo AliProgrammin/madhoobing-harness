@@ -16,3 +16,12 @@ cockpit/
 cockpit-reference/
 t3code-reference/
 marketing-video/
+
+# The harness board is tracked here: tickets, milestones, memory.md and the
+# plan pages are project history. Text only - transient state, the user's
+# credentials file and image artifacts stay out. (C026)
+.factory/state/
+.factory/credentials.md
+.factory/**/*.png
+.factory/**/*.jpg
+.factory/**/*.pptx

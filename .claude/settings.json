@@ -1,3 +1,17 @@
 {
-  "outputStyle": "simple-english"
+  "outputStyle": "simple-english",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/keep-going.mjs\"",
+            "timeout": 20,
+            "statusMessage": "Checking the board"
+          }
+        ]
+      }
+    ]
+  }
 }

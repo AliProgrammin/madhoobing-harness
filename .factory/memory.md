@@ -3,6 +3,9 @@
 Durable choices only: things that stay true after the task that produced them is finished.
 One line each, dated, with the reason.
 
+Write a decision here the moment the user makes one ("remove X", "we don't need Y", "keep Z"),
+without waiting to be asked. Read this file before merging anything.
+
 - 2026-08-19: **Guidelines-not-gates extends to agent behavior.** A PreToolUse hook denying
   backgrounded sleep polls was proposed and rejected by the user ("not needed"): misbehavior is
   fixed by teaching the correct mechanism in the agreement, not by deny-hooks. The root cause of
@@ -186,4 +189,35 @@ One line each, dated, with the reason.
   folder.** The user's call: one visible, git-tracked file per project. The global CLAUDE.md now
   carries the rule, and the one built-in memory that existed was migrated here and deleted.
 
-Not for: ticket status, progress summaries, debug logs, or temporary notes.
+- 2026-09-01: **The harness runs on itself.** This repository had no board, so the work that fixes
+  the loop had nowhere to live and the loop could not supervise it. `factory init` was run here and
+  the root `memory.md` moved into `.factory/memory.md`, because two decision logs is drift.
+
+- 2026-09-01: **One decision engine, one thin adapter per host.** The stop decision is nine
+  branches about the board and nothing about any host, so it becomes `.factory/hooks/engine.mjs`,
+  and each host gets an adapter that maps its payload in and its output shape out. The order is
+  deliberate: the blind spot found in B001 lives in the decision logic, so it is fixed in the
+  engine before any porting, or it gets copied four times.
+
+- 2026-09-01: **All four hosts in the first pass** - Claude Code, Codex, Cursor CLI and OpenCode.
+  The user's call. Codex, Cursor and OpenCode are all installed on this machine and all three can
+  steer a stopped agent, verified by research on the day.
+
+- 2026-09-01: **MCP cannot carry the enforcement half.** It is reactive by normative rule: a server
+  answers the model and never drives it, and the current revision closed the remaining server-push
+  channels. MCP can expose board commands as tools, which buys discovery, not enforcement. A model
+  can decline to call a tool. It cannot decline a Stop hook.
+
+- 2026-09-01: **The `.factory/` directory name collides with Factory AI's droid CLI, and we keep
+  it.** The user's call: renaming migrates every project, every hook path, the CLI, the UI and the
+  docs, for a tool we do not use. Recorded so the collision is an accepted risk rather than a
+  forgotten one. Revisit if a project ever needs both tools at once.
+
+- 2026-09-01: **Work proved in one project is not shipped.** The whole C026 durability set - the
+  board auto-commit hook, the compaction recovery hook, the commit-msg hook and the `agents/`
+  folder - was built and verified in Agentic-lab on 2026-08-31 and never reached the harness
+  template, so every project created after it lacked all of it. The CLI half did come home, which
+  is what hid the gap. Filed as B003. Carry a fix to the harness in the same session that proves
+  it, exactly like the vendored-CLI rule above.
+
+Not for: ticket status, progress summaries, debug logs, or temporary notes. Those live in `tickets/`.

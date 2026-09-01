@@ -1,0 +1,49 @@
+---
+id: F004
+title: OpenCode runs the harness
+milestone: M1
+blocked-by: [F001]
+waiting-on:
+---
+
+## Goal
+
+An agent running under OpenCode in a harness project gets pushed back into board work when it goes
+idle.
+
+## Done when
+
+- [ ] An OpenCode plugin listens on `session.idle`, calls the engine, and injects the next turn
+      with `client.session.prompt()`.
+- [ ] The plugin ships in the template at OpenCode's real plugin path, verified against a running
+      install rather than assumed.
+- [ ] The engine's continuation budget is enforced here, because OpenCode has no host-side cap.
+      A test proves the loop stops after the budget.
+- [ ] Watched live: `opencode` in a scratch project goes idle, the plugin injects, and the agent
+      does the named work.
+- [ ] `npm test` green.
+
+## Notes
+
+OpenCode is already installed here, v1.18.25, and `~/.config/opencode/` already holds
+`opencode.json` with a plugin registered and `@opencode-ai/plugin` in node_modules. Read that file
+before writing; merge rather than replace.
+
+There is no stop hook. The pattern is `session.idle` plus `client.session.prompt()`, and it is
+proven - three public auto-continue plugins do exactly this. The difference from a Stop hook
+matters and should be written down: this re-enters as a **new turn**, not a blocked stop, so the
+agent starts fresh rather than continuing.
+
+Two open upstream issues to know about:
+- Plugin handlers on `session.idle` are not awaited, so slow work in the handler can be cut off.
+- There is a request for a proper `session.stopping` hook. If it lands, revisit this adapter.
+
+**The budget becomes load-bearing here.** Claude Code force-overrides after 8, Cursor caps at 5,
+Codex has the open loop bug. OpenCode has nothing. Our engine budget is the only thing between a
+working loop and an agent that never hands control back. Test it deliberately.
+
+One thing worth taking while the file is open: OpenCode has the best compaction story of the field,
+`session.compacted` plus an experimental hook that can replace the compaction prompt itself. Note
+it for a later ticket rather than growing this one.
+
+OpenCode reads AGENTS.md, and falls back to CLAUDE.md, so the agreement half needs nothing.

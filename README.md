@@ -57,7 +57,7 @@ madhoob-harness/      the harness itself
   templates/basic/    AGENTS.md, .claude/skills/, the hooks, .gitignore
   test/               the test suite
 architecture.html     the audit page: flows, determinism map, deviation table
-memory.md             durable decisions about how the harness behaves
+.factory/             this repo runs its own harness: the board and memory.md
 .claude/skills/       skills for working in this repo, separate from the harness
 project<N>-<suffix>/  a disposable experiment                       (gitignored)
 ```
@@ -76,6 +76,9 @@ sees a change.
 
 ## Where decisions live
 
-`memory.md` holds the choices that stay true after the task that produced them: why the CLI never
-gates, why a Stop hook says a thing once, why the board lives in git. Read it before changing
-behaviour that looks arbitrary - it usually is not.
+`.factory/memory.md` holds the choices that stay true after the task that produced them: why the
+CLI never gates, why a Stop hook says a thing once, why the board lives in git. Read it before
+changing behaviour that looks arbitrary - it usually is not.
+
+This repository runs the harness on itself, so its own work sits on a board in `.factory/tickets/`.
+Run `./factory next` here like in any other project.
