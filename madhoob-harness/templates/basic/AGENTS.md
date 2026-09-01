@@ -36,6 +36,14 @@ Move the ticket the moment its real state changes: `in-progress` before you buil
 before you verify. The board and the hook read those folders; work done off the board is work the
 harness cannot see.
 
+Two lanes sit off that flow and `next` returns neither. `blocked` is real work waiting on something
+outside the board. `cancelled` is work nobody wants any more - write why in the ticket, because the
+file is the record of that decision, which is why the work is cancelled and never deleted.
+
+Work the user owns is theirs: `./factory ticket own <id> <who>` hands it over and `next` walks past
+it from then on. Claim a ticket under your own name when another session shares this board, so the
+board says who holds it rather than leaving both of you to guess.
+
 `milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
 to stop and verify. Triage what the verifying finds: a defect that breaks a ticket's "Done when"
 becomes a ticket; everything else goes under a "## Parked findings" heading in the milestone's own

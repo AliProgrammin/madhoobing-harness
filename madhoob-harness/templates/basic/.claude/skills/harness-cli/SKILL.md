@@ -78,6 +78,16 @@ todo  ->  in-progress  ->  in-review  ->  done
   user facing
 - `done` - verified
 
+Two lanes sit off that flow, and `next` returns neither:
+
+- `blocked` - real work, waiting on something outside this board. Still counts as open.
+- `cancelled` - no longer wanted. Write why in the ticket, because the file is the record of the
+  decision, which is why it is cancelled and not deleted. It counts as neither open nor done.
+
+A ticket also carries an `owner`, `agent` by default. `./factory ticket own <id> <who>` hands it to
+a person, and `next` walks past it from then on. `next --as <who>` is how that person, or the
+session that claimed it, gets it back.
+
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket sitting at a review gate, in a project that
 has that skill on: that one parks in `in-review` until the user answers.
