@@ -17,10 +17,14 @@ Read this before writing or editing a ticket or a milestone. The loop itself doe
 - **Filename** is `<id>-<slug>.md`. Everything resolves by id alone, so the slug is decoration and
   retitling a ticket is always safe.
 - **No `status:` field.** The folder is the status.
-- **`blocked-by`** is the only field `next` reads besides `id`. A blocker is satisfied once it
-  reaches `done/`.
+- **`blocked-by`** names the tickets this one waits on. A blocker is satisfied once it reaches
+  `done/`.
+- **`waiting-on`** records what a ticket needs from a person, in one line. `next` skips it, and any
+  `ticket move` clears it: the move is the proof the wait ended.
+- **`owner`** is `agent` unless a person holds the work. `next` returns only agent-owned tickets,
+  and `next --as <who>` is how the holder gets theirs back.
 - **`milestone`** must already exist. `./factory milestone new "<title>"` creates one; an unknown id
-  is refused.
+  is refused. A milestone can name the tickets it truly needs in its own `requires:` list.
 
 ```markdown
 ---
@@ -28,6 +32,8 @@ id: F003
 title: Password reset flow
 milestone: M1
 blocked-by: [F001, F002]
+waiting-on:
+owner: agent
 ---
 
 ## Goal

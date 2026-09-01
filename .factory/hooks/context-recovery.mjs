@@ -14,7 +14,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const STATUSES = ["in-progress", "in-review", "todo"];
+// blocked is open work waiting on something outside the board, so a recovering session has to
+// see it. cancelled is not: it is a record of a decision, not work in flight.
+const STATUSES = ["in-progress", "in-review", "blocked", "todo"];
 
 // Enough todo ids to orient without pasting a twenty-line board into every recovery.
 const TODO_SHOWN = 8;
