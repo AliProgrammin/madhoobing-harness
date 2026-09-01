@@ -1791,6 +1791,26 @@ test("update frees a board a previous template's gitignore hid", () => {
   );
 });
 
+// The very first template shipped the artifacts directory itself, before the design/
+// exception forced the contents form. A project adopted that early is the oldest one
+// still out there, and its verify reports were the thing being dropped.
+test("update frees a board the first template's gitignore hid", () => {
+  const dir = project();
+  fs.writeFileSync(
+    path.join(dir, ".gitignore"),
+    "node_modules/\n\n# Harness evidence and scratch: useful in the moment, not source.\n" +
+      ".factory/artifacts/\n.factory/plans/\n.factory/state/\n",
+  );
+  gitRepo(dir);
+  const ignored = ignoredIn(dir);
+  assert.ok(ignored(".factory/artifacts/verify-a-report.md"), "the report really is buried first");
+
+  const r = json(["update", dir]);
+  assert.ok(!r.data.warning, "the rule was ours, so it is withdrawn rather than warned about");
+  for (const rel of BOARD_TEXT) assert.ok(!ignored(rel), `${rel} is history and must be trackable`);
+  for (const rel of BOARD_OUT) assert.ok(ignored(rel), `${rel} must stay out`);
+});
+
 // A rule the project wrote is not the harness's to rewrite, and guessing at what somebody
 // meant by `.factory/` is how a tool destroys work. So it says so instead - loudly, in both
 // the report that changed something and the one that had nothing to change.

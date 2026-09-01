@@ -32,6 +32,19 @@ user to promote, so they are neither lost nor allowed to grow the board on their
   The report lists files, not directories, so this matches how the ticket folders are already
   handled. Consistent, but a reader of the JSON cannot tell the directory arrived.
 
+- 2026-09-01, from B003's second verification round: **the board hook cannot commit its own
+  arrival.** After `update`, `.githooks/`, `.gitignore` and `.claude/settings.json` are left for a
+  human, because the hook commits only `.factory/` and the launcher. That restriction is deliberate
+  and is what stops it ever taking source. But it means a clone of a freshly updated project has no
+  commit-msg hook until somebody commits, and the update output does not say so.
+
+- 2026-09-01, from B003's second verification round: **a user who writes `.factory/plans/` in
+  exactly the harness's words has it withdrawn.** Literal matching cannot tell their line from
+  ours. The alternative - not withdrawing our own retired rules - is worse, and this is the cost.
+
+- 2026-09-01, from B003's second verification round: **appending to a CRLF gitignore produces mixed
+  line endings.** The board is freed correctly either way.
+
 - 2026-09-01, from building B003: **`uninstall` run from a vendored CLI still degrades.** With no
   templates beside it the hook sweep finds nothing, so `.githooks/commit-msg` and the output styles
   survive an uninstall. The hardcoded `keep-going.mjs` line means the stop hook at least goes. This

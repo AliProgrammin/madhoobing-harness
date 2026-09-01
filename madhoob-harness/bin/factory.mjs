@@ -407,6 +407,9 @@ const RETIRED_IGNORES = [
   "# Contents, not the directory itself - git cannot re-include a file whose",
   "# parent directory is excluded, and design/ below needs re-including.",
   ".factory/artifacts/*",
+  // The first template shipped the directory itself, before the design/ exception
+  // needed the contents form. A project adopted that early still carries this line.
+  ".factory/artifacts/",
   ".factory/plans/",
   '# Except agreed design mocks. Each agreed screen becomes a "Done when" line,',
   "# so a mock is requirement material and belongs in history.",
