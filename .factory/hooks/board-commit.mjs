@@ -13,8 +13,14 @@
 // Host-neutral: it reads no hook payload and writes no hook output, so every
 // host that can run a command at the end of a turn can run this one.
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
 const PATHS = [".factory", "factory"];
+// Every operation git records by leaving a file in the git dir. During any of them a
+// pathspec commit is refused ("cannot do a partial commit during a merge"), and the board
+// files this hook staged would then ride silently into whatever the user commits next.
+const IN_FLIGHT = ["MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"];
 const git = (...a) => spawnSync("git", a, { encoding: "utf8" });
 
 try {
@@ -22,9 +28,16 @@ try {
   if (top.status !== 0) process.exit(0);
   process.chdir(top.stdout.trim());
 
-  // Detached HEAD, or a merge or rebase mid-flight: stay out of the way. The
-  // changes are not lost - they ride the next Stop.
+  // Detached HEAD: stay out of the way. The changes are not lost - they ride the
+  // next Stop.
   if (git("symbolic-ref", "-q", "HEAD").status !== 0) process.exit(0);
+
+  // And a merge, rebase, cherry-pick, revert or bisect mid-flight, which symbolic-ref
+  // cannot see: HEAD is still a branch all through a merge. Asked of the git dir rather
+  // than of the working tree, so it is right inside a worktree and a submodule too.
+  const gitDir = git("rev-parse", "--absolute-git-dir");
+  if (gitDir.status !== 0) process.exit(0);
+  if (IN_FLIGHT.some((n) => fs.existsSync(path.join(gitDir.stdout.trim(), n)))) process.exit(0);
 
   if (!git("status", "--porcelain", "--", ...PATHS).stdout.trim()) process.exit(0);
 

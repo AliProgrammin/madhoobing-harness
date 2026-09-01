@@ -7,8 +7,15 @@
 #
 # Reached through core.hooksPath - `git config core.hooksPath .githooks`, which
 # `factory init` and `factory update` set for you.
+#
+# Both checks read the subject line only. The rest of the file is git's own comment
+# block, and under `git commit -v` that block holds the whole diff: a changed file whose
+# path happened to contain F031 read as a ticket id and silenced the warning. The subject
+# is where the id belongs anyway - `factory ticket move` finds a ticket's commits by
+# grepping the log.
 set -u
-head -1 "$1" | grep -q '^board:' && exit 0
-grep -qE '[BCF][0-9]{3}' "$1" ||
+subject=$(head -1 "$1")
+case "$subject" in board:*) exit 0 ;; esac
+printf '%s' "$subject" | grep -qE '[BCF][0-9]{3}' ||
   printf 'commit-msg: no ticket id ([BCF]000) in the message. Fine when intended.\n' >&2
 exit 0
