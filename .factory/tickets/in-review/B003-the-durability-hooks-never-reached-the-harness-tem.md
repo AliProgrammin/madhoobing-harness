@@ -65,7 +65,10 @@ harness dies at the next `factory update`, or never reaches anybody else at all.
 - 94fca94 B003: the durability hooks ship with the harness
 - 76dd427 B003: this repo runs the hooks it ships
 - e68b278 board: B003 to in-review
+- 871e669 board: B003 to in-progress
+- 147b8ff B003: update frees a board its own old rules buried, and says so when it cannot
+- 7736c8e B003: this repo takes its own fixed hooks and the agents .gitkeep
 
 ## Checks
 
-- 2026-09-01 green: npm test (186 pass), a fresh project by hand: commit-msg warns, board-commit takes only the board and leaves src.js, context-recovery prints board and briefs on compact
+- 2026-09-01 green: npm test (191 pass), old-template project: update frees plans and verify reports, images and state stay out, wholesale .factory/ ignore: warns loudly on both branches and leaves the project's rule alone
