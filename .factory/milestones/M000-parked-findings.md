@@ -22,3 +22,17 @@ user to promote, so they are neither lost nor allowed to grow the board on their
 - 2026-09-01, from B002's blind verification: **an empty `.claude/skills/<name>/` folder turns an
   optional skill on.** Init writes the harness SKILL.md into it and reports the write, so the
   report is honest. The question is whether an empty folder should count as consent.
+
+- 2026-09-01, from building B003: **`refreshHooks` cannot retire a hook.** If a hook is ever
+  dropped from the template, every project keeps its copy and its settings entry for good. Skills
+  already have an answer for this - the `RETIRED` list and the drift scan - and hooks have nothing
+  equivalent. Nothing is broken today, because no hook has ever been retired.
+
+- 2026-09-01, from building B003: **`update` creates `.factory/agents/` without reporting it.**
+  The report lists files, not directories, so this matches how the ticket folders are already
+  handled. Consistent, but a reader of the JSON cannot tell the directory arrived.
+
+- 2026-09-01, from building B003: **`uninstall` run from a vendored CLI still degrades.** With no
+  templates beside it the hook sweep finds nothing, so `.githooks/commit-msg` and the output styles
+  survive an uninstall. The hardcoded `keep-going.mjs` line means the stop hook at least goes. This
+  predates B003 and B003 did not make it worse.

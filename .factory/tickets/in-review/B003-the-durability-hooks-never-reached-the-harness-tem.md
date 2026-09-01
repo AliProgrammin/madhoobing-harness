@@ -62,6 +62,8 @@ harness dies at the next `factory update`, or never reaches anybody else at all.
 ## Commits
 
 - 1db76db The harness runs its own board, and M1 is filed
+- 94fca94 B003: the durability hooks ship with the harness
+- 76dd427 B003: this repo runs the hooks it ships
 
 ## Checks
 
