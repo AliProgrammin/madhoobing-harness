@@ -45,6 +45,13 @@ user to promote, so they are neither lost nor allowed to grow the board on their
 - 2026-09-01, from B003's second verification round: **appending to a CRLF gitignore produces mixed
   line endings.** The board is freed correctly either way.
 
+- 2026-09-01, from closing F006 and F008: **the done-move warning and the new verification tiers
+  now disagree.** `ticket move <id> done` warns when a ticket has no `verify-<id>.md` report. That
+  rule came from C026, when every ticket was meant to get one. The tier decision made the same day
+  says low and normal work does not need blind verification, so a missing report is now a
+  legitimate state and the warning is noise on most tickets. Decide which rule wins: drop the
+  verify half of the warning, or make it fire only for work the agent marked high.
+
 - 2026-09-01, from building B003: **`uninstall` run from a vendored CLI still degrades.** With no
   templates beside it the hook sweep finds nothing, so `.githooks/commit-msg` and the output styles
   survive an uninstall. The hardcoded `keep-going.mjs` line means the stop hook at least goes. This
