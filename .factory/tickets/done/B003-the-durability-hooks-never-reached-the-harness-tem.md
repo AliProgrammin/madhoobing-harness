@@ -68,7 +68,9 @@ harness dies at the next `factory update`, or never reaches anybody else at all.
 - 871e669 board: B003 to in-progress
 - 147b8ff B003: update frees a board its own old rules buried, and says so when it cannot
 - 7736c8e B003: this repo takes its own fixed hooks and the agents .gitkeep
+- 227edf3 board: B003 to in-review
+- f13a8df B003: withdraw the first template's artifacts rule, and record the verification
 
 ## Checks
 
-- 2026-09-01 green: npm test (191 pass), old-template project: update frees plans and verify reports, images and state stay out, wholesale .factory/ ignore: warns loudly on both branches and leaves the project's rule alone
+- 2026-09-01 green: npm test (192 pass), the first template's gitignore: update frees the verify reports
