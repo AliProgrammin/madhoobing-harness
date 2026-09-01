@@ -53,3 +53,8 @@ during M1's first step because that step ran init on this repository.
 ## Commits
 
 - 1db76db The harness runs its own board, and M1 is filed
+- 899489f B002: init keeps the project's own skills, and its report matches the disk
+
+## Checks
+
+- 2026-09-01 green: npm test (171 pass), the original repro by hand: init on a repo holding unslop keeps the file

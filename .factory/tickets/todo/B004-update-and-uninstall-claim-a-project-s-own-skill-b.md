@@ -1,0 +1,41 @@
+---
+id: B004
+title: update and uninstall claim a project's own skill by name
+milestone:
+blocked-by: []
+waiting-on:
+---
+
+## Goal
+
+A skill the project wrote is the project's, whatever it is called. No harness command overwrites it
+or deletes it.
+
+## Done when
+
+- [ ] `factory update` on a project holding its own `.claude/skills/unslop/SKILL.md`, with content
+      that differs from the template's, leaves that file exactly as it is.
+- [ ] `factory uninstall --force` on the same project leaves that file on disk.
+- [ ] Ownership is decided by something the file carries, not by its folder name.
+- [ ] A test covers each command with a same-named, different-content skill.
+- [ ] `npm test` green.
+
+## Notes
+
+Found on 2026-09-01 while fixing B002, by the agent that fixed it. B002 stopped `init` from deleting
+a project's own optional skill. The same blind spot remains in two other commands, from the same
+root cause.
+
+`staleSkills` decides a skill is ours by matching its folder name against the template catalogue, so
+a project's own `unslop/` - which `init` now correctly keeps - gets rewritten from the template by
+the next `factory update` if the contents differ. `cmdUninstall` removes "the skills that came from
+the harness", identified the same way, so it deletes the project's folder too.
+
+The fix is the ownership test, not another keep-list. `readSkill`
+(`madhoob-harness/bin/factory.mjs:150-175`) already parses a `harness: true` stamp out of the
+SKILL.md frontmatter, and `cmdUninstall` already uses that stamp for part of its sweep. A file
+without the stamp was not written by the harness, whatever the folder is called. Use it
+consistently in `staleSkills` and in the uninstall sweep.
+
+Related and worth reading together: B002's notes, and the memory.md line about a report that does
+not match the disk being the defect that hides the next one.

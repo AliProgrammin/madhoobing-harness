@@ -650,7 +650,10 @@ test("init never overwrites a file the project already has", () => {
   fs.writeFileSync(path.join(dir, "AGENTS.md"), "# my own rules");
   const r = json(["init", dir]);
   assert.equal(r.code, 0);
-  assert.ok(r.data.skipped.includes("AGENTS.md"));
+  // Not overwritten, but appended to, so it is named as a file this run changed rather
+  // than as one left alone - the same way settings.json and CLAUDE.md are reported.
+  assert.ok(!r.data.skipped.includes("AGENTS.md"));
+  assert.ok(r.data.added.some((f) => f.startsWith("AGENTS.md")));
 
   // Their words survive exactly. The only addition is one line saying where the harness
   // agreement is, because an agreement no agent is told about reaches nobody.
@@ -709,6 +712,24 @@ test("init's report names only files that are still there", () => {
   for (const rel of r.data.added.filter((f) => f.startsWith(".claude/skills/"))) {
     assert.ok(fs.existsSync(path.join(dir, rel)), `reported as added but not on disk: ${rel}`);
   }
+});
+
+test("a file init appends to is not reported as left alone", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), "# their rules\n");
+
+  const r = json(["init", dir]);
+  const body = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(body.startsWith("# their rules"), "their file is kept");
+  assert.ok(body.length > "# their rules\n".length, "and init appended a pointer to it");
+  assert.ok(
+    !r.data.skipped.includes("AGENTS.md"),
+    "a file this run edited must not sit under 'left alone'",
+  );
+  assert.ok(
+    r.data.added.some((f) => f.startsWith("AGENTS.md")),
+    "it is named as a file the run changed, like settings.json and CLAUDE.md",
+  );
 });
 
 test("init refuses a project that already has the harness", () => {

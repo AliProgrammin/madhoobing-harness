@@ -1573,8 +1573,16 @@ function cmdInit(positional, flags) {
   const hadShim = installCli(dir);
   added.push(PATHS.cli, hadShim ? "factory (your existing shim now points at the new CLI)" : "factory");
 
+  // A repository with its own AGENTS.md keeps it and gets the agreement beside it, with one
+  // pointer appended. That is an edit, so AGENTS.md moves out of "left alone" and is named
+  // the way settings.json and CLAUDE.md already are - a file this run changed.
   const beside = placeAgreement(dir);
-  if (beside) added.push(beside, "a pointer to it in your AGENTS.md");
+  if (beside) {
+    added.push(beside);
+    const agreementRel = "AGENTS.md";
+    if (skipped.includes(agreementRel)) skipped.splice(skipped.indexOf(agreementRel), 1);
+    added.push(`${agreementRel} (the pointer added to the one already there)`);
+  }
   // A repository that already keeps a .claude/ is merged folder by folder, so each optional
   // skill arrives as its own line in the report and is then taken back out again. Reporting
   // the copy would name a folder that is not there by the time the report is read.
