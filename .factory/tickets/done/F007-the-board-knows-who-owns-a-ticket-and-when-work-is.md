@@ -19,10 +19,13 @@ One sentence on what has to become true.
 
 ## Checks
 
-- 2026-09-01 green: npm test (219 pass), scratch project by hand: own, cancelled, and next skipping both
+- 2026-09-01 green: npm test (224 pass), by hand: a required ticket cancelled, the milestone still completes and the hint says why
 
 ## Commits
 
 - 607f6e0 board: F006 new, F007 new, F008 new
 - c721fcc F007: the board records ownership, cancellation and what a milestone really needs
 - be87624 board: F007 to in-review
+- 4a86b53 F007: the docs the agent reads describe the board it has
+- c09e913 board: F007 to in-progress
+- 91f79b6 F007: a required outcome that is cancelled never strands its milestone
