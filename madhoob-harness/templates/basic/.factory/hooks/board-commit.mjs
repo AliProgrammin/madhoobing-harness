@@ -51,7 +51,7 @@ try {
   for (const line of staged.split("\n")) {
     const [code, a, b] = line.split("\t");
     const dest = b || a;
-    const m = dest && dest.match(/tickets\/(todo|in-progress|in-review|done)\/([A-Z]\d{3})/);
+    const m = dest && dest.match(/tickets\/(todo|in-progress|in-review|done|cancelled|blocked)\/([A-Z]\d{3})/);
     if (m && code.startsWith("R")) parts.push(`${m[2]} to ${m[1]}`);
     else if (m && code === "A") parts.push(`${m[2]} new`);
     else if (dest && dest.endsWith("memory.md")) parts.push("memory");

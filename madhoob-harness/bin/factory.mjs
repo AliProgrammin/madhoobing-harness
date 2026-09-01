@@ -8,7 +8,25 @@ import { fileURLToPath } from "node:url";
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATES = path.join(PKG_ROOT, "templates");
 
+// The lanes work flows through, in order. This is the flow, and it is what `layout` and
+// `help` mean by "statuses": the path a ticket walks from written down to shipped.
 const STATUSES = ["todo", "in-progress", "in-review", "done"];
+
+// Off the flow. A ticket here is still on the board and still searchable - which is the
+// whole point of `cancelled`: the only way to drop work used to be deleting the file,
+// and that destroys the record of deciding to drop it. `blocked` is for work whose
+// progress needs a real external change - a vendor, an upstream release, a decision
+// nobody here can make. `next` never returns either.
+const PARKED = ["cancelled", "blocked"];
+const ALL_STATUSES = [...STATUSES, ...PARKED];
+
+// Work that is neither shipped nor abandoned. `blocked` is open: it is still wanted, it
+// just cannot move today.
+const OPEN_STATUSES = ["todo", "in-progress", "in-review", "blocked"];
+
+// A ticket belongs to the agent unless it says otherwise, so an empty `owner:` and a
+// ticket written before the field existed both mean the same thing.
+const AGENT_OWNER = "agent";
 
 // Everything the harness owns lives under one folder so a project root stays the
 // project's own. Only the ./factory shim, AGENTS.md and .claude/ sit outside it,
@@ -65,7 +83,7 @@ function parseArgs(argv) {
     const name = a.slice(2);
     if (["json", "help", "force", "peek", "clear", "all"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -680,7 +698,7 @@ const RETIRED = [
 function findLingering(root, skill) {
   if (!skill.keywords.length) return [];
   const candidates = [path.join(root, HOME, "memory.md")];
-  for (const status of ["todo", "in-progress", "in-review"]) {
+  for (const status of OPEN_STATUSES) {
     const dir = path.join(root, HOME, "tickets", status);
     if (fs.existsSync(dir))
       for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) candidates.push(path.join(dir, f));
@@ -774,9 +792,23 @@ function asList(value) {
 
 // ─────────────────────────────────────────── tickets
 
+/** Who a ticket belongs to. Blank, missing, or the literal word means the agent; anything
+ *  else is a person's name, and the work is theirs. */
+function ownerOf(data) {
+  return String(data.owner || "").trim() || AGENT_OWNER;
+}
+
+/** Is this ticket the asking agent's to take? `as` is who is asking - a session that
+ *  claimed work under its own name passes it and gets its own ticket back, while every
+ *  other session walks past. Without it, only work left with the agent is takeable. */
+function mine(ticket, as) {
+  const owner = ticket.owner.toLowerCase();
+  return owner === AGENT_OWNER || (as ? owner === String(as).trim().toLowerCase() : false);
+}
+
 function readTickets(root) {
   const tickets = [];
-  for (const status of STATUSES) {
+  for (const status of ALL_STATUSES) {
     const dir = path.join(root, HOME, "tickets", status);
     if (!fs.existsSync(dir)) continue;
     for (const file of fs.readdirSync(dir).sort()) {
@@ -803,6 +835,10 @@ function readTickets(root) {
         // decision, an account - has nowhere to live and the agent has to express it
         // by ending its turn, which the stop hook then fights.
         waitingOn: String(data["waiting-on"] || "").trim(),
+        // Who holds this ticket. A session that claims work and records nothing is how a
+        // board hands the same item to two agents at once, and how a hook that has already
+        // spoken about it once goes silent for a day.
+        owner: ownerOf(data),
         status,
         file,
         path: path.relative(root, full),
@@ -810,6 +846,16 @@ function readTickets(root) {
     }
   }
   return tickets;
+}
+
+/** How much work this board is carrying. Cancelled tickets are in neither number: they are
+ *  not waiting to be built and they were never shipped, so counting them either way would
+ *  make one of the two figures a lie. */
+function boardCounts(tickets) {
+  return {
+    open: tickets.filter((t) => OPEN_STATUSES.includes(t.status)).length,
+    done: tickets.filter((t) => t.status === "done").length,
+  };
 }
 
 // An order that matters belongs in `blocked-by`, where `next` and the stop hook can
@@ -985,14 +1031,172 @@ function readMilestones(root) {
       title: data.title || "",
       path: path.join(HOME, "milestones", file),
       goal: milestoneGoal(body),
+      // The tickets this milestone will not ship without. Empty means every ticket in it
+      // counts, which is what a milestone meant before this field existed.
+      requires: asList(data.requires).map((r) => String(r).toUpperCase()),
       body,
     });
   }
   return out;
 }
 
-// Unfinished work is resumed before new work is started.
-const STATUS_RANK = { "in-progress": 0, "in-review": 1, todo: 2, done: 99 };
+// Unfinished work is resumed before new work is started. The parked statuses are ranked
+// out of reach as a second line of defence; `next` never puts one in this sort at all.
+const STATUS_RANK = { "in-progress": 0, "in-review": 1, todo: 2, blocked: 98, cancelled: 99, done: 99 };
+
+// ─────────────────────────────────────────── milestone standing
+
+/** What has to be true for a milestone to be complete.
+ *
+ *  "every ticket in done/" stopped working the moment a ticket could be cancelled or handed
+ *  to a person: neither will ever reach done/, so the milestone could never close and the
+ *  signal that says "this is the natural place to verify" would never fire again.
+ *
+ *  So a milestone names its required outcomes. With `requires:` set, those tickets and only
+ *  those decide - everything else in the milestone is welcome and not load-bearing. Without
+ *  it, every ticket in the milestone decides, less the ones nothing here can move: cancelled
+ *  work, and work a person owns. */
+function milestoneStanding(milestone, tickets) {
+  const own = tickets.filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase());
+  const named = milestone.requires.length;
+  const required = named
+    ? own.filter((t) => milestone.requires.includes(t.id.toUpperCase()))
+    : own.filter((t) => t.status !== "cancelled" && t.owner === AGENT_OWNER);
+  const outstanding = required.filter((t) => t.status !== "done");
+  const excused = own
+    .filter((t) => !required.some((r) => r.id === t.id))
+    .map((t) => ({ item: t.id, status: t.status, owner: t.owner }));
+  return {
+    total: own.length,
+    done: own.filter((t) => t.status === "done").length,
+    declared: named > 0,
+    required: required.map((t) => t.id),
+    outstanding: outstanding.map((t) => ({ item: t.id, status: t.status, owner: t.owner })),
+    excused,
+    // Named in `requires:` and not on the board at all: a hand-edit, or a ticket deleted
+    // instead of cancelled. A milestone cannot be complete while it requires a ghost.
+    missing: milestone.requires.filter((r) => !own.some((t) => t.id.toUpperCase() === r)),
+    complete: required.length > 0 && outstanding.length === 0 &&
+      milestone.requires.every((r) => own.some((t) => t.id.toUpperCase() === r)),
+  };
+}
+
+// ─────────────────────────────────────────── shape warnings
+
+// Shapes that make a board hard to build. The CLI already holds every ticket, so the two
+// moments work is written down and handed out are the moments to say what looks wrong with
+// its shape. Warnings only, always: this harness does not gate, and a shape that looks
+// wrong from here is sometimes exactly right, which only the person can know.
+const FAN_OUT_MAX = 3; // tickets one ticket can block before it is a hub
+const CHECKS_MAX = 7; // acceptance checks on one ticket
+const CHAIN_MIN = 4; // shorter than this is an ordering, not a chain
+
+/** The acceptance checks on a ticket - the boxes under "## Done when". */
+function doneWhenChecks(root, ticket) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(root, ticket.path), "utf8");
+  } catch {
+    return 0;
+  }
+  const at = sectionRange(text, "Done when");
+  if (!at) return 0;
+  return (text.slice(at.start, at.end).match(/^\s*- \[[ xX]\]/gm) || []).length;
+}
+
+/** The longest run of tickets that must happen one after another. Cycles are hand-written
+ *  mistakes rather than chains, so a revisit ends that path instead of recursing forever. */
+function longestChain(tickets) {
+  const byId = new Map(tickets.map((t) => [t.id.toUpperCase(), t]));
+  const memo = new Map();
+  const onPath = new Set();
+  const walk = (id) => {
+    if (memo.has(id)) return memo.get(id);
+    if (onPath.has(id)) return [];
+    onPath.add(id);
+    let best = [];
+    for (const b of byId.get(id).blockedBy.map((x) => x.toUpperCase())) {
+      if (!byId.has(b)) continue;
+      const run = walk(b);
+      if (run.length > best.length) best = run;
+    }
+    onPath.delete(id);
+    const chain = [...best, id];
+    memo.set(id, chain);
+    return chain;
+  };
+  let longest = [];
+  for (const id of byId.keys()) {
+    const chain = walk(id);
+    if (chain.length > longest.length) longest = chain;
+  }
+  return longest;
+}
+
+/** Warn about the shape of the work in front of the agent right now: the tickets named in
+ *  `ids`, and the milestone they sit in. Everything is derived from the board - nothing is
+ *  stored, so a warning stops the moment the shape changes. */
+function shapeWarnings(root, tickets, ids = [], milestoneId = null) {
+  const live = tickets.filter((t) => t.status !== "done" && t.status !== "cancelled");
+  const wanted = new Set(ids.filter(Boolean).map((i) => String(i).toUpperCase()));
+  const warnings = [];
+
+  const blocks = new Map();
+  for (const t of live)
+    for (const b of t.blockedBy) {
+      const key = b.toUpperCase();
+      blocks.set(key, [...(blocks.get(key) || []), t.id]);
+    }
+
+  for (const id of wanted) {
+    const ticket = tickets.find((t) => t.id.toUpperCase() === id);
+    if (!ticket) continue;
+    const waiting = blocks.get(id) || [];
+    if (waiting.length > FAN_OUT_MAX) {
+      warnings.push({
+        kind: "hub",
+        item: ticket.id,
+        blocks: waiting,
+        message:
+          `${ticket.id} blocks ${waiting.length} other tickets (${waiting.join(", ")}). One ticket late ` +
+          `means ${waiting.length} stalled - if they only need part of it, split that part out and let the rest wait.`,
+      });
+    }
+    const checks = doneWhenChecks(root, ticket);
+    if (checks > CHECKS_MAX) {
+      warnings.push({
+        kind: "checks",
+        item: ticket.id,
+        checks,
+        message:
+          `${ticket.id} carries ${checks} acceptance checks. Past about ${CHECKS_MAX} a ticket is usually two ` +
+          `tickets, and a session that gets eight of them true still cannot move it.`,
+      });
+    }
+  }
+
+  if (milestoneId) {
+    const own = live.filter((t) => (t.milestone || "").toUpperCase() === String(milestoneId).toUpperCase());
+    const chain = longestChain(own);
+    if (chain.length >= CHAIN_MIN && chain.length >= Math.ceil(own.length * 0.75)) {
+      warnings.push({
+        kind: "chain",
+        milestone: String(milestoneId).toUpperCase(),
+        chain,
+        message:
+          `${String(milestoneId).toUpperCase()} is one long serial chain: ${chain.join(" -> ")}. ` +
+          `Nothing in it can be built beside anything else, so one slow ticket holds the whole milestone.`,
+      });
+    }
+  }
+
+  return warnings;
+}
+
+function warningLines(warnings) {
+  if (!warnings.length) return "";
+  return "\n\n" + warnings.map((w) => `  warning: ${w.message}`).join("\n");
+}
 
 // ─────────────────────────────────────────── commands
 
@@ -1297,6 +1501,11 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  // board-commit.mjs and context-recovery.mjs as they stood before F007 added the cancelled
+  // and blocked lanes: the commit-message parser named only the four flow folders, and the
+  // recovery summary could not see a blocked ticket at all.
+  "83915bbd6a9a251fb9a5dc47e67b398691c3336ea4372d81263b9de381c46a54",
+  "5848d72459f0c628fa926bea8883921a5e77d04e4efa9f0a23354f82e5d708ed",
   "072f46e7ce062841f44f739d9f4aa571cf4b95ad847eb17f83288cbde6a5ce54",
   "86c78aedb00682e6e450198a59592e0f600a3275d0030f5caa1458e4cb000018",
   // Shipped through the app's embed between commits; found verbatim in real projects.
@@ -1327,6 +1536,10 @@ const PRIOR_AGREEMENT_HASHES = [
   "0db3a9cc0ace59168e40288e493528c4914e8109b267c9a607bc3fe5d427947b",
   "d60fe8f4ce850392dfd396445a2e525651f7e0d5ec9293bb0782ef85f25dca4d",
   "0d3b01c7adf5edcf657362e0984cbc1f744abe1c1030f7520581b96016527bd2",
+  // The version before F006 made ceremony proportional: instruction priority, a session-goal
+  // bound on the loop, proportional subagents and planning, tiered verification, targeted
+  // checks, the unrelated-defect rule, and the external state boundary.
+  "79751f79fc080bf4a625f27f641b95dcb7dca7045c7bec0cbb438c7be5c89dd4",
 ];
 
 /** The three directories of shipped hook scripts, and what makes a file in each one a hook.
@@ -1745,7 +1958,7 @@ function cmdUpdate(positional, flags) {
  *  impossible to lose this way. */
 function makeTree(dir) {
   for (const d of [
-    ...STATUSES.map((s) => path.join(HOME, "tickets", s)),
+    ...ALL_STATUSES.map((s) => path.join(HOME, "tickets", s)),
     path.join(HOME, "milestones"),
     path.join(HOME, "artifacts", "design"),
     path.join(HOME, "plans"),
@@ -1926,6 +2139,10 @@ function cmdTicketNew(root, positional, flags) {
       }
     }
 
+    // An owner named here is a person, and the ticket leaves the agent's queue at birth -
+    // which is how work gets filed for somebody else without ever being handed out.
+    const owner = String(flags.owner || AGENT_OWNER).trim() || AGENT_OWNER;
+
     const front = [
       "---",
       `id: ${id}`,
@@ -1933,6 +2150,7 @@ function cmdTicketNew(root, positional, flags) {
       `milestone: ${milestone}`,
       `blocked-by: [${blockedBy.join(", ")}]`,
       "waiting-on:",
+      `owner: ${owner}`,
       "---",
     ].join("\n");
 
@@ -1956,8 +2174,11 @@ One sentence on what has to become true.
     // in silence is worse than erroring loudly.
     fs.writeFileSync(path.join(root, rel), front + body, { flag: "wx" });
 
-    const open = tickets.filter((t) => t.status !== "done").length + 1;
-    const done = tickets.length - open + 1;
+    const after = [
+      ...tickets,
+      { id, title, milestone, blockedBy, owner, status: "todo", path: rel, waitingOn: "" },
+    ];
+    const { open, done } = boardCounts(after);
     // A board that only grows since work was last handed out is worth one gentle line.
     const last = readLastNext(root);
     const growing = last && typeof last.open === "number" && open > last.open && done === last.done;
@@ -1965,10 +2186,17 @@ One sentence on what has to become true.
       ? `The board is growing: ${open} open now against ${last.open} at the last ${FACTORY} next, and done/ has not moved. Filing is fine - just make sure building keeps pace.`
       : undefined;
 
+    // The new ticket, and every ticket it just declared it waits on - naming a blocker is
+    // exactly the act that turns one of them into a hub, so this is the moment to say so.
+    const warnings = shapeWarnings(root, after, [id, ...blockedBy], milestone || null);
+
     out(
-      { status: "ok", command: "ticket new", item: id, title, path: rel, status_folder: "todo", open, done,
-        ...(hint ? { hint } : {}), layout: layout() },
-      `created ${id}  ${title}\n  ${rel}` + (hint ? `\n  ${hint}` : ""),
+      { status: "ok", command: "ticket new", item: id, title, path: rel, status_folder: "todo", owner, open, done,
+        ...(hint ? { hint } : {}), ...(warnings.length ? { warnings } : {}), layout: layout() },
+      `created ${id}  ${title}\n  ${rel}` +
+        (owner === AGENT_OWNER ? "" : `\n  owned by ${owner} - ${FACTORY} next will skip it`) +
+        (hint ? `\n  ${hint}` : "") +
+        warningLines(warnings),
     );
   });
 }
@@ -2090,6 +2318,37 @@ function cmdTicketWait(root, positional, flags) {
   });
 }
 
+/** Who holds a ticket, said where every session can read it.
+ *
+ *  Measured on 2026-08-31: one session claimed a ticket at 10:30 and held it all day, and
+ *  because nothing recorded that, every other session's `next` kept handing the same ticket
+ *  back. An owner is the record that was missing. Named for a person, the work is theirs and
+ *  `next` walks past it for everybody; named for a session, `next --as <that name>` still
+ *  returns it to the session that claimed it and to nobody else. --clear hands it back. */
+function cmdTicketOwn(root, positional, flags) {
+  const [id, ...rest] = positional;
+  if (!id) fail("bad-args", `${FACTORY} ticket own <id> <owner>   # or --clear to hand it back to the agent`);
+  const given = String(flags.owner || rest.join(" ") || "").replace(/\s+/g, " ").trim();
+  if (!flags.clear && !given) {
+    fail("bad-args", "say who owns it, or pass --clear", {
+      command: `${FACTORY} ticket own ${id} "Ali"`,
+    });
+  }
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    const owner = flags.clear ? AGENT_OWNER : given;
+    setField(root, ticket, "owner", owner);
+    const theirs = owner.toLowerCase() !== AGENT_OWNER;
+    out(
+      { status: "ok", command: "ticket own", item: ticket.id, owner, agentOwned: !theirs, path: ticket.path },
+      theirs
+        ? `${ticket.id} belongs to ${owner}\n  ${FACTORY} next skips it; ${FACTORY} next --as ${owner} still returns it`
+        : `${ticket.id} is back with the agent - ${FACTORY} next can hand it out again`,
+    );
+  });
+}
+
 /** Ordering between tickets, on a ticket that already exists. Without this the only
  *  way to record an order found mid-build is prose, which nothing reads. */
 function cmdTicketBlock(root, positional, flags) {
@@ -2147,9 +2406,9 @@ function cmdTicketRenumber(root, positional) {
 
 function cmdTicketMove(root, positional) {
   const [id, status] = positional;
-  if (!id || !status) fail("bad-args", "factory ticket move <id> <" + STATUSES.join("|") + ">");
-  if (!STATUSES.includes(status)) {
-    fail("bad-status", `status must be one of: ${STATUSES.join(", ")}`);
+  if (!id || !status) fail("bad-args", "factory ticket move <id> <" + ALL_STATUSES.join("|") + ">");
+  if (!ALL_STATUSES.includes(status)) {
+    fail("bad-status", `status must be one of: ${ALL_STATUSES.join(", ")}`);
   }
 
   withBoardLock(root, () => {
@@ -2194,22 +2453,55 @@ function cmdTicketMove(root, positional) {
       human += `\n  no checks recorded - ${FACTORY} ticket checks ${ticket.id} "<the commands you watched exit 0>"`;
     }
 
+    // Cancelling is a decision, and the ticket is the only durable place it can live. The
+    // file stays exactly where a search will find it; what changes is that nothing waits on
+    // it any more - including whatever was ordered behind it.
+    if (status === "cancelled") {
+      const waiting = readTickets(root).filter(
+        (t) => OPEN_STATUSES.includes(t.status) && t.blockedBy.some((b) => b.toUpperCase() === ticket.id.toUpperCase()),
+      );
+      body.hint =
+        `Write why in ${rel} under "## Notes" - the file is the record of the decision, which is the reason ` +
+        `it is cancelled and not deleted.` +
+        (waiting.length
+          ? ` ${waiting.map((t) => t.id).join(", ")} still name it in blocked-by and a cancelled ticket never reaches done/, ` +
+            `so they are stuck until you run ${FACTORY} ticket block <id> --clear or cancel them too.`
+          : "");
+      if (waiting.length) body.blocking = waiting.map((t) => t.id);
+      human += `\n  ${body.hint}`;
+    }
+
     // A ticket landing in done/ is where sessions drift: the report gets written and the
     // turn ends with the board still full. So this move, of all moves, never goes silent -
     // it says what is left and names the next command.
     if (status === "done") {
-      const open = readTickets(root).filter((t) => t.status !== "done");
-      const sameMilestone = (t) => (t.milestone || "").toUpperCase() === ticket.milestone.toUpperCase();
-      if (ticket.milestone && !open.some(sameMilestone)) {
-        const file = readMilestones(root).find((m) => m.id.toUpperCase() === ticket.milestone.toUpperCase());
-        const where = file ? file.path : "the milestone's own file";
+      const all = readTickets(root);
+      const open = all.filter((t) => OPEN_STATUSES.includes(t.status));
+      const milestone = ticket.milestone
+        ? readMilestones(root).find((m) => m.id.toUpperCase() === ticket.milestone.toUpperCase())
+        : null;
+      // A milestone with no file of its own can still be completed by its tickets, so it is
+      // judged the old way rather than not at all.
+      const standing = ticket.milestone
+        ? milestoneStanding(milestone || { id: ticket.milestone, requires: [] }, all)
+        : null;
+      if (standing?.complete) {
+        const where = milestone ? milestone.path : "the milestone's own file";
+        const met = standing.declared
+          ? `every ticket ${ticket.milestone} requires is in done/`
+          : "every ticket in it is in done/";
+        const aside = standing.excused.length
+          ? ` ${standing.excused.map((e) => `${e.item} (${e.owner === AGENT_OWNER ? e.status : e.owner + "'s"})`).join(", ")} ` +
+            `${standing.excused.length === 1 ? "does" : "do"} not block it.`
+          : "";
         body.milestoneComplete = ticket.milestone;
+        body.milestoneStanding = standing;
         body.hint =
-          `Every ticket in ${ticket.milestone} is now in done/, which is a natural place to verify. ` +
+          `${ticket.milestone} is complete - ${met}, which is a natural place to verify.${aside} ` +
           `Triage what verifying finds: a finding that breaks a ticket's "Done when" becomes a ticket; ` +
           `everything else goes under "## Parked findings" in ${where}. Two proof-fix rounds per milestone ` +
           `at the most - append "Proof rounds: N" there as you go. Then ${FACTORY} next.`;
-        human += `\n\n  ${ticket.milestone} is complete: every ticket is in done/.\n  ${body.hint}`;
+        human += `\n\n  ${body.hint}`;
       } else if (open.length) {
         body.hint = `${open.length} ticket${open.length === 1 ? "" : "s"} still open - report in passing and run ${FACTORY} next in the same turn.`;
         human += `\n  ${body.hint}`;
@@ -2227,15 +2519,26 @@ function cmdTicketList(root, flags) {
   let tickets = readTickets(root);
   refuseIfAmbiguous(tickets);
   if (flags.status) {
-    if (!STATUSES.includes(flags.status)) fail("bad-status", `status must be one of: ${STATUSES.join(", ")}`);
+    if (!ALL_STATUSES.includes(flags.status)) fail("bad-status", `status must be one of: ${ALL_STATUSES.join(", ")}`);
     tickets = tickets.filter((t) => t.status === flags.status);
   }
   if (flags.milestone) {
     tickets = tickets.filter((t) => (t.milestone || "").toUpperCase() === flags.milestone.toUpperCase());
   }
+  // "What is Ali holding?" is the question the 2026-08-31 stall could not answer.
+  if (flags.owner) {
+    const who = flags.owner.trim().toLowerCase();
+    tickets = tickets.filter((t) => t.owner.toLowerCase() === who);
+  }
 
   const human = tickets.length
-    ? tickets.map((t) => `  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("\n")
+    ? tickets
+        .map(
+          (t) =>
+            `  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}` +
+            (t.owner === AGENT_OWNER ? "" : `  (${t.owner})`),
+        )
+        .join("\n")
     : "  no tickets";
 
   out({ status: "ok", command: "ticket list", count: tickets.length, tickets }, human);
@@ -2268,14 +2571,15 @@ function cmdMilestoneNew(root, positional) {
 
     fs.writeFileSync(
       path.join(root, rel),
-      `---\nid: ${id}\ntitle: ${title}\n---\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
+      `---\nid: ${id}\ntitle: ${title}\nrequires: []\n---\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
       { flag: "wx" },
     );
 
     const hint = `Write the Goal and the "Ships when" list in ${rel} now, before any tickets - a title alone is not a milestone.`;
+    const requires = `Once the tickets exist, name the ones it will not ship without: ${FACTORY} milestone requires ${id} <ids>. Leave it empty and every ticket in the milestone counts, less what is cancelled or owned by a person.`;
     out(
-      { status: "ok", command: "milestone new", item: id, title, path: rel, hint },
-      `created ${id}  ${title}\n  ${rel}\n  ${hint}`,
+      { status: "ok", command: "milestone new", item: id, title, path: rel, hint, requires },
+      `created ${id}  ${title}\n  ${rel}\n  ${hint}\n  ${requires}`,
     );
   });
 }
@@ -2283,10 +2587,11 @@ function cmdMilestoneNew(root, positional) {
 function cmdMilestoneList(root) {
   const tickets = readTickets(root);
   const milestones = readMilestones(root).map(({ body, ...m }) => {
-    const own = tickets.filter((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase());
+    const standing = milestoneStanding(m, tickets);
     return {
       ...m,
-      tickets: { total: own.length, done: own.filter((t) => t.status === "done").length },
+      tickets: { total: standing.total, done: standing.done },
+      standing,
       goalUndefined: !m.goal,
     };
   });
@@ -2297,11 +2602,84 @@ function cmdMilestoneList(root) {
         .map(
           (m) =>
             `  ${m.id.padEnd(5)} ${m.title.padEnd(width)}  ${m.tickets.done}/${m.tickets.total} done` +
-            (m.goalUndefined ? "  undefined" : ""),
+            (m.goalUndefined ? "  undefined" : "") +
+            (m.standing.complete ? "  complete" : ""),
         )
         .join("\n")
     : "  no milestones";
   out({ status: "ok", command: "milestone list", count: milestones.length, milestones }, human);
+}
+
+/** Name the tickets a milestone will not ship without.
+ *
+ *  Completion used to mean "no ticket of mine is outside done/", which a single cancelled or
+ *  person-owned ticket made permanently unreachable. Saying which outcomes are actually
+ *  required is the fix, and it belongs on the milestone because that is where the shipping
+ *  decision lives. */
+function cmdMilestoneRequires(root, positional, flags) {
+  const [id, ...rest] = positional;
+  if (!id) fail("bad-args", `${FACTORY} milestone requires <id> <ticket-ids...>   # or --clear`);
+  withBoardLock(root, () => {
+    const wanted = String(id).toUpperCase();
+    const milestone = readMilestones(root).find((m) => m.id.toUpperCase() === wanted);
+    if (!milestone) fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
+
+    const ids = (flags.requires ? flags.requires.split(",") : rest)
+      .flatMap((v) => String(v).split(","))
+      .map((v) => v.trim().toUpperCase())
+      .filter(Boolean);
+    if (!flags.clear && !ids.length) fail("bad-args", "name at least one ticket, or pass --clear");
+
+    const tickets = readTickets(root);
+    const unknown = ids.filter((r) => !tickets.some((t) => t.id.toUpperCase() === r));
+    if (unknown.length) fail("no-such-ticket", `no such ticket: ${unknown.join(", ")}`, { command: `${FACTORY} ticket list` });
+    // A required ticket in some other milestone would make one milestone's completion
+    // depend on work nobody reading it can see.
+    const elsewhere = ids.filter((r) => {
+      const t = tickets.find((x) => x.id.toUpperCase() === r);
+      return (t.milestone || "").toUpperCase() !== milestone.id.toUpperCase();
+    });
+    if (elsewhere.length) {
+      fail("wrong-milestone", `${elsewhere.join(", ")} ${elsewhere.length === 1 ? "is" : "are"} not in ${milestone.id}`, {
+        command: `${FACTORY} ticket list --milestone ${milestone.id}`,
+      });
+    }
+
+    const file = path.join(root, milestone.path);
+    const text = fs.readFileSync(file, "utf8");
+    const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+    if (!m) fail("bad-milestone", `${milestone.id} has no frontmatter`, { command: `${FACTORY} milestone show ${milestone.id}` });
+    const line = `requires: [${flags.clear ? "" : ids.join(", ")}]`;
+    const has = /^requires:.*$/m;
+    const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}\n${line}`;
+    fs.writeFileSync(file, `---\n${front}\n---\n` + text.slice(m[0].length));
+
+    const after = milestoneStanding({ ...milestone, requires: flags.clear ? [] : ids }, tickets);
+    out(
+      { status: "ok", command: "milestone requires", item: milestone.id, requires: flags.clear ? [] : ids,
+        standing: after, path: milestone.path },
+      flags.clear
+        ? `${milestone.id} requires nothing by name - every ticket in it counts again, less what is cancelled or owned by a person`
+        : `${milestone.id} requires ${ids.join(", ")}\n  ${after.outstanding.length} still outstanding` +
+          (after.excused.length ? `; ${after.excused.map((e) => e.item).join(", ")} no longer block it` : ""),
+    );
+  });
+}
+
+/** What is actually left before this milestone ships, in one or two lines. */
+function standingLine(milestone, standing) {
+  if (!standing.total) return null;
+  const named = standing.declared
+    ? `requires ${milestone.requires.join(", ")}`
+    : "requires every ticket in it, less what is cancelled or owned by a person";
+  const left = standing.complete
+    ? "complete"
+    : `still outstanding: ${standing.outstanding.map((o) => `${o.item} (${o.owner === AGENT_OWNER ? o.status : o.owner})`).join(", ")}`;
+  const ghosts = standing.missing.length ? `\n  requires ${standing.missing.join(", ")}, which ${standing.missing.length === 1 ? "is" : "are"} not on the board at all` : "";
+  const aside = standing.excused.length
+    ? `\n  not blocking it: ${standing.excused.map((e) => `${e.item} (${e.owner === AGENT_OWNER ? e.status : e.owner})`).join(", ")}`
+    : "";
+  return `  ${named}\n  ${left}${ghosts}${aside}`;
 }
 
 function cmdMilestoneShow(root, positional) {
@@ -2313,12 +2691,14 @@ function cmdMilestoneShow(root, positional) {
     fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
   }
 
-  const tickets = readTickets(root).filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase());
-  const groups = STATUSES.map((status) => ({
+  const all = readTickets(root);
+  const tickets = all.filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase());
+  const groups = ALL_STATUSES.map((status) => ({
     status,
     tickets: tickets.filter((t) => t.status === status).map(({ id, title }) => ({ id, title })),
   }));
   const counts = { total: tickets.length, done: tickets.filter((t) => t.status === "done").length };
+  const standing = milestoneStanding(milestone, all);
 
   // A milestone with no goal is the thing a fresh session most needs told, so it leads the hint.
   const hint = milestone.goal
@@ -2339,8 +2719,11 @@ function cmdMilestoneShow(root, positional) {
     ),
     "",
     `${counts.done}/${counts.total} done`,
+    standingLine(milestone, standing),
     `  ${hint}`,
-  ].join("\n");
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
 
   out(
     {
@@ -2354,6 +2737,8 @@ function cmdMilestoneShow(root, positional) {
       body: milestone.body,
       counts,
       groups,
+      requires: milestone.requires,
+      standing,
       hint,
     },
     human,
@@ -2508,8 +2893,12 @@ function cmdNext(root, flags) {
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
   const doneIds = new Set(tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
-  const open = tickets.filter((t) => t.status !== "done");
-  const counts = { open: open.length, done: tickets.length - open.length };
+  const cancelledIds = new Set(tickets.filter((t) => t.status === "cancelled").map((t) => t.id.toUpperCase()));
+  const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
+  const counts = { ...boardCounts(tickets), ...(cancelledIds.size ? { cancelled: cancelledIds.size } : {}) };
+  // Who is asking. A session that claimed work under its own name gets it back; every
+  // other session, and a plain `next`, walks past it.
+  const as = flags?.as ? String(flags.as).trim() : "";
 
   // The same item in the same place three calls running is a loop, not progress. The
   // record lives in .factory/state/last-next; the stall is reported, never enforced.
@@ -2539,10 +2928,14 @@ function cmdNext(root, flags) {
   const unblocked = [];
   const blocked = [];
   const waiting = [];
+  const stalledOutside = []; // status blocked: needs a change nobody here can make
+  const theirs = []; // owned by somebody who is not this agent
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
-    if (t.waitingOn) waiting.push(t);
-    else if (missing.length) blocked.push({ ...t, missing });
+    if (t.status === "blocked") stalledOutside.push(t);
+    else if (!mine(t, as)) theirs.push(t);
+    else if (t.waitingOn) waiting.push(t);
+    else if (missing.length) blocked.push({ ...t, missing, dead: missing.filter((b) => cancelledIds.has(b.toUpperCase())) });
     else unblocked.push(t);
   }
 
@@ -2560,7 +2953,9 @@ function cmdNext(root, flags) {
       const fresh = tickets.length === 0;
       const reason = fresh
         ? "No tickets yet."
-        : "Every ticket is in done/.";
+        : cancelledIds.size
+          ? `Every ticket is in done/ or cancelled/ (${cancelledIds.size} cancelled).`
+          : "Every ticket is in done/.";
       // The CLI reports the state of the board. Deciding what that means about this
       // particular project is the agent's job, so the instruction says what to weigh
       // rather than encoding a guess about which files matter.
@@ -2583,6 +2978,17 @@ function cmdNext(root, flags) {
         `${blocked.length} item${blocked.length === 1 ? "" : "s"} blocked, waiting on ${on.join(", ")}, which ${on.length === 1 ? "does" : "do"} not exist or ${on.length === 1 ? "is" : "are"} not in done/.`,
       );
     }
+    // A blocker that was cancelled will never reach done/, so the ticket behind it is
+    // parked for good unless somebody clears the order. That is not "blocked", it is broken.
+    const dead = [...new Set(blocked.flatMap((t) => t.dead))];
+    if (dead.length) {
+      parts.push(
+        `${dead.join(", ")} ${dead.length === 1 ? "was" : "were"} cancelled and will never reach done/, so ` +
+          `${blocked.filter((t) => t.dead.length).map((t) => t.id).join(", ")} can never unblock: ${FACTORY} ticket block <id> --clear, or cancel ${blocked.filter((t) => t.dead.length).length === 1 ? "it" : "them"} too.`,
+      );
+    }
+    for (const t of stalledOutside) parts.push(`${t.id} is blocked on something outside this board.`);
+    for (const t of theirs) parts.push(`${t.id} belongs to ${t.owner}, not to you.`);
     for (const t of waiting) parts.push(`${t.id} waits on you: ${t.waitingOn}`);
     const reason = `Nothing unblocked. ${parts.join(" ")}`;
     return say(
@@ -2591,9 +2997,16 @@ function cmdNext(root, flags) {
         item: null,
         reason,
         ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn })) } : {}),
+        ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
+        ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
+        ...(dead.length ? { cancelledBlockers: dead } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.`
-          : `${FACTORY} ticket list`,
+          : theirs.length
+            ? `Everything left belongs to somebody else. ${FACTORY} next --as <your name> if one of these is yours, or ${FACTORY} ticket own <id> --clear to take it back.`
+            : stalledOutside.length
+              ? `${FACTORY} ticket move <id> todo puts one back in the queue when the outside change lands.`
+              : `${FACTORY} ticket list`,
       },
       `stop\n  ${reason}`,
     );
@@ -2633,6 +3046,9 @@ function cmdNext(root, flags) {
   }
 
   const ordering = orderingProse(root, pick);
+  // The shape of what is being handed out, said at the moment somebody is about to build
+  // it. Never a refusal: a hub or a long chain is sometimes exactly right.
+  const warnings = shapeWarnings(root, tickets, [pick.id], pick.milestone || null);
 
   say(
     {
@@ -2646,12 +3062,15 @@ function cmdNext(root, flags) {
       status: pick.status,
       reason: why,
       hint,
+      owner: pick.owner,
       ...(stalled ? { stalled } : {}),
       ...(ordering ? { ordering } : {}),
+      ...(warnings.length ? { warnings } : {}),
     },
     `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}` +
       (stalled ? `\n  ${hint}` : "") +
-      (ordering ? `\n\n  ${ordering.message}` : ""),
+      (ordering ? `\n\n  ${ordering.message}` : "") +
+      warningLines(warnings),
   );
 }
 
@@ -2688,16 +3107,16 @@ const HELP = {
       "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The next `factory next` removes the file, because asking for work is the declaration that the loop is back on.",
   },
   next: {
-    usage: "factory next [--peek] [--json]",
+    usage: "factory next [--as <owner>] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>]\nfactory ticket move <id> <' + STATUSES.join("|") + '>\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket renumber <path>',
-    summary: "Create, list, show, move, record checks on, and renumber tickets.",
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket renumber <path>',
+    summary: "Create, list, show, move, own, record checks on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records who holds a ticket. It defaults to `agent`, and any other value is a person or another session: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction.",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
@@ -2706,10 +3125,10 @@ const HELP = {
       "A brief written only in the orchestrator's transcript dies with the transcript, and the working agreement says to respawn a stalled agent with the same brief. start writes .factory/agents/<name>.md with the brief, the ticket and the start time; done stamps it finished and leaves the file; list names the agents still in flight. The folder is tracked in git, unlike .factory/state/, because a brief has to survive both a compaction and a delete.",
   },
   milestone: {
-    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>',
-    summary: "Create, list, and show milestones.",
+    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>\nfactory milestone requires <id> <ticket-ids...> | --clear',
+    summary: "Create, list, and show milestones, and name the tickets one will not ship without.",
     detail:
-      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. list gives each milestone its ticket counts and marks one whose Goal is still the scaffold placeholder as undefined. show prints the file plus its tickets grouped by status - one command to see what a milestone is and where it stands.",
+      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. requires names the milestone's required outcomes in its `requires:` frontmatter, and those tickets alone decide whether it is complete - everything else in the milestone is welcome and not load-bearing. With requires empty, every ticket in the milestone decides, less the ones nothing here can move: cancelled work and work a person owns. That is the whole point of the field. Completion used to mean 'no ticket of mine is outside done/', which one cancelled or handed-over ticket made permanently unreachable, so the signal that says 'this is the natural place to verify' would never fire again. list gives each milestone its ticket counts, marks one whose Goal is still the scaffold placeholder as undefined, and marks a complete one complete. show prints the file plus its tickets grouped by status, what it requires, what is still outstanding and what is no longer blocking it.",
   },
   skills: {
     usage: "factory skills list\nfactory skills enable <name>\nfactory skills disable <name>",
@@ -2738,6 +3157,8 @@ function cmdHelp(positional) {
     ...commands.map((c) => `  ${c.name.padEnd(10)} ${c.summary}`),
     "",
     "Every command takes --json.",
+    `A ticket's status is its folder: ${STATUSES.join(" -> ")} is the flow, and ${PARKED.join(" and ")} sit off it.`,
+    "next never returns a cancelled, a blocked, or a person-owned ticket; a cancelled one stays on the board so the decision stays findable.",
     "Exit codes: 0 ok, 2 invalid request, 3 not a factory project, 4 unexpected error.",
     "",
     "factory help <command> for detail.",
@@ -2750,7 +3171,10 @@ function cmdHelp(positional) {
       command: "help",
       commands,
       exitCodes: { 0: "ok", 2: "invalid request", 3: "not a factory project", 4: "unexpected error" },
+      // The flow, and the two folders off it. Kept apart because they mean different
+      // things: one is the path work walks, the other is where work leaves the path.
       statuses: STATUSES,
+      parkedStatuses: PARKED,
       layout: layout(),
       ...(stale ? { stale } : {}),
     },
@@ -2802,12 +3226,13 @@ function main(argv) {
       if (sub === "new") return cmdTicketNew(root, positional, flags);
       if (sub === "move") return cmdTicketMove(root, positional);
       if (sub === "wait") return cmdTicketWait(root, positional, flags);
+      if (sub === "own") return cmdTicketOwn(root, positional, flags);
       if (sub === "block") return cmdTicketBlock(root, positional, flags);
       if (sub === "list") return cmdTicketList(root, flags);
       if (sub === "show") return cmdTicketShow(root, positional);
       if (sub === "renumber") return cmdTicketRenumber(root, positional);
       if (sub === "checks") return cmdTicketChecks(root, positional, flags);
-      return fail("bad-args", "ticket takes: new, move, checks, list, show, renumber", { command: "factory help ticket" });
+      return fail("bad-args", "ticket takes: new, move, own, wait, block, checks, list, show, renumber", { command: "factory help ticket" });
     }
     case "milestone": {
       const root = requireRoot(flags);
@@ -2815,7 +3240,8 @@ function main(argv) {
       if (sub === "new") return cmdMilestoneNew(root, positional);
       if (sub === "list") return cmdMilestoneList(root);
       if (sub === "show") return cmdMilestoneShow(root, positional);
-      return fail("bad-args", "milestone takes: new, list, show", { command: "factory help milestone" });
+      if (sub === "requires") return cmdMilestoneRequires(root, positional, flags);
+      return fail("bad-args", "milestone takes: new, list, show, requires", { command: "factory help milestone" });
     }
     default:
       return fail("no-such-command", `no command '${command}'`, { command: "factory help" });

@@ -2763,3 +2763,279 @@ test("parallel writers never share an id, however many there are", async () => {
   assert.equal(new Set(ids).size, 24, "every writer got its own id");
   assert.equal(json(["ticket", "list"], { cwd: dir }).data.count, 24, "and the board reads back whole");
 });
+
+// ─────────────────────────────────────────── statuses off the flow
+
+// Deleting the file was the only way to drop work, and that destroys the record of
+// deciding to drop it - which is the part worth keeping.
+test("a cancelled ticket leaves the queue and stays on the board", () => {
+  const dir = project();
+  json(["ticket", "new", "Not wanted"], { cwd: dir });
+  json(["ticket", "new", "Wanted"], { cwd: dir });
+
+  const moved = json(["ticket", "move", "F001", "cancelled"], { cwd: dir });
+  assert.equal(moved.code, 0);
+  assert.equal(moved.data.to, "cancelled");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/tickets/cancelled/F001-not-wanted.md")), "the file is still there");
+
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F002", "next walks past it");
+  assert.equal(json(["ticket", "list", "--status", "cancelled"], { cwd: dir }).data.count, 1, "and it is searchable");
+  assert.equal(json(["ticket", "show", "F001"], { cwd: dir }).data.status, "cancelled");
+});
+
+test("blocked is open work next never hands out", () => {
+  const dir = project();
+  json(["ticket", "new", "Needs the vendor"], { cwd: dir });
+  json(["ticket", "move", "F001", "blocked"], { cwd: dir });
+
+  const next = json(["next"], { cwd: dir }).data;
+  assert.equal(next.action, "stop");
+  assert.deepEqual(next.blockedExternally, ["F001"]);
+  assert.match(next.reason, /F001 is blocked on something outside this board/);
+  assert.equal(next.open, 1, "it is still open work - it just cannot move");
+
+  json(["ticket", "move", "F001", "todo"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F001", "and it comes back when the outside change lands");
+});
+
+test("a cancelled ticket is in neither the open count nor the done count", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "new", "Two"], { cwd: dir });
+  json(["ticket", "move", "F001", "cancelled"], { cwd: dir });
+  const n = json(["next"], { cwd: dir }).data;
+  assert.equal(n.open, 1);
+  assert.equal(n.done, 0);
+  assert.equal(n.cancelled, 1);
+});
+
+test("move names every status it will take", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  const r = json(["ticket", "move", "F001", "abandoned"], { cwd: dir });
+  assert.equal(r.code, 2);
+  assert.equal(r.data.error.code, "bad-status");
+  assert.match(r.data.error.message, /cancelled/);
+  assert.match(r.data.error.message, /blocked/);
+});
+
+// A cancelled blocker never reaches done/, so anything ordered behind it is parked for
+// good. Silence there is how a board quietly stops having any buildable work.
+test("cancelling names the tickets it strands", () => {
+  const dir = project();
+  json(["ticket", "new", "Base"], { cwd: dir });
+  json(["ticket", "new", "Behind it", "--blocked-by", "F001"], { cwd: dir });
+
+  const moved = json(["ticket", "move", "F001", "cancelled"], { cwd: dir }).data;
+  assert.deepEqual(moved.blocking, ["F002"]);
+  assert.match(moved.hint, /never reaches done/);
+
+  const next = json(["next"], { cwd: dir }).data;
+  assert.equal(next.action, "stop");
+  assert.deepEqual(next.cancelledBlockers, ["F001"]);
+  assert.match(next.reason, /can never unblock/);
+
+  json(["ticket", "block", "F002", "--clear"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F002", "and the named fix works");
+});
+
+test("help says which folders are the flow and which are off it", () => {
+  const { data } = json(["help"]);
+  assert.deepEqual(data.statuses, ["todo", "in-progress", "in-review", "done"]);
+  assert.deepEqual(data.parkedStatuses, ["cancelled", "blocked"]);
+  assert.match(json(["help", "ticket"]).data.detail, /cancelled\/ is work no longer wanted/);
+});
+
+// ─────────────────────────────────────────── who holds a ticket
+
+// Measured on 2026-08-31: one session claimed a ticket and held it all day, and every
+// other session's next kept handing that same ticket back, because nothing recorded it.
+test("a ticket owned by a person leaves the agent's queue", () => {
+  const dir = project();
+  json(["ticket", "new", "Theirs"], { cwd: dir });
+  json(["ticket", "new", "Mine"], { cwd: dir });
+  assert.match(fs.readFileSync(path.join(dir, ".factory/tickets/todo/F001-theirs.md"), "utf8"), /^owner: agent$/m);
+
+  const owned = json(["ticket", "own", "F001", "Ali"], { cwd: dir });
+  assert.equal(owned.code, 0);
+  assert.equal(owned.data.owner, "Ali");
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F002", "next skips it");
+
+  json(["ticket", "move", "F002", "done"], { cwd: dir });
+  const next = json(["next"], { cwd: dir }).data;
+  assert.equal(next.action, "stop");
+  assert.deepEqual(next.ownedElsewhere, [{ item: "F001", owner: "Ali" }]);
+  assert.match(next.reason, /F001 belongs to Ali, not to you/);
+});
+
+test("--clear hands a ticket back to the agent", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "own", "F001", "Ali"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.action, "stop");
+
+  const back = json(["ticket", "own", "F001", "--clear"], { cwd: dir }).data;
+  assert.equal(back.owner, "agent");
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F001");
+});
+
+// The half of the 2026-08-31 stall the board can fix: a session that claims work under
+// its own name keeps it, and nobody else is handed it.
+test("a session that claims a ticket still gets it back, and only it", () => {
+  const dir = project();
+  json(["ticket", "new", "Claimed"], { cwd: dir });
+  json(["ticket", "own", "F001", "session-a"], { cwd: dir });
+
+  assert.equal(json(["next", "--as", "session-a"], { cwd: dir }).data.item, "F001");
+  assert.equal(json(["next", "--as", "session-b"], { cwd: dir }).data.action, "stop");
+  assert.equal(json(["next"], { cwd: dir }).data.action, "stop");
+  assert.match(json(["next"], { cwd: dir }).data.hint, /next --as <your name>/);
+});
+
+test("a ticket can be filed for somebody else at birth, and found again by owner", () => {
+  const dir = project();
+  const made = json(["ticket", "new", "For Ali", "--owner", "Ali"], { cwd: dir });
+  assert.equal(made.data.owner, "Ali");
+  json(["ticket", "new", "For the agent"], { cwd: dir });
+
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F002");
+  assert.equal(json(["ticket", "list", "--owner", "Ali"], { cwd: dir }).data.count, 1);
+  assert.equal(json(["ticket", "list", "--owner", "agent"], { cwd: dir }).data.count, 1);
+  assert.match(run(["ticket", "list"], { cwd: dir }).stdout, /F001.*\(Ali\)/);
+});
+
+test("next carries the owner of what it hands out", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.owner, "agent");
+});
+
+// ─────────────────────────────────────────── a milestone's required outcomes
+
+// "every ticket in done/" made a milestone permanently unfinishable the moment one of
+// its tickets was cancelled or handed to a person.
+test("cancelled and person-owned tickets do not hold a milestone open", () => {
+  const dir = project();
+  json(["milestone", "new", "First release"], { cwd: dir });
+  for (const t of ["One", "Dropped", "Ali's"]) json(["ticket", "new", t, "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "move", "F002", "cancelled"], { cwd: dir });
+  json(["ticket", "own", "F003", "Ali"], { cwd: dir });
+
+  const done = json(["ticket", "move", "F001", "done"], { cwd: dir }).data;
+  assert.equal(done.milestoneComplete, "M1");
+  assert.deepEqual(done.milestoneStanding.required, ["F001"]);
+  assert.deepEqual(done.milestoneStanding.excused.map((e) => e.item).sort(), ["F002", "F003"]);
+  assert.equal(json(["milestone", "list"], { cwd: dir }).data.milestones[0].standing.complete, true);
+});
+
+test("a milestone names the tickets it will not ship without", () => {
+  const dir = project();
+  json(["milestone", "new", "First release"], { cwd: dir });
+  for (const t of ["Core", "Nice to have"]) json(["ticket", "new", t, "--milestone", "M1"], { cwd: dir });
+
+  const set = json(["milestone", "requires", "M1", "F001"], { cwd: dir });
+  assert.equal(set.code, 0);
+  assert.deepEqual(set.data.requires, ["F001"]);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/milestones/M1-first-release.md"), "utf8"), /^requires: \[F001\]$/m);
+
+  const done = json(["ticket", "move", "F001", "done"], { cwd: dir }).data;
+  assert.equal(done.milestoneComplete, "M1", "F002 is welcome, not required");
+  assert.match(done.hint, /every ticket M1 requires is in done/);
+
+  const show = json(["milestone", "show", "M1"], { cwd: dir }).data;
+  assert.deepEqual(show.requires, ["F001"]);
+  assert.equal(show.standing.complete, true);
+  assert.deepEqual(show.standing.excused.map((e) => e.item), ["F002"]);
+});
+
+test("milestone requires refuses a ticket that is not in it, and --clear puts it back", () => {
+  const dir = project();
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["ticket", "new", "In it", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Elsewhere"], { cwd: dir });
+
+  assert.equal(json(["milestone", "requires", "M1", "F999"], { cwd: dir }).data.error.code, "no-such-ticket");
+  assert.equal(json(["milestone", "requires", "M1", "F002"], { cwd: dir }).data.error.code, "wrong-milestone");
+
+  json(["milestone", "requires", "M1", "F001"], { cwd: dir });
+  const cleared = json(["milestone", "requires", "M1", "--clear"], { cwd: dir }).data;
+  assert.deepEqual(cleared.requires, []);
+  assert.equal(json(["milestone", "show", "M1"], { cwd: dir }).data.standing.declared, false);
+});
+
+test("milestone show says what is still outstanding", () => {
+  const dir = project();
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["ticket", "new", "One", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Two", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+
+  const { data } = json(["milestone", "show", "M1"], { cwd: dir });
+  assert.equal(data.standing.complete, false);
+  assert.deepEqual(data.standing.outstanding, [{ item: "F002", status: "todo", owner: "agent" }]);
+  assert.match(run(["milestone", "show", "M1"], { cwd: dir }).stdout, /still outstanding: F002 \(todo\)/);
+});
+
+// ─────────────────────────────────────────── shape warnings, never refusals
+
+test("a ticket four others wait on is called a hub, and still created", () => {
+  const dir = project();
+  json(["ticket", "new", "Foundation"], { cwd: dir });
+  for (let i = 0; i < 3; i++) json(["ticket", "new", `Dependent ${i}`, "--blocked-by", "F001"], { cwd: dir });
+  const fourth = json(["ticket", "new", "Dependent 3", "--blocked-by", "F001"], { cwd: dir });
+
+  assert.equal(fourth.code, 0, "a warning is never a refusal");
+  const hub = fourth.data.warnings.find((w) => w.kind === "hub");
+  assert.equal(hub.item, "F001");
+  assert.equal(hub.blocks.length, 4);
+  assert.match(hub.message, /blocks 4 other tickets/);
+  assert.match(run(["ticket", "new", "Dependent 4", "--blocked-by", "F001"], { cwd: dir }).stdout, /warning: F001 blocks 5/);
+});
+
+test("more than seven acceptance checks on one ticket is warned about when it is handed out", () => {
+  const dir = project();
+  json(["ticket", "new", "Everything"], { cwd: dir });
+  const file = path.join(dir, ".factory/tickets/todo/F001-everything.md");
+  const text = fs.readFileSync(file, "utf8");
+  fs.writeFileSync(file, text.replace("- [ ] Another one", Array.from({ length: 8 }, (_, i) => `- [ ] Check ${i}`).join("\n")));
+
+  const next = json(["next"], { cwd: dir }).data;
+  assert.equal(next.action, "implement", "a warning is never a refusal");
+  const checks = next.warnings.find((w) => w.kind === "checks");
+  assert.equal(checks.item, "F001");
+  assert.equal(checks.checks, 9);
+  assert.match(checks.message, /usually two/);
+});
+
+test("a milestone that is one long serial chain is named as one", () => {
+  const dir = project();
+  json(["milestone", "new", "Serial"], { cwd: dir });
+  json(["ticket", "new", "Step 1", "--milestone", "M1"], { cwd: dir });
+  for (let i = 2; i <= 4; i++)
+    json(["ticket", "new", `Step ${i}`, "--milestone", "M1", "--blocked-by", `F00${i - 1}`], { cwd: dir });
+
+  const chain = json(["next"], { cwd: dir }).data.warnings.find((w) => w.kind === "chain");
+  assert.equal(chain.milestone, "M1");
+  assert.deepEqual(chain.chain, ["F001", "F002", "F003", "F004"]);
+  assert.match(chain.message, /one long serial chain/);
+});
+
+test("a healthy board is handed out without a word of warning", () => {
+  const dir = project();
+  json(["milestone", "new", "Wide"], { cwd: dir });
+  for (const t of ["A", "B", "C"]) json(["ticket", "new", t, "--milestone", "M1"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.warnings, undefined);
+  assert.equal(json(["ticket", "new", "D", "--milestone", "M1"], { cwd: dir }).data.warnings, undefined);
+});
+
+// blocked-by written by hand can name a cycle; the chain walk must not disappear into it.
+test("a cycle in blocked-by does not hang the shape check", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "new", "Two"], { cwd: dir });
+  json(["ticket", "block", "F001", "F002"], { cwd: dir });
+  json(["ticket", "block", "F002", "F001"], { cwd: dir });
+  const r = json(["next"], { cwd: dir });
+  assert.equal(r.code, 0);
+  assert.equal(r.data.action, "stop");
+});
