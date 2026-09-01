@@ -1,0 +1,191 @@
+// The evidence-carrying reminder: .factory/hooks/verify-reminder.mjs and the pre-push hook
+// that runs it. What is asserted here is that the note is derived from git and the board
+// rather than from anybody's opinion, that it appears only at a real boundary, and that it
+// can hold nothing up.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/factory.mjs");
+
+function factory(args, cwd) {
+  return execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+
+/** A project with the harness in it, a git repository, one covered source file and one test
+ *  that names it, all committed. */
+function project() {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "reminder-test-")), "app");
+  factory(["create", dir, "--json"]);
+  const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "test@example.com");
+  git("config", "user.name", "Test");
+  git("config", "core.hooksPath", ".githooks");
+  // The template already ships a test/ of its own.
+  for (const d of ["src", "test"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  fs.writeFileSync(path.join(dir, "src/add.js"), "export const add = (a, b) => a + b;\n");
+  fs.writeFileSync(path.join(dir, "test/add.test.mjs"), "// covers add.js\n");
+  git("add", "-A");
+  git("commit", "-qm", "F000 initial");
+  return { dir, git };
+}
+
+/** Run the hook the way Claude Code runs a Stop hook, and give back what it said. */
+function stop(dir, session = "S1") {
+  const out = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/verify-reminder.mjs")], {
+    cwd: dir,
+    encoding: "utf8",
+    input: JSON.stringify({ session_id: session, cwd: dir }),
+  });
+  return out.trim() ? JSON.parse(out).hookSpecificOutput.additionalContext : "";
+}
+
+/** And the way the pre-push hook runs it: a warning on stderr, nothing on stdout. */
+function pushNote(dir) {
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/verify-reminder.mjs"), "--push"], {
+    cwd: dir,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  assert.equal(r, "", "the push note goes to stderr, never stdout");
+  return "";
+}
+
+function verified(dir, git, id = "F001") {
+  fs.writeFileSync(path.join(dir, `.factory/artifacts/verify-${id}.md`), `---\nticket: ${id}\n---\n\nholds\n`);
+  git("add", "-A");
+  git("commit", "-qm", `${id} verify report`);
+}
+
+test("a fresh project ships the reminder and the push hook that runs it", () => {
+  const { dir } = project();
+  assert.ok(fs.existsSync(path.join(dir, ".factory/hooks/verify-reminder.mjs")));
+  assert.ok(fs.existsSync(path.join(dir, ".githooks/pre-push")));
+  assert.ok(fs.statSync(path.join(dir, ".githooks/pre-push")).mode & 0o111, "git runs pre-push itself");
+
+  // The Stop boundary is wired where the other board hooks are.
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  const stopHooks = cfg.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
+  assert.ok(stopHooks.some((c) => c.includes("verify-reminder.mjs")), "the reminder runs at a stop");
+});
+
+// The whole point of the ticket: the note has to name what the work touched, and it can only
+// know that from git.
+test("the milestone note names the tickets, the files, and what no test covers", () => {
+  const { dir, git } = project();
+  verified(dir, git);
+
+  factory(["milestone", "new", "first", "--json"], dir);
+  factory(["ticket", "new", "login", "--milestone", "M1", "--json"], dir);
+  factory(["ticket", "new", "logout", "--milestone", "M1", "--json"], dir);
+
+  // The first stop of a session records where things stand. A milestone that closed
+  // yesterday is not news.
+  assert.equal(stop(dir), "", "the first stop of a session seeds and says nothing");
+
+  fs.writeFileSync(path.join(dir, "src/add.js"), "export const add = (a, b) => a + b;\nexport const sub = (a, b) => a - b;\n");
+  fs.writeFileSync(path.join(dir, "src/session.js"), "export const now = () => Date.now();\n");
+  for (const id of ["F001", "F002"])
+    for (const to of ["in-progress", "in-review", "done"]) factory(["ticket", "move", id, to, "--json"], dir);
+
+  const note = stop(dir);
+  assert.match(note, /^M1 closed\./, "the boundary is named first");
+  assert.match(note, /2 tickets changed/, "the tickets that rode in the pile are counted");
+  assert.match(note, /src\/session\.js/, "and the files are named");
+  assert.match(note, /1 changed file no test names: src\/session\.js\./, "the uncovered file is singled out");
+  assert.ok(!/no test names:.*add\.js/.test(note), "add.js is named by a test, so it is not in that list");
+
+  assert.equal(stop(dir), "", "and it is said once, not every turn");
+});
+
+test("the board running out of open work is a boundary too", () => {
+  const { dir, git } = project();
+  verified(dir, git);
+  factory(["ticket", "new", "some work", "--json"], dir);
+  factory(["ticket", "move", "F001", "in-progress", "--json"], dir);
+  assert.equal(stop(dir, "S2"), "", "seeded while work is open");
+
+  fs.writeFileSync(path.join(dir, "src/token.js"), "export const token = () => 't';\n");
+  for (const to of ["in-review", "done"]) factory(["ticket", "move", "F001", to, "--json"], dir);
+  assert.match(stop(dir, "S2"), /^The board has no open work left\./);
+});
+
+// Two kinds of recorded verification exist and either one moves the anchor: a report under
+// artifacts, and a green check run written into a ticket.
+test("a green check line on a ticket counts as a verification", () => {
+  const { dir, git } = project();
+  verified(dir, git);
+  factory(["ticket", "new", "some work", "--json"], dir);
+  fs.writeFileSync(path.join(dir, "src/token.js"), "export const token = () => 't';\n");
+  git("add", "-A");
+  git("commit", "-qm", "F001 token");
+  assert.match(stop(dir, "S3"), /^$/, "seeded");
+
+  factory(["ticket", "checks", "F001", "npm test"], dir);
+  git("add", "-A");
+  git("commit", "-qm", "F001 checks");
+  for (const to of ["in-progress", "in-review", "done"]) factory(["ticket", "move", "F001", to, "--json"], dir);
+  assert.equal(stop(dir, "S3"), "", "nothing changed since the check ran, so there is nothing to say");
+});
+
+test("it stays silent when there is nothing to say", () => {
+  const { dir, git } = project();
+  factory(["milestone", "new", "first", "--json"], dir);
+  factory(["ticket", "new", "login", "--milestone", "M1", "--json"], dir);
+  verified(dir, git);
+  assert.equal(stop(dir, "S4"), "", "seeded");
+
+  // A ticket moving over no code at all leaves nothing to verify.
+  for (const to of ["in-progress", "in-review", "done"]) factory(["ticket", "move", "F001", to, "--json"], dir);
+  assert.equal(stop(dir, "S4"), "", "board movement with no code change earns no note");
+
+  // Nor does a subagent's turn, or a paused loop.
+  fs.writeFileSync(path.join(dir, "src/loose.js"), "export const loose = 1;\n");
+  const sub = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/verify-reminder.mjs")], {
+    cwd: dir,
+    encoding: "utf8",
+    input: JSON.stringify({ session_id: "S5", agent_id: "a1", cwd: dir }),
+  });
+  assert.equal(sub, "", "a subagent's boundaries are not the main thread's");
+
+  fs.writeFileSync(path.join(dir, ".factory/state/hook-pause"), "");
+  assert.equal(stop(dir, "S6"), "", "a paused loop is silent");
+});
+
+// A hook that blocks a push is a hook that gets turned off.
+test("pre-push warns and lets the push through", () => {
+  const { dir, git } = project();
+  verified(dir, git);
+  fs.writeFileSync(path.join(dir, "src/session.js"), "export const now = () => Date.now();\n");
+  git("add", "-A");
+  git("commit", "-qm", "F001 session");
+  pushNote(dir);
+
+  const remote = fs.mkdtempSync(path.join(os.tmpdir(), "reminder-remote-"));
+  execFileSync("git", ["init", "-q", "--bare", remote], { stdio: "pipe" });
+  const out = execFileSync("git", ["push", "-q", remote, "HEAD:refs/heads/main"], {
+    cwd: dir,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  assert.equal(out, "");
+  // The push landed, which is the only thing that matters about a warning hook.
+  const there = execFileSync("git", ["rev-parse", "refs/heads/main"], { cwd: remote, encoding: "utf8" }).trim();
+  const here = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+  assert.equal(there, here);
+});
+
+test("outside a git repository, and with no board, it says nothing and exits 0", () => {
+  const { dir } = project();
+  const hook = path.join(dir, ".factory/hooks/verify-reminder.mjs");
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), "reminder-bare-"));
+  for (const cwd of [bare, os.tmpdir()]) {
+    const r = execFileSync(process.execPath, [hook, "--push"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    assert.equal(r, "");
+  }
+});

@@ -34,6 +34,16 @@
             "statusMessage": "Committing the board"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/verify-reminder.mjs\"",
+            "timeout": 20,
+            "statusMessage": "Reading what changed"
+          }
+        ]
       }
     ]
   }
