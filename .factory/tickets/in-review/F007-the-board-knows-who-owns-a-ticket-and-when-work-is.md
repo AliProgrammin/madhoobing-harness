@@ -17,3 +17,11 @@ One sentence on what has to become true.
 
 ## Notes
 
+## Checks
+
+- 2026-09-01 green: npm test (219 pass), scratch project by hand: own, cancelled, and next skipping both
+
+## Commits
+
+- 607f6e0 board: F006 new, F007 new, F008 new
+- c721fcc F007: the board records ownership, cancellation and what a milestone really needs
