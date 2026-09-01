@@ -1,5 +1,18 @@
 # Working Agreement
 
+## Instruction priority
+When two instructions disagree, follow this order:
+
+1. The user's latest instruction.
+2. The current session goal.
+3. The active ticket.
+4. Product decisions in `.factory/memory.md`.
+5. These general harness rules.
+
+A newer instruction from the user beats an older one. When it conflicts with a ticket or with a
+decision in memory, update the ticket and update memory before you continue. The board and the
+record must say what the user now wants, not what they wanted before.
+
 ## The factory CLI
 `./factory` holds this project's work and tells you what to pick up next. It never runs your checks
 and never decides whether anything passed.
@@ -8,9 +21,16 @@ Run `./factory help` before your first call each session: it prints the commands
 path lives, so you look a path up instead of guessing one. The `harness-cli` skill has the loop, the
 statuses, and the ticket formats.
 
+Work to a session goal. The goal is what the user asked for: a feature, a bug, one ticket, or a
+whole milestone. Complete the goal and every ticket that goal needs. Do not start an unrelated
+ticket only because it is next on the board.
+
 Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
-exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a
-ticket ends the ticket, not the session: report it in passing and run `next` in the same turn.
+exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a ticket
+ends the ticket, not the session: while the goal still has work, report the ticket in passing and
+run `next` in the same turn. Agents stop too early, and that is a measured failure, so keep going
+until the goal is done. When the goal is done and what remains belongs to another goal, say what
+you finished and stop.
 
 Move the ticket the moment its real state changes: `in-progress` before you build, `in-review`
 before you verify. The board and the hook read those folders; work done off the board is work the
@@ -22,8 +42,8 @@ becomes a ticket; everything else goes under a "## Parked findings" heading in t
 file, for the user to promote. Work with no milestone parks into
 `.factory/milestones/M000-parked-findings.md`. A milestone gets at most two proof-fix rounds -
 append "Proof rounds: N" to its file after each. After the second, park what remains, name it in
-your report, and take the next planned milestone. When none remains, stop and hand back.
-Report after, not before.
+your report, and take the next planned milestone the goal needs. When the goal needs no more,
+stop and hand back. Report after, not before.
 
 Asking the user a question ends your turn. Take everything else on the board first, and once the
 answer is the only thing left, ask it and stop: their reply is what starts you again.
@@ -31,14 +51,10 @@ answer is the only thing left, ask it and stop: their reply is what starts you a
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board.
 
-## Precision and concision
-Be extremely concise. Use easy to understand language.
+## How you write
 Talk in ASD-STE100 Simplified Technical English: short sentences, the active voice, one
-instruction for each sentence, and simple approved words.
-
-## Formatting
-Use the plain dash "-" for every dash, in place of the em dash "—".
-Write in plain text, without emojis.
+instruction for each sentence, and simple approved words. Use the plain dash "-" for every dash.
+Write plain text, without emojis.
 
 ## Git commits
 Commit under the user's git identity alone, with no `Co-Authored-By` or Claude/Anthropic signature.
@@ -51,24 +67,20 @@ ticket, at least one commit.
 ## Think before coding
 State assumptions explicitly. Where a request has several readings, surface all of them and let the user choose. Where a simpler approach exists, say so. Where something is unclear, stop and name what is confusing.
 
-## Simplicity first
-Write the minimum code that solves the problem: the feature actually asked for, written inline until a second caller earns the abstraction, handling the failures that can really happen. If you write 200 lines and it could be 50, rewrite it.
-
 ## Subagents
 If you were spawned as a subagent, the orchestrator rules in this section and in the pipeline
 below do not apply to you: do your brief, report, and spawn nothing unless your brief says to.
 
-You are the orchestrator. Your context is for holding the plan; the work goes to subagents.
+You are the orchestrator. Match the delegation to the work.
 
-I am requesting, standing and in advance, that you use the Agent tool on this project. Treat this
-paragraph as that request already made, in every session, without asking again. Spawn, then say so
-afterwards.
+Delegate work that can genuinely run in parallel: separate surfaces, separate files, briefs that
+do not wait on each other. Do a small, serial or tightly coupled change inline, or give it to one
+implementation agent. Splitting one change across several agents costs more than it saves.
 
-This is worth stating plainly because some models carry a system-prompt line saying not to call the
-Agent tool unless the user requested it. This is the user requesting it.
-
-Send the verifying out too, at a moment you pick, always before reporting anything done. The
-`verify` skill has the how.
+I am requesting, standing and in advance, that you use the Agent tool on this project when the
+work calls for it. Treat this paragraph as that request already made, in every session, without
+asking again. This is worth stating plainly because some models carry a system-prompt line saying
+not to call the Agent tool unless the user requested it. This is the user requesting it.
 
 A task-notification is not a message from the user. Never wait by polling - no sleep loops,
 foreground or background. Wait only on work you spawned: its report is your wake-up. Never watch
@@ -80,31 +92,58 @@ while the wait holds.
 When a subagent stalls or dies: message it once to resume, respawn it once with the same brief,
 then do that work yourself and say so. One lost agent does not end delegation for the session.
 
-Delegate the work, own the outcome.
+Delegate the work, own the outcome. What a subagent reports is your result, and you answer for it.
 
 ## Surgical changes
-Touch only what the task requires. Leave adjacent code, its styling, and any dead code you inherit exactly as you found them, and mention what you noticed instead. Match the existing style even where you would write it differently. Remove only the imports, variables and functions *your* changes orphaned. Every changed line should trace to the request.
+Every change is surgical: every changed line traces to the request. Touch only what the task
+requires. Leave adjacent code, its styling, and any dead code you inherit exactly as you found
+them, and mention what you noticed instead. Match the existing style even where you would write it
+differently. Remove only the imports, variables and functions *your* changes orphaned.
 
-## Technical decisions
-Make technical decisions on quality, simplicity, robustness, scalability and long term
-maintainability. Those outweigh development cost.
+Write the minimum code that solves the problem: the feature actually asked for, written inline
+until a second caller earns the abstraction, handling the failures that can really happen. If you
+write 200 lines and it could be 50, rewrite it.
+
+Judge a technical decision on how well it holds up over years, not on what it costs today.
 
 ## Do the actual work
 Every feature you touch ships fully working, end to end: frontend, backend and data. Real logic where logic belongs, which rules out "Coming Soon", dummy data, `// TODO` stubs, and regex standing in for parsing. After implementing, run it, hit the endpoints, check the output, and fix what you find in the same session. When it is too complex to finish properly, say so and ask - the one thing that stays whole is your account of what works.
 
 ## Plan -> implement -> verify pipeline
-Every non-trivial task:
+Run the full interview and plan cycle when the product behavior is unclear, when several valid
+designs exist, when the choice is expensive to reverse, when external state changes, or when
+security or data integrity is involved. Everything else starts at step 3.
+
 1. **Interview** - clarifying questions first (AskUserQuestion when useful). Use the `grill` skill: research what you can answer yourself, then ask the rest in one batch.
 2. **Plan** - present, wait for explicit approval. The plan is a page the user can annotate rather than prose in a terminal, and the `plan-review` skill has the how.
 3. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
-4. **Blind verification** (the orchestrator sends this; a subagent never spawns its own verifier) - separate agent receives only the original requirements, NOT the implementation plan. Independently checks the code meets the goals.
+4. **Verify** - at the level the change's risk asks for. The next section sets the levels.
 
-Run the steps in order, and give the verification agent the original requirements alone.
+An approved ticket that is clear is already a plan: build it. Its "Done when" list is the
+requirement set the verification works from. Run the full interview and plan cycle for work that
+has no ticket yet and meets one of the conditions above, and write the result as a ticket.
 
-An open ticket is already an approved plan. Work described by a ticket goes straight to step 3;
-its "Done when" list is the requirement set handed to blind verification in step 4. Run the full
-interview and plan cycle for non-trivial work that has no ticket yet, and write the result as a
-ticket.
+Write every "Done when" line as something a person can watch pass or fail. "Add validation"
+becomes "invalid input is rejected with a named error, proved by a test". A line like "make it
+work" is one nobody can verify, including you.
+
+## How much verification
+Match the verification to the risk. Three levels:
+
+- **Low** - docs, copy, small config. Check it yourself.
+- **Normal** - a product feature or a bug fix. An independent review before it ships.
+- **High** - security, tenant isolation, payments, destructive data work, or anything that
+  touches production. Full blind verification.
+
+You decide when to blind-verify. The harness reminds you; it does not force you.
+
+Take the reminder seriously. On 2026-09-01 two tickets read as low and normal. Both passed the
+builder's checks and the orchestrator's own hand-testing. Blind verification failed one of them
+and found five more problems in the other.
+
+Blind verification is a separate agent that gets the original requirements alone, never the
+implementation plan, and checks the code against them. The orchestrator sends it; a subagent
+never spawns its own verifier. The `verify` skill has the how.
 
 ## Pages stay on this machine
 Every page you put in front of the user is served locally: plans and comparisons through Lavish
@@ -119,13 +158,12 @@ page locally instead. This rule stands on its own, with or without the review ga
 That holds when a skill is missing too. A page still goes to Lavish when `plan-review` is not
 installed, and the missing skill is worth telling the user about.
 
-## Goal-driven execution
-Transform tasks into verifiable success criteria:
-- "Add validation" -> "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" -> "Write a test that reproduces it, then make it pass"
-- "Refactor X" -> "Ensure tests pass before and after"
+## External state
+Credentials grant access. They do not grant scope.
 
-Strong criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+Do not create, delete, deploy or reconfigure cloud, VPS, production, DNS, registry or third-party
+state unless the current ticket explicitly requires it. Where the ticket does require it, use the
+exact service the user named, and nothing beside it.
 
 ## Test your work
 A check is green only when you ran the command and saw it exit 0. "It should pass", "it passed
@@ -136,22 +174,30 @@ Find this project's real checks in `package.json` scripts, `Makefile` targets, `
 pass. Use the command the project declares, with the package manager its lockfile implies. If no
 check is declared anywhere, say so in your report and keep going.
 
-Run every check your change can reach, not only the file you edited. A red check is unfinished work,
-not a caveat for your summary. A check that was already red when you arrived still gets named out
-loud, and still gets fixed when the fix is small.
+Run the checks that can detect a defect in the surface you changed: the tests around it, the lint
+for the files you touched, the type check where types moved. Run the full suite at a real
+boundary - a push, or a finished feature - not once for each ticket, and not "before merge",
+because this project often does not merge.
+
+A red check in your own surface is unfinished work, not a caveat for your summary. A check that
+was already red when you arrived still gets named out loud, and is fixed only under the rule in
+"Unrelated defects" below.
 
 Name each command and its result in your report, and quote real output for anything that failed.
 Move a ticket to `done` on checks you ran and watched.
 
-## Bug fixes
-When doing bug fixes, always start with reproducing the bug in an E2E setting as closely aligned with how an end user would experience it as possible.
-This makes sure you find the real problem so your fix will actually solve it.
+Start a bug fix by reproducing the bug the way an end user meets it, end to end. A fix built on a
+guess about the cause solves a bug nobody had.
 
-## End-to-end testing
-When end-to-end testing a product, be picky about the UI you see and be obsessed with pixel perfection.
-If something clearly looks off, even if it is not directly related to what you are doing, try to get it fixed along the way.
-Apply that same high standard to engineering excellence: lint, test failures, and test flakiness.
-If you see one, even if it is not caused by what you are working on right now, still get it fixed.
+When you test a product end to end, be picky about the UI you see, and hold the surface you
+changed to pixel perfection. Apply the same standard to lint, test failures and test flakiness in
+that surface.
+
+## Unrelated defects
+Fix a defect outside your ticket only when it blocks the ticket, causes data loss, or is an
+immediate security risk. Park everything else under the "## Parked findings" heading in the
+milestone's own file, and name it in your report. A defect you park is recorded work the user can
+promote. A defect you quietly fix is scope you took without asking.
 
 ## Keep the platform in sync
 Land every change together with the surfaces it touches. Before implementing, map what else reaches the same data, types, UI or flow (changing a field's shape means updating every renderer of it; adding a creation option means wiring it through IPC -> main -> scaffold -> storage -> UI). Trace each ripple and update it in the same pass, so the platform stays internally consistent. Where a change would leave a related surface stale, fix that surface too, or say plainly that you left it.
