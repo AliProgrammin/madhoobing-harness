@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -36,6 +36,17 @@ function project() {
   const dir = path.join(tmp(), "app");
   const r = json(["create", dir]);
   assert.equal(r.code, 0);
+  return dir;
+}
+
+/** Turn a directory into a git repository with everything in it staged, under an identity
+ *  that does not depend on whoever runs the suite. */
+function gitRepo(dir) {
+  const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe" });
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "test@example.com");
+  git("config", "user.name", "Test");
+  git("add", "-A");
   return dir;
 }
 
@@ -107,6 +118,9 @@ test("create writes the whole template", () => {
     ".gitignore",
     ".claude/hooks/keep-going.mjs",
     ".claude/settings.json",
+    ".factory/hooks/board-commit.mjs",
+    ".factory/hooks/context-recovery.mjs",
+    ".githooks/commit-msg",
     ".claude/skills/grill/SKILL.md",
     ".claude/skills/frontend-design/SKILL.md",
     ".claude/skills/design-mock/SKILL.md",
@@ -602,9 +616,9 @@ test("the project root stays the project's own", () => {
   const dir = project();
   const atRoot = fs.readdirSync(dir).sort();
   // only the shim, the agreement, the import that makes Claude Code read it, the agent
-  // dir, and the project's own files
+  // dir, the git hooks git will not read from anywhere else, and the project's own files
   assert.deepEqual(atRoot, [
-    ".claude", ".factory", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md",
+    ".claude", ".factory", ".githooks", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md",
     "factory", "package.json", "test",
   ]);
 });
@@ -845,6 +859,40 @@ test("uninstall leaves a greenfield project with only its own files", () => {
   assert.deepEqual(fs.readdirSync(dir).sort(), [".gitignore", "README.md", "package.json", "test"].sort());
 });
 
+// Uninstall has to take back everything the harness put there. A .githooks folder left
+// behind, or a core.hooksPath still naming it, is a project pointed at a hook that is gone.
+test("uninstall takes the durability hooks and the hooksPath back out", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "README.md"), "# mine\n");
+  gitRepo(dir);
+  json(["init", dir]);
+  assert.ok(fs.existsSync(path.join(dir, ".githooks/commit-msg")));
+
+  const r = json(["uninstall", dir]);
+  assert.ok(r.data.wouldRemove.includes(".githooks/commit-msg"), "it says so before it does it");
+
+  json(["uninstall", dir, "--force"]);
+  assert.ok(!fs.existsSync(path.join(dir, ".githooks")), "the empty folder goes too");
+  assert.equal(
+    spawnSync("git", ["config", "--local", "--get", "core.hooksPath"], { cwd: dir }).status,
+    1,
+    "and git no longer points at it",
+  );
+});
+
+test("uninstall leaves a hooksPath the project set for itself", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "README.md"), "# mine\n");
+  gitRepo(dir);
+  execFileSync("git", ["config", "--local", "core.hooksPath", ".husky"], { cwd: dir });
+  json(["init", dir]);
+  json(["uninstall", dir, "--force"]);
+  assert.equal(
+    execFileSync("git", ["config", "--local", "--get", "core.hooksPath"], { cwd: dir, encoding: "utf8" }).trim(),
+    ".husky",
+  );
+});
+
 test("uninstall never deletes a file the project wrote", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "un-"));
   fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Their agreement\n\nTheir rules.\n");
@@ -1056,16 +1104,142 @@ test("settings.json matches the hook schema Claude Code requires", () => {
   const dir = project();
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
 
-  assert.ok(Array.isArray(cfg.hooks.Stop), "hooks.Stop must be an array");
-  for (const entry of cfg.hooks.Stop) {
-    // the nested hooks array is what a flat {type, command} entry gets wrong,
-    // and a malformed settings file silently disables every setting in it
-    assert.ok(Array.isArray(entry.hooks), "each Stop entry needs a hooks array");
-    for (const h of entry.hooks) {
-      assert.equal(h.type, "command");
-      assert.ok(h.command.includes("keep-going.mjs"));
+  for (const [event, entries] of Object.entries(cfg.hooks)) {
+    assert.ok(Array.isArray(entries), `hooks.${event} must be an array`);
+    for (const entry of entries) {
+      // the nested hooks array is what a flat {type, command} entry gets wrong,
+      // and a malformed settings file silently disables every setting in it
+      assert.ok(Array.isArray(entry.hooks), `each ${event} entry needs a hooks array`);
+      for (const h of entry.hooks) {
+        assert.equal(h.type, "command");
+        // every command names a script the template actually ships
+        const named = h.command.match(/[\w-]+\.mjs/)?.[0];
+        assert.ok(named, `${event} command names no script: ${h.command}`);
+        assert.ok(
+          fs.existsSync(path.join(dir, h.command.includes("/.factory/") ? ".factory/hooks" : ".claude/hooks", named)),
+          `${event} points at a script that is not there: ${named}`,
+        );
+      }
     }
   }
+});
+
+// The three durability hooks. Each one only earns its place if it is registered on the
+// right event, so the wiring is asserted beside the file.
+test("a fresh project has the durability hooks and their wiring", () => {
+  const dir = project();
+  for (const f of [
+    ".factory/hooks/board-commit.mjs",
+    ".factory/hooks/context-recovery.mjs",
+    ".githooks/commit-msg",
+  ]) {
+    assert.ok(fs.existsSync(path.join(dir, f)), `missing ${f}`);
+  }
+  assert.ok(fs.statSync(path.join(dir, ".githooks/commit-msg")).mode & 0o111, "git runs commit-msg itself");
+  assert.ok(fs.statSync(path.join(dir, ".factory/agents")).isDirectory(), "agent start needs a home");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/agents/.gitkeep")), "and git has to keep it");
+
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  const stop = cfg.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
+  assert.ok(stop.some((c) => c.includes("board-commit.mjs")), "the board commits itself on Stop");
+  assert.ok(stop.some((c) => c.includes("keep-going.mjs")), "and the keep-going hook is still there");
+
+  const recovery = cfg.hooks.SessionStart.filter((e) => e.matcher === "compact");
+  assert.equal(recovery.length, 1, "recovery runs on a compaction and nothing else");
+  assert.ok(recovery[0].hooks.some((h) => h.command.includes("context-recovery.mjs")));
+});
+
+// A Stop hook that printed anything on stdout would wake the agent again, and one that
+// exited non-zero would hold the session open. Neither is allowed, ever.
+test("the board-commit hook commits the board and only the board", () => {
+  const dir = project();
+  gitRepo(dir);
+  execFileSync("git", ["commit", "-qm", "F001 initial"], { cwd: dir });
+
+  json(["ticket", "new", "Add login"], { cwd: dir });
+  fs.writeFileSync(path.join(dir, "src.js"), "// code the hook must not commit\n");
+
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/board-commit.mjs")], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  assert.equal(r, "", "a Stop hook that prints wakes the agent again");
+
+  const subject = execFileSync("git", ["log", "-1", "--format=%s"], { cwd: dir, encoding: "utf8" }).trim();
+  assert.match(subject, /^board: F001 new$/, "the message is read off the staged diff");
+  const touched = execFileSync("git", ["show", "--name-only", "--format=", "HEAD"], { cwd: dir, encoding: "utf8" });
+  assert.match(touched, /\.factory\/tickets\/todo\/F001/);
+  assert.ok(!touched.includes("src.js"), "code is never in a board commit");
+  assert.match(
+    execFileSync("git", ["status", "--porcelain"], { cwd: dir, encoding: "utf8" }),
+    /src\.js/,
+    "and it is left exactly as the user had it",
+  );
+});
+
+test("the board-commit hook is silent and exits 0 on a clean board", () => {
+  const dir = project();
+  gitRepo(dir);
+  execFileSync("git", ["commit", "-qm", "C001 initial"], { cwd: dir });
+  const before = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" });
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/board-commit.mjs")], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  assert.equal(r, "");
+  assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }), before);
+});
+
+// Outside a repository there is nothing to commit to. The hook must not care.
+test("the board-commit hook exits 0 where there is no repository", () => {
+  const dir = project();
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/board-commit.mjs")], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  assert.equal(r, "");
+});
+
+test("the recovery hook reads the board and the briefs back after a compaction", () => {
+  const dir = project();
+  json(["ticket", "new", "Add login"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  json(["agent", "start", "checker", "--ticket", "F001", "--brief", "Check the login flow end to end"], { cwd: dir });
+  json(["ticket", "checks", "F001", "npm test"], { cwd: dir });
+
+  const raw = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/context-recovery.mjs")], {
+    input: JSON.stringify({ source: "compact", cwd: dir }),
+    encoding: "utf8",
+  });
+  const said = JSON.parse(raw).hookSpecificOutput;
+  assert.equal(said.hookEventName, "SessionStart");
+  assert.match(said.additionalContext, /in-progress\s+F001/, "the board is printed");
+  assert.match(said.additionalContext, /checker/, "and the agent still in flight");
+  assert.match(said.additionalContext, /Check the login flow end to end/, "with the brief it was given");
+  assert.match(said.additionalContext, /npm test/, "and the last recorded green check run");
+});
+
+test("the recovery hook says nothing when the session did not come from a compaction", () => {
+  const dir = project();
+  const raw = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/context-recovery.mjs")], {
+    input: JSON.stringify({ source: "startup", cwd: dir }),
+    encoding: "utf8",
+  });
+  assert.equal(raw, "");
+});
+
+test("the commit-msg hook warns on a message with no ticket id, and never blocks", () => {
+  const dir = project();
+  const file = path.join(dir, "msg.txt");
+  const check = (text) => {
+    fs.writeFileSync(file, text);
+    const r = spawnSync(path.join(dir, ".githooks/commit-msg"), [file], { encoding: "utf8" });
+    return { code: r.status, warned: /no ticket id/.test(r.stderr) };
+  };
+  assert.deepEqual(check("tidy up the parser\n"), { code: 0, warned: true });
+  assert.deepEqual(check("F012 tidy up the parser\n"), { code: 0, warned: false });
+  // The board hook's own commits name no ticket by design and must not be nagged about.
+  assert.deepEqual(check("board: F012 to in-review\n"), { code: 0, warned: false });
 });
 
 test("the stop hook lets the turn end when there is no work", () => {
@@ -1496,7 +1670,7 @@ test("create builds the tree even from a template with no directories in it", ()
     recursive: true,
     filter: (src) => !/node_modules|\.git\b/.test(src),
   });
-  for (const d of ["tickets", "milestones", "artifacts", "plans", "state"]) {
+  for (const d of ["tickets", "milestones", "artifacts", "plans", "agents", "state"]) {
     fs.rmSync(path.join(stripped, "templates/basic/.factory", d), { recursive: true, force: true });
   }
 
@@ -1505,7 +1679,7 @@ test("create builds the tree even from a template with no directories in it", ()
   execFileSync(process.execPath, [path.join(stripped, "bin/factory.mjs"), "create", dir, "--json"], {
     stdio: "pipe",
   });
-  for (const d of ["tickets/todo", "tickets/done", "milestones", "artifacts", "plans", "state"]) {
+  for (const d of ["tickets/todo", "tickets/done", "milestones", "artifacts", "plans", "agents", "state"]) {
     assert.ok(fs.existsSync(path.join(dir, ".factory", d)), `missing .factory/${d}`);
   }
   // And the CLI in it agrees that it is a project.
@@ -1959,6 +2133,108 @@ test("update refreshes a hook that matches a prior shipped version", () => {
   const r = JSON.parse(execFileSync(process.execPath, [cli2, "update", dir, "--json"], { encoding: "utf8" }));
   assert.equal(r.surfaces.hooks[rel], "refreshed");
   assert.match(fs.readFileSync(path.join(dir, rel), "utf8"), /a newer shipped hook/);
+});
+
+// The gap B003 was filed for: the durability set was proved in one project and never
+// shipped, so a project that already existed had none of it. update is the only way it
+// reaches those projects.
+test("update carries the durability hooks into a project that has none", () => {
+  const dir = project();
+  const stripped = [".factory/hooks/board-commit.mjs", ".factory/hooks/context-recovery.mjs", ".githooks/commit-msg"];
+  for (const rel of stripped) fs.rmSync(path.join(dir, rel));
+  fs.rmSync(path.join(dir, ".factory/agents"), { recursive: true });
+  const file = path.join(dir, ".claude/settings.json");
+  fs.writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "echo mine" }] }] } }, null, 2) + "\n");
+
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, true);
+  for (const rel of stripped) {
+    assert.equal(r.data.surfaces.hooks[rel], "refreshed", rel);
+    assert.ok(fs.existsSync(path.join(dir, rel)), `missing ${rel}`);
+  }
+  assert.ok(fs.statSync(path.join(dir, ".githooks/commit-msg")).mode & 0o111, "and git can run it");
+  assert.ok(fs.statSync(path.join(dir, ".factory/agents")).isDirectory(), "the agent home comes back too");
+
+  const after = JSON.parse(fs.readFileSync(file, "utf8"));
+  const commands = [...after.hooks.Stop, ...after.hooks.SessionStart].flatMap((e) => e.hooks.map((h) => h.command));
+  assert.ok(commands.some((c) => c.includes("board-commit.mjs")), "the board hook is registered");
+  assert.ok(commands.some((c) => c.includes("context-recovery.mjs")), "so is the recovery hook");
+  assert.ok(commands.includes("echo mine"), "and the project's own entry survives");
+});
+
+test("update points git at the hooks, and leaves a hooksPath the project chose", () => {
+  const mine = project();
+  gitRepo(mine);
+  assert.equal(json(["update", mine]).data.surfaces.gitHooks, "enabled");
+  assert.equal(
+    execFileSync("git", ["config", "--local", "--get", "core.hooksPath"], { cwd: mine, encoding: "utf8" }).trim(),
+    ".githooks",
+  );
+  // Running it twice is not a change.
+  assert.equal(json(["update", mine]).data.surfaces.gitHooks, "already-current");
+
+  const theirs = project();
+  gitRepo(theirs);
+  execFileSync("git", ["config", "--local", "core.hooksPath", ".husky"], { cwd: theirs });
+  assert.equal(json(["update", theirs]).data.surfaces.gitHooks, "kept-yours");
+  assert.equal(
+    execFileSync("git", ["config", "--local", "--get", "core.hooksPath"], { cwd: theirs, encoding: "utf8" }).trim(),
+    ".husky",
+  );
+});
+
+test("create ships the git hooks and says how to reach them", () => {
+  const dir = path.join(tmp(), "app");
+  const r = json(["create", dir]);
+  // A directory that is not a repository yet cannot have core.hooksPath set, and a hook
+  // nothing points at is a hook that silently never runs. So create says so.
+  assert.equal(r.data.gitHooks, "pending");
+  assert.match(run(["create", path.join(tmp(), "b")]).stdout, /git config core\.hooksPath \.githooks/);
+});
+
+test("init points an adopted repository at the git hooks", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "README.md"), "# mine\n");
+  gitRepo(dir);
+  const r = json(["init", dir]);
+  assert.equal(r.data.gitHooks, "enabled");
+  assert.ok(fs.existsSync(path.join(dir, ".githooks/commit-msg")));
+  assert.equal(
+    execFileSync("git", ["config", "--local", "--get", "core.hooksPath"], { cwd: dir, encoding: "utf8" }).trim(),
+    ".githooks",
+  );
+});
+
+// C026: the board's text is project history and is tracked. What stays out is transient,
+// private or regenerable. Asserted through git itself, because a rule that reads right and
+// matches nothing is the whole failure mode here.
+test("the shipped gitignore tracks the board's text and excludes only state, credentials and images", () => {
+  const dir = project();
+  gitRepo(dir);
+  const ignored = (rel) =>
+    spawnSync("git", ["check-ignore", "-q", rel], { cwd: dir }).status === 0;
+
+  for (const rel of [
+    ".factory/tickets/todo/F001-x.md",
+    ".factory/milestones/M1-x.md",
+    ".factory/memory.md",
+    ".factory/plans/a-plan.md",
+    ".factory/artifacts/verify-report.md",
+    ".factory/agents/checker.md",
+    ".factory/hooks/board-commit.mjs",
+    ".githooks/commit-msg",
+  ]) {
+    assert.ok(!ignored(rel), `${rel} is project history and must be tracked`);
+  }
+  for (const rel of [
+    ".factory/state/next.json",
+    ".factory/credentials.md",
+    ".factory/artifacts/design/home.png",
+    ".factory/artifacts/shot.jpg",
+    ".factory/artifacts/deck.pptx",
+  ]) {
+    assert.ok(ignored(rel), `${rel} must stay out`);
+  }
 });
 
 test("update keeps an edited hook and reports it", () => {

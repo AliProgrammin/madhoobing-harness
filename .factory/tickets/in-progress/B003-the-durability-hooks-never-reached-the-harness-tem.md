@@ -58,3 +58,7 @@ one layout instead of racing.
 **The lesson worth keeping.** Work proved in one project is not shipped. This is the same shape as
 the vendored-CLI drift already recorded in memory.md: a fix that lands in a project and not in the
 harness dies at the next `factory update`, or never reaches anybody else at all.
+
+## Commits
+
+- 1db76db The harness runs its own board, and M1 is filed

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Warns - never blocks - when a commit message names no ticket, so "what code
+# closed this ticket" stays answerable. It is a warning and not a check because
+# some commits genuinely close nothing, and a hook that blocks those gets turned
+# off. `board:` commits come from .factory/hooks/board-commit.mjs and are exempt
+# by prefix.
+#
+# Reached through core.hooksPath - `git config core.hooksPath .githooks`, which
+# `factory init` and `factory update` set for you.
+set -u
+head -1 "$1" | grep -q '^board:' && exit 0
+grep -qE '[BCF][0-9]{3}' "$1" ||
+  printf 'commit-msg: no ticket id ([BCF]000) in the message. Fine when intended.\n' >&2
+exit 0

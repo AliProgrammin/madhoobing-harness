@@ -54,6 +54,8 @@ during M1's first step because that step ran init on this repository.
 
 - 1db76db The harness runs its own board, and M1 is filed
 - 899489f B002: init keeps the project's own skills, and its report matches the disk
+- d13da85 B002: a file init appends to is not reported as left alone
+- 5df8b6b B002: record the blind verification and triage what it found
 
 ## Checks
 
