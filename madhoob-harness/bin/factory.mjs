@@ -293,18 +293,29 @@ function writeRegion(dir) {
 
 /** Optional skills are the ones a project has to ask for. Anything not named in `--with`
  *  comes straight back out, along with the words it owns - so an agent never reads about a
- *  tool this project has not got. */
-function dropUnwanted(dir, flags) {
+ *  tool this project has not got.
+ *
+ *  `keep` names the skill folders that were already on disk before the harness copied
+ *  anything in. At `create` there are none: the directory was empty, so every optional
+ *  skill there arrived from the template and is the harness's to take back. At `init` a
+ *  folder of the same name may be the project's own and predate the harness by years, and
+ *  removing it would be init overwriting - deleting, even - a file the project brought. */
+function dropUnwanted(dir, flags, keep = new Set()) {
   const wanted = new Set(
     String(flags.with || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean),
   );
+  const dropped = [];
   for (const skill of catalogue(dir))
-    if (skill.optional && !skill.defaultOn && !wanted.has(skill.name))
+    if (skill.optional && !skill.defaultOn && !wanted.has(skill.name) && !keep.has(skill.name)) {
       fs.rmSync(path.join(skillsDir(dir), skill.name), { recursive: true, force: true });
+      dropped.push(skill.name);
+    }
   writeRegion(dir);
+  // Named back to the caller so a report written before this ran can be put right.
+  return dropped;
 }
 
 /** Every file under a directory as relative path -> bytes, so two skill folders can be
@@ -1517,6 +1528,11 @@ function cmdInit(positional, flags) {
   const added = [];
   const skipped = [];
 
+  // Read before a single file is copied in: a skill folder standing here now is the
+  // project's own, whatever the template happens to call it. dropUnwanted is handed this
+  // set and leaves every name in it alone.
+  const theirSkills = new Set(fs.existsSync(skillsDir(dir)) ? fs.readdirSync(skillsDir(dir)) : []);
+
   // Only the harness's own surface. The project keeps its package.json, README, tests.
   //
   // Merge rather than copy-or-skip. A project that already has a `.claude/` - its own
@@ -1552,13 +1568,20 @@ function cmdInit(positional, flags) {
 
   makeTree(dir);
 
+  // The shim is the one thing init does overwrite - it has to point at the CLI just
+  // installed - so it is reported as written, not as left alone.
   const hadShim = installCli(dir);
-  added.push(PATHS.cli, "factory");
-  if (hadShim) skipped.push("an existing ./factory (overwritten to point at the new CLI)");
+  added.push(PATHS.cli, hadShim ? "factory (your existing shim now points at the new CLI)" : "factory");
 
   const beside = placeAgreement(dir);
   if (beside) added.push(beside, "a pointer to it in your AGENTS.md");
-  dropUnwanted(dir, flags);
+  // A repository that already keeps a .claude/ is merged folder by folder, so each optional
+  // skill arrives as its own line in the report and is then taken back out again. Reporting
+  // the copy would name a folder that is not there by the time the report is read.
+  for (const name of dropUnwanted(dir, flags, theirSkills)) {
+    const at = added.indexOf(`.claude/skills/${name}`);
+    if (at !== -1) added.splice(at, 1);
+  }
   // A new project gets this through the shipped .gitignore. An existing repo has its own,
   // and a credentials file that is not ignored is a credentials file in someone's history.
   if (ignoreCredentials(dir)) added.push(`${PATHS.credentials} in your .gitignore`);
@@ -1566,12 +1589,27 @@ function cmdInit(positional, flags) {
   if (linked === "written") added.push("CLAUDE.md");
   else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");
 
-  const note = skipped.length
-    ? `left alone (already present): ${skipped.join(", ")}`
+  // The list is read back off the disk before it is printed. Init once named a skill under
+  // "left alone" and deleted it in the same run, and the report is the reason nobody
+  // noticed: a claim about a file that is never checked against the file is a check that
+  // passes without checking. Anything that did not survive is named as gone instead of
+  // being quietly dropped, so the next such bug arrives with a witness.
+  const here = (rel) => fs.existsSync(path.join(dir, rel));
+  const left = skipped.filter(here);
+  const gone = skipped.filter((rel) => !here(rel));
+
+  // With nothing to list, the line says nothing was touched - which is a claim, and the
+  // shim is the one file that makes it untrue.
+  const none = hadShim
+    ? "nothing existing was touched but ./factory, which has to point at the new CLI"
     : "nothing existing was touched";
+  const note =
+    (left.length ? `left alone (already present): ${left.join(", ")}` : none) +
+    (gone.length ? `\n\ngone (init must never remove these - please report it): ${gone.join(", ")}` : "");
 
   out(
-    { status: "ok", command: "init", project: dir, added, skipped, layout: layout(), next: { kind: "adopt" } },
+    { status: "ok", command: "init", project: dir, added, skipped: left, layout: layout(),
+      ...(gone.length ? { gone } : {}), next: { kind: "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
       `everything the harness owns is in ${PATHS.home}, including memory.md\n\n` +
       `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}`,
@@ -2365,7 +2403,7 @@ const HELP = {
     usage: "factory init [directory]",
     summary: "Add the harness to a repository that already exists.",
     detail:
-      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites a file the project already has; anything present is left alone and listed as skipped. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. Follow it with the adopt skill to map existing decisions and todos into tickets.",
   },
   update: {
     usage: "factory update [directory]",

@@ -660,6 +660,57 @@ test("init never overwrites a file the project already has", () => {
   assert.equal(after.replace(/\n\nWorking with the board[^\n]*\n$/, ""), "# my own rules");
 });
 
+// Init used to delete an optional skill the repository already had - the folder came from
+// the template's catalogue by name, so dropUnwanted took it back out - and print it in the
+// "left alone" list on the way out. A folder standing here before the harness arrived is
+// the project's own, whatever the template happens to call it.
+test("init leaves an optional skill the repository already had", () => {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, ".claude/skills/unslop"), { recursive: true });
+  const skill = path.join(dir, ".claude/skills/unslop/SKILL.md");
+  fs.writeFileSync(skill, "# their unslop\n");
+
+  assert.equal(json(["init", dir]).code, 0);
+  assert.ok(fs.existsSync(skill), "their optional skill is still on disk");
+  assert.equal(fs.readFileSync(skill, "utf8"), "# their unslop\n", "and word for word theirs");
+
+  // and the agreement names what is actually there, so no agent is told about a tool the
+  // project has not got, nor left ignorant of one it has
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /- `unslop` - /);
+});
+
+// The other half of that: on a repository that never had the skill, an optional one still
+// stays out. Keeping the project's own folders must not turn --with into a formality.
+test("init still leaves out an optional skill the repository never had", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "package.json"), '{"name":"legacy"}');
+  json(["init", dir]);
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/unslop")), "optional, and never theirs");
+});
+
+// The deletion was invisible because the report was trusted: init said "left alone" about a
+// file it had just removed. So the list is checked against the disk, not against the intent.
+test("init's report names only files that are still there", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), "# their rules\n");
+  fs.writeFileSync(path.join(dir, "README.md"), "# theirs\n");
+  fs.mkdirSync(path.join(dir, ".claude/skills/unslop"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".claude/skills/unslop/SKILL.md"), "# their unslop\n");
+
+  const r = json(["init", dir]);
+  assert.ok(r.data.skipped.includes(".claude/skills/unslop/SKILL.md"), "the skill is reported");
+  for (const rel of r.data.skipped) {
+    assert.ok(fs.existsSync(path.join(dir, rel)), `reported as left alone but not on disk: ${rel}`);
+  }
+  assert.equal(r.data.gone, undefined, "and nothing the project brought was removed");
+
+  // the same rule the other way round: init copies .claude/ in folder by folder and then
+  // takes the optional skills back out, and used to report the copy of one it had removed
+  for (const rel of r.data.added.filter((f) => f.startsWith(".claude/skills/"))) {
+    assert.ok(fs.existsSync(path.join(dir, rel)), `reported as added but not on disk: ${rel}`);
+  }
+});
+
 test("init refuses a project that already has the harness", () => {
   const dir = project();
   const r = json(["init", dir]);
