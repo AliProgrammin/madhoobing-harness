@@ -41,3 +41,11 @@ third of them found today, all in different commands, which is the argument for 
 general rather than fixing each one as it appears - a report is a claim, and a claim nothing checks
 against the disk is a check that passes without checking.
 
+## Commits
+
+- 310d87f board: B005 to done, B006 to in-progress
+- 6993d78 B006: the vendored copy carries the honest update
+
+## Checks
+
+- 2026-09-02 green: npm test (234 pass); vendored ./factory update on a project with .githooks and board-commit.mjs deleted names each missing file and core.hooksPath
