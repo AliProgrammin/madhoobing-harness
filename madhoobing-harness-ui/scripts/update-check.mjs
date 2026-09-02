@@ -59,6 +59,12 @@ const openProject = async (name) => {
   await page.waitForSelector('.pj', { timeout: 5000 })
 }
 const modalText = () => page.locator(MODAL).innerText()
+// Back to the dashboard by the topbar mark: an Escape can land in the terminal, which
+// keeps it, and then the check waits on a dashboard that never comes.
+const goHome = async () => {
+  await page.locator('.topbar .mark').click()
+  await page.waitForSelector('.lane', { timeout: 5000 })
+}
 
 await launch()
 
@@ -101,14 +107,12 @@ const prefs = JSON.parse(await fs.readFile(path.join(ud, 'preferences.json'), 'u
 check('and is remembered for this project and version', prefs.notNow?.[id(stale)] >= 2, JSON.stringify(prefs))
 
 /* ── a current project asks nothing ───────────────────────────────────── */
-await page.keyboard.press('Escape')
-await page.waitForSelector('.lane', { timeout: 5000 })
+await goHome()
 await openProject('fresh-probe')
 await page.waitForTimeout(1500)
 check('a current project shows nothing', (await page.locator(MODAL).count()) === 0)
 check('and its session opens at once', (await page.locator('.dock').count()) === 1)
-await page.keyboard.press('Escape')
-await page.waitForSelector('.lane', { timeout: 5000 })
+await goHome()
 check('the dashboard pill marks only the behind projects',
   (await page.locator('.lane:has-text("fresh-probe") .need-pill:has-text("harness behind")').count()) === 0 &&
   (await page.locator('.lane:has-text("stale-probe") .need-pill:has-text("harness behind")').count()) === 1)
@@ -119,8 +123,7 @@ await launch()
 await openProject('stale-probe')
 await page.waitForTimeout(1500)
 check('next launch does not ask again for the same version', (await page.locator(MODAL).count()) === 0)
-await page.keyboard.press('Escape')
-await page.waitForSelector('.lane', { timeout: 5000 })
+await goHome()
 const laneStale = page.locator('.lane:has-text("stale-probe")')
 if (!(await laneStale.locator('.drawer-actions').count())) await laneStale.locator('.lane-head').click()
 await laneStale.locator('.drawer-actions .btn:has-text("Update harness")').click()
