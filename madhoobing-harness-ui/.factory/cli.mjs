@@ -8,7 +8,25 @@ import { fileURLToPath } from "node:url";
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATES = path.join(PKG_ROOT, "templates");
 
+// The lanes work flows through, in order. This is the flow, and it is what `layout` and
+// `help` mean by "statuses": the path a ticket walks from written down to shipped.
 const STATUSES = ["todo", "in-progress", "in-review", "done"];
+
+// Off the flow. A ticket here is still on the board and still searchable - which is the
+// whole point of `cancelled`: the only way to drop work used to be deleting the file,
+// and that destroys the record of deciding to drop it. `blocked` is for work whose
+// progress needs a real external change - a vendor, an upstream release, a decision
+// nobody here can make. `next` never returns either.
+const PARKED = ["cancelled", "blocked"];
+const ALL_STATUSES = [...STATUSES, ...PARKED];
+
+// Work that is neither shipped nor abandoned. `blocked` is open: it is still wanted, it
+// just cannot move today.
+const OPEN_STATUSES = ["todo", "in-progress", "in-review", "blocked"];
+
+// A ticket belongs to the agent unless it says otherwise, so an empty `owner:` and a
+// ticket written before the field existed both mean the same thing.
+const AGENT_OWNER = "agent";
 
 // Everything the harness owns lives under one folder so a project root stays the
 // project's own. Only the ./factory shim, AGENTS.md and .claude/ sit outside it,
@@ -23,6 +41,8 @@ const PATHS = {
   memory: `${HOME}/memory.md`,
   artifacts: `${HOME}/artifacts/`,
   plans: `${HOME}/plans/`,
+  progress: `${HOME}/progress.md`,
+  agents: `${HOME}/agents/`,
   state: `${HOME}/state/`,
   credentials: `${HOME}/credentials.md`,
 };
@@ -33,6 +53,9 @@ const EXIT = { ok: 0, usage: 2, project: 3, unexpected: 4 };
 // ─────────────────────────────────────────── output
 
 let JSON_MODE = false;
+// `update --dry-run`: every surface decides exactly as it would, and nothing is written.
+// Each writer checks this at the one place it writes, so the report is the real report.
+let DRY_RUN = false;
 
 function out(obj, human) {
   if (JSON_MODE) process.stdout.write(JSON.stringify(obj, null, 2) + "\n");
@@ -62,14 +85,16 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (name === "json" || name === "help" || name === "force" || name === "peek" || name === "clear") {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
       }
-      flags[name] = value;
+      // --with names a list, and a list said twice is one list. Every other flag is a
+      // single value, and the last one written wins.
+      flags[name] = name === "with" && flags.with ? `${flags.with},${value}` : value;
     } else {
       fail("bad-flag", `unknown flag --${name}`, { command: "factory help" });
     }
@@ -195,19 +220,28 @@ function catalogue(dir) {
 /** The harness skills a project has. A project's other skills are its own business, and the
  *  agreement never claims to list them.
  *
- *  Ownership is stamped in each skill's frontmatter, but a project installed before that
- *  stamp existed has none - so when the harness is at hand, its own catalogue answers by
- *  name. The description comes from the catalogue too: the copy on disk may be old, and what
- *  the agreement should say about a skill is the harness's to know. */
+ *  Ownership is the `harness: true` stamp in the skill's own frontmatter, and nothing else:
+ *  a folder called `unslop` with no stamp is the project's, whatever the catalogue says.
+ *  When the harness is at hand the description comes from the catalogue: the copy on disk
+ *  may be old, and what the agreement should say about a skill is the harness's to know. */
 function installedSkills(dir) {
   const here = skillsDir(dir);
   if (!fs.existsSync(here)) return [];
-  const present = new Set(fs.readdirSync(here));
-  if (haveTemplates()) return catalogue().filter((s) => present.has(s.name));
-  return [...present]
+  const present = fs.readdirSync(here).filter((n) => readSkill(here, n)?.ours);
+  if (haveTemplates()) return catalogue().filter((s) => present.includes(s.name));
+  return present
     .map((n) => readSkill(here, n))
-    .filter((s) => s && s.ours)
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+}
+
+/** A skill the project wrote under a name the harness also ships. Every harness command
+ *  leaves it alone, and each one says so rather than passing over it in silence. */
+function projectOwnedSkills(dir) {
+  const here = skillsDir(dir);
+  if (!fs.existsSync(here)) return [];
+  return catalogue(dir)
+    .map((s) => s.name)
+    .filter((n) => fs.existsSync(path.join(here, n)) && !readSkill(here, n)?.ours);
 }
 
 function renderRegion(dir) {
@@ -290,20 +324,44 @@ function writeRegion(dir) {
   return path.relative(dir, file);
 }
 
+/** The skills `--with` asks for, checked against the catalogue before anything is written.
+ *  A name the harness does not ship is refused and named back: a request that lands nowhere
+ *  and reports success is the defect B005 was filed for. */
+function wantedSkills(flags) {
+  const wanted = [...new Set(String(flags.with || "").split(",").map((s) => s.trim()).filter(Boolean))];
+  const known = new Set(catalogue().map((s) => s.name));
+  const unknown = wanted.filter((n) => !known.has(n));
+  if (unknown.length) {
+    fail("no-such-skill", `--with names ${unknown.length === 1 ? "a skill" : "skills"} the harness does not ship: ${unknown.join(", ")}`, {
+      command: "factory skills list",
+    });
+  }
+  return wanted;
+}
+
 /** Optional skills are the ones a project has to ask for. Anything not named in `--with`
  *  comes straight back out, along with the words it owns - so an agent never reads about a
- *  tool this project has not got. */
-function dropUnwanted(dir, flags) {
-  const wanted = new Set(
-    String(flags.with || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
+ *  tool this project has not got.
+ *
+ *  `keep` names the skill folders that were already on disk before the harness copied
+ *  anything in. At `create` there are none: the directory was empty, so every optional
+ *  skill there arrived from the template and is the harness's to take back. At `init` a
+ *  folder of the same name may be the project's own and predate the harness by years, and
+ *  removing it would be init overwriting - deleting, even - a file the project brought. */
+function dropUnwanted(dir, flags, keep = new Set()) {
+  const wanted = new Set(wantedSkills(flags));
+  const dropped = [];
   for (const skill of catalogue(dir))
-    if (skill.optional && !skill.defaultOn && !wanted.has(skill.name))
+    if (skill.optional && !skill.defaultOn && !wanted.has(skill.name) && !keep.has(skill.name)) {
+      // A same-named folder with no stamp is the project's own, and stays.
+      const here = readSkill(skillsDir(dir), skill.name);
+      if (here && !here.ours) continue;
       fs.rmSync(path.join(skillsDir(dir), skill.name), { recursive: true, force: true });
+      dropped.push(skill.name);
+    }
   writeRegion(dir);
+  // Named back to the caller so a report written before this ran can be put right.
+  return dropped;
 }
 
 /** Every file under a directory as relative path -> bytes, so two skill folders can be
@@ -336,19 +394,22 @@ function sameTree(a, b) {
 
 /** The harness skills a project has that no longer match the templates.
  *
- *  Ownership here is by name against the catalogue rather than the `harness: true` stamp:
- *  a project installed before that stamp existed has skills carrying no stamp at all, and
- *  those are exactly the oldest and stalest copies. A directory the templates do not name is
- *  the project's own and never appears in this list. Skills the project does not have are not
- *  installed either - a refresh is not an enable. */
+ *  Ownership is the `harness: true` stamp, the same rule uninstall and the skills list use.
+ *  A folder with no stamp was not written by the harness, whatever it is called, so it is
+ *  never rewritten from the template - `projectOwnedSkills` names it so update can report it
+ *  as kept. Skills the project does not have are not installed either - a refresh is not an
+ *  enable. */
 function staleSkills(root) {
   const from = path.join(TEMPLATES, "basic", ".claude", "skills");
   const here = skillsDir(root);
   if (!haveTemplates() || !fs.existsSync(here)) return [];
   const present = new Set(fs.readdirSync(here));
+  const yours = new Set(projectOwnedSkills(root));
   return catalogue()
     .filter((s) =>
-      present.has(s.name)
+      yours.has(s.name)
+        ? false
+        : present.has(s.name)
         ? !sameTree(path.join(from, s.name), path.join(here, s.name))
         // A skill the project does not have is missing, not stale - and update installs
         // nothing, because an optional skill that is absent is one the user turned off.
@@ -373,15 +434,130 @@ function refreshSkills(root, names) {
   return writeRegion(root);
 }
 
-function ignoreCredentials(dir) {
+// ─────────────────────────────────────────── what git is told to ignore
+
+// The board's text is this project's history, so it has to be trackable: the Stop hook
+// commits what git will take and nothing else, and a board git is told to ignore is a board
+// that is committed nowhere. These are the only rules the harness needs in a .gitignore -
+// what is transient, private, or regenerable.
+const IGNORE_RULES = [PATHS.state, PATHS.credentials, `${HOME}/**/*.png`, `${HOME}/**/*.jpg`, `${HOME}/**/*.pptx`];
+const IGNORE_NOTE = [
+  "# The board's text is this project's history and is tracked: tickets, milestones,",
+  "# memory.md, plans and verify reports. Only what is transient, private or regenerable",
+  "# stays out - the agents' scratch state, your test logins, and captured images.",
+];
+
+// Rules earlier templates shipped that hide the board's own text. Written out as the
+// literals they were shipped as, because that is what they are: a record of our own past
+// words, matched exactly. A line here is the harness's to withdraw; every other line in a
+// project's .gitignore is the project's and is never touched.
+const RETIRED_IGNORES = [
+  "# Harness evidence and scratch: useful in the moment, not source.",
+  "# Contents, not the directory itself - git cannot re-include a file whose",
+  "# parent directory is excluded, and design/ below needs re-including.",
+  ".factory/artifacts/*",
+  // The first template shipped the directory itself, before the design/ exception
+  // needed the contents form. A project adopted that early still carries this line.
+  ".factory/artifacts/",
+  ".factory/plans/",
+  '# Except agreed design mocks. Each agreed screen becomes a "Done when" line,',
+  "# so a mock is requirement material and belongs in history.",
+  "!.factory/artifacts/design/",
+];
+
+// The board paths that must stay trackable. Real names rather than a pattern, because git
+// answers about a path and these are the paths the board actually writes.
+const BOARD_TRACKED = [
+  `${PATHS.tickets}todo/F001-a-ticket.md`,
+  `${PATHS.milestones}M1-a-milestone.md`,
+  PATHS.memory,
+  PATHS.progress,
+  `${PATHS.plans}a-plan.md`,
+  `${PATHS.artifacts}verify-a-report.md`,
+  `${PATHS.artifacts}design/a-mock.md`,
+  `${PATHS.agents}an-agent.md`,
+  `${HOME}/hooks/board-commit.mjs`,
+  ".githooks/commit-msg",
+];
+
+/** Ask git which of these paths its ignore rules would refuse, and which rule refuses each.
+ *  Reading .gitignore by hand cannot answer that - negations, nested .gitignore files and the
+ *  user's own global excludes all count, and git is the only thing that knows all of them.
+ *  --no-index, so a board file that is already tracked still reports the rule that will keep
+ *  the next one out. Returns null where there is no repository to ask. */
+function ignoredPaths(dir, paths) {
+  const r = spawnSync("git", ["check-ignore", "--no-index", "-v", "--", ...paths], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  // 0 = some are ignored, 1 = none are. Anything else means there is no repository here.
+  if (r.status !== 0 && r.status !== 1) return null;
+  return r.stdout
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      // "<source>:<line>:<pattern>\t<path>"
+      const m = line.match(/^(.+?):(\d+):(.*)\t(.+)$/);
+      return m ? { path: m[4], rule: m[3], source: `${m[1]}:${m[2]}` } : { path: line, rule: "", source: "" };
+    });
+}
+
+/** Keep a project's .gitignore honest about the board.
+ *
+ *  Two different things, deliberately kept apart. Rules the harness itself once shipped and
+ *  no longer wants are taken back out, and the ones it needs are appended - the same
+ *  ownership rule the hooks and the agreement follow: our words are ours to withdraw.
+ *  Rules the project wrote are never rewritten, even when they bury the whole board, because
+ *  guessing at what somebody meant by `.factory/` is how a tool destroys work. So git itself
+ *  is asked afterwards whether the board is still trackable, and whatever is left is
+ *  reported - a project that looks updated and is not durable is the failure to avoid.
+ *
+ *  Returns { state, blocked }: state is refreshed/already-current, blocked is the board paths
+ *  git would still refuse (null where there is no repository to ask). */
+function ignoreBoard(dir) {
   const file = path.join(dir, ".gitignore");
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-  if (existing.includes(PATHS.credentials)) return false;
-  fs.writeFileSync(
-    file,
-    `${existing.replace(/\n*$/, existing ? "\n\n" : "")}# Your test logins, on this machine only.\n${PATHS.credentials}\n`,
+  const before = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const lines = before.split("\n");
+  const kept = lines.filter((l) => !RETIRED_IGNORES.includes(l.trim()));
+  const have = new Set(kept.map((l) => l.trim()));
+  const missing = IGNORE_RULES.filter((r) => !have.has(r));
+
+  // Only normalise the blank runs a withdrawal left behind. A file nothing was taken out of
+  // is reflowed by nobody.
+  let text = kept.length === lines.length ? kept.join("\n") : kept.join("\n").replace(/\n{3,}/g, "\n\n");
+  if (missing.length) {
+    text = text.replace(/\n*$/, text.trim() ? "\n\n" : "") + [...IGNORE_NOTE, ...missing].join("\n") + "\n";
+  }
+  if (text !== before && !DRY_RUN) fs.writeFileSync(file, text);
+
+  // A dry run asks git about the file still on disk, so a rule the update would withdraw
+  // still answers. Those are the harness's own lines, and they are left out of the report.
+  const blocked = ignoredPaths(dir, BOARD_TRACKED);
+  return {
+    state: text === before ? "already-current" : "refreshed",
+    blocked: DRY_RUN && blocked ? blocked.filter((b) => !RETIRED_IGNORES.includes(b.rule)) : blocked,
+  };
+}
+
+/** The one thing init and update must never do quietly: report success over a project whose
+ *  own ignore rules keep the board out of git. The hooks are installed and the board is still
+ *  not durable, and only a person can decide what to do about a rule they wrote. */
+function boardIgnoredWarning(blocked) {
+  if (!blocked?.length) return null;
+  const rules = [...new Set(blocked.map((b) => `\`${b.rule}\` (${b.source})`))];
+  return (
+    `the board is NOT durable here: git is told to ignore ${blocked.length} of its paths by ` +
+    `${rules.join(", ")}. Those rules are yours, so they were left alone - but the Stop hook ` +
+    `commits only what git will take, so until they go, or narrow to ${PATHS.state}, this ` +
+    "board's history is one `rm -rf` from gone"
   );
-  return true;
+}
+
+function boardIgnoredLines(blocked) {
+  const warning = boardIgnoredWarning(blocked);
+  if (!warning) return "";
+  return `\n\nwarning: ${warning}:\n` + blocked.map((b) => `    ${b.path}`).join("\n");
 }
 
 function cmdSkills(positional, flags) {
@@ -391,11 +567,15 @@ function cmdSkills(positional, flags) {
   const root = !sub || sub === "list" ? findRoot(flags.project || process.cwd()) : requireRoot(flags);
   if (root) setFactoryPrefix(root);
   const have = new Set(root ? installedSkills(root).map((s) => s.name) : []);
+  // A folder under one of our names that carries no stamp is the project's own: not on,
+  // because the harness's copy is not there, and not off, because a folder is there.
+  const yours = new Set(root ? projectOwnedSkills(root) : []);
   const all = catalogue(root).map((s) => ({
     name: s.name,
     optional: s.optional,
     default: s.defaultOn,
     installed: have.has(s.name),
+    ...(yours.has(s.name) ? { yours: true } : {}),
     summary: s.menu,
   }));
 
@@ -403,7 +583,7 @@ function cmdSkills(positional, flags) {
     return out(
       { status: "ok", command: "skills list", skills: all },
       all
-        .map((s) => `  ${s.installed ? "on " : "off"} ${s.name.padEnd(16)}${s.optional ? "optional" : ""}`)
+        .map((s) => `  ${s.installed ? "on   " : s.yours ? "yours" : "off  "} ${s.name.padEnd(16)}${s.optional ? "optional" : ""}`)
         .join("\n"),
     );
   }
@@ -424,6 +604,11 @@ function cmdSkills(positional, flags) {
   if (!known) fail("no-such-skill", `no skill '${name}' in the harness`, { command: `${FACTORY} skills list` });
   if (sub === "disable" && !known.optional) {
     fail("not-optional", `${name} is part of the working agreement and cannot be turned off`);
+  }
+  if (projectOwnedSkills(root).includes(name)) {
+    fail("yours", `.claude/skills/${name} is yours, not the harness's - it carries no harness: true stamp`, {
+      command: sub === "enable" ? `move .claude/skills/${name} aside, then ${FACTORY} skills enable ${name}` : `remove .claude/skills/${name} yourself`,
+    });
   }
 
   const to = path.join(skillsDir(root), name);
@@ -560,7 +745,7 @@ const RETIRED = [
 function findLingering(root, skill) {
   if (!skill.keywords.length) return [];
   const candidates = [path.join(root, HOME, "memory.md")];
-  for (const status of ["todo", "in-progress", "in-review"]) {
+  for (const status of OPEN_STATUSES) {
     const dir = path.join(root, HOME, "tickets", status);
     if (fs.existsSync(dir))
       for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) candidates.push(path.join(dir, f));
@@ -654,9 +839,23 @@ function asList(value) {
 
 // ─────────────────────────────────────────── tickets
 
+/** Who a ticket belongs to. Blank, missing, or the literal word means the agent; anything
+ *  else is a person's name, and the work is theirs. */
+function ownerOf(data) {
+  return String(data.owner || "").trim() || AGENT_OWNER;
+}
+
+/** Is this ticket the asking agent's to take? `as` is who is asking - a session that
+ *  claimed work under its own name passes it and gets its own ticket back, while every
+ *  other session walks past. Without it, only work left with the agent is takeable. */
+function mine(ticket, as) {
+  const owner = ticket.owner.toLowerCase();
+  return owner === AGENT_OWNER || (as ? owner === String(as).trim().toLowerCase() : false);
+}
+
 function readTickets(root) {
   const tickets = [];
-  for (const status of STATUSES) {
+  for (const status of ALL_STATUSES) {
     const dir = path.join(root, HOME, "tickets", status);
     if (!fs.existsSync(dir)) continue;
     for (const file of fs.readdirSync(dir).sort()) {
@@ -683,6 +882,10 @@ function readTickets(root) {
         // decision, an account - has nowhere to live and the agent has to express it
         // by ending its turn, which the stop hook then fights.
         waitingOn: String(data["waiting-on"] || "").trim(),
+        // Who holds this ticket. A session that claims work and records nothing is how a
+        // board hands the same item to two agents at once, and how a hook that has already
+        // spoken about it once goes silent for a day.
+        owner: ownerOf(data),
         status,
         file,
         path: path.relative(root, full),
@@ -690,6 +893,16 @@ function readTickets(root) {
     }
   }
   return tickets;
+}
+
+/** How much work this board is carrying. Cancelled tickets are in neither number: they are
+ *  not waiting to be built and they were never shipped, so counting them either way would
+ *  make one of the two figures a lie. */
+function boardCounts(tickets) {
+  return {
+    open: tickets.filter((t) => OPEN_STATUSES.includes(t.status)).length,
+    done: tickets.filter((t) => t.status === "done").length,
+  };
 }
 
 // An order that matters belongs in `blocked-by`, where `next` and the stop hook can
@@ -865,18 +1078,298 @@ function readMilestones(root) {
       title: data.title || "",
       path: path.join(HOME, "milestones", file),
       goal: milestoneGoal(body),
+      // The tickets this milestone will not ship without. Empty means every ticket in it
+      // counts, which is what a milestone meant before this field existed.
+      requires: asList(data.requires).map((r) => String(r).toUpperCase()),
       body,
     });
   }
   return out;
 }
 
-// Unfinished work is resumed before new work is started.
-const STATUS_RANK = { "in-progress": 0, "in-review": 1, todo: 2, done: 99 };
+// Unfinished work is resumed before new work is started. The parked statuses are ranked
+// out of reach as a second line of defence; `next` never puts one in this sort at all.
+const STATUS_RANK = { "in-progress": 0, "in-review": 1, todo: 2, blocked: 98, cancelled: 99, done: 99 };
+
+// ─────────────────────────────────────────── milestone standing
+
+/** What has to be true for a milestone to be complete.
+ *
+ *  "every ticket in done/" stopped working the moment a ticket could be cancelled or handed
+ *  to a person: neither will ever reach done/, so the milestone could never close and the
+ *  signal that says "this is the natural place to verify" would never fire again.
+ *
+ *  So a milestone names its required outcomes. With `requires:` set, those tickets and only
+ *  those decide - everything else in the milestone is welcome and not load-bearing. Without
+ *  it, every ticket in the milestone decides, less the ones nothing here can move: cancelled
+ *  work, and work a person owns. */
+function milestoneStanding(milestone, tickets) {
+  const own = tickets.filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase());
+  const named = milestone.requires.length;
+  // Nothing on this board can move a cancelled ticket or a person's, so neither decides -
+  // on either path. Naming one in `requires:` must not put back the trap `requires:` exists
+  // to remove.
+  const movable = (t) => t.status !== "cancelled" && t.owner === AGENT_OWNER;
+  const chosen = named ? own.filter((t) => milestone.requires.includes(t.id.toUpperCase())) : own;
+  const required = chosen.filter(movable);
+  const outstanding = required.filter((t) => t.status !== "done");
+  const excused = own
+    .filter((t) => !required.some((r) => r.id === t.id))
+    .map((t) => ({ item: t.id, status: t.status, owner: t.owner }));
+  const missing = milestone.requires.filter((r) => !own.some((t) => t.id.toUpperCase() === r));
+  return {
+    total: own.length,
+    done: own.filter((t) => t.status === "done").length,
+    declared: named > 0,
+    required: required.map((t) => t.id),
+    outstanding: outstanding.map((t) => ({ item: t.id, status: t.status, owner: t.owner })),
+    excused,
+    // Would have decided, and cannot: cancelled work, and work a person owns. Completion is
+    // reported off what was left, so it must never be told as "everything is in done/".
+    stranded: chosen.filter((t) => !movable(t)).map((t) => ({ item: t.id, status: t.status, owner: t.owner })),
+    // Named in `requires:` and not on the board at all: a hand-edit, or a ticket deleted
+    // instead of cancelled. A milestone cannot be complete while it requires a ghost.
+    missing,
+    // The half of `missing` that is on the board, just in another milestone. `milestone
+    // requires` refuses those; a hand-edited `requires:` can still name one.
+    elsewhere: missing
+      .map((r) => tickets.find((t) => t.id.toUpperCase() === r))
+      .filter(Boolean)
+      .map((t) => ({ item: t.id, milestone: t.milestone || "" })),
+    complete: required.length > 0 && outstanding.length === 0 && missing.length === 0,
+  };
+}
+
+/** Said when a ticket a milestone names in `requires:` stops being able to reach done/.
+ *  The milestone still completes - it is excused - but which outcome just fell out of the
+ *  shipping decision is only obvious at the moment it falls, so it is said there. */
+function excusedFromMilestones(root, ticket, why) {
+  const wanted = ticket.id.toUpperCase();
+  const ids = readMilestones(root)
+    .filter((m) => m.requires.includes(wanted))
+    .map((m) => m.id);
+  if (!ids.length) return null;
+  const one = ids.length === 1;
+  return {
+    milestones: ids,
+    message:
+      `${ids.join(", ")} ${one ? "requires" : "require"} ${ticket.id}, and ${why} never blocks a milestone, so ` +
+      `${one ? "it completes" : "they complete"} without that outcome. If it still has to ship, say what carries it: ` +
+      `${FACTORY} milestone requires ${one ? ids[0] : "<milestone>"} <ids>.`,
+  };
+}
+
+// ─────────────────────────────────────────── shape warnings
+
+// Shapes that make a board hard to build. The CLI already holds every ticket, so the two
+// moments work is written down and handed out are the moments to say what looks wrong with
+// its shape. Warnings only, always: this harness does not gate, and a shape that looks
+// wrong from here is sometimes exactly right, which only the person can know.
+const FAN_OUT_MAX = 3; // tickets one ticket can block before it is a hub
+const CHECKS_MAX = 7; // acceptance checks on one ticket
+const CHAIN_MIN = 4; // shorter than this is an ordering, not a chain
+
+/** The acceptance checks on a ticket - the boxes under "## Done when". */
+function doneWhenChecks(root, ticket) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(root, ticket.path), "utf8");
+  } catch {
+    return 0;
+  }
+  const at = sectionRange(text, "Done when");
+  if (!at) return 0;
+  return (text.slice(at.start, at.end).match(/^\s*- \[[ xX]\]/gm) || []).length;
+}
+
+/** The longest run of tickets that must happen one after another. Cycles are hand-written
+ *  mistakes rather than chains, so a revisit ends that path instead of recursing forever. */
+function longestChain(tickets) {
+  const byId = new Map(tickets.map((t) => [t.id.toUpperCase(), t]));
+  const memo = new Map();
+  const onPath = new Set();
+  const walk = (id) => {
+    if (memo.has(id)) return memo.get(id);
+    if (onPath.has(id)) return [];
+    onPath.add(id);
+    let best = [];
+    for (const b of byId.get(id).blockedBy.map((x) => x.toUpperCase())) {
+      if (!byId.has(b)) continue;
+      const run = walk(b);
+      if (run.length > best.length) best = run;
+    }
+    onPath.delete(id);
+    const chain = [...best, id];
+    memo.set(id, chain);
+    return chain;
+  };
+  let longest = [];
+  for (const id of byId.keys()) {
+    const chain = walk(id);
+    if (chain.length > longest.length) longest = chain;
+  }
+  return longest;
+}
+
+/** Rings in blocked-by: a ticket ordered behind itself, however long the way round. Nothing
+ *  on a ring can ever reach done/, and no single ticket shows it - `ticket show` on any of
+ *  them looks like an ordinary wait - so the ring has to be named where the board is read
+ *  whole. Each ring is returned in waiting order: the first waits on the second, and the
+ *  last waits on the first. */
+function blockedCycles(tickets) {
+  const byId = new Map(tickets.map((t) => [t.id.toUpperCase(), t]));
+  const settled = new Set();
+  const at = new Map(); // id -> where it sits on the path being walked now
+  const path = [];
+  const rings = [];
+  const seen = new Set();
+  const walk = (id) => {
+    if (settled.has(id)) return;
+    if (at.has(id)) {
+      const ring = path.slice(at.get(id));
+      const key = [...ring].sort().join(",");
+      if (!seen.has(key)) {
+        seen.add(key);
+        rings.push(ring);
+      }
+      return;
+    }
+    at.set(id, path.length);
+    path.push(id);
+    for (const b of byId.get(id).blockedBy.map((x) => x.toUpperCase())) if (byId.has(b)) walk(b);
+    path.pop();
+    at.delete(id);
+    settled.add(id);
+  };
+  for (const id of byId.keys()) walk(id);
+  return rings;
+}
+
+/** Warn about the shape of the work in front of the agent right now: the tickets named in
+ *  `ids`, and the milestone they sit in. Everything is derived from the board - nothing is
+ *  stored, so a warning stops the moment the shape changes. */
+function shapeWarnings(root, tickets, ids = [], milestoneId = null) {
+  const live = tickets.filter((t) => t.status !== "done" && t.status !== "cancelled");
+  const wanted = new Set(ids.filter(Boolean).map((i) => String(i).toUpperCase()));
+  const warnings = [];
+
+  const blocks = new Map();
+  for (const t of live)
+    for (const b of t.blockedBy) {
+      const key = b.toUpperCase();
+      blocks.set(key, [...(blocks.get(key) || []), t.id]);
+    }
+
+  for (const id of wanted) {
+    const ticket = tickets.find((t) => t.id.toUpperCase() === id);
+    if (!ticket) continue;
+    const waiting = blocks.get(id) || [];
+    if (waiting.length > FAN_OUT_MAX) {
+      warnings.push({
+        kind: "hub",
+        item: ticket.id,
+        blocks: waiting,
+        message:
+          `${ticket.id} blocks ${waiting.length} other tickets (${waiting.join(", ")}). One ticket late ` +
+          `means ${waiting.length} stalled - if they only need part of it, split that part out and let the rest wait.`,
+      });
+    }
+    const checks = doneWhenChecks(root, ticket);
+    if (checks > CHECKS_MAX) {
+      warnings.push({
+        kind: "checks",
+        item: ticket.id,
+        checks,
+        message:
+          `${ticket.id} carries ${checks} acceptance checks. Past about ${CHECKS_MAX} a ticket is usually two ` +
+          `tickets, and a session that gets eight of them true still cannot move it.`,
+      });
+    }
+  }
+
+  if (milestoneId) {
+    const own = live.filter((t) => (t.milestone || "").toUpperCase() === String(milestoneId).toUpperCase());
+    const chain = longestChain(own);
+    if (chain.length >= CHAIN_MIN && chain.length >= Math.ceil(own.length * 0.75)) {
+      warnings.push({
+        kind: "chain",
+        milestone: String(milestoneId).toUpperCase(),
+        chain,
+        message:
+          `${String(milestoneId).toUpperCase()} is one long serial chain: ${chain.join(" -> ")}. ` +
+          `Nothing in it can be built beside anything else, so one slow ticket holds the whole milestone.`,
+      });
+    }
+  }
+
+  return warnings;
+}
+
+function warningLines(warnings) {
+  if (!warnings.length) return "";
+  return "\n\n" + warnings.map((w) => `  warning: ${w.message}`).join("\n");
+}
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "1";
+const VERSION = "7";
+
+// What each version brought, in the words a person reads when their project is behind.
+// "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
+// Raise VERSION and add a line here whenever the template changes: test/template.lock holds
+// the template's hash against VERSION, and the test that reads it fails until both move.
+const VERSION_NOTES = {
+  7: "review gates, plan pages and high-risk verification all know about the handoff",
+  6: "the agreement and the skills agree: after the handoff a question is recorded, not asked, and blind verification is per boundary",
+  5: "the progress report: factory report writes .factory/progress.md for the user",
+  4: "grilling while the user is present, with one approval and a handoff line",
+  3: "verification at boundaries rather than per ticket, and one agent for one small ticket",
+  2: "the durability hooks (the board commits itself, the context comes back after a compaction, verification is reminded at boundaries), git hooks for commit messages and pushes, the cancelled and blocked lanes, ticket ownership, and the reformed agreement",
+};
+
+// Where this project's harness came from, so the copy inside the project can ask whether
+// the harness it was installed from has moved on. A vendored .factory/cli.mjs has nothing
+// else to compare itself with: it and .factory/version were written together and always
+// agree. Kept in state/ because it is a path on this machine, not a fact about the project.
+const SOURCE_FILE = ["state", "source"];
+
+function harnessVersionAt(file) {
+  if (!file || !fs.existsSync(file)) return null;
+  const m = fs.readFileSync(file, "utf8").match(/^const VERSION = "(\d+)";/m);
+  return m ? Number(m[1]) : null;
+}
+
+/** Whether this project's harness is behind the harness it can see: this CLI when it is the
+ *  harness itself, otherwise the harness recorded at install. Says what is behind, never
+ *  refuses, and says nothing when the project is current or when there is nothing to
+ *  compare with. */
+function harnessBehind(root) {
+  if (!root) return null;
+  const versionFile = path.join(root, PATHS.version);
+  const have = fs.existsSync(versionFile) ? Number(fs.readFileSync(versionFile, "utf8").trim()) || 0 : 0;
+  const sourceFile = path.join(root, HOME, ...SOURCE_FILE);
+  const source = haveTemplates()
+    ? fileURLToPath(import.meta.url)
+    : fs.existsSync(sourceFile) ? fs.readFileSync(sourceFile, "utf8").trim() : null;
+  const latest = haveTemplates() ? Number(VERSION) : harnessVersionAt(source);
+  if (!latest || latest <= have) return null;
+  const since = Object.keys(VERSION_NOTES).map(Number).filter((v) => v > have && v <= latest).sort().map((v) => VERSION_NOTES[v]);
+  const missing = SHIPPED_HOOKS.filter((rel) => !fs.existsSync(path.join(root, rel)));
+  const fix = `run factory update from the harness at ${path.dirname(path.dirname(source))}, or reopen the project in the app`;
+  return {
+    have: have || null,
+    latest,
+    source,
+    since,
+    missing,
+    fix,
+    message:
+      (have ? `this project is on harness version ${have} and the harness is on ${latest}` : `this project has no ${PATHS.version}, so it predates version 1, and the harness is on ${latest}`) +
+      (since.length ? `. Behind: ${since.join("; ")}` : "") +
+      (missing.length ? `. Not on disk here: ${missing.join(", ")}` : "") +
+      `. To catch up, ${fix}. The project keeps working meanwhile.`,
+  };
+}
 
 const SHIM = `#!/bin/sh\nexec node "$(dirname "$0")/${PATHS.cli}" "$@"\n`;
 
@@ -886,6 +1379,12 @@ function installCli(dir) {
   fs.mkdirSync(path.join(dir, HOME), { recursive: true });
   fs.copyFileSync(fileURLToPath(import.meta.url), path.join(dir, PATHS.cli));
   fs.writeFileSync(path.join(dir, PATHS.version), VERSION + "\n");
+  // Only the harness itself knows where it is. The copy inside a project leaves the record
+  // as it found it.
+  if (haveTemplates()) {
+    fs.mkdirSync(path.join(dir, HOME, SOURCE_FILE[0]), { recursive: true });
+    fs.writeFileSync(path.join(dir, HOME, ...SOURCE_FILE), fileURLToPath(import.meta.url) + "\n");
+  }
 
   const shim = path.join(dir, "factory");
   const existed = fs.existsSync(shim);
@@ -921,6 +1420,7 @@ function layout() {
     memory: PATHS.memory,
     artifacts: PATHS.artifacts,
     plans: PATHS.plans,
+    agents: PATHS.agents,
   };
 }
 
@@ -933,6 +1433,7 @@ function cmdCreate(positional, flags) {
     fail("target-not-empty", `${dir} already exists and is not empty`);
   }
 
+  wantedSkills(flags);
   const template = path.join(TEMPLATES, "basic");
   fs.cpSync(template, dir, { recursive: true });
   makeTree(dir);
@@ -957,10 +1458,18 @@ function cmdCreate(positional, flags) {
   walk(dir);
   if (!created.includes("CLAUDE.md")) created.push("CLAUDE.md");
 
+  // A brand new directory is not a repository yet, so the commit-msg hook is shipped but
+  // unreachable until git exists here and is pointed at it. Say so rather than leave a hook
+  // that silently never runs.
+  const gitHooks = enableGitHooks(dir);
+
   out(
-    { status: "ok", command: "create", project: dir, files: created, layout: layout() },
+    { status: "ok", command: "create", project: dir, files: created, gitHooks, layout: layout() },
     `created ${dir}\n\n${created.map((f) => "  " + f).join("\n")}\n\n` +
       `the harness lives in ${PATHS.home} - tickets, milestones, and memory.md are all in there\n\n` +
+      (gitHooks === "pending"
+        ? `the board commits itself once this is a git repo:\n  cd ${target} && ${HOOKS_PATH_HINT}\n\n`
+        : "") +
       `next: cd ${target} && ./factory next`,
   );
 }
@@ -1039,7 +1548,19 @@ function cmdUninstall(positional, flags) {
   };
   add(HOME);
   add("factory");
+  // Named outright, so a copy of the CLI with no templates beside it still takes the stop
+  // hook back out rather than leaving one pointed at a deleted board.
   add(".claude/hooks/keep-going.mjs");
+  // Every other hook the template ships, by name, from each folder hooks live in.
+  // .factory/hooks/ and .factory/agents/ go with HOME above; only the names outside it need
+  // listing. A hook the project wrote itself is not named here and is not touched.
+  for (const { rel, keep } of HOOK_DIRS) {
+    if (rel.startsWith(HOME + "/")) continue;
+    const from = path.join(TEMPLATES, "basic", ...rel.split("/"));
+    for (const name of fs.existsSync(from) ? fs.readdirSync(from).filter(keep) : []) {
+      if (!ours.includes(`${rel}/${name}`)) add(`${rel}/${name}`);
+    }
+  }
   // An output style is the harness's the same way a hook is - it is how the agent speaks,
   // and the agreement is what asked for it. A style the project wrote itself is not here:
   // only the names the template ships are removed.
@@ -1119,7 +1640,11 @@ function cmdUninstall(positional, flags) {
     if (stripped !== text) fs.writeFileSync(file, stripped.trimEnd() + "\n");
   }
 
-  const emptied = [".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
+  // The hooks are gone, so the setting that points git at them is a setting pointing at
+  // nothing. Only ours is unset: a hooksPath naming any other folder was never ours to set.
+  disableGitHooks(dir);
+
+  const emptied = [".githooks", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
   for (const rel of emptied) {
     const full = path.join(dir, rel);
     try {
@@ -1141,7 +1666,9 @@ function cmdUninstall(positional, flags) {
 //
 // Only skills the project already has are rewritten: an optional skill left off stays off,
 // and a skill the project wrote itself is not the harness's to rewrite.
-const NO_TEMPLATES = `skills were left alone: ${PATHS.cli} has no copy of them to refresh from - run factory update from the harness, or use the app`;
+const NO_TEMPLATES = `skills, hooks, output styles, settings and the agreement were left alone: ${PATHS.cli} has no copy of them to refresh from - run factory update from the harness, or use the app`;
+// The surfaces that note covers, by their key in `surfaces`.
+const NOT_REFRESHED = ["skills", "hooks", "outputStyles", "settings", "agreement"];
 
 function sha256(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex");
@@ -1152,6 +1679,11 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  // board-commit.mjs and context-recovery.mjs as they stood before F007 added the cancelled
+  // and blocked lanes: the commit-message parser named only the four flow folders, and the
+  // recovery summary could not see a blocked ticket at all.
+  "83915bbd6a9a251fb9a5dc47e67b398691c3336ea4372d81263b9de381c46a54",
+  "5848d72459f0c628fa926bea8883921a5e77d04e4efa9f0a23354f82e5d708ed",
   "072f46e7ce062841f44f739d9f4aa571cf4b95ad847eb17f83288cbde6a5ce54",
   "86c78aedb00682e6e450198a59592e0f600a3275d0030f5caa1458e4cb000018",
   // Shipped through the app's embed between commits; found verbatim in real projects.
@@ -1159,8 +1691,27 @@ const PRIOR_HOOK_HASHES = [
   // The version before a stop inside a continuation had to move the board to be allowed,
   // and before the hook named `ticket wait` as the way to record a real human dependency.
   "46f5a61a2843e71c0da567a5a45f8a5ab2f092fbdf50ce5cb5a6307af40ecd8d",
+  // board-commit.mjs as B003 first shipped it, before its only mid-operation guard was
+  // `symbolic-ref -q HEAD` - which succeeds all the way through a merge, so the hook staged
+  // the board, had its pathspec commit refused, and left it to ride the user's merge commit.
+  "0b45029f4a0997b08a4dc8052e6d7327fa73afbb762b616f00b2ec9e32638ce8",
+  // .githooks/commit-msg as B003 first shipped it, before the ticket-id check was narrowed
+  // to the subject line: under `git commit -v` it read the diff in git's comment block.
+  "b00eff970751c43a958812775bea0e394e90ea726d510b98c5c459743fd86988",
+  // board-commit.mjs before F012 taught its commit message the word "progress" for a change
+  // to .factory/progress.md.
+  "fda1ac395f0a4133c06c7d877faf47dc7bffc08d9df79fbb87a4ea33450f29d0",
+  // context-recovery.mjs has no entry here and needs none yet: nothing shipped a version of
+  // it before this one, so the only copy that can exist in a project is one matching the
+  // template byte for byte. Add a hash here when it changes, or update will call every
+  // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  "339ffc942af04e256115ef92431f0a6216024d47089733930cdcbe19ced12b7d",
+  "24f2de6e0d09a0e7af2d98e7729aac6d68fedbd5afbd84e61abbf32a413eecc1",
+  "a48384a0989a4ee8bf011cd865081cda5a671fea2e7ccb4dda0c0f96c65e25c1",
+  "67cf91cd55ad07d13a7932c08e77cc1c1f1536cbc3fcfdc22b26aee11bdc760c",
+  "c3e8bf7966fcbced40eb2745d3481fd741e6b88f36fda344afac52b5ba591309",
   "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0",
   "04faa24ae17b775edcdb5fa4046c16f5328025e4b73b30ceec622c7163628a9b",
   "594c9e02a5ddf6149e5ea0de090c07742f360785437ce12548b4d2d0a1b713ca",
@@ -1171,33 +1722,147 @@ const PRIOR_AGREEMENT_HASHES = [
   "0db3a9cc0ace59168e40288e493528c4914e8109b267c9a607bc3fe5d427947b",
   "d60fe8f4ce850392dfd396445a2e525651f7e0d5ec9293bb0782ef85f25dca4d",
   "0d3b01c7adf5edcf657362e0984cbc1f744abe1c1030f7520581b96016527bd2",
+  // The version before F006 made ceremony proportional: instruction priority, a session-goal
+  // bound on the loop, proportional subagents and planning, tiered verification, targeted
+  // checks, the unrelated-defect rule, and the external state boundary.
+  "79751f79fc080bf4a625f27f641b95dcb7dca7045c7bec0cbb438c7be5c89dd4",
 ];
+
+/** The three directories of shipped hook scripts, and what makes a file in each one a hook.
+ *
+ *  `.claude/hooks/` is the Claude-Code-shaped stop hook. `.factory/hooks/` is where harness
+ *  hooks live from now on, beside the CLI: board-commit is host-neutral and context-recovery
+ *  wants an adapter per host, so neither belongs under one host's folder. `.githooks/` is
+ *  reached by git rather than by an agent, through core.hooksPath, and its files are made
+ *  executable because git runs them directly. */
+const HOOK_DIRS = [
+  { rel: ".claude/hooks", keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
+  { rel: `${HOME}/hooks`, keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
+  { rel: ".githooks", keep: (f) => !f.startsWith("."), mode: 0o755, inSettings: false },
+];
+
+/** Every hook file the template ships, by name. refreshHooks reads the names from the
+ *  template folders, but a project's own `.factory/cli.mjs` has no template folders beside
+ *  it, and that copy still has to say which hooks the project is missing. So the names live
+ *  here too, and a test holds this list to the template folders. */
+const SHIPPED_HOOKS = [
+  ".claude/hooks/keep-going.mjs",
+  `${HOME}/hooks/board-commit.mjs`,
+  `${HOME}/hooks/context-recovery.mjs`,
+  `${HOME}/hooks/verify-reminder.mjs`,
+  ".githooks/commit-msg",
+  ".githooks/pre-push",
+];
+
+/** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be
+ *  told apart there. Git hooks are reached by core.hooksPath and never named in
+ *  settings.json, so they are not in this list. */
+function shippedHookScripts() {
+  const names = [];
+  for (const { rel, keep, inSettings } of HOOK_DIRS) {
+    if (!inSettings) continue;
+    const from = path.join(TEMPLATES, "basic", ...rel.split("/"));
+    if (!fs.existsSync(from)) continue;
+    names.push(...fs.readdirSync(from).filter(keep));
+  }
+  return names;
+}
 
 /** Refresh the hooks the template ships, under the same ownership rule as skills: a hook
  *  matching any factory-shipped version is rewritten to current, a hook the user edited is
- *  reported as theirs and left alone. Returns rel path -> refreshed/kept-yours/already-current. */
+ *  reported as theirs and left alone. A hook a project never had is simply written, which is
+ *  how an existing project gets a hook that shipped after it was created.
+ *  Returns rel path -> refreshed/kept-yours/already-current. */
 function refreshHooks(root) {
-  const from = path.join(TEMPLATES, "basic", ".claude", "hooks");
   const report = {};
-  if (!fs.existsSync(from)) return report;
-  for (const name of fs.readdirSync(from).filter((f) => f.endsWith(".mjs"))) {
-    const shipped = fs.readFileSync(path.join(from, name));
-    const rel = `.claude/hooks/${name}`;
-    const file = path.join(root, rel);
-    if (!fs.existsSync(file)) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, shipped);
-      report[rel] = "refreshed";
-      continue;
+  for (const { rel: dirRel, keep, mode } of HOOK_DIRS) {
+    const from = path.join(TEMPLATES, "basic", ...dirRel.split("/"));
+    if (!fs.existsSync(from)) continue;
+    for (const name of fs.readdirSync(from).filter(keep)) {
+      const shipped = fs.readFileSync(path.join(from, name));
+      const rel = `${dirRel}/${name}`;
+      const file = path.join(root, rel);
+      const write = () => {
+        if (DRY_RUN) return;
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, shipped);
+        fs.chmodSync(file, mode);
+      };
+      if (!fs.existsSync(file)) {
+        write();
+        report[rel] = "refreshed";
+        continue;
+      }
+      const theirs = fs.readFileSync(file);
+      if (theirs.equals(shipped)) report[rel] = "already-current";
+      else if (PRIOR_HOOK_HASHES.includes(sha256(theirs))) {
+        write();
+        report[rel] = "refreshed";
+      } else report[rel] = "kept-yours";
     }
-    const theirs = fs.readFileSync(file);
-    if (theirs.equals(shipped)) report[rel] = "already-current";
-    else if (PRIOR_HOOK_HASHES.includes(sha256(theirs))) {
-      fs.writeFileSync(file, shipped);
-      report[rel] = "refreshed";
-    } else report[rel] = "kept-yours";
   }
   return report;
+}
+
+/** Point git at the hooks the template ships. A git hook only runs when core.hooksPath says
+ *  where to look, and nothing else sets it, so the CLI does - explicitly, and only on a
+ *  repository whose top level is this project.
+ *
+ *  `create` makes a directory that is not a repository yet, so it reports "pending" and
+ *  prints the one command that finishes the job; `init` and `update` run on a repository
+ *  and set it. A hooksPath already pointing somewhere else is the project's own choice and
+ *  is left alone. */
+function enableGitHooks(dir) {
+  if (!fs.existsSync(path.join(dir, ".githooks"))) return null;
+  const git = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8", timeout: 10_000 });
+  const top = git("rev-parse", "--show-toplevel");
+  // A subdirectory of some other repository is not this project's repository: setting
+  // core.hooksPath there would point that repository at a folder it does not have.
+  // Compared through realpath, because git answers with symlinks resolved and a temp
+  // directory on macOS is reached through one.
+  const real = (p) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  if (top.status !== 0 || real(top.stdout.trim()) !== real(dir)) return "pending";
+  const current = git("config", "--local", "--get", "core.hooksPath");
+  const value = current.status === 0 ? current.stdout.trim() : "";
+  if (value === ".githooks") return "already-current";
+  if (value) return "kept-yours";
+  if (DRY_RUN) return "enabled";
+  return git("config", "--local", "core.hooksPath", ".githooks").status === 0 ? "enabled" : "pending";
+}
+
+const HOOKS_PATH_HINT = "git init && git config core.hooksPath .githooks";
+
+/** Whether this repository has no core.hooksPath at all. Asked only when enableGitHooks had
+ *  no .githooks to point git at, so the answer is what the project has right now. A directory
+ *  that is not a repository has nothing to point, and answers false. */
+function hooksPathUnset(dir) {
+  const git = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8", timeout: 10_000 });
+  if (git("rev-parse", "--show-toplevel").status !== 0) return false;
+  return git("config", "--local", "--get", "core.hooksPath").status !== 0;
+}
+
+/** The text for what update could not put on disk. */
+function missingLines(missing) {
+  if (!missing.length) return "";
+  const names = missing.map((m) =>
+    m === "core.hooksPath" ? "  core.hooksPath (git is not pointed at .githooks)" : `  ${m}`);
+  return `\n\nstill missing on disk, so the durability hooks do not run:\n${names.join("\n")}\n` +
+    "  to put them back: run factory update from the harness, or reopen the project in the app";
+}
+
+/** The other half of enableGitHooks: unset core.hooksPath, but only when it still names the
+ *  folder the harness put there. */
+function disableGitHooks(dir) {
+  const git = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8", timeout: 10_000 });
+  const current = git("config", "--local", "--get", "core.hooksPath");
+  if (current.status !== 0 || current.stdout.trim() !== ".githooks") return false;
+  return git("config", "--local", "--unset", "core.hooksPath").status === 0;
 }
 
 /** Refresh the output styles the template ships. An output style is how the agent speaks, so
@@ -1211,16 +1876,20 @@ function refreshOutputStyles(root) {
     const shipped = fs.readFileSync(path.join(from, name));
     const rel = `.claude/output-styles/${name}`;
     const file = path.join(root, rel);
-    if (!fs.existsSync(file)) {
+    const write = () => {
+      if (DRY_RUN) return;
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, shipped);
+    };
+    if (!fs.existsSync(file)) {
+      write();
       report[rel] = "refreshed";
       continue;
     }
     const theirs = fs.readFileSync(file);
     if (theirs.equals(shipped)) report[rel] = "already-current";
     else if (PRIOR_STYLE_HASHES.includes(sha256(theirs))) {
-      fs.writeFileSync(file, shipped);
+      write();
       report[rel] = "refreshed";
     } else report[rel] = "kept-yours";
   }
@@ -1240,8 +1909,10 @@ function mergeSettings(root) {
   const shippedText = fs.readFileSync(shippedFile, "utf8");
   const file = path.join(root, ".claude", "settings.json");
   if (!fs.existsSync(file)) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, shippedText);
+    if (!DRY_RUN) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, shippedText);
+    }
     return "refreshed";
   }
   const text = fs.readFileSync(file, "utf8");
@@ -1253,9 +1924,7 @@ function mergeSettings(root) {
     return "kept-yours";
   }
   const shipped = JSON.parse(shippedText);
-  const scripts = fs
-    .readdirSync(path.join(TEMPLATES, "basic", ".claude", "hooks"))
-    .filter((f) => f.endsWith(".mjs"));
+  const scripts = shippedHookScripts();
   const ours = (entry) =>
     (entry?.hooks || []).some((h) => scripts.some((s) => String(h?.command || "").includes(s)));
 
@@ -1277,7 +1946,7 @@ function mergeSettings(root) {
     changed = true;
   }
   if (!changed) return "already-current";
-  fs.writeFileSync(file, JSON.stringify(theirs, null, 2) + "\n");
+  if (!DRY_RUN) fs.writeFileSync(file, JSON.stringify(theirs, null, 2) + "\n");
   return "refreshed";
 }
 
@@ -1294,8 +1963,7 @@ function readOurSettings(root) {
   } catch {
     return null;
   }
-  const hooksDir = path.join(TEMPLATES, "basic", ".claude", "hooks");
-  const scripts = fs.existsSync(hooksDir) ? fs.readdirSync(hooksDir).filter((f) => f.endsWith(".mjs")) : [];
+  const scripts = shippedHookScripts();
   const ours = (entry) =>
     (entry?.hooks || []).some((h) => scripts.some((s) => String(h?.command || "").includes(s)));
   let shipped = {};
@@ -1366,6 +2034,7 @@ function refreshAgreement(root) {
   const shipped = fs.readFileSync(shippedFile, "utf8");
   if (stripped === strippedAgreement(shipped)) return "already-current";
   if (!PRIOR_AGREEMENT_HASHES.includes(sha256(stripped))) return "kept-yours";
+  if (DRY_RUN) return "refreshed";
   fs.writeFileSync(file, shipped);
   writeRegion(root);
   return "refreshed";
@@ -1380,6 +2049,7 @@ function cmdUpdate(positional, flags) {
     });
   }
   setFactoryPrefix(root);
+  DRY_RUN = Boolean(flags["dry-run"]);
 
   const cliStale = !cliIsCurrent(root);
   // null, not [], when there are no templates beside this copy: "none were stale" and "none
@@ -1391,6 +2061,23 @@ function cmdUpdate(positional, flags) {
   const styles = haveTemplates() ? refreshOutputStyles(root) : null;
   const settings = haveTemplates() ? mergeSettings(root) : null;
   const agreementBody = haveTemplates() ? refreshAgreement(root) : null;
+  // The folder `factory agent start` writes into. Made rather than copied, for the same
+  // reason the ticket tree is: an empty directory does not survive a copy.
+  if (!DRY_RUN) keepDir(path.join(root, HOME, "agents"));
+  // refreshHooks may have just written .githooks/ into a project that never had it, so
+  // pointing git at it belongs here and not only in init.
+  const gitHooks = enableGitHooks(root);
+  // A hook that commits the board is worth nothing while git is told to ignore the board.
+  // An existing project has its own .gitignore and, until now, nothing ever looked at it.
+  const ignore = ignoreBoard(root);
+  const warning = boardIgnoredWarning(ignore.blocked);
+  // Without templates the hooks could not be written, so name the ones not on disk. The
+  // names come from SHIPPED_HOOKS because the template folder is not here to read.
+  const notRefreshed = haveTemplates() ? [] : NOT_REFRESHED;
+  const missing = haveTemplates() ? [] : [
+    ...SHIPPED_HOOKS.filter((rel) => !fs.existsSync(path.join(root, rel))),
+    ...(gitHooks === null && hooksPathUnset(root) ? ["core.hooksPath"] : []),
+  ];
 
   // A skill can be brought up to date by copying a folder. A tool the harness retired
   // cannot: the words live in the project's own README, memory and scripts, and only a
@@ -1406,6 +2093,7 @@ function cmdUpdate(positional, flags) {
   const refreshedHooks = Object.entries(written).filter(([, s]) => s === "refreshed").map(([f]) => f);
   const keptHooks = Object.entries(written).filter(([, s]) => s === "kept-yours").map(([f]) => f);
   const kept = [
+    ...(haveTemplates() ? projectOwnedSkills(root).map((n) => `.claude/skills/${n}`) : []),
     ...keptHooks,
     ...(settings === "kept-yours" ? [".claude/settings.json"] : []),
     ...(agreementBody === "kept-yours" ? [agreementFile(root)] : []),
@@ -1419,36 +2107,45 @@ function cmdUpdate(positional, flags) {
     hooks,
     outputStyles: styles,
     settings,
+    gitHooks,
+    gitignore: ignore.state,
+    ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
     ...(drift.length ? { drift } : {}),
     agreement: agreementBody,
   };
   const updated =
-    cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || settings === "refreshed" || agreementBody === "refreshed";
+    cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || settings === "refreshed" ||
+    agreementBody === "refreshed" || gitHooks === "enabled" || ignore.state === "refreshed";
 
   if (!updated) {
     return out(
       // null, not [], so a reader of `skills` alone cannot mistake "could not look" for
       // "nothing stale".
       { status: "ok", command: "update", project: root, updated: false, version: VERSION, skills: stale, surfaces,
+        ...(DRY_RUN ? { dryRun: true } : {}),
         ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
-        ...(stale ? {} : { note: NO_TEMPLATES }) },
+        ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
       `${root} already has this harness's CLI${stale ? " and skills" : ""}` +
         (kept.length ? `\n\nkept as yours: ${kept.join(", ")}` : "") +
+        (gitHooks === "pending" ? `\n\n.githooks is shipped but idle - run: ${HOOKS_PATH_HINT}` : "") +
         (divergence ? `\n  ${divergence}` : "") +
         driftLines(drift) +
-        (stale ? "" : `\n\n${NO_TEMPLATES}`),
+        (stale ? "" : `\n\n${NO_TEMPLATES}`) +
+        missingLines(missing) +
+        boardIgnoredLines(ignore.blocked),
     );
   }
 
   const files = [];
   const lines = [];
   if (cliStale) {
-    installCli(root);
+    if (!DRY_RUN) installCli(root);
     files.push(PATHS.cli, PATHS.version, "factory");
     lines.push(`  ${PATHS.cli}`, `  ${PATHS.version} -> ${VERSION}`, "  factory");
   }
   const skills = stale || [];
-  const agreement = skills.length ? refreshSkills(root, skills) : null;
+  // A dry run names the file the region would land in without rewriting it.
+  const agreement = !skills.length ? null : DRY_RUN ? agreementFile(root) : refreshSkills(root, skills);
   for (const name of skills) {
     files.push(`.claude/skills/${name}`);
     lines.push(`  .claude/skills/${name}`);
@@ -1466,6 +2163,12 @@ function cmdUpdate(positional, flags) {
     files.push(agreementFile(root));
     lines.push(`  ${agreementFile(root)}`);
   }
+  if (ignore.state === "refreshed") {
+    files.push(".gitignore");
+    lines.push("  .gitignore (the board's text tracked; state, logins and images kept out)");
+  }
+  if (gitHooks === "enabled") lines.push("  core.hooksPath -> .githooks");
+  if (gitHooks === "pending") lines.push(`  .githooks is shipped but idle - run: ${HOOKS_PATH_HINT}`);
   if (kept.length) lines.push(`  kept as yours: ${kept.join(", ")}`);
   if (divergence) lines.push(`  ${divergence}`);
   const driftText = driftLines(drift);
@@ -1473,11 +2176,16 @@ function cmdUpdate(positional, flags) {
 
   out(
     { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
-      surfaces, ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
-      ...(stale ? {} : { note: NO_TEMPLATES }) },
-    `updated ${root}\n\n${lines.join("\n")}\n\n` +
-      (stale ? "" : `${NO_TEMPLATES}\n\n`) +
-      `the board and ${PATHS.memory} were not touched`,
+      surfaces, ...(DRY_RUN ? { dryRun: true } : {}),
+      ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
+      ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
+    // "updated" alone would be a lie while hooks are still missing: say what this copy
+    // could refresh, then what is not there.
+    (DRY_RUN ? `would update ${root} - nothing written` : missing.length ? `updated what ${PATHS.cli} can refresh in ${root}` : `updated ${root}`) +
+      `\n\n${lines.join("\n")}\n\n` +
+      (stale ? "" : `${NO_TEMPLATES}${missingLines(missing)}\n\n`) +
+      `the board and ${PATHS.memory} were not touched` +
+      boardIgnoredLines(ignore.blocked),
   );
 }
 
@@ -1492,14 +2200,24 @@ function cmdUpdate(positional, flags) {
  *  impossible to lose this way. */
 function makeTree(dir) {
   for (const d of [
-    ...STATUSES.map((s) => path.join(HOME, "tickets", s)),
+    ...ALL_STATUSES.map((s) => path.join(HOME, "tickets", s)),
     path.join(HOME, "milestones"),
     path.join(HOME, "artifacts", "design"),
     path.join(HOME, "plans"),
+    path.join(HOME, "agents"),
     path.join(HOME, "state"),
   ]) {
-    fs.mkdirSync(path.join(dir, d), { recursive: true });
+    keepDir(path.join(dir, d));
   }
+}
+
+/** Make a directory the board needs, with the .gitkeep that makes git carry it. Git tracks
+ *  files and not directories, so a directory made without one is a directory that is not in
+ *  the clone - and `factory agent start` then writes into a folder nobody else has. */
+function keepDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const keep = path.join(dir, ".gitkeep");
+  if (!fs.existsSync(keep)) fs.writeFileSync(keep, "");
 }
 
 function cmdInit(positional, flags) {
@@ -1511,9 +2229,15 @@ function cmdInit(positional, flags) {
     });
   }
 
+  wantedSkills(flags);
   const template = path.join(TEMPLATES, "basic");
   const added = [];
   const skipped = [];
+
+  // Read before a single file is copied in: a skill folder standing here now is the
+  // project's own, whatever the template happens to call it. dropUnwanted is handed this
+  // set and leaves every name in it alone.
+  const theirSkills = new Set(fs.existsSync(skillsDir(dir)) ? fs.readdirSync(skillsDir(dir)) : []);
 
   // Only the harness's own surface. The project keeps its package.json, README, tests.
   //
@@ -1531,10 +2255,18 @@ function cmdInit(positional, flags) {
       skipped.push(rel);
       return;
     }
+    // A skill folder that is already there and carries no harness: true stamp is the
+    // project's, whole. Walking into it would leave harness files inside a folder no
+    // harness command will ever take back, or stamp a folder that only held their files.
+    if (path.dirname(rel) === ".claude/skills" && !readSkill(path.dirname(to), path.basename(to))?.ours) {
+      skipped.push(rel);
+      return;
+    }
     for (const entry of fs.readdirSync(from))
       merge(path.join(from, entry), path.join(to, entry), `${rel}/${entry}`);
   };
-  for (const name of ["AGENTS.md", ".claude", HOME]) merge(path.join(template, name), path.join(dir, name), name);
+  for (const name of ["AGENTS.md", ".claude", ".githooks", HOME])
+    merge(path.join(template, name), path.join(dir, name), name);
 
   // merge() leaves a file that already exists, which for settings.json meant a repo with
   // its own Claude Code settings got the harness without the stop hook or the output
@@ -1550,29 +2282,70 @@ function cmdInit(positional, flags) {
 
   makeTree(dir);
 
+  // The shim is the one thing init does overwrite - it has to point at the CLI just
+  // installed - so it is reported as written, not as left alone.
   const hadShim = installCli(dir);
-  added.push(PATHS.cli, "factory");
-  if (hadShim) skipped.push("an existing ./factory (overwritten to point at the new CLI)");
+  added.push(PATHS.cli, hadShim ? "factory (your existing shim now points at the new CLI)" : "factory");
 
+  // A repository with its own AGENTS.md keeps it and gets the agreement beside it, with one
+  // pointer appended. That is an edit, so AGENTS.md moves out of "left alone" and is named
+  // the way settings.json and CLAUDE.md already are - a file this run changed.
   const beside = placeAgreement(dir);
-  if (beside) added.push(beside, "a pointer to it in your AGENTS.md");
-  dropUnwanted(dir, flags);
+  if (beside) {
+    added.push(beside);
+    const agreementRel = "AGENTS.md";
+    if (skipped.includes(agreementRel)) skipped.splice(skipped.indexOf(agreementRel), 1);
+    added.push(`${agreementRel} (the pointer added to the one already there)`);
+  }
+  // A repository that already keeps a .claude/ is merged folder by folder, so each optional
+  // skill arrives as its own line in the report and is then taken back out again. Reporting
+  // the copy would name a folder that is not there by the time the report is read.
+  for (const name of dropUnwanted(dir, flags, theirSkills)) {
+    const at = added.indexOf(`.claude/skills/${name}`);
+    if (at !== -1) added.splice(at, 1);
+  }
   // A new project gets this through the shipped .gitignore. An existing repo has its own,
-  // and a credentials file that is not ignored is a credentials file in someone's history.
-  if (ignoreCredentials(dir)) added.push(`${PATHS.credentials} in your .gitignore`);
+  // and it has to say the same three things: the board's text is trackable, and the scratch
+  // state, the logins and the captured images are not.
+  const ignore = ignoreBoard(dir);
+  const warning = boardIgnoredWarning(ignore.blocked);
+  if (ignore.state === "refreshed") added.push(".gitignore (state, logins and images kept out; the board's text tracked)");
+  // A git hook only runs when core.hooksPath names the folder it is in. An adopted project
+  // is a repository already, so this is the run that can set it.
+  const gitHooks = enableGitHooks(dir);
+  if (gitHooks === "enabled") added.push("core.hooksPath -> .githooks");
   const linked = linkClaudeToAgents(dir);
   if (linked === "written") added.push("CLAUDE.md");
   else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");
 
-  const note = skipped.length
-    ? `left alone (already present): ${skipped.join(", ")}`
+  // The list is read back off the disk before it is printed. Init once named a skill under
+  // "left alone" and deleted it in the same run, and the report is the reason nobody
+  // noticed: a claim about a file that is never checked against the file is a check that
+  // passes without checking. Anything that did not survive is named as gone instead of
+  // being quietly dropped, so the next such bug arrives with a witness.
+  const here = (rel) => fs.existsSync(path.join(dir, rel));
+  const left = skipped.filter(here);
+  const gone = skipped.filter((rel) => !here(rel));
+
+  // With nothing to list, the line says nothing was touched - which is a claim, and the
+  // shim is the one file that makes it untrue.
+  const none = hadShim
+    ? "nothing existing was touched but ./factory, which has to point at the new CLI"
     : "nothing existing was touched";
+  const note =
+    (left.length ? `left alone (already present): ${left.join(", ")}` : none) +
+    (gone.length ? `\n\ngone (init must never remove these - please report it): ${gone.join(", ")}` : "");
 
   out(
-    { status: "ok", command: "init", project: dir, added, skipped, layout: layout(), next: { kind: "adopt" } },
+    { status: "ok", command: "init", project: dir, added, skipped: left, gitHooks, layout: layout(),
+      gitignore: ignore.state, ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
+      ...(warning ? { warning } : {}), ...(gone.length ? { gone } : {}), next: { kind: "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
+      (gitHooks === "pending" ? `not a git repo yet - for the commit-msg warning run:\n  ${HOOKS_PATH_HINT}\n\n` : "") +
+      (gitHooks === "kept-yours" ? "core.hooksPath already points elsewhere - yours, so it stays\n\n" : "") +
       `everything the harness owns is in ${PATHS.home}, including memory.md\n\n` +
-      `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}`,
+      `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}` +
+      boardIgnoredLines(ignore.blocked),
   );
 }
 
@@ -1616,6 +2389,10 @@ function cmdTicketNew(root, positional, flags) {
       }
     }
 
+    // An owner named here is a person, and the ticket leaves the agent's queue at birth -
+    // which is how work gets filed for somebody else without ever being handed out.
+    const owner = String(flags.owner || AGENT_OWNER).trim() || AGENT_OWNER;
+
     const front = [
       "---",
       `id: ${id}`,
@@ -1623,6 +2400,7 @@ function cmdTicketNew(root, positional, flags) {
       `milestone: ${milestone}`,
       `blocked-by: [${blockedBy.join(", ")}]`,
       "waiting-on:",
+      `owner: ${owner}`,
       "---",
     ].join("\n");
 
@@ -1646,8 +2424,11 @@ One sentence on what has to become true.
     // in silence is worse than erroring loudly.
     fs.writeFileSync(path.join(root, rel), front + body, { flag: "wx" });
 
-    const open = tickets.filter((t) => t.status !== "done").length + 1;
-    const done = tickets.length - open + 1;
+    const after = [
+      ...tickets,
+      { id, title, milestone, blockedBy, owner, status: "todo", path: rel, waitingOn: "" },
+    ];
+    const { open, done } = boardCounts(after);
     // A board that only grows since work was last handed out is worth one gentle line.
     const last = readLastNext(root);
     const growing = last && typeof last.open === "number" && open > last.open && done === last.done;
@@ -1655,10 +2436,17 @@ One sentence on what has to become true.
       ? `The board is growing: ${open} open now against ${last.open} at the last ${FACTORY} next, and done/ has not moved. Filing is fine - just make sure building keeps pace.`
       : undefined;
 
+    // The new ticket, and every ticket it just declared it waits on - naming a blocker is
+    // exactly the act that turns one of them into a hub, so this is the moment to say so.
+    const warnings = shapeWarnings(root, after, [id, ...blockedBy], milestone || null);
+
     out(
-      { status: "ok", command: "ticket new", item: id, title, path: rel, status_folder: "todo", open, done,
-        ...(hint ? { hint } : {}), layout: layout() },
-      `created ${id}  ${title}\n  ${rel}` + (hint ? `\n  ${hint}` : ""),
+      { status: "ok", command: "ticket new", item: id, title, path: rel, status_folder: "todo", owner, open, done,
+        ...(hint ? { hint } : {}), ...(warnings.length ? { warnings } : {}), layout: layout() },
+      `created ${id}  ${title}\n  ${rel}` +
+        (owner === AGENT_OWNER ? "" : `\n  owned by ${owner} - ${FACTORY} next will skip it`) +
+        (hint ? `\n  ${hint}` : "") +
+        warningLines(warnings),
     );
   });
 }
@@ -1676,6 +2464,83 @@ function setField(root, ticket, key, value) {
   const has = new RegExp(`^${key}:.*$`, "m");
   const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}\n${line}`;
   fs.writeFileSync(file, `---\n${front}\n---\n` + text.slice(m[0].length));
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Replace a named `## ` section of a ticket body, or append it when it is absent.
+ *  A ticket is the only durable record of a piece of work, so what a session learned
+ *  about it - the checks it ran, the commits that closed it - is written here rather
+ *  than said in a transcript that a compaction throws away. */
+function sectionRange(text, heading) {
+  const start = text.search(new RegExp(`^## ${heading}[ \\t]*$`, "m"));
+  if (start < 0) return null;
+  // Search from one character in, so the heading line itself is not the match found.
+  const after = text.slice(start + 1).search(/^## /m);
+  return { start, end: after < 0 ? text.length : start + 1 + after };
+}
+
+function setSection(root, ticket, heading, lines) {
+  const file = path.join(root, ticket.path);
+  const text = fs.readFileSync(file, "utf8");
+  const block = `## ${heading}\n\n${lines.join("\n")}\n\n`;
+  const at = sectionRange(text, heading);
+  const next = at ? text.slice(0, at.start) + block + text.slice(at.end) : text.replace(/\n*$/, "\n\n") + block;
+  fs.writeFileSync(file, next.replace(/\n*$/, "\n"));
+}
+
+/** The list lines already under a `## ` heading, so a second run appends rather than
+ *  overwrites the first. */
+function readSection(root, ticket, heading) {
+  const text = fs.readFileSync(path.join(root, ticket.path), "utf8");
+  const at = sectionRange(text, heading);
+  if (!at) return [];
+  return text
+    .slice(at.start, at.end)
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("- "));
+}
+
+/** The commits that name this ticket's id. 118 of 238 commits named no ticket once, so
+ *  for that half there was no way to tell which code closed which work. Deriving it on
+ *  every move is what stops the record depending on somebody remembering. */
+function ticketCommits(root, id) {
+  const run = spawnSync("git", ["log", "--grep", id, "-i", "--format=%h %s", "--max-count=40"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  if (run.status !== 0 || !run.stdout) return [];
+  return run.stdout.trim().split("\n").filter(Boolean).reverse();
+}
+
+/** Which checks ran green, and when. Three tickets of 154 carried this, so "it passed"
+ *  lived in a transcript and died with it. */
+function cmdTicketChecks(root, positional, flags) {
+  const [id, ...commands] = positional;
+  if (!id) {
+    fail("bad-args", `${FACTORY} ticket checks <id> "<command>"...   # the checks you ran and watched exit 0`);
+  }
+  const ran = commands.flatMap((c) => String(c).split(",")).map((c) => c.trim()).filter(Boolean);
+  if (!ran.length) {
+    fail("bad-args", "name the commands you ran and watched exit 0", {
+      command: `${FACTORY} ticket checks ${id} "pnpm lint" "pnpm typecheck" "pnpm test:cov" "pnpm build"`,
+    });
+  }
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    const line = `- ${today()} green: ${ran.join(", ")}`;
+    const lines = flags.clear ? [line] : [...readSection(root, ticket, "Checks").filter((l) => l !== line), line];
+    setSection(root, ticket, "Checks", lines);
+    out(
+      { status: "ok", command: "ticket checks", item: ticket.id, date: today(), checks: ran, path: ticket.path },
+      `${ticket.id}  checks recorded: ${ran.join(", ")}`,
+    );
+  });
 }
 
 /** A ticket that needs a person, said in the one place `next` and the stop hook both
@@ -1700,6 +2565,42 @@ function cmdTicketWait(root, positional, flags) {
         ? `${ticket.id} waits on the user: ${value}\n  next skips it, and the stop hook counts this as a legitimate stop`
         : `${ticket.id} waits on nobody - it is back in the queue`,
     );
+  });
+}
+
+/** Who holds a ticket, said where every session can read it.
+ *
+ *  Measured on 2026-08-31: one session claimed a ticket at 10:30 and held it all day, and
+ *  because nothing recorded that, every other session's `next` kept handing the same ticket
+ *  back. An owner is the record that was missing. Named for a person, the work is theirs and
+ *  `next` walks past it for everybody; named for a session, `next --as <that name>` still
+ *  returns it to the session that claimed it and to nobody else. --clear hands it back. */
+function cmdTicketOwn(root, positional, flags) {
+  const [id, ...rest] = positional;
+  if (!id) fail("bad-args", `${FACTORY} ticket own <id> <owner>   # or --clear to hand it back to the agent`);
+  const given = String(flags.owner || rest.join(" ") || "").replace(/\s+/g, " ").trim();
+  if (!flags.clear && !given) {
+    fail("bad-args", "say who owns it, or pass --clear", {
+      command: `${FACTORY} ticket own ${id} "Ali"`,
+    });
+  }
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    const owner = flags.clear ? AGENT_OWNER : given;
+    setField(root, ticket, "owner", owner);
+    const theirs = owner.toLowerCase() !== AGENT_OWNER;
+    const body = { status: "ok", command: "ticket own", item: ticket.id, owner, agentOwned: !theirs, path: ticket.path };
+    let human = theirs
+      ? `${ticket.id} belongs to ${owner}\n  ${FACTORY} next skips it; ${FACTORY} next --as ${owner} still returns it`
+      : `${ticket.id} is back with the agent - ${FACTORY} next can hand it out again`;
+
+    const excused = theirs && excusedFromMilestones(root, ticket, `work ${owner} owns`);
+    if (excused) {
+      body.excusedFrom = excused.milestones;
+      human += `\n  ${excused.message}`;
+    }
+    out(body, human);
   });
 }
 
@@ -1760,9 +2661,9 @@ function cmdTicketRenumber(root, positional) {
 
 function cmdTicketMove(root, positional) {
   const [id, status] = positional;
-  if (!id || !status) fail("bad-args", "factory ticket move <id> <" + STATUSES.join("|") + ">");
-  if (!STATUSES.includes(status)) {
-    fail("bad-status", `status must be one of: ${STATUSES.join(", ")}`);
+  if (!id || !status) fail("bad-args", "factory ticket move <id> <" + ALL_STATUSES.join("|") + ">");
+  if (!ALL_STATUSES.includes(status)) {
+    fail("bad-status", `status must be one of: ${ALL_STATUSES.join(", ")}`);
   }
 
   withBoardLock(root, () => {
@@ -1787,31 +2688,89 @@ function cmdTicketMove(root, positional) {
     const moved = { ...ticket, path: rel };
     if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
 
+    // The commits that closed this ticket, written into the ticket itself. A move is the
+    // one moment the CLI is certain to be called, so deriving it here is what keeps the
+    // record from depending on an agent remembering to write it.
+    const commits = ticketCommits(root, ticket.id);
+    if (commits.length) setSection(root, moved, "Commits", commits.map((c) => `- ${c}`));
+
     const body = { status: "ok", command: "ticket move", item: ticket.id, from: ticket.status, to: status, path: rel };
     if (ticket.waitingOn) body.waitingOnCleared = ticket.waitingOn;
+    if (commits.length) body.commits = commits;
     let human = `${ticket.id}  ${ticket.status} -> ${status}`;
+    if (commits.length) human += `\n  ${commits.length} commit${commits.length === 1 ? "" : "s"} recorded in the ticket`;
+
+    // in-review means the checks ran green and the change is committed. Neither is the
+    // CLI's to judge, but a ticket arriving there with no record of either is worth
+    // saying once, while the session still remembers what it ran.
+    if ((status === "in-review" || status === "done") && !readSection(root, moved, "Checks").length) {
+      body.checksMissing = true;
+      human += `\n  no checks recorded - ${FACTORY} ticket checks ${ticket.id} "<the commands you watched exit 0>"`;
+    }
+
+    // Cancelling is a decision, and the ticket is the only durable place it can live. The
+    // file stays exactly where a search will find it; what changes is that nothing waits on
+    // it any more - including whatever was ordered behind it.
+    if (status === "cancelled") {
+      const waiting = readTickets(root).filter(
+        (t) => OPEN_STATUSES.includes(t.status) && t.blockedBy.some((b) => b.toUpperCase() === ticket.id.toUpperCase()),
+      );
+      body.hint =
+        `Write why in ${rel} under "## Notes" - the file is the record of the decision, which is the reason ` +
+        `it is cancelled and not deleted.` +
+        (waiting.length
+          ? ` ${waiting.map((t) => t.id).join(", ")} still name it in blocked-by and a cancelled ticket never reaches done/, ` +
+            `so they are stuck until you run ${FACTORY} ticket block <id> --clear or cancel them too.`
+          : "");
+      if (waiting.length) body.blocking = waiting.map((t) => t.id);
+      human += `\n  ${body.hint}`;
+
+      const excused = excusedFromMilestones(root, ticket, "a cancelled ticket");
+      if (excused) {
+        body.excusedFrom = excused.milestones;
+        human += `\n  ${excused.message}`;
+      }
+    }
 
     // A ticket landing in done/ is where sessions drift: the report gets written and the
     // turn ends with the board still full. So this move, of all moves, never goes silent -
     // it says what is left and names the next command.
     if (status === "done") {
-      const open = readTickets(root).filter((t) => t.status !== "done");
-      const sameMilestone = (t) => (t.milestone || "").toUpperCase() === ticket.milestone.toUpperCase();
-      if (ticket.milestone && !open.some(sameMilestone)) {
-        const file = readMilestones(root).find((m) => m.id.toUpperCase() === ticket.milestone.toUpperCase());
-        const where = file ? file.path : "the milestone's own file";
+      const all = readTickets(root);
+      const open = all.filter((t) => OPEN_STATUSES.includes(t.status));
+      const milestone = ticket.milestone
+        ? readMilestones(root).find((m) => m.id.toUpperCase() === ticket.milestone.toUpperCase())
+        : null;
+      // A milestone with no file of its own can still be completed by its tickets, so it is
+      // judged the old way rather than not at all.
+      const standing = ticket.milestone
+        ? milestoneStanding(milestone || { id: ticket.milestone, requires: [] }, all)
+        : null;
+      if (standing?.complete) {
+        const where = milestone ? milestone.path : "the milestone's own file";
+        // Said exactly: work nothing here could move was excused, and the sentence has to
+        // carry that or it claims a done/ folder that anyone can see is not full.
+        const reach = standing.stranded.length ? ", less what is cancelled or owned by a person," : "";
+        const met = standing.declared
+          ? `every ticket ${ticket.milestone} requires${reach} is in done/`
+          : `every ticket in it${reach} is in done/`;
+        const aside = standing.excused.length
+          ? ` ${standing.excused.map((e) => `${e.item} (${e.owner === AGENT_OWNER ? e.status : e.owner + "'s"})`).join(", ")} ` +
+            `${standing.excused.length === 1 ? "does" : "do"} not block it.`
+          : "";
         body.milestoneComplete = ticket.milestone;
+        body.milestoneStanding = standing;
         body.hint =
-          `Every ticket in ${ticket.milestone} is now in done/, which is a natural place to verify. ` +
+          `${reportHint(ticket)} ${ticket.milestone} is complete - ${met}, which is a natural place to verify.${aside} ` +
           `Triage what verifying finds: a finding that breaks a ticket's "Done when" becomes a ticket; ` +
           `everything else goes under "## Parked findings" in ${where}. Two proof-fix rounds per milestone ` +
           `at the most - append "Proof rounds: N" there as you go. Then ${FACTORY} next.`;
-        human += `\n\n  ${ticket.milestone} is complete: every ticket is in done/.\n  ${body.hint}`;
+        human += `\n\n  ${body.hint}`;
       } else if (open.length) {
-        body.hint = `${open.length} ticket${open.length === 1 ? "" : "s"} still open - report in passing and run ${FACTORY} next in the same turn.`;
+        body.hint = `${reportHint(ticket)} ${open.length} ticket${open.length === 1 ? "" : "s"} still open - then run ${FACTORY} next in the same turn.`;
         human += `\n  ${body.hint}`;
       } else {
-        body.hint = `The board is empty - ${FACTORY} next has the close-out.`;
+        body.hint = `${reportHint(ticket)} The board is empty - ${FACTORY} next has the close-out.`;
         human += `\n  ${body.hint}`;
       }
     }
@@ -1820,19 +2779,66 @@ function cmdTicketMove(root, positional) {
   });
 }
 
+/** The line every move to done/ carries: the user reads the report, not the ticket. */
+function reportHint(ticket) {
+  return `Report to the user: ${FACTORY} report --ticket ${ticket.id} "<what they asked for, in their words>" "<what works now>" "<what comes next>".`;
+}
+
+/** A few plain bullets for the user, printed and kept. The user asked for this on 2026-09-02:
+ *  "you requested this feature, here is the progress on it, in bullet points, less technical
+ *  than the tickets". The file is the board's, tracked like memory.md, newest report on top,
+ *  so a person who was away reads the top and knows where things stand. */
+function cmdReport(root, positional, flags) {
+  const [asked, ...bullets] = positional;
+  if (!asked || !bullets.length) {
+    fail("bad-args", `report needs what the user asked for, then at least one bullet: ${FACTORY} report "<asked>" "<bullet>"...`, {
+      command: "factory help report",
+    });
+  }
+  const ticket = flags.ticket ? String(flags.ticket).toUpperCase() : null;
+  // Local time: the person reading this is on this machine, not in UTC.
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const when = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const block = [
+    `## ${when}${ticket ? ` - ${ticket}` : ""}`,
+    `You asked for: ${asked}`,
+    ...bullets.map((line) => `- ${line}`),
+  ].join("\n") + "\n";
+  const file = path.join(root, PATHS.progress);
+  const head = "# Progress\n\nThe latest report is at the top. Each one says what you asked for and where it stands.\n\n";
+  const prior = fs.existsSync(file) ? fs.readFileSync(file, "utf8").slice(head.length) : "";
+  fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+  out(
+    { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, text: block, hint: `${FACTORY} next` },
+    block.trimEnd() + `\n\n  kept in ${PATHS.progress}`,
+  );
+}
+
 function cmdTicketList(root, flags) {
   let tickets = readTickets(root);
   refuseIfAmbiguous(tickets);
   if (flags.status) {
-    if (!STATUSES.includes(flags.status)) fail("bad-status", `status must be one of: ${STATUSES.join(", ")}`);
+    if (!ALL_STATUSES.includes(flags.status)) fail("bad-status", `status must be one of: ${ALL_STATUSES.join(", ")}`);
     tickets = tickets.filter((t) => t.status === flags.status);
   }
   if (flags.milestone) {
     tickets = tickets.filter((t) => (t.milestone || "").toUpperCase() === flags.milestone.toUpperCase());
   }
+  // "What is Ali holding?" is the question the 2026-08-31 stall could not answer.
+  if (flags.owner) {
+    const who = flags.owner.trim().toLowerCase();
+    tickets = tickets.filter((t) => t.owner.toLowerCase() === who);
+  }
 
   const human = tickets.length
-    ? tickets.map((t) => `  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("\n")
+    ? tickets
+        .map(
+          (t) =>
+            `  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}` +
+            (t.owner === AGENT_OWNER ? "" : `  (${t.owner})`),
+        )
+        .join("\n")
     : "  no tickets";
 
   out({ status: "ok", command: "ticket list", count: tickets.length, tickets }, human);
@@ -1865,14 +2871,15 @@ function cmdMilestoneNew(root, positional) {
 
     fs.writeFileSync(
       path.join(root, rel),
-      `---\nid: ${id}\ntitle: ${title}\n---\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
+      `---\nid: ${id}\ntitle: ${title}\nrequires: []\n---\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
       { flag: "wx" },
     );
 
     const hint = `Write the Goal and the "Ships when" list in ${rel} now, before any tickets - a title alone is not a milestone.`;
+    const requires = `Once the tickets exist, name the ones it will not ship without: ${FACTORY} milestone requires ${id} <ids>. Leave it empty and every ticket in the milestone counts, less what is cancelled or owned by a person.`;
     out(
-      { status: "ok", command: "milestone new", item: id, title, path: rel, hint },
-      `created ${id}  ${title}\n  ${rel}\n  ${hint}`,
+      { status: "ok", command: "milestone new", item: id, title, path: rel, hint, requires },
+      `created ${id}  ${title}\n  ${rel}\n  ${hint}\n  ${requires}`,
     );
   });
 }
@@ -1880,10 +2887,11 @@ function cmdMilestoneNew(root, positional) {
 function cmdMilestoneList(root) {
   const tickets = readTickets(root);
   const milestones = readMilestones(root).map(({ body, ...m }) => {
-    const own = tickets.filter((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase());
+    const standing = milestoneStanding(m, tickets);
     return {
       ...m,
-      tickets: { total: own.length, done: own.filter((t) => t.status === "done").length },
+      tickets: { total: standing.total, done: standing.done },
+      standing,
       goalUndefined: !m.goal,
     };
   });
@@ -1894,11 +2902,94 @@ function cmdMilestoneList(root) {
         .map(
           (m) =>
             `  ${m.id.padEnd(5)} ${m.title.padEnd(width)}  ${m.tickets.done}/${m.tickets.total} done` +
-            (m.goalUndefined ? "  undefined" : ""),
+            (m.goalUndefined ? "  undefined" : "") +
+            (m.standing.complete ? "  complete" : ""),
         )
         .join("\n")
     : "  no milestones";
   out({ status: "ok", command: "milestone list", count: milestones.length, milestones }, human);
+}
+
+/** Name the tickets a milestone will not ship without.
+ *
+ *  Completion used to mean "no ticket of mine is outside done/", which a single cancelled or
+ *  person-owned ticket made permanently unreachable. Saying which outcomes are actually
+ *  required is the fix, and it belongs on the milestone because that is where the shipping
+ *  decision lives. */
+function cmdMilestoneRequires(root, positional, flags) {
+  const [id, ...rest] = positional;
+  if (!id) fail("bad-args", `${FACTORY} milestone requires <id> <ticket-ids...>   # or --clear`);
+  withBoardLock(root, () => {
+    const wanted = String(id).toUpperCase();
+    const milestone = readMilestones(root).find((m) => m.id.toUpperCase() === wanted);
+    if (!milestone) fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
+
+    const ids = (flags.requires ? flags.requires.split(",") : rest)
+      .flatMap((v) => String(v).split(","))
+      .map((v) => v.trim().toUpperCase())
+      .filter(Boolean);
+    if (!flags.clear && !ids.length) fail("bad-args", "name at least one ticket, or pass --clear");
+
+    const tickets = readTickets(root);
+    const unknown = ids.filter((r) => !tickets.some((t) => t.id.toUpperCase() === r));
+    if (unknown.length) fail("no-such-ticket", `no such ticket: ${unknown.join(", ")}`, { command: `${FACTORY} ticket list` });
+    // A required ticket in some other milestone would make one milestone's completion
+    // depend on work nobody reading it can see.
+    const elsewhere = ids.filter((r) => {
+      const t = tickets.find((x) => x.id.toUpperCase() === r);
+      return (t.milestone || "").toUpperCase() !== milestone.id.toUpperCase();
+    });
+    if (elsewhere.length) {
+      fail("wrong-milestone", `${elsewhere.join(", ")} ${elsewhere.length === 1 ? "is" : "are"} not in ${milestone.id}`, {
+        command: `${FACTORY} ticket list --milestone ${milestone.id}`,
+      });
+    }
+
+    const file = path.join(root, milestone.path);
+    const text = fs.readFileSync(file, "utf8");
+    const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+    if (!m) fail("bad-milestone", `${milestone.id} has no frontmatter`, { command: `${FACTORY} milestone show ${milestone.id}` });
+    const line = `requires: [${flags.clear ? "" : ids.join(", ")}]`;
+    const has = /^requires:.*$/m;
+    const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}\n${line}`;
+    fs.writeFileSync(file, `---\n${front}\n---\n` + text.slice(m[0].length));
+
+    const after = milestoneStanding({ ...milestone, requires: flags.clear ? [] : ids }, tickets);
+    out(
+      { status: "ok", command: "milestone requires", item: milestone.id, requires: flags.clear ? [] : ids,
+        standing: after, path: milestone.path },
+      flags.clear
+        ? `${milestone.id} requires nothing by name - every ticket in it counts again, less what is cancelled or owned by a person`
+        : `${milestone.id} requires ${ids.join(", ")}\n  ${after.outstanding.length} still outstanding` +
+          (after.excused.length ? `; ${after.excused.map((e) => e.item).join(", ")} no longer block it` : ""),
+    );
+  });
+}
+
+/** What is actually left before this milestone ships, in one or two lines. */
+function standingLine(milestone, standing) {
+  if (!standing.total) return null;
+  const named = standing.declared
+    ? `requires ${milestone.requires.join(", ")}`
+    : "requires every ticket in it, less what is cancelled or owned by a person";
+  const who = (o) => `${o.item} (${o.owner === AGENT_OWNER ? o.status : o.owner})`;
+  const lines = [`  ${named}`];
+  // A ghost or a ticket in another milestone holds the milestone open on its own, and each
+  // says so on its own line - so the outstanding line is only printed when it has names.
+  if (standing.complete) lines.push("  complete");
+  else if (standing.outstanding.length) lines.push(`  still outstanding: ${standing.outstanding.map(who).join(", ")}`);
+  else if (!standing.missing.length) lines.push("  nothing outstanding - nothing it requires can reach done/");
+
+  const gone = standing.missing.filter((r) => !standing.elsewhere.some((e) => e.item.toUpperCase() === r));
+  if (gone.length)
+    lines.push(`  requires ${gone.join(", ")}, which ${gone.length === 1 ? "is" : "are"} not on the board at all`);
+  if (standing.elsewhere.length)
+    lines.push(
+      `  requires ${standing.elsewhere.map((e) => `${e.item} (in ${e.milestone || "no milestone"})`).join(", ")}, ` +
+        `which ${standing.elsewhere.length === 1 ? "is" : "are"} not in ${milestone.id}`,
+    );
+  if (standing.excused.length) lines.push(`  not blocking it: ${standing.excused.map(who).join(", ")}`);
+  return lines.join("\n");
 }
 
 function cmdMilestoneShow(root, positional) {
@@ -1910,12 +3001,14 @@ function cmdMilestoneShow(root, positional) {
     fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
   }
 
-  const tickets = readTickets(root).filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase());
-  const groups = STATUSES.map((status) => ({
+  const all = readTickets(root);
+  const tickets = all.filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase());
+  const groups = ALL_STATUSES.map((status) => ({
     status,
     tickets: tickets.filter((t) => t.status === status).map(({ id, title }) => ({ id, title })),
   }));
   const counts = { total: tickets.length, done: tickets.filter((t) => t.status === "done").length };
+  const standing = milestoneStanding(milestone, all);
 
   // A milestone with no goal is the thing a fresh session most needs told, so it leads the hint.
   const hint = milestone.goal
@@ -1936,8 +3029,11 @@ function cmdMilestoneShow(root, positional) {
     ),
     "",
     `${counts.done}/${counts.total} done`,
+    standingLine(milestone, standing),
     `  ${hint}`,
-  ].join("\n");
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
 
   out(
     {
@@ -1951,6 +3047,8 @@ function cmdMilestoneShow(root, positional) {
       body: milestone.body,
       counts,
       groups,
+      requires: milestone.requires,
+      standing,
       hint,
     },
     human,
@@ -1959,6 +3057,125 @@ function cmdMilestoneShow(root, positional) {
 
 // The user's stop outranks the loop. `pause` quiets the keep-going hook; the next
 // `factory next` is the declaration that work resumes, so it lifts the pause itself.
+// ─────────────────────────────────────────── agents
+
+// A spawned agent's brief lived in the orchestrator's transcript and nowhere else, so a
+// compaction erased it - and AGENTS.md tells the orchestrator to respawn a stalled agent
+// "with the same brief". Twice that could not be done and the work was redone by hand.
+// So a brief is a file, under .factory/agents/ rather than .factory/state/: state is
+// per-session scratch and untracked, while a brief has to survive both a compaction and
+// a delete. The record is transient in one sense only - it stops being in flight - and
+// that is a field in the file, not a reason to keep the file somewhere disposable.
+function agentsDir(root) {
+  return path.join(root, HOME, "agents");
+}
+
+function agentName(given) {
+  const name = String(given || "")
+    .trim()
+    .replace(/\.md$/, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!name) fail("bad-args", "an agent needs a name, such as build-F003 or verify-F003");
+  return name;
+}
+
+function readAgents(root) {
+  const dir = agentsDir(root);
+  if (!fs.existsSync(dir)) return [];
+  const agents = [];
+  for (const file of fs.readdirSync(dir).sort()) {
+    if (!file.endsWith(".md")) continue;
+    let text;
+    try {
+      text = fs.readFileSync(path.join(dir, file), "utf8");
+    } catch (e) {
+      if (e.code === "ENOENT") continue;
+      throw e;
+    }
+    const { data, body } = parseFrontmatter(text);
+    const at = sectionRange(body, "Brief");
+    const brief = (at ? body.slice(at.start, at.end).replace(/^## Brief[ \t]*\n/, "") : body).trim();
+    agents.push({
+      name: data.agent || file.replace(/\.md$/, ""),
+      ticket: data.ticket || null,
+      kind: data.kind || null,
+      started: String(data.started || "").trim(),
+      finished: String(data.finished || "").trim(),
+      inFlight: !String(data.finished || "").trim(),
+      brief,
+      path: path.join(PATHS.agents, file),
+    });
+  }
+  return agents;
+}
+
+function cmdAgentStart(root, positional, flags) {
+  const name = agentName(positional[0] || flags.name);
+  const brief = String(flags.brief || positional.slice(1).join(" ") || "").replace(/\s+/g, " ").trim();
+  if (!brief) {
+    fail("bad-args", "say what the agent was asked to do, in the words it was given", {
+      command: `${FACTORY} agent start build-F003 --ticket F003 --brief "make F003's Done when list true"`,
+    });
+  }
+  const ticket = flags.ticket ? String(flags.ticket).toUpperCase() : "";
+  if (ticket && !findTicket(root, ticket)) fail("no-such-ticket", `no ticket with id ${ticket}`);
+  fs.mkdirSync(agentsDir(root), { recursive: true });
+  const file = path.join(agentsDir(root), `${name}.md`);
+  fs.writeFileSync(
+    file,
+    [
+      "---",
+      `agent: ${name}`,
+      `ticket: ${ticket}`,
+      `kind: ${flags.kind || ""}`,
+      `started: ${new Date().toISOString()}`,
+      "finished:",
+      "---",
+      "",
+      "## Brief",
+      "",
+      brief,
+      "",
+    ].join("\n"),
+  );
+  const rel = path.join(PATHS.agents, `${name}.md`);
+  out(
+    { status: "ok", command: "agent start", agent: name, ticket: ticket || null, path: rel },
+    `${name} is in flight, brief at ${rel}\n  when it reports: ${FACTORY} agent done ${name}`,
+  );
+}
+
+function cmdAgentDone(root, positional) {
+  const name = agentName(positional[0]);
+  const file = path.join(agentsDir(root), `${name}.md`);
+  if (!fs.existsSync(file)) {
+    fail("no-such-agent", `no brief for ${name}`, { command: `${FACTORY} agent list` });
+  }
+  const text = fs.readFileSync(file, "utf8");
+  const stamp = new Date().toISOString();
+  const has = /^finished:.*$/m;
+  fs.writeFileSync(file, has.test(text) ? text.replace(has, `finished: ${stamp}`) : text);
+  const rel = path.join(PATHS.agents, `${name}.md`);
+  out(
+    { status: "ok", command: "agent done", agent: name, finished: stamp, path: rel },
+    `${name} is no longer in flight; its brief stays at ${rel}`,
+  );
+}
+
+function cmdAgentList(root, flags) {
+  const all = readAgents(root);
+  const agents = flags.all ? all : all.filter((a) => a.inFlight);
+  const human = agents.length
+    ? agents
+        .map((a) => `  ${a.name.padEnd(22)} ${a.ticket || "-"}  started ${a.started || "?"}${a.inFlight ? "" : "  finished"}\n    ${a.brief.split("\n")[0]}`)
+        .join("\n")
+    : flags.all
+      ? "no agent briefs recorded"
+      : "no agent is in flight";
+  out({ status: "ok", command: "agent list", agents, inFlight: all.filter((a) => a.inFlight).length }, human);
+}
+
 const PAUSE_FILE = ["state", "hook-pause"];
 
 function cmdPause(root) {
@@ -1981,13 +3198,18 @@ function cmdNext(root, flags) {
   // Whatever the board says, a broken install is the more urgent answer, so it rides along
   // with every shape `next` can return rather than only the ones that happen to be quiet.
   const stale = staleInstall(root);
+  const behind = harnessBehind(root);
 
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
   const doneIds = new Set(tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
-  const open = tickets.filter((t) => t.status !== "done");
-  const counts = { open: open.length, done: tickets.length - open.length };
+  const cancelledIds = new Set(tickets.filter((t) => t.status === "cancelled").map((t) => t.id.toUpperCase()));
+  const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
+  const counts = { ...boardCounts(tickets), ...(cancelledIds.size ? { cancelled: cancelledIds.size } : {}) };
+  // Who is asking. A session that claimed work under its own name gets it back; every
+  // other session, and a plain `next`, walks past it.
+  const as = flags?.as ? String(flags.as).trim() : "";
 
   // The same item in the same place three calls running is a loop, not progress. The
   // record lives in .factory/state/last-next; the stall is reported, never enforced.
@@ -2010,17 +3232,21 @@ function cmdNext(root, flags) {
   };
 
   const say = (obj, human) => {
-    const body = { command: "next", ...obj, ...counts, ...(resumed ? { resumed: true } : {}), ...(stale ? { stale } : {}) };
-    out(body, human + (stale ? `\n\nstale install: ${stale.message}` : ""));
+    const body = { command: "next", ...obj, ...counts, ...(resumed ? { resumed: true } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
+    out(body, human + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : ""));
   };
 
   const unblocked = [];
   const blocked = [];
   const waiting = [];
+  const stalledOutside = []; // status blocked: needs a change nobody here can make
+  const theirs = []; // owned by somebody who is not this agent
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
-    if (t.waitingOn) waiting.push(t);
-    else if (missing.length) blocked.push({ ...t, missing });
+    if (t.status === "blocked") stalledOutside.push(t);
+    else if (!mine(t, as)) theirs.push(t);
+    else if (t.waitingOn) waiting.push(t);
+    else if (missing.length) blocked.push({ ...t, missing, dead: missing.filter((b) => cancelledIds.has(b.toUpperCase())) });
     else unblocked.push(t);
   }
 
@@ -2038,7 +3264,9 @@ function cmdNext(root, flags) {
       const fresh = tickets.length === 0;
       const reason = fresh
         ? "No tickets yet."
-        : "Every ticket is in done/.";
+        : cancelledIds.size
+          ? `Every ticket is in done/ or cancelled/ (${cancelledIds.size} cancelled).`
+          : "Every ticket is in done/.";
       // The CLI reports the state of the board. Deciding what that means about this
       // particular project is the agent's job, so the instruction says what to weigh
       // rather than encoding a guess about which files matter.
@@ -2061,6 +3289,29 @@ function cmdNext(root, flags) {
         `${blocked.length} item${blocked.length === 1 ? "" : "s"} blocked, waiting on ${on.join(", ")}, which ${on.length === 1 ? "does" : "do"} not exist or ${on.length === 1 ? "is" : "are"} not in done/.`,
       );
     }
+    // A blocker that was cancelled will never reach done/, so the ticket behind it is
+    // parked for good unless somebody clears the order. That is not "blocked", it is broken.
+    const dead = [...new Set(blocked.flatMap((t) => t.dead))];
+    if (dead.length) {
+      parts.push(
+        `${dead.join(", ")} ${dead.length === 1 ? "was" : "were"} cancelled and will never reach done/, so ` +
+          `${blocked.filter((t) => t.dead.length).map((t) => t.id).join(", ")} can never unblock: ${FACTORY} ticket block <id> --clear, or cancel ${blocked.filter((t) => t.dead.length).length === 1 ? "it" : "them"} too.`,
+      );
+    }
+    // A ring of blocked-by is the one board state a session cannot read its way out of:
+    // every ticket on it points at another that is also waiting, so counting what they wait
+    // on says nothing. Name the ring, say the word, and name the way out.
+    const rings = blockedCycles(open).filter((ring) =>
+      ring.some((id) => blocked.some((t) => t.id.toUpperCase() === id)),
+    );
+    for (const ring of rings) {
+      parts.push(
+        `${[...ring, ring[0]].join(" -> ")} is a cycle: each waits on the next, so none of them can ever reach ` +
+          `done/. Break it with ${FACTORY} ticket block <id> --clear on any one of them, or cancel them.`,
+      );
+    }
+    for (const t of stalledOutside) parts.push(`${t.id} is blocked on something outside this board.`);
+    for (const t of theirs) parts.push(`${t.id} belongs to ${t.owner}, not to you.`);
     for (const t of waiting) parts.push(`${t.id} waits on you: ${t.waitingOn}`);
     const reason = `Nothing unblocked. ${parts.join(" ")}`;
     return say(
@@ -2069,9 +3320,19 @@ function cmdNext(root, flags) {
         item: null,
         reason,
         ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn })) } : {}),
+        ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
+        ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
+        ...(dead.length ? { cancelledBlockers: dead } : {}),
+        ...(rings.length ? { cycles: rings } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.`
-          : `${FACTORY} ticket list`,
+          : theirs.length
+            ? `Everything left belongs to somebody else. ${FACTORY} next --as <your name> if one of these is yours, or ${FACTORY} ticket own <id> --clear to take it back.`
+            : stalledOutside.length
+              ? `${FACTORY} ticket move <id> todo puts one back in the queue when the outside change lands.`
+              : rings.length
+                ? `${FACTORY} ticket block <id> --clear on one ticket of the cycle, then ${FACTORY} next.`
+                : `${FACTORY} ticket list`,
       },
       `stop\n  ${reason}`,
     );
@@ -2111,6 +3372,9 @@ function cmdNext(root, flags) {
   }
 
   const ordering = orderingProse(root, pick);
+  // The shape of what is being handed out, said at the moment somebody is about to build
+  // it. Never a refusal: a hub or a long chain is sometimes exactly right.
+  const warnings = shapeWarnings(root, tickets, [pick.id], pick.milestone || null);
 
   say(
     {
@@ -2124,12 +3388,15 @@ function cmdNext(root, flags) {
       status: pick.status,
       reason: why,
       hint,
+      owner: pick.owner,
       ...(stalled ? { stalled } : {}),
       ...(ordering ? { ordering } : {}),
+      ...(warnings.length ? { warnings } : {}),
     },
     `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}` +
       (stalled ? `\n  ${hint}` : "") +
-      (ordering ? `\n\n  ${ordering.message}` : ""),
+      (ordering ? `\n\n  ${ordering.message}` : "") +
+      warningLines(warnings),
   );
 }
 
@@ -2151,13 +3418,19 @@ const HELP = {
     usage: "factory init [directory]",
     summary: "Add the harness to a repository that already exists.",
     detail:
-      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites a file the project already has; anything present is left alone and listed as skipped. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. Follow it with the adopt skill to map existing decisions and todos into tickets.",
   },
   update: {
-    usage: "factory update [directory]",
+    usage: "factory update [directory] [--dry-run]",
     summary: "Refresh a project's vendored CLI and its harness skills from this harness.",
     detail:
-      "Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
+      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
+  },
+  report: {
+    usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
+    summary: "Tell the user where their request stands, in a few plain bullets. Run it when a ticket lands in done.",
+    detail:
+      "Prints the report and keeps it at the top of .factory/progress.md, so the chat and the file say the same and a person who was away reads the top and knows. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint.",
   },
   pause: {
     usage: "factory pause",
@@ -2166,28 +3439,34 @@ const HELP = {
       "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The next `factory next` removes the file, because asking for work is the declaration that the loop is back on.",
   },
   next: {
-    usage: "factory next [--peek] [--json]",
+    usage: "factory next [--as <owner>] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>]\nfactory ticket move <id> <' + STATUSES.join("|") + '>\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>]\nfactory ticket show <id>\nfactory ticket renumber <path>',
-    summary: "Create, list, show, move, and renumber tickets.",
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket renumber <path>',
+    summary: "Create, list, show, move, own, record checks on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records who holds a ticket. It defaults to `agent`, and any other value is a person or another session: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction.",
+  },
+  agent: {
+    usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
+    summary: "Record a spawned agent's brief on disk, so a lost context can respawn it.",
+    detail:
+      "A brief written only in the orchestrator's transcript dies with the transcript, and the working agreement says to respawn a stalled agent with the same brief. start writes .factory/agents/<name>.md with the brief, the ticket and the start time; done stamps it finished and leaves the file; list names the agents still in flight. The folder is tracked in git, unlike .factory/state/, because a brief has to survive both a compaction and a delete.",
   },
   milestone: {
-    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>',
-    summary: "Create, list, and show milestones.",
+    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>\nfactory milestone requires <id> <ticket-ids...> | --clear',
+    summary: "Create, list, and show milestones, and name the tickets one will not ship without.",
     detail:
-      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. list gives each milestone its ticket counts and marks one whose Goal is still the scaffold placeholder as undefined. show prints the file plus its tickets grouped by status - one command to see what a milestone is and where it stands.",
+      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. requires names the milestone's required outcomes in its `requires:` frontmatter, and those tickets alone decide whether it is complete - everything else in the milestone is welcome and not load-bearing. With requires empty, every ticket in the milestone decides, less the ones nothing here can move: cancelled work and work a person owns. That is the whole point of the field. Completion used to mean 'no ticket of mine is outside done/', which one cancelled or handed-over ticket made permanently unreachable, so the signal that says 'this is the natural place to verify' would never fire again. list gives each milestone its ticket counts, marks one whose Goal is still the scaffold placeholder as undefined, and marks a complete one complete. show prints the file plus its tickets grouped by status, what it requires, what is still outstanding and what is no longer blocking it.",
   },
   skills: {
     usage: "factory skills list\nfactory skills enable <name>\nfactory skills disable <name>",
     summary: "Turn a project's harness skills on and off. Each change rewrites the agreement.",
     detail:
-      "A skill is a folder under .claude/skills/, and on means the folder is there. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work.",
+      "A skill is a folder under .claude/skills/. On means the harness's copy is there, off means no folder is there, and yours means a folder by that name is there that the project wrote itself - it carries no harness: true stamp, and no harness command touches it. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work.",
   },
   help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
 };
@@ -2210,28 +3489,36 @@ function cmdHelp(positional) {
     ...commands.map((c) => `  ${c.name.padEnd(10)} ${c.summary}`),
     "",
     "Every command takes --json.",
+    `A ticket's status is its folder: ${STATUSES.join(" -> ")} is the flow, and ${PARKED.join(" and ")} sit off it.`,
+    "next never returns a cancelled, a blocked, or a person-owned ticket; a cancelled one stays on the board so the decision stays findable.",
     "Exit codes: 0 ok, 2 invalid request, 3 not a factory project, 4 unexpected error.",
     "",
     "factory help <command> for detail.",
   ].join("\n");
 
   const stale = staleInstall(findRoot(process.cwd()));
+  const behind = harnessBehind(findRoot(process.cwd()));
   out(
     {
       status: "ok",
       command: "help",
       commands,
       exitCodes: { 0: "ok", 2: "invalid request", 3: "not a factory project", 4: "unexpected error" },
+      // The flow, and the two folders off it. Kept apart because they mean different
+      // things: one is the path work walks, the other is where work leaves the path.
       statuses: STATUSES,
+      parkedStatuses: PARKED,
       layout: layout(),
       ...(stale ? { stale } : {}),
+      ...(behind ? { behind } : {}),
     },
     human +
       "\n\nWhere things live:\n" +
       Object.entries(layout())
         .map(([k, v]) => `  ${k.padEnd(11)} ${v}`)
         .join("\n") +
-      (stale ? `\n\nstale install: ${stale.message}` : ""),
+      (stale ? `\n\nstale install: ${stale.message}` : "") +
+      (behind ? `\n\nharness behind: ${behind.message}` : ""),
   );
 }
 
@@ -2258,19 +3545,31 @@ function main(argv) {
       return cmdNext(requireRoot(flags), flags);
     case "pause":
       return cmdPause(requireRoot(flags));
+    case "report":
+      return cmdReport(requireRoot(flags), positional, flags);
     case "skills":
       return cmdSkills(positional, flags);
+    case "agent": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "start") return cmdAgentStart(root, positional, flags);
+      if (sub === "done") return cmdAgentDone(root, positional);
+      if (sub === "list" || !sub) return cmdAgentList(root, flags);
+      return fail("bad-args", "agent takes: start, done, list", { command: "factory help agent" });
+    }
     case "ticket": {
       const root = requireRoot(flags);
       const sub = positional.shift();
       if (sub === "new") return cmdTicketNew(root, positional, flags);
       if (sub === "move") return cmdTicketMove(root, positional);
       if (sub === "wait") return cmdTicketWait(root, positional, flags);
+      if (sub === "own") return cmdTicketOwn(root, positional, flags);
       if (sub === "block") return cmdTicketBlock(root, positional, flags);
       if (sub === "list") return cmdTicketList(root, flags);
       if (sub === "show") return cmdTicketShow(root, positional);
       if (sub === "renumber") return cmdTicketRenumber(root, positional);
-      return fail("bad-args", "ticket takes: new, move, list, show, renumber", { command: "factory help ticket" });
+      if (sub === "checks") return cmdTicketChecks(root, positional, flags);
+      return fail("bad-args", "ticket takes: new, move, own, wait, block, checks, list, show, renumber", { command: "factory help ticket" });
     }
     case "milestone": {
       const root = requireRoot(flags);
@@ -2278,7 +3577,8 @@ function main(argv) {
       if (sub === "new") return cmdMilestoneNew(root, positional);
       if (sub === "list") return cmdMilestoneList(root);
       if (sub === "show") return cmdMilestoneShow(root, positional);
-      return fail("bad-args", "milestone takes: new, list, show", { command: "factory help milestone" });
+      if (sub === "requires") return cmdMilestoneRequires(root, positional, flags);
+      return fail("bad-args", "milestone takes: new, list, show, requires", { command: "factory help milestone" });
     }
     default:
       return fail("no-such-command", `no command '${command}'`, { command: "factory help" });

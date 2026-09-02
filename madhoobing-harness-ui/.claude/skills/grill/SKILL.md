@@ -36,15 +36,20 @@ question you have not made specific enough.
 
 Answer the first pile yourself. In order, stopping when you have it:
 
-- **The internet** what are similar things and how are they implemented best practices and so on
+- **The internet.** How similar things are built, and what the best practice is.
 - **The codebase.** How does it already solve this shape of problem? Existing conventions beat your
   defaults.
 - **The project's own docs**, README, CI config, and `.factory/memory.md` for decisions already made.
 - **Dependency docs**, for what the libraries in use actually support.
 - **The web**, for anything still open.
 
+Then check the access the work will need: the accounts, services, repositories, API keys and
+permissions. Try each one now. A missing one is a question for the user pile, asked in the same
+batch as the product decisions. Met mid-build instead, it stops the work with nobody there to
+answer.
+
 **Done when:** every research question is answered with a source you can point at, or proven
-unanswerable and moved to the user pile.
+unanswerable and moved to the user pile, and every access the work needs is tried or asked for.
 
 ## 3. Grill again
 
@@ -86,6 +91,23 @@ Record any product decision the user made in `.factory/memory.md` as you go.
 **Done when:** the tickets cover the whole requirement, and someone who was not in the conversation
 could build from them.
 
+## 7. Show the plan, get the one go, say so
+
+Put the plan in front of the user as a page they can annotate: the `plan-review` skill has the
+how. This is the one approval, and it comes at the end of grilling, not as a second stop later.
+Apply what they mark, and when they say go, print exactly this line:
+
+```
+Grilling done. Moving to implementing.
+```
+
+That line is the handoff. From it on, the user can leave: you do not stop for a question grilling
+could have asked. A question that truly could not have been asked goes through
+`./factory ticket wait`, and the rest of the goal goes on.
+
+**Done when:** the user said go, the line is printed, and the first ticket is in progress.
+
 ## The point
 
-Every question you answer by research is a round trip the user did not have to make. Grill the user to get the required details from him
+Every question you answer by research is a round trip the user did not have to make. Grill the
+user for the details only they can give.

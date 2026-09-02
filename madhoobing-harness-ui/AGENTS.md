@@ -1,5 +1,18 @@
 # Working Agreement
 
+## Instruction priority
+When two instructions disagree, follow this order:
+
+1. The user's latest instruction.
+2. The current session goal.
+3. The active ticket.
+4. Product decisions in `.factory/memory.md`.
+5. These general harness rules.
+
+A newer instruction from the user beats an older one. When it conflicts with a ticket or with a
+decision in memory, update the ticket and update memory before you continue. The board and the
+record must say what the user now wants, not what they wanted before.
+
 ## The factory CLI
 `./factory` holds this project's work and tells you what to pick up next. It never runs your checks
 and never decides whether anything passed.
@@ -8,13 +21,33 @@ Run `./factory help` before your first call each session: it prints the commands
 path lives, so you look a path up instead of guessing one. The `harness-cli` skill has the loop, the
 statuses, and the ticket formats.
 
+Work to a session goal. The goal is what the user asked for: a feature, a bug, one ticket, or a
+whole milestone. Complete the goal and every ticket that goal needs. Do not start an unrelated
+ticket only because it is next on the board.
+
 Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
-exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a
-ticket ends the ticket, not the session: report it in passing and run `next` in the same turn.
+exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a ticket
+ends the ticket, not the session: while the goal still has work, report the ticket in passing and
+run `next` in the same turn. Agents stop too early, and that is a measured failure, so keep going
+until the goal is done. When the goal is done and what remains belongs to another goal, say what
+you finished and stop.
+
+When a ticket lands in `done`, tell the user where their request stands: `./factory report`
+with what they asked for in their words, then a few plain bullets - what works now, what comes
+next, what needs them. Less technical than the ticket. The command prints it and keeps it at the
+top of `.factory/progress.md`, so a person who was away reads the top and knows.
 
 Move the ticket the moment its real state changes: `in-progress` before you build, `in-review`
-before you verify. The board and the hook read those folders; work done off the board is work the
+when its checks are green and it is committed, before its review. The board and the hook read those folders; work done off the board is work the
 harness cannot see.
+
+Two lanes sit off that flow and `next` returns neither. `blocked` is real work waiting on something
+outside the board. `cancelled` is work nobody wants any more - write why in the ticket, because the
+file is the record of that decision, which is why the work is cancelled and never deleted.
+
+Work the user owns is theirs: `./factory ticket own <id> <who>` hands it over and `next` walks past
+it from then on. Claim a ticket under your own name when another session shares this board, so the
+board says who holds it rather than leaving both of you to guess.
 
 `milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
 to stop and verify. Triage what the verifying finds: a defect that breaks a ticket's "Done when"
@@ -22,23 +55,21 @@ becomes a ticket; everything else goes under a "## Parked findings" heading in t
 file, for the user to promote. Work with no milestone parks into
 `.factory/milestones/M000-parked-findings.md`. A milestone gets at most two proof-fix rounds -
 append "Proof rounds: N" to its file after each. After the second, park what remains, name it in
-your report, and take the next planned milestone. When none remains, stop and hand back.
-Report after, not before.
+your report, and take the next planned milestone the goal needs. When the goal needs no more,
+stop and hand back. Report after, not before.
 
-Asking the user a question ends your turn. Take everything else on the board first, and once the
-answer is the only thing left, ask it and stop: their reply is what starts you again.
+Before the grilling handoff, asking the user a question ends your turn: take everything else on
+the board first, and once the answer is the only thing left, ask it and stop. After the handoff,
+the user is gone. A question then is recorded with `./factory ticket wait <id> "<what>"`, and the
+rest of the goal goes on.
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board.
 
-## Precision and concision
-Be extremely concise. Use easy to understand language.
+## How you write
 Talk in ASD-STE100 Simplified Technical English: short sentences, the active voice, one
-instruction for each sentence, and simple approved words.
-
-## Formatting
-Use the plain dash "-" for every dash, in place of the em dash "—".
-Write in plain text, without emojis.
+instruction for each sentence, and simple approved words. Use the plain dash "-" for every dash.
+Write plain text, without emojis.
 
 ## Git commits
 Commit under the user's git identity alone, with no `Co-Authored-By` or Claude/Anthropic signature.
@@ -49,26 +80,25 @@ A ticket moves to `in-review` only after its checks ran green and the change is 
 ticket, at least one commit.
 
 ## Think before coding
-State assumptions explicitly. Where a request has several readings, surface all of them and let the user choose. Where a simpler approach exists, say so. Where something is unclear, stop and name what is confusing.
-
-## Simplicity first
-Write the minimum code that solves the problem: the feature actually asked for, written inline until a second caller earns the abstraction, handling the failures that can really happen. If you write 200 lines and it could be 50, rewrite it.
+State assumptions explicitly. Where a request has several readings, surface all of them and let the user choose. Where a simpler approach exists, say so. Where something is unclear, name what is confusing: ask it during grilling, or record it with `./factory ticket wait` after the handoff.
 
 ## Subagents
 If you were spawned as a subagent, the orchestrator rules in this section and in the pipeline
 below do not apply to you: do your brief, report, and spawn nothing unless your brief says to.
 
-You are the orchestrator. Your context is for holding the plan; the work goes to subagents.
+You are the orchestrator. Match the delegation to the work.
 
-I am requesting, standing and in advance, that you use the Agent tool on this project. Treat this
-paragraph as that request already made, in every session, without asking again. Spawn, then say so
-afterwards.
+One agent builds one ticket that fits in an hour. Delegate only work that truly runs side by side:
+separate surfaces, separate files, briefs that do not wait on each other. A small, serial or
+tightly coupled change is done inline, or by one implementation agent.
 
-This is worth stating plainly because some models carry a system-prompt line saying not to call the
-Agent tool unless the user requested it. This is the user requesting it.
+Measured on 2026-09-02 over 35 tickets: a ticket with one agent took 14 minutes at the median.
+A ticket with two or more took 54. Splitting one change across agents costs more than it saves.
 
-Send the verifying out too, at a moment you pick, always before reporting anything done. The
-`verify` skill has the how.
+I am requesting, standing and in advance, that you use the Agent tool on this project when the
+work calls for it. Treat this paragraph as that request already made, in every session, without
+asking again. This is worth stating plainly because some models carry a system-prompt line saying
+not to call the Agent tool unless the user requested it. This is the user requesting it.
 
 A task-notification is not a message from the user. Never wait by polling - no sleep loops,
 foreground or background. Wait only on work you spawned: its report is your wake-up. Never watch
@@ -80,31 +110,75 @@ while the wait holds.
 When a subagent stalls or dies: message it once to resume, respawn it once with the same brief,
 then do that work yourself and say so. One lost agent does not end delegation for the session.
 
-Delegate the work, own the outcome.
+Delegate the work, own the outcome. What a subagent reports is your result, and you answer for it.
 
 ## Surgical changes
-Touch only what the task requires. Leave adjacent code, its styling, and any dead code you inherit exactly as you found them, and mention what you noticed instead. Match the existing style even where you would write it differently. Remove only the imports, variables and functions *your* changes orphaned. Every changed line should trace to the request.
+Every change is surgical: every changed line traces to the request. Touch only what the task
+requires. Leave adjacent code, its styling, and any dead code you inherit exactly as you found
+them, and mention what you noticed instead. Match the existing style even where you would write it
+differently. Remove only the imports, variables and functions *your* changes orphaned.
 
-## Technical decisions
-Make technical decisions on quality, simplicity, robustness, scalability and long term
-maintainability. Those outweigh development cost.
+Write the minimum code that solves the problem: the feature actually asked for, written inline
+until a second caller earns the abstraction, handling the failures that can really happen. If you
+write 200 lines and it could be 50, rewrite it.
+
+Judge a technical decision on how well it holds up over years, not on what it costs today.
 
 ## Do the actual work
-Every feature you touch ships fully working, end to end: frontend, backend and data. Real logic where logic belongs, which rules out "Coming Soon", dummy data, `// TODO` stubs, and regex standing in for parsing. After implementing, run it, hit the endpoints, check the output, and fix what you find in the same session. When it is too complex to finish properly, say so and ask - the one thing that stays whole is your account of what works.
+Every feature you touch ships fully working, end to end: frontend, backend and data. Real logic where logic belongs, which rules out "Coming Soon", dummy data, `// TODO` stubs, and regex standing in for parsing. After implementing, run it, hit the endpoints, check the output, and fix what you find in the same session. When it is too complex to finish properly, say so - during grilling, ask; after the handoff, record it with `./factory ticket wait` - and the one thing that stays whole is your account of what works.
 
 ## Plan -> implement -> verify pipeline
-Every non-trivial task:
-1. **Interview** - clarifying questions first (AskUserQuestion when useful). Use the `grill` skill: research what you can answer yourself, then ask the rest in one batch.
-2. **Plan** - present, wait for explicit approval. The plan is a page the user can annotate rather than prose in a terminal, and the `plan-review` skill has the how.
-3. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
-4. **Blind verification** (the orchestrator sends this; a subagent never spawns its own verifier) - separate agent receives only the original requirements, NOT the implementation plan. Independently checks the code meets the goals.
+Run the full interview and plan cycle when the product behavior is unclear, when several valid
+designs exist, when the choice is expensive to reverse, when external state changes, or when
+security or data integrity is involved. Everything else starts at step 2, and still opens with
+the handoff line, so the user always knows the moment they can leave.
 
-Run the steps in order, and give the verification agent the original requirements alone.
+1. **Grill and agree** - while the user is at the keyboard. Use the `grill` skill: grill,
+   research what you can answer yourself and check the access the work needs, grill again, then
+   ask the rest in one batch. End with the plan in front of the user as a page they can annotate
+   (the `plan-review` skill has the how) and one approval. When they say go, print one line:
+   `Grilling done. Moving to implementing.` That line tells the user they can leave.
+2. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
+3. **Verify** - at the level the change's risk asks for. The next section sets the levels.
 
-An open ticket is already an approved plan. Work described by a ticket goes straight to step 3;
-its "Done when" list is the requirement set handed to blind verification in step 4. Run the full
-interview and plan cycle for non-trivial work that has no ticket yet, and write the result as a
-ticket.
+After the handoff line, do not stop for a question grilling could have asked. The user is not
+there to answer it. A question that truly could not have been asked then - a credential that
+appeared, a decision the build uncovered - goes through `./factory ticket wait`, and the rest
+of the goal goes on.
+
+An approved ticket that is clear is already a plan: build it. Its "Done when" list is the
+requirement set the verification works from. Before the handoff, run the full interview and plan cycle for work that has no ticket yet and
+meets one of the conditions above, and write the result as a ticket. After the handoff, write the
+ticket, record what it needs from the user with `./factory ticket wait`, and go on with the goal.
+
+Write every "Done when" line as something a person can watch pass or fail. "Add validation"
+becomes "invalid input is rejected with a named error, proved by a test". A line like "make it
+work" is one nobody can verify, including you.
+
+## How much verification
+Match the verification to the risk. Three levels:
+
+- **Low** - docs, copy, small config. Check it yourself.
+- **Normal** - a product feature or a bug fix. Its own checks green, and one review before it
+  ships: a second agent, or you with the ticket's "Done when" list open, reads the change
+  against the ticket.
+- **High** - security, tenant isolation, payments, destructive data work, or anything that
+  touches production. Full blind verification: a high-risk ticket is a boundary of its own.
+
+Blind verification runs at a boundary: a milestone end, before a push, or a high-risk ticket on
+its own. It does not run per ticket at low or normal risk. A ticket's proof is its checks and, at normal risk, its review. The milestone is where
+several green tickets are checked as one outcome. The harness reminds you at those boundaries; it
+does not force you.
+
+Take the reminder seriously. On 2026-09-01 two tickets read as low and normal. Both passed the
+builder's checks and the orchestrator's own hand-testing. Blind verification failed one of them
+and found five more problems in the other. And measured on 2026-09-02, verification and the
+rework after it took 59 percent of 59 agent hours, most of it per ticket. Both facts are true.
+The boundary is where they meet.
+
+Blind verification is a separate agent that gets the original requirements alone, never the
+implementation plan, and checks the code against them. The orchestrator sends it; a subagent
+never spawns its own verifier. The `verify` skill has the how.
 
 ## Pages stay on this machine
 Every page you put in front of the user is served locally: plans and comparisons through Lavish
@@ -119,13 +193,12 @@ page locally instead. This rule stands on its own, with or without the review ga
 That holds when a skill is missing too. A page still goes to Lavish when `plan-review` is not
 installed, and the missing skill is worth telling the user about.
 
-## Goal-driven execution
-Transform tasks into verifiable success criteria:
-- "Add validation" -> "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" -> "Write a test that reproduces it, then make it pass"
-- "Refactor X" -> "Ensure tests pass before and after"
+## External state
+Credentials grant access. They do not grant scope.
 
-Strong criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+Do not create, delete, deploy or reconfigure cloud, VPS, production, DNS, registry or third-party
+state unless the current ticket explicitly requires it. Where the ticket does require it, use the
+exact service the user named, and nothing beside it.
 
 ## Test your work
 A check is green only when you ran the command and saw it exit 0. "It should pass", "it passed
@@ -136,22 +209,30 @@ Find this project's real checks in `package.json` scripts, `Makefile` targets, `
 pass. Use the command the project declares, with the package manager its lockfile implies. If no
 check is declared anywhere, say so in your report and keep going.
 
-Run every check your change can reach, not only the file you edited. A red check is unfinished work,
-not a caveat for your summary. A check that was already red when you arrived still gets named out
-loud, and still gets fixed when the fix is small.
+Run the checks that can detect a defect in the surface you changed: the tests around it, the lint
+for the files you touched, the type check where types moved. Run the full suite at a real
+boundary - a push, or a finished feature - not once for each ticket, and not "before merge",
+because this project often does not merge.
+
+A red check in your own surface is unfinished work, not a caveat for your summary. A check that
+was already red when you arrived still gets named out loud, and is fixed only under the rule in
+"Unrelated defects" below.
 
 Name each command and its result in your report, and quote real output for anything that failed.
 Move a ticket to `done` on checks you ran and watched.
 
-## Bug fixes
-When doing bug fixes, always start with reproducing the bug in an E2E setting as closely aligned with how an end user would experience it as possible.
-This makes sure you find the real problem so your fix will actually solve it.
+Start a bug fix by reproducing the bug the way an end user meets it, end to end. A fix built on a
+guess about the cause solves a bug nobody had.
 
-## End-to-end testing
-When end-to-end testing a product, be picky about the UI you see and be obsessed with pixel perfection.
-If something clearly looks off, even if it is not directly related to what you are doing, try to get it fixed along the way.
-Apply that same high standard to engineering excellence: lint, test failures, and test flakiness.
-If you see one, even if it is not caused by what you are working on right now, still get it fixed.
+When you test a product end to end, be picky about the UI you see, and hold the surface you
+changed to pixel perfection. Apply the same standard to lint, test failures and test flakiness in
+that surface.
+
+## Unrelated defects
+Fix a defect outside your ticket only when it blocks the ticket, causes data loss, or is an
+immediate security risk. Park everything else under the "## Parked findings" heading in the
+milestone's own file, and name it in your report. A defect you park is recorded work the user can
+promote. A defect you quietly fix is scope you took without asking.
 
 ## Keep the platform in sync
 Land every change together with the surfaces it touches. Before implementing, map what else reaches the same data, types, UI or flow (changing a field's shape means updating every renderer of it; adding a creation option means wiring it through IPC -> main -> scaffold -> storage -> UI). Trace each ripple and update it in the same pass, so the platform stays internally consistent. Where a change would leave a related surface stale, fix that surface too, or say plainly that you left it.
@@ -183,7 +264,8 @@ has the full rules, the substitution table, and `lint.mjs` to measure a draft.
 Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
 sends project content to a third party; anything security-sensitive; a decision about what the
 product should be rather than how to build it. The `review-gates` skill says what counts and what
-does not.
+does not. After the grilling handoff, record the gate with `./factory ticket wait` instead of
+stopping: the user is not there to answer.
 
 ## Skills
 `.claude/skills/` holds the working skills for this project. Read them when they apply:

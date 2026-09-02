@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness UI: optional skills, and five fixes</title>
+<style>
+  /* The app's own tokens, so the plan looks like the product it is about. */
+  :root{
+    --violet-500:#6B5CFF; --violet-400:#8A7DFF; --violet-600:#5546E8;
+    --work:#17C4A0; --wait:#FFB020; --fail:#FF5C5C; --idle:#8A93A3;
+    --r-sm:6px; --r-md:9px; --r-lg:14px;
+    --f-sans:ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;
+    --f-mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+    --bg:#F6F7F9; --surface:#FFFFFF; --raised:#FFFFFF; --sunken:#EDEFF3;
+    --line:#E1E5EC; --line-soft:#EDF0F5;
+    --text:#12151A; --text-2:#525B6B; --text-3:#7C8494;
+    --accent:var(--violet-600); --accent-bg:#6B5CFF14; --accent-line:#6B5CFF3D;
+    --track:#E7EAF0;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0E1013; --surface:#15181D; --raised:#1B1F26; --sunken:#0A0C0F;
+      --line:#252A33; --line-soft:#1D222A;
+      --text:#E8EBF1; --text-2:#A8B0BF; --text-3:#727B8B;
+      --accent:var(--violet-400); --accent-bg:#6B5CFF1F; --accent-line:#6B5CFF4D;
+      --track:#22262E;
+    }
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.6 var(--f-sans);
+       -webkit-font-smoothing:antialiased}
+  .wrap{max-width:940px;margin:0 auto;padding:56px 24px 120px}
+  .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+  code{font-family:var(--f-mono);font-size:.88em;background:var(--sunken);
+       border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px}
+  h1{font-size:31px;line-height:1.2;margin:0 0 10px;letter-spacing:-.02em;font-weight:640}
+  h2{font-size:20px;margin:0 0 6px;letter-spacing:-.01em;font-weight:620}
+  h3{font-size:15.5px;margin:0 0 6px;font-weight:620}
+  p{margin:0 0 12px;color:var(--text-2);max-width:70ch}
+  p strong,li strong{color:var(--text);font-weight:600}
+  .lede{font-size:16.5px;color:var(--text-2);max-width:68ch;margin-bottom:6px}
+  .eyebrow{display:flex;align-items:center;gap:12px;margin:44px 0 16px;
+           font:600 10.5px/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;
+           color:var(--text-3)}
+  .eyebrow::after{content:"";flex:1;height:1px;background:var(--line)}
+  section{margin-bottom:8px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+        padding:22px 24px;margin-bottom:14px}
+  .card > :last-child{margin-bottom:0}
+  ul{margin:0 0 12px;padding-left:20px;color:var(--text-2)}
+  li{margin-bottom:6px}
+  .tag{display:inline-block;font:600 10.5px/1 var(--f-mono);letter-spacing:.08em;
+       text-transform:uppercase;padding:4px 7px;border-radius:5px;
+       background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-line);
+       vertical-align:2px;margin-left:8px}
+  .tag-bug{background:#FF5C5C1a;color:var(--fail);border-color:#FF5C5C40}
+  .tag-new{background:#17C4A01a;color:var(--work);border-color:#17C4A040}
+  table{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:14px}
+  th{text-align:left;font:600 10.5px/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;
+     color:var(--text-3);padding:0 12px 9px 0;border-bottom:1px solid var(--line)}
+  td{padding:11px 12px 11px 0;border-bottom:1px solid var(--line-soft);
+     color:var(--text-2);vertical-align:top}
+  td:first-child{color:var(--text);font-weight:550;white-space:nowrap}
+  .scroller{overflow-x:auto}
+  pre{background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-md);
+      padding:14px 16px;overflow-x:auto;font:13px/1.65 var(--f-mono);color:var(--text-2);
+      margin:0 0 14px}
+  .mermaid{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+           padding:20px;margin:0 0 14px;text-align:center;overflow-x:auto}
+  .now-next{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  @media(max-width:680px){.now-next{grid-template-columns:1fr}}
+  .box{border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px;
+       background:var(--sunken)}
+  .box h4{margin:0 0 8px;font:600 10.5px/1 var(--f-mono);letter-spacing:.1em;
+          text-transform:uppercase;color:var(--text-3)}
+  .box p{margin:0;font-size:14px}
+  .q{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+     padding:20px 22px;margin-bottom:12px}
+  .q h3{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap}
+  .q h3::before{content:attr(data-n);font-family:var(--f-mono);font-size:12px;
+                font-weight:600;color:var(--accent);flex:none}
+  .q p{font-size:14px}
+  .opts{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+  .opt{display:flex;gap:11px;align-items:flex-start;padding:11px 14px;cursor:pointer;
+       border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg);
+       transition:border-color .16s,background .16s}
+  .opt:hover{border-color:var(--accent-line)}
+  .opt:has(input:checked){border-color:var(--accent-line);background:var(--accent-bg)}
+  .opt input{margin:4px 0 0;accent-color:var(--violet-500);flex:none}
+  .opt span{font-size:14px;color:var(--text)}
+  .opt small{display:block;color:var(--text-3);font-size:12.5px;margin-top:2px}
+  .rec{font:600 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;
+       color:var(--work);margin-left:6px}
+  button.send{height:32px;padding:0 14px;border-radius:var(--r-md);font:550 13px var(--f-sans);
+              background:var(--violet-500);border:1px solid var(--violet-500);color:#fff;
+              cursor:pointer}
+  button.send:hover{background:var(--violet-600)}
+  .note{color:var(--text-3);font-size:13px;margin-top:10px}
+  .evidence{border-left:2px solid var(--wait);padding-left:14px;margin:0 0 14px;
+            color:var(--text-2);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Harness UI: optional skills, and five fixes</h1>
+  <p class="lede">One real feature - skills a project can turn on and off - plus four bits of
+  interface that get in the way and one terminal bug with a confirmed cause. Five decisions
+  at the end.</p>
+
+  <div class="eyebrow">The question you asked first</div>
+  <section class="card">
+    <h2>The vault is both a skill and instructions</h2>
+    <p>That is exactly why a checkbox is not a one-line change. Turning the vault off means
+    removing <em>two</em> things, and today only one of them is a file:</p>
+    <div class="scroller"><table>
+      <thead><tr><th>Where</th><th>What it says</th></tr></thead>
+      <tbody>
+        <tr><td><code>.claude/skills/secrets/</code></td><td>The how: <code>av inject +NAME -- &lt;command&gt;</code>, what to do when you find a plaintext secret.</td></tr>
+        <tr><td><code>AGENTS.md</code> &rarr; <code>## Secrets</code></td><td>The rule: never read, print, copy or ask for a credential.</td></tr>
+        <tr><td><code>AGENTS.md</code> &rarr; <code>## Skills</code></td><td>One line in the menu, naming <code>secrets</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Leave any one of those behind and the agent is told to use Automic Vault on a machine
+    that has none - which is the same failure we just spent two days fixing from the other
+    direction, an agreement naming a skill that was never installed.</p>
+  </section>
+
+  <div class="eyebrow">1 &middot; Optional skills<span class="tag tag-new">feature</span></div>
+  <section class="card">
+    <h2>The skill owns its own words</h2>
+    <p>The future-proof version of your checkbox is not a special case for the vault. It is a
+    rule: <strong>every skill carries the text it needs in the agreement</strong>, and the
+    agreement is assembled from whichever skills are installed. Adding a skill later is then
+    dropping a folder in, and nothing about the harness has to know its name.</p>
+
+    <p>Each skill's <code>SKILL.md</code> frontmatter grows two fields, and an optional block:</p>
+<pre>---
+name: secrets
+description: Use a credential without ever reading it...
+optional: true          # can be turned off
+default: off            # and starts off
+---
+&lt;!-- agreement
+## Secrets
+Never read, print, copy, or ask for a credential. Run the command that
+needs it through `av inject +NAME -- &lt;command&gt;`...
+--&gt;</pre>
+
+    <p><code>factory create</code> and <code>factory init</code> then write
+    <code>AGENTS.md</code> with a generated region:</p>
+<pre>&lt;!-- factory:skills --&gt;
+## Secrets
+...
+## Skills
+- `grill` - turning a vague requirement into buildable tickets
+- `plan-review` - showing the plan as a page the user can annotate
+&lt;!-- /factory:skills --&gt;</pre>
+    <p>Everything outside those markers is yours and never touched, so a project can edit its
+    own agreement freely. <code>.factory/skills.json</code> records the choice, and
+    <code>factory skills enable|disable &lt;name&gt;</code> re-renders the region and adds or
+    removes the folder - which is what makes this work for a project you already have, not
+    only at creation.</p>
+
+    <div class="mermaid">
+flowchart LR
+  A[".claude/skills/*/SKILL.md<br/>frontmatter + agreement block"] --> B{"skills.json<br/>on / off"}
+  B -->|on| C["AGENTS.md<br/>generated region"]
+  B -->|on| D["skill folder<br/>installed"]
+  B -->|off| E["neither<br/>nothing to confuse an agent"]
+  C --> F["factory next<br/>checks they match"]
+  D --> F
+    </div>
+
+    <p>The staleness check built two days ago becomes the guarantee: it already compares the
+    skills the agreement names against the folders on disk, so a half-applied toggle is
+    reported the next time an agent asks what to do.</p>
+
+    <div class="now-next">
+      <div class="box"><h4>In the dialog</h4><p>A <strong>Skills</strong> row under
+      Harness, listing every optional skill as a checkbox with its one-line description.
+      <code>secrets</code> unticked by default. Same row on both tabs, so taking over an
+      existing repo gets the same choice.</p></div>
+      <div class="box"><h4>After creation</h4><p>The same list in the project drawer, so a
+      skill can be turned on months later. Ticking one shells
+      <code>factory skills enable</code> - the CLI stays the only writer.</p></div>
+    </div>
+  </section>
+
+  <div class="eyebrow">2 &middot; Those cards<span class="tag tag-bug">remove</span></div>
+  <section class="card">
+    <h2>They are tickets in review, in the wrong place</h2>
+    <p>A card appears for every ticket sitting in <code>.factory/tickets/in-review/</code>.
+    <strong>Approve</strong> shells <code>./factory ticket move &lt;id&gt; done</code>;
+    <strong>Send back</strong> moves it to <code>in-progress</code>. So the one in your
+    screenshot is B002, which the agent finished and parked for you.</p>
+    <p>The problem is where it is. It renders at the top of <em>Artifacts</em>, above a panel
+    that had zero artifacts in it - a ticket queue wearing the artifacts panel's clothes. The
+    same information is already on the board, in the IN REVIEW column, and on the dashboard
+    under Needs you.</p>
+    <p><strong>Proposed:</strong> drop it from Artifacts entirely. Artifacts becomes only
+    mocks, screenshots and recordings. Approving stays where the ticket lives - the board -
+    and the dashboard keeps its cross-project Needs you box, which is the one place the
+    summary earns its space.</p>
+  </section>
+
+  <div class="eyebrow">3 &middot; The markdown editor</div>
+  <section class="card">
+    <h2>One pane, not two</h2>
+    <p>Today it is a permanent split with a toggle that only collapses the preview. At the
+    width the files panel gets, neither half is comfortable - your screenshot shows source
+    wrapping every four words against a preview of the same text.</p>
+    <p><strong>Proposed:</strong> a real two-state toggle. <strong>Preview</strong> fills the
+    panel; <strong>Edit</strong> fills the panel; never both. Preview is the default, because
+    most opens are reads. Unsaved edits survive the toggle, and <code>&#8984;S</code> saves from
+    either side.</p>
+    <p class="note">Separately: the duplicated "Product Decisions" heading in that screenshot
+    was mine, from restoring <code>memory.md</code> during the re-adopt. Already repaired -
+    the file has one header and all five decisions.</p>
+  </section>
+
+  <div class="eyebrow">4 &middot; The terminal<span class="tag tag-bug">bug found</span></div>
+  <section class="card">
+    <h2>The garbled screen is us, not herdr</h2>
+    <p class="evidence">The dock keeps the last <strong>200KB of raw terminal output</strong>
+    per project and replays it into a fresh xterm when you come back to that project -
+    <code>src/main/terminal.ts:119</code> and <code>Dock.tsx:113</code>. herdr is a
+    full-screen TUI, so those 200KB are dozens of complete redraws of its interface. Writing
+    them back in sequence paints every one of those frames on top of each other. That is the
+    doubled sidebar and the two overlapping tables in your screenshot exactly.</p>
+    <p><strong>Proposed:</strong> stop replaying. On reattach, force a repaint instead - nudge
+    the pty size by a column and back, which makes herdr redraw its true current state in one
+    frame. A TUI has no history worth replaying; it has a screen.</p>
+    <h3>Scrolling</h3>
+    <p>This one is herdr's, and it is configurable. herdr captures the mouse, so the wheel goes
+    to it rather than to the terminal, and it exposes the levers in
+    <code>~/.config/herdr/config.toml</code>:</p>
+<pre>[ui]
+mouse_capture = true      # herdr gets the wheel
+mouse_scroll_lines = 3    # how far per notch
+redraw_on_focus_gained = true</pre>
+    <p>It also has a <code>copy_mode</code> keybinding for scrolling back through a pane, on
+    the <code>ctrl+b</code> prefix. Once the replay junk is gone, the scrollback holds only
+    real output, so both paths behave.</p>
+    <p><strong>Proposed:</strong> ship a <code>config.toml</code> check in the app - if herdr
+    has no <code>[ui]</code> block, offer to write these three lines - and show the prefix
+    keys in the dock's overflow menu, so the answer is on screen rather than in a binary.</p>
+  </section>
+
+  <div class="eyebrow">5 &middot; Lavish, where you are working<span class="tag tag-new">feature</span></div>
+  <section class="card">
+    <h2>A plan chip beside <span class="mono">next B002</span></h2>
+    <p>You are reading this page in the app's browser because an agent handed the url over.
+    But nothing in the project header says a review page exists - if you close the tab, the
+    only way back is the dashboard.</p>
+    <p><strong>Proposed:</strong> the app already reads Lavish's own state for the dashboard
+    list. Filter it by the open project and, when there is a session, show a chip next to
+    <code>next B002</code>: <strong>Plan ready</strong>. Click it and the Browser panel opens
+    that session. A second click on the chevron ends it.</p>
+    <p>This is the same data the dashboard already has, shown where you are actually working,
+    and it makes the one-session-at-a-time rule visible instead of a discipline.</p>
+  </section>
+
+  <div class="eyebrow">Order</div>
+  <section class="card">
+    <div class="scroller"><table>
+      <thead><tr><th>#</th><th>What</th><th>Why there</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Terminal repaint <em>and</em> the herdr <code>[ui]</code> config</td><td>A confirmed bug with a known cause, plus the scrolling levers, in one pass.</td></tr>
+        <tr><td>2</td><td>Cards out of Artifacts, markdown one-at-a-time</td><td>Both small, both pure interface, no CLI change.</td></tr>
+        <tr><td>3</td><td>Optional skills</td><td>The real feature. Harness first, then the dialog and the drawer.</td></tr>
+        <tr><td>4</td><td>Lavish chip</td><td>Wants the data the dashboard already reads, so it is cheap once the rest is done.</td></tr>
+        
+      </tbody>
+    </table></div>
+  </section>
+
+  <div class="eyebrow">Risks</div>
+  <section class="card">
+    <ul>
+      <li><strong>The generated region is a merge surface.</strong> A project that hand-edits
+      inside the markers loses those edits on the next toggle. The markers say so, and
+      <code>skills disable</code> refuses if the region was modified.</li>
+      <li><strong>Old projects have no markers.</strong> Toggling on a project adopted before
+      this ships appends the region rather than replacing anything, and says it did.</li>
+      <li><strong>The repaint nudge is a resize.</strong> A pane mid-render may flicker once on
+      reattach. Cheaper than the alternative, and visible only for a frame.</li>
+      <li><strong>Removing the review cards</strong> means approving happens on the board. If
+      you approve mostly from Artifacts today, say so and it stays.</li>
+    </ul>
+  </section>
+
+  <div class="eyebrow">Decided</div>
+  <section class="card">
+    <div class="scroller"><table>
+      <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+      <tbody>
+        <tr><td>Vault default</td><td><strong>Off</strong>, unticked in the dialog.</td></tr>
+        <tr><td>Agreement sync</td><td>A <strong>generated region inside AGENTS.md</strong>, bounded by markers.</td></tr>
+        <tr><td>Review cards</td><td>Out of Artifacts; the dashboard <strong>Needs you</strong> box stays.</td></tr>
+        <tr><td>Markdown</td><td><strong>Preview first</strong>, toggle to edit.</td></tr>
+        <tr><td>Terminal</td><td><strong>Both</strong> - the repaint fix and the herdr <code>[ui]</code> config, one pass.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The terminal answer moves the herdr config out of last place: it now ships with the
+    repaint, so pass 1 covers the whole dock.</p>
+  </section>
+
+  <div class="eyebrow" style="display:none">Decisions</div>
+
+  <div class="q" style="display:none">
+    <h3 data-n="1">Does the vault ship on or off by default?</h3>
+    <p>You said off. Confirming, because it is the default for every project made from here on.</p>
+    <form class="opts" data-lavish-question="vault-default" onsubmit="queue(event,'vault-default','Vault default')">
+      <label class="opt"><input type="radio" name="a" value="off, unticked in the dialog" checked>
+        <span>Off by default<span class="rec">recommended</span>
+        <small>Nothing about Automic Vault reaches the agreement unless you tick it.</small></span></label>
+      <label class="opt"><input type="radio" name="a" value="on by default, tickable off">
+        <span>On by default<small>Ticked already; untick it for projects with no vault.</small></span></label>
+      <button class="send" type="submit">Queue this answer</button>
+    </form>
+  </div>
+
+  <div class="q" style="display:none">
+    <h3 data-n="2">How does AGENTS.md stay in sync?</h3>
+    <form class="opts" data-lavish-question="agreement-sync" onsubmit="queue(event,'agreement-sync','Agreement sync')">
+      <label class="opt"><input type="radio" name="a" value="a generated region inside AGENTS.md, bounded by markers" checked>
+        <span>A generated region inside AGENTS.md<span class="rec">recommended</span>
+        <small>One file for the agent to read. Your words outside the markers are never touched.</small></span></label>
+      <label class="opt"><input type="radio" name="a" value="a separate .factory/skills.md that AGENTS.md links to">
+        <span>A separate file AGENTS.md points at
+        <small>Nothing generated is ever written into your agreement, at the cost of one more hop for the agent.</small></span></label>
+      <button class="send" type="submit">Queue this answer</button>
+    </form>
+  </div>
+
+  <div class="q" style="display:none">
+    <h3 data-n="3">The review cards</h3>
+    <form class="opts" data-lavish-question="review-cards" onsubmit="queue(event,'review-cards','Review cards')">
+      <label class="opt"><input type="radio" name="a" value="remove from Artifacts, keep the dashboard Needs-you box" checked>
+        <span>Out of Artifacts, kept on the dashboard<span class="rec">recommended</span>
+        <small>Artifacts holds artifacts. Approving happens on the board or the dashboard.</small></span></label>
+      <label class="opt"><input type="radio" name="a" value="remove from Artifacts and the dashboard both">
+        <span>Gone from both<small>The board's IN REVIEW column becomes the only place.</small></span></label>
+      <button class="send" type="submit">Queue this answer</button>
+    </form>
+  </div>
+
+  <div class="q" style="display:none">
+    <h3 data-n="4">Which side does a markdown file open on?</h3>
+    <form class="opts" data-lavish-question="md-default" onsubmit="queue(event,'md-default','Markdown default')">
+      <label class="opt"><input type="radio" name="a" value="preview first, toggle to edit" checked>
+        <span>Preview first<span class="rec">recommended</span>
+        <small>Most opens are reads. One click to edit.</small></span></label>
+      <label class="opt"><input type="radio" name="a" value="edit first, toggle to preview">
+        <span>Edit first<small>Straight into the source.</small></span></label>
+      <button class="send" type="submit">Queue this answer</button>
+    </form>
+  </div>
+
+  <div class="q" style="display:none">
+    <h3 data-n="5">How much of the terminal should I take on?</h3>
+    <form class="opts" data-lavish-question="terminal-scope" onsubmit="queue(event,'terminal-scope','Terminal scope')">
+      <label class="opt"><input type="radio" name="a" value="fix the replay bug, then judge scrolling afterwards" checked>
+        <span>Fix the replay, then look again<span class="rec">recommended</span>
+        <small>The junk in the scrollback may be the whole scrolling problem.</small></span></label>
+      <label class="opt"><input type="radio" name="a" value="fix the replay and write the herdr [ui] config in the same pass">
+        <span>Both now<small>Repaint, plus the config helper and the keys in the dock menu.</small></span></label>
+      <button class="send" type="submit">Queue this answer</button>
+    </form>
+  </div>
+
+  <p class="note">Annotate anything on this page directly - the decisions above only cover
+  what I could not settle myself.</p>
+</div>
+
+<script>
+  function queue(event, key, label){
+    event.preventDefault();
+    const answer = new FormData(event.currentTarget).get('a');
+    if (!answer) return;
+    window.lavish.queuePrompt(label + ': ' + answer, {
+      tag: 'decision', text: label + ': ' + answer,
+      element: event.currentTarget, queueKey: key,
+      data: { question: key, answer }
+    });
+  }
+</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.15.0/dist/mermaid.esm.min.mjs";
+  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const diagrams = [...document.querySelectorAll(".mermaid")].map((el) => ({ el, src: el.textContent }));
+  let applied;
+  async function render(){
+    const theme = darkQuery.matches ? "dark" : "default";
+    if (theme === applied) return;
+    mermaid.initialize({ startOnLoad: false, theme, securityLevel: "strict" });
+    for (const { el, src } of diagrams){ el.removeAttribute("data-processed"); el.textContent = src; }
+    try { await mermaid.run({ nodes: diagrams.map((d) => d.el) }); } catch (e) { console.error(e); return; }
+    applied = theme;
+  }
+  if (document.readyState === "complete") render();
+  else window.addEventListener("load", render, { once: true });
+  darkQuery.addEventListener("change", render);
+</script>
+</body>
+</html>

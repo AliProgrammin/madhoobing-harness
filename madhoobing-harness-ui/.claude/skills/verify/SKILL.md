@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check finished work against what was asked using a subagent that never saw how it was built, then triage what it finds - Done-when breakers become tickets, the rest is parked. Use whenever stopping to confirm the work holds, at whatever scope carries the risk, and always before telling the user something is done.
+description: Check finished work against what was asked using a subagent that never saw how it was built, then triage what it finds - Done-when breakers become tickets, the rest is parked. Use at a boundary - a milestone end, before a push, or a high-risk ticket on its own - and always before telling the user a milestone is done.
 menu: a subagent that never saw your work checking it against what was asked
 order: 4
 harness: true
@@ -19,17 +19,20 @@ A report nobody acts on is worse than no report, because it feels like verificat
 
 ## 1. Pick the moment and the scope
 
-Stop where being wrong would be expensive to discover later. That is a judgement, not a schedule:
-sometimes a single ticket carries the whole risk, sometimes no one ticket does and the milestone is
-the first honest place to look.
+Stop at a boundary: a milestone end, or before a push. Not after each ticket. A ticket's own
+checks and its review are its proof. The milestone is where several green tickets are checked as
+one outcome, and that is the first honest place to look. One ticket alone earns this skill only
+when it carries high risk by itself: security, payments, destructive data work, production.
 
-Scope the check to the thing you are stopping on. A ticket is verified against its own "Done when"
-lines. A milestone is verified end to end, because several individually green tickets can still add
+Scope the check to the boundary you are stopping on. A high-risk ticket is verified against its own
+"Done when" lines. A milestone is verified end to end, because several individually green tickets can still add
 up to a broken outcome, and that gap is invisible from inside any one of them.
 
 Weigh it up: how much would break if this is wrong, how far the change reaches, how much of it you
 would have to unpick later, and how confident you honestly are. A rename with the project's checks
-green needs nothing from this skill. A payment flow needs it even alone on a ticket.
+green needs nothing from this skill. A payment flow needs it even alone on a ticket. Measured on
+2026-09-02, per-ticket verification and its rework took 59 percent of the agent hours. That is
+what the boundary rule buys back.
 
 **Done when:** you can say what you are verifying and why you stopped here rather than somewhere
 else.
@@ -41,7 +44,8 @@ Spawn a subagent. AGENTS.md pre-authorises this, so do not stop to ask permissio
 - The **Goal** and **Done when** lines, quoted into the prompt.
 - How to reach the software: for an app with a UI, how to run it and its URL; otherwise the
   project's own entry point - the CLI, the test command, or the library API.
-- The findings file: `.factory/artifacts/verify-<ticket-id>.md`. The verifier writes findings
+- The findings file: `.factory/artifacts/verify-<milestone-id>.md`, or `verify-<ticket-id>.md` for a
+  high-risk ticket on its own. The verifier writes findings
   there as it works, so partial findings survive a quiet agent.
 
 Give it **none** of this:
@@ -93,17 +97,18 @@ in the milestone's own file, for the user to promote. Work with no milestone par
 Tickets filed inside a milestone reference it, so the milestone is not finished while they are
 open.
 
-One blind pass per ticket is the norm. Findings are triaged and filed, never themselves
+One blind pass per boundary is the norm. Findings are triaged and filed, never themselves
 re-verified.
 
 **Done when:** every Done-when breaker is a ticket naming its evidence, and the rest is parked.
 
 ## 5. Decide what happens next
 
-- **All verdicts hold** - park anything else it noticed, move the work to `done`, and say so,
-  naming what ran.
-- **Anything failed** - the original ticket goes back to `in-progress`, or stays `done` with the new
-  bug tickets ahead of anything new. Never leave a failure noted but unqueued.
+- **All verdicts hold** - park anything else it noticed, and say so, naming what ran. The tickets
+  are already in `done`; a high-risk ticket verified on its own moves there now.
+- **Anything failed** - a finding that breaks a "Done when" becomes a bug ticket ahead of anything
+  new. The ticket it breaks stays in `done`; the bug carries the fix. Never leave a failure noted
+  but unqueued.
 
 **Done when:** the board reflects the verdicts, and you have told the user what was checked, by
 what, and what it found.

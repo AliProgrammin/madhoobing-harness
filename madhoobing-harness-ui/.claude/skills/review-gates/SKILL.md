@@ -12,7 +12,8 @@ harness: true
 Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
 sends project content to a third party; anything security-sensitive; a decision about what the
 product should be rather than how to build it. The `review-gates` skill says what counts and what
-does not.
+does not. After the grilling handoff, record the gate with `./factory ticket wait` instead of
+stopping: the user is not there to answer.
 -->
 
 # Review gates
@@ -44,12 +45,15 @@ Do not stop for the step *before* the gate. Measuring is not acting:
 - Writing a CI workflow file is a normal commit. Pushing it is the gate.
 - Reading production logs is yours. Changing production is the gate.
 
-Stopping one step early wastes the user's turn and yours. Walk up to the gate, then ask.
+Stopping one step early wastes the user's turn and yours. Walk up to the gate, then ask. After
+the grilling handoff the user is gone: record the gate with `./factory ticket wait <id> "<what>"`
+and carry on with the rest of the goal.
 
 ## How to ask
 
 Say plainly which gate you are at and what you need: "The change is committed. Pushing to GitHub
-is external-facing, so it is yours to trigger - or tell me to push." One sentence, then stop.
+is external-facing, so it is yours to trigger - or tell me to push." One sentence, then stop -
+before the handoff. After it, the same sentence goes into `./factory ticket wait` and you go on.
 
 ## Turning this on and off
 
