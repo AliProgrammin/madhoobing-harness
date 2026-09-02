@@ -25,3 +25,6 @@ marketing-video/
 .factory/**/*.png
 .factory/**/*.jpg
 .factory/**/*.pptx
+
+# Agent worktrees. Claude Code makes these for isolated subagents; each is its own checkout.
+.claude/worktrees/

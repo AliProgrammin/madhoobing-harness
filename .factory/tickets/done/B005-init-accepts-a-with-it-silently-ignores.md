@@ -37,3 +37,10 @@ Measured, both on a fresh repository:
 Both are the same shape as B002: the command reports an outcome that did not happen. A silently
 ignored request is worse than a refused one, because the user believes the request landed.
 
+## Commits
+
+- 650099d B005: --with installs every skill it names, or refuses and says which
+
+## Checks
+
+- 2026-09-02 green: npm test (232 pass); create --with unslop --with review-gates installs both; create --with typo refuses with no-such-skill and writes nothing
