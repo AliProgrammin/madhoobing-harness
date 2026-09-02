@@ -56,3 +56,8 @@ Two things worth getting right rather than fast:
 
 Related: B006, the vendored `update` reporting success having installed no hooks, is the same
 defect one level up. F010 puts this in front of a person in the app.
+
+## Commits
+
+- fd505b7 board: F009 new, F010 new
+- 1ed83e7 F009: update from a vendored CLI names what it could not refresh

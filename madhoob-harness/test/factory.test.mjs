@@ -950,7 +950,7 @@ test("update gives a project adopted before a command the command", () => {
   const r = json(["update", dir]);
   assert.equal(r.code, 0);
   assert.equal(r.data.updated, true);
-  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), "1\n");
+  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), "2\n");
 
   const after = vendored(dir, ["skills", "list"]);
   assert.equal(after.code, 0);
@@ -1223,7 +1223,7 @@ test("update from a project's own copy does not say updated alone while hooks ar
   assert.match(text, /^updated what \.factory\/cli\.mjs can refresh in /);
   assert.match(text, /still missing on disk/);
   for (const rel of hooks) assert.ok(text.includes(rel), `text names ${rel}`);
-  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), "1\n", "the CLI was refreshed");
+  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), "2\n", "the CLI was refreshed");
   for (const rel of hooks) assert.ok(!fs.existsSync(path.join(dir, rel)), `${rel} was not created`);
 
   // The same run from the harness puts every one of them back.
@@ -1632,6 +1632,61 @@ test("a complete install says nothing about staleness", () => {
   const dir = project();
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined);
   assert.equal(json(["help"], { cwd: dir }).data.stale, undefined);
+});
+
+// ─────────────────────────────────────────── a harness that moved on
+
+// F009: on 2026-09-01 every project on the machine ran an old harness and none said so. The
+// copy inside a project cannot diff itself against templates it does not have, so it keeps the
+// path it was installed from and asks that harness's VERSION.
+test("next and help say when the project's harness is behind, and what is behind", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".factory/version"), "1\n");
+  fs.rmSync(path.join(dir, ".factory/hooks/board-commit.mjs"));
+
+  for (const r of [json(["next"], { cwd: dir }), JSON.parse(vendored(dir, ["next", "--json"]).stdout)]) {
+    assert.equal(r.behind?.have ?? r.data?.behind?.have, 1);
+  }
+  const r = JSON.parse(vendored(dir, ["next", "--json"]).stdout);
+  assert.equal(r.behind.latest, 2);
+  assert.match(r.behind.message, /version 1 and the harness is on 2/);
+  assert.match(r.behind.message, /durability hooks/, "says what arrived since");
+  assert.deepEqual(r.behind.missing, [".factory/hooks/board-commit.mjs"], "and what is not on disk");
+  assert.match(r.behind.message, /factory update/, "and names the fix");
+  assert.equal(vendored(dir, ["next"]).code, 0, "warns, never refuses");
+  assert.match(vendored(dir, ["next"]).stdout, /harness behind: this project is on harness version 1/);
+  assert.equal(JSON.parse(vendored(dir, ["help", "--json"]).stdout).behind.have, 1);
+});
+
+test("a project with no version file is told it predates version 1", () => {
+  const dir = project();
+  fs.rmSync(path.join(dir, ".factory/version"));
+  const r = JSON.parse(vendored(dir, ["next", "--json"]).stdout);
+  assert.equal(r.behind.have, null);
+  assert.match(r.behind.message, /no \.factory\/version/);
+});
+
+test("a current project says nothing about being behind", () => {
+  const dir = project();
+  assert.equal(json(["next"], { cwd: dir }).data.behind, undefined);
+  assert.equal(JSON.parse(vendored(dir, ["next", "--json"]).stdout).behind, undefined);
+  assert.equal(json(["help"], { cwd: dir }).data.behind, undefined);
+});
+
+test("a vendored copy with no record of its harness stays silent rather than guessing", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".factory/version"), "1\n");
+  fs.rmSync(path.join(dir, ".factory/state/source"));
+  assert.equal(JSON.parse(vendored(dir, ["next", "--json"]).stdout).behind, undefined);
+});
+
+// The version is only a signal while it moves with the template. The lock ties them: a
+// template change with no VERSION change fails here, with the way to fix it in the message.
+test("VERSION rises whenever the template changes", async () => {
+  const lock = await import("./template-lock.mjs");
+  const [version, hash] = fs.readFileSync(lock.LOCK, "utf8").trim().split(" ");
+  assert.equal(lock.cliVersion(), version, "VERSION in bin/factory.mjs and test/template.lock disagree - raise VERSION, add a VERSION_NOTES line, then run: node test/template-lock.mjs");
+  assert.equal(lock.templateHash(), hash, "templates/basic changed since VERSION " + version + " - raise VERSION in bin/factory.mjs, add a VERSION_NOTES line, then run: node test/template-lock.mjs");
 });
 
 // This is how a project ends up with an agreement naming skills it has not got: adopting a

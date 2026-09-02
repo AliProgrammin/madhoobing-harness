@@ -1301,7 +1301,59 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "1";
+const VERSION = "2";
+
+// What each version brought, in the words a person reads when their project is behind.
+// "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
+// Raise VERSION and add a line here whenever the template changes: test/template.lock holds
+// the template's hash against VERSION, and the test that reads it fails until both move.
+const VERSION_NOTES = {
+  2: "the durability hooks (the board commits itself, the context comes back after a compaction, verification is reminded at boundaries), git hooks for commit messages and pushes, the cancelled and blocked lanes, ticket ownership, and the reformed agreement",
+};
+
+// Where this project's harness came from, so the copy inside the project can ask whether
+// the harness it was installed from has moved on. A vendored .factory/cli.mjs has nothing
+// else to compare itself with: it and .factory/version were written together and always
+// agree. Kept in state/ because it is a path on this machine, not a fact about the project.
+const SOURCE_FILE = ["state", "source"];
+
+function harnessVersionAt(file) {
+  if (!file || !fs.existsSync(file)) return null;
+  const m = fs.readFileSync(file, "utf8").match(/^const VERSION = "(\d+)";/m);
+  return m ? Number(m[1]) : null;
+}
+
+/** Whether this project's harness is behind the harness it can see: this CLI when it is the
+ *  harness itself, otherwise the harness recorded at install. Says what is behind, never
+ *  refuses, and says nothing when the project is current or when there is nothing to
+ *  compare with. */
+function harnessBehind(root) {
+  if (!root) return null;
+  const versionFile = path.join(root, PATHS.version);
+  const have = fs.existsSync(versionFile) ? Number(fs.readFileSync(versionFile, "utf8").trim()) || 0 : 0;
+  const sourceFile = path.join(root, HOME, ...SOURCE_FILE);
+  const source = haveTemplates()
+    ? fileURLToPath(import.meta.url)
+    : fs.existsSync(sourceFile) ? fs.readFileSync(sourceFile, "utf8").trim() : null;
+  const latest = haveTemplates() ? Number(VERSION) : harnessVersionAt(source);
+  if (!latest || latest <= have) return null;
+  const since = Object.keys(VERSION_NOTES).map(Number).filter((v) => v > have && v <= latest).sort().map((v) => VERSION_NOTES[v]);
+  const missing = SHIPPED_HOOKS.filter((rel) => !fs.existsSync(path.join(root, rel)));
+  const fix = `run factory update from the harness at ${path.dirname(path.dirname(source))}, or reopen the project in the app`;
+  return {
+    have: have || null,
+    latest,
+    source,
+    since,
+    missing,
+    fix,
+    message:
+      (have ? `this project is on harness version ${have} and the harness is on ${latest}` : `this project has no ${PATHS.version}, so it predates version 1, and the harness is on ${latest}`) +
+      (since.length ? `. Behind: ${since.join("; ")}` : "") +
+      (missing.length ? `. Not on disk here: ${missing.join(", ")}` : "") +
+      `. To catch up, ${fix}. The project keeps working meanwhile.`,
+  };
+}
 
 const SHIM = `#!/bin/sh\nexec node "$(dirname "$0")/${PATHS.cli}" "$@"\n`;
 
@@ -1311,6 +1363,12 @@ function installCli(dir) {
   fs.mkdirSync(path.join(dir, HOME), { recursive: true });
   fs.copyFileSync(fileURLToPath(import.meta.url), path.join(dir, PATHS.cli));
   fs.writeFileSync(path.join(dir, PATHS.version), VERSION + "\n");
+  // Only the harness itself knows where it is. The copy inside a project leaves the record
+  // as it found it.
+  if (haveTemplates()) {
+    fs.mkdirSync(path.join(dir, HOME, SOURCE_FILE[0]), { recursive: true });
+    fs.writeFileSync(path.join(dir, HOME, ...SOURCE_FILE), fileURLToPath(import.meta.url) + "\n");
+  }
 
   const shim = path.join(dir, "factory");
   const existed = fs.existsSync(shim);
@@ -3067,6 +3125,7 @@ function cmdNext(root, flags) {
   // Whatever the board says, a broken install is the more urgent answer, so it rides along
   // with every shape `next` can return rather than only the ones that happen to be quiet.
   const stale = staleInstall(root);
+  const behind = harnessBehind(root);
 
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
@@ -3100,8 +3159,8 @@ function cmdNext(root, flags) {
   };
 
   const say = (obj, human) => {
-    const body = { command: "next", ...obj, ...counts, ...(resumed ? { resumed: true } : {}), ...(stale ? { stale } : {}) };
-    out(body, human + (stale ? `\n\nstale install: ${stale.message}` : ""));
+    const body = { command: "next", ...obj, ...counts, ...(resumed ? { resumed: true } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
+    out(body, human + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : ""));
   };
 
   const unblocked = [];
@@ -3359,6 +3418,7 @@ function cmdHelp(positional) {
   ].join("\n");
 
   const stale = staleInstall(findRoot(process.cwd()));
+  const behind = harnessBehind(findRoot(process.cwd()));
   out(
     {
       status: "ok",
@@ -3371,13 +3431,15 @@ function cmdHelp(positional) {
       parkedStatuses: PARKED,
       layout: layout(),
       ...(stale ? { stale } : {}),
+      ...(behind ? { behind } : {}),
     },
     human +
       "\n\nWhere things live:\n" +
       Object.entries(layout())
         .map(([k, v]) => `  ${k.padEnd(11)} ${v}`)
         .join("\n") +
-      (stale ? `\n\nstale install: ${stale.message}` : ""),
+      (stale ? `\n\nstale install: ${stale.message}` : "") +
+      (behind ? `\n\nharness behind: ${behind.message}` : ""),
   );
 }
 
