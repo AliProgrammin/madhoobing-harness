@@ -61,3 +61,8 @@ defect one level up. F010 puts this in front of a person in the app.
 
 - fd505b7 board: F009 new, F010 new
 - 1ed83e7 F009: update from a vendored CLI names what it could not refresh
+- f4c8ef6 F009: a project says when its harness is out of date
+
+## Checks
+
+- 2026-09-02 green: npm test (239 pass); harness CLI next --peek on igrafx-trial (version 1) prints the harness behind line; this repository after update . prints nothing
