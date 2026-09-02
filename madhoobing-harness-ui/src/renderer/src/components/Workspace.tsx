@@ -7,6 +7,7 @@ import { ArtifactsPanel } from './ArtifactsPanel'
 import { FilesPanel } from './FilesPanel'
 import { BrowserPanel } from './BrowserPanel'
 import { Dock } from './Dock'
+import { UpdateHarness } from './UpdateHarness'
 import type { Project } from '@shared/types'
 
 const TABS: [Tab, string, string][] = [
@@ -17,8 +18,10 @@ const TABS: [Tab, string, string][] = [
 ]
 
 /** Projects whose "harness behind" question was answered this app run - either way. Asking
- *  again every time the workspace remounts would nag; asking again next launch is right,
- *  because the gap only widens while the app keeps shipping newer harnesses. */
+ *  again every time the workspace remounts would nag. "Not now" is kept on disk for that
+ *  version and skips the question next launch too; an escape or a close is not, so a
+ *  newer harness, or the next launch, asks again - the gap only widens while the app keeps
+ *  shipping newer harnesses. */
 const askedBehind = new Set<string>()
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
@@ -125,9 +128,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   )
 }
 
-/** An old harness is asked about at the door, once per app run: update before the session,
- *  or continue as is. The app never writes .factory itself - Update shells the project's
- *  own CLI, same as the dashboard pill. */
+/** An old harness is asked about at the door, once, in a modal the user cannot miss. The
+ *  dock waits for the answer: mounting it starts the session, and an update that lands
+ *  after the agent read its files is an update the session never sees. */
 function BehindGate({
   project,
   children,
@@ -135,48 +138,22 @@ function BehindGate({
   project: Project
   children: React.ReactNode
 }): React.JSX.Element {
-  const { behind, say, load } = useStore()
-  const [busy, setBusy] = useState(false)
+  const { behind, load } = useStore()
   const [, force] = useState(0)
-  const gate = behind.includes(project.id) && !askedBehind.has(project.id)
-
-  const answer = async (update: boolean): Promise<void> => {
-    if (update) {
-      setBusy(true)
-      const r = await window.harness.projects.update(project.id)
-      setBusy(false)
-      if (!r.ok) return say(r.error)
-      say(r.data ? 'Harness updated - CLI and skills refreshed' : 'Already current')
-      await load()
-    }
-    askedBehind.add(project.id)
-    force((n) => n + 1)
-  }
+  const b = behind[project.id]
+  const gate = !!b && !b.notNow && !askedBehind.has(project.id)
 
   if (!gate) return <>{children}</>
   return (
-    <aside className="dock" style={{ width: 560 }}>
-      <div className="behind-ask">
-        <div className="behind-card">
-          <Icon name="reload" size={16} />
-          <b>This project&rsquo;s harness is older than the app&rsquo;s</b>
-          <p className="dim3">
-            Update rewrites <code>.factory/cli.mjs</code> and refreshes the harness skills, so this
-            session gets the current commands and agreement text. The board and <code>memory.md</code>{' '}
-            are never touched. A session already running in herdr keeps its old context either way -
-            restart its Claude to pick the update up.
-          </p>
-          <div className="behind-actions">
-            <button className="btn btn-primary" disabled={busy} onClick={() => void answer(true)}>
-              {busy ? 'Updating…' : 'Update, then open the session'}
-            </button>
-            <button className="btn btn-ghost" disabled={busy} onClick={() => void answer(false)}>
-              Continue as is
-            </button>
-          </div>
-        </div>
-      </div>
-    </aside>
+    <UpdateHarness
+      project={project}
+      behind={b}
+      onClose={(why) => {
+        askedBehind.add(project.id)
+        force((n) => n + 1)
+        if (why === 'updated') void load()
+      }}
+    />
   )
 }
 

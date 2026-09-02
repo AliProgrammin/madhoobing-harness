@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Attention, LavishSession, Project, ProjectState } from '@shared/types'
+import type { Attention, Behind, LavishSession, Project, ProjectState } from '@shared/types'
 
 export type Tab = 'board' | 'artifacts' | 'files' | 'browser'
 export type View = 'lanes' | 'table' | 'board'
@@ -8,8 +8,8 @@ interface State {
   projects: Project[]
   states: Record<string, ProjectState>
   attention: Attention[]
-  /** Projects whose vendored CLI is older than the app's harness. */
-  behind: string[]
+  /** Projects whose harness is older than the app's, by id, with what each one lacks. */
+  behind: Record<string, Behind>
   lavish: LavishSession[]
   openId: string | null
   tab: Tab
@@ -46,7 +46,7 @@ export const useStore = create<State>((set, get) => ({
   projects: [],
   states: {},
   attention: [],
-  behind: [],
+  behind: {},
   lavish: [],
   openId: null,
   tab: 'board',

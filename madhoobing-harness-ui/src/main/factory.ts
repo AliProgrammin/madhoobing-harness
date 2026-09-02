@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Board, HandyNote, Milestone, ProjectState, Status, Ticket } from '../shared/types.js'
+import type { Behind, Board, HandyNote, Milestone, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 
 const run = promisify(execFile)
@@ -455,23 +455,57 @@ export async function uninstall(cli: string, dir: string): Promise<string[]> {
   return res?.removed ?? []
 }
 
-/** Whether a project's vendored CLI is older than the one the app carries. A project keeps
- *  whatever CLI it was adopted with, so an old one silently lacks newer commands. The app
- *  only reports it: fixing it is a write to .factory, which only the CLI does. */
-export async function behind(cli: string, dir: string): Promise<boolean> {
+/** Whether a project's harness is older than the one the app carries, in the harness's own
+ *  words. `help` run inside the project by the embedded CLI compares the project's
+ *  `.factory/version` with its own and says what arrived since and what is not on disk.
+ *  `help` reads and never writes, so asking is free. The app only reports it: fixing it is
+ *  a write to .factory, which only the CLI does. */
+export async function behind(cli: string, dir: string): Promise<Omit<Behind, 'notNow'> | null> {
   try {
-    const [ours, theirs] = await Promise.all([fs.readFile(cli, 'utf8'), fs.readFile(cliPath(dir), 'utf8')])
-    return ours !== theirs
+    const { stdout } = await run(process.execPath, [cli, 'help', '--json'], {
+      cwd: dir,
+      env: AS_NODE,
+      timeout: 15_000,
+      maxBuffer: 4 * 1024 * 1024,
+    })
+    const b = JSON.parse(stdout)?.behind
+    if (!b) return null
+    return { have: b.have ?? null, latest: b.latest, since: b.since ?? [], missing: b.missing ?? [], message: b.message }
   } catch {
-    // A project with no CLI to compare is a broken install, not a stale one, and the
+    // A project the CLI cannot answer about is a broken install, not a stale one, and the
     // board's own error already says so.
-    return false
+    return null
   }
 }
 
-export async function update(cli: string, dir: string): Promise<boolean> {
-  const res = await embedded(cli, dir, ['update'])
-  return Boolean(res?.updated)
+/** Run the real update, or with `dryRun` the same decisions with nothing written. Either
+ *  way the CLI's whole report comes back, warning included: a board the project's own
+ *  ignore rule still buries is the one thing that must never be summarised away. */
+export async function update(cli: string, dir: string, dryRun = false): Promise<UpdateReport> {
+  const res = await embedded(cli, dir, dryRun ? ['update', '--dry-run'] : ['update'])
+  return {
+    updated: Boolean(res?.updated),
+    dryRun: Boolean(res?.dryRun),
+    version: String(res?.version ?? ''),
+    files: res?.files ?? [],
+    kept: res?.kept ?? [],
+    divergence: res?.divergence ?? undefined,
+    warning: res?.warning ?? undefined,
+    missing: res?.missing ?? [],
+    note: res?.note ?? undefined,
+  }
+}
+
+/** Files with uncommitted changes, as `git status --porcelain` lists them. An update on a
+ *  dirty tree mixes harness changes into whatever is in flight, so the window says so
+ *  before the user chooses. A folder that is not a repository has nothing in flight. */
+export async function dirtyFiles(dir: string): Promise<string[]> {
+  try {
+    const { stdout } = await run('git', ['status', '--porcelain'], { cwd: dir, env: AS_NODE, timeout: 15_000 })
+    return stdout.split('\n').filter(Boolean).map((l) => l.slice(3))
+  } catch {
+    return []
+  }
 }
 
 export async function moveTicket(dir: string, id: string, to: Status): Promise<any> {

@@ -92,18 +92,40 @@ function prefsFile(): string {
   return path.join(app.getPath('userData'), 'preferences.json')
 }
 
-export async function skillDefaults(): Promise<string[]> {
+async function readPrefs(): Promise<Record<string, unknown>> {
   try {
     const raw = JSON.parse(await fs.readFile(prefsFile(), 'utf8'))
-    return Array.isArray(raw?.skills) ? raw.skills.map(String) : []
+    return raw && typeof raw === 'object' ? raw : {}
   } catch {
-    return []
+    return {}
   }
+}
+
+/** One key at a time, the rest kept: two preferences share the file now. */
+async function writePref(key: string, value: unknown): Promise<void> {
+  const prefs = { ...(await readPrefs()), [key]: value }
+  await fs.mkdir(path.dirname(prefsFile()), { recursive: true })
+  await fs.writeFile(prefsFile(), JSON.stringify(prefs, null, 2))
+}
+
+export async function skillDefaults(): Promise<string[]> {
+  const raw = await readPrefs()
+  return Array.isArray(raw.skills) ? raw.skills.map(String) : []
 }
 
 export async function setSkillDefaults(names: string[]): Promise<string[]> {
   const clean = [...new Set(names.map(String))]
-  await fs.mkdir(path.dirname(prefsFile()), { recursive: true })
-  await fs.writeFile(prefsFile(), JSON.stringify({ skills: clean }, null, 2))
+  await writePref('skills', clean)
   return clean
+}
+
+/** Which harness version each project's user said "not now" to. The question is asked once
+ *  per version: a newer harness asks again, because the gap only widens. */
+export async function notNow(): Promise<Record<string, number>> {
+  const raw = (await readPrefs()).notNow
+  return raw && typeof raw === 'object' ? (raw as Record<string, number>) : {}
+}
+
+export async function setNotNow(id: string, version: number): Promise<void> {
+  await writePref('notNow', { ...(await notNow()), [id]: version })
 }

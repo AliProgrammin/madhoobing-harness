@@ -53,6 +53,9 @@ const EXIT = { ok: 0, usage: 2, project: 3, unexpected: 4 };
 // ─────────────────────────────────────────── output
 
 let JSON_MODE = false;
+// `update --dry-run`: every surface decides exactly as it would, and nothing is written.
+// Each writer checks this at the one place it writes, so the report is the real report.
+let DRY_RUN = false;
 
 function out(obj, human) {
   if (JSON_MODE) process.stdout.write(JSON.stringify(obj, null, 2) + "\n");
@@ -82,7 +85,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
       flags[name] = true;
     } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires"].includes(name)) {
       const value = argv[++i];
@@ -526,9 +529,15 @@ function ignoreBoard(dir) {
   if (missing.length) {
     text = text.replace(/\n*$/, text.trim() ? "\n\n" : "") + [...IGNORE_NOTE, ...missing].join("\n") + "\n";
   }
-  if (text !== before) fs.writeFileSync(file, text);
+  if (text !== before && !DRY_RUN) fs.writeFileSync(file, text);
 
-  return { state: text === before ? "already-current" : "refreshed", blocked: ignoredPaths(dir, BOARD_TRACKED) };
+  // A dry run asks git about the file still on disk, so a rule the update would withdraw
+  // still answers. Those are the harness's own lines, and they are left out of the report.
+  const blocked = ignoredPaths(dir, BOARD_TRACKED);
+  return {
+    state: text === before ? "already-current" : "refreshed",
+    blocked: DRY_RUN && blocked ? blocked.filter((b) => !RETIRED_IGNORES.includes(b.rule)) : blocked,
+  };
 }
 
 /** The one thing init and update must never do quietly: report success over a project whose
@@ -1770,6 +1779,7 @@ function refreshHooks(root) {
       const rel = `${dirRel}/${name}`;
       const file = path.join(root, rel);
       const write = () => {
+        if (DRY_RUN) return;
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, shipped);
         fs.chmodSync(file, mode);
@@ -1818,6 +1828,7 @@ function enableGitHooks(dir) {
   const value = current.status === 0 ? current.stdout.trim() : "";
   if (value === ".githooks") return "already-current";
   if (value) return "kept-yours";
+  if (DRY_RUN) return "enabled";
   return git("config", "--local", "core.hooksPath", ".githooks").status === 0 ? "enabled" : "pending";
 }
 
@@ -1861,16 +1872,20 @@ function refreshOutputStyles(root) {
     const shipped = fs.readFileSync(path.join(from, name));
     const rel = `.claude/output-styles/${name}`;
     const file = path.join(root, rel);
-    if (!fs.existsSync(file)) {
+    const write = () => {
+      if (DRY_RUN) return;
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, shipped);
+    };
+    if (!fs.existsSync(file)) {
+      write();
       report[rel] = "refreshed";
       continue;
     }
     const theirs = fs.readFileSync(file);
     if (theirs.equals(shipped)) report[rel] = "already-current";
     else if (PRIOR_STYLE_HASHES.includes(sha256(theirs))) {
-      fs.writeFileSync(file, shipped);
+      write();
       report[rel] = "refreshed";
     } else report[rel] = "kept-yours";
   }
@@ -1890,8 +1905,10 @@ function mergeSettings(root) {
   const shippedText = fs.readFileSync(shippedFile, "utf8");
   const file = path.join(root, ".claude", "settings.json");
   if (!fs.existsSync(file)) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, shippedText);
+    if (!DRY_RUN) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, shippedText);
+    }
     return "refreshed";
   }
   const text = fs.readFileSync(file, "utf8");
@@ -1925,7 +1942,7 @@ function mergeSettings(root) {
     changed = true;
   }
   if (!changed) return "already-current";
-  fs.writeFileSync(file, JSON.stringify(theirs, null, 2) + "\n");
+  if (!DRY_RUN) fs.writeFileSync(file, JSON.stringify(theirs, null, 2) + "\n");
   return "refreshed";
 }
 
@@ -2013,6 +2030,7 @@ function refreshAgreement(root) {
   const shipped = fs.readFileSync(shippedFile, "utf8");
   if (stripped === strippedAgreement(shipped)) return "already-current";
   if (!PRIOR_AGREEMENT_HASHES.includes(sha256(stripped))) return "kept-yours";
+  if (DRY_RUN) return "refreshed";
   fs.writeFileSync(file, shipped);
   writeRegion(root);
   return "refreshed";
@@ -2027,6 +2045,7 @@ function cmdUpdate(positional, flags) {
     });
   }
   setFactoryPrefix(root);
+  DRY_RUN = Boolean(flags["dry-run"]);
 
   const cliStale = !cliIsCurrent(root);
   // null, not [], when there are no templates beside this copy: "none were stale" and "none
@@ -2040,7 +2059,7 @@ function cmdUpdate(positional, flags) {
   const agreementBody = haveTemplates() ? refreshAgreement(root) : null;
   // The folder `factory agent start` writes into. Made rather than copied, for the same
   // reason the ticket tree is: an empty directory does not survive a copy.
-  keepDir(path.join(root, HOME, "agents"));
+  if (!DRY_RUN) keepDir(path.join(root, HOME, "agents"));
   // refreshHooks may have just written .githooks/ into a project that never had it, so
   // pointing git at it belongs here and not only in init.
   const gitHooks = enableGitHooks(root);
@@ -2099,6 +2118,7 @@ function cmdUpdate(positional, flags) {
       // null, not [], so a reader of `skills` alone cannot mistake "could not look" for
       // "nothing stale".
       { status: "ok", command: "update", project: root, updated: false, version: VERSION, skills: stale, surfaces,
+        ...(DRY_RUN ? { dryRun: true } : {}),
         ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
         ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
       `${root} already has this harness's CLI${stale ? " and skills" : ""}` +
@@ -2115,12 +2135,13 @@ function cmdUpdate(positional, flags) {
   const files = [];
   const lines = [];
   if (cliStale) {
-    installCli(root);
+    if (!DRY_RUN) installCli(root);
     files.push(PATHS.cli, PATHS.version, "factory");
     lines.push(`  ${PATHS.cli}`, `  ${PATHS.version} -> ${VERSION}`, "  factory");
   }
   const skills = stale || [];
-  const agreement = skills.length ? refreshSkills(root, skills) : null;
+  // A dry run names the file the region would land in without rewriting it.
+  const agreement = !skills.length ? null : DRY_RUN ? agreementFile(root) : refreshSkills(root, skills);
   for (const name of skills) {
     files.push(`.claude/skills/${name}`);
     lines.push(`  .claude/skills/${name}`);
@@ -2151,11 +2172,12 @@ function cmdUpdate(positional, flags) {
 
   out(
     { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
-      surfaces, ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
+      surfaces, ...(DRY_RUN ? { dryRun: true } : {}),
+      ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
       ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
     // "updated" alone would be a lie while hooks are still missing: say what this copy
     // could refresh, then what is not there.
-    (missing.length ? `updated what ${PATHS.cli} can refresh in ${root}` : `updated ${root}`) +
+    (DRY_RUN ? `would update ${root} - nothing written` : missing.length ? `updated what ${PATHS.cli} can refresh in ${root}` : `updated ${root}`) +
       `\n\n${lines.join("\n")}\n\n` +
       (stale ? "" : `${NO_TEMPLATES}${missingLines(missing)}\n\n`) +
       `the board and ${PATHS.memory} were not touched` +
@@ -3395,10 +3417,10 @@ const HELP = {
       "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. Follow it with the adopt skill to map existing decisions and todos into tickets.",
   },
   update: {
-    usage: "factory update [directory]",
+    usage: "factory update [directory] [--dry-run]",
     summary: "Refresh a project's vendored CLI and its harness skills from this harness.",
     detail:
-      "Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
+      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
   },
   report: {
     usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',

@@ -628,13 +628,3 @@ svg{display:block;flex:none}
   padding:3px 5px;border-radius:4px;background:var(--track);color:var(--text-3);
   border:1px solid var(--line-soft);
 }
-
-/* The behind-gate: an old harness is asked about where the terminal would be. */
-.behind-ask{display:flex;align-items:center;justify-content:center;height:100%;padding:24px;background:var(--bg-2, var(--bg))}
-.behind-card{
-  display:flex;flex-direction:column;gap:12px;max-width:420px;
-  padding:20px 22px;border:1px solid var(--line-soft);border-radius:10px;background:var(--panel, var(--bg));
-}
-.behind-card b{font-size:14px}
-.behind-card p{font-size:12px;line-height:1.55;margin:0}
-.behind-actions{display:flex;gap:10px;margin-top:4px}

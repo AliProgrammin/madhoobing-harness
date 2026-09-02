@@ -109,6 +109,33 @@ export const KIND_COLORS: Record<string, string> = {
   default: '#8A93A3',
 }
 
+/** What the harness says when a project's copy is older than the app's: the CLI's own
+ *  `behind` envelope, plus whether the user already said "not now" to this version. */
+export interface Behind {
+  have: number | null
+  latest: number
+  /** What each version since `have` brought, in the harness's own words. */
+  since: string[]
+  /** Shipped files not on disk in this project. */
+  missing: string[]
+  message: string
+  notNow: boolean
+}
+
+/** What `factory update` reports, dry run or real. Only the fields the window shows. */
+export interface UpdateReport {
+  updated: boolean
+  dryRun?: boolean
+  version: string
+  files?: string[]
+  kept?: string[]
+  divergence?: string
+  /** The board is still buried by the project's own ignore rule. Must reach the user. */
+  warning?: string
+  missing?: string[]
+  note?: string
+}
+
 /** A Lavish review session: an artifact being served for the user to annotate. */
 export interface LavishSession {
   id: string

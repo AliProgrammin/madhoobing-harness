@@ -11,7 +11,7 @@ import * as herdr from './herdr.js'
 import * as files from './files.js'
 import * as terminal from './terminal.js'
 import * as lavish from './lavish.js'
-import type { Attention, Status } from '../shared/types.js'
+import type { Attention, Behind, Status } from '../shared/types.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
 const DEV = !!process.env.ELECTRON_RENDERER_URL
@@ -296,19 +296,31 @@ function register(): void {
     terminal.detach(id)
     return removed
   })
-  // Which projects are on an older CLI than the app's. Answered for the whole list at
-  // once, because the dashboard asks about every lane at the same moment.
+  // Which projects are on an older harness than the app's, and what each one lacks.
+  // Answered for the whole list at once, because the dashboard asks about every lane at
+  // the same moment. Carries whether the user already said "not now" to this version.
   handle('projects:behind', async () => {
     const cli = harnessCli()
-    const projects = await registry.list()
+    const [projects, notNow] = await Promise.all([registry.list(), registry.notNow()])
     const stale = await Promise.all(projects.map((p) => factoryApi.behind(cli, p.path)))
-    return projects.filter((_, i) => stale[i]).map((p) => p.id)
+    const out: Record<string, Behind> = {}
+    projects.forEach((p, i) => {
+      const b = stale[i]
+      if (b) out[p.id] = { ...b, notNow: notNow[p.id] === b.latest }
+    })
+    return out
   })
-  handle('projects:update', async (id: string) => {
+  handle('projects:update', async (id: string, dryRun = false) => {
     const p = await registry.get(id)
     if (!p) throw new Error('Unknown project')
-    return factoryApi.update(harnessCli(), p.path)
+    return factoryApi.update(harnessCli(), p.path, dryRun)
   })
+  handle('projects:dirty', async (id: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.dirtyFiles(p.path)
+  })
+  handle('projects:notNow', (id: string, version: number) => registry.setNotNow(id, version))
   handle('projects:pickFolder', async (title: string) => {
     const res = await dialog.showOpenDialog(win!, {
       properties: ['openDirectory', 'createDirectory'],

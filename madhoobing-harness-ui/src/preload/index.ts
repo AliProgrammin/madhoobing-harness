@@ -1,7 +1,17 @@
 // The bridge. Every call returns {ok,data} or {ok,error} so the renderer always has
 // something to show, including when the CLI refuses.
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Artifact, Attention, FileNode, LavishSession, Project, ProjectState, Status } from '../shared/types.js'
+import type {
+  Artifact,
+  Attention,
+  Behind,
+  FileNode,
+  LavishSession,
+  Project,
+  ProjectState,
+  Status,
+  UpdateReport,
+} from '../shared/types.js'
 
 type Res<T> = { ok: true; data: T } | { ok: false; error: string }
 const call = <T>(ch: string, ...args: unknown[]): Promise<Res<T>> => ipcRenderer.invoke(ch, ...args)
@@ -15,8 +25,10 @@ const api = {
     skills: () => call<{ name: string; optional: boolean; default: boolean; summary: string }[]>('projects:skills'),
     uninstallPlan: (id: string) => call<{ remove: string[]; keep: string[] }>('projects:uninstallPlan', id),
     uninstall: (id: string) => call<string[]>('projects:uninstall', id),
-    behind: () => call<string[]>('projects:behind'),
-    update: (id: string) => call<boolean>('projects:update', id),
+    behind: () => call<Record<string, Behind>>('projects:behind'),
+    update: (id: string, dryRun = false) => call<UpdateReport>('projects:update', id, dryRun),
+    dirty: (id: string) => call<string[]>('projects:dirty', id),
+    notNow: (id: string, version: number) => call<void>('projects:notNow', id, version),
     pickFolder: (title: string) => call<string | null>('projects:pickFolder', title),
     init: (dir: string, kind: string, withSkills: string[] = []) =>
       call<{ project: Project; skipped: string[]; workspace: string }>('projects:init', dir, kind, withSkills),

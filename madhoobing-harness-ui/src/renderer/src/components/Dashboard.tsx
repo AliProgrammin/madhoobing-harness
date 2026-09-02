@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import { Skills } from './Skills'
+import { UpdateHarness } from './UpdateHarness'
 import type { AgentState, Board, Project, ProjectState } from '@shared/types'
 
 const LABEL: Record<AgentState, string> = {
@@ -173,13 +174,13 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
 }
 
 function Lane({ project, state }: { project: Project; state?: ProjectState }): React.JSX.Element {
-  const { openLane, set, open, behind, say, load } = useStore()
+  const { openLane, set, open, behind, load } = useStore()
   const [removing, setRemoving] = useState(false)
   const [skills, setSkills] = useState(false)
   const [updating, setUpdating] = useState(false)
   const isOpen = openLane === project.id
-  // The app never writes .factory, so an old CLI is reported here and mended by the CLI.
-  const stale = behind.includes(project.id)
+  // The app never writes .factory, so an old harness is reported here and mended by the CLI.
+  const stale = behind[project.id]
   const board = state?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
   const agent = state?.agent ?? 'unknown'
   const openTickets = (state?.tickets ?? []).filter((t) => t.status !== 'done')
@@ -229,7 +230,7 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
         <span className="lane-app dim3">{state?.error ? 'unreadable' : `${total(board)} tickets`}</span>
         <span className="lane-need">
           {stale && (
-            <span className="need-pill" title="This project's factory CLI is older than the app's">
+            <span className="need-pill" title={stale.message}>
               <Icon name="reload" size={11} />
               harness behind
             </span>
@@ -300,20 +301,9 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
               Skills
             </button>
             {stale && (
-              <button
-                className="btn btn-sm btn-ghost"
-                disabled={updating}
-                onClick={async () => {
-                  setUpdating(true)
-                  const r = await window.harness.projects.update(project.id)
-                  setUpdating(false)
-                  if (!r.ok) say(r.error)
-                  else say(r.data ? `${project.name} is on the current harness` : `${project.name} was already current`)
-                  await load()
-                }}
-              >
+              <button className="btn btn-sm btn-ghost" onClick={() => setUpdating(true)}>
                 <Icon name="reload" size={12} />
-                {updating ? 'Updating…' : 'Update harness'}
+                Update harness
               </button>
             )}
             <div className="spacer" />
@@ -324,6 +314,16 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
           </div>
           {removing && <RemoveDialog project={project} onClose={() => setRemoving(false)} />}
           {skills && <Skills projectId={project.id} onClose={() => setSkills(false)} />}
+          {updating && stale && (
+            <UpdateHarness
+              project={project}
+              behind={stale}
+              onClose={(why) => {
+                setUpdating(false)
+                if (why === 'updated') void load()
+              }}
+            />
+          )}
         </div>
       )}
     </div>

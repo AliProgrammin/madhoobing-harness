@@ -2120,6 +2120,34 @@ test("update warns rather than reporting success over a board its own rules bury
   assert.match(run(["update", dir]).stdout, /warning: the board is NOT durable/);
 });
 
+// "See what changes first" is the option that earns trust: the same report, and not one
+// byte on disk moved - not the CLI, not a hook, not .gitignore, not git's own config.
+test("update --dry-run reports what the real run would write and writes none of it", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".factory/version"), "1\n");
+  fs.rmSync(path.join(dir, ".factory/hooks/board-commit.mjs"));
+  fs.writeFileSync(path.join(dir, ".gitignore"), "node_modules/\n.factory/artifacts/\n.factory/\n");
+  gitRepo(dir);
+  const before = hashTree(dir);
+
+  const dry = json(["update", dir, "--dry-run"]);
+  assert.equal(dry.code, 0);
+  assert.equal(dry.data.dryRun, true);
+  assert.equal(dry.data.updated, true);
+  assert.equal(hashTree(dir), before, "nothing on disk changed");
+  assert.notEqual(spawnSync("git", ["config", "--local", "--get", "core.hooksPath"], { cwd: dir }).status, 0, "git config untouched");
+  for (const f of [".factory/cli.mjs", ".factory/version", ".factory/hooks/board-commit.mjs", ".gitignore"])
+    assert.ok(dry.data.files.includes(f), `${f} is named as one the run would write`);
+  assert.match(dry.data.warning, /NOT durable/, "the project's own rule is still warned about");
+  assert.ok(dry.data.surfaces.boardIgnored.every((b) => b.rule === ".factory/"), "and the rule the run would withdraw is not");
+  assert.match(run(["update", dir, "--dry-run"]).stdout, /would update .* - nothing written/);
+
+  const real = json(["update", dir]);
+  assert.equal(real.data.dryRun, undefined);
+  assert.deepEqual(real.data.files, dry.data.files, "the real run writes exactly what the dry run named");
+  assert.notEqual(hashTree(dir), before);
+});
+
 // init wrote one line into a project's .gitignore and nothing else, so an adopted repo
 // committed its screenshots and its transient state from the day it was adopted.
 test("init keeps an adopted repo's scratch state and screenshots out of git", () => {
