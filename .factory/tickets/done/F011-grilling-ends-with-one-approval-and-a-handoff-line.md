@@ -52,3 +52,9 @@ The `writing-for-agents` skill applies to the skill and agreement text.
 
 - 566e26d board: M3 with F011 and F012
 - 8e29c1f board: F011 waits on the user's go, park the goal-blind hook
+- 872cf11 board: F013 to done, F011 in progress
+- 4cef42e F011: grilling ends with one approval and a handoff line
+
+## Checks
+
+- 2026-09-02 green: npm test (239 pass); update . on this repository refreshed the agreement and the grill and plan-review skills from the prior shipped version
