@@ -233,3 +233,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   front of the user, they say go, the agent announces the handoff and builds. No second stop for
   a plan page. Progress report when a ticket finishes: a few plain bullets, printed in the chat
   and kept as the latest in `.factory/progress.md`.
+- 2026-09-02: Cut the ceremony, keep the harness. Blind verification only at a milestone end or
+  before a push, never per ticket. One agent for one ticket under an hour; subagents only for work
+  that truly runs side by side. Then measure one milestone: if the median ticket is not under
+  20 minutes, the user pulls the plug with numbers.

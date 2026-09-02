@@ -1,7 +1,7 @@
 ---
 id: M3
 title: The user can leave after grilling
-requires: [F011, F012]
+requires: [F013, F011, F012]
 ---
 
 ## Goal

@@ -50,3 +50,7 @@ changes into whatever is in flight. Agentic-lab had 15 uncommitted files when th
 The modal should say so when the tree is dirty, and let the user decide anyway.
 
 Blocked by F009 because there is nothing to show until a project can tell that it is behind.
+
+## Commits
+
+- fd505b7 board: F009 new, F010 new

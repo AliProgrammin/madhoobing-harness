@@ -2,8 +2,8 @@
 id: F011
 title: grilling ends with one approval and a handoff line
 milestone: M3
-blocked-by: []
-waiting-on: the user's go on M3, presented on 2026-09-02
+blocked-by: [F013]
+waiting-on:
 owner: agent
 ---
 
