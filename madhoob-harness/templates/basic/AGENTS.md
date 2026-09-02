@@ -123,12 +123,20 @@ Every feature you touch ships fully working, end to end: frontend, backend and d
 ## Plan -> implement -> verify pipeline
 Run the full interview and plan cycle when the product behavior is unclear, when several valid
 designs exist, when the choice is expensive to reverse, when external state changes, or when
-security or data integrity is involved. Everything else starts at step 3.
+security or data integrity is involved. Everything else starts at step 2.
 
-1. **Interview** - clarifying questions first (AskUserQuestion when useful). Use the `grill` skill: research what you can answer yourself, then ask the rest in one batch.
-2. **Plan** - present, wait for explicit approval. The plan is a page the user can annotate rather than prose in a terminal, and the `plan-review` skill has the how.
-3. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
-4. **Verify** - at the level the change's risk asks for. The next section sets the levels.
+1. **Grill and agree** - while the user is at the keyboard. Use the `grill` skill: grill,
+   research what you can answer yourself and check the access the work needs, grill again, then
+   ask the rest in one batch. End with the plan in front of the user as a page they can annotate
+   (the `plan-review` skill has the how) and one approval. When they say go, print one line:
+   `Grilling done. Moving to implementing.` That line tells the user they can leave.
+2. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
+3. **Verify** - at the level the change's risk asks for. The next section sets the levels.
+
+After the handoff line, do not stop for a question grilling could have asked. The user is not
+there to answer it. A question that truly could not have been asked then - a credential that
+appeared, a decision the build uncovered - goes through `./factory ticket wait`, and the rest
+of the goal goes on.
 
 An approved ticket that is clear is already a plan: build it. Its "Done when" list is the
 requirement set the verification works from. Run the full interview and plan cycle for work that
