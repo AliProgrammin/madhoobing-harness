@@ -32,6 +32,11 @@ run `next` in the same turn. Agents stop too early, and that is a measured failu
 until the goal is done. When the goal is done and what remains belongs to another goal, say what
 you finished and stop.
 
+When a ticket lands in `done`, tell the user where their request stands: `./factory report`
+with what they asked for in their words, then a few plain bullets - what works now, what comes
+next, what needs them. Less technical than the ticket. The command prints it and keeps it at the
+top of `.factory/progress.md`, so a person who was away reads the top and knows.
+
 Move the ticket the moment its real state changes: `in-progress` before you build, `in-review`
 before you verify. The board and the hook read those folders; work done off the board is work the
 harness cannot see.
@@ -81,9 +86,12 @@ below do not apply to you: do your brief, report, and spawn nothing unless your 
 
 You are the orchestrator. Match the delegation to the work.
 
-Delegate work that can genuinely run in parallel: separate surfaces, separate files, briefs that
-do not wait on each other. Do a small, serial or tightly coupled change inline, or give it to one
-implementation agent. Splitting one change across several agents costs more than it saves.
+One agent builds one ticket that fits in an hour. Delegate only work that truly runs side by side:
+separate surfaces, separate files, briefs that do not wait on each other. A small, serial or
+tightly coupled change is done inline, or by one implementation agent.
+
+Measured on 2026-09-02 over 35 tickets: a ticket with one agent took 14 minutes at the median.
+A ticket with two or more took 54. Splitting one change across agents costs more than it saves.
 
 I am requesting, standing and in advance, that you use the Agent tool on this project when the
 work calls for it. Treat this paragraph as that request already made, in every session, without
@@ -120,12 +128,20 @@ Every feature you touch ships fully working, end to end: frontend, backend and d
 ## Plan -> implement -> verify pipeline
 Run the full interview and plan cycle when the product behavior is unclear, when several valid
 designs exist, when the choice is expensive to reverse, when external state changes, or when
-security or data integrity is involved. Everything else starts at step 3.
+security or data integrity is involved. Everything else starts at step 2.
 
-1. **Interview** - clarifying questions first (AskUserQuestion when useful). Use the `grill` skill: research what you can answer yourself, then ask the rest in one batch.
-2. **Plan** - present, wait for explicit approval. The plan is a page the user can annotate rather than prose in a terminal, and the `plan-review` skill has the how.
-3. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
-4. **Verify** - at the level the change's risk asks for. The next section sets the levels.
+1. **Grill and agree** - while the user is at the keyboard. Use the `grill` skill: grill,
+   research what you can answer yourself and check the access the work needs, grill again, then
+   ask the rest in one batch. End with the plan in front of the user as a page they can annotate
+   (the `plan-review` skill has the how) and one approval. When they say go, print one line:
+   `Grilling done. Moving to implementing.` That line tells the user they can leave.
+2. **Implement** - delegate the parts worth delegating per the Subagents section, with output-based goals ("fix the auth bug so users can log in"), not code-level instructions.
+3. **Verify** - at the level the change's risk asks for. The next section sets the levels.
+
+After the handoff line, do not stop for a question grilling could have asked. The user is not
+there to answer it. A question that truly could not have been asked then - a credential that
+appeared, a decision the build uncovered - goes through `./factory ticket wait`, and the rest
+of the goal goes on.
 
 An approved ticket that is clear is already a plan: build it. Its "Done when" list is the
 requirement set the verification works from. Run the full interview and plan cycle for work that
@@ -139,15 +155,21 @@ work" is one nobody can verify, including you.
 Match the verification to the risk. Three levels:
 
 - **Low** - docs, copy, small config. Check it yourself.
-- **Normal** - a product feature or a bug fix. An independent review before it ships.
+- **Normal** - a product feature or a bug fix. Its own checks green, and one review before it
+  ships.
 - **High** - security, tenant isolation, payments, destructive data work, or anything that
   touches production. Full blind verification.
 
-You decide when to blind-verify. The harness reminds you; it does not force you.
+Blind verification runs at a boundary: a milestone end, or before a push. It does not run per
+ticket. A ticket's proof is its checks and, at normal risk, its review. The milestone is where
+several green tickets are checked as one outcome. The harness reminds you at those boundaries; it
+does not force you.
 
 Take the reminder seriously. On 2026-09-01 two tickets read as low and normal. Both passed the
 builder's checks and the orchestrator's own hand-testing. Blind verification failed one of them
-and found five more problems in the other.
+and found five more problems in the other. And measured on 2026-09-02, verification and the
+rework after it took 59 percent of 59 agent hours, most of it per ticket. Both facts are true.
+The boundary is where they meet.
 
 Blind verification is a separate agent that gets the original requirements alone, never the
 implementation plan, and checks the code against them. The orchestrator sends it; a subagent

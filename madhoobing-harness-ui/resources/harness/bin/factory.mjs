@@ -41,6 +41,7 @@ const PATHS = {
   memory: `${HOME}/memory.md`,
   artifacts: `${HOME}/artifacts/`,
   plans: `${HOME}/plans/`,
+  progress: `${HOME}/progress.md`,
   agents: `${HOME}/agents/`,
   state: `${HOME}/state/`,
   credentials: `${HOME}/credentials.md`,
@@ -470,6 +471,7 @@ const BOARD_TRACKED = [
   `${PATHS.tickets}todo/F001-a-ticket.md`,
   `${PATHS.milestones}M1-a-milestone.md`,
   PATHS.memory,
+  PATHS.progress,
   `${PATHS.plans}a-plan.md`,
   `${PATHS.artifacts}verify-a-report.md`,
   `${PATHS.artifacts}design/a-mock.md`,
@@ -1310,13 +1312,16 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "2";
+const VERSION = "5";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  5: "the progress report: factory report writes .factory/progress.md for the user",
+  4: "grilling while the user is present, with one approval and a handoff line",
+  3: "verification at boundaries rather than per ticket, and one agent for one small ticket",
   2: "the durability hooks (the board commits itself, the context comes back after a compaction, verification is reminded at boundaries), git hooks for commit messages and pushes, the cancelled and blocked lanes, ticket ownership, and the reformed agreement",
 };
 
@@ -1691,12 +1696,18 @@ const PRIOR_HOOK_HASHES = [
   // .githooks/commit-msg as B003 first shipped it, before the ticket-id check was narrowed
   // to the subject line: under `git commit -v` it read the diff in git's comment block.
   "b00eff970751c43a958812775bea0e394e90ea726d510b98c5c459743fd86988",
+  // board-commit.mjs before F012 taught its commit message the word "progress" for a change
+  // to .factory/progress.md.
+  "fda1ac395f0a4133c06c7d877faf47dc7bffc08d9df79fbb87a4ea33450f29d0",
   // context-recovery.mjs has no entry here and needs none yet: nothing shipped a version of
   // it before this one, so the only copy that can exist in a project is one matching the
   // template byte for byte. Add a hash here when it changes, or update will call every
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  "a48384a0989a4ee8bf011cd865081cda5a671fea2e7ccb4dda0c0f96c65e25c1",
+  "67cf91cd55ad07d13a7932c08e77cc1c1f1536cbc3fcfdc22b26aee11bdc760c",
+  "c3e8bf7966fcbced40eb2745d3481fd741e6b88f36fda344afac52b5ba591309",
   "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0",
   "04faa24ae17b775edcdb5fa4046c16f5328025e4b73b30ceec622c7163628a9b",
   "594c9e02a5ddf6149e5ea0de090c07742f360785437ce12548b4d2d0a1b713ca",
@@ -2746,22 +2757,58 @@ function cmdTicketMove(root, positional) {
         body.milestoneComplete = ticket.milestone;
         body.milestoneStanding = standing;
         body.hint =
-          `${ticket.milestone} is complete - ${met}, which is a natural place to verify.${aside} ` +
+          `${reportHint(ticket)} ${ticket.milestone} is complete - ${met}, which is a natural place to verify.${aside} ` +
           `Triage what verifying finds: a finding that breaks a ticket's "Done when" becomes a ticket; ` +
           `everything else goes under "## Parked findings" in ${where}. Two proof-fix rounds per milestone ` +
           `at the most - append "Proof rounds: N" there as you go. Then ${FACTORY} next.`;
         human += `\n\n  ${body.hint}`;
       } else if (open.length) {
-        body.hint = `${open.length} ticket${open.length === 1 ? "" : "s"} still open - report in passing and run ${FACTORY} next in the same turn.`;
+        body.hint = `${reportHint(ticket)} ${open.length} ticket${open.length === 1 ? "" : "s"} still open - then run ${FACTORY} next in the same turn.`;
         human += `\n  ${body.hint}`;
       } else {
-        body.hint = `The board is empty - ${FACTORY} next has the close-out.`;
+        body.hint = `${reportHint(ticket)} The board is empty - ${FACTORY} next has the close-out.`;
         human += `\n  ${body.hint}`;
       }
     }
 
     out(body, human);
   });
+}
+
+/** The line every move to done/ carries: the user reads the report, not the ticket. */
+function reportHint(ticket) {
+  return `Report to the user: ${FACTORY} report --ticket ${ticket.id} "<what they asked for, in their words>" "<what works now>" "<what comes next>".`;
+}
+
+/** A few plain bullets for the user, printed and kept. The user asked for this on 2026-09-02:
+ *  "you requested this feature, here is the progress on it, in bullet points, less technical
+ *  than the tickets". The file is the board's, tracked like memory.md, newest report on top,
+ *  so a person who was away reads the top and knows where things stand. */
+function cmdReport(root, positional, flags) {
+  const [asked, ...bullets] = positional;
+  if (!asked || !bullets.length) {
+    fail("bad-args", `report needs what the user asked for, then at least one bullet: ${FACTORY} report "<asked>" "<bullet>"...`, {
+      command: "factory help report",
+    });
+  }
+  const ticket = flags.ticket ? String(flags.ticket).toUpperCase() : null;
+  // Local time: the person reading this is on this machine, not in UTC.
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const when = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const block = [
+    `## ${when}${ticket ? ` - ${ticket}` : ""}`,
+    `You asked for: ${asked}`,
+    ...bullets.map((line) => `- ${line}`),
+  ].join("\n") + "\n";
+  const file = path.join(root, PATHS.progress);
+  const head = "# Progress\n\nThe latest report is at the top. Each one says what you asked for and where it stands.\n\n";
+  const prior = fs.existsSync(file) ? fs.readFileSync(file, "utf8").slice(head.length) : "";
+  fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+  out(
+    { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, text: block, hint: `${FACTORY} next` },
+    block.trimEnd() + `\n\n  kept in ${PATHS.progress}`,
+  );
 }
 
 function cmdTicketList(root, flags) {
@@ -3375,6 +3422,12 @@ const HELP = {
     detail:
       "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
   },
+  report: {
+    usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
+    summary: "Tell the user where their request stands, in a few plain bullets. Run it when a ticket lands in done.",
+    detail:
+      "Prints the report and keeps it at the top of .factory/progress.md, so the chat and the file say the same and a person who was away reads the top and knows. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint.",
+  },
   pause: {
     usage: "factory pause",
     summary: "Quiet the keep-going nudge until the next `factory next`. Run it when the user says stop.",
@@ -3488,6 +3541,8 @@ function main(argv) {
       return cmdNext(requireRoot(flags), flags);
     case "pause":
       return cmdPause(requireRoot(flags));
+    case "report":
+      return cmdReport(requireRoot(flags), positional, flags);
     case "skills":
       return cmdSkills(positional, flags);
     case "agent": {

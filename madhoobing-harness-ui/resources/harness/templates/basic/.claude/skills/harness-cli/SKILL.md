@@ -30,6 +30,7 @@ this skill does not restate them.
 ./factory ticket move <id> in-review
    verify it, per the `verify` skill
 ./factory ticket move <id> done            ->  may report milestoneComplete
+./factory report --ticket <id> "<asked>" "<bullet>"...   ->  the user's plain progress report
 ./factory next --json                      ->  again
 ```
 
@@ -41,6 +42,14 @@ boundary is somewhere to check the work, not somewhere to hand back the turn.
 Keep going while `next` returns an item. A finished ticket is not an ending: the report that
 closes it is written in passing, and `./factory next` runs in the same turn. The only reply
 that hands the session back is `stop` - or a review gate, when this project has that skill on.
+
+## The progress report
+
+The user reads `.factory/progress.md`, not the tickets. When a ticket lands in `done`, run
+`./factory report --ticket <id> "<what they asked for, in their words>" "<bullet>" "<bullet>"`.
+Bullets say what works now, what comes next, and what needs them, in plain words. The command
+prints the report and keeps it at the top of the file, newest first, and the Stop hook commits it
+with the rest of the board.
 
 ## Milestones
 

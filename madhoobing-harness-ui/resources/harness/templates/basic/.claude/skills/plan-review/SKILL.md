@@ -50,6 +50,9 @@ before-and-after, anything with more than two open decisions.
 
 Not worth it: a one-line answer, a yes or no question, a single command.
 
+One stop, not two. When the `grill` skill ends with this page and the user's go, that is the one
+approval. Do not show a second plan page after grilling for the same work.
+
 **Done when:** you can say what question the page answers.
 
 ## 2. Read the playbooks first
