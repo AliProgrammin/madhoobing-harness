@@ -1592,7 +1592,9 @@ function cmdUninstall(positional, flags) {
 //
 // Only skills the project already has are rewritten: an optional skill left off stays off,
 // and a skill the project wrote itself is not the harness's to rewrite.
-const NO_TEMPLATES = `skills were left alone: ${PATHS.cli} has no copy of them to refresh from - run factory update from the harness, or use the app`;
+const NO_TEMPLATES = `skills, hooks, output styles, settings and the agreement were left alone: ${PATHS.cli} has no copy of them to refresh from - run factory update from the harness, or use the app`;
+// The surfaces that note covers, by their key in `surfaces`.
+const NOT_REFRESHED = ["skills", "hooks", "outputStyles", "settings", "agreement"];
 
 function sha256(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex");
@@ -1655,6 +1657,19 @@ const HOOK_DIRS = [
   { rel: ".claude/hooks", keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
   { rel: `${HOME}/hooks`, keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
   { rel: ".githooks", keep: (f) => !f.startsWith("."), mode: 0o755, inSettings: false },
+];
+
+/** Every hook file the template ships, by name. refreshHooks reads the names from the
+ *  template folders, but a project's own `.factory/cli.mjs` has no template folders beside
+ *  it, and that copy still has to say which hooks the project is missing. So the names live
+ *  here too, and a test holds this list to the template folders. */
+const SHIPPED_HOOKS = [
+  ".claude/hooks/keep-going.mjs",
+  `${HOME}/hooks/board-commit.mjs`,
+  `${HOME}/hooks/context-recovery.mjs`,
+  `${HOME}/hooks/verify-reminder.mjs`,
+  ".githooks/commit-msg",
+  ".githooks/pre-push",
 ];
 
 /** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be
@@ -1738,6 +1753,24 @@ function enableGitHooks(dir) {
 }
 
 const HOOKS_PATH_HINT = "git init && git config core.hooksPath .githooks";
+
+/** Whether this repository has no core.hooksPath at all. Asked only when enableGitHooks had
+ *  no .githooks to point git at, so the answer is what the project has right now. A directory
+ *  that is not a repository has nothing to point, and answers false. */
+function hooksPathUnset(dir) {
+  const git = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8", timeout: 10_000 });
+  if (git("rev-parse", "--show-toplevel").status !== 0) return false;
+  return git("config", "--local", "--get", "core.hooksPath").status !== 0;
+}
+
+/** The text for what update could not put on disk. */
+function missingLines(missing) {
+  if (!missing.length) return "";
+  const names = missing.map((m) =>
+    m === "core.hooksPath" ? "  core.hooksPath (git is not pointed at .githooks)" : `  ${m}`);
+  return `\n\nstill missing on disk, so the durability hooks do not run:\n${names.join("\n")}\n` +
+    "  to put them back: run factory update from the harness, or reopen the project in the app";
+}
 
 /** The other half of enableGitHooks: unset core.hooksPath, but only when it still names the
  *  folder the harness put there. */
@@ -1946,6 +1979,13 @@ function cmdUpdate(positional, flags) {
   // An existing project has its own .gitignore and, until now, nothing ever looked at it.
   const ignore = ignoreBoard(root);
   const warning = boardIgnoredWarning(ignore.blocked);
+  // Without templates the hooks could not be written, so name the ones not on disk. The
+  // names come from SHIPPED_HOOKS because the template folder is not here to read.
+  const notRefreshed = haveTemplates() ? [] : NOT_REFRESHED;
+  const missing = haveTemplates() ? [] : [
+    ...SHIPPED_HOOKS.filter((rel) => !fs.existsSync(path.join(root, rel))),
+    ...(gitHooks === null && hooksPathUnset(root) ? ["core.hooksPath"] : []),
+  ];
 
   // A skill can be brought up to date by copying a folder. A tool the harness retired
   // cannot: the words live in the project's own README, memory and scripts, and only a
@@ -1991,13 +2031,14 @@ function cmdUpdate(positional, flags) {
       // "nothing stale".
       { status: "ok", command: "update", project: root, updated: false, version: VERSION, skills: stale, surfaces,
         ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
-        ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES }) },
+        ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
       `${root} already has this harness's CLI${stale ? " and skills" : ""}` +
         (kept.length ? `\n\nkept as yours: ${kept.join(", ")}` : "") +
         (gitHooks === "pending" ? `\n\n.githooks is shipped but idle - run: ${HOOKS_PATH_HINT}` : "") +
         (divergence ? `\n  ${divergence}` : "") +
         driftLines(drift) +
         (stale ? "" : `\n\n${NO_TEMPLATES}`) +
+        missingLines(missing) +
         boardIgnoredLines(ignore.blocked),
     );
   }
@@ -2042,9 +2083,12 @@ function cmdUpdate(positional, flags) {
   out(
     { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
       surfaces, ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
-      ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES }) },
-    `updated ${root}\n\n${lines.join("\n")}\n\n` +
-      (stale ? "" : `${NO_TEMPLATES}\n\n`) +
+      ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
+    // "updated" alone would be a lie while hooks are still missing: say what this copy
+    // could refresh, then what is not there.
+    (missing.length ? `updated what ${PATHS.cli} can refresh in ${root}` : `updated ${root}`) +
+      `\n\n${lines.join("\n")}\n\n` +
+      (stale ? "" : `${NO_TEMPLATES}${missingLines(missing)}\n\n`) +
       `the board and ${PATHS.memory} were not touched` +
       boardIgnoredLines(ignore.blocked),
   );

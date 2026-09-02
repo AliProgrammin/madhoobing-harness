@@ -1163,6 +1163,76 @@ test("update from a project's own copy says the skills were left alone", () => {
   assert.equal(fs.readFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "utf8"), "stale\n");
 });
 
+/** Every hook file the template ships, read from the template folders with the same rules
+ *  the CLI applies. The vendored copy names these from a list of its own, and this is what
+ *  holds that list to the folders. */
+function templateHooks() {
+  const root = path.resolve(path.dirname(CLI), "../templates/basic");
+  const dirs = [
+    [".claude/hooks", (f) => f.endsWith(".mjs")],
+    [".factory/hooks", (f) => f.endsWith(".mjs")],
+    [".githooks", (f) => !f.startsWith(".")],
+  ];
+  return dirs.flatMap(([rel, keep]) =>
+    fs.readdirSync(path.join(root, rel)).filter(keep).sort().map((f) => `${rel}/${f}`));
+}
+
+function hooksPath(dir) {
+  const r = spawnSync("git", ["config", "--local", "--get", "core.hooksPath"], { cwd: dir, encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+// The copy inside a project cannot write hooks, settings or the agreement either. When the
+// hooks are gone it must say so, file by file, and not call the project updated.
+test("update from a project's own copy names every hook it could not put back", () => {
+  const dir = gitRepo(project());
+  execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
+  const hooks = templateHooks();
+  assert.equal(hooks.length, 6, "the template ships six hook files");
+  for (const rel of hooks) fs.rmSync(path.join(dir, rel));
+  fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
+  execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
+  assert.equal(hooksPath(dir), null);
+
+  const r = vendored(dir, ["update", "--json"]);
+  assert.equal(r.code, 0);
+  const data = JSON.parse(r.stdout);
+  assert.equal(data.updated, false);
+  assert.deepEqual(data.notRefreshed, ["skills", "hooks", "outputStyles", "settings", "agreement"]);
+  assert.match(data.note, /hooks, output styles, settings and the agreement were left alone/);
+  assert.deepEqual([...data.missing].sort(), [...hooks, "core.hooksPath"].sort());
+  for (const rel of hooks) assert.ok(!fs.existsSync(path.join(dir, rel)), `${rel} was not created`);
+  assert.equal(hooksPath(dir), null, "core.hooksPath is still unset");
+
+  const text = vendored(dir, ["update"]).stdout;
+  assert.match(text, /still missing on disk/);
+  for (const rel of hooks) assert.ok(text.includes(rel), `text names ${rel}`);
+  assert.match(text, /core\.hooksPath/);
+  assert.match(text, /run factory update from the harness, or reopen the project in the app/);
+});
+
+// A refreshed CLI is still not an updated project while its hooks are gone.
+test("update from a project's own copy does not say updated alone while hooks are missing", () => {
+  const dir = gitRepo(project());
+  const hooks = templateHooks();
+  for (const rel of hooks) fs.rmSync(path.join(dir, rel));
+  fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".factory/version"), "0\n");
+
+  const text = vendored(dir, ["update"]).stdout;
+  assert.match(text, /^updated what \.factory\/cli\.mjs can refresh in /);
+  assert.match(text, /still missing on disk/);
+  for (const rel of hooks) assert.ok(text.includes(rel), `text names ${rel}`);
+  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), "1\n", "the CLI was refreshed");
+  for (const rel of hooks) assert.ok(!fs.existsSync(path.join(dir, rel)), `${rel} was not created`);
+
+  // The same run from the harness puts every one of them back.
+  json(["update", dir]);
+  for (const rel of hooks) assert.ok(fs.existsSync(path.join(dir, rel)), `${rel} restored`);
+  assert.equal(hooksPath(dir), ".githooks");
+  assert.deepEqual(JSON.parse(vendored(dir, ["update", "--json"]).stdout).missing, []);
+});
+
 // ─────────────────────────────────────────── the stop hook
 
 // One transcript line as Claude Code writes them: prose is message text, work is a tool
