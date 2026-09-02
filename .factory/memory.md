@@ -229,3 +229,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   stop later for a question that grilling could have asked. Report progress to the user now and
   then in a few plain, high-level bullets: what they asked for and where it stands. Less technical
   than a ticket.
+- 2026-09-02: One approval, at the end of grilling: the last grill round ends with the plan in
+  front of the user, they say go, the agent announces the handoff and builds. No second stop for
+  a plan page. Progress report when a ticket finishes: a few plain bullets, printed in the chat
+  and kept as the latest in `.factory/progress.md`.
