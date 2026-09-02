@@ -56,3 +56,10 @@ user to promote, so they are neither lost nor allowed to grow the board on their
   templates beside it the hook sweep finds nothing, so `.githooks/commit-msg` and the output styles
   survive an uninstall. The hardcoded `keep-going.mjs` line means the stop hook at least goes. This
   predates B003 and B003 did not make it worse.
+
+### From B004's blind verification, 2026-09-02
+- The vendored `.factory/cli.mjs` has no catalogue, so its `skills list` omits a project-owned
+  same-named skill, and its `skills disable` says "no skill" instead of "yours". Nothing is written.
+- The agreement's skills region keeps a project-owned required skill listed until something else
+  triggers a rewrite. `update` with nothing to refresh does not rewrite the region.
+- The `yours` error hint prints the shim as a long relative path when run from another directory.

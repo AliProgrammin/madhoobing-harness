@@ -58,7 +58,10 @@ nothing here is frozen by the change.
 ## Commits
 
 - 792e2b9 B004: a skill is ours only when its own file says so
+- 302d144 board: B004 to in-review
+- b6d6d94 B004: init leaves a project-owned skill folder whole
 
 ## Checks
 
 - 2026-09-02 green: npm test (229 pass); node madhoob-harness/bin/factory.mjs skills list --project . and update . on this repository: own unslop stays on, nothing rewritten
+- 2026-09-02 green: npm test (230 pass) after the init fix; update . on this repository refreshed the vendored copy
