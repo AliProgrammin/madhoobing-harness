@@ -52,7 +52,8 @@ and carry on with the rest of the goal.
 ## How to ask
 
 Say plainly which gate you are at and what you need: "The change is committed. Pushing to GitHub
-is external-facing, so it is yours to trigger - or tell me to push." One sentence, then stop.
+is external-facing, so it is yours to trigger - or tell me to push." One sentence, then stop -
+before the handoff. After it, the same sentence goes into `./factory ticket wait` and you go on.
 
 ## Turning this on and off
 

@@ -1,6 +1,6 @@
 ---
 name: plan-review
-description: Show a plan, comparison, or diagram as a reviewable Lavish page so the user can see it and annotate it before you build. Use at the end of grilling, as its one approval, and whenever the answer is easier to see than to read.
+description: Show a plan, comparison, or diagram as a reviewable Lavish page so the user can see it and annotate it before you build. Use at the end of grilling, as its one approval, and before the handoff whenever the answer is easier to see than to read. After the handoff, the user is not there to read a page.
 menu: showing the plan as a page the user can annotate, before you build
 order: 2
 harness: true
@@ -45,8 +45,9 @@ close it before you open the next.
 
 ## 1. Decide it is worth a page
 
-Worth it: a plan before building, options with real trade-offs, architecture or flow, a
-before-and-after, anything with more than two open decisions.
+Worth it, before the handoff: a plan before building, options with real trade-offs, architecture
+or flow, a before-and-after, anything with more than two open decisions. After the handoff a page
+waits on nobody: record the decision it needs with `./factory ticket wait` and go on.
 
 Not worth it: a one-line answer, a yes or no question, a single command.
 

@@ -21,6 +21,7 @@ One sentence on what has to become true.
 ## Commits
 
 - 1122f27 B007: the agreement and the skills agree after the handoff
+- 03a213a board: B007 in review, M3 proof round 1
 
 ## Checks
 

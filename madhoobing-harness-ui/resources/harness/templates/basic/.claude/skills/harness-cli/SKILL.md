@@ -42,7 +42,8 @@ boundary is somewhere to check the work, not somewhere to hand back the turn.
 
 Keep going while `next` returns an item. A finished ticket is not an ending: the report that
 closes it is written in passing, and `./factory next` runs in the same turn. The only reply
-that hands the session back is `stop` - or a review gate, when this project has that skill on.
+that hands the session back is `stop` - or, before the grilling handoff, a review gate when this
+project has that skill on. After the handoff a gate is recorded with `./factory ticket wait`.
 
 ## The progress report
 
@@ -66,7 +67,7 @@ A returned item is not a moment to check in: take it. Every result carries a `hi
 command to run next, so there is never a guess about the next move. The reason `next` exists is so
 the work continues without a human in the loop for every step.
 
-**Done when:** `next` returns `stop`, or you have hit a review gate (if this project has them on).
+**Done when:** `next` returns `stop`, or, before the handoff, you have hit a review gate (if this project has them on).
 
 ## Where you genuinely stop and ask
 
@@ -86,8 +87,8 @@ todo  ->  in-progress  ->  in-review  ->  done
 
 - `todo` - agreed but not started, including what is still being discussed
 - `in-progress` - being built right now
-- `in-review` - built, and you are checking it: its checks, its review, browser QA where it is
-  user facing
+- `in-review` - built, checks green, committed, and under review: a second reading against the
+  ticket, browser QA where it is user facing
 - `done` - checked, and reported to the user with `./factory report`
 
 Two lanes sit off that flow, and `next` returns neither:
@@ -101,8 +102,9 @@ a person, and `next` walks past it from then on. `next --as <who>` is how that p
 session that claimed it, gets it back.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
-for a human to bless it. The one exception is a ticket sitting at a review gate, in a project that
-has that skill on: that one parks in `in-review` until the user answers.
+for a human to bless it. The one exception is a ticket that needs the user - a review gate before the
+handoff, or a `ticket wait` after it: that one parks where it stands until the user answers,
+and `next` walks past it.
 
 Move a ticket when its real state changes, not when you start thinking about it. The folder is the
 status, so a ticket file carries no `status:` field and there is nothing to keep in sync.

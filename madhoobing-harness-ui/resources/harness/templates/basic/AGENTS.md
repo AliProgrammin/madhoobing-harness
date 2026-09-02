@@ -38,7 +38,7 @@ next, what needs them. Less technical than the ticket. The command prints it and
 top of `.factory/progress.md`, so a person who was away reads the top and knows.
 
 Move the ticket the moment its real state changes: `in-progress` before you build, `in-review`
-before you verify. The board and the hook read those folders; work done off the board is work the
+when its checks are green and it is committed, before its review. The board and the hook read those folders; work done off the board is work the
 harness cannot see.
 
 Two lanes sit off that flow and `next` returns neither. `blocked` is real work waiting on something
@@ -125,7 +125,7 @@ write 200 lines and it could be 50, rewrite it.
 Judge a technical decision on how well it holds up over years, not on what it costs today.
 
 ## Do the actual work
-Every feature you touch ships fully working, end to end: frontend, backend and data. Real logic where logic belongs, which rules out "Coming Soon", dummy data, `// TODO` stubs, and regex standing in for parsing. After implementing, run it, hit the endpoints, check the output, and fix what you find in the same session. When it is too complex to finish properly, say so and ask - the one thing that stays whole is your account of what works.
+Every feature you touch ships fully working, end to end: frontend, backend and data. Real logic where logic belongs, which rules out "Coming Soon", dummy data, `// TODO` stubs, and regex standing in for parsing. After implementing, run it, hit the endpoints, check the output, and fix what you find in the same session. When it is too complex to finish properly, say so - during grilling, ask; after the handoff, record it with `./factory ticket wait` - and the one thing that stays whole is your account of what works.
 
 ## Plan -> implement -> verify pipeline
 Run the full interview and plan cycle when the product behavior is unclear, when several valid
@@ -147,8 +147,9 @@ appeared, a decision the build uncovered - goes through `./factory ticket wait`,
 of the goal goes on.
 
 An approved ticket that is clear is already a plan: build it. Its "Done when" list is the
-requirement set the verification works from. Run the full interview and plan cycle for work that
-has no ticket yet and meets one of the conditions above, and write the result as a ticket.
+requirement set the verification works from. Before the handoff, run the full interview and plan cycle for work that has no ticket yet and
+meets one of the conditions above, and write the result as a ticket. After the handoff, write the
+ticket, record what it needs from the user with `./factory ticket wait`, and go on with the goal.
 
 Write every "Done when" line as something a person can watch pass or fail. "Add validation"
 becomes "invalid input is rejected with a named error, proved by a test". A line like "make it
@@ -162,10 +163,10 @@ Match the verification to the risk. Three levels:
   ships: a second agent, or you with the ticket's "Done when" list open, reads the change
   against the ticket.
 - **High** - security, tenant isolation, payments, destructive data work, or anything that
-  touches production. Full blind verification.
+  touches production. Full blind verification: a high-risk ticket is a boundary of its own.
 
-Blind verification runs at a boundary: a milestone end, or before a push. It does not run per
-ticket. A ticket's proof is its checks and, at normal risk, its review. The milestone is where
+Blind verification runs at a boundary: a milestone end, before a push, or a high-risk ticket on
+its own. It does not run per ticket at low or normal risk. A ticket's proof is its checks and, at normal risk, its review. The milestone is where
 several green tickets are checked as one outcome. The harness reminds you at those boundaries; it
 does not force you.
 

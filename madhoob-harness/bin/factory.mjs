@@ -1312,13 +1312,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "6";
+const VERSION = "7";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  7: "review gates, plan pages and high-risk verification all know about the handoff",
   6: "the agreement and the skills agree: after the handoff a question is recorded, not asked, and blind verification is per boundary",
   5: "the progress report: factory report writes .factory/progress.md for the user",
   4: "grilling while the user is present, with one approval and a handoff line",
@@ -1706,6 +1707,7 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  "339ffc942af04e256115ef92431f0a6216024d47089733930cdcbe19ced12b7d",
   "24f2de6e0d09a0e7af2d98e7729aac6d68fedbd5afbd84e61abbf32a413eecc1",
   "a48384a0989a4ee8bf011cd865081cda5a671fea2e7ccb4dda0c0f96c65e25c1",
   "67cf91cd55ad07d13a7932c08e77cc1c1f1536cbc3fcfdc22b26aee11bdc760c",
