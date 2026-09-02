@@ -54,3 +54,11 @@ The stamp is the one ownership rule now, in `update`, `init`, `uninstall`, `skil
 project's own. It is never rewritten, and it is never silent: `update` names it under
 `kept`, and `skills list` says `yours`. Every project on this machine carries the stamp, so
 nothing here is frozen by the change.
+
+## Commits
+
+- 792e2b9 B004: a skill is ours only when its own file says so
+
+## Checks
+
+- 2026-09-02 green: npm test (229 pass); node madhoob-harness/bin/factory.mjs skills list --project . and update . on this repository: own unslop stays on, nothing rewritten
