@@ -55,6 +55,7 @@ try {
     if (m && code.startsWith("R")) parts.push(`${m[2]} to ${m[1]}`);
     else if (m && code === "A") parts.push(`${m[2]} new`);
     else if (dest && dest.endsWith("memory.md")) parts.push("memory");
+    else if (dest && dest.endsWith("progress.md")) parts.push("progress");
   }
   const uniq = [...new Set(parts)];
   const msg = "board: " + (uniq.length ? uniq.slice(0, 3).join(", ") : "update");

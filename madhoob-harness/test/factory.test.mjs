@@ -1636,6 +1636,40 @@ test("a complete install says nothing about staleness", () => {
   assert.equal(json(["help"], { cwd: dir }).data.stale, undefined);
 });
 
+// ─────────────────────────────────────────── the progress report
+
+// F012: the user reads a few plain bullets, not the tickets. The report is printed and kept,
+// newest on top, and every move to done/ names the command.
+test("report prints the bullets and keeps them at the top of progress.md", () => {
+  const dir = project();
+  const first = json(["report", "--ticket", "F001", "sign-in with email", "Sign-in works.", "Password reset is next."], { cwd: dir });
+  assert.equal(first.code, 0);
+  assert.equal(first.data.path, ".factory/progress.md");
+  assert.match(first.data.text, /^## \d{4}-\d{2}-\d{2} \d{2}:\d{2} - F001\nYou asked for: sign-in with email\n- Sign-in works.\n- Password reset is next.\n$/);
+  const second = json(["report", "password reset", "Reset works."], { cwd: dir });
+  const file = fs.readFileSync(path.join(dir, ".factory/progress.md"), "utf8");
+  assert.ok(file.startsWith("# Progress\n"));
+  assert.ok(file.indexOf("You asked for: password reset") < file.indexOf("You asked for: sign-in with email"), "newest first");
+  assert.ok(file.includes(first.data.text) && file.includes(second.data.text), "both kept, as printed");
+  assert.match(run(["report", "x", "y"], { cwd: dir }).stdout, /kept in \.factory\/progress\.md/);
+});
+
+test("report refuses with nothing to say", () => {
+  const dir = project();
+  const r = json(["report", "only the ask"], { cwd: dir });
+  assert.equal(r.code, 2);
+  assert.equal(r.data.error.code, "bad-args");
+});
+
+test("a move to done names the report in its hint", () => {
+  const dir = project();
+  const id = json(["ticket", "new", "Sign in"], { cwd: dir }).data.item;
+  json(["ticket", "new", "Sign out"], { cwd: dir });
+  json(["ticket", "move", id, "in-progress"], { cwd: dir });
+  const r = json(["ticket", "move", id, "done"], { cwd: dir });
+  assert.match(r.data.hint, new RegExp(`Report to the user: \\./factory report --ticket ${id}`));
+});
+
 // ─────────────────────────────────────────── a harness that moved on
 
 // F009: on 2026-09-01 every project on the machine ran an old harness and none said so. The

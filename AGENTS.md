@@ -32,6 +32,11 @@ run `next` in the same turn. Agents stop too early, and that is a measured failu
 until the goal is done. When the goal is done and what remains belongs to another goal, say what
 you finished and stop.
 
+When a ticket lands in `done`, tell the user where their request stands: `./factory report`
+with what they asked for in their words, then a few plain bullets - what works now, what comes
+next, what needs them. Less technical than the ticket. The command prints it and keeps it at the
+top of `.factory/progress.md`, so a person who was away reads the top and knows.
+
 Move the ticket the moment its real state changes: `in-progress` before you build, `in-review`
 before you verify. The board and the hook read those folders; work done off the board is work the
 harness cannot see.
