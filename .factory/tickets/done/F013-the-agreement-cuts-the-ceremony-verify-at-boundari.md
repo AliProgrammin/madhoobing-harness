@@ -35,3 +35,12 @@ minutes at the median. Tickets with two or more agents took 54. The user's decis
 The agreement already leans this way (`## How much verification`, `## Subagents`) but the words
 still let a per-ticket blind verification through. Make the boundary rule plain. Small change,
 text only, and the `writing-for-agents` skill applies.
+
+## Commits
+
+- fe5f329 board: F013 filed, F010 and F013 in progress
+- 7ca83df F013: verify at boundaries, one agent per small ticket
+
+## Checks
+
+- 2026-09-02 green: npm test (239 pass); update . refreshed this repository's agreement and verify skill with the new text

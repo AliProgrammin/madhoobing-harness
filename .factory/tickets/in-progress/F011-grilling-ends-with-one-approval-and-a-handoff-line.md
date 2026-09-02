@@ -47,3 +47,8 @@ Skills live in `madhoob-harness/templates/basic/.claude/skills/`. The agreement 
 `madhoob-harness/templates/basic/AGENTS.md`. This repository's own copies under `.claude/` and
 `AGENTS.md` are refreshed with `node madhoob-harness/bin/factory.mjs update .` after the change.
 The `writing-for-agents` skill applies to the skill and agreement text.
+
+## Commits
+
+- 566e26d board: M3 with F011 and F012
+- 8e29c1f board: F011 waits on the user's go, park the goal-blind hook
