@@ -63,3 +63,11 @@ user to promote, so they are neither lost nor allowed to grow the board on their
 - The agreement's skills region keeps a project-owned required skill listed until something else
   triggers a rewrite. `update` with nothing to refresh does not rewrite the region.
 - The `yours` error hint prints the shim as a long relative path when run from another directory.
+
+### The keep-going hook has no notion of a session goal, 2026-09-02
+The agreement says work to a session goal and do not start an unrelated ticket. The hook reads
+the board alone, so once the goal's tickets are done it pushes the next unblocked ticket from any
+milestone, twice in one turn, while a plan for the goal the user asked for waits for their go.
+`ticket wait` on the waiting ticket is the only recorded stop it accepts. A goal the hook can
+read - a file the orchestrator writes when the user names the goal - is the missing piece. Belongs
+with B001 and the engine work in F001.
