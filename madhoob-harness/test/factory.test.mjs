@@ -1654,6 +1654,39 @@ test("--with installs an optional skill and the words that go with it", () => {
   assert.match(agreement, /- `review-gates` - /);
 });
 
+// B005: --with written twice installed only the last one and reported success, and a name
+// the harness does not ship was accepted in silence.
+test("--with said twice is one list, and agrees with the comma form", () => {
+  const twice = path.join(tmp(), "app");
+  json(["create", twice, "--with", "unslop", "--with", "review-gates"]);
+  const comma = path.join(tmp(), "app");
+  json(["create", comma, "--with", "unslop,review-gates"]);
+  for (const dir of [twice, comma]) {
+    assert.ok(fs.existsSync(path.join(dir, ".claude/skills/unslop/SKILL.md")), `unslop in ${dir}`);
+    assert.ok(fs.existsSync(path.join(dir, ".claude/skills/review-gates/SKILL.md")), `review-gates in ${dir}`);
+  }
+  assert.equal(
+    fs.readFileSync(path.join(twice, "AGENTS.md"), "utf8"),
+    fs.readFileSync(path.join(comma, "AGENTS.md"), "utf8"),
+    "the same agreement either way",
+  );
+});
+
+test("--with a skill the harness does not ship is refused before anything is written", () => {
+  const dir = path.join(tmp(), "app");
+  const r = json(["create", dir, "--with", "nope-not-a-skill"]);
+  assert.equal(r.code, 2);
+  assert.equal(r.data.error.code, "no-such-skill");
+  assert.match(r.data.error.message, /nope-not-a-skill/);
+  assert.ok(!fs.existsSync(dir), "nothing created");
+
+  const legacy = tmp();
+  fs.writeFileSync(path.join(legacy, "README.md"), "# mine\n");
+  const i = json(["init", legacy, "--with", "unslop,nope-not-a-skill"]);
+  assert.equal(i.data.error.code, "no-such-skill");
+  assert.deepEqual(fs.readdirSync(legacy), ["README.md"], "init wrote nothing");
+});
+
 test("enable and disable rewrite the agreement both ways", () => {
   const dir = project();
   json(["skills", "enable", "review-gates", "--project", dir]);

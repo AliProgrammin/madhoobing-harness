@@ -88,7 +88,9 @@ function parseArgs(argv) {
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
       }
-      flags[name] = value;
+      // --with names a list, and a list said twice is one list. Every other flag is a
+      // single value, and the last one written wins.
+      flags[name] = name === "with" && flags.with ? `${flags.with},${value}` : value;
     } else {
       fail("bad-flag", `unknown flag --${name}`, { command: "factory help" });
     }
@@ -318,6 +320,21 @@ function writeRegion(dir) {
   return path.relative(dir, file);
 }
 
+/** The skills `--with` asks for, checked against the catalogue before anything is written.
+ *  A name the harness does not ship is refused and named back: a request that lands nowhere
+ *  and reports success is the defect B005 was filed for. */
+function wantedSkills(flags) {
+  const wanted = [...new Set(String(flags.with || "").split(",").map((s) => s.trim()).filter(Boolean))];
+  const known = new Set(catalogue().map((s) => s.name));
+  const unknown = wanted.filter((n) => !known.has(n));
+  if (unknown.length) {
+    fail("no-such-skill", `--with names ${unknown.length === 1 ? "a skill" : "skills"} the harness does not ship: ${unknown.join(", ")}`, {
+      command: "factory skills list",
+    });
+  }
+  return wanted;
+}
+
 /** Optional skills are the ones a project has to ask for. Anything not named in `--with`
  *  comes straight back out, along with the words it owns - so an agent never reads about a
  *  tool this project has not got.
@@ -328,12 +345,7 @@ function writeRegion(dir) {
  *  folder of the same name may be the project's own and predate the harness by years, and
  *  removing it would be init overwriting - deleting, even - a file the project brought. */
 function dropUnwanted(dir, flags, keep = new Set()) {
-  const wanted = new Set(
-    String(flags.with || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
+  const wanted = new Set(wantedSkills(flags));
   const dropped = [];
   for (const skill of catalogue(dir))
     if (skill.optional && !skill.defaultOn && !wanted.has(skill.name) && !keep.has(skill.name)) {
@@ -1347,6 +1359,7 @@ function cmdCreate(positional, flags) {
     fail("target-not-empty", `${dir} already exists and is not empty`);
   }
 
+  wantedSkills(flags);
   const template = path.join(TEMPLATES, "basic");
   fs.cpSync(template, dir, { recursive: true });
   makeTree(dir);
@@ -2077,6 +2090,7 @@ function cmdInit(positional, flags) {
     });
   }
 
+  wantedSkills(flags);
   const template = path.join(TEMPLATES, "basic");
   const added = [];
   const skipped = [];
