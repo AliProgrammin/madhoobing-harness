@@ -61,3 +61,4 @@ Blocked by F009 because there is nothing to show until a project can tell that i
 ## Checks
 
 - 2026-09-02 green: root npm test (243 pass); app typecheck exit 0; vitest 17 pass; npm run build green; scripts/update-check.mjs 33/33 after re-embed
+- 2026-09-02 green: scripts/update-check.mjs 33/33 on main after the re-embed and the goHome fix, watched to the end
