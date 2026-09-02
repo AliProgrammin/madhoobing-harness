@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-02 12:17 - B007
+You asked for: grill me while I am with it, one approval, then leave
+- The agreement and every skill now say the same thing: before the handoff ask, after it record the question and keep going.
+- Two blind checks found 14 sentences that still said stop and ask. All fixed. No third check, by your two-round rule.
+- Your projects get this on their next update.
+
 ## 2026-09-02 12:07 - F010
 You asked for: the app tells me when a project's harness is old and lets me update it
 - Opening a project on an old harness shows a modal on its own, naming what the update brings.
