@@ -691,9 +691,10 @@ test("init leaves an optional skill the repository already had", () => {
   assert.ok(fs.existsSync(skill), "their optional skill is still on disk");
   assert.equal(fs.readFileSync(skill, "utf8"), "# their unslop\n", "and word for word theirs");
 
-  // and the agreement names what is actually there, so no agent is told about a tool the
-  // project has not got, nor left ignorant of one it has
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /- `unslop` - /);
+  // The agreement's region lists the harness's skills. Their unslop is theirs, so it is not
+  // described there in the harness's words - and the skills list says the same: yours.
+  assert.ok(!/- `unslop` - /.test(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8")));
+  assert.equal(json(["skills", "list", "--project", dir]).data.skills.find((s) => s.name === "unslop").yours, true);
 });
 
 // The other half of that: on a repository that never had the skill, an optional one still
@@ -1026,24 +1027,96 @@ test("update leaves a skill the project wrote itself byte-identical", () => {
   fs.mkdirSync(path.join(dir, ".claude/skills/theirs"));
   fs.writeFileSync(path.join(dir, ".claude/skills/theirs/SKILL.md"), "theirs\n");
   const before = hashTree(path.join(dir, ".claude/skills/theirs"));
-  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "stale\n");
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "---\nharness: true\n---\nstale\n");
 
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, ["verify"], "only the harness's own is named");
   assert.equal(hashTree(path.join(dir, ".claude/skills/theirs")), before);
 });
 
-// The oldest installs are exactly the ones whose skills predate the harness: true stamp, so
-// ownership is answered by the catalogue's names rather than by what is on disk.
-test("update refreshes harness skills installed before the frontmatter stamp", () => {
+// A skill is the harness's when its own frontmatter says so. A folder that shares a name with
+// one the harness ships, and carries no stamp, is the project's - whatever it is called.
+// B004: update used to answer ownership by folder name and rewrote the project's unslop.
+function ownSkill(dir, name) {
+  const at = path.join(dir, ".claude/skills", name);
+  fs.rmSync(at, { recursive: true, force: true });
+  fs.mkdirSync(at, { recursive: true });
+  fs.writeFileSync(path.join(at, "SKILL.md"), `---\nname: ${name}\ndescription: the project's own\n---\n\nnot the harness's text\n`);
+  return at;
+}
+
+test("update leaves the project's own skill alone when it shares a harness name", () => {
   const dir = project();
-  const skill = path.join(dir, ".claude/skills/verify/SKILL.md");
-  const template = fs.readFileSync(skill, "utf8");
-  fs.writeFileSync(skill, template.replace(/^harness: true\n/m, "").replace(/\n$/, "\nold text\n"));
+  const own = ownSkill(dir, "unslop");
+  const before = hashTree(own);
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "---\nharness: true\n---\nstale\n");
 
   const r = json(["update", dir]);
-  assert.ok(r.data.skills.includes("verify"));
-  assert.equal(fs.readFileSync(skill, "utf8"), template);
+  assert.deepEqual(r.data.skills, ["verify"], "the project's unslop is not named as refreshed");
+  assert.ok(r.data.kept.includes(".claude/skills/unslop"), "and is reported as kept");
+  assert.equal(hashTree(own), before, "byte-identical");
+});
+
+// The same for a harness skill whose stamp is gone: the file no longer says it is ours, so
+// it is not. Reported, so an old copy is not silently frozen.
+test("update keeps a same-named skill with no stamp, even a required one", () => {
+  const dir = project();
+  const own = ownSkill(dir, "verify");
+  const before = hashTree(own);
+
+  const r = json(["update", dir]);
+  assert.ok(!r.data.skills?.includes("verify"));
+  assert.ok(r.data.kept.includes(".claude/skills/verify"));
+  assert.equal(hashTree(own), before);
+});
+
+test("uninstall leaves the project's own same-named skill on disk", () => {
+  const dir = project();
+  const own = ownSkill(dir, "unslop");
+  const before = hashTree(own);
+
+  const r = json(["uninstall", dir]);
+  assert.ok(!r.data.wouldRemove.includes(".claude/skills/unslop"));
+  json(["uninstall", dir, "--force"]);
+  assert.ok(fs.existsSync(own), "still there");
+  assert.equal(hashTree(own), before);
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/verify")), "while the harness's own went");
+});
+
+test("skills list says yours for the project's own same-named skill, and the agreement agrees", () => {
+  const dir = project();
+  ownSkill(dir, "unslop");
+  json(["update", dir]);
+
+  const r = json(["skills", "list", "--project", dir]);
+  const unslop = r.data.skills.find((s) => s.name === "unslop");
+  assert.equal(unslop.installed, false);
+  assert.equal(unslop.yours, true);
+  assert.match(run(["skills", "list", "--project", dir]).stdout, /yours unslop/);
+  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(!/^- `unslop`/m.test(agreement), "the agreement lists harness skills, not the project's");
+});
+
+test("skills enable and disable refuse to touch the project's own same-named skill", () => {
+  const dir = project();
+  const own = ownSkill(dir, "unslop");
+  const before = hashTree(own);
+
+  const off = json(["skills", "disable", "unslop", "--project", dir]);
+  assert.equal(off.data.error.code, "yours");
+  const on = json(["skills", "enable", "unslop", "--project", dir]);
+  assert.equal(on.data.error.code, "yours");
+  assert.equal(hashTree(own), before);
+});
+
+test("init keeps the project's own same-named skill by its stamp, not by a keep-list", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "README.md"), "# mine\n");
+  const own = ownSkill(dir, "unslop");
+  const before = hashTree(own);
+
+  json(["init", dir]);
+  assert.equal(hashTree(own), before);
 });
 
 test("update does not install a skill the project turned off", () => {
@@ -1951,22 +2024,23 @@ test("a project's own agreement is never rewritten", () => {
   assert.match(fs.readFileSync(path.join(dir, ".factory/working-agreement.md"), "utf8"), /## Review gates/);
 });
 
-// Skills installed by an older harness carry no ownership stamp in their frontmatter. The
-// harness still has to recognise them, or a project's agreement comes out with no skills
-// listed at all - which is how Agentic-lab ended up with an empty region.
-test("skills installed before the frontmatter stamp are still recognised", () => {
+// A skill with no stamp is the project's, even under a harness name and even if an older
+// harness wrote it. The stamp is the one ownership rule (B004), so such a copy is never
+// rewritten - and never silently: update names every one as kept, and the list says yours.
+test("skills with no stamp are the project's, and every command says so", () => {
   const dir = project();
   for (const name of fs.readdirSync(path.join(dir, ".claude/skills"))) {
     const file = path.join(dir, ".claude/skills", name, "SKILL.md");
     const text = fs.readFileSync(file, "utf8");
     fs.writeFileSync(file, text.replace(/^(menu|order|harness|optional):.*\n/gm, ""));
   }
-  json(["skills", "enable", "review-gates", "--project", dir]);
-  const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
-  assert.match(after, /- `grill` - turning a vague requirement/, "listed, with the harness's own words");
-  assert.match(after, /- `review-gates` - /);
-  assert.equal(json(["next"], { cwd: dir }).data.stale, undefined);
-  assert.equal(json(["skills", "list", "--project", dir]).data.skills.filter((s) => s.installed).length, 12);
+  const listed = json(["skills", "list", "--project", dir]).data.skills;
+  assert.equal(listed.filter((s) => s.installed).length, 0);
+  assert.equal(listed.filter((s) => s.yours).length, 11);
+  const r = json(["update", dir]);
+  assert.deepEqual(r.data.skills, [], "nothing rewritten");
+  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 11, "and every one named");
+  assert.equal(json(["next"], { cwd: dir }).data.stale, undefined, "the folders are there, so nothing is missing");
 });
 
 // ─────────────────────────────────────────── the keep-going hook and session intent

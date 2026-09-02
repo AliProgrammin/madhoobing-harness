@@ -46,3 +46,11 @@ lists it while `./factory skills list` omits it entirely - neither on nor off - 
 `factory help skills` says on means the folder is there. The same happens for a project-owned
 `verify`. Two harness surfaces report different skill sets for one repository, from this same
 name-based ownership test.
+
+## Trade-off taken on 2026-09-02
+
+The stamp is the one ownership rule now, in `update`, `init`, `uninstall`, `skills list`,
+`skills enable` and `skills disable`. A harness copy that carries no stamp counts as the
+project's own. It is never rewritten, and it is never silent: `update` names it under
+`kept`, and `skills list` says `yours`. Every project on this machine carries the stamp, so
+nothing here is frozen by the change.

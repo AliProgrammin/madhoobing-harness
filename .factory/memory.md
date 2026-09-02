@@ -221,3 +221,6 @@ without waiting to be asked. Read this file before merging anything.
   it, exactly like the vendored-CLI rule above.
 
 Not for: ticket status, progress summaries, debug logs, or temporary notes. Those live in `tickets/`.
+- 2026-09-02: A skill is the harness's only when its own SKILL.md carries `harness: true`. Folder
+  names decide nothing. A same-named skill with no stamp is the project's, every command keeps
+  it, and every command says so (`kept` in update, `yours` in skills list). B004.

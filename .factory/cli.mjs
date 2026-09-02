@@ -214,19 +214,28 @@ function catalogue(dir) {
 /** The harness skills a project has. A project's other skills are its own business, and the
  *  agreement never claims to list them.
  *
- *  Ownership is stamped in each skill's frontmatter, but a project installed before that
- *  stamp existed has none - so when the harness is at hand, its own catalogue answers by
- *  name. The description comes from the catalogue too: the copy on disk may be old, and what
- *  the agreement should say about a skill is the harness's to know. */
+ *  Ownership is the `harness: true` stamp in the skill's own frontmatter, and nothing else:
+ *  a folder called `unslop` with no stamp is the project's, whatever the catalogue says.
+ *  When the harness is at hand the description comes from the catalogue: the copy on disk
+ *  may be old, and what the agreement should say about a skill is the harness's to know. */
 function installedSkills(dir) {
   const here = skillsDir(dir);
   if (!fs.existsSync(here)) return [];
-  const present = new Set(fs.readdirSync(here));
-  if (haveTemplates()) return catalogue().filter((s) => present.has(s.name));
-  return [...present]
+  const present = fs.readdirSync(here).filter((n) => readSkill(here, n)?.ours);
+  if (haveTemplates()) return catalogue().filter((s) => present.includes(s.name));
+  return present
     .map((n) => readSkill(here, n))
-    .filter((s) => s && s.ours)
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+}
+
+/** A skill the project wrote under a name the harness also ships. Every harness command
+ *  leaves it alone, and each one says so rather than passing over it in silence. */
+function projectOwnedSkills(dir) {
+  const here = skillsDir(dir);
+  if (!fs.existsSync(here)) return [];
+  return catalogue(dir)
+    .map((s) => s.name)
+    .filter((n) => fs.existsSync(path.join(here, n)) && !readSkill(here, n)?.ours);
 }
 
 function renderRegion(dir) {
@@ -328,6 +337,9 @@ function dropUnwanted(dir, flags, keep = new Set()) {
   const dropped = [];
   for (const skill of catalogue(dir))
     if (skill.optional && !skill.defaultOn && !wanted.has(skill.name) && !keep.has(skill.name)) {
+      // A same-named folder with no stamp is the project's own, and stays.
+      const here = readSkill(skillsDir(dir), skill.name);
+      if (here && !here.ours) continue;
       fs.rmSync(path.join(skillsDir(dir), skill.name), { recursive: true, force: true });
       dropped.push(skill.name);
     }
@@ -366,19 +378,22 @@ function sameTree(a, b) {
 
 /** The harness skills a project has that no longer match the templates.
  *
- *  Ownership here is by name against the catalogue rather than the `harness: true` stamp:
- *  a project installed before that stamp existed has skills carrying no stamp at all, and
- *  those are exactly the oldest and stalest copies. A directory the templates do not name is
- *  the project's own and never appears in this list. Skills the project does not have are not
- *  installed either - a refresh is not an enable. */
+ *  Ownership is the `harness: true` stamp, the same rule uninstall and the skills list use.
+ *  A folder with no stamp was not written by the harness, whatever it is called, so it is
+ *  never rewritten from the template - `projectOwnedSkills` names it so update can report it
+ *  as kept. Skills the project does not have are not installed either - a refresh is not an
+ *  enable. */
 function staleSkills(root) {
   const from = path.join(TEMPLATES, "basic", ".claude", "skills");
   const here = skillsDir(root);
   if (!haveTemplates() || !fs.existsSync(here)) return [];
   const present = new Set(fs.readdirSync(here));
+  const yours = new Set(projectOwnedSkills(root));
   return catalogue()
     .filter((s) =>
-      present.has(s.name)
+      yours.has(s.name)
+        ? false
+        : present.has(s.name)
         ? !sameTree(path.join(from, s.name), path.join(here, s.name))
         // A skill the project does not have is missing, not stale - and update installs
         // nothing, because an optional skill that is absent is one the user turned off.
@@ -529,11 +544,15 @@ function cmdSkills(positional, flags) {
   const root = !sub || sub === "list" ? findRoot(flags.project || process.cwd()) : requireRoot(flags);
   if (root) setFactoryPrefix(root);
   const have = new Set(root ? installedSkills(root).map((s) => s.name) : []);
+  // A folder under one of our names that carries no stamp is the project's own: not on,
+  // because the harness's copy is not there, and not off, because a folder is there.
+  const yours = new Set(root ? projectOwnedSkills(root) : []);
   const all = catalogue(root).map((s) => ({
     name: s.name,
     optional: s.optional,
     default: s.defaultOn,
     installed: have.has(s.name),
+    ...(yours.has(s.name) ? { yours: true } : {}),
     summary: s.menu,
   }));
 
@@ -541,7 +560,7 @@ function cmdSkills(positional, flags) {
     return out(
       { status: "ok", command: "skills list", skills: all },
       all
-        .map((s) => `  ${s.installed ? "on " : "off"} ${s.name.padEnd(16)}${s.optional ? "optional" : ""}`)
+        .map((s) => `  ${s.installed ? "on   " : s.yours ? "yours" : "off  "} ${s.name.padEnd(16)}${s.optional ? "optional" : ""}`)
         .join("\n"),
     );
   }
@@ -562,6 +581,11 @@ function cmdSkills(positional, flags) {
   if (!known) fail("no-such-skill", `no skill '${name}' in the harness`, { command: `${FACTORY} skills list` });
   if (sub === "disable" && !known.optional) {
     fail("not-optional", `${name} is part of the working agreement and cannot be turned off`);
+  }
+  if (projectOwnedSkills(root).includes(name)) {
+    fail("yours", `.claude/skills/${name} is yours, not the harness's - it carries no harness: true stamp`, {
+      command: sub === "enable" ? `move .claude/skills/${name} aside, then ${FACTORY} skills enable ${name}` : `remove .claude/skills/${name} yourself`,
+    });
   }
 
   const to = path.join(skillsDir(root), name);
@@ -1924,6 +1948,7 @@ function cmdUpdate(positional, flags) {
   const refreshedHooks = Object.entries(written).filter(([, s]) => s === "refreshed").map(([f]) => f);
   const keptHooks = Object.entries(written).filter(([, s]) => s === "kept-yours").map(([f]) => f);
   const kept = [
+    ...(haveTemplates() ? projectOwnedSkills(root).map((n) => `.claude/skills/${n}`) : []),
     ...keptHooks,
     ...(settings === "kept-yours" ? [".claude/settings.json"] : []),
     ...(agreementBody === "kept-yours" ? [agreementFile(root)] : []),
@@ -3238,7 +3263,7 @@ const HELP = {
     usage: "factory skills list\nfactory skills enable <name>\nfactory skills disable <name>",
     summary: "Turn a project's harness skills on and off. Each change rewrites the agreement.",
     detail:
-      "A skill is a folder under .claude/skills/, and on means the folder is there. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work.",
+      "A skill is a folder under .claude/skills/. On means the harness's copy is there, off means no folder is there, and yours means a folder by that name is there that the project wrote itself - it carries no harness: true stamp, and no harness command touches it. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work.",
   },
   help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
 };
