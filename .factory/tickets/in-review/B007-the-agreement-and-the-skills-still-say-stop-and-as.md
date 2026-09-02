@@ -18,3 +18,10 @@ One sentence on what has to become true.
 
 ## Notes
 
+## Commits
+
+- 1122f27 B007: the agreement and the skills agree after the handoff
+
+## Checks
+
+- 2026-09-02 green: npm test (243 pass); grep across the template for every contradicting phrase the verifier named returns nothing; update . refreshed this repository's agreement and skills

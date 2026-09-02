@@ -24,3 +24,5 @@ The work runs without them, and when they come back a few plain bullets say wher
 Decided on 2026-09-02. The user said: grill me while I am with it, not later. A stop after they
 leave costs a whole round trip, because nobody is there to answer. And the tickets are too
 technical to read as a status: they want "you asked for this, here is where it is" in bullets.
+
+Proof rounds: 1
