@@ -45,3 +45,9 @@ a view for it is a separate ticket for the user to ask for.
 ## Commits
 
 - 566e26d board: M3 with F011 and F012
+- f43a618 board: F011 to done, F012 in progress
+- 57fccac F012: a progress report the user can read when a ticket finishes
+
+## Checks
+
+- 2026-09-02 green: npm test (242 pass); ./factory report on this repository printed the bullets and wrote .factory/progress.md, which git does not ignore; update . refreshed the agreement, harness-cli and board-commit
