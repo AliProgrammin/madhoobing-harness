@@ -3,7 +3,7 @@ id: F001
 title: the stop decision is one engine that no host owns
 milestone: M1
 blocked-by: []
-waiting-on:
+waiting-on: the user's choice to start M1 (the multi-host engine) as the next goal
 ---
 
 ## Goal
