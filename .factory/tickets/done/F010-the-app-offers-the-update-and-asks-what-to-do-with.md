@@ -54,3 +54,10 @@ Blocked by F009 because there is nothing to show until a project can tell that i
 ## Commits
 
 - fd505b7 board: F009 new, F010 new
+- fe5f329 board: F013 filed, F010 and F013 in progress
+- 93778ed F010: the app offers the harness update and asks what to do with it
+- c8d80f9 F010: the app carries the harness the modal reads
+
+## Checks
+
+- 2026-09-02 green: root npm test (243 pass); app typecheck exit 0; vitest 17 pass; npm run build green; scripts/update-check.mjs 33/33 after re-embed
