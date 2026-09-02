@@ -26,3 +26,13 @@ leave costs a whole round trip, because nobody is there to answer. And the ticke
 technical to read as a status: they want "you asked for this, here is where it is" in bullets.
 
 Proof rounds: 1
+
+## Parked findings
+
+From the M3 blind verification on 2026-09-02:
+- `update` can print both "AGENTS.md rewritten" and "kept as yours: AGENTS.md" in one result.
+- A project that edited its own agreement gets the new skills but keeps its old pipeline text,
+  and the divergence notice does not say which sections changed.
+- Once, text-mode `update` reported the CLI refreshed right after `--json` said current. Not
+  reproduced in five runs.
+- `create` leaves `core.hooksPath` unset until the first `update`, which then reports "updated".
