@@ -224,3 +224,8 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 - 2026-09-02: A skill is the harness's only when its own SKILL.md carries `harness: true`. Folder
   names decide nothing. A same-named skill with no stamp is the project's, every command keeps
   it, and every command says so (`kept` in update, `yours` in skills list). B004.
+- 2026-09-02: Grill the user up front, while they are present: grill, research and check access,
+  grill again, then announce "grilling done, moving to implementing" so they can leave. Do not
+  stop later for a question that grilling could have asked. Report progress to the user now and
+  then in a few plain, high-level bullets: what they asked for and where it stands. Less technical
+  than a ticket.
