@@ -1,0 +1,26 @@
+---
+id: M3
+title: The user can leave after grilling
+requires: [F011, F012]
+---
+
+## Goal
+
+The user answers every question while they are at the keyboard, approves once, and walks away.
+The work runs without them, and when they come back a few plain bullets say where it stands.
+
+## Ships when
+
+- [ ] A new request is grilled to the end while the user is present: grill, research and access
+      check, grill again, then the plan and one approval.
+- [ ] After that approval the agent prints one line saying grilling is done and building starts,
+      and never stops later for a question grilling could have asked.
+- [ ] Each finished ticket produces a short plain progress report, printed in the chat and kept
+      in `.factory/progress.md`.
+- [ ] Existing projects receive the changed agreement and skills through `factory update`.
+
+## Why
+
+Decided on 2026-09-02. The user said: grill me while I am with it, not later. A stop after they
+leave costs a whole round trip, because nobody is there to answer. And the tickets are too
+technical to read as a status: they want "you asked for this, here is where it is" in bullets.
