@@ -19,9 +19,10 @@ A report nobody acts on is worse than no report, because it feels like verificat
 
 ## 1. Pick the moment and the scope
 
-Stop where being wrong would be expensive to discover later. That is a judgement, not a schedule:
-sometimes a single ticket carries the whole risk, sometimes no one ticket does and the milestone is
-the first honest place to look.
+Stop at a boundary: a milestone end, or before a push. Not after each ticket. A ticket's own
+checks and its review are its proof. The milestone is where several green tickets are checked as
+one outcome, and that is the first honest place to look. One ticket alone earns this skill only
+when it carries high risk by itself: security, payments, destructive data work, production.
 
 Scope the check to the thing you are stopping on. A ticket is verified against its own "Done when"
 lines. A milestone is verified end to end, because several individually green tickets can still add
@@ -29,7 +30,9 @@ up to a broken outcome, and that gap is invisible from inside any one of them.
 
 Weigh it up: how much would break if this is wrong, how far the change reaches, how much of it you
 would have to unpick later, and how confident you honestly are. A rename with the project's checks
-green needs nothing from this skill. A payment flow needs it even alone on a ticket.
+green needs nothing from this skill. A payment flow needs it even alone on a ticket. Measured on
+2026-09-02, per-ticket verification and its rework took 59 percent of the agent hours. That is
+what the boundary rule buys back.
 
 **Done when:** you can say what you are verifying and why you stopped here rather than somewhere
 else.

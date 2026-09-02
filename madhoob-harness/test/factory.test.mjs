@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const SKILLS_MARKER = "<!-- factory:skills -->";
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/factory.mjs");
+// The harness version this CLI carries. Read from the file, so a bump does not break tests.
+const VERSION = fs.readFileSync(CLI, "utf8").match(/^const VERSION = "(\d+)";/m)[1];
 
 function run(args, opts = {}) {
   try {
@@ -950,7 +952,7 @@ test("update gives a project adopted before a command the command", () => {
   const r = json(["update", dir]);
   assert.equal(r.code, 0);
   assert.equal(r.data.updated, true);
-  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), "2\n");
+  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), VERSION + "\n");
 
   const after = vendored(dir, ["skills", "list"]);
   assert.equal(after.code, 0);
@@ -1223,7 +1225,7 @@ test("update from a project's own copy does not say updated alone while hooks ar
   assert.match(text, /^updated what \.factory\/cli\.mjs can refresh in /);
   assert.match(text, /still missing on disk/);
   for (const rel of hooks) assert.ok(text.includes(rel), `text names ${rel}`);
-  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), "2\n", "the CLI was refreshed");
+  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), VERSION + "\n", "the CLI was refreshed");
   for (const rel of hooks) assert.ok(!fs.existsSync(path.join(dir, rel)), `${rel} was not created`);
 
   // The same run from the harness puts every one of them back.
@@ -1648,8 +1650,8 @@ test("next and help say when the project's harness is behind, and what is behind
     assert.equal(r.behind?.have ?? r.data?.behind?.have, 1);
   }
   const r = JSON.parse(vendored(dir, ["next", "--json"]).stdout);
-  assert.equal(r.behind.latest, 2);
-  assert.match(r.behind.message, /version 1 and the harness is on 2/);
+  assert.equal(r.behind.latest, Number(VERSION));
+  assert.match(r.behind.message, new RegExp(`version 1 and the harness is on ${VERSION}`));
   assert.match(r.behind.message, /durability hooks/, "says what arrived since");
   assert.deepEqual(r.behind.missing, [".factory/hooks/board-commit.mjs"], "and what is not on disk");
   assert.match(r.behind.message, /factory update/, "and names the fix");

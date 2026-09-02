@@ -1301,13 +1301,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "2";
+const VERSION = "3";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  3: "verification at boundaries rather than per ticket, and one agent for one small ticket",
   2: "the durability hooks (the board commits itself, the context comes back after a compaction, verification is reminded at boundaries), git hooks for commit messages and pushes, the cancelled and blocked lanes, ticket ownership, and the reformed agreement",
 };
 
@@ -1688,6 +1689,7 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  "c3e8bf7966fcbced40eb2745d3481fd741e6b88f36fda344afac52b5ba591309",
   "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0",
   "04faa24ae17b775edcdb5fa4046c16f5328025e4b73b30ceec622c7163628a9b",
   "594c9e02a5ddf6149e5ea0de090c07742f360785437ce12548b4d2d0a1b713ca",
