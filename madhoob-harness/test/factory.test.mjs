@@ -716,7 +716,7 @@ test("init's report names only files that are still there", () => {
   fs.writeFileSync(path.join(dir, ".claude/skills/unslop/SKILL.md"), "# their unslop\n");
 
   const r = json(["init", dir]);
-  assert.ok(r.data.skipped.includes(".claude/skills/unslop/SKILL.md"), "the skill is reported");
+  assert.ok(r.data.skipped.includes(".claude/skills/unslop"), "the skill is reported, whole");
   for (const rel of r.data.skipped) {
     assert.ok(fs.existsSync(path.join(dir, rel)), `reported as left alone but not on disk: ${rel}`);
   }
@@ -1107,6 +1107,25 @@ test("skills enable and disable refuse to touch the project's own same-named ski
   const on = json(["skills", "enable", "unslop", "--project", dir]);
   assert.equal(on.data.error.code, "yours");
   assert.equal(hashTree(own), before);
+});
+
+// A skill the project owns is owned whole: init neither adds the template's other files
+// into it nor stamps a folder that held only the project's files.
+test("init does not walk into the project's own same-named skill folder", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "README.md"), "# mine\n");
+  const own = ownSkill(dir, "simple-english");
+  const bare = path.join(dir, ".claude/skills/unslop");
+  fs.mkdirSync(bare, { recursive: true });
+  fs.writeFileSync(path.join(bare, "README.md"), "theirs\n");
+  const before = [hashTree(own), hashTree(bare)];
+
+  const r = json(["init", dir]);
+  assert.deepEqual([hashTree(own), hashTree(bare)], before, "both folders byte-identical");
+  assert.ok(r.data.skipped.includes(".claude/skills/simple-english"), "and reported left alone, whole");
+  assert.ok(!r.data.added.some((f) => f.startsWith(".claude/skills/simple-english/")));
+  json(["uninstall", dir, "--force"]);
+  assert.ok(fs.existsSync(path.join(bare, "README.md")), "and uninstall leaves their folder");
 });
 
 test("init keeps the project's own same-named skill by its stamp, not by a keep-list", () => {

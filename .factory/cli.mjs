@@ -2102,6 +2102,13 @@ function cmdInit(positional, flags) {
       skipped.push(rel);
       return;
     }
+    // A skill folder that is already there and carries no harness: true stamp is the
+    // project's, whole. Walking into it would leave harness files inside a folder no
+    // harness command will ever take back, or stamp a folder that only held their files.
+    if (path.dirname(rel) === ".claude/skills" && !readSkill(path.dirname(to), path.basename(to))?.ours) {
+      skipped.push(rel);
+      return;
+    }
     for (const entry of fs.readdirSync(from))
       merge(path.join(from, entry), path.join(to, entry), `${rel}/${entry}`);
   };
