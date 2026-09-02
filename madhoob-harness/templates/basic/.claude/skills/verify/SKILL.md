@@ -96,7 +96,7 @@ in the milestone's own file, for the user to promote. Work with no milestone par
 Tickets filed inside a milestone reference it, so the milestone is not finished while they are
 open.
 
-One blind pass per ticket is the norm. Findings are triaged and filed, never themselves
+One blind pass per boundary is the norm. Findings are triaged and filed, never themselves
 re-verified.
 
 **Done when:** every Done-when breaker is a ticket naming its evidence, and the rest is parked.

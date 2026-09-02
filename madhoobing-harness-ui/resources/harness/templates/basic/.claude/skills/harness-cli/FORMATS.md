@@ -10,7 +10,7 @@ Read this before writing or editing a ticket or a milestone. The loop itself doe
 
 - **Id** is a letter plus three digits: `F` feature, `B` bug, `C` chore. Pick the letter with
   `./factory ticket new "<title>" --type feature|bug|chore`, which defaults to `feature`.
-  The number is the highest existing one for that letter plus one, counted across all four folders,
+  The number is the highest existing one for that letter plus one, counted across all six folders,
   so ids are never reused. The same id in two folders - or twice in one folder - makes the board
   ambiguous, and the CLI refuses to work from it. `./factory ticket renumber <path>` gives the
   named file a fresh id and repairs it.

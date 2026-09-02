@@ -58,8 +58,10 @@ append "Proof rounds: N" to its file after each. After the second, park what rem
 your report, and take the next planned milestone the goal needs. When the goal needs no more,
 stop and hand back. Report after, not before.
 
-Asking the user a question ends your turn. Take everything else on the board first, and once the
-answer is the only thing left, ask it and stop: their reply is what starts you again.
+Before the grilling handoff, asking the user a question ends your turn: take everything else on
+the board first, and once the answer is the only thing left, ask it and stop. After the handoff,
+the user is gone. A question then is recorded with `./factory ticket wait <id> "<what>"`, and the
+rest of the goal goes on.
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board.
@@ -78,7 +80,7 @@ A ticket moves to `in-review` only after its checks ran green and the change is 
 ticket, at least one commit.
 
 ## Think before coding
-State assumptions explicitly. Where a request has several readings, surface all of them and let the user choose. Where a simpler approach exists, say so. Where something is unclear, stop and name what is confusing.
+State assumptions explicitly. Where a request has several readings, surface all of them and let the user choose. Where a simpler approach exists, say so. Where something is unclear, name what is confusing: ask it during grilling, or record it with `./factory ticket wait` after the handoff.
 
 ## Subagents
 If you were spawned as a subagent, the orchestrator rules in this section and in the pipeline
@@ -128,7 +130,8 @@ Every feature you touch ships fully working, end to end: frontend, backend and d
 ## Plan -> implement -> verify pipeline
 Run the full interview and plan cycle when the product behavior is unclear, when several valid
 designs exist, when the choice is expensive to reverse, when external state changes, or when
-security or data integrity is involved. Everything else starts at step 2.
+security or data integrity is involved. Everything else starts at step 2, and still opens with
+the handoff line, so the user always knows the moment they can leave.
 
 1. **Grill and agree** - while the user is at the keyboard. Use the `grill` skill: grill,
    research what you can answer yourself and check the access the work needs, grill again, then
@@ -156,7 +159,8 @@ Match the verification to the risk. Three levels:
 
 - **Low** - docs, copy, small config. Check it yourself.
 - **Normal** - a product feature or a bug fix. Its own checks green, and one review before it
-  ships.
+  ships: a second agent, or you with the ticket's "Done when" list open, reads the change
+  against the ticket.
 - **High** - security, tenant isolation, payments, destructive data work, or anything that
   touches production. Full blind verification.
 

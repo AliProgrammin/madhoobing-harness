@@ -36,7 +36,7 @@ question you have not made specific enough.
 
 Answer the first pile yourself. In order, stopping when you have it:
 
-- **The internet** what are similar things and how are they implemented best practices and so on
+- **The internet.** How similar things are built, and what the best practice is.
 - **The codebase.** How does it already solve this shape of problem? Existing conventions beat your
   defaults.
 - **The project's own docs**, README, CI config, and `.factory/memory.md` for decisions already made.
@@ -109,4 +109,5 @@ could have asked. A question that truly could not have been asked goes through
 
 ## The point
 
-Every question you answer by research is a round trip the user did not have to make. Grill the user to get the required details from him
+Every question you answer by research is a round trip the user did not have to make. Grill the
+user for the details only they can give.

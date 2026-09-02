@@ -1,6 +1,6 @@
 ---
 name: plan-review
-description: Show a plan, comparison, or diagram as a reviewable Lavish page so the user can see it and annotate it before you build. Use before implementing any change big or small, after grilling a requirement, and whenever the answer is easier to see than to read.
+description: Show a plan, comparison, or diagram as a reviewable Lavish page so the user can see it and annotate it before you build. Use at the end of grilling, as its one approval, and whenever the answer is easier to see than to read.
 menu: showing the plan as a page the user can annotate, before you build
 order: 2
 harness: true
@@ -116,6 +116,7 @@ live-reloads, so the user sees edits as you make them.
 npx -y lavish-axi end .factory/plans/plan.html
 ```
 
-Turn the agreed plan into tickets. The page was the conversation; the tickets are the record.
+Build from the tickets. The `grill` skill wrote them before the page; if none exist yet, write
+them now. The page was the conversation; the tickets are the record.
 
 **Done when:** the session is ended and the tickets are written.

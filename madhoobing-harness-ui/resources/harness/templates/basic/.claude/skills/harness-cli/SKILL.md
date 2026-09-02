@@ -28,7 +28,8 @@ this skill does not restate them.
    test it, per AGENTS.md "Test your work"
    commit it - the commit lands only after the checks ran green
 ./factory ticket move <id> in-review
-   verify it, per the `verify` skill
+   check it: its own checks green, and a review at normal risk
+   (blind verification waits for the milestone end or the push - the `verify` skill)
 ./factory ticket move <id> done            ->  may report milestoneComplete
 ./factory report --ticket <id> "<asked>" "<bullet>"...   ->  the user's plain progress report
 ./factory next --json                      ->  again
@@ -73,7 +74,9 @@ The `review-gates` skill holds the four cases that wait for the user: destructiv
 external-facing, security-sensitive, or a product decision. It is a per-project switch -
 when the project has turned it off, none of those pause the loop, and only `stop` ends it.
 
-Ask, get an answer, then carry on with the loop.
+Before the grilling handoff: ask, get the answer, then carry on. After it, the user is gone:
+record the question with `./factory ticket wait <id> "<what>"` and carry on with the rest of the
+goal. A gate that needs the user is recorded the same way.
 
 ## Statuses
 
@@ -83,9 +86,9 @@ todo  ->  in-progress  ->  in-review  ->  done
 
 - `todo` - agreed but not started, including what is still being discussed
 - `in-progress` - being built right now
-- `in-review` - built, and you are verifying it: the `verify` skill blind, browser QA where it is
+- `in-review` - built, and you are checking it: its checks, its review, browser QA where it is
   user facing
-- `done` - verified
+- `done` - checked, and reported to the user with `./factory report`
 
 Two lanes sit off that flow, and `next` returns neither:
 
