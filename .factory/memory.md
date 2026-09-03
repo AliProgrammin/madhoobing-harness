@@ -237,3 +237,11 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   before a push, never per ticket. One agent for one ticket under an hour; subagents only for work
   that truly runs side by side. Then measure one milestone: if the median ticket is not under
   20 minutes, the user pulls the plug with numbers.
+- 2026-09-03: The software factory, phase 1. An Orbit ticket becomes harness work on a runner and
+  comes back as a verified, deployed feature with evidence attached. Decisions: runtime is Claude
+  Code on the user's Max plan through setup-token; the runner is an EC2 VM in the work AWS account
+  from day one; the first project wired is Orbit itself; the spend cap is 50 dollars per ticket,
+  and at the cap the agent commits, posts its state to the admin, and waits. Requester questions
+  go to the ticket as comments; access, credentials and environment questions go to the admin.
+  Production deploys always wait for a human. Bassam is bypassed: the runner talks to Orbit through
+  a PAT on /api/v1/actions and MCP.
