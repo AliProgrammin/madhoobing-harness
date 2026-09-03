@@ -69,7 +69,7 @@ rest of the goal goes on.
 keyboard at all: a hook refuses `AskUserQuestion`, so every question goes through `./factory
 ticket wait`, and the report goes out through the same channel, `.factory/state/outbox.jsonl`.
 A second hook refuses commands nobody can undo. When `.factory/config` names `deploy: staging`,
-a deploy to this project's staging is allowed there, and a deploy to nothing else.
+a deploy to this project's staging is allowed there, and a deploy to nothing else. In cloud mode there is no approval step either: nobody is there to give one. Write the plan into the ticket as text, print the handoff line, and build.
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board.

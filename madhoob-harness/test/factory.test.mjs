@@ -3809,7 +3809,7 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   fs.writeFileSync(path.join(dir, ".claude/settings.json"), JSON.stringify(settings, null, 2) + "\n");
   // The agreement as the harness shipped it before cloud mode, with its skills region intact.
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
-  const [before, after] = agreement.split(/`\.factory\/config` says which mode[\s\S]*?to nothing else\.\n\n/);
+  const [before, after] = agreement.split(/`\.factory\/config` says which mode[\s\S]*?\n\n/);
   assert.ok(after, "the paragraph is in a fresh agreement");
   fs.writeFileSync(path.join(dir, "AGENTS.md"), before + after);
   fs.writeFileSync(path.join(dir, ".factory/version"), "9\n");
