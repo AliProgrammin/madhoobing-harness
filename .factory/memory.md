@@ -306,3 +306,9 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 - 2026-09-04 00:50: the same gap shape took the free OpenCode model 25 to 30 minutes and Claude
   Code 8 minutes, with the harness hooks live. Claude Code's Stop hook committed the board on the
   feature branch locally; the pushed branch stayed feature-only.
+- 2026-09-04 02:30, the night's end. All ten Orbit gaps built by the factory through its own
+  loop, each verified alone against every Orbit gate, pushed, in review in Orbit. Two product
+  questions raised by the sessions through `ticket wait` reached the right people as Orbit
+  comments: webhook targets (admin, ORBIT-7) and project-token page access (requester, ORBIT-8).
+  The bridge, the `orbit` Claude Code session and `ttyd` on localhost:7681 keep running on the
+  Mac. Waiting on the user: promote the branches, `aws login`, then the runner.
