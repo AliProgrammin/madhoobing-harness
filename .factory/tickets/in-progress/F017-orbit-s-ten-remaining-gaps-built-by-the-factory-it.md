@@ -44,3 +44,5 @@ cost per ticket, all from the audit lines the bridge posts.
 - 2026-09-04 00:50: ORBIT-6 (admin notifications) verified and in review, built by a Claude Code
   session in eight minutes after the free model's quota ran out. Five of ten gaps done. ORBIT-7
   (the webhook) filed.
+- 2026-09-04 01:10: ORBIT-7 (the webhook) verified and in review, 13 minutes on Claude Code. Six
+  of ten gaps done. ORBIT-8 (a token scoped to one project) filed.
