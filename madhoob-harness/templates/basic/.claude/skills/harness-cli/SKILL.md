@@ -87,6 +87,28 @@ Before the grilling handoff: ask, get the answer, then carry on. After it, the u
 record the question with `./factory ticket wait <id> "<what>"` and carry on with the rest of the
 goal. A gate that needs the user is recorded the same way.
 
+## Cloud mode
+
+`.factory/config` holds the harness's own switches, one `key: value` a line. `mode: local` is the
+default and means a person is at the keyboard. `mode: cloud` means nobody is: the harness runs on
+a machine, and what it would have said to the user goes out through `.factory/state/outbox.jsonl`
+instead, one JSON object a line, for a bridge to read.
+
+- `./factory ticket wait <id> "<what>" [--to requester|admin]` appends
+  `{ kind: "question", to, ticket, text, at }`. Without `--to`, a question about access,
+  credentials, permissions, tokens, environments or deploys goes to the admin, the rest to the
+  requester.
+- `./factory report` appends `{ kind: "report", ticket, asked, bullets, at }`.
+- `./factory ticket move <id> in-review` and `done` append `{ kind: "status", ticket, title, from, to, at }`.
+- A refused command appends `{ kind: "refused", command, rule, at }`.
+
+Two PreToolUse hooks do the refusing, and both do nothing in local mode. `AskUserQuestion` is
+denied, its text is sent to the outbox, and the answer tells you to record it with `ticket wait`
+and go on. Bash is denied for `git push --force`, a push to `main` or `master`, `rm -rf` outside
+the project, `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`, `terraform destroy`, `sst remove`, and any
+command naming a stage called `prod` or `production`. `deploy: staging` in the config names the
+one environment you may deploy to unasked.
+
 ## Statuses
 
 ```

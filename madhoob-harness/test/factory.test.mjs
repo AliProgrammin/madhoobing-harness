@@ -122,6 +122,9 @@ test("create writes the whole template", () => {
     ".claude/settings.json",
     ".factory/hooks/board-commit.mjs",
     ".factory/hooks/context-recovery.mjs",
+    ".factory/hooks/cloud-question.mjs",
+    ".factory/hooks/cloud-guard.mjs",
+    ".factory/config",
     ".githooks/commit-msg",
     ".claude/skills/grill/SKILL.md",
     ".claude/skills/frontend-design/SKILL.md",
@@ -605,6 +608,7 @@ test("the CLI tells the agent where everything lives", () => {
     artifacts: ".factory/artifacts/",
     plans: ".factory/plans/",
     agents: ".factory/agents/",
+    config: ".factory/config",
   });
 });
 
@@ -1190,7 +1194,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 6, "the template ships six hook files");
+  assert.equal(hooks.length, 8, "the template ships eight hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
@@ -3596,5 +3600,232 @@ test("update carries the evidence skills into an existing project and leaves the
   assert.match(fs.readFileSync(path.join(dir, ".claude/skills/browser-qa/SKILL.md"), "utf8"), /## Evidence/);
   assert.match(fs.readFileSync(path.join(dir, ".claude/skills/harness-cli/FORMATS.md"), "utf8"), /## Evidence/);
   assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), agreement, "the agreement did not change");
+  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
+});
+
+// ─────────────────────────────────────────── cloud mode
+
+// The harness on a machine with nobody at the keyboard. One switch in .factory/config, and
+// what would have been said to the user goes out through .factory/state/outbox.jsonl.
+function cloud(dir) {
+  fs.writeFileSync(path.join(dir, ".factory/config"), "mode: cloud\n");
+}
+
+function outbox(dir) {
+  const f = path.join(dir, ".factory/state/outbox.jsonl");
+  return fs.existsSync(f) ? fs.readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
+}
+
+/** Run a PreToolUse hook the way Claude Code runs it, and give back its decision or null. */
+function preToolUse(dir, script, tool_name, tool_input, extra = {}) {
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks", script)], {
+    cwd: dir,
+    encoding: "utf8",
+    input: JSON.stringify({ session_id: "test", cwd: dir, hook_event_name: "PreToolUse", tool_name, tool_input, ...extra }),
+  });
+  return r.trim() ? JSON.parse(r).hookSpecificOutput : null;
+}
+
+test("create and init write mode: local, and help names the file and the modes", () => {
+  const dir = project();
+  assert.match(fs.readFileSync(path.join(dir, ".factory/config"), "utf8"), /^mode: local$/m);
+
+  const adopted = tmp();
+  json(["init", adopted]);
+  assert.match(fs.readFileSync(path.join(adopted, ".factory/config"), "utf8"), /^mode: local$/m);
+
+  const help = json(["help"], { cwd: dir });
+  assert.equal(help.data.layout.config, ".factory/config");
+  assert.deepEqual(help.data.modes.values, ["local", "cloud"]);
+  assert.match(run(["help"], { cwd: dir }).stdout, /\.factory\/config holds the mode: `mode: local`.*`mode: cloud`.*Missing means local/);
+  assert.match(json(["help", "ticket"]).data.usage, /ticket wait <id> "<what you need from the user>" \[--to requester\|admin\]/);
+});
+
+test("in local mode wait, report and moves write nothing to the outbox", () => {
+  const dir = project();
+  json(["ticket", "new", "Login"], { cwd: dir });
+  json(["ticket", "wait", "F001", "an admin token"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  json(["report", "--ticket", "F001", "login", "works"], { cwd: dir });
+  assert.deepEqual(outbox(dir), []);
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/outbox.jsonl")));
+});
+
+test("in cloud mode ticket wait sends the question, to the admin for access words", () => {
+  const dir = project();
+  cloud(dir);
+  json(["ticket", "new", "Login"], { cwd: dir });
+  json(["ticket", "new", "Deploy"], { cwd: dir });
+
+  const r = json(["ticket", "wait", "F001", "which colour for the button"], { cwd: dir });
+  assert.equal(r.data.to, "requester");
+  assert.equal(r.data.outbox, ".factory/state/outbox.jsonl");
+  assert.match(run(["ticket", "wait", "F001", "which colour"], { cwd: dir }).stdout, /sent to the requester through \.factory\/state\/outbox\.jsonl/);
+  assert.equal(json(["ticket", "wait", "F002", "an API token for the staging environment"], { cwd: dir }).data.to, "admin");
+  assert.equal(json(["ticket", "wait", "F002", "a decision"], { cwd: dir, }).data.to, "requester");
+  assert.equal(json(["ticket", "wait", "F002", "a decision", "--to", "admin"], { cwd: dir }).data.to, "admin");
+  assert.equal(json(["ticket", "wait", "F002", "a decision", "--to", "boss"], { cwd: dir }).code, 2, "--to takes two names only");
+  json(["ticket", "wait", "F002", "--clear"], { cwd: dir });
+
+  const lines = outbox(dir);
+  assert.deepEqual(lines.map((l) => [l.kind, l.to, l.ticket, l.text]), [
+    ["question", "requester", "F001", "which colour for the button"],
+    ["question", "requester", "F001", "which colour"],
+    ["question", "admin", "F002", "an API token for the staging environment"],
+    ["question", "requester", "F002", "a decision"],
+    ["question", "admin", "F002", "a decision"],
+  ]);
+  assert.ok(lines.every((l) => !Number.isNaN(Date.parse(l.at))), "every line is stamped");
+  assert.match(fs.readFileSync(path.join(dir, ".factory/tickets/todo/F001-login.md"), "utf8"), /^waiting-on: which colour$/m, "the ticket still records the wait");
+});
+
+test("in cloud mode report and the moves to in-review and done go to the outbox", () => {
+  const dir = project();
+  cloud(dir);
+  json(["ticket", "new", "Login"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  assert.equal(json(["ticket", "move", "F001", "in-review"], { cwd: dir }).data.outbox, ".factory/state/outbox.jsonl");
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  const r = json(["report", "--ticket", "F001", "a login page", "You can sign in now", "Password reset comes next"], { cwd: dir });
+  assert.equal(r.data.outbox, ".factory/state/outbox.jsonl");
+  assert.match(run(["report", "a login page", "works"], { cwd: dir }).stdout, /sent through \.factory\/state\/outbox\.jsonl/);
+
+  const lines = outbox(dir);
+  assert.deepEqual(lines.slice(0, 3).map(({ at, ...rest }) => rest), [
+    { kind: "status", ticket: "F001", title: "Login", from: "in-progress", to: "in-review" },
+    { kind: "status", ticket: "F001", title: "Login", from: "in-review", to: "done" },
+    { kind: "report", ticket: "F001", asked: "a login page", bullets: ["You can sign in now", "Password reset comes next"] },
+  ]);
+  assert.equal(lines.length, 4);
+});
+
+test("the question hook does nothing in local mode and refuses the tool in cloud mode", () => {
+  const dir = project();
+  const ask = { questions: [{ question: "Which colour for the button?", header: "Colour", options: [] }] };
+  assert.equal(preToolUse(dir, "cloud-question.mjs", "AskUserQuestion", ask), null, "local: no decision");
+  assert.deepEqual(outbox(dir), []);
+
+  cloud(dir);
+  json(["ticket", "new", "Login"], { cwd: dir });
+  json(["next"], { cwd: dir });
+  const r = preToolUse(dir, "cloud-question.mjs", "AskUserQuestion", ask);
+  assert.equal(r.hookEventName, "PreToolUse");
+  assert.equal(r.permissionDecision, "deny");
+  assert.match(r.permissionDecisionReason, /\.\/factory ticket wait F001 "<the question>" --to requester/);
+  const [line] = outbox(dir);
+  assert.equal(line.kind, "question");
+  assert.equal(line.to, "requester");
+  assert.equal(line.ticket, "F001", "the ticket next last handed out");
+  assert.equal(line.text, "Which colour for the button?");
+  assert.equal(preToolUse(dir, "cloud-question.mjs", "AskUserQuestion", ask, { cwd: os.tmpdir() }), null, "outside a project: no decision");
+});
+
+test("the guard hook lets everything through in local mode and refuses the dangerous list in cloud mode", () => {
+  const dir = project();
+  gitRepo(dir);
+  execFileSync("git", ["commit", "-qm", "F000 initial"], { cwd: dir, stdio: "pipe" });
+  const bash = (command) => preToolUse(dir, "cloud-guard.mjs", "Bash", { command });
+  assert.equal(bash("git push --force origin main"), null, "local: no decision");
+  assert.equal(bash("DROP TABLE users"), null);
+  assert.deepEqual(outbox(dir), []);
+
+  cloud(dir);
+  const refused = [
+    "git push --force",
+    "git push -f origin feature",
+    "git push origin main",
+    "git push origin HEAD:master",
+    "git push",
+    "npm test && git push origin HEAD",
+    "rm -rf /tmp/anything",
+    "rm -rf ../sibling",
+    "rm -rf ~/Library",
+    "rm -rf $HOME/x",
+    "sudo rm -fr /",
+    "psql -c 'DROP TABLE users'",
+    "psql -c 'drop database app'",
+    "psql -c 'TRUNCATE sessions'",
+    "terraform destroy -auto-approve",
+    "npx sst remove",
+    "npx sst deploy --stage prod",
+    "npx sst deploy --stage=production",
+  ];
+  for (const command of refused) {
+    const r = bash(command);
+    assert.equal(r?.permissionDecision, "deny", `${command} must be refused`);
+    assert.match(r.permissionDecisionReason, /Cloud mode refuses this command/);
+  }
+  const allowed = [
+    "git push origin feature-x",
+    "git push -u origin feature/menu-fix",
+    "git status",
+    "rm -rf dist",
+    "rm -rf ./node_modules/.cache",
+    "rm dist/bundle.js",
+    "npm test",
+    "npx sst deploy --stage staging",
+    "echo production ready",
+    "grep -r truncated src/",
+  ];
+  for (const command of allowed) assert.equal(bash(command), null, `${command} must pass`);
+
+  const lines = outbox(dir);
+  assert.deepEqual(lines.map((l) => l.command), refused);
+  assert.ok(lines.every((l) => l.kind === "refused" && l.rule && Date.parse(l.at)));
+});
+
+test("a bare git push is allowed off main and refused on main, in cloud mode", () => {
+  const dir = project();
+  gitRepo(dir);
+  cloud(dir);
+  const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe" });
+  git("commit", "-qm", "F000 initial");
+  git("checkout", "-qb", "feature");
+  assert.equal(preToolUse(dir, "cloud-guard.mjs", "Bash", { command: "git push -u origin feature" }), null);
+  assert.equal(preToolUse(dir, "cloud-guard.mjs", "Bash", { command: "git push" }), null, "the current branch is feature");
+  git("checkout", "-q", "main");
+  assert.equal(preToolUse(dir, "cloud-guard.mjs", "Bash", { command: "git push" })?.permissionDecision, "deny");
+});
+
+test("the stop hooks behave the same in cloud mode", () => {
+  const dir = project();
+  gitRepo(dir);
+  cloud(dir);
+  json(["ticket", "new", "Login"], { cwd: dir });
+  assert.equal(hook(dir).decision, "block", "keep-going still pushes the board");
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/board-commit.mjs")], { cwd: dir, encoding: "utf8" });
+  assert.equal(r, "", "board-commit still says nothing on stdout");
+  assert.match(execFileSync("git", ["log", "-1", "--format=%s"], { cwd: dir, encoding: "utf8" }), /^board: .*F001 new/, "and still commits the board");
+  assert.deepEqual(outbox(dir), [], "and neither writes to the outbox");
+});
+
+test("update brings the cloud hooks, their registration and the agreement paragraph to an older project", () => {
+  const dir = project();
+  for (const h of ["cloud-question.mjs", "cloud-guard.mjs"]) fs.rmSync(path.join(dir, `.factory/hooks/${h}`));
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  delete settings.hooks.PreToolUse;
+  settings.hooks.Stop.push({ hooks: [{ type: "command", command: "echo mine" }] });
+  fs.writeFileSync(path.join(dir, ".claude/settings.json"), JSON.stringify(settings, null, 2) + "\n");
+  // The agreement as the harness shipped it before cloud mode, with its skills region intact.
+  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  const [before, after] = agreement.split(/`\.factory\/config` says which mode[\s\S]*?to nothing else\.\n\n/);
+  assert.ok(after, "the paragraph is in a fresh agreement");
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), before + after);
+  fs.writeFileSync(path.join(dir, ".factory/version"), "9\n");
+
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, true);
+  for (const h of ["cloud-question.mjs", "cloud-guard.mjs"]) {
+    assert.ok(fs.existsSync(path.join(dir, `.factory/hooks/${h}`)), `${h} is back`);
+    assert.equal(r.data.surfaces.hooks[`.factory/hooks/${h}`], "refreshed");
+  }
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  assert.deepEqual(cfg.hooks.PreToolUse.map((e) => e.matcher), ["AskUserQuestion", "Bash"]);
+  assert.ok(cfg.hooks.PreToolUse[0].hooks[0].command.includes("cloud-question.mjs"));
+  assert.ok(cfg.hooks.PreToolUse[1].hooks[0].command.includes("cloud-guard.mjs"));
+  assert.ok(cfg.hooks.Stop.some((e) => e.hooks[0].command === "echo mine"), "their own hook survives");
+  assert.equal(r.data.surfaces.agreement, "refreshed", "the prior hash is listed, so the old agreement is recognised as ours");
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` says which mode/);
   assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
 });

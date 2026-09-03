@@ -204,6 +204,16 @@ and any `ticket move` clears the flag so it cannot rot.
 Remove the hook by deleting `.claude/settings.json`. The rest of the harness works without it; the
 hook only makes the AGENTS.md rule mechanical instead of advisory.
 
+## Cloud mode
+
+`.factory/config` holds `mode: local` or `mode: cloud`; missing means local. In cloud mode nobody
+is at the keyboard, so `ticket wait`, `report` and a move to `in-review` or `done` also append one
+JSON line to `.factory/state/outbox.jsonl` for a bridge to read, and two PreToolUse hooks in
+`.factory/hooks/` refuse what a person would have stopped: `cloud-question.mjs` denies
+`AskUserQuestion` and sends the text to the outbox, `cloud-guard.mjs` denies `git push --force`, a
+push to `main`, `rm -rf` outside the project, `DROP TABLE`, `TRUNCATE`, `terraform destroy` and the
+like, and records the attempt. In local mode both hooks exit without a word.
+
 ## Retiring a skill
 
 A skill's `keywords:` frontmatter names the words that betray its tool. Deleting the folder
