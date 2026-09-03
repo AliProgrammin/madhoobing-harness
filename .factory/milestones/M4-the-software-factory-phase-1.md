@@ -49,3 +49,4 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
   CLI transcript as evidence. Three misses: the agent never pushed (I pushed); its feature commit
   swept the harness's own `.factory/` files into Orbit's branch; the evidence file carried the
   Orbit key, not the harness ticket id, so it did not link itself and Orbit saw "none listed".
+  Verified sound at 23:15: 207 integration tests green when run alone.

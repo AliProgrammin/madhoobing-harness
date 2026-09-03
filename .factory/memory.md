@@ -291,3 +291,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 - 2026-09-03 22:25: unattended proof passed. TODO-3 filed in Orbit at 22:12, picked up in 3 s,
   one harness ticket F005, built, tests 10 green, pushed, evidence linked, `factory report` run,
   Orbit in review at 22:21: nine minutes, no human. The bridge and OpenCode on a free model.
+- 2026-09-03 23:15: ORBIT-1 verified sound: 207 integration tests green alone. Two Orbit
+  integration runs at once on the shared test database fail each other (30 failures); run them
+  one at a time, or give each run its own database. The next gap for the loop is ORBIT-3, single
+  label add and remove; ORBIT-2 is the bridge's admin inbox issue.
