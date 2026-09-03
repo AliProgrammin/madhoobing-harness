@@ -30,6 +30,7 @@ this skill does not restate them.
 ./factory ticket move <id> in-review
    check it: its own checks green, and a review at normal risk
    (blind verification waits for the milestone end or the push - the `verify` skill)
+./factory ticket evidence <id> <path> "<what it shows>"   ->  a file that proves it
 ./factory ticket move <id> done            ->  may report milestoneComplete
 ./factory report --ticket <id> "<asked>" "<bullet>"...   ->  the user's plain progress report
 ./factory next --json                      ->  again
@@ -39,6 +40,12 @@ When `ticket move ... done` reports `milestoneComplete`, that was the last open 
 milestone: a natural place to stop and verify, though not the only one. Whether you verify here, or
 did it earlier at a ticket that carried more risk, is your call. Then keep going - a milestone
 boundary is somewhere to check the work, not somewhere to hand back the turn.
+
+A ticket names the files that prove it under `## Evidence` - a verify report, a screenshot, a log -
+so a person can open the proof. Name an evidence file with the ticket id, under
+`.factory/artifacts/` (`verify-F003.md`, `F003-reset-form.png`), and the move to `in-review` or
+`done` links it by itself. `./factory ticket evidence` is for a file named some other way, or for
+a note on what it shows. `FORMATS.md` has the line format.
 
 Keep going while `next` returns an item. A finished ticket is not an ending: the report that
 closes it is written in passing, and `./factory next` runs in the same turn. The only reply

@@ -46,7 +46,11 @@ Spawn a subagent. AGENTS.md pre-authorises this, so do not stop to ask permissio
   project's own entry point - the CLI, the test command, or the library API.
 - The findings file: `.factory/artifacts/verify-<milestone-id>.md`, or `verify-<ticket-id>.md` for a
   high-risk ticket on its own. The verifier writes findings
-  there as it works, so partial findings survive a quiet agent.
+  there as it works, so partial findings survive a quiet agent. Keep the id in the name, and in
+  the name of every screenshot or log it takes: a file under `.factory/artifacts/` named with the
+  ticket id attaches itself to the ticket's `## Evidence` on the move to `in-review` or `done`.
+  A milestone's report is attached by hand: `./factory milestone evidence <id> <path> "<what it
+  shows>"`.
 
 Give it **none** of this:
 
