@@ -215,7 +215,8 @@ test("a reply on a waiting issue is typed into the session and the label comes o
 });
 
 test("an idle session with work is nudged at most once in ten minutes", async () => {
-  fs.writeFileSync(path.join(dir, "checkout", "factory"), '#!/bin/sh\necho \'{"action":"implement","item":"F001"}\'\n', { mode: 0o755 });
+  // The bridge asks the CLI file, not the shim, so the fake is a cli.mjs.
+  fs.writeFileSync(path.join(dir, "checkout", ".factory", "cli.mjs"), 'console.log(JSON.stringify({ action: "implement", item: "F001" }));\n');
   process.env.FAKE_TMUX_PANE = "some output\n> \n\n";
   const b = bridge();
   await b.runOnce();
