@@ -35,3 +35,6 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
   same calls succeed within a minute, so something in the account honours managed policies for ECR
   and not inline ones. Kept the managed policy. The question of what does that stays with the
   account's admin.
+- Orbit's production tasks are ARM (Fargate Graviton). The x86 runner built and pushed an x86
+  image that ECS could not pull; the old image kept serving. A deploy step for Orbit from the
+  runner needs an ARM build path: a Graviton runner, or buildx with emulation.

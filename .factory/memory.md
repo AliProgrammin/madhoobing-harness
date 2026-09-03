@@ -269,3 +269,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   Credentials go in `/etc/factory/` (see its README there); the agent never reads them. Sessions:
   `factory-session <name> <checkout>`; the browser view is `factory-ttyd.service` on localhost:7681, reached by an SSM port forward on
   7681 from your Mac. No Tailscale.
+- 2026-09-03: Orbit's production runs on ARM Fargate. Its image must be built for linux/arm64: on
+  an Apple Silicon Mac natively (no --platform emulation, which crashes at the end of next build),
+  or on an ARM machine. The x86 runner cannot build it natively; a future Orbit deploy from the
+  runner needs a Graviton instance or an emulated build.
