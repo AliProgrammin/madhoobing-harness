@@ -280,3 +280,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   a ticket filed in Orbit, the bridge carrying it, evidence back on the ticket. Where the session
   needs a Claude login, use OpenCode with a free model on the runner instead, so no limit and no
   login blocks the proof. Questions go through ticket wait. Report everything in the morning.
+- 2026-09-03 21:40: the bridge runs on the Mac tonight in tmux session `bridge`, config
+  `~/.factory-bridge/config.json`, log `~/.factory-bridge/bridge.log`; the todo project's session
+  is `todo` (OpenCode, model opencode/big-pickle, free), browser view `ttyd` on localhost:7681.
+  The same config moves to the runner in the morning after `aws login`.
