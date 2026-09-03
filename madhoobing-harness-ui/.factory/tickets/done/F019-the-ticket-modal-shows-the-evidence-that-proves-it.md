@@ -28,3 +28,13 @@ the verification report, each one openable.
 The CLI side is F014 on the harness board, which fixed the JSON shape `evidence: [{ date, path,
 note, local }]`. `src/main/factory.ts` shells the CLI with `--json`. The proof viewer reuses the
 artifacts viewer's classes.
+
+## Commits
+
+- 354a69e board: F019 evidence in the ticket modal
+- 466b6cd F019: the ticket modal shows the evidence that proves it
+- 2a990f1 board: F019 ticket written
+
+## Checks
+
+- 2026-09-03 green: typecheck exit 0; vitest 19 pass; npm run build green; scripts/evidence-check.mjs 16/16 on main after the merge and a rebuild
