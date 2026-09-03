@@ -284,3 +284,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   `~/.factory-bridge/config.json`, log `~/.factory-bridge/bridge.log`; the todo project's session
   is `todo` (OpenCode, model opencode/big-pickle, free), browser view `ttyd` on localhost:7681.
   The same config moves to the runner in the morning after `aws login`.
+- 2026-09-03 22:00: `AliProgrammin/factory-todo` already existed with a full todo app (Express,
+  Prisma, Turso, React, Vite). The proof builds alongside it under `plain/` on port 3300 and touches
+  nothing else. OpenCode asked its first question with an on-screen picker, not `ticket wait`; the
+  bridge's ten-minute silence rule caught it and opened the admin inbox issue TODO-2.
