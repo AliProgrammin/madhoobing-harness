@@ -34,8 +34,10 @@ you finished and stop.
 
 When a ticket lands in `done`, tell the user where their request stands: `./factory report`
 with what they asked for in their words, then a few plain bullets - what works now, what comes
-next, what needs them. Less technical than the ticket. The command prints it and keeps it at the
-top of `.factory/progress.md`, so a person who was away reads the top and knows.
+next, what needs them. Less technical than the ticket. The command keeps it at the top of
+`.factory/progress.md`, so a person who was away reads the top and knows. Then put the same
+bullets in your reply, word for word: the command's output is a tool result, and the user never
+sees a tool result.
 
 Move the ticket the moment its real state changes: `in-progress` before you build, `in-review`
 when its checks are green and it is committed, before its review. The board and the hook read those folders; work done off the board is work the

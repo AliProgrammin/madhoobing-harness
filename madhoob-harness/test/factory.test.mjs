@@ -1651,7 +1651,10 @@ test("report prints the bullets and keeps them at the top of progress.md", () =>
   assert.ok(file.startsWith("# Progress\n"));
   assert.ok(file.indexOf("You asked for: password reset") < file.indexOf("You asked for: sign-in with email"), "newest first");
   assert.ok(file.includes(first.data.text) && file.includes(second.data.text), "both kept, as printed");
-  assert.match(run(["report", "x", "y"], { cwd: dir }).stdout, /kept in \.factory\/progress\.md/);
+  const text = run(["report", "x", "y"], { cwd: dir }).stdout;
+  assert.match(text, /kept in \.factory\/progress\.md/);
+  assert.match(text, /put these bullets in your reply/, "B008: the output tells the agent the user cannot see it");
+  assert.match(second.data.hint, /put these bullets in your reply/);
 });
 
 test("report refuses with nothing to say", () => {
@@ -1668,6 +1671,7 @@ test("a move to done names the report in its hint", () => {
   json(["ticket", "move", id, "in-progress"], { cwd: dir });
   const r = json(["ticket", "move", id, "done"], { cwd: dir });
   assert.match(r.data.hint, new RegExp(`Report to the user: \\./factory report --ticket ${id}`));
+  assert.match(r.data.hint, /then put those bullets in your reply/);
 });
 
 // ─────────────────────────────────────────── a harness that moved on
