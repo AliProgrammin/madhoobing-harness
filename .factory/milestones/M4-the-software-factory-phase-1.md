@@ -53,3 +53,6 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
 - The bridge's silence rule counts ten minutes from the last outbox line, so it fires on a session
   that is busy building its first ticket (ORBIT-3 at 23:09, four minutes after pickup). Count from
   the later of pickup, last outbox line and last pane change.
+- On ORBIT-3 the agent moved its tickets straight from todo to done, skipping in-progress and
+  in-review, so the bridge posted no "In review" comment and the evidence auto-link on the review
+  move never ran. The CLI allows the jump; the agreement says to move at each real state.

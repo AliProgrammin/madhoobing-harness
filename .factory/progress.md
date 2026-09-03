@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-03 23:28 - F017
+You asked for: the factory builds Orbit's own door, ticket by ticket, while you sleep
+- Two of Orbit's ten gaps are built and in review in Orbit: an agent can upload a file to an issue, and an agent can add or remove one label without clobbering the rest. Each one passed typecheck, the action registry, all unit tests and all integration tests when I ran them alone.
+- Each took about half an hour from filed to reviewed, on a free model, with nobody at the keyboard. The third gap, question comments, is on the queue now.
+- In the morning: promote what you like in Orbit, run aws login so the same loop moves to the EC2 runner, and read the findings on the M4 milestone file: nine small things the night showed.
+
 ## 2026-09-03 22:12 - F016
 You asked for: the software factory, end to end: a ticket in, a working feature out
 - It works. I filed one Orbit ticket for a todo list app. The bridge picked it up in two seconds, typed it into an agent session, and the agent wrote four harness tickets, built them, tested them, pushed a branch, and took screenshots. Every step came back to the Orbit ticket as a comment. I clicked through the app myself: add, tick, reload, restart, delete all work.
