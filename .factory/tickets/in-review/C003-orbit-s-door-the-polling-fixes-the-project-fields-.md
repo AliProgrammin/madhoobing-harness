@@ -3,7 +3,7 @@ id: C003
 title: Orbit's door: the polling fixes, the project fields and the agent user
 milestone: M4
 blocked-by: []
-waiting-on:
+waiting-on: in Orbit: create the Factory workspace, an Orbit project in it with repoUrl and stagingUrl set, an agent user, and an API token for it scoped to that workspace. Also say go for me to push branch factory-door and run its migration on the dev database, or do it yourself; the running app fails on project reads until the migration runs
 owner: agent
 ---
 
@@ -35,3 +35,7 @@ The map of its action layer is `.factory/artifacts/research-orbit.md` in the har
 the gaps with files and lines are numbered 1 to 13 there; this ticket is 2, 3, the comments
 cursor, and 10, plus the workspace. The other ten are F017, built by the factory after the bridge
 exists. Work on a branch named `factory-door`; commit; do not push and do not deploy.
+
+## Checks
+
+- 2026-09-03 green: in the orbit repository on branch factory-door: typecheck 0, lint 0 errors, actions:check 69 actions OK, unit 370 pass, integration 207 pass with the migration applied to orbit_test, next build 0, prisma migrate diff no difference
