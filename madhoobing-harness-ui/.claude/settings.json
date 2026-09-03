@@ -44,6 +44,30 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/cloud-question.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Routing the question"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/cloud-guard.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Checking the command"
+          }
+        ]
+      }
     ]
   },
   "outputStyle": "simple-english"

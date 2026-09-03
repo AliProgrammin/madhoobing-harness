@@ -23,3 +23,10 @@ proof attached, and the user answers only what nobody else can.
 
 Decided on 2026-09-03 on the plan page `.lavish/software-factory-plan.html`, after three research
 passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
+
+## Parked findings
+
+- `factory update` does not add `.factory/config` to a project that predates it; missing reads as
+  local, so nothing breaks, but an admin has to create the file by hand to flip a project to cloud.
+- The outbox gets two `question` lines when the agent tries AskUserQuestion and then runs
+  `ticket wait`; the bridge dedupes on text.
