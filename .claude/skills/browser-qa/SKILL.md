@@ -34,8 +34,12 @@ Start the project's own dev command and wait until the URL answers.
 playwright-cli goto <url>
 playwright-cli click "<visible text>"
 playwright-cli fill "<field>" "<value>"
-playwright-cli screenshot .factory/artifacts/<step>.png
+playwright-cli screenshot .factory/artifacts/<ticket-id>-<step>.png
 ```
+
+Name every screenshot, trace and log with the ticket or milestone id, under `.factory/artifacts/`
+(`F003-reset-form.png`). A file named that way attaches itself to the ticket's `## Evidence`
+section on the move to `in-review` or `done`, so the ticket names the proof.
 
 For a bug, reproduce it end to end **before** touching any code. That reproduction is the only thing
 that will later prove your fix is real.

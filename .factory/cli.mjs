@@ -1312,13 +1312,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "8";
+const VERSION = "9";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  9: "a ticket carries its evidence: `## Evidence` names the files that prove it, and a move to in-review or done links the artifacts named with its id",
   8: "the progress report goes into the agent's reply, not only the file",
   7: "review gates, plan pages and high-risk verification all know about the handoff",
   6: "the agreement and the skills agree: after the handoff a question is recorded, not asked, and blind verification is per boundary",
@@ -2545,6 +2546,82 @@ function cmdTicketChecks(root, positional, flags) {
   });
 }
 
+// ─────────────────────────────────────────── evidence
+
+// The files that prove a ticket or a milestone - verify reports, screenshots, logs - named in
+// the item itself, so a person reading it can open the proof and the app can show it. The
+// user asked for this on 2026-09-03: "put the ticket like a field that references the artifact
+// that verifies it, optional, and it could be multiple". A section rather than frontmatter,
+// written the way `## Checks` and `## Commits` are.
+const LOCAL_ONLY = " (local only)";
+
+/** The `## Evidence` lines of a ticket or a milestone, parsed: `- <date> <path> - <note>`,
+ *  with the local-only mark for a file git ignores. */
+function readEvidence(root, item) {
+  return readSection(root, item, "Evidence").flatMap((line) => {
+    const local = line.endsWith(LOCAL_ONLY);
+    const m = (local ? line.slice(0, -LOCAL_ONLY.length) : line).match(/^- (\d{4}-\d{2}-\d{2}) (\S+)(?: - (.*))?$/);
+    return m ? [{ date: m[1], path: m[2], note: m[3] || "", local }] : [];
+  });
+}
+
+function evidenceLine(root, rel, note) {
+  const local = Boolean(ignoredPaths(root, [rel])?.length);
+  return `- ${today()} ${rel}` + (note ? ` - ${note}` : "") + (local ? LOCAL_ONLY : "");
+}
+
+/** Add the files not yet listed to the item's `## Evidence`, and return the paths added.
+ *  The same path is never listed twice, so a move can link what a hand already linked. */
+function addEvidence(root, item, files) {
+  const have = new Set(readEvidence(root, item).map((e) => e.path));
+  const fresh = files.filter(({ rel }) => !have.has(rel));
+  if (fresh.length) {
+    setSection(root, item, "Evidence", [...readSection(root, item, "Evidence"), ...fresh.map(({ rel, note }) => evidenceLine(root, rel, note))]);
+  }
+  return fresh.map(({ rel }) => rel);
+}
+
+/** The files under .factory/artifacts/ whose name carries the id as a whole token:
+ *  verify-F061.md, F061-rail.png, f061-parity.png, and never F0611. */
+function artifactsNaming(root, id) {
+  const dir = path.join(root, HOME, "artifacts");
+  if (!fs.existsSync(dir)) return [];
+  const token = new RegExp(`(^|[^A-Za-z0-9])${id}(?![A-Za-z0-9])`, "i");
+  const found = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (token.test(e.name)) found.push(path.relative(root, full).split(path.sep).join("/"));
+    }
+  };
+  walk(dir);
+  return found;
+}
+
+/** `ticket evidence <id> <path> ["<what it shows>"]`, and the same for a milestone. */
+function cmdEvidence(root, kind, positional) {
+  const [id, given, note] = positional;
+  if (!id || !given) {
+    fail("bad-args", `${FACTORY} ${kind} evidence <id> <path> ["<what it shows>"]   # a file that proves it`);
+  }
+  const rel = path.relative(root, path.resolve(root, given)).split(path.sep).join("/");
+  if (!fs.existsSync(path.join(root, rel))) fail("no-such-file", `no file at ${given}`);
+  withBoardLock(root, () => {
+    const item =
+      kind === "ticket"
+        ? findTicket(root, id)
+        : readMilestones(root).find((m) => m.id.toUpperCase() === String(id).toUpperCase());
+    if (!item) fail(`no-such-${kind}`, `no ${kind} with id ${id}`);
+    const added = addEvidence(root, item, [{ rel, note: String(note || "").replace(/\s+/g, " ").trim() }]);
+    const evidence = readEvidence(root, item);
+    out(
+      { status: "ok", command: `${kind} evidence`, item: item.id, file: rel, added: added.length > 0, evidence, path: item.path },
+      added.length ? `${item.id}  evidence recorded: ${rel}` : `${item.id}  already lists ${rel}`,
+    );
+  });
+}
+
 /** A ticket that needs a person, said in the one place `next` and the stop hook both
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
@@ -2696,11 +2773,21 @@ function cmdTicketMove(root, positional) {
     const commits = ticketCommits(root, ticket.id);
     if (commits.length) setSection(root, moved, "Commits", commits.map((c) => `- ${c}`));
 
+    // The proof the ticket collected on its way here: any artifact named with the id that the
+    // ticket does not list yet is linked now, so a verify report or a screenshot attaches
+    // itself without anyone remembering to write the line.
+    const linked =
+      status === "in-review" || status === "done"
+        ? addEvidence(root, moved, artifactsNaming(root, ticket.id).map((f) => ({ rel: f, note: "" })))
+        : [];
+
     const body = { status: "ok", command: "ticket move", item: ticket.id, from: ticket.status, to: status, path: rel };
     if (ticket.waitingOn) body.waitingOnCleared = ticket.waitingOn;
     if (commits.length) body.commits = commits;
+    if (linked.length) body.evidenceLinked = linked;
     let human = `${ticket.id}  ${ticket.status} -> ${status}`;
     if (commits.length) human += `\n  ${commits.length} commit${commits.length === 1 ? "" : "s"} recorded in the ticket`;
+    if (linked.length) human += `\n  evidence linked: ${linked.join(", ")}`;
 
     // in-review means the checks ran green and the change is committed. Neither is the
     // CLI's to judge, but a ticket arriving there with no record of either is worth
@@ -2858,7 +2945,7 @@ function cmdTicketShow(root, positional) {
   if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
 
   const contents = fs.readFileSync(path.join(root, ticket.path), "utf8");
-  out({ status: "ok", command: "ticket show", ...ticket, contents }, contents);
+  out({ status: "ok", command: "ticket show", ...ticket, evidence: readEvidence(root, ticket), contents }, contents);
 }
 
 function cmdMilestoneNew(root, positional) {
@@ -3056,6 +3143,7 @@ function cmdMilestoneShow(root, positional) {
       groups,
       requires: milestone.requires,
       standing,
+      evidence: readEvidence(root, milestone),
       hint,
     },
     human,
@@ -3452,10 +3540,10 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket renumber <path>',
-    summary: "Create, list, show, move, own, record checks on, and renumber tickets.",
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
+    summary: "Create, list, show, move, own, record checks and evidence on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records who holds a ticket. It defaults to `agent`, and any other value is a person or another session: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records who holds a ticket. It defaults to `agent`, and any other value is a person or another session: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
@@ -3464,10 +3552,10 @@ const HELP = {
       "A brief written only in the orchestrator's transcript dies with the transcript, and the working agreement says to respawn a stalled agent with the same brief. start writes .factory/agents/<name>.md with the brief, the ticket and the start time; done stamps it finished and leaves the file; list names the agents still in flight. The folder is tracked in git, unlike .factory/state/, because a brief has to survive both a compaction and a delete.",
   },
   milestone: {
-    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>\nfactory milestone requires <id> <ticket-ids...> | --clear',
-    summary: "Create, list, and show milestones, and name the tickets one will not ship without.",
+    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>\nfactory milestone requires <id> <ticket-ids...> | --clear\nfactory milestone evidence <id> <path> ["<what it shows>"]',
+    summary: "Create, list, and show milestones, name the tickets one will not ship without, and record its evidence.",
     detail:
-      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. requires names the milestone's required outcomes in its `requires:` frontmatter, and those tickets alone decide whether it is complete - everything else in the milestone is welcome and not load-bearing. With requires empty, every ticket in the milestone decides, less the ones nothing here can move: cancelled work and work a person owns. That is the whole point of the field. Completion used to mean 'no ticket of mine is outside done/', which one cancelled or handed-over ticket made permanently unreachable, so the signal that says 'this is the natural place to verify' would never fire again. list gives each milestone its ticket counts, marks one whose Goal is still the scaffold placeholder as undefined, and marks a complete one complete. show prints the file plus its tickets grouped by status, what it requires, what is still outstanding and what is no longer blocking it.",
+      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. requires names the milestone's required outcomes in its `requires:` frontmatter, and those tickets alone decide whether it is complete - everything else in the milestone is welcome and not load-bearing. With requires empty, every ticket in the milestone decides, less the ones nothing here can move: cancelled work and work a person owns. That is the whole point of the field. Completion used to mean 'no ticket of mine is outside done/', which one cancelled or handed-over ticket made permanently unreachable, so the signal that says 'this is the natural place to verify' would never fire again. list gives each milestone its ticket counts, marks one whose Goal is still the scaffold placeholder as undefined, and marks a complete one complete. show prints the file plus its tickets grouped by status, what it requires, what is still outstanding and what is no longer blocking it. evidence adds a file that proves the milestone - the verify report at its boundary, a screenshot - to its `## Evidence` section, the same line and the same rules as ticket evidence, and show --json returns it as evidence: [{ date, path, note, local }].",
   },
   skills: {
     usage: "factory skills list\nfactory skills enable <name>\nfactory skills disable <name>",
@@ -3576,7 +3664,8 @@ function main(argv) {
       if (sub === "show") return cmdTicketShow(root, positional);
       if (sub === "renumber") return cmdTicketRenumber(root, positional);
       if (sub === "checks") return cmdTicketChecks(root, positional, flags);
-      return fail("bad-args", "ticket takes: new, move, own, wait, block, checks, list, show, renumber", { command: "factory help ticket" });
+      if (sub === "evidence") return cmdEvidence(root, "ticket", positional);
+      return fail("bad-args", "ticket takes: new, move, own, wait, block, checks, evidence, list, show, renumber", { command: "factory help ticket" });
     }
     case "milestone": {
       const root = requireRoot(flags);
@@ -3585,7 +3674,8 @@ function main(argv) {
       if (sub === "list") return cmdMilestoneList(root);
       if (sub === "show") return cmdMilestoneShow(root, positional);
       if (sub === "requires") return cmdMilestoneRequires(root, positional, flags);
-      return fail("bad-args", "milestone takes: new, list, show, requires", { command: "factory help milestone" });
+      if (sub === "evidence") return cmdEvidence(root, "milestone", positional);
+      return fail("bad-args", "milestone takes: new, list, show, requires, evidence", { command: "factory help milestone" });
     }
     default:
       return fail("no-such-command", `no command '${command}'`, { command: "factory help" });
