@@ -1,0 +1,21 @@
+[Unit]
+Description=Factory bridge: Orbit tickets in, harness answers out
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/factory-bridge
+# ORBIT_TOKEN=orbit_pat_... lives in this file, mode 600, owned by ubuntu. Never in config.json.
+EnvironmentFile=/home/ubuntu/.factory-bridge/env
+ExecStart=/usr/bin/node /home/ubuntu/factory-bridge/bridge.mjs --config /home/ubuntu/.factory-bridge/config.json
+Restart=always
+RestartSec=10
+# One JSON line per event on stdout; journalctl -u factory-bridge reads them.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+{
+  "orbitUrl": "https://orbit.example.com",
+  "orbitTokenEnv": "ORBIT_TOKEN",
+  "pollSeconds": 60,
+  "projects": [
+    {
+      "orbitProjectKey": "ORB",
+      "session": "orbit",
+      "checkout": "/home/ubuntu/projects/orbit",
+      "adminLabel": "factory-admin"
+    }
+  ]
+}

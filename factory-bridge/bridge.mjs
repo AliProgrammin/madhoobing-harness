@@ -1,0 +1,376 @@
+#!/usr/bin/env node
+// The factory bridge: an Orbit ticket becomes a prompt in a tmux session, and every line the
+// harness writes to its outbox becomes a comment on the right Orbit issue.
+//
+//   node bridge.mjs [--config <file>] [--once]
+//
+// One poll cycle per project, in this order: pick up new issues, tail the outbox, read
+// replies on waiting issues, nudge an idle session that has work, report a silent session.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import { createOrbit } from "./orbit.mjs";
+import { createTmux, isIdlePrompt, oneLine, paneLines } from "./session.mjs";
+import { readOutbox, dedupeKey } from "./outbox.mjs";
+
+const TEN_MINUTES = 10 * 60 * 1000;
+const KEEP_SENT = 5000;
+const PROMPT =
+  "This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Questions go through ./factory ticket wait.";
+const NUDGE = "./factory next - take it.";
+const INBOX_TITLE = "Factory admin inbox";
+const EMPTY_STATE = { me: null, issues: {}, checkouts: {}, projects: {}, sent: [] };
+
+export function log(event, fields = {}) {
+  process.stdout.write(JSON.stringify({ at: new Date().toISOString(), event, ...fields }) + "\n");
+}
+
+// ─────────────────────────────────────────── config and state
+
+export function loadConfig(file) {
+  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!raw.orbitUrl) throw new Error("config: orbitUrl is missing");
+  if (!Array.isArray(raw.projects) || !raw.projects.length) throw new Error("config: projects is empty");
+  for (const p of raw.projects) {
+    for (const k of ["orbitProjectKey", "session", "checkout"]) {
+      if (!p[k]) throw new Error(`config: project ${p.orbitProjectKey || "?"} needs ${k}`);
+    }
+  }
+  const tokenEnv = raw.orbitTokenEnv || "ORBIT_TOKEN";
+  const token = process.env[tokenEnv];
+  if (!token) throw new Error(`config: environment variable ${tokenEnv} is empty`);
+  return {
+    pollSeconds: 60,
+    tmux: "tmux",
+    stateFile: path.join(os.homedir(), ".factory-bridge", "state.json"),
+    ...raw,
+    token,
+  };
+}
+
+function loadState(file) {
+  try {
+    return { ...structuredClone(EMPTY_STATE), ...JSON.parse(fs.readFileSync(file, "utf8")) };
+  } catch {
+    return structuredClone(EMPTY_STATE);
+  }
+}
+
+function saveState(file, state) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file + ".tmp", JSON.stringify(state, null, 2) + "\n");
+  fs.renameSync(file + ".tmp", file);
+}
+
+// ─────────────────────────────────────────── the harness checkout
+
+// Every ticket on the checkout's board: id, title, status folder and full text.
+function harnessTickets(checkout) {
+  const dir = path.join(checkout, ".factory", "tickets");
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const status of fs.readdirSync(dir)) {
+    const sub = path.join(dir, status);
+    if (!fs.statSync(sub).isDirectory()) continue;
+    for (const name of fs.readdirSync(sub)) {
+      const m = name.match(/^([A-Z]\d{3})-.*\.md$/);
+      if (!m) continue;
+      const text = fs.readFileSync(path.join(sub, name), "utf8");
+      const title = text.match(/^title:[ \t]*(.*?)[ \t]*$/m)?.[1] ?? "";
+      out.push({ id: m[1], title, status, text });
+    }
+  }
+  return out;
+}
+
+// The `- ` lines of one `## <name>` section of a ticket.
+function sectionLines(text, name) {
+  const m = text.match(new RegExp(`^## ${name}[ \\t]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"));
+  if (!m) return [];
+  return m[1]
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("- "));
+}
+
+const keyPattern = (key) => new RegExp(`(^|[^A-Z0-9-])${key}(?![A-Z0-9-])`, "i");
+
+function peekNext(checkout) {
+  const res = spawnSync("./factory", ["next", "--peek", "--json"], { cwd: checkout, encoding: "utf8" });
+  if (res.error) throw res.error;
+  return JSON.parse(res.stdout);
+}
+
+// ─────────────────────────────────────────── the bridge
+
+export function createBridge({
+  config,
+  orbit = createOrbit({ url: config.orbitUrl, token: config.token }),
+  tmux = createTmux(config.tmux),
+  now = () => new Date(),
+  hostname = os.hostname(),
+}) {
+  const state = loadState(config.stateFile);
+  const save = () => saveState(config.stateFile, state);
+  const sent = new Set(state.sent);
+  const remember = (key) => {
+    sent.add(key);
+    state.sent.push(key);
+    if (state.sent.length > KEEP_SENT) state.sent.splice(0, state.sent.length - KEEP_SENT);
+  };
+  const checkoutState = (project) => (state.checkouts[project.checkout] ??= {});
+  const projectState = (project) => (state.projects[project.orbitProjectKey] ??= {});
+  const adminLabel = (project) => project.adminLabel || "factory-admin";
+  const mappedIssues = (project) =>
+    Object.entries(state.issues).filter(([, m]) => m.checkout === project.checkout);
+
+  // The Orbit issue a harness ticket belongs to: the mapped key named in the ticket's title,
+  // or the checkout's only open mapped issue when the title names none.
+  function orbitKeyFor(project, ticketId) {
+    const keys = mappedIssues(project).map(([key]) => key);
+    const ticket = harnessTickets(project.checkout).find((t) => t.id === ticketId);
+    const named = ticket && keys.find((key) => keyPattern(key).test(ticket.title));
+    if (named) return named;
+    const open = mappedIssues(project).filter(([, m]) => m.status !== "DONE").map(([key]) => key);
+    return open.length === 1 ? open[0] : null;
+  }
+
+  // Orbit's `labels` replaces the whole array, so read it first.
+  async function setLabel(key, label, on) {
+    const issue = await orbit.getIssue(key);
+    const labels = (issue.labels || []).filter((l) => l !== label);
+    if (on) labels.push(label);
+    await orbit.update(key, { labels });
+  }
+
+  // The admin's place: every open issue in the project that carries the admin label, else one
+  // "Factory admin inbox" issue the bridge creates once.
+  async function adminComment(project, body) {
+    const ps = projectState(project);
+    const { issues } = await orbit.listIssues(project.orbitProjectKey);
+    let targets = issues
+      .filter((i) => i.status !== "DONE" && (i.labels || []).includes(adminLabel(project)))
+      .map((i) => i.key);
+    if (!targets.length && ps.adminInbox) targets = [ps.adminInbox];
+    if (!targets.length) {
+      const created = await orbit.create({
+        projectKey: project.orbitProjectKey,
+        title: INBOX_TITLE,
+        labels: [adminLabel(project)],
+        description: "Questions for the admin, refused commands and silent sessions from the factory bridge land here.",
+      });
+      ps.adminInbox = created.key;
+      save();
+      log("inbox-created", { project: project.orbitProjectKey, key: created.key });
+      targets = [created.key];
+    }
+    for (const key of targets) await orbit.comment(key, body);
+  }
+
+  async function pickUp(project) {
+    const ps = projectState(project);
+    const { issues, truncated } = await orbit.listIssues(project.orbitProjectKey, ps.updatedSince);
+    if (truncated) log("truncated", { project: project.orbitProjectKey });
+    let newest = ps.updatedSince || "";
+    for (const issue of issues) {
+      if (issue.updatedAt > newest) newest = issue.updatedAt;
+      const known = state.issues[issue.key];
+      if (known) {
+        known.status = issue.status;
+        continue;
+      }
+      if (issue.status === "DONE" || (issue.labels || []).includes(adminLabel(project))) continue;
+      const full = await orbit.getIssue(issue.key);
+      tmux.type(
+        project.session,
+        oneLine(`Orbit ticket ${issue.key}: ${issue.title}\n\n${full.description || ""}\n\n${PROMPT}`),
+      );
+      const posted = await orbit.comment(
+        issue.key,
+        `Picked up by the factory runner on ${hostname}, session ${project.session}.`,
+      );
+      state.issues[issue.key] = {
+        project: project.orbitProjectKey,
+        session: project.session,
+        checkout: project.checkout,
+        status: issue.status,
+        cursor: posted?.id || null,
+        waiting: null,
+        pickedAt: now().toISOString(),
+      };
+      checkoutState(project).lastOutboxAt ??= now().toISOString();
+      save();
+      log("pickup", { key: issue.key, session: project.session });
+    }
+    ps.updatedSince = newest || undefined;
+    save();
+  }
+
+  async function deliver(project, line) {
+    const key = line.kind === "refused" ? null : orbitKeyFor(project, line.ticket);
+    if (line.kind !== "refused" && !key) {
+      log("unmapped", { checkout: project.checkout, kind: line.kind, ticket: line.ticket });
+      return;
+    }
+    switch (line.kind) {
+      case "question": {
+        const to = line.to === "admin" ? "admin" : "requester";
+        const body =
+          to === "admin" ? `Question for the admin (${key}): ${line.text}` : `Question for the requester: ${line.text}`;
+        const posted = await orbit.comment(key, body);
+        await setLabel(key, `waiting-on-${to}`, true);
+        state.issues[key].waiting = to;
+        state.issues[key].cursor = posted?.id || state.issues[key].cursor;
+        if (to === "admin") await adminComment(project, body);
+        break;
+      }
+      case "report": {
+        const bullets = (line.bullets || []).map((b) => `- ${b}`);
+        await orbit.comment(key, [`Progress: ${line.asked || ""}`.trimEnd(), ...bullets].join("\n"));
+        break;
+      }
+      case "status": {
+        const tickets = harnessTickets(project.checkout);
+        const ticket = tickets.find((t) => t.id === line.ticket);
+        const evidence = ticket ? sectionLines(ticket.text, "Evidence") : [];
+        if (line.to === "in-review") {
+          await orbit.comment(key, ["In review. Evidence:", ...(evidence.length ? evidence : ["- none listed"])].join("\n"));
+          await orbit.update(key, { status: "IN_REVIEW" });
+        } else if (line.to === "done") {
+          const count = tickets.filter((t) => keyPattern(key).test(t.title)).length;
+          await orbit.comment(key, `Done: ${evidence.length} evidence files, ${count} harness tickets.`);
+        }
+        break;
+      }
+      case "refused":
+        await adminComment(project, `Refused in session ${project.session}: ${line.command} (rule: ${line.rule})`);
+        break;
+      default:
+        log("unknown-kind", { checkout: project.checkout, kind: line.kind });
+    }
+    log("delivered", { checkout: project.checkout, kind: line.kind, ticket: line.ticket, key });
+  }
+
+  async function tailOutbox(project) {
+    const cs = checkoutState(project);
+    const file = path.join(project.checkout, ".factory", "state", "outbox.jsonl");
+    const { lines, offset } = readOutbox(file, cs.offset || 0);
+    for (const line of lines) {
+      cs.lastOutboxAt = line.at || now().toISOString();
+      cs.silenceReportedAt = null;
+      const id = dedupeKey(line);
+      if (sent.has(id)) {
+        log("duplicate", { checkout: project.checkout, kind: line.kind, ticket: line.ticket });
+        continue;
+      }
+      await deliver(project, line);
+      remember(id);
+      save();
+    }
+    cs.offset = offset;
+    save();
+  }
+
+  async function readReplies(project) {
+    for (const [key, m] of mappedIssues(project)) {
+      if (!m.waiting) continue;
+      const comments = await orbit.comments(key, m.cursor);
+      let answered = false;
+      for (const c of comments) {
+        m.cursor = c.id;
+        if (c.authorName === state.me.name) continue;
+        const answer = c.body.trim().replace(/\.$/, "");
+        tmux.type(project.session, oneLine(`Answer from the ${m.waiting} on ${key}: ${answer}. Continue: ./factory next.`));
+        answered = true;
+        log("answer", { key, session: project.session, comment: c.id });
+      }
+      if (answered) {
+        await setLabel(key, `waiting-on-${m.waiting}`, false);
+        m.waiting = null;
+      }
+      save();
+    }
+  }
+
+  async function keepGoing(project) {
+    const cs = checkoutState(project);
+    if (cs.lastNudgeAt && now() - new Date(cs.lastNudgeAt) < TEN_MINUTES) return;
+    if (peekNext(project.checkout).action !== "implement") return;
+    if (!isIdlePrompt(tmux.lastLine(project.session))) return;
+    tmux.type(project.session, NUDGE);
+    cs.lastNudgeAt = now().toISOString();
+    save();
+    log("nudge", { session: project.session });
+  }
+
+  async function watchSilence(project) {
+    const cs = checkoutState(project);
+    const active = mappedIssues(project).some(([, m]) => m.status !== "DONE");
+    if (!active || !cs.lastOutboxAt || cs.silenceReportedAt) return;
+    if (now() - new Date(cs.lastOutboxAt) < TEN_MINUTES) return;
+    const tail = paneLines(tmux.capture(project.session)).slice(-20).join("\n");
+    await adminComment(
+      project,
+      `No report and no question from session ${project.session} for 10 minutes. Last lines:\n${tail}`,
+    );
+    cs.silenceReportedAt = now().toISOString();
+    save();
+    log("silence", { session: project.session });
+  }
+
+  async function runOnce() {
+    if (!state.me) {
+      const who = await orbit.whoami();
+      state.me = { id: who.user.id, name: who.user.name };
+      save();
+    }
+    for (const project of config.projects) {
+      for (const step of [pickUp, tailOutbox, readReplies, keepGoing, watchSilence]) {
+        try {
+          await step(project);
+        } catch (err) {
+          log("error", { project: project.orbitProjectKey, step: step.name, message: err.message });
+        }
+      }
+    }
+  }
+
+  return { runOnce, state };
+}
+
+// ─────────────────────────────────────────── main
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--config");
+  const file = at >= 0 ? args[at + 1] : path.join(os.homedir(), ".factory-bridge", "config.json");
+  let bridge;
+  let config;
+  try {
+    config = loadConfig(file);
+    bridge = createBridge({ config });
+  } catch (err) {
+    log("fatal", { message: err.message });
+    process.exit(1);
+  }
+  let running = true;
+  const stop = () => {
+    running = false;
+    log("stopping");
+  };
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+  log("start", { config: file, projects: config.projects.map((p) => p.orbitProjectKey), once: args.includes("--once") });
+  do {
+    try {
+      await bridge.runOnce();
+    } catch (err) {
+      log("error", { step: "runOnce", message: err.message });
+      if (args.includes("--once")) process.exit(1);
+    }
+    if (args.includes("--once")) break;
+    await new Promise((resolve) => setTimeout(resolve, config.pollSeconds * 1000));
+  } while (running);
+}

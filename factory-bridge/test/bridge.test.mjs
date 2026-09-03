@@ -1,0 +1,284 @@
+import { test, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { createBridge } from "../bridge.mjs";
+import { createOrbit } from "../orbit.mjs";
+import { createTmux } from "../session.mjs";
+import { startFakeOrbit, TOKEN } from "./fake-orbit.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const FAKE_TMUX = path.join(here, "fake-tmux.mjs");
+const BRIDGE = path.join(here, "..", "bridge.mjs");
+const MINUTE = 60 * 1000;
+
+const orbit = await startFakeOrbit();
+after(() => orbit.close());
+
+let dir; // one temp dir per test: checkout, state, tmux log
+let clock;
+let projectKey; // one Orbit project per test, so each starts empty
+let n = 0;
+beforeEach(() => {
+  projectKey = "T" + String.fromCharCode(65 + n++);
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-"));
+  fs.mkdirSync(path.join(dir, "checkout", ".factory", "state"), { recursive: true });
+  process.env.FAKE_TMUX_LOG = path.join(dir, "tmux.log");
+  process.env.FAKE_TMUX_PANE = "";
+  clock = new Date("2026-09-03T10:00:00Z");
+});
+
+const PROJECT = () => ({ orbitProjectKey: projectKey, session: "eng", checkout: path.join(dir, "checkout") });
+
+function bridge(extra = {}) {
+  const config = {
+    orbitUrl: orbit.url,
+    token: TOKEN,
+    tmux: FAKE_TMUX,
+    stateFile: path.join(dir, "state.json"),
+    projects: [{ ...PROJECT(), ...extra }],
+  };
+  return createBridge({
+    config,
+    orbit: createOrbit({ url: orbit.url, token: TOKEN }),
+    tmux: createTmux(FAKE_TMUX),
+    now: () => clock,
+    hostname: "runner-1",
+  });
+}
+
+const typed = () =>
+  (fs.existsSync(process.env.FAKE_TMUX_LOG) ? fs.readFileSync(process.env.FAKE_TMUX_LOG, "utf8") : "")
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter((args) => args[0] === "send-keys" && args[3] === "-l")
+    .map((args) => args[4]);
+
+const inboxes = () => [...orbit.issues.values()].filter((i) => i.projectKey === projectKey && i.title === "Factory admin inbox");
+const callsSince = (from, name) => orbit.calls.slice(from).filter((c) => !name || c.name === name);
+
+function outbox(...lines) {
+  fs.appendFileSync(
+    path.join(dir, "checkout", ".factory", "state", "outbox.jsonl"),
+    lines.map((l) => JSON.stringify({ at: clock.toISOString(), ...l })).join("\n") + "\n",
+  );
+}
+
+function harnessTicket(id, title, body = "") {
+  const folder = path.join(dir, "checkout", ".factory", "tickets", "in-progress");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, `${id}-slug.md`), `---\nid: ${id}\ntitle: ${title}\n---\n\n## Goal\n\nx\n${body}`);
+}
+
+async function pickedUp() {
+  const b = bridge();
+  await b.runOnce();
+  return b;
+}
+
+test("a new issue is typed into the session and gets the pickup comment", async () => {
+  const issue = orbit.create({ projectKey, title: "Fix login", description: "Users loop on Safari.\n\n- step one\n- step two", status: "TODO" });
+  const from = orbit.calls.length;
+  const b = await pickedUp();
+
+  const keys = fs.readFileSync(process.env.FAKE_TMUX_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(keys[0].slice(0, 4), ["send-keys", "-t", "eng", "-l"]);
+  assert.equal(
+    keys[0][4],
+    `Orbit ticket ${issue.key}: Fix login Users loop on Safari. - step one - step two This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Questions go through ./factory ticket wait.`,
+  );
+  assert.deepEqual(keys[1], ["send-keys", "-t", "eng", "Enter"]);
+
+  const comments = callsSince(from, "issue.comment");
+  assert.equal(comments.length, 1);
+  assert.deepEqual(comments[0].body, { key: issue.key, body: "Picked up by the factory runner on runner-1, session eng." });
+
+  const state = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+  assert.equal(state.issues[issue.key].session, "eng");
+  assert.equal(state.issues[issue.key].checkout, path.join(dir, "checkout"));
+  assert.ok(state.projects[projectKey].updatedSince);
+
+  // The second poll sees nothing new.
+  const again = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(again, "issue.comment").length, 0);
+  assert.equal(typed().length, 1);
+});
+
+test("a done issue and the admin inbox are never picked up", async () => {
+  orbit.create({ projectKey, title: "Old", status: "DONE" });
+  orbit.create({ projectKey, title: "Factory admin inbox", labels: ["factory-admin"] });
+  const from = orbit.calls.length;
+  await bridge().runOnce();
+  assert.equal(callsSince(from, "issue.comment").length, 0);
+  assert.equal(typed().length, 0);
+});
+
+test("each outbox kind becomes its Orbit call", async () => {
+  const issue = orbit.create({ projectKey, title: "Add export", status: "TODO" });
+  const b = await pickedUp();
+  harnessTicket("F001", `${issue.key} export button`, "\n## Evidence\n\n- 2026-09-03 .factory/artifacts/verify-F001.md - the verify report\n- 2026-09-03 .factory/artifacts/F001-shot.png - the button\n");
+  outbox(
+    { kind: "question", to: "requester", ticket: "F001", text: "CSV or XLSX?" },
+    { kind: "question", to: "admin", ticket: "F001", text: "I need the S3 token." },
+    { kind: "report", ticket: "F001", asked: "an export button", bullets: ["The button exists.", "Next: the file format."] },
+    { kind: "status", ticket: "F001", title: "export button", from: "in-progress", to: "in-review" },
+    { kind: "status", ticket: "F001", title: "export button", from: "in-review", to: "done" },
+    { kind: "refused", command: "git push --force", rule: "force push" },
+  );
+  const from = orbit.calls.length;
+  await b.runOnce();
+  const calls = callsSince(from).filter((c) => !["issue.list", "issue.get", "issue.comments"].includes(c.name));
+  const inbox = inboxes()[0].key;
+
+  assert.deepEqual(calls.map((c) => [c.name, c.body.key ?? c.body.title, c.body.body ?? c.body.labels ?? c.body.status]), [
+    ["issue.comment", issue.key, "Question for the requester: CSV or XLSX?"],
+    ["issue.update", issue.key, ["waiting-on-requester"]],
+    ["issue.comment", issue.key, `Question for the admin (${issue.key}): I need the S3 token.`],
+    ["issue.update", issue.key, ["waiting-on-requester", "waiting-on-admin"]],
+    ["issue.create", "Factory admin inbox", ["factory-admin"]],
+    ["issue.comment", inbox, `Question for the admin (${issue.key}): I need the S3 token.`],
+    ["issue.comment", issue.key, "Progress: an export button\n- The button exists.\n- Next: the file format."],
+    [
+      "issue.comment",
+      issue.key,
+      "In review. Evidence:\n- 2026-09-03 .factory/artifacts/verify-F001.md - the verify report\n- 2026-09-03 .factory/artifacts/F001-shot.png - the button",
+    ],
+    ["issue.update", issue.key, "IN_REVIEW"],
+    ["issue.comment", issue.key, "Done: 2 evidence files, 1 harness tickets."],
+    ["issue.comment", inbox, "Refused in session eng: git push --force (rule: force push)"],
+  ]);
+  assert.equal(orbit.issues.get(issue.key).status, "IN_REVIEW");
+});
+
+test("the admin inbox is created once", async () => {
+  const issue = orbit.create({ projectKey, title: "Thing", status: "TODO" });
+  const b = await pickedUp();
+  harnessTicket("F002", `${issue.key} thing`);
+  outbox({ kind: "refused", command: "rm -rf /", rule: "rm -rf outside the project" });
+  await b.runOnce();
+  outbox({ kind: "refused", command: "DROP TABLE users", rule: "DROP TABLE" });
+  const from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(inboxes().length, 1);
+  assert.equal(callsSince(from, "issue.create").length, 0);
+  assert.equal(callsSince(from, "issue.comment").length, 1);
+});
+
+test("the same outbox line is delivered once", async () => {
+  const issue = orbit.create({ projectKey, title: "Dedupe me", status: "TODO" });
+  const b = await pickedUp();
+  harnessTicket("F003", `${issue.key} dedupe`);
+  outbox({ kind: "report", ticket: "F003", asked: "x", bullets: ["one"] });
+  await b.runOnce();
+  outbox({ kind: "report", ticket: "F003", asked: "x", bullets: ["one"] }, { kind: "report", ticket: "F003", asked: "x", bullets: ["two"] });
+  const from = orbit.calls.length;
+  await b.runOnce();
+  const comments = callsSince(from, "issue.comment").map((c) => c.body.body);
+  assert.deepEqual(comments, ["Progress: x\n- two"]);
+
+  // A restart with the same state file remembers what went out.
+  fs.appendFileSync(path.join(dir, "checkout", ".factory", "state", "outbox.jsonl"), JSON.stringify({ kind: "report", ticket: "F003", asked: "x", bullets: ["two"], at: clock.toISOString() }) + "\n");
+  const again = orbit.calls.length;
+  await bridge().runOnce();
+  assert.equal(callsSince(again, "issue.comment").length, 0);
+});
+
+test("a reply on a waiting issue is typed into the session and the label comes off", async () => {
+  const issue = orbit.create({ projectKey, title: "Ask me", status: "TODO" });
+  const b = await pickedUp();
+  harnessTicket("F004", `${issue.key} ask`);
+  outbox({ kind: "question", to: "requester", ticket: "F004", text: "Which colour?" });
+  await b.runOnce();
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["waiting-on-requester"]);
+
+  // The bridge's own question is not an answer.
+  let from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(typed().length, 1);
+
+  orbit.say(issue.key, "Blue, please.");
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(typed().at(-1), `Answer from the requester on ${issue.key}: Blue, please. Continue: ./factory next.`);
+  assert.deepEqual(orbit.issues.get(issue.key).labels, []);
+  assert.deepEqual(callsSince(from, "issue.update")[0].body, { key: issue.key, labels: [] });
+
+  // Nothing more to read, and no second typing.
+  await b.runOnce();
+  assert.equal(typed().length, 2);
+});
+
+test("an idle session with work is nudged at most once in ten minutes", async () => {
+  fs.writeFileSync(path.join(dir, "checkout", "factory"), '#!/bin/sh\necho \'{"action":"implement","item":"F001"}\'\n', { mode: 0o755 });
+  process.env.FAKE_TMUX_PANE = "some output\n> \n\n";
+  const b = bridge();
+  await b.runOnce();
+  assert.deepEqual(typed(), ["./factory next - take it."]);
+  clock = new Date(clock.getTime() + 5 * MINUTE);
+  await b.runOnce();
+  assert.equal(typed().length, 1);
+  clock = new Date(clock.getTime() + 6 * MINUTE);
+  await b.runOnce();
+  assert.equal(typed().length, 2);
+
+  // A busy pane is left alone.
+  process.env.FAKE_TMUX_PANE = "> ./factory next\nworking on F001...\n";
+  clock = new Date(clock.getTime() + 11 * MINUTE);
+  await b.runOnce();
+  assert.equal(typed().length, 2);
+});
+
+test("a session with no outbox line for ten minutes gets one admin comment with the pane", async () => {
+  const issue = orbit.create({ projectKey, title: "Quiet", status: "TODO" });
+  const b = await pickedUp();
+  process.env.FAKE_TMUX_PANE = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  clock = new Date(clock.getTime() + 11 * MINUTE);
+  const from = orbit.calls.length;
+  await b.runOnce();
+  const inbox = inboxes()[0].key;
+  const comments = callsSince(from, "issue.comment");
+  assert.equal(comments.length, 1);
+  assert.equal(comments[0].body.key, inbox);
+  assert.equal(
+    comments[0].body.body,
+    "No report and no question from session eng for 10 minutes. Last lines:\n" +
+      Array.from({ length: 20 }, (_, i) => `line ${i + 11}`).join("\n"),
+  );
+
+  clock = new Date(clock.getTime() + 11 * MINUTE);
+  const again = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(again, "issue.comment").length, 0);
+});
+
+// The fake Orbit lives in this process, so the bridge must run without blocking it.
+function runBridge(args, env) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [BRIDGE, ...args], { env: { ...process.env, ...env } });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+test("--once runs one cycle and exits 0", async () => {
+  const config = path.join(dir, "config.json");
+  fs.writeFileSync(config, JSON.stringify({ orbitUrl: orbit.url, orbitTokenEnv: "ORBIT_TOKEN", pollSeconds: 60, tmux: FAKE_TMUX, stateFile: path.join(dir, "state.json"), projects: [PROJECT()] }));
+  const res = await runBridge(["--once", "--config", config], { ORBIT_TOKEN: TOKEN });
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  const events = res.stdout.trim().split("\n").map((l) => JSON.parse(l).event);
+  assert.equal(events[0], "start");
+  assert.ok(fs.existsSync(path.join(dir, "state.json")));
+
+  const missing = await runBridge(["--once", "--config", config], { ORBIT_TOKEN: "" });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stdout, /ORBIT_TOKEN is empty/);
+});

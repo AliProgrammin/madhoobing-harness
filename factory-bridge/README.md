@@ -1,0 +1,130 @@
+# factory-bridge
+
+A small service on the runner machine. It carries Orbit tickets in and harness answers out.
+
+- A new Orbit issue is typed as a prompt into the project's tmux session.
+- Every line the harness writes to `.factory/state/outbox.jsonl` becomes a comment on the right
+  Orbit issue.
+- A reply on a waiting issue is typed back into the session.
+
+Plain Node 22, ESM, no dependencies. Files:
+
+| File | What it is |
+| --- | --- |
+| `bridge.mjs` | The daemon. One poll cycle per project, every `pollSeconds`. |
+| `orbit.mjs` | The Orbit client: `POST {orbitUrl}/api/v1/actions/<name>` with a Bearer token. |
+| `session.mjs` | tmux: type a line, read the pane. |
+| `outbox.mjs` | Tail the outbox from a byte offset, and the dedupe key. |
+| `config.example.json` | Copy to `~/.factory-bridge/config.json`. |
+| `factory-bridge.service` | A systemd unit for user `ubuntu`. |
+| `test/` | `node --test 'factory-bridge/test/*.test.mjs'` (also part of `npm test`) with a fake Orbit and a fake tmux. No network. |
+
+## Install on the machine
+
+```sh
+mkdir -p ~/.factory-bridge
+cp factory-bridge/config.example.json ~/.factory-bridge/config.json   # then edit it
+printf 'ORBIT_TOKEN=orbit_pat_...\n' > ~/.factory-bridge/env
+chmod 600 ~/.factory-bridge/env
+sudo cp factory-bridge/factory-bridge.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now factory-bridge
+journalctl -u factory-bridge -f
+```
+
+The unit expects the folder at `/home/ubuntu/factory-bridge` and node at `/usr/bin/node`. Change
+the paths in the unit when the machine differs.
+
+A hand check before enabling the unit:
+
+```sh
+ORBIT_TOKEN=orbit_pat_... node factory-bridge/bridge.mjs --once --config ~/.factory-bridge/config.json
+```
+
+`--once` runs one poll cycle, prints its events, and exits 0.
+
+## Config
+
+```json
+{
+  "orbitUrl": "https://orbit.example.com",
+  "orbitTokenEnv": "ORBIT_TOKEN",
+  "pollSeconds": 60,
+  "projects": [
+    { "orbitProjectKey": "ORB", "session": "orbit", "checkout": "/home/ubuntu/projects/orbit", "adminLabel": "factory-admin" }
+  ]
+}
+```
+
+- `orbitTokenEnv` names the environment variable that holds the token. The token is never read
+  from the file.
+- `projects[]`: one entry per Orbit project. `session` is the tmux session name, `checkout` the
+  harness project on disk (it has `./factory` and `.factory/`). `adminLabel` is optional and
+  defaults to `factory-admin`.
+- Optional: `tmux` (the binary, default `tmux`) and `stateFile` (default
+  `~/.factory-bridge/state.json`).
+
+The token's Orbit user is the bridge's identity. Its comments carry that user's name, and a
+comment by any other name counts as an answer. Give the bridge its own user.
+
+## What one poll cycle does
+
+For each project, in this order:
+
+1. **Pick up.** `issue.list` with `updatedSince` (the newest `updatedAt` seen so far). Every
+   issue the bridge has not seen, unless it is `DONE` or carries the admin label, is picked up:
+   the bridge reads `issue.get` for the description, types one line into the session -
+   the key, the title, the description, and the instruction to grill it, write harness tickets
+   with the Orbit key in each title, and build them to done - then comments "Picked up by the
+   factory runner on <host>, session <name>." and stores the mapping. Newlines in the
+   description become spaces, because a newline would submit the prompt early.
+   Mind the first poll: it picks up every open issue in the project.
+2. **Tail the outbox.** `<checkout>/.factory/state/outbox.jsonl` from the stored offset. The
+   Orbit issue for a line is the mapped key named in the harness ticket's title
+   (`<checkout>/.factory/tickets/*/<id>-*.md`), or the checkout's only open mapped issue.
+
+   | Outbox line | Orbit |
+   | --- | --- |
+   | `question` to the requester | Comment "Question for the requester: ..." and label `waiting-on-requester`. |
+   | `question` to the admin | Comment "Question for the admin (<key>): ..." and label `waiting-on-admin`, plus the same comment in the admin inbox. |
+   | `report` | Comment "Progress: <asked>" with the bullets. |
+   | `status` to `in-review` | Comment "In review. Evidence:" with the ticket's `## Evidence` lines, and `issue.update` to `IN_REVIEW`. |
+   | `status` to `done` | Comment "Done: <n> evidence files, <k> harness tickets." |
+   | `refused` | Comment in the admin inbox. |
+
+   A line is delivered once: the dedupe key is `(kind, ticket, text)` and survives a restart.
+3. **Read replies.** For every mapped issue that is waiting, `issue.comments` after the stored
+   cursor. A comment by anyone but the bridge's own user is typed as "Answer from the requester
+   on <key>: <text>. Continue: ./factory next." and the waiting label comes off.
+4. **Keep going.** When `./factory next --peek --json` in the checkout says `implement` and the
+   pane's last non-empty line looks like a prompt (ends with `>`, `❯` or `$`), the bridge types
+   "./factory next - take it." - at most once in ten minutes per session.
+5. **Silence.** A session with an open mapped issue and no outbox line for ten minutes gets one
+   admin comment with the pane's last 20 lines. The next outbox line arms it again.
+
+The admin inbox is every open issue in the project with the admin label. When there is none, the
+bridge creates one issue titled "Factory admin inbox" with that label, once, and comments there.
+An admin answers a `waiting-on-admin` question on the ticket itself, not in the inbox.
+
+## What Orbit does not have yet
+
+Orbit's statuses are the fixed five: `BACKLOG TODO IN_PROGRESS IN_REVIEW DONE`. The two waiting
+states do not exist, so the bridge marks waiting with the labels above. Orbit's `labels` replaces
+the whole array, so the bridge reads the issue before every label change. Comments carry
+`authorName` only, so the bridge tells its own comments apart by name, from `app.whoami`.
+
+There is no upload action, so evidence goes into the in-review comment as the ticket's `## Evidence`
+lines, not as attachments. The bridge does not know the session's cost, duration or model: the
+harness does not write them to the outbox, so the done comment carries the evidence and ticket
+counts only.
+
+## State and logs
+
+`~/.factory-bridge/state.json` holds the bridge's own user, the seen issues with their session,
+checkout, comments cursor and waiting state, the outbox offset and timers per checkout, the
+`updatedSince` mark and the admin inbox per project, and the last 5000 dedupe keys. Delete it to
+start over; the dedupe keys go with it, so already-delivered lines go out again.
+
+Every event is one JSON line on stdout: `pickup`, `delivered`, `duplicate`, `unmapped`, `answer`,
+`nudge`, `silence`, `inbox-created`, `truncated`, `error`, `fatal`. A failing step is logged and
+the cycle goes on with the next step and the next project.

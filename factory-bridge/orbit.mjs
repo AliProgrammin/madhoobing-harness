@@ -1,0 +1,37 @@
+// The Orbit client. Every call is `POST {url}/api/v1/actions/<name>` with a Bearer token and a
+// JSON body; the answer is `{ data }` on success and `{ error, code }` on failure.
+
+export function createOrbit({ url, token, fetchImpl = fetch }) {
+  const base = url.replace(/\/+$/, "");
+
+  async function call(name, body = {}) {
+    const res = await fetchImpl(`${base}/api/v1/actions/${name}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = null;
+    }
+    if (!res.ok) {
+      throw new Error(`orbit ${name}: ${res.status} ${json?.code || ""} ${json?.error || text}`.trim());
+    }
+    return json?.data;
+  }
+
+  return {
+    call,
+    whoami: () => call("app.whoami"),
+    listIssues: (projectKey, updatedSince) =>
+      call("issue.list", { projectKey, limit: 200, ...(updatedSince ? { updatedSince } : {}) }),
+    getIssue: (key) => call("issue.get", { key }),
+    comment: (key, body) => call("issue.comment", { key, body }),
+    comments: (key, cursor) => call("issue.comments", { key, limit: 200, ...(cursor ? { cursor } : {}) }),
+    update: (key, patch) => call("issue.update", { key, ...patch }),
+    create: (input) => call("issue.create", input),
+  };
+}
