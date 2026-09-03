@@ -27,3 +27,10 @@ filed as Orbit tickets in the Factory workspace and built by the machine.
 The gaps with files and lines: `.factory/artifacts/research-orbit.md`, items 1, 4, 5, 6, 7, 8, 9,
 11, 12, 13. This ticket is the first measurement of the factory: cycle time, questions asked,
 cost per ticket, all from the audit lines the bridge posts.
+
+## In flight, 2026-09-03 22:30
+
+- ORBIT-1 filed in Orbit: attachment upload for an agent (gap 4). Picked up by the bridge on the
+  Mac, built by an OpenCode session on a free model, branch `orbit-1-attachments`. Production
+  is promoted by a human, so it ends in review.
+- The remaining nine are filed one at a time after each lands, so one session works one gap.
