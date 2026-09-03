@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-04 02:20 - F017
+You asked for: the factory builds Orbit's own door, ticket by ticket, while you sleep
+- All ten gaps are built. Nine Orbit tickets, each with its own branch, each checked by me alone against every gate Orbit has: typecheck, the action registry, all unit tests, all integration tests. All pushed. All in review in Orbit for you to promote.
+- The first three ran on a free model in 25 to 30 minutes each. When its quota ran out at half past midnight, the session moved to Claude Code on this Mac and did the next six in 8 to 15 minutes each, with every harness hook live.
+- Two things from you in the morning: promote the branches you like, and run aws login so the same loop moves to the EC2 runner. Everything that went wrong tonight is written on the M4 milestone file as parked findings, twelve lines.
+
 ## 2026-09-03 23:28 - F017
 You asked for: the factory builds Orbit's own door, ticket by ticket, while you sleep
 - Two of Orbit's ten gaps are built and in review in Orbit: an agent can upload a file to an issue, and an agent can add or remove one label without clobbering the rest. Each one passed typecheck, the action registry, all unit tests and all integration tests when I ran them alone.

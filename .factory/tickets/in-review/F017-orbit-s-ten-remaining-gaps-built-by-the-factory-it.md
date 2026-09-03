@@ -3,7 +3,7 @@ id: F017
 title: Orbit's ten remaining gaps, built by the factory itself
 milestone: M4
 blocked-by: [F016]
-waiting-on:
+waiting-on: promote the nine Orbit branches in review to production (ORBIT-1, 3, 4, 5, 6, 7, 8, 9, 10); merge them into main and deploy the way ORBIT-C003 was deployed: an ARM image built on this Mac, pushed, services rolled. Then the bridge switches from polling to the webhook.
 owner: agent
 ---
 
@@ -50,3 +50,16 @@ cost per ticket, all from the audit lines the bridge posts.
   gaps done. ORBIT-9 (notifications readable by an agent) filed.
 - 2026-09-04 01:55: ORBIT-9 (notifications readable by an agent) verified and in review. Eight of
   ten gaps done. ORBIT-10 (the agent's name on its comments), the last, filed.
+- 2026-09-04 02:20: ORBIT-10 (the agent's name on its comments) verified and in review. All ten
+  gaps are built, verified against every Orbit gate, pushed, and in review in Orbit: ORBIT-1, 3,
+  4, 5, 6, 7, 8, 9 and 10 (ORBIT-1 covered two gaps). What is left is the user's: promote them to
+  production; the bridge switches to the webhook once ORBIT-7 is live.
+
+## Commits
+
+- 73483d6 board: F017 in progress, ORBIT-1 in flight
+- 928d2e7 board: F017 progress, the night's report
+
+## Checks
+
+- 2026-09-03 green: nine Orbit branches, each run alone through typecheck, actions:check, unit and integration; all green; all pushed; all in review in Orbit
