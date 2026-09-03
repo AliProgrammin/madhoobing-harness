@@ -250,3 +250,10 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   file under `.factory/artifacts/` whose name carries the ticket id; `ticket evidence <id> <path>
   "<what>"` adds the rest. A git-ignored file is marked local only. Milestones get the same section.
   The app renders it under Checks: images inline, a video player, a link for a report.
+- 2026-09-03: Production is allowed for the factory in some projects. The gate is a human comment
+  that says ship, plus the destructive-command hook, not a role that cannot reach production. The
+  runner's instance role carries what each project's deploy needs. Verified: the deepseek-harness
+  EC2 (t3.large, Ubuntu 24.04, role dsh-harness-role with SSM and Bedrock only) was reached through
+  SSM with no key, so an instance role with no pasted credentials is the mechanism. That box serves
+  two live DeepSeek Harness web instances behind Caddy and has no AWS CLI, gh, Claude Code or
+  browser; the recommendation is a new instance for the runner, not a share.
