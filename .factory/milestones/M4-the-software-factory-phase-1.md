@@ -1,0 +1,25 @@
+---
+id: M4
+title: The software factory, phase 1
+requires: [F015, C002, F016, C003]
+---
+
+## Goal
+
+An Orbit ticket becomes work on a cloud machine and comes back as a verified feature with its
+proof attached, and the user answers only what nobody else can.
+
+## Ships when
+
+- [ ] The user files one ticket in Orbit, for Orbit, closes the laptop, answers one question in
+      the ticket, and finds the ticket in review with a screenshot of the change on staging
+      attached, a plain summary, and the session's cost in one line.
+- [ ] The user can open the machine's session in a browser and type into it.
+- [ ] A blocker (access, credential, environment, the spend cap) reaches the admin inbox, never
+      the requester.
+- [ ] Production is promoted only after a human comments ship.
+
+## Why
+
+Decided on 2026-09-03 on the plan page `.lavish/software-factory-plan.html`, after three research
+passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.

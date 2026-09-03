@@ -257,3 +257,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   SSM with no key, so an instance role with no pasted credentials is the mechanism. That box serves
   two live DeepSeek Harness web instances behind Caddy and has no AWS CLI, gh, Claude Code or
   browser; the recommendation is a new instance for the runner, not a share.
+- 2026-09-03: The software factory plan is approved. The runner is a new EC2 instance, not the
+  deepseek-harness box. Headed, not headless: one tmux session per harness project on the machine,
+  served to the user's browser over Tailscale; the bridge types into the same session. Cloud mode
+  is a switch in `.factory/config`. Production is per project, on a human ship comment.
