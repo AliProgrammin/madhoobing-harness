@@ -45,6 +45,8 @@ const PATHS = {
   agents: `${HOME}/agents/`,
   state: `${HOME}/state/`,
   credentials: `${HOME}/credentials.md`,
+  config: `${HOME}/config`,
+  outbox: `${HOME}/state/outbox.jsonl`,
 };
 const TYPES = { feature: "F", bug: "B", chore: "C" };
 
@@ -87,7 +89,7 @@ function parseArgs(argv) {
     const name = a.slice(2);
     if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -133,6 +135,36 @@ function requireRoot(flags) {
   setFactoryPrefix(root);
   return root;
 }
+
+// The harness's own switches, one `key: value` a line in .factory/config. A missing file
+// is a project with every default: local mode, no named deploy target.
+function readConfig(root) {
+  const config = {};
+  const file = path.join(root, PATHS.config);
+  if (!fs.existsSync(file)) return config;
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    const m = line.match(/^([a-z][\w-]*):[ \t]*(.*?)[ \t]*$/i);
+    if (m) config[m[1]] = m[2];
+  }
+  return config;
+}
+
+// Cloud mode: the harness runs on a machine with nobody at the keyboard, and a bridge reads
+// what would have been said to the user from this file. One JSON object a line, appended and
+// never rewritten, so a reader can tail it. In local mode nothing is written - the user is
+// in the chat. Returns whether a line went out.
+function outboxAppend(root, entry) {
+  if (readConfig(root).mode !== "cloud") return false;
+  const file = path.join(root, PATHS.outbox);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify({ ...entry, at: new Date().toISOString() }) + "\n");
+  return true;
+}
+
+// Who answers a question the agent could not ask. Access and deploy questions are the
+// admin's; everything else belongs to whoever asked for the work.
+const ADMIN_WORDS = /\b(access|credential|permission|token|environment|deploy)/i;
+const QUESTION_TO = ["requester", "admin"];
 
 // A working agreement that names a skill the project does not have is worse than one that
 // names none: the agent reaches for it, finds nothing, and improvises a substitute. So the
@@ -1312,13 +1344,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "9";
+const VERSION = "10";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  10: "cloud mode: .factory/config holds the mode, questions and reports go out through .factory/state/outbox.jsonl, and two PreToolUse hooks refuse AskUserQuestion and dangerous commands there",
   9: "a ticket carries its evidence: `## Evidence` names the files that prove it, and a move to in-review or done links the artifacts named with its id",
   8: "the progress report goes into the agent's reply, not only the file",
   7: "review gates, plan pages and high-risk verification all know about the handoff",
@@ -1423,6 +1456,7 @@ function layout() {
     artifacts: PATHS.artifacts,
     plans: PATHS.plans,
     agents: PATHS.agents,
+    config: PATHS.config,
   };
 }
 
@@ -1729,6 +1763,9 @@ const PRIOR_AGREEMENT_HASHES = [
   // bound on the loop, proportional subagents and planning, tiered verification, targeted
   // checks, the unrelated-defect rule, and the external state boundary.
   "79751f79fc080bf4a625f27f641b95dcb7dca7045c7bec0cbb438c7be5c89dd4",
+  // The version before F015 added cloud mode: no .factory/config, no outbox, and no paragraph
+  // on where a question goes when nobody is at the keyboard.
+  "877bf371c8e89939383bd6e08fd9e8fca4a644d51506d4772448c382aca22b17",
 ];
 
 /** The three directories of shipped hook scripts, and what makes a file in each one a hook.
@@ -1753,6 +1790,8 @@ const SHIPPED_HOOKS = [
   `${HOME}/hooks/board-commit.mjs`,
   `${HOME}/hooks/context-recovery.mjs`,
   `${HOME}/hooks/verify-reminder.mjs`,
+  `${HOME}/hooks/cloud-question.mjs`,
+  `${HOME}/hooks/cloud-guard.mjs`,
   ".githooks/commit-msg",
   ".githooks/pre-push",
 ];
@@ -2626,24 +2665,33 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user>"   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user>" [--to requester|admin]   # or --clear`);
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, or pass --clear", {
       command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens"`,
     });
   }
+  if (flags.to && !QUESTION_TO.includes(flags.to)) fail("bad-flag", `--to must be one of: ${QUESTION_TO.join(", ")}`);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (ticket.status === "done") fail("already-done", `${ticket.id} is in done/; nothing waits on it`);
     const value = flags.clear ? "" : what.replace(/\s+/g, " ").trim();
     setField(root, ticket, "waiting-on", value);
-    out(
-      { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, path: ticket.path },
-      value
-        ? `${ticket.id} waits on the user: ${value}\n  next skips it, and the stop hook counts this as a legitimate stop`
-        : `${ticket.id} waits on nobody - it is back in the queue`,
-    );
+    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, path: ticket.path };
+    let human = value
+      ? `${ticket.id} waits on the user: ${value}\n  next skips it, and the stop hook counts this as a legitimate stop`
+      : `${ticket.id} waits on nobody - it is back in the queue`;
+    // In cloud mode the wait is also the question itself, sent to whoever can answer it.
+    if (value) {
+      const to = flags.to || (ADMIN_WORDS.test(value) ? "admin" : "requester");
+      if (outboxAppend(root, { kind: "question", to, ticket: ticket.id, text: value })) {
+        body.to = to;
+        body.outbox = PATHS.outbox;
+        human += `\n  sent to the ${to} through ${PATHS.outbox}`;
+      }
+    }
+    out(body, human);
   });
 }
 
@@ -2785,6 +2833,11 @@ function cmdTicketMove(root, positional) {
     if (ticket.waitingOn) body.waitingOnCleared = ticket.waitingOn;
     if (commits.length) body.commits = commits;
     if (linked.length) body.evidenceLinked = linked;
+    // The two moves a person waits to hear about: built, and shipped.
+    if ((status === "in-review" || status === "done") &&
+        outboxAppend(root, { kind: "status", ticket: ticket.id, title: ticket.title, from: ticket.status, to: status })) {
+      body.outbox = PATHS.outbox;
+    }
     let human = `${ticket.id}  ${ticket.status} -> ${status}`;
     if (commits.length) human += `\n  ${commits.length} commit${commits.length === 1 ? "" : "s"} recorded in the ticket`;
     if (linked.length) human += `\n  evidence linked: ${linked.join(", ")}`;
@@ -2903,10 +2956,14 @@ function cmdReport(root, positional, flags) {
   const head = "# Progress\n\nThe latest report is at the top. Each one says what you asked for and where it stands.\n\n";
   const prior = fs.existsSync(file) ? fs.readFileSync(file, "utf8").slice(head.length) : "";
   fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
-  out(
-    { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, text: block, hint: REPORT_HINT },
-    block.trimEnd() + `\n\n  kept in ${PATHS.progress}\n  ${REPORT_HINT}`,
-  );
+  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, text: block, hint: REPORT_HINT };
+  let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
+  // In cloud mode the reply reaches nobody, so the report goes out the same way a question does.
+  if (outboxAppend(root, { kind: "report", ticket, asked, bullets })) {
+    body.outbox = PATHS.outbox;
+    human += `\n  sent through ${PATHS.outbox}`;
+  }
+  out(body, human + `\n  ${REPORT_HINT}`);
 }
 
 function cmdTicketList(root, flags) {
@@ -3525,7 +3582,7 @@ const HELP = {
     usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
     summary: "Tell the user where their request stands, in a few plain bullets. Run it when a ticket lands in done.",
     detail:
-      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint.",
+      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply.",
   },
   pause: {
     usage: "factory pause",
@@ -3540,10 +3597,10 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
     summary: "Create, list, show, move, own, record checks and evidence on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records who holds a ticket. It defaults to `agent`, and any other value is a person or another session: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records who holds a ticket. It defaults to `agent`, and any other value is a person or another session: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
@@ -3586,6 +3643,7 @@ function cmdHelp(positional) {
     "Every command takes --json.",
     `A ticket's status is its folder: ${STATUSES.join(" -> ")} is the flow, and ${PARKED.join(" and ")} sit off it.`,
     "next never returns a cancelled, a blocked, or a person-owned ticket; a cancelled one stays on the board so the decision stays findable.",
+    `${PATHS.config} holds the mode: \`mode: local\` (a person is at the keyboard) or \`mode: cloud\` (nobody is - questions, reports and status go out through ${PATHS.outbox}, and hooks refuse AskUserQuestion and dangerous commands). Missing means local.`,
     "Exit codes: 0 ok, 2 invalid request, 3 not a factory project, 4 unexpected error.",
     "",
     "factory help <command> for detail.",
@@ -3603,6 +3661,7 @@ function cmdHelp(positional) {
       // things: one is the path work walks, the other is where work leaves the path.
       statuses: STATUSES,
       parkedStatuses: PARKED,
+      modes: { file: PATHS.config, values: ["local", "cloud"], default: "local", outbox: PATHS.outbox },
       layout: layout(),
       ...(stale ? { stale } : {}),
       ...(behind ? { behind } : {}),

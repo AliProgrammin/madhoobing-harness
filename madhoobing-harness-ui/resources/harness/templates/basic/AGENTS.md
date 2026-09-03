@@ -65,6 +65,12 @@ the board first, and once the answer is the only thing left, ask it and stop. Af
 the user is gone. A question then is recorded with `./factory ticket wait <id> "<what>"`, and the
 rest of the goal goes on.
 
+`.factory/config` says which mode this project runs in. In `mode: cloud` the user is not at a
+keyboard at all: a hook refuses `AskUserQuestion`, so every question goes through `./factory
+ticket wait`, and the report goes out through the same channel, `.factory/state/outbox.jsonl`.
+A second hook refuses commands nobody can undo. When `.factory/config` names `deploy: staging`,
+a deploy to this project's staging is allowed there, and a deploy to nothing else.
+
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board.
 

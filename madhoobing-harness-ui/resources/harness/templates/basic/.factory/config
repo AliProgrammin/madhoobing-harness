@@ -1,0 +1,8 @@
+# The harness's own switches, one `key: value` a line. Missing means the default.
+#
+# mode: local   a person is at the keyboard; questions are asked in the chat.
+# mode: cloud   nobody is; questions, reports and status go out through
+#               .factory/state/outbox.jsonl, and hooks refuse AskUserQuestion and
+#               dangerous commands.
+# deploy: staging   names the one environment an agent may deploy to unasked.
+mode: local
