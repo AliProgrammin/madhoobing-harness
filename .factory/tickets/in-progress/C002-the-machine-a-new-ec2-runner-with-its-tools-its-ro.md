@@ -3,7 +3,7 @@ id: C002
 title: the machine: a new EC2 runner with its tools, its role and its sessions
 milestone: M4
 blocked-by: []
-waiting-on:
+waiting-on: three credentials only you can place on the runner: a Claude setup-token from your Max plan (run claude setup-token on your Mac, paste the token into the machine's secret file when I name it), a GitHub machine-user token with write to branches on the Orbit repository, and a Tailscale auth key for the machine to join your tailnet
 owner: agent
 ---
 
