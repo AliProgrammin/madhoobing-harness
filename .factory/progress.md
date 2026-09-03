@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-03 20:10 - F015
+You asked for: the harness runs on a machine with nobody at the keyboard
+- One line in .factory/config, mode: cloud, and every question the agent has goes to an outbox file instead of the screen, marked for you or for the requester.
+- Two guards run only in cloud mode: one catches the agent asking on screen and redirects it to the outbox, one refuses force pushes, pushes to main, drops, truncates and anything naming production.
+- Next: the bridge reads that outbox and posts to Orbit. It starts when the machine has your credentials and Orbit has its workspace.
+
 ## 2026-09-03 19:46 - F014
 You asked for: tickets that reference the artifacts that verify them
 - A ticket now has an Evidence section: one line per proof file, with what it shows, and a mark when the file lives on this machine only.

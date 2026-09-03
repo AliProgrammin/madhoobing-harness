@@ -52,3 +52,12 @@ is for changed hooks. Claude Code's PreToolUse contract: stdin JSON with `tool_n
 `tool_input`; to deny, print `{"hookSpecificOutput":{"hookEventName":"PreToolUse",
 "permissionDecision":"deny","permissionDecisionReason":"..."}}` and exit 0. Check the current
 docs at https://code.claude.com/docs/en/hooks before relying on that shape.
+
+## Commits
+
+- 2af47a0 F015: cloud mode - the config, the outbox, and two PreToolUse hooks
+- 288117a F015: this repository and the app carry cloud mode
+
+## Checks
+
+- 2026-09-03 green: npm test (262 pass) on main after the merge; update . refreshed the agreement, two new hooks and settings here; app re-embedded
