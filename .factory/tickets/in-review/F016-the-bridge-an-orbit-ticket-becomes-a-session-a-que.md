@@ -39,3 +39,14 @@ the comments cursor. Orbit's statuses waiting-on-requester and waiting-on-admin 
 inbox are part of F017; until they land, the bridge uses a label for the waiting state and a
 comment that mentions the admin. Typing into tmux: `tmux send-keys -t <session> "<text>" Enter`,
 the same trick the Harness app's terminal uses.
+
+## Commits
+
+- 2975dc5 board: F016 the bridge in progress; night plan in memory
+- cbe845f F016: the factory bridge carries Orbit tickets in and harness answers out
+- 12c08c6 F016: OpenCode's status bar counts as an idle prompt
+- 0ddd8c6 F016: the bridge runs on the Mac for the todo proof
+
+## Checks
+
+- 2026-09-03 green: node --test factory-bridge (12 pass); npm test (274 pass); one real cycle: TODO-1 picked up, comment posted on Orbit, brief typed into the session
