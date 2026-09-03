@@ -39,3 +39,5 @@ cost per ticket, all from the audit lines the bridge posts.
   ORBIT-4 (question comments) is filed. Each ran on OpenCode with a free model, 25 and 30 minutes.
 - 2026-09-03 23:55: ORBIT-4 (question comments) verified and in review: one clean commit,
   evidence named with the harness id. Three of ten gaps done. ORBIT-5 (waiting statuses) filed.
+- 2026-09-04 00:25: ORBIT-5 (the two waiting statuses, with board columns) verified and in
+  review. Four of ten gaps done. ORBIT-6 (admin notifications) filed.
