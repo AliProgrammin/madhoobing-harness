@@ -50,8 +50,9 @@ project has that skill on. After the handoff a gate is recorded with `./factory 
 The user reads `.factory/progress.md`, not the tickets. When a ticket lands in `done`, run
 `./factory report --ticket <id> "<what they asked for, in their words>" "<bullet>" "<bullet>"`.
 Bullets say what works now, what comes next, and what needs them, in plain words. The command
-prints the report and keeps it at the top of the file, newest first, and the Stop hook commits it
-with the rest of the board.
+keeps the report at the top of the file, newest first, and the Stop hook commits it with the rest
+of the board. Then put the same bullets in your reply to the user, word for word. The command's
+output is a tool result, and the user does not see tool results.
 
 ## Milestones
 

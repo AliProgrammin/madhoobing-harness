@@ -1312,13 +1312,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "7";
+const VERSION = "8";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  8: "the progress report goes into the agent's reply, not only the file",
   7: "review gates, plan pages and high-risk verification all know about the handoff",
   6: "the agreement and the skills agree: after the handoff a question is recorded, not asked, and blind verification is per boundary",
   5: "the progress report: factory report writes .factory/progress.md for the user",
@@ -1707,6 +1708,7 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  "07f98389d1f39b79bcc3a951b64f5463cf38fbaed80dd7499c39f4117b2bf4ce",
   "339ffc942af04e256115ef92431f0a6216024d47089733930cdcbe19ced12b7d",
   "24f2de6e0d09a0e7af2d98e7729aac6d68fedbd5afbd84e61abbf32a413eecc1",
   "a48384a0989a4ee8bf011cd865081cda5a671fea2e7ccb4dda0c0f96c65e25c1",
@@ -2781,13 +2783,18 @@ function cmdTicketMove(root, positional) {
 
 /** The line every move to done/ carries: the user reads the report, not the ticket. */
 function reportHint(ticket) {
-  return `Report to the user: ${FACTORY} report --ticket ${ticket.id} "<what they asked for, in their words>" "<what works now>" "<what comes next>".`;
+  return `Report to the user: ${FACTORY} report --ticket ${ticket.id} "<what they asked for, in their words>" "<what works now>" "<what comes next>", then put those bullets in your reply - the user does not see this output.`;
 }
 
 /** A few plain bullets for the user, printed and kept. The user asked for this on 2026-09-02:
  *  "you requested this feature, here is the progress on it, in bullet points, less technical
  *  than the tickets". The file is the board's, tracked like memory.md, newest report on top,
  *  so a person who was away reads the top and knows where things stand. */
+// The one line that turns a file write into a report the user reads. Measured on 2026-09-03:
+// 15 reports written, 1 reached a visible reply, because the agent took this output as the
+// printing. The user never sees a tool result.
+const REPORT_HINT = "Now put these bullets in your reply to the user, word for word - they do not see this output.";
+
 function cmdReport(root, positional, flags) {
   const [asked, ...bullets] = positional;
   if (!asked || !bullets.length) {
@@ -2810,8 +2817,8 @@ function cmdReport(root, positional, flags) {
   const prior = fs.existsSync(file) ? fs.readFileSync(file, "utf8").slice(head.length) : "";
   fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
   out(
-    { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, text: block, hint: `${FACTORY} next` },
-    block.trimEnd() + `\n\n  kept in ${PATHS.progress}`,
+    { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, text: block, hint: REPORT_HINT },
+    block.trimEnd() + `\n\n  kept in ${PATHS.progress}\n  ${REPORT_HINT}`,
   );
 }
 
@@ -3430,7 +3437,7 @@ const HELP = {
     usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
     summary: "Tell the user where their request stands, in a few plain bullets. Run it when a ticket lands in done.",
     detail:
-      "Prints the report and keeps it at the top of .factory/progress.md, so the chat and the file say the same and a person who was away reads the top and knows. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint.",
+      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint.",
   },
   pause: {
     usage: "factory pause",
