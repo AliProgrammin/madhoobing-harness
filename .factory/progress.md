@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-03 19:46 - F014
+You asked for: tickets that reference the artifacts that verify them
+- A ticket now has an Evidence section: one line per proof file, with what it shows, and a mark when the file lives on this machine only.
+- Files named with the ticket id under .factory/artifacts attach themselves when the ticket moves to review or done. Anything else: ./factory ticket evidence <id> <path> "<what>".
+- Next: the app shows the evidence in the ticket modal. That build starts now.
+
 ## 2026-09-03 10:38 - B008
 You asked for: the progress report I asked for, in the chat
 - The report was written to the file every time, but never put in the reply, so you never saw it.

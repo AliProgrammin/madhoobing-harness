@@ -48,3 +48,13 @@ section, not frontmatter; auto-link by id in the filename.
 `cmdTicketMove` in `madhoob-harness/bin/factory.mjs`; `readSection` reads a section. Follow those
 exactly. The app (`madhoobing-harness-ui`) gets its own ticket for rendering, and reads the JSON
 shape above, so keep the shape exactly as written.
+
+## Commits
+
+- 6768720 board: F014 evidence on tickets, decisions recorded
+- a90297a F014: a ticket carries its evidence, the artifacts that prove it
+- 6228d24 F014: the vendored copy and the app carry evidence on tickets
+
+## Checks
+
+- 2026-09-03 green: npm test (253 pass) on main after the merge; update . refreshed this repository; app re-embedded
