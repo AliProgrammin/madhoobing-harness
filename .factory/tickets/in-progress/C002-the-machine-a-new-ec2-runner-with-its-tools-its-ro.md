@@ -3,7 +3,7 @@ id: C002
 title: the machine: a new EC2 runner with its tools, its role and its sessions
 milestone: M4
 blocked-by: []
-waiting-on: place two credentials on the runner i-0818afbc262c8dc99. Reach it from your Mac with: aws ssm start-session --target i-0818afbc262c8dc99, then sudo -iu ubuntu. (1) claude setup-token on your Mac, paste the token into /etc/factory/claude-token. (2) a fine-grained GitHub token for a machine user with contents:write on the Orbit repository, into /etc/factory/github-token. No Tailscale: the browser view is an SSM port forward on 7681. Tell me when they are in.
+waiting-on: log in to Claude once, inside the runner's session, on your personal account: on your Mac run aws ssm start-session --target i-0818afbc262c8dc99 --document-name AWS-StartPortForwardingSession --parameters portNumber=7681,localPortNumber=7681, open http://localhost:7681, and complete /login in the claude that is waiting there. GitHub is done with a deploy key; no other credential is needed.
 owner: agent
 ---
 
