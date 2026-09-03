@@ -295,3 +295,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   integration runs at once on the shared test database fail each other (30 failures); run them
   one at a time, or give each run its own database. The next gap for the loop is ORBIT-3, single
   label add and remove; ORBIT-2 is the bridge's admin inbox issue.
+- 2026-09-03 23:55: the builder learns from review comments on the Orbit ticket: after two notes
+  about harness files in feature commits and evidence naming, ORBIT-4 came back as one clean
+  commit with evidence named by the harness id. Review comments on the Orbit ticket are the
+  feedback loop for a session that reads the ticket thread.

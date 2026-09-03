@@ -37,3 +37,5 @@ cost per ticket, all from the audit lines the bridge posts.
 - 2026-09-03 23:35: ORBIT-1 (attachment upload) and ORBIT-3 (single label add and remove) are
   built, verified by the orchestrator against every Orbit gate, pushed, and in review in Orbit.
   ORBIT-4 (question comments) is filed. Each ran on OpenCode with a free model, 25 and 30 minutes.
+- 2026-09-03 23:55: ORBIT-4 (question comments) verified and in review: one clean commit,
+  evidence named with the harness id. Three of ten gaps done. ORBIT-5 (waiting statuses) filed.
