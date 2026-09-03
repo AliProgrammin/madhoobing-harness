@@ -300,7 +300,11 @@ export function createBridge({
     const cs = checkoutState(project);
     if (cs.lastNudgeAt && now() - new Date(cs.lastNudgeAt) < TEN_MINUTES) return;
     if (peekNext(project.checkout).action !== "implement") return;
-    if (!isIdlePrompt(tmux.lastLine(project.session))) return;
+    // Busy while OpenCode shows "esc interrupt"; idle on a prompt character, or on OpenCode's
+    // status bar, whose shape changes once the context counter appears.
+    const pane = tmux.capture(project.session);
+    if (/esc interrupt/.test(pane)) return;
+    if (!isIdlePrompt(paneLines(pane).at(-1) || "") && !/ctrl\+p|\/status|Build · /.test(pane)) return;
     tmux.type(project.session, NUDGE);
     cs.lastNudgeAt = now().toISOString();
     save();
