@@ -26,3 +26,11 @@ Measured on 2026-09-03 in Agentic-lab's session: 15 `factory report` calls, 15 e
 `.factory/progress.md`, and 1 of 137 visible replies carrying the bullets. The agreement said
 "the command prints it", and the agent took the tool result as the printing. The user asked for
 the feature and never saw it.
+
+## Commits
+
+- 31a4ce1 B008: the progress report goes into the agent's reply
+
+## Checks
+
+- 2026-09-03 green: npm test (243 pass); report and done-move hint carry the reply line, asserted

@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-03 10:38 - B008
+You asked for: the progress report I asked for, in the chat
+- The report was written to the file every time, but never put in the reply, so you never saw it.
+- Now the command itself tells the agent to put the bullets in its reply, and the agreement says the same.
+- Your projects get this on their next update, and the running Agentic-lab session gets the command's line at once.
+
 ## 2026-09-02 12:17 - B007
 You asked for: grill me while I am with it, one approval, then leave
 - The agreement and every skill now say the same thing: before the handoff ask, after it record the question and keep going.
