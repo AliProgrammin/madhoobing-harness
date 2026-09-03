@@ -3,7 +3,7 @@ id: C002
 title: the machine: a new EC2 runner with its tools, its role and its sessions
 milestone: M4
 blocked-by: []
-waiting-on: place three credentials on the runner i-0818afbc262c8dc99. Reach it from your Mac with: aws ssm start-session --target i-0818afbc262c8dc99, then sudo -iu ubuntu. (1) claude setup-token on your Mac, paste the token into /etc/factory/claude-token. (2) a fine-grained GitHub token for a machine user with contents:write on the Orbit repository, into /etc/factory/github-token. (3) a Tailscale auth key, used once: sudo tailscale up --authkey <key> --ssh=false. Tell me when they are in and I finish the sessions and the browser view.
+waiting-on: place two credentials on the runner i-0818afbc262c8dc99. Reach it from your Mac with: aws ssm start-session --target i-0818afbc262c8dc99, then sudo -iu ubuntu. (1) claude setup-token on your Mac, paste the token into /etc/factory/claude-token. (2) a fine-grained GitHub token for a machine user with contents:write on the Orbit repository, into /etc/factory/github-token. No Tailscale: the browser view is an SSM port forward on 7681. Tell me when they are in.
 owner: agent
 ---
 

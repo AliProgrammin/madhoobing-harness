@@ -267,5 +267,5 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 - The factory runner: EC2 `i-0818afbc262c8dc99`, `factory-runner`, t3.xlarge, us-east-1, no inbound
   port. Reach it with `aws ssm start-session --target i-0818afbc262c8dc99`, then `sudo -iu ubuntu`.
   Credentials go in `/etc/factory/` (see its README there); the agent never reads them. Sessions:
-  `factory-session <name> <checkout>`; the browser view is `factory-ttyd.service` on port 7681 of
-  the tailnet address once Tailscale is joined.
+  `factory-session <name> <checkout>`; the browser view is `factory-ttyd.service` on localhost:7681, reached by an SSM port forward on
+  7681 from your Mac. No Tailscale.
