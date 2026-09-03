@@ -56,3 +56,8 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
 - On ORBIT-3 the agent moved its tickets straight from todo to done, skipping in-progress and
   in-review, so the bridge posted no "In review" comment and the evidence auto-link on the review
   move never ran. The CLI allows the jump; the agreement says to move at each real state.
+- The agent committed the harness's `.factory/` files and the `./factory` shim into its first
+  branch; switching branches later removed the shim from the checkout, its own harness commands
+  failed, and it stopped with four tickets open. The bridge's nudge failed the same way. The
+  bridge now calls `.factory/cli.mjs` directly; the checkout should track the harness files on
+  main before the factory branches from it, or ignore them, never commit them on a feature branch.

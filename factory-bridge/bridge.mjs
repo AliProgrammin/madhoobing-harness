@@ -98,7 +98,9 @@ function sectionLines(text, name) {
 const keyPattern = (key) => new RegExp(`(^|[^A-Z0-9-])${key}(?![A-Z0-9-])`, "i");
 
 function peekNext(checkout) {
-  const res = spawnSync("./factory", ["next", "--peek", "--json"], { cwd: checkout, encoding: "utf8" });
+  // The CLI by its file, not the ./factory shim: a branch switch in a checkout that committed
+  // the harness files takes the shim away, and the bridge must not go blind with it.
+  const res = spawnSync(process.execPath, [".factory/cli.mjs", "next", "--peek", "--json"], { cwd: checkout, encoding: "utf8" });
   if (res.error) throw res.error;
   return JSON.parse(res.stdout);
 }
