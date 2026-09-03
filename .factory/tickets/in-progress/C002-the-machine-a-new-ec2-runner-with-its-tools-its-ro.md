@@ -3,7 +3,7 @@ id: C002
 title: the machine: a new EC2 runner with its tools, its role and its sessions
 milestone: M4
 blocked-by: []
-waiting-on: three credentials only you can place on the runner: a Claude setup-token from your Max plan (run claude setup-token on your Mac, paste the token into the machine's secret file when I name it), a GitHub machine-user token with write to branches on the Orbit repository, and a Tailscale auth key for the machine to join your tailnet
+waiting-on: place three credentials on the runner i-0818afbc262c8dc99. Reach it from your Mac with: aws ssm start-session --target i-0818afbc262c8dc99, then sudo -iu ubuntu. (1) claude setup-token on your Mac, paste the token into /etc/factory/claude-token. (2) a fine-grained GitHub token for a machine user with contents:write on the Orbit repository, into /etc/factory/github-token. (3) a Tailscale auth key, used once: sudo tailscale up --authkey <key> --ssh=false. Tell me when they are in and I finish the sessions and the browser view.
 owner: agent
 ---
 

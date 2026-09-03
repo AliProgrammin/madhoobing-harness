@@ -261,3 +261,11 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   deepseek-harness box. Headed, not headless: one tmux session per harness project on the machine,
   served to the user's browser over Tailscale; the bridge types into the same session. Cloud mode
   is a switch in `.factory/config`. Production is per project, on a human ship comment.
+
+# Try it yourself
+
+- The factory runner: EC2 `i-0818afbc262c8dc99`, `factory-runner`, t3.xlarge, us-east-1, no inbound
+  port. Reach it with `aws ssm start-session --target i-0818afbc262c8dc99`, then `sudo -iu ubuntu`.
+  Credentials go in `/etc/factory/` (see its README there); the agent never reads them. Sessions:
+  `factory-session <name> <checkout>`; the browser view is `factory-ttyd.service` on port 7681 of
+  the tailnet address once Tailscale is joined.
