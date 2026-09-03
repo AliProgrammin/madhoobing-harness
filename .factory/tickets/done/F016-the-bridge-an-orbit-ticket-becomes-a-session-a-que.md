@@ -46,7 +46,15 @@ the same trick the Harness app's terminal uses.
 - cbe845f F016: the factory bridge carries Orbit tickets in and harness answers out
 - 12c08c6 F016: OpenCode's status bar counts as an idle prompt
 - 0ddd8c6 F016: the bridge runs on the Mac for the todo proof
+- 4562d2c board: F016 in review
 
 ## Checks
 
 - 2026-09-03 green: node --test factory-bridge (12 pass); npm test (274 pass); one real cycle: TODO-1 picked up, comment posted on Orbit, brief typed into the session
+- 2026-09-03 green: end to end on this Mac: TODO-1 filed in Orbit, picked up in 2 s, brief typed into an OpenCode session on a free model, 4 harness tickets written and moved to done, 8 outbox lines delivered to Orbit as comments, branch todo-1-plain pushed, 9 tests green, the app clicked through by Playwright with screenshots
+
+## Evidence
+
+- 2026-09-03 .factory/artifacts/verify-TODO-1-added.png - the todo app on 3300, clicked through by the orchestrator: added.png (local only)
+- 2026-09-03 .factory/artifacts/verify-TODO-1-ticked.png - the todo app on 3300, clicked through by the orchestrator: ticked.png (local only)
+- 2026-09-03 .factory/artifacts/verify-TODO-1-deleted.png - the todo app on 3300, clicked through by the orchestrator: deleted.png (local only)

@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-03 22:12 - F016
+You asked for: the software factory, end to end: a ticket in, a working feature out
+- It works. I filed one Orbit ticket for a todo list app. The bridge picked it up in two seconds, typed it into an agent session, and the agent wrote four harness tickets, built them, tested them, pushed a branch, and took screenshots. Every step came back to the Orbit ticket as a comment. I clicked through the app myself: add, tick, reload, restart, delete all work.
+- The agent ran on OpenCode with a free model, so no login and no limit was touched. It asked one real question on screen, the bridge caught the silence after ten minutes and told the admin inbox, and I answered as the requester.
+- In the morning: run aws login, then the same bridge and session move to the EC2 runner. And promote TODO-1 in Orbit if you like what you see.
+
 ## 2026-09-03 21:18 - C003
 You asked for: Orbit as the front door of the factory
 - Orbit's production now takes updatedSince on the issue list, a comment bumps the issue, comments page by cursor, and a project carries a repository and a staging URL.

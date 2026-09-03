@@ -38,3 +38,9 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
 - Orbit's production tasks are ARM (Fargate Graviton). The x86 runner built and pushed an x86
   image that ECS could not pull; the old image kept serving. A deploy step for Orbit from the
   runner needs an ARM build path: a Graviton runner, or buildx with emulation.
+- Night proof, 2026-09-03, on the Mac against production Orbit: the whole loop ran. Findings:
+  the bridge posts one "In review" and one "Done" comment per harness ticket, eight comments for
+  one Orbit ticket - aggregate per Orbit issue; evidence reaches Orbit as text lines because no
+  upload action exists yet (F017 gap 4); OpenCode asked its question through its own picker, which
+  no hook catches, and the silence rule was the net; OpenCode never ran `factory report`, so no
+  progress bullets reached Orbit, only status lines; only one of four tickets got screenshots.
