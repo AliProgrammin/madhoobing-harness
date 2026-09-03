@@ -44,3 +44,8 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
   upload action exists yet (F017 gap 4); OpenCode asked its question through its own picker, which
   no hook catches, and the silence rule was the net; OpenCode never ran `factory report`, so no
   progress bullets reached Orbit, only status lines; only one of four tickets got screenshots.
+- ORBIT-1 (attachment upload), night of 2026-09-03, OpenCode on a free model: three harness
+  tickets, done in 25 minutes, typecheck 0, 71 actions registered, 372 unit tests green, a real
+  CLI transcript as evidence. Three misses: the agent never pushed (I pushed); its feature commit
+  swept the harness's own `.factory/` files into Orbit's branch; the evidence file carried the
+  Orbit key, not the harness ticket id, so it did not link itself and Orbit saw "none listed".
