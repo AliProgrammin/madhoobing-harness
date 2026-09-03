@@ -48,3 +48,5 @@ cost per ticket, all from the audit lines the bridge posts.
   of ten gaps done. ORBIT-8 (a token scoped to one project) filed.
 - 2026-09-04 01:40: ORBIT-8 (a token scoped to one project) verified and in review. Seven of ten
   gaps done. ORBIT-9 (notifications readable by an agent) filed.
+- 2026-09-04 01:55: ORBIT-9 (notifications readable by an agent) verified and in review. Eight of
+  ten gaps done. ORBIT-10 (the agent's name on its comments), the last, filed.
