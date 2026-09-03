@@ -3445,3 +3445,156 @@ test("a cycle in blocked-by is called a cycle, and next names the way out", () =
   json(["ticket", "block", "F001", "--clear"], { cwd: dir });
   assert.equal(json(["next"], { cwd: dir }).data.item, "F001");
 });
+
+// ─────────────────────────────────────────── evidence
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+// The files that prove a ticket, named in the ticket itself, so a person can open the proof.
+test("ticket evidence writes a dated line into the ticket's Evidence section", () => {
+  const dir = project();
+  json(["ticket", "new", "Login"], { cwd: dir });
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/report.md"), "findings\n");
+
+  const r = json(["ticket", "evidence", "F001", ".factory/artifacts/report.md", "blind verification, round 1"], { cwd: dir });
+  assert.equal(r.code, 0);
+  assert.equal(r.data.added, true);
+  const text = fs.readFileSync(path.join(dir, ".factory/tickets/todo/F001-login.md"), "utf8");
+  assert.ok(text.includes(`## Evidence\n\n- ${today()} .factory/artifacts/report.md - blind verification, round 1\n`), text);
+  assert.match(run(["ticket", "evidence", "F001", ".factory/artifacts/report.md"], { cwd: dir }).stdout, /already lists/);
+});
+
+test("ticket evidence refuses a path that does not exist", () => {
+  const dir = project();
+  json(["ticket", "new", "Login"], { cwd: dir });
+  const r = json(["ticket", "evidence", "F001", ".factory/artifacts/nope.md"], { cwd: dir });
+  assert.equal(r.code, 2);
+  assert.equal(r.data.error.code, "no-such-file");
+  assert.ok(!fs.readFileSync(path.join(dir, ".factory/tickets/todo/F001-login.md"), "utf8").includes("## Evidence"));
+});
+
+test("ticket evidence never lists the same path twice", () => {
+  const dir = project();
+  json(["ticket", "new", "Login"], { cwd: dir });
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/report.md"), "findings\n");
+  json(["ticket", "evidence", "F001", ".factory/artifacts/report.md", "first"], { cwd: dir });
+  const again = json(["ticket", "evidence", "F001", ".factory/artifacts/report.md", "second"], { cwd: dir });
+  assert.equal(again.code, 0);
+  assert.equal(again.data.added, false);
+  assert.equal(again.data.evidence.length, 1);
+  assert.equal(again.data.evidence[0].note, "first");
+  const text = fs.readFileSync(path.join(dir, ".factory/tickets/todo/F001-login.md"), "utf8");
+  assert.equal(text.split(".factory/artifacts/report.md").length, 2, "one line");
+});
+
+// The id is a whole token in the file name: F001-rail.png and verify-F001.md, never F0011.
+test("a move to in-review or done links the artifacts named with the ticket id, and never a near miss", () => {
+  const dir = project();
+  json(["ticket", "new", "Login"], { cwd: dir });
+  const art = path.join(dir, ".factory/artifacts");
+  fs.mkdirSync(path.join(art, "shots"), { recursive: true });
+  for (const f of ["verify-F001.md", "F001-rail.png", "shots/f001-markdown-parity.png", "F0011-other.png", "verify-F0011.md", "unrelated.md"])
+    fs.writeFileSync(path.join(art, f), "x\n");
+
+  const review = json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  assert.deepEqual(review.data.evidenceLinked, [
+    ".factory/artifacts/F001-rail.png",
+    ".factory/artifacts/shots/f001-markdown-parity.png",
+    ".factory/artifacts/verify-F001.md",
+  ]);
+  assert.match(run(["ticket", "move", "F001", "in-progress"], { cwd: dir }).stdout, /^(?!.*evidence linked)/s);
+  assert.match(run(["ticket", "move", "F001", "in-review"], { cwd: dir }).stdout, /^(?!.*evidence linked)/s, "nothing is linked twice");
+  assert.ok(run(["ticket", "show", "F001"], { cwd: dir }).stdout.includes(`## Evidence\n\n- ${today()} .factory/artifacts/F001-rail.png\n`));
+
+  // A file taken after the review is linked on the move to done.
+  fs.writeFileSync(path.join(art, "F001-after-review.log"), "x\n");
+  const done = json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.deepEqual(done.data.evidenceLinked, [".factory/artifacts/F001-after-review.log"]);
+  assert.match(run(["ticket", "move", "F001", "done"], { cwd: dir }).stdout, /already in done/);
+
+  const evidence = json(["ticket", "show", "F001"], { cwd: dir }).data.evidence;
+  assert.deepEqual(evidence.map((e) => e.path).sort(), [
+    ".factory/artifacts/F001-after-review.log",
+    ".factory/artifacts/F001-rail.png",
+    ".factory/artifacts/shots/f001-markdown-parity.png",
+    ".factory/artifacts/verify-F001.md",
+  ]);
+  assert.ok(evidence.every((e) => e.note === ""), "an auto-linked file carries no note");
+});
+
+test("a move to in-progress links nothing", () => {
+  const dir = project();
+  json(["ticket", "new", "Login"], { cwd: dir });
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/verify-F001.md"), "x\n");
+  const r = json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  assert.equal(r.data.evidenceLinked, undefined);
+  assert.deepEqual(json(["ticket", "show", "F001"], { cwd: dir }).data.evidence, []);
+});
+
+test("evidence the repository ignores is marked local only", () => {
+  const dir = project();
+  json(["ticket", "new", "Login"], { cwd: dir });
+  gitRepo(dir);
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/F001-shot.png"), "png\n");
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/verify-F001.md"), "findings\n");
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+
+  const text = fs.readFileSync(path.join(dir, ".factory/tickets/in-review/F001-login.md"), "utf8");
+  assert.ok(text.includes(`- ${today()} .factory/artifacts/F001-shot.png (local only)\n`), text);
+  assert.ok(text.includes(`- ${today()} .factory/artifacts/verify-F001.md\n`), text);
+  const evidence = json(["ticket", "show", "F001"], { cwd: dir }).data.evidence;
+  assert.equal(evidence.find((e) => e.path.endsWith(".png")).local, true);
+  assert.equal(evidence.find((e) => e.path.endsWith(".md")).local, false);
+});
+
+test("ticket show --json returns evidence as date, path, note and local", () => {
+  const dir = project();
+  json(["ticket", "new", "Login"], { cwd: dir });
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/report.md"), "findings\n");
+  json(["ticket", "evidence", "F001", ".factory/artifacts/report.md", "what it shows"], { cwd: dir });
+  const shown = json(["ticket", "show", "F001"], { cwd: dir });
+  assert.deepEqual(shown.data.evidence, [{ date: today(), path: ".factory/artifacts/report.md", note: "what it shows", local: false }]);
+  assert.ok(shown.data.contents.includes("## Evidence"), "the text is the file as it is");
+});
+
+test("a milestone carries its evidence the same way", () => {
+  const dir = project();
+  json(["milestone", "new", "First release"], { cwd: dir });
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/verify-M1.md"), "findings\n");
+
+  assert.equal(json(["milestone", "evidence", "M1", ".factory/artifacts/nope.md"], { cwd: dir }).data.error.code, "no-such-file");
+  const r = json(["milestone", "evidence", "M1", ".factory/artifacts/verify-M1.md", "proof round 1"], { cwd: dir });
+  assert.equal(r.code, 0);
+  assert.equal(json(["milestone", "evidence", "M1", ".factory/artifacts/verify-M1.md"], { cwd: dir }).data.added, false);
+
+  const text = fs.readFileSync(path.join(dir, ".factory/milestones/M1-first-release.md"), "utf8");
+  assert.ok(text.includes(`## Evidence\n\n- ${today()} .factory/artifacts/verify-M1.md - proof round 1\n`), text);
+  assert.deepEqual(json(["milestone", "show", "M1"], { cwd: dir }).data.evidence, [
+    { date: today(), path: ".factory/artifacts/verify-M1.md", note: "proof round 1", local: false },
+  ]);
+});
+
+test("help ticket and help milestone mention evidence", () => {
+  for (const c of ["ticket", "milestone"]) {
+    const { data } = json(["help", c]);
+    assert.match(data.usage, new RegExp(`factory ${c} evidence <id> <path>`));
+    assert.match(data.detail, /## Evidence/);
+  }
+});
+
+test("update carries the evidence skills into an existing project and leaves the agreement alone", () => {
+  const dir = project();
+  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  fs.writeFileSync(path.join(dir, ".factory/version"), "7\n");
+  for (const s of ["verify", "browser-qa", "harness-cli"])
+    fs.writeFileSync(path.join(dir, `.claude/skills/${s}/SKILL.md`), `---\nname: ${s}\nharness: true\n---\n\nthe old text\n`);
+
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, true);
+  assert.deepEqual([...r.data.skills].sort(), ["browser-qa", "harness-cli", "verify"]);
+  assert.match(fs.readFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "utf8"), /## Evidence/);
+  assert.match(fs.readFileSync(path.join(dir, ".claude/skills/browser-qa/SKILL.md"), "utf8"), /## Evidence/);
+  assert.match(fs.readFileSync(path.join(dir, ".claude/skills/harness-cli/FORMATS.md"), "utf8"), /## Evidence/);
+  assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), agreement, "the agreement did not change");
+  assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
+});

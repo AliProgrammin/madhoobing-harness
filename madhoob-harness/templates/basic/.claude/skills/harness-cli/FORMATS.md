@@ -55,6 +55,25 @@ Every "Done when" line is something you can observe being true or false, never "
 feature". That list is the requirement set your work gets judged against, so vague lines produce
 vague work.
 
+Three sections are the CLI's to write, and a ticket picks them up as work happens:
+
+- `## Checks` - `./factory ticket checks <id> "<command>"...` adds a dated green line.
+- `## Commits` - every move rewrites it from the commits whose message names the id.
+- `## Evidence` - the files that prove the ticket: verify reports, screenshots, videos, logs.
+  One line per file, `- <YYYY-MM-DD> <path> - <what it shows>`, with ` (local only)` appended
+  when git ignores the path, so a reader knows the file lives on this machine alone.
+  `./factory ticket evidence <id> <path> "<what it shows>"` adds a line; it refuses a path that
+  does not exist and never lists a path twice. A move to `in-review` or `done` links, by itself,
+  every file under `.factory/artifacts/` whose name carries the id as a whole word
+  (`verify-F003.md`, `F003-reset-form.png`), so name evidence with the id and it attaches itself.
+
+```markdown
+## Evidence
+
+- 2026-09-03 .factory/artifacts/verify-F003.md - blind verification, round 1
+- 2026-09-03 .factory/artifacts/F003-reset-form.png (local only)
+```
+
 **Done when:** someone who was not in the conversation could pick the ticket up.
 
 ## Milestone files
@@ -75,6 +94,10 @@ One sentence on what shipping this milestone gets us.
 ```
 
 A ticket points at a milestone by id. Milestones carry no dates and no estimates.
+
+A milestone carries a `## Evidence` section the same way a ticket does, for the proof taken at its
+boundary - the verify report, the screenshots. `./factory milestone evidence <id> <path> "<what it
+shows>"` adds a line, with the same rules.
 
 `next` does not order by milestone: a milestone groups tickets, it is not a priority. Status rank
 decides - `in-progress`, then `in-review`, then `todo` - and id breaks the ties.
