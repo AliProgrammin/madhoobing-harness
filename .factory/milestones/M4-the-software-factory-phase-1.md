@@ -61,3 +61,8 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
   failed, and it stopped with four tickets open. The bridge's nudge failed the same way. The
   bridge now calls `.factory/cli.mjs` directly; the checkout should track the harness files on
   main before the factory branches from it, or ignore them, never commit them on a feature branch.
+- OpenCode asks through a multi-step picker on screen (tab through questions, enter confirm,
+  enter submit). No hook catches it, and the bridge only notices it as silence after ten minutes.
+  Twice tonight a person had to press Enter on the "Recommended" option. The bridge should read
+  the pane for the picker's own words, post the question to the ticket at once, and in cloud mode
+  take the option marked Recommended when one exists, saying so on the ticket.
