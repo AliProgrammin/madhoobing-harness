@@ -299,3 +299,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   about harness files in feature commits and evidence naming, ORBIT-4 came back as one clean
   commit with evidence named by the harness id. Review comments on the Orbit ticket are the
   feedback loop for a session that reads the ticket thread.
+- 2026-09-04 00:35: OpenCode's free Zen quota ran out on ORBIT-6 ("Free usage exceeded"). The
+  Orbit session now runs Claude Code on this Mac's personal login, in tmux session `orbit`, cloud
+  mode, so the keep-going, cloud-guard and cloud-question hooks all fire. The board carried the
+  state across the switch: three tickets open, one in progress.
