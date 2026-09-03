@@ -26,9 +26,10 @@ export function paneLines(text) {
     .filter(Boolean);
 }
 
-// A prompt that waits for input ends in `>`, `❯` or `$`.
+// A prompt that waits for input ends in `>`, `❯` or `$`. OpenCode's TUI shows no prompt
+// character; its idle screen ends with the status bar, whose last word is `/status`.
 export function isIdlePrompt(line) {
-  return /[>❯$]\s*$/.test(line);
+  return /[>❯$]\s*$/.test(line) || /\/status\s*$/.test(line);
 }
 
 // One `send-keys -l` is one line: a newline byte would submit the prompt early.
