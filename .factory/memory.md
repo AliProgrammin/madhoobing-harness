@@ -245,3 +245,8 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   go to the ticket as comments; access, credentials and environment questions go to the admin.
   Production deploys always wait for a human. Bassam is bypassed: the runner talks to Orbit through
   a PAT on /api/v1/actions and MCP.
+- 2026-09-03: A ticket carries its proof. A `## Evidence` section, same shape as Checks and Commits,
+  one dated line per file: path and what it shows. On a move to review or done the CLI links any
+  file under `.factory/artifacts/` whose name carries the ticket id; `ticket evidence <id> <path>
+  "<what>"` adds the rest. A git-ignored file is marked local only. Milestones get the same section.
+  The app renders it under Checks: images inline, a video player, a link for a report.
