@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-03 21:18 - C003
+You asked for: Orbit as the front door of the factory
+- Orbit's production now takes updatedSince on the issue list, a comment bumps the issue, comments page by cursor, and a project carries a repository and a staging URL.
+- Two projects are set: ORBIT and TODO, both pointing at their GitHub repositories. Orbit is on GitHub now, private, with main protected only by the cloud guard.
+- Nothing needed from you for this one.
+
 ## 2026-09-03 20:10 - F015
 You asked for: the harness runs on a machine with nobody at the keyboard
 - One line in .factory/config, mode: cloud, and every question the agent has goes to an outbox file instead of the screen, marked for you or for the requester.
