@@ -2,7 +2,7 @@
 id: F016
 title: the bridge: an Orbit ticket becomes a session, a question becomes a comment
 milestone: M4
-blocked-by: [F015, C002, C003]
+blocked-by: []
 waiting-on:
 owner: agent
 ---

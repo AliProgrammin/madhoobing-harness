@@ -275,3 +275,8 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   and yields `orbit-prodatest`. That, not a carriage return, mangled two deploy runs today,
   or on an ARM machine. The x86 runner cannot build it natively; a future Orbit deploy from the
   runner needs a Graviton instance or an emulated build.
+- 2026-09-03 night: the user sleeps; nothing waits on them. End-to-end proof of phase 1 is a todo
+  list app built through Orbit: an Orbit project, a repository, a harness session on the runner,
+  a ticket filed in Orbit, the bridge carrying it, evidence back on the ticket. Where the session
+  needs a Claude login, use OpenCode with a free model on the runner instead, so no limit and no
+  login blocks the proof. Questions go through ticket wait. Report everything in the morning.
