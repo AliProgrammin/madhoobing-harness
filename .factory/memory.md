@@ -288,3 +288,6 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   Prisma, Turso, React, Vite). The proof builds alongside it under `plain/` on port 3300 and touches
   nothing else. OpenCode asked its first question with an on-screen picker, not `ticket wait`; the
   bridge's ten-minute silence rule caught it and opened the admin inbox issue TODO-2.
+- 2026-09-03 22:25: unattended proof passed. TODO-3 filed in Orbit at 22:12, picked up in 3 s,
+  one harness ticket F005, built, tests 10 green, pushed, evidence linked, `factory report` run,
+  Orbit in review at 22:21: nine minutes, no human. The bridge and OpenCode on a free model.
