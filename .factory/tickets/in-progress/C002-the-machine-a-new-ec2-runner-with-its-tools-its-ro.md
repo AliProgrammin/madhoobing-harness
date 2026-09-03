@@ -3,7 +3,7 @@ id: C002
 title: the machine: a new EC2 runner with its tools, its role and its sessions
 milestone: M4
 blocked-by: []
-waiting-on: log in to Claude once, inside the runner's session, on your personal account: on your Mac run aws ssm start-session --target i-0818afbc262c8dc99 --document-name AWS-StartPortForwardingSession --parameters portNumber=7681,localPortNumber=7681, open http://localhost:7681, and complete /login in the claude that is waiting there. GitHub is done with a deploy key; no other credential is needed.
+waiting-on: two things in the morning: (1) run aws login in your terminal - my AWS session expired at 21:05 and every SSM and ECS call waits on it; (2) then log in to Claude inside the runner session at http://localhost:7681 through the SSM port forward, or skip it and let OpenCode run there. Until then the end-to-end proof runs on this Mac against the real Orbit.
 owner: agent
 ---
 
