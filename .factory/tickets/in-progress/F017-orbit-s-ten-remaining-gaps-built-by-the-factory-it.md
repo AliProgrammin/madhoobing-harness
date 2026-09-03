@@ -41,3 +41,6 @@ cost per ticket, all from the audit lines the bridge posts.
   evidence named with the harness id. Three of ten gaps done. ORBIT-5 (waiting statuses) filed.
 - 2026-09-04 00:25: ORBIT-5 (the two waiting statuses, with board columns) verified and in
   review. Four of ten gaps done. ORBIT-6 (admin notifications) filed.
+- 2026-09-04 00:50: ORBIT-6 (admin notifications) verified and in review, built by a Claude Code
+  session in eight minutes after the free model's quota ran out. Five of ten gaps done. ORBIT-7
+  (the webhook) filed.

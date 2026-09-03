@@ -303,3 +303,6 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   Orbit session now runs Claude Code on this Mac's personal login, in tmux session `orbit`, cloud
   mode, so the keep-going, cloud-guard and cloud-question hooks all fire. The board carried the
   state across the switch: three tickets open, one in progress.
+- 2026-09-04 00:50: the same gap shape took the free OpenCode model 25 to 30 minutes and Claude
+  Code 8 minutes, with the harness hooks live. Claude Code's Stop hook committed the board on the
+  feature branch locally; the pushed branch stayed feature-only.
