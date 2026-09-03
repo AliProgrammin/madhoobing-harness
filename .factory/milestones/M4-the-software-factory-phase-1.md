@@ -50,3 +50,6 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
   swept the harness's own `.factory/` files into Orbit's branch; the evidence file carried the
   Orbit key, not the harness ticket id, so it did not link itself and Orbit saw "none listed".
   Verified sound at 23:15: 207 integration tests green when run alone.
+- The bridge's silence rule counts ten minutes from the last outbox line, so it fires on a session
+  that is busy building its first ticket (ORBIT-3 at 23:09, four minutes after pickup). Count from
+  the later of pickup, last outbox line and last pane change.
