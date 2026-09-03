@@ -30,3 +30,9 @@ passes (`.factory/artifacts/research-*.md`). Decisions in `.factory/memory.md`.
   local, so nothing breaks, but an admin has to create the file by hand to flip a project to cloud.
 - The outbox gets two `question` lines when the agent tries AskUserQuestion and then runs
   `ticket wait`; the bridge dedupes on text.
+- The runner's role is denied every ECR call (GetAuthorizationToken, DescribeImages) although its
+  inline policy allows them and `simulate-principal-policy` says allowed. No boundary, no ECR
+  endpoint, no registry or repository policy. The same role reads the parameter store. This is
+  the shape of an organization policy on the account, which this identity cannot list. Until the
+  account's admin allows ECR for `factory-runner-role`, a deploy from the runner needs short-lived
+  credentials placed for the run and removed after, which is what the first deploy used.
