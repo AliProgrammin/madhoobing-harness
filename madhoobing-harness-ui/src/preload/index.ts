@@ -5,6 +5,7 @@ import type {
   Artifact,
   Attention,
   Behind,
+  Evidence,
   FileNode,
   LavishSession,
   Project,
@@ -49,6 +50,7 @@ const api = {
   ticket: {
     move: (id: string, ticket: string, to: Status) => call<unknown>('ticket:move', id, ticket, to),
     create: (id: string, title: string, type: string) => call<unknown>('ticket:new', id, title, type),
+    evidence: (id: string, ticket: string) => call<Evidence[]>('ticket:evidence', id, ticket),
   },
   files: {
     tree: (id: string) => call<FileNode[]>('files:tree', id),

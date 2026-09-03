@@ -18,6 +18,16 @@ export interface Ticket {
   body: string
 }
 
+/** One line of a ticket's `## Evidence` section, as `ticket show --json` returns it: a file
+ *  that proves the ticket. `local` is the CLI's own mark for a path git ignores, so the file
+ *  lives on this machine alone. */
+export interface Evidence {
+  date: string
+  path: string
+  note: string
+  local: boolean
+}
+
 export interface Milestone {
   id: string
   title: string

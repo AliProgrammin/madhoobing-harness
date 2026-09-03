@@ -540,6 +540,15 @@ svg{display:block;flex:none}
   font:13px/1.8 var(--f-mono);white-space:pre-wrap;word-break:break-word;
   color:var(--text-2);margin:0;
 }
+/* The ticket's evidence: one row per file, in the ticket's own type, and the path is the
+   thing you press. */
+.evidence{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.evidence-row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font:13px/1.6 var(--f-mono)}
+.evidence-path{
+  background:none;border:0;padding:0;font:inherit;color:var(--text);cursor:pointer;
+  text-decoration:underline dotted;text-underline-offset:3px;word-break:break-all;text-align:left;
+}
+.evidence-path:hover{color:var(--accent)}
 .palette{width:min(560px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 24px 60px -18px #000A;overflow:hidden}
 .pal-input{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid var(--line-soft)}
 .pal-input input{flex:1;background:none;border:0;outline:0;font-size:14.5px}

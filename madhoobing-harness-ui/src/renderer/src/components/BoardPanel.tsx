@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { marked } from 'marked'
 import { useStore } from '../store'
 import { Icon } from '../icons'
-import type { Project, Status, Ticket } from '@shared/types'
+import type { Evidence, Project, Status, Ticket } from '@shared/types'
 
 const COLS: [Status, string][] = [
   ['todo', 'To do'],
@@ -17,17 +18,48 @@ function waiting(ticket: Ticket, all: Ticket[]): string[] {
   return ticket.blockedBy.filter((id) => all.find((t) => t.id === id)?.status !== 'done')
 }
 
+/** One evidence file open over the ticket: what the bridge read, and the line it came from. */
+interface Proof {
+  entry: Evidence
+  url: string
+  kind: string
+  ext: string
+  text: string | null
+}
+
+/** The ticket's text without its `## Evidence` lines: the modal draws those as the list
+ *  below, where each one opens, so the same lines are not printed twice. */
+function withoutEvidence(body: string): string {
+  return body.replace(/^## Evidence\n[\s\S]*?(?=^## |(?![\s\S]))/m, '').trim()
+}
+
 export function BoardPanel({ project }: { project: Project }): React.JSX.Element {
-  const { states, move, say } = useStore()
+  const { states, move, say, set } = useStore()
   const state = states[project.id]
   const [dragging, setDragging] = useState<Ticket | null>(null)
   const [over, setOver] = useState<Status | null>(null)
   const [detail, setDetail] = useState<Ticket | null>(null)
+  const [evidence, setEvidence] = useState<Evidence[]>([])
+  const [proof, setProof] = useState<Proof | null>(null)
 
   useEffect(() => {
     useStore.getState().set('modal', !!detail)
     return () => useStore.getState().set('modal', false)
   }, [detail])
+
+  // The CLI reads the evidence off the ticket, so the list says what `ticket show` says.
+  useEffect(() => {
+    setEvidence([])
+    setProof(null)
+    if (!detail) return
+    let live = true
+    void window.harness.ticket.evidence(project.id, detail.id).then((r) => {
+      if (live && r.ok) setEvidence(r.data)
+    })
+    return () => {
+      live = false
+    }
+  }, [detail, project.id])
 
   // The topmost thing owns Escape. Without this it reached the app and closed the whole
   // project, which is a surprising way to dismiss a dialog.
@@ -36,11 +68,31 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
-      setDetail(null)
+      // A proof sits over the ticket, so it goes first and the ticket stays open.
+      if (proof) setProof(null)
+      else setDetail(null)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [detail])
+  }, [detail, proof])
+
+  // A screenshot, a recording and a report open here, over the ticket. A page goes to the
+  // app's browser like an artifact does, and anything else goes to the app that owns it.
+  const show = async (entry: Evidence): Promise<void> => {
+    const r = await window.harness.files.read(project.id, entry.path)
+    if (!r.ok) return say(r.error)
+    if (r.data.kind === 'design') {
+      setDetail(null)
+      set('tab', 'browser')
+      void window.harness.preview.navigate(r.data.url)
+      return
+    }
+    if (r.data.kind === 'image' || r.data.kind === 'video' || r.data.text !== null) {
+      setProof({ entry, ...r.data })
+      return
+    }
+    void window.harness.files.open(project.id, entry.path)
+  }
 
   if (!state) return <div className="panel" />
   if (state.error)
@@ -166,7 +218,29 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
               </button>
             </div>
             <div className="sheet-body scroll">
-              <pre className="sheet-text">{detail.body || 'This ticket has no body yet.'}</pre>
+              <pre className="sheet-text">
+                {(evidence.length ? withoutEvidence(detail.body) : detail.body) || 'This ticket has no body yet.'}
+              </pre>
+              {evidence.length > 0 && (
+                <div style={{ marginTop: 18 }}>
+                  <div className="eyebrow">
+                    Evidence
+                    <span className="rule" />
+                  </div>
+                  <ul className="evidence">
+                    {evidence.map((e) => (
+                      <li className="evidence-row" key={e.path}>
+                        <span className="mono dim3">{e.date}</span>
+                        <button className="evidence-path" onClick={() => void show(e)}>
+                          {e.path}
+                        </button>
+                        {e.note && <span className="dim">{e.note}</span>}
+                        {e.local && <span className="dim3">(local only)</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="drawer-actions" style={{ marginTop: 16 }}>
                 {COLS.filter(([s]) => s !== detail.status).map(([s, label]) => (
                   <button
@@ -191,6 +265,54 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {proof && (
+        <div className="veil" onClick={() => setProof(null)}>
+          <div
+            className="palette"
+            style={{ width: 'min(1000px, 94vw)', padding: 0 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pal-input">
+              <b style={{ flex: 1, fontSize: 14 }}>{proof.entry.path.split('/').pop()}</b>
+              {proof.entry.local && (
+                <span className="mono dim3" style={{ fontSize: 11.5 }}>
+                  (local only)
+                </span>
+              )}
+              <button
+                className="btn btn-sm btn-ghost"
+                onClick={() => void window.harness.files.open(project.id, proof.entry.path)}
+              >
+                Open elsewhere
+              </button>
+              <button className="iconbtn" onClick={() => setProof(null)} aria-label="Close">
+                <Icon name="x" size={14} />
+              </button>
+            </div>
+            {proof.kind === 'video' || proof.kind === 'image' ? (
+              <div style={{ padding: 14, background: 'var(--sunken)', display: 'grid', placeItems: 'center' }}>
+                {proof.kind === 'video' ? (
+                  <video src={proof.url} controls style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />
+                ) : (
+                  <img src={proof.url} alt={proof.entry.note} style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />
+                )}
+              </div>
+            ) : (
+              <div className="sheet-body scroll" style={{ maxHeight: '70vh', overflow: 'auto' }}>
+                {proof.ext === '.md' ? (
+                  <div
+                    className="doc"
+                    dangerouslySetInnerHTML={{ __html: marked.parse(proof.text ?? '', { async: false }) as string }}
+                  />
+                ) : (
+                  <pre className="sheet-text">{proof.text}</pre>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

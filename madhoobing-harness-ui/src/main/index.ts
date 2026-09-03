@@ -390,6 +390,11 @@ function register(): void {
     if (!p) throw new Error('Unknown project')
     return factoryApi.newTicket(p.path, title, type)
   })
+  handle('ticket:evidence', async (id: string, ticket: string) => {
+    const p = await registry.get(id)
+    if (!p) throw new Error('Unknown project')
+    return factoryApi.ticketEvidence(p.path, ticket)
+  })
 
   handle('files:tree', async (id: string) => {
     const p = await registry.get(id)

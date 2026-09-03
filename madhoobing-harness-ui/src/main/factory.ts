@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, HandyNote, Milestone, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
+import type { Behind, Board, Evidence, HandyNote, Milestone, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 
 const run = promisify(execFile)
@@ -514,4 +514,13 @@ export async function moveTicket(dir: string, id: string, to: Status): Promise<a
 
 export async function newTicket(dir: string, title: string, type = 'feature'): Promise<any> {
   return factory(dir, ['ticket', 'new', title, '--type', type])
+}
+
+/** The files that prove a ticket, as the CLI reads them off its `## Evidence` section. The
+ *  CLI parses the line and marks the path git ignores, so the app asks it rather than
+ *  parsing the section a second way. A vendored CLI from before the section answers with
+ *  no `evidence` field, which is an empty list. */
+export async function ticketEvidence(dir: string, id: string): Promise<Evidence[]> {
+  const res = await factory(dir, ['ticket', 'show', id])
+  return Array.isArray(res?.evidence) ? res.evidence : []
 }

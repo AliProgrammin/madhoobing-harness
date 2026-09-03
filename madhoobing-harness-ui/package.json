@@ -15,7 +15,7 @@
     "dist": "npm run build && electron-builder --mac && node scripts/packaged-check.mjs",
     "e2e": "npm run build && node scripts/e2e.mjs",
     "embed": "node scripts/embed-harness.mjs",
-    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs && node scripts/overlay-check.mjs && node scripts/handy-check.mjs && node scripts/skills-check.mjs && node scripts/review-check.mjs && node scripts/update-check.mjs",
+    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs && node scripts/overlay-check.mjs && node scripts/handy-check.mjs && node scripts/skills-check.mjs && node scripts/review-check.mjs && node scripts/update-check.mjs && node scripts/evidence-check.mjs",
     "dist:all": "npm run build && electron-builder -mwl",
     "check:packaged": "node scripts/packaged-check.mjs"
   },
