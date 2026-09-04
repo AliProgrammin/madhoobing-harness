@@ -1,6 +1,5 @@
 // Which projects this machine knows about. A tiny JSON file in userData - the projects
 // themselves stay the source of truth for everything inside them.
-import { app } from 'electron'
 import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -8,9 +7,10 @@ import crypto from 'node:crypto'
 import type { Project } from '../shared/types.js'
 import { KIND_COLORS } from '../shared/types.js'
 import { isProject, readKind } from './factory.js'
+import { host } from './host.js'
 
 function file(): string {
-  return path.join(app.getPath('userData'), 'projects.json')
+  return path.join(host().userData, 'projects.json')
 }
 
 function idFor(dir: string): string {
@@ -89,7 +89,7 @@ export async function get(id: string): Promise<Project | undefined> {
  *  the project list rather than inside the harness: the harness has to keep working with no
  *  window open, so it cannot depend on anything stored here. */
 function prefsFile(): string {
-  return path.join(app.getPath('userData'), 'preferences.json')
+  return path.join(host().userData, 'preferences.json')
 }
 
 async function readPrefs(): Promise<Record<string, unknown>> {

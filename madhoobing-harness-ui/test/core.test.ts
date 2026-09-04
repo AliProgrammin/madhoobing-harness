@@ -1,0 +1,104 @@
+// The core modules run under plain node, so a web server can use them: nothing in src/core
+// names Electron, every module imports here, and everything host-specific - user data, the
+// node that runs the CLI, the push to the page - comes through the one Host.
+import { describe, expect, it } from 'vitest'
+import { promises as fs } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import os from 'node:os'
+import path from 'node:path'
+import { setHost } from '../src/core/host'
+import { handlers } from '../src/core/handlers'
+import * as registry from '../src/core/registry'
+import { watch, unwatchAll } from '../src/core/watch'
+import { nodeHost, opened, sent } from './host'
+
+const CORE = path.resolve(import.meta.dirname, '../src/core')
+const host = nodeHost()
+setHost(host)
+
+async function project(): Promise<string> {
+  const dir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'core-')), 'app')
+  execFileSync(process.execPath, [host.harnessCli, 'create', dir, '--json'], { stdio: 'ignore' })
+  return dir
+}
+
+describe('the core folder', () => {
+  it('runs under node, not Electron', () => {
+    expect(process.versions.electron).toBeUndefined()
+  })
+
+  it('names Electron nowhere and imports under node, module by module', async () => {
+    const modules = (await fs.readdir(CORE)).filter((f) => f.endsWith('.ts'))
+    expect(modules.length).toBeGreaterThanOrEqual(9)
+    for (const file of modules) {
+      const source = await fs.readFile(path.join(CORE, file), 'utf8')
+      expect(source, file).not.toMatch(/electron/i)
+      const mod = await import(path.join(CORE, file))
+      expect(Object.keys(mod).length, file).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('the host', () => {
+  it('says where user data lives', async () => {
+    const dir = await project()
+    const added = await registry.add(dir)
+    expect((await registry.list()).map((p) => p.id)).toContain(added.id)
+    await expect(fs.stat(path.join(host.userData, 'projects.json'))).resolves.toBeTruthy()
+  })
+
+  it('runs the vendored CLI with the node it names', async () => {
+    const dir = await project()
+    const { id } = await registry.add(dir)
+    const state: any = await handlers()['project:state'](id)
+    expect(state.error).toBeNull()
+    expect(state.tickets).toEqual([])
+    // `next` is what ./factory next said, so it is only there when the CLI actually ran.
+    expect(state.next?.action).toBeTruthy()
+  })
+
+  it('gets every push: a handoff url reaches the page and the browser through it', async () => {
+    const dir = await project()
+    const { id } = await registry.add(dir)
+    watch(id, dir)
+    // The watcher polls, so give it one interval to settle before the handoff is written.
+    await new Promise((r) => setTimeout(r, 800))
+    await fs.mkdir(path.join(dir, '.factory', 'state'), { recursive: true })
+    await fs.writeFile(path.join(dir, '.factory', 'state', 'browser.url'), 'http://127.0.0.1:4321/\n')
+    for (let i = 0; i < 50 && !opened.length; i++) await new Promise((r) => setTimeout(r, 100))
+    unwatchAll()
+    expect(opened).toEqual(['http://127.0.0.1:4321/'])
+    expect(sent.find((s) => s.channel === 'project:openUrl')?.payload).toEqual({
+      projectId: id,
+      url: 'http://127.0.0.1:4321/',
+    })
+  }, 10_000)
+})
+
+describe('the handler table', () => {
+  it('carries every channel a host answers without Electron, and nothing Electron-only', () => {
+    const channels = Object.keys(handlers()).sort()
+    expect(channels).toEqual(
+      [
+        'projects:list', 'projects:remove', 'projects:uninstallPlan', 'projects:uninstall',
+        'projects:behind', 'projects:update', 'projects:dirty', 'projects:notNow',
+        'projects:skills', 'projects:init', 'projects:create',
+        'skills:defaults', 'skills:setDefaults', 'skills:of', 'skills:drift', 'skills:set',
+        'project:state', 'project:attention',
+        'ticket:move', 'ticket:new', 'ticket:evidence',
+        'files:tree', 'files:read', 'files:write', 'files:artifacts',
+        'lavish:sessions', 'lavish:end',
+        'herdr:status', 'herdr:pane', 'herdr:panes', 'herdr:send', 'herdr:workspace',
+        'herdr:newPane', 'herdr:startAgent',
+        'terminal:open', 'terminal:write', 'terminal:resize', 'terminal:scrollSettings',
+        'terminal:configureScrolling',
+      ].sort(),
+    )
+    expect(channels.length).toBe(39)
+    expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
+  })
+
+  it('answers the same way as the IPC surface: a bad id is a thrown error', async () => {
+    await expect(handlers()['files:tree']('nope')).rejects.toThrow('Unknown project')
+  })
+})

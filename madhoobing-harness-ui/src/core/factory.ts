@@ -12,13 +12,9 @@ import { promisify } from 'node:util'
 import matter from 'gray-matter'
 import type { Behind, Board, Evidence, HandyNote, Milestone, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
+import { host } from './host.js'
 
 const run = promisify(execFile)
-
-// process.execPath is Electron, not node. Without this every CLI call boots a whole
-// Electron runtime - slow, and the extra processes hang around. ELECTRON_RUN_AS_NODE
-// makes the same binary behave as plain node, which is all the CLI needs.
-const AS_NODE = { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
 
 export const FACTORY_DIR = '.factory'
 
@@ -38,9 +34,9 @@ export async function factory(dir: string, args: string[]): Promise<any> {
   const cli = cliPath(dir)
   if (!existsSync(cli)) throw new Error(`No factory CLI in ${dir}. Run factory init there first.`)
   try {
-    const { stdout } = await run(process.execPath, [cli, ...args, '--json'], {
+    const { stdout } = await run(host().node, [cli, ...args, '--json'], {
       cwd: dir,
-      env: AS_NODE,
+      env: host().nodeEnv,
       timeout: 15_000,
       maxBuffer: 4 * 1024 * 1024,
     })
@@ -235,8 +231,8 @@ export async function readKind(dir: string): Promise<string> {
 export async function harnessSkills(
   cli: string,
 ): Promise<{ name: string; optional: boolean; summary: string }[]> {
-  const { stdout } = await run(process.execPath, [cli, 'skills', 'list', '--json'], {
-    env: AS_NODE,
+  const { stdout } = await run(host().node, [cli, 'skills', 'list', '--json'], {
+    env: host().nodeEnv,
     timeout: 15_000,
   }).catch(() => ({ stdout: '{}' }))
   try {
@@ -257,8 +253,8 @@ export async function projectSkills(
   // A failure here used to come back as an empty list, which reads as "this project has no
   // skills" - the one thing it never means.
   try {
-    const { stdout } = await run(process.execPath, [cli, 'skills', 'list', '--project', dir, '--json'], {
-      env: AS_NODE,
+    const { stdout } = await run(host().node, [cli, 'skills', 'list', '--project', dir, '--json'], {
+      env: host().nodeEnv,
       timeout: 15_000,
     })
     return JSON.parse(stdout)?.skills ?? []
@@ -283,8 +279,8 @@ export interface SkillChange {
  *  project that drifted before anyone touched a box never gets a toggle to report against. */
 export async function skillDrift(cli: string, dir: string): Promise<SkillDrift[]> {
   try {
-    const { stdout } = await run(process.execPath, [cli, 'skills', 'drift', '--project', dir, '--json'], {
-      env: AS_NODE,
+    const { stdout } = await run(host().node, [cli, 'skills', 'drift', '--project', dir, '--json'], {
+      env: host().nodeEnv,
       timeout: 20_000,
     })
     return JSON.parse(stdout)?.drift ?? []
@@ -303,9 +299,9 @@ export interface SkillDrift {
 export async function setSkill(cli: string, dir: string, name: string, on: boolean): Promise<SkillChange> {
   try {
     const { stdout } = await run(
-      process.execPath,
+      host().node,
       [cli, 'skills', on ? 'enable' : 'disable', name, '--project', dir, '--json'],
-      { env: AS_NODE, timeout: 20_000 },
+      { env: host().nodeEnv, timeout: 20_000 },
     )
     const r = JSON.parse(stdout) || {}
     return { agreement: r.agreement ?? 'AGENTS.md', lingering: r.lingering, reconcile: r.reconcile }
@@ -330,9 +326,9 @@ export async function createProject(
 ): Promise<string> {
   const dir = path.join(parent, name)
   if (existsSync(dir)) throw new Error(`${name} already exists in that folder.`)
-  const { stdout } = await run(process.execPath, [cli, 'create', dir, ...skillArgs(withSkills), '--json'], {
+  const { stdout } = await run(host().node, [cli, 'create', dir, ...skillArgs(withSkills), '--json'], {
     cwd: parent,
-    env: AS_NODE,
+    env: host().nodeEnv,
     timeout: 30_000,
   }).catch((err: any) => {
     try {
@@ -359,7 +355,7 @@ export async function prepareProject(dir: string): Promise<{ step: string; ok: b
   const steps: { step: string; ok: boolean; detail: string }[] = []
   const attempt = async (step: string, cmd: string, args: string[]): Promise<void> => {
     try {
-      await run(cmd, args, { cwd: dir, env: AS_NODE, timeout: 180_000 })
+      await run(cmd, args, { cwd: dir, env: host().nodeEnv, timeout: 180_000 })
       steps.push({ step, ok: true, detail: '' })
     } catch (err: any) {
       steps.push({ step, ok: false, detail: String(err?.stderr || err?.message || err).split('\n')[0] })
@@ -394,9 +390,9 @@ export async function initProject(
   if (isProject(dir)) throw new Error('That project already has a harness.')
   let skipped: string[] = []
   try {
-    const { stdout } = await run(process.execPath, [cli, 'init', dir, ...skillArgs(withSkills), '--json'], {
+    const { stdout } = await run(host().node, [cli, 'init', dir, ...skillArgs(withSkills), '--json'], {
       cwd: dir,
-      env: AS_NODE,
+      env: host().nodeEnv,
       timeout: 30_000,
     })
     skipped = JSON.parse(stdout)?.skipped ?? []
@@ -421,9 +417,9 @@ export async function initProject(
  *  so an older one has no `uninstall` at all and could never remove itself. */
 async function embedded(cli: string, dir: string, args: string[]): Promise<any> {
   try {
-    const { stdout } = await run(process.execPath, [cli, ...args, dir, '--json'], {
+    const { stdout } = await run(host().node, [cli, ...args, dir, '--json'], {
       cwd: dir,
-      env: AS_NODE,
+      env: host().nodeEnv,
       timeout: 30_000,
       maxBuffer: 4 * 1024 * 1024,
     })
@@ -462,9 +458,9 @@ export async function uninstall(cli: string, dir: string): Promise<string[]> {
  *  a write to .factory, which only the CLI does. */
 export async function behind(cli: string, dir: string): Promise<Omit<Behind, 'notNow'> | null> {
   try {
-    const { stdout } = await run(process.execPath, [cli, 'help', '--json'], {
+    const { stdout } = await run(host().node, [cli, 'help', '--json'], {
       cwd: dir,
-      env: AS_NODE,
+      env: host().nodeEnv,
       timeout: 15_000,
       maxBuffer: 4 * 1024 * 1024,
     })
@@ -501,7 +497,7 @@ export async function update(cli: string, dir: string, dryRun = false): Promise<
  *  before the user chooses. A folder that is not a repository has nothing in flight. */
 export async function dirtyFiles(dir: string): Promise<string[]> {
   try {
-    const { stdout } = await run('git', ['status', '--porcelain'], { cwd: dir, env: AS_NODE, timeout: 15_000 })
+    const { stdout } = await run('git', ['status', '--porcelain'], { cwd: dir, env: host().nodeEnv, timeout: 15_000 })
     return stdout.split('\n').filter(Boolean).map((l) => l.slice(3))
   } catch {
     return []

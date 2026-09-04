@@ -2,12 +2,15 @@
 // the CLI, so a screenshot, a recording and a report come back as the CLI parsed them, with
 // the local-only mark on the one file git ignores.
 import { describe, expect, it } from 'vitest'
-import { ticketEvidence } from '../src/main/factory'
+import { ticketEvidence } from '../src/core/factory'
+import { setHost } from '../src/core/host'
+import { nodeHost } from './host'
 import { execFileSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+setHost(nodeHost())
 const CLI = path.resolve('resources/harness/bin/factory.mjs')
 
 async function project(): Promise<string> {

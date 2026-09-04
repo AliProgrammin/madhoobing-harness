@@ -1,17 +1,14 @@
-// Main process: the window, the IPC surface, the embedded browser, and the watcher that
-// keeps the UI honest about what is on disk.
+// Main process: the window, the IPC surface, and the embedded browser. Everything that
+// does not need Electron lives in ../core and is told about this host once.
 import { app, BrowserWindow, WebContentsView, dialog, ipcMain, shell, nativeTheme } from 'electron'
 import path from 'node:path'
-import { promises as fsp } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import chokidar, { type FSWatcher } from 'chokidar'
-import * as registry from './registry.js'
-import * as factoryApi from './factory.js'
-import * as herdr from './herdr.js'
-import * as files from './files.js'
-import * as terminal from './terminal.js'
-import * as lavish from './lavish.js'
-import type { Attention, Behind, Status } from '../shared/types.js'
+import { setHost } from '../core/host.js'
+import { handlers, type Handler } from '../core/handlers.js'
+import * as registry from '../core/registry.js'
+import * as files from '../core/files.js'
+import * as terminal from '../core/terminal.js'
+import { unwatchAll } from '../core/watch.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
 const DEV = !!process.env.ELECTRON_RENDERER_URL
@@ -54,7 +51,6 @@ function toRenderer(channel: string, payload?: unknown): void {
   win.webContents.send(channel, payload)
 }
 let preview: WebContentsView | null = null
-const watchers = new Map<string, FSWatcher>()
 
 function createWindow(): void {
   win = new BrowserWindow({
@@ -147,108 +143,7 @@ function hidePreview(): void {
   if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 })
 }
 
-/* ── watching ──────────────────────────────────────────────────────────────
-   The CLI and the agent both write .factory while the app is open. Watching it is
-   how the board stays true without the user reaching for refresh. */
-function watch(id: string, root: string): void {
-  if (watchers.has(id)) return
-  // The handoff file is how an agent shows the user a page: it writes the url, and a
-  // viewer that happens to be watching opens it. With no viewer the file is just a file,
-  // which is why the harness can ship this and still work alone.
-  const handoff = path.join(root, '.factory', 'state', 'browser.url')
-  // Watch all of it and decide per event. Excluding state/ through chokidar's `ignored`
-  // meant every file in that directory was skipped at scan time, so the directory was
-  // never watched and a handoff written into it later arrived as nothing at all.
-  // Polling rather than native events: fsevents delivers nothing from inside Electron's
-  // main process here, so the board silently stopped updating. A .factory tree is a few
-  // dozen small files, and half a second of staleness costs nothing next to being wrong.
-  const w = chokidar.watch(path.join(root, '.factory'), {
-    ignoreInitial: true,
-    depth: 4,
-    usePolling: true,
-    interval: 500,
-    binaryInterval: 1000,
-  })
-  w.on('add', (p) => void takeHandoff(p, handoff, id))
-  w.on('change', (p) => void takeHandoff(p, handoff, id))
-  let timer: NodeJS.Timeout | null = null
-  const ping = (): void => {
-    if (timer) clearTimeout(timer)
-    // A ticket move touches several paths at once; one event per burst is enough.
-    timer = setTimeout(() => toRenderer('project:changed', id), 120)
-  }
-  // Runtime scratch changes constantly and means nothing to the board, so it never
-  // triggers a reload - but it is still watched, which is how the handoff arrives.
-  w.on('all', (_event, changed) => {
-    if (String(changed).includes(`${path.sep}state${path.sep}`)) return
-    ping()
-  })
-  watchers.set(id, w)
-}
-
-/** Read a url an agent left for us, act on it, and clear it so the same url can be handed
- *  over again later. */
-async function takeHandoff(changed: string, handoff: string, projectId: string): Promise<void> {
-  if (path.resolve(changed) !== path.resolve(handoff)) return
-  let url = ''
-  try {
-    url = (await fsp.readFile(handoff, 'utf8')).trim()
-    await fsp.rm(handoff, { force: true })
-  } catch {
-    return
-  }
-  if (!/^https?:\/\/|^file:\/\//.test(url)) return
-  toRenderer('project:openUrl', { projectId, url })
-  openInPreview(url)
-}
-
-/* ── what needs you ────────────────────────────────────────────────────────
-   Three sources, all real: herdr says a pane is blocked, a ticket sits in review
-   waiting on a look, or the board is empty and wants a decision. */
-async function attention(): Promise<Attention[]> {
-  const out: Attention[] = []
-  for (const p of await registry.list()) {
-    const state = await projectState(p.id).catch(() => null)
-    if (!state) continue
-    if (state.agent === 'blocked') {
-      const pane = state.panes.find((x) => x.state === 'blocked')
-      out.push({
-        id: `${p.id}:blocked`,
-        projectId: p.id,
-        kind: 'blocked',
-        title: pane?.message || 'An agent is waiting on an answer',
-        meta: `${p.name} · ${pane?.title ?? 'pane'} blocked`,
-        ticket: state.next?.item ?? null,
-      })
-    }
-    for (const t of state.tickets.filter((t) => t.status === 'in-review')) {
-      out.push({
-        id: `${p.id}:${t.id}`,
-        projectId: p.id,
-        kind: 'review',
-        title: t.title,
-        meta: `${p.name} · ${t.id} in review`,
-        ticket: t.id,
-      })
-    }
-  }
-  return out
-}
-
-async function projectState(id: string) {
-  const p = await registry.get(id)
-  if (!p) throw new Error('Unknown project')
-  watch(p.id, p.path)
-  const state = await factoryApi.readProject(p.id, p.path)
-  try {
-    const panes = await herdr.panesFor(p.path, p.name)
-    return { ...state, panes, agent: herdr.rollup(panes) }
-  } catch {
-    return state
-  }
-}
-
-function handle(channel: string, fn: (...args: any[]) => any): void {
+function handle(channel: string, fn: Handler): void {
   ipcMain.handle(channel, async (_e, ...args) => {
     try {
       return { ok: true, data: await fn(...args) }
@@ -258,257 +153,102 @@ function handle(channel: string, fn: (...args: any[]) => any): void {
   })
 }
 
+/** The channels only Electron can answer: the OS folder dialog, the Finder, the browser
+ *  view and the OS theme. Everything else is in the core table. */
+function electronHandlers(): Record<string, Handler> {
+  return {
+    'projects:add': async () => {
+      const res = await dialog.showOpenDialog(win!, {
+        properties: ['openDirectory'],
+        title: 'Add a harness project',
+      })
+      if (res.canceled || !res.filePaths[0]) return null
+      return registry.add(res.filePaths[0])
+    },
+    'projects:scan': async () => {
+      const res = await dialog.showOpenDialog(win!, {
+        properties: ['openDirectory'],
+        title: 'Add every harness project in a folder',
+      })
+      if (res.canceled || !res.filePaths[0]) return []
+      return registry.scan(res.filePaths[0])
+    },
+    'projects:pickFolder': async (title: string) => {
+      const res = await dialog.showOpenDialog(win!, {
+        properties: ['openDirectory', 'createDirectory'],
+        title: title || 'Choose a folder',
+      })
+      return res.canceled ? null : res.filePaths[0]
+    },
+    'project:reveal': async (id: string) => {
+      const p = await registry.get(id)
+      if (p) shell.openPath(p.path)
+    },
+    'files:open': async (id: string, rel: string) => {
+      const p = await registry.get(id)
+      if (!p) throw new Error('Unknown project')
+      return shell.openPath(files.inside(p.path, rel))
+    },
+    'preview:show': (bounds: { x: number; y: number; width: number; height: number }, url: string) => {
+      const view = ensurePreview()
+      view.setBounds({
+        x: Math.round(bounds.x),
+        y: Math.round(bounds.y),
+        width: Math.round(bounds.width),
+        height: Math.round(bounds.height),
+      })
+      if (url && view.webContents.getURL() !== url) void view.webContents.loadURL(url)
+      return true
+    },
+    'preview:hide': () => {
+      hidePreview()
+      return true
+    },
+    'preview:navigate': (url: string) => {
+      openInPreview(url)
+      return true
+    },
+    'preview:reload': () => {
+      consoleLog.length = 0
+      ensurePreview().webContents.reload()
+      return true
+    },
+    'preview:back': () => {
+      const wc = ensurePreview().webContents
+      if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+      return true
+    },
+    'preview:console': () => consoleLog.slice(-200),
+    'preview:current': () => previewUrl,
+    'preview:clear': () => {
+      consoleLog.length = 0
+      return true
+    },
+    'preview:devtools': () => {
+      ensurePreview().webContents.openDevTools({ mode: 'detach' })
+      return true
+    },
+    'theme:set': (mode: 'light' | 'dark' | 'system') => {
+      nativeTheme.themeSource = mode
+      return nativeTheme.shouldUseDarkColors
+    },
+  }
+}
+
 function register(): void {
-  handle('projects:list', () => registry.list())
-  handle('projects:add', async () => {
-    const res = await dialog.showOpenDialog(win!, {
-      properties: ['openDirectory'],
-      title: 'Add a harness project',
-    })
-    if (res.canceled || !res.filePaths[0]) return null
-    return registry.add(res.filePaths[0])
+  setHost({
+    userData: app.getPath('userData'),
+    harnessCli: harnessCli(),
+    // process.execPath is Electron, not node. Without this every CLI call boots a whole
+    // Electron runtime - slow, and the extra processes hang around. ELECTRON_RUN_AS_NODE
+    // makes the same binary behave as plain node, which is all the CLI needs.
+    node: process.execPath,
+    nodeEnv: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    send: toRenderer,
+    openUrl: openInPreview,
   })
-  handle('projects:scan', async () => {
-    const res = await dialog.showOpenDialog(win!, {
-      properties: ['openDirectory'],
-      title: 'Add every harness project in a folder',
-    })
-    if (res.canceled || !res.filePaths[0]) return []
-    return registry.scan(res.filePaths[0])
-  })
-  handle('projects:remove', (id: string) => registry.remove(id))
-  handle('projects:uninstallPlan', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.uninstallPlan(harnessCli(), p.path)
-  })
-  handle('projects:uninstall', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    // The CLI does the deleting, as it does every other write to .factory.
-    const removed = await factoryApi.uninstall(harnessCli(), p.path)
-    await registry.remove(id)
-    const watcher = watchers.get(id)
-    if (watcher) {
-      void watcher.close()
-      watchers.delete(id)
-    }
-    terminal.detach(id)
-    return removed
-  })
-  // Which projects are on an older harness than the app's, and what each one lacks.
-  // Answered for the whole list at once, because the dashboard asks about every lane at
-  // the same moment. Carries whether the user already said "not now" to this version.
-  handle('projects:behind', async () => {
-    const cli = harnessCli()
-    const [projects, notNow] = await Promise.all([registry.list(), registry.notNow()])
-    const stale = await Promise.all(projects.map((p) => factoryApi.behind(cli, p.path)))
-    const out: Record<string, Behind> = {}
-    projects.forEach((p, i) => {
-      const b = stale[i]
-      if (b) out[p.id] = { ...b, notNow: notNow[p.id] === b.latest }
-    })
-    return out
-  })
-  handle('projects:update', async (id: string, dryRun = false) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.update(harnessCli(), p.path, dryRun)
-  })
-  handle('projects:dirty', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.dirtyFiles(p.path)
-  })
-  handle('projects:notNow', (id: string, version: number) => registry.setNotNow(id, version))
-  handle('projects:pickFolder', async (title: string) => {
-    const res = await dialog.showOpenDialog(win!, {
-      properties: ['openDirectory', 'createDirectory'],
-      title: title || 'Choose a folder',
-    })
-    return res.canceled ? null : res.filePaths[0]
-  })
-  handle('projects:skills', () => factoryApi.harnessSkills(harnessCli()))
-  // Which optional skills a NEW project starts with is this app's preference, not the
-  // harness's - the harness has no idea this window exists, and must not grow a global
-  // config to serve it. Per project, the CLI stays the only writer.
-  handle('skills:defaults', () => registry.skillDefaults())
-  handle('skills:setDefaults', (names: string[]) => registry.setSkillDefaults(names))
-  handle('skills:of', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.projectSkills(harnessCli(), p.path)
-  })
-  handle('skills:drift', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.skillDrift(harnessCli(), p.path)
-  })
-  handle('skills:set', async (id: string, name: string, on: boolean) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.setSkill(harnessCli(), p.path, name, on)
-  })
-  handle('projects:init', async (dir: string, kind: string, withSkills: string[] = []) => {
-    const skipped = await factoryApi.initProject(harnessCli(), dir, kind, withSkills)
-    const project = await registry.add(dir)
-    let workspace = ''
-    try {
-      workspace = await herdr.ensureWorkspace(dir, project.name)
-    } catch {
-      /* herdr may be off; the project is still adopted */
-    }
-    return { project, skipped, workspace }
-  })
-  handle('projects:create', async (parent: string, name: string, kind: string, withSkills: string[] = []) => {
-    const made = await factoryApi.createProject(harnessCli(), parent, name, kind, withSkills)
-    const project = await registry.add(made)
-    // Ready to work in, not merely created: a repository, and its checks runnable.
-    const steps = await factoryApi.prepareProject(made)
-    let workspace = ''
-    try {
-      workspace = await herdr.ensureWorkspace(made, project.name)
-    } catch {
-      /* herdr may be off; the project is still ready */
-    }
-    return { project, steps, workspace }
-  })
-  handle('project:state', (id: string) => projectState(id))
-  handle('project:attention', () => attention())
-  handle('project:reveal', async (id: string) => {
-    const p = await registry.get(id)
-    if (p) shell.openPath(p.path)
-  })
-
-  handle('ticket:move', async (id: string, ticket: string, to: Status) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.moveTicket(p.path, ticket, to)
-  })
-  handle('ticket:new', async (id: string, title: string, type: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.newTicket(p.path, title, type)
-  })
-  handle('ticket:evidence', async (id: string, ticket: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return factoryApi.ticketEvidence(p.path, ticket)
-  })
-
-  handle('files:tree', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return files.tree(p.path)
-  })
-  handle('files:read', async (id: string, rel: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return files.read(p.path, rel)
-  })
-  handle('files:write', async (id: string, rel: string, text: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return files.write(p.path, rel, text)
-  })
-  handle('files:artifacts', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return files.artifacts(p.path)
-  })
-  handle('files:open', async (id: string, rel: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return shell.openPath(files.inside(p.path, rel))
-  })
-
-  handle('lavish:sessions', async () => {
-    const projects = await registry.list()
-    return lavish.sessions(projects.map((p) => ({ id: p.id, path: p.path })))
-  })
-  handle('lavish:end', (file: string) => lavish.end(file))
-
-  handle('herdr:status', () => ({
-    running: terminal.installed(),
-    installed: terminal.installed(),
-    socket: herdr.socketPath(),
-  }))
-  handle('terminal:open', async (id: string, cols: number, rows: number) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return terminal.open(win, p.id, p.path, p.name, cols, rows)
-  })
-  handle('terminal:write', (id: string, data: string) => {
-    terminal.write(id, data)
-    return true
-  })
-  handle('terminal:resize', (id: string, cols: number, rows: number) => {
-    terminal.resize(id, cols, rows)
-    return true
-  })
-  handle('terminal:scrollSettings', () => terminal.scrollSettings())
-  handle('terminal:configureScrolling', () => terminal.configureScrolling())
-  handle('herdr:pane', (paneId: string) => herdr.readPane(paneId))
-  handle('herdr:panes', async () => {
-    const projects = await registry.list()
-    return herdr.panesByProject(projects.map((p) => ({ id: p.id, path: p.path, name: p.name })))
-  })
-  handle('herdr:send', (paneId: string, text: string) => herdr.sendKeys(paneId, text))
-  handle('herdr:workspace', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return herdr.ensureWorkspace(p.path, p.name)
-  })
-  handle('herdr:newPane', async (id: string) => {
-    const p = await registry.get(id)
-    if (!p) throw new Error('Unknown project')
-    return herdr.newPane(p.path, p.name)
-  })
-  handle('herdr:startAgent', (paneId: string, kind: string) => herdr.startAgent(paneId, kind))
-
-  handle('preview:show', (bounds: { x: number; y: number; width: number; height: number }, url: string) => {
-    const view = ensurePreview()
-    view.setBounds({
-      x: Math.round(bounds.x),
-      y: Math.round(bounds.y),
-      width: Math.round(bounds.width),
-      height: Math.round(bounds.height),
-    })
-    if (url && view.webContents.getURL() !== url) void view.webContents.loadURL(url)
-    return true
-  })
-  handle('preview:hide', () => {
-    hidePreview()
-    return true
-  })
-  handle('preview:navigate', (url: string) => {
-    openInPreview(url)
-    return true
-  })
-  handle('preview:reload', () => {
-    consoleLog.length = 0
-    ensurePreview().webContents.reload()
-    return true
-  })
-  handle('preview:back', () => {
-    const wc = ensurePreview().webContents
-    if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
-    return true
-  })
-  handle('preview:console', () => consoleLog.slice(-200))
-  handle('preview:current', () => previewUrl)
-  handle('preview:clear', () => {
-    consoleLog.length = 0
-    return true
-  })
-  handle('preview:devtools', () => {
-    ensurePreview().webContents.openDevTools({ mode: 'detach' })
-    return true
-  })
-  handle('theme:set', (mode: 'light' | 'dark' | 'system') => {
-    nativeTheme.themeSource = mode
-    return nativeTheme.shouldUseDarkColors
-  })
+  const table = { ...handlers(), ...electronHandlers() }
+  for (const [channel, fn] of Object.entries(table)) handle(channel, fn)
 }
 
 app.whenReady().then(() => {
@@ -521,8 +261,7 @@ app.whenReady().then(() => {
 })
 
 app.on('window-all-closed', () => {
-  for (const w of watchers.values()) void w.close()
-  watchers.clear()
+  unwatchAll()
   // Detaching leaves every herdr session running, which is the point of herdr owning them.
   terminal.detachAll()
   if (E2E || process.platform !== 'darwin') app.quit()

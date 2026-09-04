@@ -1,7 +1,7 @@
 // A wrapped bullet in memory.md's "Try it yourself" section lost every line after the
 // first, so the panel showed a fragment and Copy handed over that same fragment.
 import { describe, expect, it } from 'vitest'
-import { readHandy } from '../src/main/factory'
+import { readHandy } from '../src/core/factory'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

@@ -38,3 +38,7 @@ Electron-only and out of the shared folder.
 ## Commits
 
 - fd99788 board: M5 - the Harness app in the browser, served from the VM (F018-F023)
+
+## Checks
+
+- 2026-09-04 green: npm run typecheck, npm test, npm run build, node scripts/herdr-check.mjs, node scripts/create-check.mjs, node scripts/dock-check.mjs, node scripts/lavish-check.mjs, node scripts/handy-check.mjs, node scripts/skills-check.mjs, node scripts/review-check.mjs, node scripts/update-check.mjs, node scripts/evidence-check.mjs

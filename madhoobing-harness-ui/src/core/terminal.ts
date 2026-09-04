@@ -10,10 +10,10 @@
 // every agent running - and reopening attaches to exactly what was there.
 import { spawn as ptySpawn, type IPty } from 'node-pty'
 import { execFileSync } from 'node:child_process'
-import type { BrowserWindow } from 'electron'
 import os from 'node:os'
 import path from 'node:path'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { host } from './host.js'
 
 export interface Terminal {
   projectId: string
@@ -72,12 +72,10 @@ export function sessionSocket(project: string): string {
   return path.join(os.homedir(), '.config', 'herdr', 'sessions', sessionName(project), 'herdr.sock')
 }
 
-/** A pty outlives the window that was showing it: closing the app tears the window down
- *  while herdr is still writing, and sending to a destroyed webContents throws out of an
- *  event handler nobody can catch. Checking first is the whole fix. */
-function send(win: BrowserWindow | null, projectId: string, data: string): void {
-  if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
-  win.webContents.send('terminal:data', { projectId, data })
+/** A pty outlives the page that was showing it: closing the app tears the window down
+ *  while herdr is still writing. The host's `send` is what checks there is still a page. */
+function send(projectId: string, data: string): void {
+  host().send('terminal:data', { projectId, data })
 }
 
 /** Attach to a project's terminal. Always a fresh herdr client.
@@ -89,7 +87,6 @@ function send(win: BrowserWindow | null, projectId: string, data: string): void 
  *  scrolling in a reopened dock ended up typing into the agent. The client is only a
  *  view: agents live in the session server, which this never touches. */
 export function open(
-  win: BrowserWindow | null,
   projectId: string,
   projectPath: string,
   projectName: string,
@@ -121,15 +118,14 @@ export function open(
   terminals.set(projectId, terminal)
 
   pty.onData((data) => {
-    if (terminals.get(projectId) === terminal) send(win, projectId, data)
+    if (terminals.get(projectId) === terminal) send(projectId, data)
   })
   pty.onExit(({ exitCode }) => {
     // A replaced client exits after its successor is already in the map; only the client
     // still on record gets to clean up or announce anything.
     if (terminals.get(projectId) !== terminal) return
     terminals.delete(projectId)
-    if (!win || win.isDestroyed()) return
-    send(win, projectId, `\r\n\x1b[38;5;244m[herdr detached, exit ${exitCode}]\x1b[0m\r\n`)
+    send(projectId, `\r\n\x1b[38;5;244m[herdr detached, exit ${exitCode}]\x1b[0m\r\n`)
   })
 
   return { herdr: true }

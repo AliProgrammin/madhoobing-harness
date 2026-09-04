@@ -6,7 +6,11 @@ import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
-import { behind, dirtyFiles, update } from '../src/main/factory.js'
+import { behind, dirtyFiles, update } from '../src/core/factory.js'
+import { setHost } from '../src/core/host.js'
+import { nodeHost } from './host.js'
+
+setHost(nodeHost())
 
 const CLI = path.resolve(import.meta.dirname, '../resources/harness/bin/factory.mjs')
 
