@@ -598,6 +598,10 @@ svg{display:block;flex:none}
   .box{flex:none}
   .box-attn,.box-lavish,.box-proj{max-height:none}
   .box-proj .box-head{flex-wrap:wrap}
+
+  /* The pane chips scroll inside the dock header; the page never grows sideways for them. */
+  .dock-head{min-width:0;overflow-x:auto;scrollbar-width:none}
+  .dock-head .ptab{flex:none}
   .box-proj .box-head .rule{display:none}
   .drawer-actions{flex-wrap:wrap}
   .board{grid-template-columns:minmax(0,1fr)}
