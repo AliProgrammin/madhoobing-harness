@@ -78,3 +78,16 @@ project9; they are not in the `npm run check` chain and are left alone.
 - 2026-09-04 madhoobing-harness-ui/.factory/artifacts/F025-check-run-2.log - chain green again, exit 0 (local only)
 - 2026-09-04 madhoobing-harness-ui/.factory/artifacts/F025-repro-chain.log - reproduced: chain stops at lavish 12/15 (local only)
 - 2026-09-04 madhoobing-harness-ui/.factory/artifacts/F025-repro-lavish-alone.log - lavish alone 15/15 (local only)
+
+## Review, 2026-09-04 15:40
+
+Read against the list by the orchestrator. The cause is written with the captured pane text and
+a pty probe; the fix is in the scripts (Ctrl-C instead of a lone Escape before a typed command,
+a fixture the scripts make in a temp dir); the chain ran green twice with every count shown.
+Left as named: `_wheel.mjs`, `scroll-repro.mjs` and `packaged-check.mjs` still name the old
+fixture; none is in the `check` chain.
+
+## Commits
+
+- eb89c68 board: M5 proof round 1, F024 and F025 filed and in progress
+- 3e9fafe F025: clear the dock line with Ctrl-C so the check chain is green as one run

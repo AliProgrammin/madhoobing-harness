@@ -65,3 +65,5 @@ Proof rounds: 1
 - 2026-09-04 (F024): a phone in landscape (844x390) gets the two-column layout at 390px tall.
   The old `@media (max-width:1080px){.dock{width:340px}}` rule is dead: the dock's remembered
   inline width wins.
+- 2026-09-04 (F025): `scripts/_wheel.mjs`, `scripts/scroll-repro.mjs` and `scripts/packaged-check.mjs`
+  still reference the fixture `project9-lxin-lklrg`; none runs in `npm run check`.

@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-04 14:13
+You asked for: F025
+- Serve the Harness app from the VM in the browser
+- The desktop app's whole check chain is green as one run, twice. The flake had a real cause in how the terminal handled an Escape key, and the checks now make their own test project instead of relying on a folder beside the repo.
+- Next: the second blind check from the link (F023). If it passes, the milestone is done and you set your password.
+- Nothing yet.
+
 ## 2026-09-04 13:18
 You asked for: F024
 - Serve the Harness app from the VM in the browser
