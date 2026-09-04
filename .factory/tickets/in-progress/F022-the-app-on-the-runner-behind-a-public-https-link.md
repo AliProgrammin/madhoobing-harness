@@ -38,3 +38,20 @@ with nothing on the VM open to the internet except that path.
 The runner is `i-0818afbc262c8dc99` in us-east-1, security group `sg-089192c5329f3d884`. The
 work account's credentials on the Mac come from `aws login` and expire; check them before
 starting. The setup token is read by the user in the runner terminal, never by an agent.
+
+## In flight, 2026-09-04 09:10
+
+Cloud half done by the orchestrator while F018 builds. Resources, all tagged `factory=runner`:
+
+- Elastic IP `44.213.178.145` (`eipalloc-06a93a905f3693739`), newly allocated and associated with
+  the runner. The account's older unassociated addresses refused association ("You do not have
+  permission to access the specified resource").
+- Security group rule `sgr-04f9876023d3707b0` on `sg-089192c5329f3d884`: tcp 8080 from the
+  CloudFront origin-facing prefix list `pl-3b927c52` only.
+- CloudFront distribution `E38BIJ1XBAZWYW`, `https://d2s1isbdxjbrjf.cloudfront.net`, origin
+  `ec2-44-213-178-145.compute-1.amazonaws.com:8080` over HTTP, caching disabled, all viewer
+  headers, cookies and query strings forwarded, viewers redirected to https.
+- herdr 0.8.2 (`herdr-linux-x86_64`) installed at `/usr/local/bin/herdr` on the runner.
+
+Left for the app half: `harness-ui.service`, the TODO project's herdr pane on `tmux attach -t todo`,
+the url in memory and the README, and the proof from the Mac without a port forward.
