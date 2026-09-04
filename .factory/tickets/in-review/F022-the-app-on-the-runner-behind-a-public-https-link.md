@@ -64,3 +64,22 @@ App half: `harness-ui.service` runs `node out/server/index.mjs --projects /home/
 `factory-todo` session has workspace `w1` with a tab "todo session" whose shell runs
 `tmux attach -t todo` through a rule in `~/.bashrc` (`HERDR_ATTACH`). Through the link:
 `GET /` answers 302 to `/setup` over https, and the setup page renders.
+
+## Proof through the link, 2026-09-04 12:50
+
+Run on the runner against `https://d2s1isbdxjbrjf.cloudfront.net`, never through the port
+forward: `POST /setup` with the token 302 to `/`, cookie `Secure` and `HttpOnly`; `GET /` with the
+session 200, without it 302 to `/login`; the WebSocket opened through CloudFront and
+`projects:list` answered `factory-todo, madhoobing-harness`; the token was deleted by setup. The
+password was then removed and the service restarted, so the user's first visit is the setup page.
+Not yet proved: the terminal stream through the link; that is F023's verifier's first task.
+
+## Checks
+
+- 2026-09-04 green: setup, session, WebSocket and projects:list through the CloudFront link (node on the runner)
+
+## Commits
+
+- d85a193 board: F022 cloud half in flight
+- 45ab1d7 F020: a failed sign-in is one log line, and the seven security checks are in the ticket
+- 6dc4731 board: F022 app half on the runner, the url recorded

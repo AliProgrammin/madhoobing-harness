@@ -25,3 +25,7 @@ project, watch the session, and see a new Orbit ticket arrive in it.
       two minutes, and the bridge's comment appears in Orbit.
 - [ ] Screenshots of each step are attached as evidence to this ticket.
 - [ ] The Mac app's `npm run check` is green on the same commit.
+
+## Commits
+
+- fd99788 board: M5 - the Harness app in the browser, served from the VM (F018-F023)

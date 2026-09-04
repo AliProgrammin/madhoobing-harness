@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-04 10:05
+You asked for: F022
+- Serve the Harness app from the VM in the browser
+- The Harness app runs on the VM and answers at https://d2s1isbdxjbrjf.cloudfront.net over https. The only thing open on the VM is one port, to CloudFront alone. Setup, sign-in, the app page and the live socket all work through that link.
+- Next: a blind end-to-end check from the link, phone-sized and desktop-sized, with a real Orbit ticket (F023). Then you set your password.
+- Nothing yet. Do not open the link until I say the check is done, because the check uses the one-time setup token first.
+
 ## 2026-09-04 10:00
 You asked for: F021
 - Serve the Harness app from the VM in the browser
