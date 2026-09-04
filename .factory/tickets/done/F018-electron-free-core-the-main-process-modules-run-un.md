@@ -57,4 +57,3 @@ and `overlay-check` 11/11 after the fixture project got its harness back. Parked
 
 ## Evidence
 
-- 2026-09-04 .factory/artifacts/orbit-factory-board/tickets/done/F018-orbit-6-integration-tests-for-the-action-and-the-t.md
