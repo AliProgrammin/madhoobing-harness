@@ -343,6 +343,7 @@ svg{display:block;flex:none}
 
 .pj-body{flex:1;min-height:0;display:flex}
 .panel{flex:1;min-width:0;display:flex;flex-direction:column}
+.panel-row{flex-direction:row}
 .panel-pad{padding:14px 16px 30px}
 
 /* right dock: herdr panes for THIS project only */
@@ -573,6 +574,56 @@ svg{display:block;flex:none}
   .lane-head .lane-bar,.lane-head .lane-app,.lane-head .lane-need{display:none}
   .dock{width:340px}
   .board{grid-template-columns:repeat(2,1fr)}
+}
+
+/* ── the phone ───────────────────────────────────────────
+   Under 720px the two columns do not fit: the panel needs
+   320px and the dock 360px. So a project is one column - the
+   tab strip, then the panel or the terminal, each the full
+   width - and the Terminal button at the strip's right end
+   is the switch. The desktop window is never this narrow
+   (its minWidth is 1080), so it never sees any of this.   */
+.tabs-in{display:contents}
+.tab-dock{display:none}
+@media (max-width:719px){
+  .topbar{gap:6px;padding:0 8px}
+  .mark-name span,.topbar:has(.tb-name) .mark-name{display:none}
+  .topbar .btn-ghost{padding:0 6px}
+  .tb-name{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .searchbtn{min-width:0;width:28px;padding:0;justify-content:center}
+  .searchbtn span,.tb-sep,.btn-text{display:none}
+
+  /* The whole page scrolls, box by box, instead of each box inside itself. */
+  .dash{display:flex;flex-direction:column;overflow-y:auto}
+  .box{flex:none}
+  .box-attn,.box-lavish,.box-proj{max-height:none}
+  .box-proj .box-head{flex-wrap:wrap}
+  .box-proj .box-head .rule{display:none}
+  .drawer-actions{flex-wrap:wrap}
+  .board{grid-template-columns:minmax(0,1fr)}
+
+  .tabs{padding:0 6px}
+  .tabs-in{display:flex;flex:1;min-width:0;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .tabs-in .chip,.tabs-in .iconbtn{flex:none}
+  .tab-dock{display:flex;flex:none;margin-left:4px;border-left:1px solid var(--line);border-radius:0;padding-left:10px}
+  .tab-dock[aria-pressed="true"]{color:var(--accent)}
+  .pj{flex-direction:column}
+  .pj[data-show="dock"] .pj-main{flex:none}
+  .pj[data-show="dock"] .pj-body{display:none}
+  .pj[data-show="dock"] .tab[aria-selected="true"]{background:none;color:var(--text-3)}
+  .pj[data-show="panel"] .dock{display:none}
+  /* The dock's remembered width is an inline style, so only !important beats it. */
+  .dock{width:100%!important;flex:1;min-height:0;border-left:0}
+  .dock-grip{display:none}
+  .panel-pad{padding:10px 10px 30px}
+  .panel-row{flex-direction:column}
+  .tree{width:100%;max-height:40vh;border-right:0;border-bottom:1px solid var(--line)}
+  .ed-body{padding:16px 14px 40px}
+  .toolbar{flex-wrap:wrap}
+  .toolbar .eyebrow{white-space:nowrap}
+  .br-bar{gap:5px;padding:0 6px}
+  .br-bar .btn-sm{padding:0 6px;white-space:nowrap}
+  .br-bar .url,.br-bar .url input{min-width:0}
 }
 
 /* A one-time offer to set herdr's scroll settings, and its keys on demand. Both sit

@@ -340,6 +340,58 @@ const lanes = await page.locator('.lane').count()
 check('the list shows every project in the folder', lanes === 3, `${lanes} lanes`)
 await shot('36-web-three')
 
+/* ── the phone ─────────────────────────────────────────────────────────── */
+// The same page at 390x844. Nothing scrolls sideways, the dock and the panel take turns
+// at the full width, and no folder on this machine is printed anywhere. The terminal's
+// own text is the session's business and is out of view whenever the check reads.
+const folder = path.basename(projects)
+const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+const printsFolder = () => page.evaluate((f) => document.body.innerText.includes(f), folder)
+const seen = (sel) => page.locator(sel).first().isVisible()
+await page.setViewportSize({ width: 390, height: 844 })
+await page.waitForTimeout(300)
+check('at 390 wide the home page does not scroll sideways', await fits(), `${await page.evaluate(() => document.documentElement.scrollWidth)}px wide`)
+// The lane may still be open from the desktop pass above; a click then would close it.
+const lane = page.locator('.lane:has-text("web-alpha")')
+if ((await lane.getAttribute('data-open')) !== 'true') await lane.locator('.lane-head').click()
+await lane.locator('.lane-drawer').waitFor()
+check('the open lane prints no folder and offers no Copy for one', !(await printsFolder()) && (await page.locator('.lane-drawer .pathrow').count()) === 0 && (await page.locator('.lane-path').count()) === 0)
+await shot('37-phone-home')
+await page.click('header .btn-primary')
+await page.waitForSelector('[aria-label="New project"]')
+const dialog = await page.locator('[aria-label="New project"]').boundingBox()
+check('the New project dialog fits the phone', dialog.x >= 0 && dialog.x + dialog.width <= 390 && (await fits()), `x ${Math.round(dialog.x)} width ${Math.round(dialog.width)}`)
+await shot('38-phone-new')
+await page.keyboard.press('Escape')
+await page.waitForSelector('[aria-label="New project"]', { state: 'detached' })
+await page.click('.drawer-actions .btn-primary')
+await page.waitForSelector('.pj .card', { timeout: 5000 })
+await page.waitForTimeout(300)
+check('in a project the board shows and the dock is hidden', (await seen('.board')) && !(await seen('.dock')) && (await fits()))
+check('the project page prints no folder', !(await printsFolder()))
+await shot('39-phone-board')
+await page.click('.tab-dock')
+await page.waitForSelector('.dock .xterm', { timeout: 10_000 })
+await page.waitForTimeout(500)
+const dockBox = await page.locator('.dock').boundingBox()
+check('Terminal shows the dock at the full width and hides the board', !(await seen('.board')) && dockBox.x === 0 && dockBox.width === 390 && (await fits()), `x ${dockBox.x} width ${dockBox.width}`)
+await shot('40-phone-dock')
+await page.click('.tab:has-text("Board")')
+await page.waitForTimeout(300)
+check('Board brings the board back and hides the dock', (await seen('.board')) && !(await seen('.dock')))
+for (const name of ['Files', 'Artifacts', 'Browser']) {
+  await page.click(`.tab:has-text("${name}")`)
+  await page.waitForTimeout(500)
+  if (name === 'Files') await page.locator('.tnode', { hasText: 'AGENTS.md' }).first().click()
+  await page.waitForTimeout(300)
+  check(`the ${name} panel fits the phone`, await fits())
+}
+await shot('41-phone-browser')
+await page.click('[aria-label="All projects"]')
+await page.waitForSelector('.dash', { timeout: 5000 })
+await page.setViewportSize({ width: 1440, height: 920 })
+await page.waitForTimeout(300)
+
 // the browser tab: a project's own server on the VM, reached through this origin.
 // A tiny dev server stands in for it: a page with one root-relative script and one
 // root-relative image, a second page, a redirect to it, and a socket that echoes.

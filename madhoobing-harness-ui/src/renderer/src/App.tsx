@@ -103,7 +103,7 @@ export function App(): React.JSX.Element {
             </span>
             <button className="btn btn-ghost" onClick={() => set('palette', true)} style={{ gap: 7 }}>
               <span className="swatch" style={{ background: project.color }} />
-              {project.name}
+              <span className="tb-name">{project.name}</span>
               <span className="dim3" style={{ marginLeft: 2 }}>
                 <Icon name="chev" size={12} />
               </span>
@@ -146,7 +146,7 @@ export function App(): React.JSX.Element {
         )}
         <button className="btn btn-primary" onClick={() => set('creating', true)}>
           <Icon name="plus" size={13} />
-          New project
+          <span className="btn-text">New project</span>
         </button>
       </header>
 

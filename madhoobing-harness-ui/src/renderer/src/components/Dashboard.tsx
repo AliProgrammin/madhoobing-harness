@@ -199,9 +199,13 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
         <span className="lane-mark" style={{ background: project.color }} />
         <span className="lane-id">
           <div className="lane-name">{project.name}</div>
+          {/* On the web every project lives in the server's one folder, which is a path
+              on that machine and no use to the person reading the page. */}
+          {window.harness.platform !== 'web' && (
           <div className="lane-path" title={home(project.path)}>
             {fromRight(parentOf(project.path))}
           </div>
+          )}
         </span>
         <span className="lane-state">
           <span className={`dot ${DOT[agent]}`} />
@@ -252,10 +256,12 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
 
       {isOpen && (
         <div className="lane-drawer">
+          {window.harness.platform !== 'web' && (
+          <>
           <div className="eyebrow">
             Where it lives<span className="rule" />
           </div>
-          <div className="pathrow">
+          <div className="pathrow" style={{ marginBottom: 14 }}>
             <span className="mono">{home(project.path)}</span>
             <button
               className="btn btn-sm btn-ghost"
@@ -267,7 +273,9 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
               Copy
             </button>
           </div>
-          <div className="eyebrow" style={{ marginTop: 14 }}>
+          </>
+          )}
+          <div className="eyebrow">
             Open work<span className="rule" />
           </div>
           <div className="ticketrow">

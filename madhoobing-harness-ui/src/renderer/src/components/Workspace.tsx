@@ -30,6 +30,12 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const mine = lavish.filter((s) => s.projectId === project.id)
   const handy = state?.handy ?? []
   const [notes, setNotes] = useState(false)
+  // On a phone the terminal and the panel take turns; on the desktop this is never read.
+  const [dock, setDock] = useState(false)
+  const show = (key: Tab): void => {
+    set('tab', key)
+    setDock(false)
+  }
   const open = (state?.tickets ?? []).filter((t) => t.status !== 'done').length
   const review = (state?.tickets ?? []).filter((t) => t.status === 'in-review').length
 
@@ -40,16 +46,17 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   }, [tab])
 
   return (
-    <div className="pj">
+    <div className="pj" data-show={dock ? 'dock' : 'panel'}>
       <div className="pj-main">
         <div className="tabs" role="tablist">
+          <div className="tabs-in">
           {TABS.map(([key, label, icon]) => (
             <button
               key={key}
               className="tab"
               role="tab"
               aria-selected={tab === key}
-              onClick={() => set('tab', key)}
+              onClick={() => show(key)}
             >
               <Icon name={icon} size={13} />
               {label}
@@ -77,7 +84,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             <span
               className="chip chip-live"
               title="Tickets waiting on your review"
-              onClick={() => set('tab', 'board')}
+              onClick={() => show('board')}
               role="button"
             >
               <span className="dot dot-wait" />
@@ -105,6 +112,12 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             onClick={() => void window.harness.projects.reveal(project.id)}
           >
             <Icon name="folder" size={14} />
+          </button>
+          </div>
+          {/* The switch a phone shows: the terminal in place of the panel, and back. */}
+          <button className="tab tab-dock" aria-pressed={dock} onClick={() => setDock(!dock)}>
+            <Icon name="term" size={13} />
+            Terminal
           </button>
         </div>
 

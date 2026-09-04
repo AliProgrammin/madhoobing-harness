@@ -123,7 +123,7 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
   const canEdit = !!file && EDITABLE.test(file) && content?.text !== null
 
   return (
-    <div className="panel" style={{ flexDirection: 'row' }}>
+    <div className="panel panel-row">
       <nav className="tree" aria-label="Files">
         <div className="tree-head">
           <div className="seg" style={{ flex: 1 }}>
