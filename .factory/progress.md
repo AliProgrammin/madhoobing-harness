@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-04 13:18
+You asked for: F024
+- Serve the Harness app from the VM in the browser
+- On a phone the app now works inside a project: the board, files and artifacts fill the screen, and a Terminal button switches to the live session and back. The web page no longer shows any folder path from the VM.
+- Next: make the desktop app's own check chain green as one run (F025), then the second blind check from the link (F023), then you set your password.
+- Nothing yet.
+
 ## 2026-09-04 10:05
 You asked for: F022
 - Serve the Harness app from the VM in the browser

@@ -62,3 +62,6 @@ dock's head labels look like tabs and are not; `.md` artifacts have no viewer; o
 on harness v10 shows the update modal first.
 
 Proof rounds: 1
+- 2026-09-04 (F024): a phone in landscape (844x390) gets the two-column layout at 390px tall.
+  The old `@media (max-width:1080px){.dock{width:340px}}` rule is dead: the dock's remembered
+  inline width wins.

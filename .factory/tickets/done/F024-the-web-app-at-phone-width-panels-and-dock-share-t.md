@@ -40,3 +40,16 @@ and the header printed `WHERE IT LIVES /home/ubuntu/projects/factory-todo` with 
 ## Checks
 
 - 2026-09-04 green: npm run typecheck, npm test, npm run build, node scripts/web-check.mjs, node scripts/e2e.mjs, node scripts/dock-check.mjs
+
+## Review, 2026-09-04 14:30
+
+Read against the list by the orchestrator, with the phone screenshots open: under 720px a
+project is one column with a `Terminal` switch at the strip's end; the board, files and dialog
+fit 390px; the web dashboard and header print no path; `web-check` 77/77, `e2e` 25/25,
+`dock-check` 14/14 as the agent recorded. Landscape at 844x390 keeps the desktop layout; parked.
+
+## Commits
+
+- eb89c68 board: M5 proof round 1, F024 and F025 filed and in progress
+- 3b19dd9 F024: the web app at phone width - the panel and the dock take turns, and no VM path on the page
+- d55254c board: F024 checks recorded
