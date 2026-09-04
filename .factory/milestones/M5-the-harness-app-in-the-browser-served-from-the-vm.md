@@ -51,3 +51,14 @@ herdr ships a `herdr-linux-x86_64` release binary (v0.8.2).
   "How it is put together"; they moved to `src/core` in F018. Theme on the web is stored per
   browser, but the mount effect still follows the OS light preference, the same as Electron.
   "Reveal" buttons stay visible on the web and do nothing.
+
+## Proof round 1, 2026-09-04
+
+`.factory/artifacts/verify-F023.md`. Desktop path PASS end to end through the link; VM closed
+except the link; an Orbit ticket (TODO-4) reached the runner's session in 45 s and the bridge
+answered in Orbit in 41 s. Three breakers, now tickets: phone layout inside a project (F024), VM
+paths on the page (F024), the check chain red on the lavish flake (F025). Parked below: the
+dock's head labels look like tabs and are not; `.md` artifacts have no viewer; opening a project
+on harness v10 shows the update modal first.
+
+Proof rounds: 1
