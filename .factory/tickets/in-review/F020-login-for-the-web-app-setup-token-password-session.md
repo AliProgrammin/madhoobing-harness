@@ -34,6 +34,7 @@ setup token that only the VM's owner can read. Nothing else is asked of the user
 ## Checks
 
 - 2026-09-04 green: npm run typecheck, npm test, node scripts/web-check.mjs, node scripts/e2e.mjs, npm run build
+- 2026-09-04 green: npm run typecheck, npm test (9 files, 44 tests, files.test.ts new)
 
 ## Security check
 
