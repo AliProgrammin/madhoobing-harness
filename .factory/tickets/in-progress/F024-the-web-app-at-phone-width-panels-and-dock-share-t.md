@@ -36,3 +36,7 @@ whole viewport, the panel behind it 0-30px wide; the New project dialog overflow
 the home page scrolled sideways. The dashboard printed `/home/ubuntu/projects` under every project
 and the header printed `WHERE IT LIVES /home/ubuntu/projects/factory-todo` with Copy. Evidence:
 `.factory/artifacts/F023-06-phone*.png`, `F023-14-phone.png`, `F023-03.png`, `F023-04.png`.
+
+## Checks
+
+- 2026-09-04 green: npm run typecheck, npm test, npm run build, node scripts/web-check.mjs, node scripts/e2e.mjs, node scripts/dock-check.mjs
