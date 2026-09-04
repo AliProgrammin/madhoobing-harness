@@ -312,3 +312,4 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   comments: webhook targets (admin, ORBIT-7) and project-token page access (requester, ORBIT-8).
   The bridge, the `orbit` Claude Code session and `ttyd` on localhost:7681 keep running on the
   Mac. Waiting on the user: promote the branches, `aws login`, then the runner.
+- 2026-09-04: decision - the factory never shares a checkout with a person. Each factory project gets its own clone or worktree, and the harness hooks in cloud mode apply there alone. On the Mac the Orbit loop was stopped (bridge, session, ttyd) and `Projects/orbit` was set back to `mode: local` after the factory collided with the user's own session. See M4 parked findings.
