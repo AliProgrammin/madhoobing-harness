@@ -126,3 +126,7 @@ several pane chips widened the page. Fixed in 4e6e3a7 (the chips scroll inside t
 - 2026-09-04 .factory/artifacts/F023-r2-phone-13-todo-session-brief.png (local only)
 - 2026-09-04 .factory/artifacts/verify-F023-round2.md
 - 2026-09-04 .factory/artifacts/verify-F023.md
+
+## Checks
+
+- 2026-09-04 green: node scripts/web-check.mjs (77/77 after 4e6e3a7), npm run check on 4199f39 by the blind verifier, exit 0
