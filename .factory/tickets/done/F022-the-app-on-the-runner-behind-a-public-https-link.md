@@ -83,3 +83,4 @@ Not yet proved: the terminal stream through the link; that is F023's verifier's 
 - d85a193 board: F022 cloud half in flight
 - 45ab1d7 F020: a failed sign-in is one log line, and the seven security checks are in the ticket
 - 6dc4731 board: F022 app half on the runner, the url recorded
+- e4e028a board: F022 in review with its proof, F023 in progress

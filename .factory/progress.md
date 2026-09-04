@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-04 14:33
+You asked for: F023
+- Serve the Harness app from the VM in the browser
+- It is done. Open https://d2s1isbdxjbrjf.cloudfront.net on any device: the Harness app with the TODO project, its board, files, artifacts and the live session, phone and desktop. A blind check passed every line twice, and two real Orbit tickets went through the runner on their own during the checks.
+- Set your password: open the link, read the setup token in the runner terminal (cat ~/.harness-ui/setup-token there), paste it with a password of your choice. From then on it is just the password.
+- That one step is yours. Nothing else.
+
 ## 2026-09-04 14:13
 You asked for: F025
 - Serve the Harness app from the VM in the browser

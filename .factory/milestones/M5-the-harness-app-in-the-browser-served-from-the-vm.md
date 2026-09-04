@@ -67,3 +67,25 @@ Proof rounds: 1
   inline width wins.
 - 2026-09-04 (F025): `scripts/_wheel.mjs`, `scripts/scroll-repro.mjs` and `scripts/packaged-check.mjs`
   still reference the fixture `project9-lxin-lklrg`; none runs in `npm run check`.
+
+## Proof round 2, 2026-09-04
+
+`.factory/artifacts/verify-F023-round2.md`. Every "Ships when" line PASS. One phone defect (the
+dock header widened the page with several panes) fixed the same hour in 4e6e3a7. Parked from
+the round:
+- The dashboard says "WORKING 0 of 2" and "Idle" while the session is visibly building; the
+  dock footer says Idle too. The agent status is not read from the session on the web.
+- `Reveal` on a project card and "Reveal in Finder" in the tab bar exist on the web and do
+  nothing.
+- herdr's `ctrl+b c` waits silently for a tab name, so typed text becomes the name; stray tabs
+  named `echo verify-F023-r2` and `4` sit in the todo session on the runner.
+- At 1440x900 the terminal's last one or two columns are cut at the dock's right edge.
+- The `Browser` tab label clips to `B` at 390 wide inside its own strip.
+- The dock header shows the VM hostname, and the bridge's Orbit comment carries it in full.
+- `/files/x/y` answers 401 without a session where other paths answer 302.
+
+Proof rounds: 2
+
+## Evidence
+
+- 2026-09-04 .factory/artifacts/verify-F023-round2.md - blind verification, round 2, every line PASS
