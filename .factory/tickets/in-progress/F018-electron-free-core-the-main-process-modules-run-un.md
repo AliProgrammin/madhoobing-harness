@@ -34,3 +34,7 @@ server can use them. The Electron app keeps using them unchanged in behaviour.
 The survey of the app is in this milestone's file under Notes. Terminal panes spawn `herdr`
 through node-pty; keep that. The browser tab (`WebContentsView`) and the folder dialogs stay
 Electron-only and out of the shared folder.
+
+## Commits
+
+- fd99788 board: M5 - the Harness app in the browser, served from the VM (F018-F023)

@@ -21,3 +21,17 @@ the VM, behind one https link with a login and nothing else for the user to run.
       refuses every request without a session.
 - [ ] The Mac desktop app still works exactly as before.
 - [ ] Verified blind at the end, from the link, on a phone-sized and a desktop-sized window.
+
+## Notes
+
+Survey of `madhoobing-harness-ui` on 2026-09-04: electron-vite, React 19, zustand, xterm 6,
+node-pty; no HTTP or WebSocket server anywhere. `src/main/index.ts:261-512` registers 54 invoke
+channels in groups: projects 15, project 2, ticket 3, files 5, lavish 2, herdr 7, preview 9,
+terminal 5, skills 5, theme 1. Six push channels in `src/preload/index.ts:112-118`. Terminal:
+`src/main/terminal.ts:107-113` spawns herdr in node-pty, output to `terminal:data`; xterm in
+`src/renderer/src/components/Dock.tsx:81-133`. Browser tab: a native `WebContentsView`
+(`src/main/index.ts:104-135`). Registry under `app.getPath('userData')` (`src/main/registry.ts`).
+All `.factory` writes shell out to the project's `.factory/cli.mjs` (`src/main/factory.ts:19-58`).
+Electron-only calls: `dialog.showOpenDialog`, `shell.openPath`, `nativeTheme`, `WebContentsView`,
+`app.dock`. The renderer loads `file://` media in `FilesPanel.tsx` and `ArtifactsPanel.tsx`.
+herdr ships a `herdr-linux-x86_64` release binary (v0.8.2).
