@@ -81,3 +81,9 @@ Run on 2026-09-04 with the `security-check` skill against `madhoobing-harness-ui
 Fixes worth a ticket, in the order an attacker would meet them: bind the server to the
 proxy alone and give its stdout a journal (F022); a CI audit of the four runtime packages;
 a backup of `/home/ubuntu/projects` with a rehearsed restore.
+
+## Commits
+
+- 65fbc3c board: F019 done, F020 in progress
+- fe25ce2 F020: the web server asks for a password, set once with a setup token
+- 45ab1d7 F020: a failed sign-in is one log line, and the seven security checks are in the ticket
