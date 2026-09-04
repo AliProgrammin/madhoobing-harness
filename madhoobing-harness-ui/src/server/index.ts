@@ -35,9 +35,12 @@ const ROOT = path.resolve(arg('projects'))
 const PORT = Number(arg('port', '8080'))
 const HOST = arg('host', '127.0.0.1')
 const SECURE_COOKIES = process.argv.includes('--secure-cookies')
+// Behind a proxy that appends the visitor's address to x-forwarded-for (CloudFront does), the
+// last entry is the honest one. Anywhere else the header is the visitor's own claim.
+const TRUST_PROXY = process.argv.includes('--trust-proxy')
 const USER_DATA = process.env.HARNESS_USER_DATA || path.join(os.homedir(), '.harness-ui')
 if (!arg('projects')) {
-  console.error('usage: node out/server/index.mjs --projects <dir> [--port 8080] [--host 127.0.0.1] [--secure-cookies]')
+  console.error('usage: node out/server/index.mjs --projects <dir> [--port 8080] [--host 127.0.0.1] [--secure-cookies] [--trust-proxy]')
   process.exit(2)
 }
 await fs.mkdir(ROOT, { recursive: true })
@@ -393,6 +396,7 @@ function overHttps(req: http.IncomingMessage): boolean {
 /** The address a failed login counts against. A proxy appends the address it saw to
  *  x-forwarded-for, so the last entry is the one the visitor could not write. */
 function address(req: http.IncomingMessage): string {
+  if (!TRUST_PROXY) return req.socket.remoteAddress || 'unknown'
   const forwarded = String(req.headers['x-forwarded-for'] ?? '')
     .split(',')
     .map((s) => s.trim())
@@ -441,21 +445,21 @@ async function serveAuth(req: http.IncomingMessage, res: http.ServerResponse, ro
 
   if (route === '/setup') {
     if (hasPassword) return redirect(res, '/login'), true
-    if (method === 'GET' || method === 'HEAD') return html(res, 200, setupPage(auth.tokenFile)), true
+    if (method === 'GET' || method === 'HEAD') return html(res, 200, setupPage()), true
     if (method !== 'POST') return res.writeHead(405).end(), true
     const addr = address(req)
     const left = limiter.blocked(addr)
-    if (left) return html(res, 429, setupPage(auth.tokenFile, `Too many attempts. Try again in ${minutes(left)}.`)), true
+    if (left) return html(res, 429, setupPage(`Too many attempts. Try again in ${minutes(left)}.`)), true
     const form = await readForm(req)
     const token = form?.get('token')?.trim() ?? ''
     const password = form?.get('password') ?? ''
     if (!(await auth.checkSetupToken(token))) {
       limiter.failed(addr)
       console.log(`harness web: wrong setup token from ${addr}${limiter.blocked(addr) ? ', address locked' : ''}`)
-      return html(res, 403, setupPage(auth.tokenFile, 'That setup token is wrong.')), true
+      return html(res, 403, setupPage('That setup token is wrong.')), true
     }
     if (password.length < PASSWORD_MIN)
-      return html(res, 400, setupPage(auth.tokenFile, `The password needs at least ${PASSWORD_MIN} characters.`)), true
+      return html(res, 400, setupPage(`The password needs at least ${PASSWORD_MIN} characters.`)), true
     await auth.setPassword(password)
     limiter.clear(addr)
     console.log('harness web: password set, setup token removed')
@@ -535,6 +539,14 @@ const server = http.createServer((req, res) => {
   })
 })
 
+function sameOrigin(origin: string, host: string | undefined): boolean {
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}
+
 /* ── the socket ────────────────────────────────────────────────────────── */
 // The upgrade is answered here, not by ws, so a socket without a session never opens.
 const wss = new WebSocketServer({ noServer: true })
@@ -545,6 +557,9 @@ server.on('upgrade', (req, socket, head) => {
     socket.destroy()
   }
   if (!signedIn(req)) return refuse('401 Unauthorized')
+  // A page on another origin can carry the cookie into an upgrade; the browser names that
+  // origin, and it must be this one.
+  if (req.headers.origin && !sameOrigin(req.headers.origin, req.headers.host)) return refuse('403 Forbidden')
   if (url.pathname === '/ws') return wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
   // A dev server's own socket - hot reload - through the same two rules as its pages.
   const m = PREVIEW_PATH.exec(req.url ?? '')

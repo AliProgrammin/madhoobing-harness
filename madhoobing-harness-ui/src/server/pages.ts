@@ -45,11 +45,11 @@ ${body}
 `
 }
 
-export function setupPage(tokenFile: string, error = ''): string {
+export function setupPage(error = ''): string {
   return page(
     'Set up',
     `<h1>Set the password</h1>
-<p>This server has no password yet. The setup token is in <code>${escape(tokenFile)}</code> on the machine that runs it.</p>
+<p>This server has no password yet. The setup token is in the file <code>setup-token</code> under the server's user data folder, on the machine that runs it.</p>
 ${error ? `<div class="err">${escape(error)}</div>` : ''}
 <form method="post" action="/setup" autocomplete="off">
 <label for="token">Setup token</label>

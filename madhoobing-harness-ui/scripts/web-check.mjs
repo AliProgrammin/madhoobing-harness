@@ -58,7 +58,7 @@ await fs.mkdir(SHOTS, { recursive: true })
 
 /* ── the server ────────────────────────────────────────────────────────── */
 execFileSync('npm', ['run', 'build:web'], { cwd: ROOT, stdio: 'ignore' })
-const server = spawn(process.execPath, ['out/server/index.mjs', '--projects', projects, '--port', String(PORT)], {
+const server = spawn(process.execPath, ['out/server/index.mjs', '--projects', projects, '--port', String(PORT), '--trust-proxy'], {
   cwd: ROOT,
   env: { ...process.env, HARNESS_USER_DATA: userData },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -208,6 +208,7 @@ const page1 = await get(`${BASE}/`, auth)
 check('with the session it serves the page', page1.status === 200 && page1.body.includes('<div id="root">'), `${page1.status}`)
 check('the page names no file:// url', !page1.body.includes('file:'))
 check('with the session the socket upgrade opens', (await upgrade(auth)) === 101)
+check('a socket opened by a page on another origin is refused', (await upgrade({ ...auth, origin: 'https://evil.example' })) === 403 && (await upgrade({ ...auth, origin: BASE })) === 101)
 const loginAgain = await get(`${BASE}/login`, auth)
 check('a signed-in visitor at /login goes to the app', loginAgain.status === 302 && location(loginAgain) === '/', `${loginAgain.status}`)
 const spare = { cookie: cookieOf(overHttps) }
