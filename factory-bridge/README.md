@@ -128,3 +128,9 @@ start over; the dedupe keys go with it, so already-delivered lines go out again.
 Every event is one JSON line on stdout: `pickup`, `delivered`, `duplicate`, `unmapped`, `answer`,
 `nudge`, `silence`, `inbox-created`, `truncated`, `error`, `fatal`. A failing step is logged and
 the cycle goes on with the next step and the next project.
+
+## The runner in your browser
+
+The EC2 runner shows its sessions through ttyd on its own localhost. Run `./factory-bridge/runner-terminal.sh`
+after `aws login`. It forwards the port over SSM and opens `http://localhost:7682`. Sign in to Claude
+Code inside that terminal with `/login`. Switch between project sessions with the tmux keys.

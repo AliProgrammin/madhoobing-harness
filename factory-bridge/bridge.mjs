@@ -183,7 +183,9 @@ export function createBridge({
         known.status = issue.status;
         continue;
       }
-      if (issue.status === "DONE" || (issue.labels || []).includes(adminLabel(project))) continue;
+      // A fresh state must not re-type work that is already in review or done: only what still
+      // waits to be built is picked up.
+      if (issue.status === "DONE" || issue.status === "IN_REVIEW" || (issue.labels || []).includes(adminLabel(project))) continue;
       const full = await orbit.getIssue(issue.key);
       tmux.type(
         project.session,
