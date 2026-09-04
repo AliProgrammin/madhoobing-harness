@@ -137,6 +137,13 @@ export function App(): React.JSX.Element {
         >
           <Icon name="bolt" size={15} />
         </button>
+        {window.harness.platform === 'web' && (
+          <form method="post" action="/logout" style={{ display: 'contents' }}>
+            <button className="iconbtn" type="submit" title="Sign out" aria-label="Sign out">
+              <Icon name="out" size={15} />
+            </button>
+          </form>
+        )}
         <button className="btn btn-primary" onClick={() => set('creating', true)}>
           <Icon name="plus" size={13} />
           New project

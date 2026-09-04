@@ -66,6 +66,11 @@ npm run web -- --projects <dir> --port 8080   # the same app in a browser, no El
 npm run dist         # a signed-by-nobody .dmg in dist/
 ```
 
+`npm run web` asks for a password. The first visit sets it: the page asks for the setup
+token the server wrote to `~/.harness-ui/setup-token`, then the password. After that every
+browser signs in once, and `Sign out` in the top bar ends that session. Behind an https
+proxy the cookie is marked Secure; pass `--secure-cookies` to force it.
+
 `npm run check` drives the real app through Playwright's Electron runner with the window
 rendered offscreen, so it can run while you work. It covers the dashboard and panels, the
 herdr protocol against a live server, creating a project, the terminal, Lavish sessions,

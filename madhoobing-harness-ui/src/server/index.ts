@@ -20,6 +20,8 @@ import * as files from '../core/files.js'
 import * as factoryApi from '../core/factory.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
+import { AuthStore, RateLimit, Sessions } from './auth.js'
+import { loginPage, setupPage } from './pages.js'
 
 const run = promisify(execFile)
 const dir = path.dirname(fileURLToPath(import.meta.url))
@@ -32,11 +34,14 @@ function arg(name: string, fallback = ''): string {
 const ROOT = path.resolve(arg('projects'))
 const PORT = Number(arg('port', '8080'))
 const HOST = arg('host', '127.0.0.1')
+const SECURE_COOKIES = process.argv.includes('--secure-cookies')
+const USER_DATA = process.env.HARNESS_USER_DATA || path.join(os.homedir(), '.harness-ui')
 if (!arg('projects')) {
-  console.error('usage: node out/server/index.mjs --projects <dir> [--port 8080] [--host 127.0.0.1]')
+  console.error('usage: node out/server/index.mjs --projects <dir> [--port 8080] [--host 127.0.0.1] [--secure-cookies]')
   process.exit(2)
 }
 await fs.mkdir(ROOT, { recursive: true })
+await fs.mkdir(USER_DATA, { recursive: true, mode: 0o700 })
 
 /* ── the host ──────────────────────────────────────────────────────────── */
 const sockets = new Set<WebSocket>()
@@ -54,7 +59,7 @@ function openInPreview(url: string): void {
 }
 
 setHost({
-  userData: process.env.HARNESS_USER_DATA || path.join(os.homedir(), '.harness-ui'),
+  userData: USER_DATA,
   harnessCli: path.resolve(dir, '../../resources/harness/bin/factory.mjs'),
   node: process.execPath,
   nodeEnv: process.env,
@@ -98,6 +103,16 @@ function fileUrl(id: string, rel: string): string {
   return `/files/${id}/${rel.split(path.sep).map(encodeURIComponent).join('/')}`
 }
 
+/** `files.inside` refuses a path that resolves outside the project; this also refuses one
+ *  that links outside it. The file must exist, which is true of anything served. */
+async function realInside(root: string, rel: string): Promise<string> {
+  const full = files.inside(root, rel)
+  const [realRoot, realFull] = await Promise.all([fs.realpath(root), fs.realpath(full)])
+  const between = path.relative(realRoot, realFull)
+  if (between.startsWith('..') || path.isAbsolute(between)) throw new Error('That path is outside the project.')
+  return realFull
+}
+
 function webHandlers(core: Record<string, Handler>): Record<string, Handler> {
   return {
     // The list is the folder: every project in it, whether the app or an agent made it.
@@ -117,11 +132,13 @@ function webHandlers(core: Record<string, Handler>): Record<string, Handler> {
     },
     'project:reveal': () => undefined,
     'files:read': async (id: string, rel: string) => {
-      const r = await files.read((await project(id)).path, rel)
+      const root = (await project(id)).path
+      await realInside(root, rel)
+      const r = await files.read(root, rel)
       return { ...r, url: fileUrl(id, rel) }
     },
     'files:open': async (id: string, rel: string) => {
-      files.inside((await project(id)).path, rel)
+      await realInside((await project(id)).path, rel)
       return fileUrl(id, rel)
     },
     'preview:show': (_bounds: unknown, url: string) => {
@@ -220,22 +237,164 @@ async function serveProjectFile(req: http.IncomingMessage, res: http.ServerRespo
   }
   let full: string
   try {
-    full = files.inside(p.path, rel)
-  } catch {
-    res.writeHead(403).end('That path is outside the project.')
+    full = await realInside(p.path, rel)
+  } catch (err: any) {
+    if (err?.code === 'ENOENT') res.writeHead(404).end('Not found')
+    else res.writeHead(403).end('That path is outside the project.')
     return
   }
   await sendFile(req, res, full)
 }
 
-const server = http.createServer((req, res) => {
+/* ── who may come in ───────────────────────────────────────────────────── */
+// One password, set once with a token only the machine's owner can read. A session is a
+// cookie that names an entry in memory: a restart signs everyone out.
+const SESSION_COOKIE = 'harness_session'
+const SESSION_TTL = 30 * 24 * 60 * 60 * 1000
+const MINUTE = 60 * 1000
+const auth = new AuthStore(USER_DATA)
+const sessions = new Sessions(SESSION_TTL)
+const limiter = new RateLimit(5, 10 * MINUTE, 10 * MINUTE)
+const PASSWORD_MIN = 8
+const FORM_MAX = 16 * 1024
+
+function cookies(req: http.IncomingMessage): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const eq = part.indexOf('=')
+    if (eq > -1) out[part.slice(0, eq).trim()] = part.slice(eq + 1).trim()
+  }
+  return out
+}
+
+function signedIn(req: http.IncomingMessage): boolean {
+  return sessions.has(cookies(req)[SESSION_COOKIE])
+}
+
+/** Behind CloudFront the connection is plain http; the proxy's header says what the
+ *  visitor used. */
+function overHttps(req: http.IncomingMessage): boolean {
+  return SECURE_COOKIES || 'encrypted' in req.socket || String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https'
+}
+
+/** The address a failed login counts against. A proxy appends the address it saw to
+ *  x-forwarded-for, so the last entry is the one the visitor could not write. */
+function address(req: http.IncomingMessage): string {
+  const forwarded = String(req.headers['x-forwarded-for'] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return forwarded[forwarded.length - 1] || req.socket.remoteAddress || 'unknown'
+}
+
+function sessionCookie(req: http.IncomingMessage, id: string, maxAge: number): string {
+  const secure = overHttps(req) ? '; Secure' : ''
+  return `${SESSION_COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
+}
+
+async function readForm(req: http.IncomingMessage): Promise<URLSearchParams | null> {
+  if (!String(req.headers['content-type'] ?? '').startsWith('application/x-www-form-urlencoded')) return null
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > FORM_MAX) return null
+    chunks.push(chunk)
+  }
+  return new URLSearchParams(Buffer.concat(chunks).toString('utf8'))
+}
+
+const PAGE_HEADERS = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+}
+function html(res: http.ServerResponse, status: number, body: string, extra: Record<string, string> = {}): void {
+  res.writeHead(status, { ...PAGE_HEADERS, ...extra }).end(body)
+}
+function redirect(res: http.ServerResponse, to: string, extra: Record<string, string> = {}): void {
+  res.writeHead(302, { Location: to, 'Cache-Control': 'no-store', ...extra }).end()
+}
+function minutes(ms: number): string {
+  const m = Math.ceil(ms / MINUTE)
+  return `${m} minute${m === 1 ? '' : 's'}`
+}
+
+/** The routes anyone may reach: setup while there is no password, then login and logout. */
+async function serveAuth(req: http.IncomingMessage, res: http.ServerResponse, route: string): Promise<boolean> {
+  const method = req.method ?? 'GET'
+  const hasPassword = await auth.hasPassword()
+
+  if (route === '/setup') {
+    if (hasPassword) return redirect(res, '/login'), true
+    if (method === 'GET' || method === 'HEAD') return html(res, 200, setupPage(auth.tokenFile)), true
+    if (method !== 'POST') return res.writeHead(405).end(), true
+    const addr = address(req)
+    const left = limiter.blocked(addr)
+    if (left) return html(res, 429, setupPage(auth.tokenFile, `Too many attempts. Try again in ${minutes(left)}.`)), true
+    const form = await readForm(req)
+    const token = form?.get('token')?.trim() ?? ''
+    const password = form?.get('password') ?? ''
+    if (!(await auth.checkSetupToken(token))) {
+      limiter.failed(addr)
+      return html(res, 403, setupPage(auth.tokenFile, 'That setup token is wrong.')), true
+    }
+    if (password.length < PASSWORD_MIN)
+      return html(res, 400, setupPage(auth.tokenFile, `The password needs at least ${PASSWORD_MIN} characters.`)), true
+    await auth.setPassword(password)
+    limiter.clear(addr)
+    console.log('harness web: password set, setup token removed')
+    return redirect(res, '/', { 'Set-Cookie': sessionCookie(req, sessions.create(), SESSION_TTL / 1000) }), true
+  }
+
+  if (route === '/login') {
+    if (!hasPassword) return redirect(res, '/setup'), true
+    if (signedIn(req)) return redirect(res, '/'), true
+    if (method === 'GET' || method === 'HEAD') return html(res, 200, loginPage()), true
+    if (method !== 'POST') return res.writeHead(405).end(), true
+    const addr = address(req)
+    const left = limiter.blocked(addr)
+    if (left) return html(res, 429, loginPage(`Too many attempts. Try again in ${minutes(left)}.`)), true
+    const form = await readForm(req)
+    if (!(await auth.checkPassword(form?.get('password') ?? ''))) {
+      limiter.failed(addr)
+      const now = limiter.blocked(addr)
+      return html(res, 401, loginPage(now ? `Wrong password. Try again in ${minutes(now)}.` : 'Wrong password.')), true
+    }
+    limiter.clear(addr)
+    return redirect(res, '/', { 'Set-Cookie': sessionCookie(req, sessions.create(), SESSION_TTL / 1000) }), true
+  }
+
+  if (route === '/logout') {
+    if (method !== 'POST') return res.writeHead(405).end(), true
+    sessions.delete(cookies(req)[SESSION_COOKIE])
+    return redirect(res, '/login', { 'Set-Cookie': sessionCookie(req, '', 0) }), true
+  }
+
+  return false
+}
+
+/* ── the server ────────────────────────────────────────────────────────── */
+async function serve(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://x')
+  if (await serveAuth(req, res, url.pathname)) return
+  if (!signedIn(req)) {
+    // Without a session: a file is refused, a page is sent to sign in, or to set up
+    // while there is nothing to sign in with.
+    if (url.pathname.startsWith('/files/')) {
+      res.writeHead(401, { 'Cache-Control': 'no-store' }).end('Sign in first.')
+      return
+    }
+    redirect(res, (await auth.hasPassword()) ? '/login' : '/setup')
+    return
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405).end()
     return
   }
   if (url.pathname.startsWith('/files/')) {
-    void serveProjectFile(req, res, url.pathname.slice('/files/'.length))
+    await serveProjectFile(req, res, url.pathname.slice('/files/'.length))
     return
   }
   // The page and its assets. Anything not built is the page: the app owns its own routes.
@@ -245,14 +404,37 @@ const server = http.createServer((req, res) => {
     res.writeHead(403).end()
     return
   }
-  void fs
+  await fs
     .stat(full)
     .then((st) => sendFile(req, res, st.isFile() ? full : path.join(WEB, 'web.html')))
     .catch(() => sendFile(req, res, path.join(WEB, 'web.html')))
+}
+
+const server = http.createServer((req, res) => {
+  serve(req, res).catch((err) => {
+    console.error('harness web:', err?.message || err)
+    if (!res.headersSent) res.writeHead(500).end('Something went wrong.')
+    else res.end()
+  })
 })
 
 /* ── the socket ────────────────────────────────────────────────────────── */
-const wss = new WebSocketServer({ server, path: '/ws' })
+// The upgrade is answered here, not by ws, so a socket without a session never opens.
+const wss = new WebSocketServer({ noServer: true })
+server.on('upgrade', (req, socket, head) => {
+  const url = new URL(req.url ?? '/', 'http://x')
+  if (url.pathname !== '/ws') {
+    socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n')
+    socket.destroy()
+    return
+  }
+  if (!signedIn(req)) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
+    socket.destroy()
+    return
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
+})
 wss.on('connection', (socket) => {
   sockets.add(socket)
   socket.on('close', () => sockets.delete(socket))
@@ -291,6 +473,8 @@ function stop(): void {
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
 
+const token = await auth.ensureSetupToken()
 server.listen(PORT, HOST, () => {
   console.log(`harness web: http://${HOST}:${PORT}  projects in ${ROOT}`)
+  if (token) console.log(`harness web: no password yet. Open /setup with the token in ${auth.tokenFile}`)
 })

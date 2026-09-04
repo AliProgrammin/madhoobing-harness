@@ -1,7 +1,9 @@
 // The web host, end to end: a Node server with no Electron in it serves the same page,
 // and the page reaches the board, the files, the artifacts and a live terminal over one
-// socket. Every fixture is made here, by the vendored CLI, in a folder that is removed
-// at the end - a check that depends on a folder outside the repo is fragile.
+// socket. Before any of that, the door: a first start writes a setup token, setup takes it
+// once, login sets a session cookie, and nothing answers without it. Every fixture is
+// made here, by the vendored CLI, in a folder that is removed at the end - a check that
+// depends on a folder outside the repo is fragile.
 import { chromium } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
@@ -42,6 +44,9 @@ const png = Buffer.from(
 await fs.mkdir(path.join(alpha, '.factory', 'artifacts'), { recursive: true })
 await fs.writeFile(path.join(alpha, '.factory', 'artifacts', 'shot.png'), png)
 await fs.writeFile(path.join(alpha, '.factory', 'artifacts', 'mock.html'), '<h1>A mock</h1>')
+// Two links that leave the project: a file and a folder. Neither may be served.
+await fs.symlink('/etc/hosts', path.join(alpha, 'leak.txt'))
+await fs.symlink(elsewhere, path.join(alpha, 'outside'))
 // A repository to clone from, made the same way and committed.
 const gamma = path.join(elsewhere, 'web-gamma')
 execFileSync(process.execPath, [CLI, 'create', gamma, '--json'], { stdio: 'ignore' })
@@ -86,22 +91,126 @@ for (const event of ['uncaughtException', 'unhandledRejection'])
     process.exit(1)
   })
 
-const get = (url) =>
-  new Promise((resolve, reject) =>
-    http.get(url, (res) => {
-      let body = ''
-      res.on('data', (d) => (body += d))
-      res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'] ?? '', body }))
-    }).on('error', reject),
-  )
+const request = (method, url, { headers = {}, body = '' } = {}) =>
+  new Promise((resolve, reject) => {
+    const r = http.request(url, { method, headers }, (res) => {
+      let data = ''
+      res.on('data', (d) => (data += d))
+      res.on('end', () =>
+        resolve({ status: res.statusCode, headers: res.headers, type: res.headers['content-type'] ?? '', body: data }),
+      )
+    })
+    r.on('error', reject)
+    r.end(body)
+  })
+const get = (url, headers = {}) => request('GET', url, { headers })
+const post = (url, form, headers = {}) =>
+  request('POST', url, {
+    headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
+    body: new URLSearchParams(form).toString(),
+  })
+/** The status the upgrade gets: 101 when a socket opens, else what the server refused with. */
+const upgrade = (headers = {}) =>
+  new Promise((resolve, reject) => {
+    const r = http.request(`${BASE}/ws`, {
+      headers: {
+        Connection: 'Upgrade',
+        Upgrade: 'websocket',
+        'Sec-WebSocket-Version': '13',
+        'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
+        ...headers,
+      },
+    })
+    r.on('upgrade', (_res, socket) => {
+      socket.destroy()
+      resolve(101)
+    })
+    r.on('response', (res) => {
+      res.resume()
+      resolve(res.statusCode)
+    })
+    r.on('error', reject)
+    r.end()
+  })
+const location = (r) => r.headers.location ?? ''
+const setCookie = (r) => String(r.headers['set-cookie']?.[0] ?? '')
+const cookieOf = (r) => setCookie(r).split(';')[0]
+
 for (let i = 0; i < 50; i++) {
   if (serverLog.includes('harness web:')) break
   await new Promise((r) => setTimeout(r, 100))
 }
 check('the server starts under node', serverLog.includes('harness web:'), serverLog.trim().split('\n')[0])
-const page1 = await get(`${BASE}/`)
-check('it serves the page', page1.status === 200 && page1.body.includes('<div id="root">'), `${page1.status}`)
+
+/* ── the door: setup ───────────────────────────────────────────────────── */
+const tokenFile = path.join(userData, 'setup-token')
+const tokenStat = await fs.stat(tokenFile).catch(() => null)
+const token = tokenStat ? (await fs.readFile(tokenFile, 'utf8')).trim() : ''
+check('a first start writes the setup token, mode 600', tokenStat && (tokenStat.mode & 0o777) === 0o600 && /^[0-9a-f]{64}$/.test(token), tokenFile)
+const first = await get(`${BASE}/`)
+check('with no password the page redirects to /setup', first.status === 302 && location(first) === '/setup', `${first.status} ${location(first)}`)
+const firstLogin = await get(`${BASE}/login`)
+check('with no password /login redirects to /setup', firstLogin.status === 302 && location(firstLogin) === '/setup', `${firstLogin.status} ${location(firstLogin)}`)
+const firstFiles = await get(`${BASE}/files/x/AGENTS.md`)
+check('with no password /files answers 401', firstFiles.status === 401, `${firstFiles.status}`)
+const firstWs = await upgrade()
+check('with no password the socket upgrade is refused with 401', firstWs === 401, `${firstWs}`)
+const setupPage = await get(`${BASE}/setup`)
+check('/setup is a page with a token field and a password field', setupPage.status === 200 && setupPage.body.includes('name="token"') && setupPage.body.includes('name="password"'), `${setupPage.status}`)
+const PASSWORD = 'proof-password-1'
+const wrongToken = await post(`${BASE}/setup`, { token: token.slice(1) + '0', password: PASSWORD })
+check('setup with a wrong token fails', wrongToken.status === 403 && !setCookie(wrongToken), `${wrongToken.status}`)
+const shortPassword = await post(`${BASE}/setup`, { token, password: 'short' })
+check('setup with a short password fails and keeps the token', shortPassword.status === 400 && (await fs.stat(tokenFile).then(() => true, () => false)), `${shortPassword.status}`)
+const setup = await post(`${BASE}/setup`, { token, password: PASSWORD })
+const setupCookie = setCookie(setup)
+check('setup with the token sets the password and signs in', setup.status === 302 && location(setup) === '/' && /^harness_session=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+$/.test(setupCookie), `${setup.status} ${setupCookie.replace(/=[0-9a-f]{64}/, '=<id>')}`)
+const tokenGone = await fs.stat(tokenFile).then(() => false, () => true)
+const hashStat = await fs.stat(path.join(userData, 'password')).catch(() => null)
+const hash = hashStat ? await fs.readFile(path.join(userData, 'password'), 'utf8') : ''
+check('the token is deleted and an scrypt hash is stored, mode 600', tokenGone && hashStat && (hashStat.mode & 0o777) === 0o600 && hash.startsWith('scrypt:'), hash.slice(0, 18))
+const setupAgain = await post(`${BASE}/setup`, { token, password: PASSWORD })
+check('setup is closed once the password is set', setupAgain.status === 302 && location(setupAgain) === '/login', `${setupAgain.status} ${location(setupAgain)}`)
+
+/* ── the door: without a session ───────────────────────────────────────── */
+const noSession = await get(`${BASE}/`)
+check('the page redirects to /login without a session', noSession.status === 302 && location(noSession) === '/login', `${noSession.status} ${location(noSession)}`)
+const noSessionFiles = await get(`${BASE}/files/x/AGENTS.md`)
+check('/files answers 401 without a session', noSessionFiles.status === 401, `${noSessionFiles.status}`)
+const noSessionWs = await upgrade()
+check('the socket upgrade is refused with 401 without a session', noSessionWs === 401, `${noSessionWs}`)
+const fakeCookie = { cookie: 'harness_session=' + 'ab'.repeat(32) }
+const forged = await get(`${BASE}/`, fakeCookie)
+check('a made-up session id is no session', forged.status === 302 && (await upgrade(fakeCookie)) === 401, `${forged.status}`)
+const noSessionAsset = await get(`${BASE}/assets/anything.js`)
+check('an asset path redirects to /login without a session', noSessionAsset.status === 302 && location(noSessionAsset) === '/login', `${noSessionAsset.status}`)
+
+/* ── the door: login ───────────────────────────────────────────────────── */
+const wrongPassword = await post(`${BASE}/login`, { password: 'not-it-at-all' })
+check('login with a wrong password fails', wrongPassword.status === 401 && !setCookie(wrongPassword) && wrongPassword.body.includes('Wrong password'), `${wrongPassword.status}`)
+// The limit counts per address, and the address is the last entry of x-forwarded-for
+// when a proxy adds one. A far address locks itself without touching this one.
+const far = { 'x-forwarded-for': '203.0.113.9' }
+const attempts = []
+for (let i = 0; i < 6; i++) attempts.push((await post(`${BASE}/login`, { password: `wrong-${i}` }, far)).status)
+const lockedRight = await post(`${BASE}/login`, { password: PASSWORD }, far)
+check('six wrong attempts lock the address, even for the right password', attempts.join(',') === '401,401,401,401,401,429' && lockedRight.status === 429 && !setCookie(lockedRight), `${attempts.join(',')} then ${lockedRight.status}`)
+const login = await post(`${BASE}/login`, { password: PASSWORD })
+const cookie = cookieOf(login)
+check('login with the right password sets the session cookie', login.status === 302 && location(login) === '/' && /^harness_session=[0-9a-f]{64}$/.test(cookie) && /HttpOnly; SameSite=Lax/.test(setCookie(login)) && !/Secure/.test(setCookie(login)), `${login.status} ${setCookie(login).replace(/=[0-9a-f]{64}/, '=<id>')}`)
+const auth = { cookie }
+const overHttps = await post(`${BASE}/login`, { password: PASSWORD }, { 'x-forwarded-proto': 'https' })
+check('behind https the cookie is Secure', overHttps.status === 302 && /; Secure$/.test(setCookie(overHttps)), setCookie(overHttps).replace(/=[0-9a-f]{64}/, '=<id>'))
+const page1 = await get(`${BASE}/`, auth)
+check('with the session it serves the page', page1.status === 200 && page1.body.includes('<div id="root">'), `${page1.status}`)
 check('the page names no file:// url', !page1.body.includes('file:'))
+check('with the session the socket upgrade opens', (await upgrade(auth)) === 101)
+const loginAgain = await get(`${BASE}/login`, auth)
+check('a signed-in visitor at /login goes to the app', loginAgain.status === 302 && location(loginAgain) === '/', `${loginAgain.status}`)
+const spare = { cookie: cookieOf(overHttps) }
+const logout = await post(`${BASE}/logout`, {}, spare)
+const afterLogout = await get(`${BASE}/`, spare)
+check('logout ends the session', logout.status === 302 && location(logout) === '/login' && /Max-Age=0/.test(setCookie(logout)) && afterLogout.status === 302 && (await upgrade(spare)) === 401, `${logout.status} then ${afterLogout.status}`)
 
 /* ── the page ──────────────────────────────────────────────────────────── */
 browser = await chromium.launch()
@@ -112,7 +221,12 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 const shot = (name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) })
 
 await page.goto(BASE)
+await page.waitForURL(/\/login$/, { timeout: 10_000 })
+await shot('29-web-login')
+await page.fill('input[name="password"]', PASSWORD)
+await page.click('button[type="submit"]')
 await page.waitForSelector('.lane', { timeout: 15_000 })
+check('the browser signs in through /login and reaches the board', new URL(page.url()).pathname === '/', page.url())
 await page
   .waitForFunction(
     () => [...document.querySelectorAll('.lane-app')].some((e) => !/^0 tickets/.test(e.textContent || '')),
@@ -162,13 +276,17 @@ await page.waitForTimeout(200)
 const id = img.src.split('/')[2]
 // A dot-dot the URL parser would fold away never reaches the route, so the attempts that
 // do are an encoded slash and an absolute path.
-const outside = await get(`${BASE}/files/${id}/..%2F..%2Fetc%2Fpasswd`)
+const outside = await get(`${BASE}/files/${id}/..%2F..%2Fetc%2Fpasswd`, auth)
 check('/files refuses a path outside the project', outside.status === 403, `${outside.status}`)
-const absolute = await get(`${BASE}/files/${id}//etc/passwd`)
+const absolute = await get(`${BASE}/files/${id}//etc/passwd`, auth)
 check('/files refuses an absolute path', absolute.status === 403, `${absolute.status}`)
-const unknown = await get(`${BASE}/files/nope/AGENTS.md`)
+const linkedFile = await get(`${BASE}/files/${id}/leak.txt`, auth)
+check('/files refuses a symlink to a file outside the project', linkedFile.status === 403, `${linkedFile.status}`)
+const linkedDir = await get(`${BASE}/files/${id}/outside/web-gamma/AGENTS.md`, auth)
+check('/files refuses a path through a symlinked folder outside the project', linkedDir.status === 403, `${linkedDir.status}`)
+const unknown = await get(`${BASE}/files/nope/AGENTS.md`, auth)
 check('/files refuses an unknown project', unknown.status === 404, `${unknown.status}`)
-const mock = await get(`${BASE}/files/${id}/.factory/artifacts/mock.html`)
+const mock = await get(`${BASE}/files/${id}/.factory/artifacts/mock.html`, auth)
 check('/files serves a page as html', mock.status === 200 && mock.type.startsWith('text/html') && mock.body.includes('A mock'), `${mock.status} ${mock.type}`)
 
 // the terminal: node-pty on the server, xterm on the page, one socket between them
@@ -217,6 +335,13 @@ await page.waitForFunction(() => document.querySelectorAll('.lane').length >= 3,
 const lanes = await page.locator('.lane').count()
 check('the list shows every project in the folder', lanes === 3, `${lanes} lanes`)
 await shot('36-web-three')
+
+// sign out from the page, and the door is shut again
+await page.click('[aria-label="Sign out"]')
+await page.waitForURL(/\/login$/, { timeout: 10_000 })
+await page.goto(BASE)
+await page.waitForURL(/\/login$/, { timeout: 10_000 })
+check('sign out in the page ends the session', new URL(page.url()).pathname === '/login', page.url())
 
 check('no console errors anywhere', errors.length === 0, errors.slice(0, 3).join(' | '))
 

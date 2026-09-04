@@ -24,6 +24,7 @@ export const ICON: Record<string, string> = {
   rows:'<path d="M3 6h18M3 12h18M3 18h18"/>',
   pulse:'<path d="M2.5 12h4l2.5-7 4.5 14 2.5-7h5.5"/>',
   inbox:'<path d="M21 12.5V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-5.5"/><path d="M3 12.5 5.6 4.8A2.5 2.5 0 0 1 8 3h8a2.5 2.5 0 0 1 2.4 1.8L21 12.5h-5a4 4 0 0 1-8 0Z"/>',
+  out:'<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5M21 12H9"/>',
 }
 
 export function Icon({ name, size = 14, width = 1.75 }: { name: string; size?: number; width?: number }) {

@@ -1,7 +1,8 @@
 // The parts of `ws` this server uses. The package ships no types of its own.
 declare module 'ws' {
   import type { EventEmitter } from 'node:events'
-  import type { IncomingMessage, Server } from 'node:http'
+  import type { IncomingMessage } from 'node:http'
+  import type { Duplex } from 'node:stream'
 
   export class WebSocket extends EventEmitter {
     readonly OPEN: number
@@ -13,8 +14,9 @@ declare module 'ws' {
   }
 
   export class WebSocketServer extends EventEmitter {
-    constructor(options: { server: Server; path?: string })
+    constructor(options: { noServer: true })
     clients: Set<WebSocket>
+    handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer, done: (ws: WebSocket) => void): void
     on(event: 'connection', fn: (socket: WebSocket, request: IncomingMessage) => void): this
     close(): void
   }
