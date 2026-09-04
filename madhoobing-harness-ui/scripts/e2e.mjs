@@ -13,6 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
+import { makeFixture, removeFixture } from './_fixture.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const SHOTS = path.join(ROOT, '.factory', 'artifacts', 'e2e')
@@ -26,13 +27,13 @@ const check = (name, pass, detail = '') => {
 
 const userData = await fs.mkdtemp(path.join(os.tmpdir(), 'harness-e2e-'))
 const id = (p) => crypto.createHash('sha1').update(p).digest('hex').slice(0, 10)
+// The first project is a self-made fixture, so this check needs no folder kept alive beside
+// the repo. The second is the app itself, which is always here.
+const fx = await makeFixture(ROOT)
 const fixture = [
-  ['project9-lxin-lklrg', 'develop', '#6B5CFF'],
-  ['madhoobing-harness-ui', 'develop', '#6B5CFF'],
-].map(([name, kind, color]) => {
-  const p = path.join(LAB, name)
-  return { id: id(p), name, path: p, kind, color, addedAt: Date.now() }
-})
+  { id: id(fx.dir), name: fx.name, path: fx.dir, kind: 'develop', color: '#6B5CFF', addedAt: Date.now() },
+  { id: id(path.join(LAB, 'madhoobing-harness-ui')), name: 'madhoobing-harness-ui', path: path.join(LAB, 'madhoobing-harness-ui'), kind: 'develop', color: '#6B5CFF', addedAt: Date.now() },
+]
 await fs.writeFile(path.join(userData, 'projects.json'), JSON.stringify(fixture, null, 2))
 await fs.mkdir(SHOTS, { recursive: true })
 
@@ -66,6 +67,7 @@ const shutdown = async () => {
     /* pkill exits non-zero when there was nothing to kill */
   }
   await fs.rm(userData, { recursive: true, force: true }).catch(() => {})
+  await removeFixture(fx).catch(() => {})
 }
 process.on('exit', () => void shutdown())
 process.on('SIGINT', () => void shutdown().then(() => process.exit(130)))

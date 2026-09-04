@@ -4,10 +4,12 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
+import { makeFixture, removeFixture } from './_fixture.mjs'
 
-const ROOT = process.cwd(), LAB = path.resolve(ROOT, '..')
-const project = path.join(LAB, 'project9-lxin-lklrg')
-const session = 'project9-lxin-lklrg'
+const ROOT = process.cwd()
+const fx = await makeFixture(ROOT)
+const project = fx.dir
+const session = fx.session
 const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'hd-'))
 await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
   id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
@@ -41,7 +43,10 @@ await page.screenshot({ path: '.factory/artifacts/e2e/15-dock-terminal.png' })
 const marker = 'realterm' + Math.floor(Date.now() / 1000)
 // herdr opens with a shell pane focused, so typing lands there without any setup.
 await page.locator('.dock .term-host').click()
-await page.keyboard.press('Escape')
+// Reset the line with Ctrl-C, not a lone Escape. herdr holds an escape and flushes it late
+// under load, so the shell reads a raw ESC and the next keys become Meta chords. Ctrl-C is
+// passed through and clears the line, so the marker below is typed onto a clean prompt.
+await page.keyboard.press('Control+c')
 await page.waitForTimeout(900)
 await page.keyboard.type(' ', { delay: 40 })
 await page.keyboard.type(`echo ${marker}`, { delay: 30 })
@@ -71,12 +76,21 @@ await page.keyboard.type('echo http://127.0.0.1:4387/', { delay: 20 })
 await page.keyboard.press('Enter')
 await page.waitForTimeout(2500)
 const spot = await page.evaluate(() => {
-  const hit = [...document.querySelectorAll('.dock .xterm-rows span')].find(
-    (s) => s.textContent && s.textContent.includes('4387'),
-  )
+  // A narrow dock wraps the typed command, so `echo http://…` can split as `echo ht` and
+  // `tp://…4387/` - a plain-text fragment, not a link. Click the span that holds the whole
+  // url (the echoed output line, which xterm marks up as one link), not any span with 4387.
+  const spans = [...document.querySelectorAll('.dock .xterm-rows span')]
+  const hit =
+    spans.find((s) => s.textContent && s.textContent.includes('http://127.0.0.1:4387')) ??
+    spans.filter((s) => s.textContent && s.textContent.includes('4387')).pop()
   if (!hit) return null
   const r = hit.getBoundingClientRect()
-  return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  // The row span pads the url with trailing spaces to the pane width, so its centre lands past
+  // the url on empty cells. The font is monospace, so aim at the middle of the url's own
+  // characters instead - otherwise the click misses the link and nothing opens.
+  const url = hit.textContent.match(/https?:\/\/\S+/)
+  const frac = url ? (url.index + url[0].length / 2) / hit.textContent.length : 0.5
+  return { x: r.x + r.width * frac, y: r.y + r.height / 2 }
 })
 if (spot) {
   await page.mouse.click(spot.x, spot.y)
@@ -180,7 +194,7 @@ await new Promise((r) => setTimeout(r, 1500))
 const alive = await fs.stat(sock).then(() => true).catch(() => false)
 check('closing the app leaves the session running', alive)
 
-try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: 'ignore' }) } catch {}
+await removeFixture(fx)
 await fs.rm(ud, { recursive: true, force: true })
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} dock checks passed`)
 process.exit(checks.every(Boolean) ? 0 : 1)

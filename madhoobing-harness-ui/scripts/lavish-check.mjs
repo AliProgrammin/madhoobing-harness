@@ -4,10 +4,12 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
+import { makeFixture, removeFixture } from './_fixture.mjs'
 
-const ROOT = process.cwd(), LAB = path.resolve(ROOT, '..')
-const project = path.join(LAB, 'project9-lxin-lklrg')
-const session = 'project9-lxin-lklrg'
+const ROOT = process.cwd()
+const fx = await makeFixture(ROOT)
+const project = fx.dir
+const session = fx.session
 const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'lv-'))
 await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
   id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
@@ -39,7 +41,12 @@ await page.waitForTimeout(4000)
 // time. Typing into a shell that is not up yet is how this check used to fail in a full run
 // and pass on its own.
 await page.locator('.dock .term-host').click()
-await page.keyboard.press('Escape')
+// Start from a known-empty prompt. A lone Escape here is the wrong reset: herdr holds the
+// key, and under the load of a full check run it flushes the escape late, so the shell reads
+// a raw ESC and turns the next keystrokes into emacs Meta chords that mangle the command.
+// Ctrl-C is passed straight through and abandons whatever the line held - a partial command,
+// or history an earlier script's wheel-scroll recalled - so typing lands on a clean line.
+await page.keyboard.press('Control+c')
 await page.waitForTimeout(700)
 let screen = ''
 for (let tries = 0; tries < 6 && !/NOOPEN=1/.test(screen); tries++) {
@@ -153,7 +160,9 @@ const plan = path.join(soloPath, '.factory', 'plans', 'plan.html')
 await fs.mkdir(path.dirname(plan), { recursive: true })
 await fs.writeFile(plan, '<title>Plan probe</title><body style="background:#111;color:#eee"><h1>plan</h1>')
 await page.locator('.dock .term-host').click()
-await page.keyboard.press('Escape')
+// Clear the line the same way, and for the same reason as above: a leaked ESC here is what
+// made this block fail inside the chain and pass alone. Ctrl-C leaves a clean prompt.
+await page.keyboard.press('Control+c')
 await page.waitForTimeout(900)
 await page.keyboard.type(' ', { delay: 40 })
 await page.keyboard.type('npx -y lavish-axi .factory/plans/plan.html', { delay: 20 })
@@ -192,7 +201,7 @@ try { execFileSync('npx', ['-y', 'lavish-axi', 'end', plan], { cwd: soloPath, st
 
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
-try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: 'ignore' }) } catch {}
+await removeFixture(fx)
 // The solo project got a session of its own, and it outlives the app by design. Left
 // behind they accumulate, one per run, all pointing at a folder about to be deleted.
 try { execFileSync('herdr', ['session', 'stop', solop], { stdio: 'ignore' }) } catch {}

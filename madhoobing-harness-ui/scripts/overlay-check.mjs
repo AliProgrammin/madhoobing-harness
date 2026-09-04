@@ -4,13 +4,15 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
+import { makeFixture, removeFixture } from './_fixture.mjs'
 
-const ROOT = process.cwd(), LAB = path.resolve(ROOT, '..')
-const project = path.join(LAB, 'project9-lxin-lklrg')
+const ROOT = process.cwd()
+const fx = await makeFixture(ROOT)
+const project = fx.dir
 const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'ov-'))
 await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
   id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
-  name: 'project9-lxin-lklrg', path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
+  name: fx.name, path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
 }]))
 
 const checks = []
@@ -80,7 +82,7 @@ check('escape closes the viewer', (await page.locator('.veil').count()) === 0)
 
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
-try { execFileSync('herdr', ['--session', 'project9-lxin-lklrg', 'server', 'stop'], { stdio: 'ignore' }) } catch {}
+await removeFixture(fx)
 await fs.rm(ud, { recursive: true, force: true })
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} overlay checks passed`)
 process.exit(checks.every(Boolean) ? 0 : 1)
