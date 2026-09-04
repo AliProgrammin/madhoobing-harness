@@ -62,6 +62,7 @@ own. Check out
 npm install
 npm run dev          # the app, with hot reload
 npm run check        # every check, offscreen: nothing appears on your screen
+npm run web -- --projects <dir> --port 8080   # the same app in a browser, no Electron
 npm run dist         # a signed-by-nobody .dmg in dist/
 ```
 
@@ -80,5 +81,6 @@ src/main/       the only process that touches disk, herdr, or the CLI
   lavish.ts     reads Lavish's own state to list review sessions
   files.ts      the tree and viewers, refused outside the project
 src/renderer/   React, and no filesystem access at all
+src/server/     the web host: one WebSocket for the calls, /files for the media
 resources/harness/  the harness the app creates projects with
 ```
