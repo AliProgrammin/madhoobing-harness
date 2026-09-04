@@ -47,3 +47,7 @@ bridge. The browser tab is F021; leave it a plain frame here.
 - 466b6cd F019: the ticket modal shows the evidence that proves it
 - 2a990f1 board: F019 ticket written
 - 4d6c1f7 board: F019 to done
+
+## Checks
+
+- 2026-09-04 green: npm run typecheck, npm test, npm run build, node scripts/web-check.mjs, node scripts/e2e.mjs, node scripts/dock-check.mjs, node scripts/create-check.mjs

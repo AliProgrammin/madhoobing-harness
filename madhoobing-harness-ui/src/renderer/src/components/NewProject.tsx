@@ -17,8 +17,13 @@ const SLUG = /^[a-z0-9][a-z0-9-]*$/
 
 type Mode = 'new' | 'existing'
 
+/** In the browser there is no folder dialog: every project lives in the server's one
+ *  projects folder, and "existing" means a repository cloned into it from a URL. */
+const GIT_URL = /^(https?:\/\/|ssh:\/\/|git@|file:\/\/)\S+$/
+
 export function NewProject(): React.JSX.Element {
   const { set, load, open, say } = useStore()
+  const WEB = window.harness.platform === 'web'
   const [mode, setMode] = useState<Mode>('new')
   const [parent, setParent] = useState<string | null>(null)
   const [existing, setExisting] = useState<string | null>(null)
@@ -50,9 +55,12 @@ export function NewProject(): React.JSX.Element {
     void window.harness.projects.skills().then((r) => r.ok && setSkills(r.data.filter((s) => s.optional && !s.default)))
     // Whatever was chosen for new projects is what this dialog opens with.
     void window.harness.skills.defaults().then((r) => r.ok && setWanted(r.data))
+    // The web host answers with its one folder; nothing is asked of the user.
+    if (WEB) void window.harness.projects.pickFolder('').then((r) => r.ok && r.data && setParent(r.data))
   }, [])
 
-  const valid = mode === 'new' ? !!parent && SLUG.test(name) : !!existing
+  const valid =
+    mode === 'new' ? !!parent && SLUG.test(name) : WEB ? GIT_URL.test(existing ?? '') : !!existing
 
   const pick = async (): Promise<void> => {
     const res = await window.harness.projects.pickFolder(
@@ -72,7 +80,7 @@ export function NewProject(): React.JSX.Element {
     // Taking over a repository that already exists: init writes alongside its files and
     // leaves anything already there alone, so this is safe to run on real work.
     if (mode === 'existing') {
-      setStep('Adding the harness, leaving your files alone…')
+      setStep(WEB ? 'Cloning, then adding the harness if it has none…' : 'Adding the harness, leaving your files alone…')
       const res = await window.harness.projects.init(existing!, kind, wanted)
       setBusy(false)
       setStep('')
@@ -126,10 +134,33 @@ export function NewProject(): React.JSX.Element {
               aria-pressed={mode === 'existing'}
               onClick={() => setMode('existing')}
             >
-              Take over an existing one
+              {WEB ? 'Clone a repository' : 'Take over an existing one'}
             </button>
           </div>
 
+          {WEB && mode === 'existing' ? (
+          <div>
+            <div className="stat-k" style={{ marginBottom: 7 }}>Git URL</div>
+            <input
+              autoFocus
+              value={existing ?? ''}
+              placeholder="https://github.com/you/repo.git"
+              spellCheck={false}
+              onChange={(e) => setExisting(e.target.value.trim())}
+              onKeyDown={(e) => e.key === 'Enter' && void submit()}
+              style={{
+                width: '100%',
+                height: 32,
+                borderRadius: 'var(--r-md)',
+                border: '1px solid var(--line)',
+                background: 'var(--bg)',
+                padding: '0 11px',
+                font: '13px var(--f-mono)',
+                outline: 'none',
+              }}
+            />
+          </div>
+          ) : WEB ? null : (
           <div>
             <div className="stat-k" style={{ marginBottom: 7 }}>
               {mode === 'new' ? 'Where it lives' : 'The project'}
@@ -163,6 +194,7 @@ export function NewProject(): React.JSX.Element {
               <span className="dim3">{(mode === 'new' ? parent : existing) ? 'Change' : 'Browse'}</span>
             </button>
           </div>
+          )}
 
           {mode === 'new' ? (
           <div>
@@ -191,7 +223,7 @@ export function NewProject(): React.JSX.Element {
             >
               {name && !SLUG.test(name)
                 ? 'A name needs at least one letter or number.'
-                : parent && name
+                : parent && name && !WEB
                   ? `Lands at ${parent.replace(/^\/Users\/[^/]+/, '~')}/${name}`
                   : 'Lowercase letters, numbers and dashes - anything else is fixed as you type.'}
             </div>
@@ -292,10 +324,14 @@ export function NewProject(): React.JSX.Element {
               {busy
                 ? mode === 'new'
                   ? 'Creating…'
-                  : 'Adding…'
+                  : WEB
+                    ? 'Cloning…'
+                    : 'Adding…'
                 : mode === 'new'
                   ? 'Create project'
-                  : 'Add the harness'}
+                  : WEB
+                    ? 'Clone it'
+                    : 'Add the harness'}
             </button>
           </div>
         </div>

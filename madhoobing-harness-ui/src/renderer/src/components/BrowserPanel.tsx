@@ -129,6 +129,11 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
       </div>
 
       <div className="br-view" ref={slot}>
+        {/* In the browser there is no native view to lay over this slot: the page is a
+            plain frame here, and F021 makes it a full browser tab. */}
+        {window.harness.platform === 'web' && url && !covered && (
+          <iframe src={url} title="Preview" style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
+        )}
         {covered && (
           <div className="br-paused">
             <span className="dim3" style={{ fontSize: 12 }}>

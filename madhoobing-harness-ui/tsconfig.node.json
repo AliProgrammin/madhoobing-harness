@@ -4,5 +4,5 @@
     "strict": true, "skipLibCheck": true, "noEmit": true, "esModuleInterop": true,
     "types": ["node"], "baseUrl": ".", "paths": { "@shared/*": ["src/shared/*"] }
   },
-  "include": ["src/main/**/*", "src/core/**/*", "src/preload/**/*", "src/shared/**/*", "electron.vite.config.ts", "scripts/**/*"]
+  "include": ["src/main/**/*", "src/core/**/*", "src/preload/**/*", "src/server/**/*", "src/shared/**/*", "electron.vite.config.ts", "vite.web.config.ts", "vite.server.config.ts", "scripts/**/*"]
 }

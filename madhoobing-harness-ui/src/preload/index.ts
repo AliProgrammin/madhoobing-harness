@@ -1,127 +1,18 @@
-// The bridge. Every call returns {ok,data} or {ok,error} so the renderer always has
-// something to show, including when the CLI refuses.
+// The bridge, over Electron IPC. The table itself is shared with the web page; only the
+// transport is this file's.
 import { contextBridge, ipcRenderer } from 'electron'
-import type {
-  Artifact,
-  Attention,
-  Behind,
-  Evidence,
-  FileNode,
-  LavishSession,
-  Project,
-  ProjectState,
-  Status,
-  UpdateReport,
-} from '../shared/types.js'
+import { makeApi, type Call, type On } from '../shared/api.js'
 
-type Res<T> = { ok: true; data: T } | { ok: false; error: string }
-const call = <T>(ch: string, ...args: unknown[]): Promise<Res<T>> => ipcRenderer.invoke(ch, ...args)
-
-const api = {
-  projects: {
-    list: () => call<Project[]>('projects:list'),
-    add: () => call<Project | null>('projects:add'),
-    scan: () => call<Project[]>('projects:scan'),
-    remove: (id: string) => call<void>('projects:remove', id),
-    skills: () => call<{ name: string; optional: boolean; default: boolean; summary: string }[]>('projects:skills'),
-    uninstallPlan: (id: string) => call<{ remove: string[]; keep: string[] }>('projects:uninstallPlan', id),
-    uninstall: (id: string) => call<string[]>('projects:uninstall', id),
-    behind: () => call<Record<string, Behind>>('projects:behind'),
-    update: (id: string, dryRun = false) => call<UpdateReport>('projects:update', id, dryRun),
-    dirty: (id: string) => call<string[]>('projects:dirty', id),
-    notNow: (id: string, version: number) => call<void>('projects:notNow', id, version),
-    pickFolder: (title: string) => call<string | null>('projects:pickFolder', title),
-    init: (dir: string, kind: string, withSkills: string[] = []) =>
-      call<{ project: Project; skipped: string[]; workspace: string }>('projects:init', dir, kind, withSkills),
-    create: (parent: string, name: string, kind: string, withSkills: string[] = []) =>
-      call<{ project: Project; steps: { step: string; ok: boolean; detail: string }[]; workspace: string }>(
-        'projects:create',
-        parent,
-        name,
-        kind,
-        withSkills,
-      ),
-    reveal: (id: string) => call<void>('project:reveal', id),
-  },
-  project: {
-    state: (id: string) => call<ProjectState>('project:state', id),
-    attention: () => call<Attention[]>('project:attention'),
-  },
-  ticket: {
-    move: (id: string, ticket: string, to: Status) => call<unknown>('ticket:move', id, ticket, to),
-    create: (id: string, title: string, type: string) => call<unknown>('ticket:new', id, title, type),
-    evidence: (id: string, ticket: string) => call<Evidence[]>('ticket:evidence', id, ticket),
-  },
-  files: {
-    tree: (id: string) => call<FileNode[]>('files:tree', id),
-    read: (id: string, rel: string) =>
-      call<{ text: string | null; kind: string; ext: string; url: string }>('files:read', id, rel),
-    write: (id: string, rel: string, text: string) => call<void>('files:write', id, rel, text),
-    artifacts: (id: string) => call<Artifact[]>('files:artifacts', id),
-    open: (id: string, rel: string) => call<string>('files:open', id, rel),
-  },
-  lavish: {
-    sessions: () => call<LavishSession[]>('lavish:sessions'),
-    end: (file: string) => call<void>('lavish:end', file),
-  },
-  herdr: {
-    status: () => call<{ running: boolean; installed: boolean; socket: string }>('herdr:status'),
-    pane: (paneId: string) => call<string>('herdr:pane', paneId),
-    panes: () => call<Record<string, import('../shared/types.js').Pane[]>>('herdr:panes'),
-    send: (paneId: string, text: string) => call<void>('herdr:send', paneId, text),
-    workspace: (id: string) => call<string>('herdr:workspace', id),
-    newPane: (id: string) => call<string>('herdr:newPane', id),
-    startAgent: (paneId: string, kind: string) => call<void>('herdr:startAgent', paneId, kind),
-  },
-  preview: {
-    show: (bounds: { x: number; y: number; width: number; height: number }, url: string) =>
-      call<boolean>('preview:show', bounds, url),
-    hide: () => call<boolean>('preview:hide'),
-    navigate: (url: string) => call<boolean>('preview:navigate', url),
-    reload: () => call<boolean>('preview:reload'),
-    back: () => call<boolean>('preview:back'),
-    devtools: () => call<boolean>('preview:devtools'),
-    console: () => call<{ level: string; text: string; source: string; line: number }[]>('preview:console'),
-    current: () => call<string>('preview:current'),
-    clear: () => call<boolean>('preview:clear'),
-  },
-  platform: process.platform,
-  terminal: {
-    open: (id: string, cols: number, rows: number) =>
-      call<{ herdr: boolean }>('terminal:open', id, cols, rows),
-    write: (id: string, data: string) => call<boolean>('terminal:write', id, data),
-    resize: (id: string, cols: number, rows: number) => call<boolean>('terminal:resize', id, cols, rows),
-    scrollSettings: () => call<{ path: string; configured: boolean }>('terminal:scrollSettings'),
-    configureScrolling: () => call<{ path: string; configured: boolean }>('terminal:configureScrolling'),
-  },
-  skills: {
-    defaults: () => call<string[]>('skills:defaults'),
-    setDefaults: (names: string[]) => call<string[]>('skills:setDefaults', names),
-    of: (id: string) =>
-      call<{ name: string; optional: boolean; default: boolean; installed: boolean; summary: string }[]>('skills:of', id),
-    drift: (id: string) =>
-      call<{ skill: string; lingering: string[]; reconcile: string }[]>('skills:drift', id),
-    set: (id: string, name: string, on: boolean) =>
-      call<{ agreement: string; lingering?: string[]; reconcile?: string }>('skills:set', id, name, on),
-  },
-  theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
-  on: (
-    channel:
-      | 'project:changed'
-      | 'preview:console'
-      | 'preview:url'
-      | 'preview:open'
-      | 'project:openUrl'
-      | 'terminal:data',
-    fn: (value: any) => void,
-  ) => {
-    const listener = (_e: unknown, value: any): void => fn(value)
-    ipcRenderer.on(channel, listener)
-    return (): void => {
-      ipcRenderer.removeListener(channel, listener)
-    }
-  },
+const call: Call = (ch, ...args) => ipcRenderer.invoke(ch, ...args)
+const on: On = (channel, fn) => {
+  const listener = (_e: unknown, value: any): void => fn(value)
+  ipcRenderer.on(channel, listener)
+  return (): void => {
+    ipcRenderer.removeListener(channel, listener)
+  }
 }
 
+const api = makeApi(call, on, process.platform)
+
 contextBridge.exposeInMainWorld('harness', api)
-export type HarnessApi = typeof api
+export type { HarnessApi } from '../shared/api.js'

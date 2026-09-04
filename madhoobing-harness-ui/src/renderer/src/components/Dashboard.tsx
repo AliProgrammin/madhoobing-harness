@@ -85,6 +85,8 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
         </div>
 
         <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* On the web the list is the projects folder itself, so there is nothing to forget. */}
+          {window.harness.platform !== 'web' && (
           <div className="lav" style={{ alignItems: 'flex-start' }}>
             <span className="lav-body">
               <div className="lav-title">Forget it here</div>
@@ -105,6 +107,7 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
               Forget
             </button>
           </div>
+          )}
 
           <div className="lav" style={{ alignItems: 'flex-start', borderColor: '#FF5C5C40' }}>
             <span className="lav-body">

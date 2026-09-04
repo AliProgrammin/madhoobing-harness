@@ -7,7 +7,9 @@
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "npm run embed && electron-vite build",
+    "build": "npm run embed && electron-vite build && npm run build:web",
+    "build:web": "vite build -c vite.web.config.ts && vite build -c vite.server.config.ts",
+    "web": "npm run build:web && node out/server/index.mjs",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
@@ -15,14 +17,15 @@
     "dist": "npm run build && electron-builder --mac && node scripts/packaged-check.mjs",
     "e2e": "npm run build && node scripts/e2e.mjs",
     "embed": "node scripts/embed-harness.mjs",
-    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs && node scripts/overlay-check.mjs && node scripts/handy-check.mjs && node scripts/skills-check.mjs && node scripts/review-check.mjs && node scripts/update-check.mjs && node scripts/evidence-check.mjs",
+    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs && node scripts/overlay-check.mjs && node scripts/handy-check.mjs && node scripts/skills-check.mjs && node scripts/review-check.mjs && node scripts/update-check.mjs && node scripts/evidence-check.mjs && node scripts/web-check.mjs",
     "dist:all": "npm run build && electron-builder -mwl",
     "check:packaged": "node scripts/packaged-check.mjs"
   },
   "dependencies": {
     "chokidar": "^4.0.3",
     "gray-matter": "^4.0.3",
-    "node-pty": "^1.1.0"
+    "node-pty": "^1.1.0",
+    "ws": "^8.21.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
@@ -30,6 +33,9 @@
     "@types/react": "^19.0.7",
     "@types/react-dom": "^19.0.3",
     "@vitejs/plugin-react": "^4.3.4",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
     "electron": "^33.3.1",
     "electron-builder": "^25.1.8",
     "electron-vite": "^5.0.0",
@@ -41,10 +47,7 @@
     "typescript": "^5.7.3",
     "vite": "^6.0.7",
     "vitest": "^2.1.8",
-    "zustand": "^5.0.3",
-    "@xterm/xterm": "^6.0.0",
-    "@xterm/addon-fit": "^0.11.0",
-    "@xterm/addon-web-links": "^0.12.0"
+    "zustand": "^5.0.3"
   },
   "build": {
     "appId": "dev.madhoob.harness",
