@@ -35,3 +35,15 @@ All `.factory` writes shell out to the project's `.factory/cli.mjs` (`src/main/f
 Electron-only calls: `dialog.showOpenDialog`, `shell.openPath`, `nativeTheme`, `WebContentsView`,
 `app.dock`. The renderer loads `file://` media in `FilesPanel.tsx` and `ArtifactsPanel.tsx`.
 herdr ships a `herdr-linux-x86_64` release binary (v0.8.2).
+
+## Parked findings
+
+- 2026-09-04: the fixture project `project9-lxin-lklrg` (gitignored, beside the app) had lost
+  its `.factory`, so `e2e.mjs` and `overlay-check.mjs` failed on this Mac. Re-initialised with
+  two tickets and four artifacts, two of them images. A check that depends on a folder outside
+  the repo is fragile: the scripts must create their fixture.
+- 2026-09-04: `lavish-check.mjs` fails 3 of 15 inside the `npm run check` chain and passes
+  15 of 15 alone, twice each. Something an earlier script leaves behind (a dock pane, a Lavish
+  server) changes what the pane prints. Not caused by F018.
+- 2026-09-04: `herdr-check.mjs` and `create-check.mjs` need a running default herdr server and
+  nothing starts one; on this Mac a tmux session `herdr` now runs `herdr server`.

@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-04 09:08
+You asked for: F018
+- Serve the Harness app from the VM in the browser
+- The app's engine now runs without Electron. This is the ground the web version stands on. The desktop app works as before, checked by its own tests.
+- Next: the web server that serves the same page (F019), then the login (F020) and the browser tab (F021).
+- Nothing needed from you yet. The link exists, https://d2s1isbdxjbrjf.cloudfront.net, but it answers nothing until the server is on the VM.
+
 ## 2026-09-04 02:20 - F017
 You asked for: the factory builds Orbit's own door, ticket by ticket, while you sleep
 - All ten gaps are built. Nine Orbit tickets, each with its own branch, each checked by me alone against every gate Orbit has: typecheck, the action registry, all unit tests, all integration tests. All pushed. All in review in Orbit for you to promote.

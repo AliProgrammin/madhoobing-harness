@@ -38,7 +38,23 @@ Electron-only and out of the shared folder.
 ## Commits
 
 - fd99788 board: M5 - the Harness app in the browser, served from the VM (F018-F023)
+- 25e6a02 board: F018 in progress, M5 survey notes
+- 7030836 F018: the main-process modules run under plain node
 
 ## Checks
 
 - 2026-09-04 green: npm run typecheck, npm test, npm run build, node scripts/herdr-check.mjs, node scripts/create-check.mjs, node scripts/dock-check.mjs, node scripts/lavish-check.mjs, node scripts/handy-check.mjs, node scripts/skills-check.mjs, node scripts/review-check.mjs, node scripts/update-check.mjs, node scripts/evidence-check.mjs
+
+## Review, 2026-09-04 09:50
+
+Read against the list by the orchestrator: `src/core/` holds nine files with no `electron`
+import; `host.ts` has the four members the ticket named plus `openUrl` for the handoff; the
+table carries 39 channels and the Electron layer 15, the same 54. `npm run typecheck` 0,
+`npm test` 0 (26 tests). `npm run check` as one chain stops at `lavish-check` with 3 of 15 red
+("serving a plan from the dock prints a url - none on the pane"), and it did so before this
+ticket; every one of the eleven scripts is green alone, run and watched, including `e2e` 25/25
+and `overlay-check` 11/11 after the fixture project got its harness back. Parked on M5.
+
+## Evidence
+
+- 2026-09-04 .factory/artifacts/orbit-factory-board/tickets/done/F018-orbit-6-integration-tests-for-the-action-and-the-t.md
