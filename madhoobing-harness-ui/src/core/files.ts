@@ -21,6 +21,29 @@ export function inside(root: string, target: string): string {
   return resolved
 }
 
+/** The same refusal after symlinks are followed. A link inside the project may point outside
+ *  it, and `inside` cannot see that. The path may name a file that does not exist yet, so
+ *  the deepest ancestor that does exist is the one resolved. */
+export async function realInside(root: string, target: string): Promise<string> {
+  const full = inside(root, target)
+  let existing = full
+  const rest: string[] = []
+  while (!(await fs.lstat(existing).catch(() => null))) {
+    rest.unshift(path.basename(existing))
+    const up = path.dirname(existing)
+    if (up === existing) break
+    existing = up
+  }
+  // A link whose target is missing has no real path: refuse it rather than guess.
+  const [realRoot, realExisting] = await Promise.all([fs.realpath(root), fs.realpath(existing)]).catch(() => {
+    throw new Error('That path is outside the project.')
+  })
+  const real = path.join(realExisting, ...rest)
+  const between = path.relative(realRoot, real)
+  if (between.startsWith('..') || path.isAbsolute(between)) throw new Error('That path is outside the project.')
+  return real
+}
+
 export async function tree(root: string, rel = '', depth = 3): Promise<FileNode[]> {
   const dir = inside(root, rel)
   let entries: import('node:fs').Dirent[]
@@ -60,7 +83,7 @@ export function editable(file: string): boolean {
 }
 
 export async function read(root: string, rel: string): Promise<{ text: string | null; kind: string; ext: string; url: string }> {
-  const full = inside(root, rel)
+  const full = await realInside(root, rel)
   const ext = path.extname(full).toLowerCase()
   const kind = kindOf(full)
   const url = 'file://' + full
@@ -69,7 +92,7 @@ export async function read(root: string, rel: string): Promise<{ text: string | 
 }
 
 export async function write(root: string, rel: string, text: string): Promise<void> {
-  const full = inside(root, rel)
+  const full = await realInside(root, rel)
   if (!editable(full)) throw new Error('That file is read only here.')
   await fs.writeFile(full, text, 'utf8')
 }
