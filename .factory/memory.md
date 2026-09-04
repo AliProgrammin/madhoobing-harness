@@ -263,6 +263,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   is a switch in `.factory/config`. Production is per project, on a human ship comment.
 
 # Try it yourself
+- Harness app on the VM: https://d2s1isbdxjbrjf.cloudfront.net (CloudFront E38BIJ1XBAZWYW, runner port 8080, service harness-ui). First visit sets the password with the token in `~/.harness-ui/setup-token` on the runner. Projects live in `/home/ubuntu/projects`.
 - Runner terminal: run `./factory-bridge/runner-terminal.sh` after `aws login`; it opens http://localhost:7682 with the runner's sessions. Sign in to Claude Code there with `/login` once.
 
 - The factory runner: EC2 `i-0818afbc262c8dc99`, `factory-runner`, t3.xlarge, us-east-1, no inbound

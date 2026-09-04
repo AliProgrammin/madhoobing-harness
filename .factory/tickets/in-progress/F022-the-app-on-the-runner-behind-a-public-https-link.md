@@ -55,3 +55,12 @@ Cloud half done by the orchestrator while F018 builds. Resources, all tagged `fa
 
 Left for the app half: `harness-ui.service`, the TODO project's herdr pane on `tmux attach -t todo`,
 the url in memory and the README, and the proof from the Mac without a port forward.
+
+## In flight, 2026-09-04 12:40
+
+App half: `harness-ui.service` runs `node out/server/index.mjs --projects /home/ubuntu/projects
+--port 8080 --host 0.0.0.0 --trust-proxy --secure-cookies` with `HARNESS_USER_DATA=/home/ubuntu/.harness-ui`;
+`herdr-server.service` and `herdr-session@factory-todo.service` run the session servers; the
+`factory-todo` session has workspace `w1` with a tab "todo session" whose shell runs
+`tmux attach -t todo` through a rule in `~/.bashrc` (`HERDR_ATTACH`). Through the link:
+`GET /` answers 302 to `/setup` over https, and the setup page renders.

@@ -134,3 +134,12 @@ the cycle goes on with the next step and the next project.
 The EC2 runner shows its sessions through ttyd on its own localhost. Run `./factory-bridge/runner-terminal.sh`
 after `aws login`. It forwards the port over SSM and opens `http://localhost:7682`. Sign in to Claude
 Code inside that terminal with `/login`. Switch between project sessions with the tmux keys.
+
+## The Harness app on the runner
+
+The runner serves the Harness app itself at `https://d2s1isbdxjbrjf.cloudfront.net` (service
+`harness-ui`, port 8080 open to CloudFront alone). Projects are the folders in
+`/home/ubuntu/projects`. The first visit asks for the setup token, which sits in
+`~/.harness-ui/setup-token` on the runner; read it in the runner terminal. Each project's
+terminal is a herdr session on the runner (`herdr-session@<project>.service`); the todo project's
+session has a tab that attaches the bridge's tmux session `todo`.
