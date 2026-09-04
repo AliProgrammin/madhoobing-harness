@@ -263,6 +263,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   is a switch in `.factory/config`. Production is per project, on a human ship comment.
 
 # Try it yourself
+- Runner terminal: run `./factory-bridge/runner-terminal.sh` after `aws login`; it opens http://localhost:7682 with the runner's sessions. Sign in to Claude Code there with `/login` once.
 
 - The factory runner: EC2 `i-0818afbc262c8dc99`, `factory-runner`, t3.xlarge, us-east-1, no inbound
   port. Reach it with `aws ssm start-session --target i-0818afbc262c8dc99`, then `sudo -iu ubuntu`.
@@ -315,3 +316,4 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 - 2026-09-04: decision - the factory never shares a checkout with a person. Each factory project gets its own clone or worktree, and the harness hooks in cloud mode apply there alone. On the Mac the Orbit loop was stopped (bridge, session, ttyd) and `Projects/orbit` was set back to `mode: local` after the factory collided with the user's own session. See M4 parked findings.
 - 2026-09-04: the Orbit factory loop runs from its own clone at `~/Documents/Projects/factory/orbit` (cloud mode, test database `orbit_test_factory`, harness files excluded from git). `~/Documents/Projects/orbit` holds no harness file any more. Sessions on the Mac: tmux `orbit` (Claude Code, personal login), `bridge`, `ttyd` on `localhost:7681`.
 - 2026-09-04: decision - Orbit is the ticket system and nothing else. No harness file, no clone, no factory session touches `~/Documents/Projects/orbit`. The bridge is the product: it polls Orbit and drives harness projects in their own folders. The ORBIT project is no longer a bridge target; the first target stays TODO at `~/Documents/Projects/factory-todo`. The night's Orbit board is kept as text under `.factory/artifacts/orbit-factory-board/`. The bridge's token lives in `~/.factory-bridge/env`, placed unread.
+- 2026-09-04: the factory loop now runs on the EC2 runner alone: `factory-bridge.service` (TODO project, token read from SSM at start, nothing on disk), `factory-ttyd.service` on the runner's localhost 7681 attached to tmux `todo`, the todo clone at `/home/ubuntu/projects/factory-todo`. The Orbit clone and the Orbit deploy key were removed from the runner and from GitHub. The Mac runs no bridge and no factory session.
