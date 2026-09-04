@@ -87,3 +87,14 @@ a backup of `/home/ubuntu/projects` with a rehearsed restore.
 - 65fbc3c board: F019 done, F020 in progress
 - fe25ce2 F020: the web server asks for a password, set once with a setup token
 - 45ab1d7 F020: a failed sign-in is one log line, and the seven security checks are in the ticket
+
+## Blind verification, 2026-09-04 11:20
+
+`.factory/artifacts/verify-F020.md`. Three lines PASS, one FAIL: `files:write` over a signed-in
+socket followed a symlink out of the projects dir. Fixed the same hour in `src/core/files.ts`:
+`read` and `write` resolve the deepest existing ancestor with `realpath` before the check, and a
+link with no target is refused. `test/files.test.ts` proves the link, the linked folder, the
+dangling link, `..` and an absolute path. Still to fix here, once F021 lands in
+`src/server/index.ts`: trust `x-forwarded-for` only behind a flag (`--trust-proxy`), check the
+`Origin` header on the WebSocket upgrade against the `Host`, and stop `/setup` showing the user
+data path to anonymous visitors.
