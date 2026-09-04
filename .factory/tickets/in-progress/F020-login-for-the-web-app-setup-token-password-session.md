@@ -30,3 +30,54 @@ setup token that only the VM's owner can read. Nothing else is asked of the user
       `/files` route cannot leave the projects dir (`..`, symlinks) - proved by tests.
 - [ ] The `security-check` skill's seven checks are run against the server and their result is
       written into this ticket.
+
+## Checks
+
+- 2026-09-04 green: npm run typecheck, npm test, node scripts/web-check.mjs, node scripts/e2e.mjs, npm run build
+
+## Security check
+
+Run on 2026-09-04 with the `security-check` skill against `madhoobing-harness-ui/src/server`.
+
+1. Authorization on every read and write - one user, one password: the session is the
+   ownership. `serve` (`src/server/index.ts:381`) answers nothing but `/setup`, `/login` and
+   `/logout` without `signedIn` (`:270`), and `server.on('upgrade')` (`:426`) refuses the
+   socket with 401 before `ws` sees it, so every one of the 54 channels sits behind the same
+   cookie. Ids that arrive: a project id on `/files/<id>/<path>` and on every channel, looked
+   up in the registry, which lists only the folders under `--projects`; a path, refused
+   outside its project by `files.inside` (`src/core/files.ts:17`) and, on the web, by
+   `realInside` (`:108`) which also refuses a symlink that leaves it. Closed.
+2. The client is a claim - the setup token is compared with `timingSafeEqual` against the
+   file (`auth.ts:74`), the password against the scrypt hash (`auth.ts:28`), a new password
+   must be 8 characters or more (`:258`), a form body is capped at 16 KB and must be
+   urlencoded (`:295`), and a session id is a lookup in memory, never decoded. The page's
+   theme is the only thing the browser decides for itself. Closed.
+3. Rate limiting - `/login` and `/setup` share one `RateLimit(5, 10 min, 10 min)` per
+   address (`:257`), and the lock holds for the right password too, proved by
+   `scripts/web-check.mjs`. The address is the last entry of `x-forwarded-for`, the one
+   the proxy appended, else the socket's own (`:282`). Behind the session, `projects:create`
+   and `projects:init` run `npm install` and `git clone` with no limit: deliberately open,
+   the one user asked for them. Left open by design: a visitor who reaches the server
+   directly and not through the proxy can pick the address the limit counts against;
+   F022 must bind the server to the proxy alone.
+4. Dependencies - `package-lock.json` is committed. The runtime tree is four packages:
+   chokidar, gray-matter, node-pty, ws (`npm ls --omit=dev`). No CI workflow exists in this
+   repository, so no audit runs anywhere. `npm audit` did not reach the registry from this
+   machine inside two minutes, twice, so its result is unknown today. Gap: a CI audit.
+5. Seeing it happen - an unexpected error is a 500 and one `console.error` line (`:417`);
+   a wrong password or token is one `console.log` line with the address, and says when the
+   address is locked (`:364`). All of it goes to the process's stdout, so on the VM it is
+   whatever runs the server that keeps it: F022 must give it a journal and a person who
+   reads it. No tracker, no alert. Gap.
+6. Secrets - the setup token and the password hash live under `~/.harness-ui/`, mode 600,
+   never in the repository; the token is deleted once used; nothing is logged but the
+   address of a failure. No `VITE_` or `import.meta.env` value in `src`. `.env` is ignored.
+   The only `credentials.md` tracked is the empty template in `resources/harness`. Closed.
+7. Backups - nothing on the VM is backed up: the projects folder, `~/.harness-ui/password`
+   and the registry. Losing the password file means a restart with a new setup token,
+   which is the recovery path and needs no backup; losing the projects folder loses the
+   work. Gap, and F022's to close: name what is backed up, where, and a restore date.
+
+Fixes worth a ticket, in the order an attacker would meet them: bind the server to the
+proxy alone and give its stdout a journal (F022); a CI audit of the four runtime packages;
+a backup of `/home/ubuntu/projects` with a rehearsed restore.

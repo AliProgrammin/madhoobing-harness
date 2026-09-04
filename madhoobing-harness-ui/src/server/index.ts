@@ -338,6 +338,7 @@ async function serveAuth(req: http.IncomingMessage, res: http.ServerResponse, ro
     const password = form?.get('password') ?? ''
     if (!(await auth.checkSetupToken(token))) {
       limiter.failed(addr)
+      console.log(`harness web: wrong setup token from ${addr}${limiter.blocked(addr) ? ', address locked' : ''}`)
       return html(res, 403, setupPage(auth.tokenFile, 'That setup token is wrong.')), true
     }
     if (password.length < PASSWORD_MIN)
@@ -360,6 +361,7 @@ async function serveAuth(req: http.IncomingMessage, res: http.ServerResponse, ro
     if (!(await auth.checkPassword(form?.get('password') ?? ''))) {
       limiter.failed(addr)
       const now = limiter.blocked(addr)
+      console.log(`harness web: wrong password from ${addr}${now ? ', address locked' : ''}`)
       return html(res, 401, loginPage(now ? `Wrong password. Try again in ${minutes(now)}.` : 'Wrong password.')), true
     }
     limiter.clear(addr)
