@@ -40,3 +40,10 @@ one fixed folder.
 
 Keep the Electron build and the web build from one renderer source; a build flag selects the
 bridge. The browser tab is F021; leave it a plain frame here.
+
+## Commits
+
+- 354a69e board: F019 evidence in the ticket modal
+- 466b6cd F019: the ticket modal shows the evidence that proves it
+- 2a990f1 board: F019 ticket written
+- 4d6c1f7 board: F019 to done
