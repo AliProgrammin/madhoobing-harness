@@ -6,9 +6,12 @@ import type { Project } from '@shared/types'
 type Line = { level: string; text: string; source: string; line: number }
 
 /** The viewport is a hole in the renderer. A native Chromium view sits over it, so the
- *  slot below has to report its rect on every layout change or the two drift apart. */
+ *  slot below has to report its rect on every layout change or the two drift apart.
+ *  In the browser there is no native view: the slot holds a frame, and this panel is the
+ *  frame's address bar, history and reload. */
 export function BrowserPanel({ project }: { project: Project }): React.JSX.Element {
   const say = useStore((s) => s.say)
+  const web = window.harness.platform === 'web'
   // A native view cannot be drawn under HTML, so while something is over the app the page
   // steps aside and comes back when it closes.
   const covered = useStore((s) => s.palette || s.creating || s.modal)
@@ -17,6 +20,37 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   const [typed, setTyped] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [showConsole, setShowConsole] = useState(true)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const at = useRef('')
+  const past = useRef<string[]>([])
+
+  /** Where the frame is, as the bar writes it. On this origin the frame's location is
+   *  readable, and a root path a link took it to belongs to the same port; elsewhere the
+   *  frame is a black box, and its src is the best answer. */
+  const where = (): string => {
+    const f = frame.current
+    if (!f) return ''
+    try {
+      const l = f.contentWindow!.location
+      if (l.href === 'about:blank') return ''
+      const port = /^\/preview\/(\d+)/.exec(at.current)?.[1]
+      const pathname = port && !l.pathname.startsWith('/preview/') ? `/preview/${port}${l.pathname}` : l.pathname
+      return l.origin + pathname + l.search + l.hash
+    } catch {
+      return f.src
+    }
+  }
+
+  /** The bar and the frame follow a url. The frame's src is set by hand: React setting it
+   *  again would reload a page the frame reached by itself. */
+  const land = (u: string, remember = true): void => {
+    if (remember && at.current && u !== at.current) past.current.push(at.current)
+    at.current = u
+    setUrl(u)
+    setTyped(u)
+    const f = frame.current
+    if (f && where() !== new URL(u, location.href).href) f.src = u
+  }
 
   useEffect(() => {
     const place = (): void => {
@@ -46,23 +80,50 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
     return window.harness.on('preview:console', () => void pull())
   }, [])
 
-  useEffect(() => window.harness.on('preview:url', (u: string) => { setUrl(u); setTyped(u) }), [])
+  useEffect(() => window.harness.on('preview:url', (u: string) => land(u)), [])
 
   // The page can already be loaded before this panel exists - an agent handing a url over
   // opens it, then this mounts. Ask what is showing rather than assuming a default.
   useEffect(() => {
     void window.harness.preview.current().then((r) => {
-      if (r.ok && r.data) {
-        setUrl(r.data)
-        setTyped(r.data)
-      }
+      if (r.ok && r.data) land(r.data, false)
     })
   }, [])
 
   const go = (target: string): void => {
-    const full = /^[a-z]+:\/\//i.test(target) || target.startsWith('file://') ? target : `http://${target}`
+    const full = /^[a-z]+:\/\//i.test(target) || target.startsWith('file://') || target.startsWith('/') ? target : `http://${target}`
     setUrl(full)
     void window.harness.preview.navigate(full)
+  }
+
+  const back = (): void => {
+    if (!web) return void window.harness.preview.back()
+    const prev = past.current.pop()
+    if (!prev) return
+    land(prev, false)
+    void window.harness.preview.navigate(prev)
+  }
+
+  const reload = (): void => {
+    setLines([])
+    if (!web) return void window.harness.preview.reload()
+    const f = frame.current
+    if (!f) return
+    try {
+      f.contentWindow!.location.reload()
+    } catch {
+      // Another origin: the frame's location is closed to us, so load its url again.
+      f.src = at.current
+    }
+  }
+
+  /** A link followed inside the frame: the bar and the server keep up. */
+  const followed = (): void => {
+    const here = where()
+    if (!here || here === new URL(at.current, location.href).href) return
+    const u = here.startsWith(location.origin + '/') ? here.slice(location.origin.length) : here
+    land(u)
+    void window.harness.preview.navigate(u)
   }
 
   const errors = lines.filter((l) => l.level === 'error').length
@@ -71,17 +132,10 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   return (
     <div className="br">
       <div className="br-bar">
-        <button className="iconbtn" title="Back" onClick={() => void window.harness.preview.back()}>
+        <button className="iconbtn" title="Back" onClick={back}>
           <Icon name="back" size={14} />
         </button>
-        <button
-          className="iconbtn"
-          title="Reload"
-          onClick={() => {
-            setLines([])
-            void window.harness.preview.reload()
-          }}
-        >
+        <button className="iconbtn" title="Reload" onClick={reload}>
           <Icon name="reload" size={14} />
         </button>
         <form
@@ -129,12 +183,10 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
       </div>
 
       <div className="br-view" ref={slot}>
-        {/* In the browser there is no native view to lay over this slot: the page is a
-            plain frame here, and F021 makes it a full browser tab. */}
-        {window.harness.platform === 'web' && url && !covered && (
-          <iframe src={url} title="Preview" style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
+        {web && (
+          <iframe ref={frame} title="Preview" onLoad={followed} style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
         )}
-        {covered && (
+        {!web && covered && (
           <div className="br-paused">
             <span className="dim3" style={{ fontSize: 12 }}>
               The page is behind this. It comes back when you close it.

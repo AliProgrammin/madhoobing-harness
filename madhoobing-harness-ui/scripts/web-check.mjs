@@ -5,6 +5,7 @@
 // made here, by the vendored CLI, in a folder that is removed at the end - a check that
 // depends on a folder outside the repo is fragile.
 import { chromium } from 'playwright'
+import { WebSocketServer } from 'ws'
 import { promises as fs } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 import http from 'node:http'
@@ -67,12 +68,14 @@ server.stdout.on('data', (d) => (serverLog += d))
 server.stderr.on('data', (d) => (serverLog += d))
 
 let browser = null
+let tiny = null
 let closed = false
 const shutdown = async () => {
   if (closed) return
   closed = true
   await browser?.close().catch(() => {})
   server.kill('SIGTERM')
+  tiny?.close(() => {})
   for (const name of ['web-alpha', 'web-beta', 'web-gamma'])
     try {
       execFileSync('herdr', ['--session', name, 'server', 'stop'], { stdio: 'ignore' })
@@ -335,6 +338,98 @@ await page.waitForFunction(() => document.querySelectorAll('.lane').length >= 3,
 const lanes = await page.locator('.lane').count()
 check('the list shows every project in the folder', lanes === 3, `${lanes} lanes`)
 await shot('36-web-three')
+
+// the browser tab: a project's own server on the VM, reached through this origin.
+// A tiny dev server stands in for it: a page with one root-relative script and one
+// root-relative image, a second page, a redirect to it, and a socket that echoes.
+const served = []
+tiny = http.createServer((req, res) => {
+  served.push(req.url)
+  if (req.url === '/') return res.writeHead(200, { 'content-type': 'text/html' }).end('<h1 id="hello">Hello from the port</h1><img id="pic" src="/pic.png"><script src="/app.js"></script>')
+  if (req.url === '/second') return res.writeHead(200, { 'content-type': 'text/html' }).end(`<h1 id="hello">The second page from ${req.headers.host}</h1><a id="home" href="/">home</a>`)
+  if (req.url === '/go') return res.writeHead(302, { location: '/second' }).end()
+  if (req.url === '/app.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end('document.documentElement.dataset.asset = "loaded"')
+  if (req.url === '/pic.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(png)
+  if (req.url === '/cookies') return res.writeHead(200, { 'content-type': 'text/plain' }).end(req.headers.cookie ?? 'none')
+  res.writeHead(404).end()
+})
+new WebSocketServer({ server: tiny, path: '/echo' }).on('connection', (ws) => ws.on('message', (m) => ws.send(`echo ${m}`)))
+await new Promise((r) => tiny.listen(0, '127.0.0.1', r))
+const port = tiny.address().port
+const other = port + 1
+
+// an agent hands the url over: the handoff file opens the project on its browser tab
+await fs.mkdir(path.join(alpha, '.factory', 'state'), { recursive: true })
+await fs.writeFile(path.join(alpha, '.factory', 'state', 'browser.url'), `http://localhost:${port}/\n`)
+await page.waitForSelector('iframe[title="Preview"]', { timeout: 10_000 })
+const preview = page.frameLocator('iframe[title="Preview"]')
+await preview.locator('#hello').waitFor({ timeout: 10_000 })
+const barShows = () => page.locator('.br-bar .url input').inputValue()
+check('a handed-over localhost url opens the project on the browser tab, rewritten to /preview', (await barShows()) === `/preview/${port}/` && (await page.locator('.topbar').innerText()).includes('web-alpha'), await barShows())
+check('the frame shows the page from the port', (await preview.locator('#hello').innerText()) === 'Hello from the port')
+await preview.locator('html[data-asset="loaded"]').waitFor({ timeout: 5000 })
+const asset = await preview.locator('#pic').evaluate((el) => ({ width: el.naturalWidth, src: el.src }))
+check('its root-relative script and image load through the proxy', served.includes('/app.js') && served.includes('/pic.png') && asset.width === 2, `${asset.src} ${asset.width}px`)
+await shot('37-web-preview')
+
+// the bar: navigate, back, reload
+await page.fill('.br-bar .url input', `localhost:${port}/second`)
+await page.press('.br-bar .url input', 'Enter')
+await preview.locator('#hello', { hasText: 'second page' }).waitFor({ timeout: 5000 })
+check('a url typed in the bar opens through the proxy, and the port sees localhost', (await barShows()) === `/preview/${port}/second` && (await preview.locator('#hello').innerText()) === `The second page from localhost:${port}`, await barShows())
+await preview.locator('#home').click()
+await preview.locator('#hello', { hasText: 'Hello from' }).waitFor({ timeout: 5000 })
+check('a link followed inside the frame moves the bar', (await barShows()) === `/preview/${port}/`, await barShows())
+await page.click('.br-bar [title="Back"]')
+await preview.locator('#hello', { hasText: 'second page' }).waitFor({ timeout: 5000 })
+check('back returns to the page before', (await barShows()) === `/preview/${port}/second`, await barShows())
+const before = served.length
+await page.click('.br-bar [title="Reload"]')
+for (let i = 0; i < 20 && served.length === before; i++) await page.waitForTimeout(100)
+check('reload asks the port again', served.length > before && served[served.length - 1] === '/second', `${served.length - before} requests`)
+const echo = await page.evaluate(
+  (p) =>
+    new Promise((resolve) => {
+      const ws = new WebSocket(`ws://${location.host}/preview/${p}/echo`)
+      ws.onopen = () => ws.send('ping')
+      ws.onmessage = (e) => {
+        resolve(String(e.data))
+        ws.close()
+      }
+      ws.onerror = () => resolve('error')
+      setTimeout(() => resolve('timeout'), 5000)
+    }),
+  port,
+)
+check('a websocket to the port goes through the proxy', echo === 'echo ping', echo)
+
+// the rules, at the door
+const forbidden = await get(`${BASE}/preview/${other}/`, auth)
+check('/preview refuses a port the app was not told about', forbidden.status === 403, `${forbidden.status}`)
+const noSessionPreview = await get(`${BASE}/preview/${port}/`)
+check('/preview answers 401 without a session', noSessionPreview.status === 401, `${noSessionPreview.status}`)
+check('the socket upgrade to /preview is refused without a session', (await request('GET', `${BASE}/preview/${port}/echo`, { headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==' } })).status === 401)
+const direct = await get(`${BASE}/preview/${port}/`, auth)
+const previewCookie = String(direct.headers['set-cookie'] ?? '')
+check('/preview with the session serves the page and remembers the port in a cookie', direct.status === 200 && direct.body.includes('Hello from the port') && previewCookie.includes(`harness_preview=${port}; Path=/; HttpOnly`), previewCookie)
+const rootAsset = await get(`${BASE}/app.js`, { cookie: `${cookie}; harness_preview=${port}` })
+check('a root path with the port cookie goes to the port', rootAsset.status === 200 && rootAsset.body.includes('dataset.asset'), `${rootAsset.status} ${rootAsset.type}`)
+const rootNoCookie = await get(`${BASE}/app.js`, auth)
+check('a root path without the port cookie is the app', rootNoCookie.status === 200 && rootNoCookie.type.startsWith('text/html'), `${rootNoCookie.status} ${rootNoCookie.type}`)
+const rootPage = await get(`${BASE}/`, { cookie: `${cookie}; harness_preview=${port}` })
+check('the page at / stays the app with the port cookie', rootPage.status === 200 && rootPage.body.includes('<div id="root">'), `${rootPage.status}`)
+const framedRoot = await get(`${BASE}/`, { cookie: `${cookie}; harness_preview=${port}`, 'sec-fetch-dest': 'iframe' })
+check('a frame asking for / gets the port\'s home', framedRoot.status === 200 && framedRoot.body.includes('Hello from the port'), `${framedRoot.status}`)
+const staleCookie = await get(`${BASE}/app.js`, { cookie: `${cookie}; harness_preview=${other}` })
+check('a port cookie the app was not told about is ignored', staleCookie.status === 200 && staleCookie.type.startsWith('text/html'), `${staleCookie.status} ${staleCookie.type}`)
+const redirected = await get(`${BASE}/preview/${port}/go`, auth)
+check('a redirect from the port stays under /preview', redirected.status === 302 && location(redirected) === `/preview/${port}/second`, location(redirected))
+const upstreamCookies = await get(`${BASE}/preview/${port}/cookies`, { cookie: `${cookie}; harness_preview=${port}; theirs=1` })
+check('the session and port cookies never reach the port', upstreamCookies.body === 'theirs=1', upstreamCookies.body)
+tiny.closeAllConnections()
+await new Promise((r) => tiny.close(r))
+const gone = await get(`${BASE}/preview/${port}/`, auth)
+check('a port with nothing listening answers 502', gone.status === 502, `${gone.status}`)
 
 // sign out from the page, and the door is shut again
 await page.click('[aria-label="Sign out"]')

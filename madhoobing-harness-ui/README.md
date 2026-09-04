@@ -69,7 +69,10 @@ npm run dist         # a signed-by-nobody .dmg in dist/
 `npm run web` asks for a password. The first visit sets it: the page asks for the setup
 token the server wrote to `~/.harness-ui/setup-token`, then the password. After that every
 browser signs in once, and `Sign out` in the top bar ends that session. Behind an https
-proxy the cookie is marked Secure; pass `--secure-cookies` to force it.
+proxy the cookie is marked Secure; pass `--secure-cookies` to force it. On the web the Browser
+tab is a frame: a `http://localhost:<port>` url handed over or typed opens as
+`/preview/<port>/` on the app's origin, proxied to that port, so a project's dev server works
+from a phone. Only ports the app was told about are proxied.
 
 `npm run check` drives the real app through Playwright's Electron runner with the window
 rendered offscreen, so it can run while you work. It covers the dashboard and panels, the
