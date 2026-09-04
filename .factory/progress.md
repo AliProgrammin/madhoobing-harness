@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-04 09:22
+You asked for: F019
+- Serve the Harness app from the VM in the browser
+- The app now runs as a web page from a plain Node server: project list, board, files, artifacts and the live terminal, all from one fixed projects folder, with no folder dialogs. Proved by 19 browser checks on this Mac.
+- Next: the login (F020), then the browser tab (F021), then the server goes on the VM behind your link (F022).
+- Nothing needed from you.
+
 ## 2026-09-04 09:08
 You asked for: F018
 - Serve the Harness app from the VM in the browser

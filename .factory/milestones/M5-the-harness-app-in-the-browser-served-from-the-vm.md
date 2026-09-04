@@ -47,3 +47,7 @@ herdr ships a `herdr-linux-x86_64` release binary (v0.8.2).
   server) changes what the pane prints. Not caused by F018.
 - 2026-09-04: `herdr-check.mjs` and `create-check.mjs` need a running default herdr server and
   nothing starts one; on this Mac a tmux session `herdr` now runs `herdr server`.
+- 2026-09-04 (F019): `README.md` in the app still lists `src/main/factory.ts` and friends under
+  "How it is put together"; they moved to `src/core` in F018. Theme on the web is stored per
+  browser, but the mount effect still follows the OS light preference, the same as Electron.
+  "Reveal" buttons stay visible on the web and do nothing.
