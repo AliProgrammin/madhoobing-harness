@@ -2,6 +2,20 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-04 10:00
+You asked for: F021
+- Serve the Harness app from the VM in the browser
+- The Browser tab works on the web: a URL bar, and a project's own dev server on the VM opens inside the app through the app's own link, so it works from a phone too.
+- Next: the server goes on the VM behind your link (F022), then the end-to-end proof (F023).
+- Nothing from you.
+
+## 2026-09-04 10:00
+You asked for: F020
+- Serve the Harness app from the VM in the browser
+- The web app now has a login. The first visitor sets the password with a token that only the machine's owner can read. After that, every page, file and terminal socket needs the session. A blind check tried to break it, found one hole in file writes, and that hole is closed and tested.
+- Next: the server goes on the VM behind your link (F022).
+- Nothing from you.
+
 ## 2026-09-04 09:22
 You asked for: F019
 - Serve the Harness app from the VM in the browser

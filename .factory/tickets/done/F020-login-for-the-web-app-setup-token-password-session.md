@@ -35,6 +35,7 @@ setup token that only the VM's owner can read. Nothing else is asked of the user
 
 - 2026-09-04 green: npm run typecheck, npm test, node scripts/web-check.mjs, node scripts/e2e.mjs, npm run build
 - 2026-09-04 green: npm run typecheck, npm test (9 files, 44 tests, files.test.ts new)
+- 2026-09-04 green: npm run build:web, node scripts/web-check.mjs (67/67, --trust-proxy, origin check), npm test (44)
 
 ## Security check
 
@@ -88,6 +89,11 @@ a backup of `/home/ubuntu/projects` with a rehearsed restore.
 - 65fbc3c board: F019 done, F020 in progress
 - fe25ce2 F020: the web server asks for a password, set once with a setup token
 - 45ab1d7 F020: a failed sign-in is one log line, and the seven security checks are in the ticket
+- 7d28f10 board: F020 in review, F021 in progress
+- 4f36e11 F020: read and write refuse a symlink that leaves the project, dangling links included
+- f4929e8 board: F020 verification recorded
+- c530610 board: F020 checks
+- ce1f76b F020: x-forwarded-for trusted only with --trust-proxy, the socket upgrade checks Origin, the setup page names no path
 
 ## Blind verification, 2026-09-04 11:20
 
@@ -99,3 +105,14 @@ dangling link, `..` and an absolute path. Still to fix here, once F021 lands in
 `src/server/index.ts`: trust `x-forwarded-for` only behind a flag (`--trust-proxy`), check the
 `Origin` header on the WebSocket upgrade against the `Host`, and stop `/setup` showing the user
 data path to anonymous visitors.
+
+## Evidence
+
+- 2026-09-04 .factory/artifacts/verify-F020-app.png (local only)
+- 2026-09-04 .factory/artifacts/verify-F020-curl.log (local only)
+- 2026-09-04 .factory/artifacts/verify-F020-login.png (local only)
+- 2026-09-04 .factory/artifacts/verify-F020-playwright.log (local only)
+- 2026-09-04 .factory/artifacts/verify-F020-server.log (local only)
+- 2026-09-04 .factory/artifacts/verify-F020-vitest.log (local only)
+- 2026-09-04 .factory/artifacts/verify-F020-ws.log (local only)
+- 2026-09-04 .factory/artifacts/verify-F020.md

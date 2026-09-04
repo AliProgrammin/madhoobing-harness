@@ -50,3 +50,18 @@ VM is reachable through the app's origin, so it works from a phone too.
 ## Checks
 
 - 2026-09-04 green: npm run typecheck, npm test, node scripts/web-check.mjs, node scripts/e2e.mjs
+- 2026-09-04 green: node scripts/web-check.mjs (67/67 after the F020 hardening, run by the orchestrator)
+
+## Review, 2026-09-04 12:05
+
+Read against the list by the orchestrator. The URL bar with navigate, reload and back is web
+only; localhost urls become `/preview/<port>/...`; a port is proxied only after a handoff or a
+typed navigate named it; 403 for another port, 502 for nothing listening, 401 without a session;
+the proof starts its own http and ws server and reads its text and a root-relative asset through
+the frame. `node scripts/web-check.mjs` 67/67 after the F020 hardening. Left as the agent noted:
+one port per browser at a time, the bar shows the proxied form of the url.
+
+## Commits
+
+- 7d28f10 board: F020 in review, F021 in progress
+- 4fb5524 F021: the web Browser tab is a frame with a bar, and localhost ports are proxied under /preview
