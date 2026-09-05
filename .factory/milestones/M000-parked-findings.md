@@ -89,6 +89,19 @@ and F032's new path where a file attached with a reply reaches the session.
 `factory-bridge/README.md` already states the rule: "Give the bridge its own user; ours is
 Factory." The evidence browser does sign in as `factory@orbit.app`. The PAT does not match it.
 
-The fix is config, not code: create an Orbit user for the factory, mint its PAT with the scopes the
-bridge needs (including `attachments:read`), and put it in the SSM parameter `/factory/orbit-env`.
-That is the user's own external state and their credential to place, so it is parked, not done.
+This is not a new finding. F026 already carries it and already waits on the user: "Create a Factory
+API token at Orbit Settings, Tokens and place it as ORBIT_TOKEN in SSM /factory/orbit-env." Its
+"Done when" list has the test for it. Kept here only as the live symptom, measured on the runner
+today. Do not open a second ticket; F026 is the record.
+
+### Playwright has no chrome on the factory runner, 2026-09-05
+Found on AIPICK-6, the first real ticket with an attachment. The madhoobdev session tried to take
+the screenshot its own "Done when" list asked for and got `TimeoutError: Timeout ... ms exceeded`.
+It reported the cause itself: `npx playwright install chrome` was never run on the runner.
+
+So a ticket whose proof is a screenshot cannot prove itself, on any codebase on this machine. C001
+in madhoobdev went to done with that line unproven. Every future UI ticket meets the same wall, and
+the `browser-qa` skill depends on it.
+
+One command on the runner fixes it. It installs a browser, which is runner state, so it waits for
+the user to say go.
