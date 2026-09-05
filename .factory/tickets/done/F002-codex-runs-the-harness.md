@@ -65,3 +65,14 @@ recovery has a home here when we get to it.
 ## Commits
 
 - 1db76db The harness runs its own board, and M1 is filed
+- b6c949e F002: Codex runs the harness
+
+## Checks
+
+- 2026-09-05 green: cd madhoob-harness && npm test
+
+## Evidence
+
+- 2026-09-05 .factory/artifacts/F002-codex-live-budget.txt
+- 2026-09-05 .factory/artifacts/F002-codex-live-continues.txt
+- 2026-09-05 .factory/artifacts/F002-codex-live-pause.txt

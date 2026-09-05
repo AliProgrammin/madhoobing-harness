@@ -2448,6 +2448,27 @@ test("the hook still says a session's own in-progress ticket once, then stays qu
   assert.equal(hook(dir), null, "one nudge, then silence, because its own build is in flight");
 });
 
+// B011: the note about background work is said in each host's own terms. Claude Code's
+// background tasks report back into the session, so on that host waiting is right and the
+// note says so; the engine's own words name no host's mechanism.
+test("the background note is said in Claude's terms on Claude and neutrally elsewhere", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  const bg = { background_tasks: [{ id: "b1" }] };
+  let note = null;
+  for (let i = 0; i < 4 && !note; i++) note = hook(dir, bg);
+  assert.match(note.hookSpecificOutput.additionalContext, /its report is the wake-up/);
+
+  const decide = await engine(dir);
+  fs.rmSync(path.join(dir, ".factory/state/keep-going-bg-eng"), { force: true });
+  let said = null;
+  for (let i = 0; i < 4 && !said?.text; i++) said = decide({ ...ENGINE_INPUT, cwd: dir, backgroundBusy: true });
+  assert.equal(said.kind, "say");
+  assert.match(said.text, /^Background tasks are still running/);
+  assert.doesNotMatch(said.text, /Claude/);
+});
+
 // ─────────────────────────────────────────── the Codex adapter
 
 // One line of a Codex rollout transcript as codex 0.153.4 writes it: an executed command is an

@@ -5,6 +5,7 @@ milestone:
 blocked-by: [C005, F002]
 waiting-on:
 owner: agent
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -30,4 +31,24 @@ The user accepted a Codex-specific correction and asked that memory prevent coll
 
 ## Status
 
-Recorded for implementation. No runtime behavior was changed by this memory update. B010's earlier broad wording is historical, not the current approved scope.
+Closed on 2026-09-05 with F001, F002 and C005.
+
+Source changes: the Claude adapter says the background note in Claude's own terms ("its report is
+the wake-up"), and the engine's note names no host. The agreement keeps the common completion
+rule; host mechanisms live in the adapters. Codex gets its own Stop hook adapter (F002).
+
+Deployed behavior, proved live on codex-cli 0.153.4 in scratch projects: a premature stop is
+blocked and Codex does the work (F002-codex-live-continues.txt); a child job is spawned, waited
+on, collected and its ticket closed in one turn (B011-codex-child-job.txt); a real credential
+need is recorded with `ticket wait` and the stop stands (B011-codex-credential-wait.txt);
+`./factory pause` wins (F002-codex-live-pause.txt); the budget of 6 ends a stalled loop
+(F002-codex-live-budget.txt).
+
+Not proved: a wait timeout on a Codex child (no run exceeded a wait in these proofs). Not
+applied: the user's own projects were not updated, at the user's request on 2026-09-05; they
+receive the fix through `factory update` when the user runs it.
+
+## Commits
+
+- 9a0b053 B011: Record Codex scope and preserve the working Claude flow
+- 3bfc718 board: the work-loop repair goal - C005 filed, B001 and F001 criteria updated, C001 and B011 re-ordered

@@ -67,11 +67,18 @@ const decision = decide({
   maxContinuations: MAX_CONTINUATIONS,
 });
 
+// Claude Code's own wait flow: a background task reports back into the session when it ends,
+// so a turn that ends while one runs is a pause, and the report is the wake-up. The engine's
+// note about background work is host-neutral; on this host it is said in this host's terms.
+const CLAUDE_BACKGROUND_NOTE =
+  "Waiting on background work is right - its report is the wake-up. One note, said once: the board has open work and has not moved across the last few stops. When the next report lands, collect it, verify it, and check that its ticket moves too.";
+
 // A Stop hook that writes anything at all wakes the agent again, additionalContext included:
 // it is softer than decision:"block" but it is still a continuation.
 if (decision.kind === "say") {
+  const text = decision.key.startsWith("bg:") ? CLAUDE_BACKGROUND_NOTE : decision.text;
   process.stdout.write(
-    JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: decision.text } }) + "\n",
+    JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: text } }) + "\n",
   );
 } else if (decision.kind === "push") {
   process.stdout.write(JSON.stringify({ decision: "block", reason: decision.reason }) + "\n");
