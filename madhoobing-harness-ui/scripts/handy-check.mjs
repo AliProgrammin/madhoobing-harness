@@ -34,15 +34,25 @@ await page.waitForTimeout(1500)
 
 const icon = page.locator('.tabs .iconbtn[title="What you need to try this project"]')
 check('the header offers the notes', (await icon.count()) === 1)
-await icon.click()
-await page.waitForSelector('.handy', { timeout: 5000 })
-const text = await page.locator('.handy').innerText()
-check('a url from memory.md is there', /example\.test\/login/.test(text))
-check('and a note that is not a url', /Seeded org/.test(text))
-check('a credential from credentials.md is there', /hunter2/.test(text), text.replace(/\s+/g, ' ').slice(0, 100))
-const tags = await page.locator('.handy-row:has-text("hunter2") .handy-tag').allInnerTexts()
-check('and it is marked as local', tags.map((s) => s.toLowerCase()).includes('local'), JSON.stringify(tags))
-check('the template placeholders are not shown', !/someone@example\.com|demo@example\.com/.test(text))
+check('and the strip is open before any click', (await page.locator('.handy').count()) === 1)
+const groups = page.locator('.handy-group')
+check('two groups, each named after its file',
+  /memory\.md/.test(await groups.nth(0).locator('.handy-head').innerText()) &&
+  /credentials\.md/.test(await groups.nth(1).locator('.handy-head').innerText()))
+const memory = await groups.nth(0).innerText()
+check('a url from memory.md is there', /example\.test\/login/.test(memory))
+check('and a note that is not a url', /Seeded org/.test(memory))
+check('the template placeholders are not shown', !/someone@example\.com|demo@example\.com/.test(memory))
+let creds = await groups.nth(1).innerText()
+check('a credential label from credentials.md is there', /Staging admin/.test(creds), creds.replace(/\s+/g, ' ').slice(0, 100))
+check('and its value is masked', !/hunter2/.test(creds) && (await page.locator('.handy-body[data-masked]').count()) === 1)
+await page.evaluate(() => { navigator.clipboard.writeText = (t) => { window.__copied = t; return Promise.resolve() } })
+await page.locator('.handy-row:has-text("Staging admin") .btn:has-text("Copy")').click()
+check('Copy hands over the real value while masked', (await page.evaluate(() => window.__copied)) === 'admin@example.test / hunter2')
+await groups.nth(1).locator('.btn-flat:has-text("Reveal")').click()
+await page.waitForTimeout(200)
+creds = await groups.nth(1).innerText()
+check('Reveal shows the value', /hunter2/.test(creds))
 await page.screenshot({ path: '.factory/artifacts/e2e/26-handy.png' })
 
 // The whole point of the panel: one click and the app is on that page.
@@ -51,9 +61,19 @@ await page.waitForTimeout(1500)
 const bar = await page.inputValue('.url input').catch(() => '')
 check('opening a url puts it in the app browser', bar.startsWith('https://example.test'), bar || '(empty)')
 
-await page.locator('.handy .btn-flat').click()
+// Edit opens the file itself, in the Files tab.
+await groups.nth(1).locator('.btn-flat:has-text("Edit")').click()
+await page.waitForTimeout(1200)
+check('Edit opens credentials.md in the Files tab',
+  (await page.locator('.tab[aria-selected="true"]').innerText()) === 'Files' &&
+  (await page.locator('.ed-head .chip').innerText().catch(() => '')) === 'credentials.md')
+
+await page.locator('.handy .btn-flat:has-text("hide")').click()
 await page.waitForTimeout(300)
 check('and it hides again', (await page.locator('.handy').count()) === 0)
+await icon.click()
+await page.waitForTimeout(300)
+check('and the header brings it back', (await page.locator('.handy').count()) === 1)
 
 // The values must never be committable.
 const ignore = await fs.readFile(path.join(project, '.gitignore'), 'utf8')

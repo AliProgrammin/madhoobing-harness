@@ -257,7 +257,7 @@ function HandyPanel({
           {secrets.some((n) => !n.heading) && (
             <button className="btn-flat" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>
               <Icon name="eye" size={12} />
-              {revealed ? 'Hide values' : 'Reveal'}
+              {revealed ? 'Mask' : 'Reveal'}
             </button>
           )}
           {handy.hasCredentials ? (
