@@ -1,0 +1,96 @@
+F004 - OpenCode plugin, live proof on 2026-09-05
+
+Host: opencode 1.18.27 (Homebrew), model gpt-5.6-terra-fast. Scratch project oc-live2 under the session scratchpad, created with factory create, one ticket F001 'Write the word hello into hello.txt'.
+
+Setup: opencode serve --port 4713 in the project, then opencode run --attach http://127.0.0.1:4713 --dir <project> with the prompt:
+  "Your goal is ticket F001 on this project's board. First step only: run ./factory next --json and report in one line what it returned. Then stop."
+
+Plugin log (a scratch copy of the shipped plugin with file logging added):
+2026-09-05T14:39:27.554Z plugin loaded
+2026-09-05T14:39:40.138Z idle ses_f8dfd66c4ffeJ4qWe0Ia0p39iG
+2026-09-05T14:39:40.164Z tookWork=true inContinuation=false
+2026-09-05T14:39:40.203Z decision {"kind":"push","reason":"The board still has unblocked work: F001 - Write the word hello into hello.txt.\nF001 is the ne
+2026-09-05T14:42:37.065Z idle ses_f8dfd66c4ffeJ4qWe0Ia0p39iG
+2026-09-05T14:42:37.068Z prompt returned msg_07205596b001553FnxCbcsToB2
+2026-09-05T14:42:37.101Z tookWork=true inContinuation=true
+2026-09-05T14:42:37.103Z decision {"kind":"allow"}
+
+Result: the agent stopped after its one line. The plugin pushed the engine's reason as a new prompt. The agent moved F001 to in-progress, wrote hello.txt, recorded checks, committed, moved F001 to in-review, then done, ran factory report, and ran factory next (action: plan). The idle that ended the pushed turn arrived 3 ms before the prompt call returned, the engine saw the board move, and allowed the stop.
+
+Board after: done/F001. hello.txt: hello
+
+Session transcript (role, tool, first bytes):
+== user msg_072029a4f001ufcugJfvD1fPr2
+  text: "Your goal is ticket F001 on this project's board. First step only: run ./factory next --json and report in one line what it returned. Then stop."
+== assistant msg_072029a61001EA98W7xkkbIuPQ
+  tool: bash {"command":"./factory next --json","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c -> { |   "command": "next", |   "action": "implement", |   "item": "F001", |   "title": "Write the word hello into hello.txt", |   "p
+== assistant msg_07202ba4e001nwDOA6NIlb9kTJ
+  text: `./factory next --json` returned F001: “Write the word hello into hello.txt” (`todo`; action: `implement`).
+== user msg_07202c8af0015s4HierGPYxK84
+  text: The board still has unblocked work: F001 - Write the word hello into hello.txt. | F001 is the next unblocked item. |  | AGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval. | If this item belongs to the current goal: ./factory ticket move F001 in-progress |  | The legitimate task stops: the goal is verified, a plan awaits approval, or every remaining item has a real recorded external blocker. A running ch
+== assistant msg_07202c8be001nRcnTy5fCP6Pog
+  text: I will take F001, check its required proof, write the file, and verify it.
+  tool: bash {"command":"./factory help","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scra -> factory - work items for a project, for agents and humans |  |   create     Create a new project from the basic template. |   
+== assistant msg_07202db4f001HlDEOUGUf9ZI48
+  tool: read {"filePath":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/oc-live2/.factory/t -> <path>/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c
+  tool: bash {"command":"git status --short","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/ ->  M .factory/hooks/engine.mjs |  M .opencode/plugins/keep-going.js | ?? .factory/tickets/todo/F001-write-the-word-hello-into-
+== assistant msg_07202f131001hKCGGvaR5vF4ok
+  tool: bash {"command":"./factory ticket move F001 in-progress","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be -> F001  todo -> in-progress | 
+== assistant msg_0720309e6001PfyFzbW9d9GweO
+  text: F001 requires one new file. I will add exactly `hello` and then check its bytes.
+  tool: apply_patch {"patchText":"*** Begin Patch\n*** Add File: hello.txt\n+hello\n*** End Patch"} -> Success. Updated the following files: | A hello.txt
+== assistant msg_072033fba0015P5JHfBycKn25M
+  tool: read {"filePath":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/oc-live2/hello.txt" -> <path>/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c
+  tool: bash {"command":"git diff --check","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/sc -> (no output)
+  tool: bash {"command":"git log --oneline -10","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c -> 66a7e04 init | 
+  tool: bash {"command":"git diff -- hello.txt","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c -> (no output)
+== assistant msg_07203642a0010jUQEzGFmgNd4q
+  tool: bash {"command":"./factory ticket help","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c -> error: ticket takes: new, move, own, wait, block, checks, evidence, list, show, renumber | try: factory help ticket | 
+== assistant msg_072037c98001yAarbT5zG4LbRR
+  tool: bash {"command":"./factory help ticket","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c -> factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] | factory 
+== assistant msg_07203b55d0018GuB4UKwBZGQrq
+  tool: bash {"command":"test \"$(wc -l < hello.txt)\" -eq 1 && rg -x 'hello' hello.txt && git diff --check","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-P -> hello | 
+== assistant msg_07203d813001iAx2hxspnF5JBK
+  tool: bash {"command":"./factory ticket checks F001 \"test \\\"$(wc -l < hello.txt)\\\" -eq 1 && rg -x 'hello' hello.txt && git diff --check\"","workdir":"/private/tmp/cla -> F001  checks recorded: test "       1" -eq 1 && rg -x 'hello' hello.txt && git diff --check | 
+== assistant msg_07203e675001e7qmuvvkgSJWyp
+  tool: bash {"command":"git status --short","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/ ->  M .factory/hooks/engine.mjs |  M .opencode/plugins/keep-going.js | ?? .factory/tickets/in-progress/F001-write-the-word-hell
+  tool: bash {"command":"git diff -- .factory/tickets/in-progress/F001-write-the-word-hello-into-hello-txt.md hello.txt","workdir":"/private/tmp/claude-501/-Users-alihussain -> (no output)
+  tool: bash {"command":"git log --oneline -10","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c -> 66a7e04 init | 
+== assistant msg_072040023001zvrmlMoJBq4PU5
+  tool: bash {"command":"git add \"hello.txt\" \".factory/tickets/in-progress/F001-write-the-word-hello-into-hello-txt.md\" && git commit -m \"F001 add hello file\"","workdi -> [main 00ec33b] F001 add hello file |  2 files changed, 25 insertions(+) |  create mode 100644 .factory/tickets/in-progress/F
+== assistant msg_07204133b001jzTiKAyhbPofhK
+  text: The file check passed and F001 is committed as `00ec33b`. I will now complete the required ticket review and close the ticket.
+  tool: bash {"command":"./factory ticket move F001 in-review","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0- -> F001  in-progress -> in-review |   1 commit recorded in the ticket | 
+== assistant msg_0720439a4001qFqmiuiBaHcUGT
+  tool: read {"filePath":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/oc-live2/hello.txt" -> <path>/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c
+  tool: bash {"command":"git show --check --format=fuller --stat 00ec33b","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407 -> commit 00ec33b9aec58451ce29785191dac0b8eb650333 | Author:     aliprogrammin <haaamcar@gmail.com> | AuthorDate: Sat Sep 5 17:
+  tool: bash {"command":"git status --short","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/ ->  M .factory/hooks/engine.mjs |  D .factory/tickets/in-progress/F001-write-the-word-hello-into-hello-txt.md |  M .opencode/pl
+== assistant msg_0720450fd001mojnDk1iqEk5SX
+  text: The review found one whitespace error in the ticket template committed with F001. I will remove it and re-run the check before closure.
+  tool: apply_patch {"patchText":"*** Begin Patch\n*** Update File: .factory/tickets/in-review/F001-write-the-word-hello-into-hello-txt.md\n@@\n-milestone: \n+milestone:\n*** End P -> Success. Updated the following files: | M .factory/tickets/in-review/F001-write-the-word-hello-into-hello-txt.md
+== assistant msg_0720469e2001uiNwSZ0nxcQToX
+  tool: bash {"command":"test \"$(wc -l < hello.txt)\" -eq 1 && rg -x 'hello' hello.txt && git diff --check","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-P -> hello | 
+  tool: bash {"command":"git diff -- .factory/tickets/in-review/F001-write-the-word-hello-into-hello-txt.md","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-P -> (no output)
+  tool: bash {"command":"git log --oneline -10","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c -> 00ec33b F001 add hello file | 66a7e04 init | 
+== assistant msg_07204a772001hQszGA6qYJ74Hp
+  tool: bash {"command":"git add \".factory/tickets/in-review/F001-write-the-word-hello-into-hello-txt.md\" && git commit -m \"F001 record review state\"","workdir":"/privat -> [main d28ad65] F001 record review state |  1 file changed, 28 insertions(+) |  create mode 100644 .factory/tickets/in-review
+== assistant msg_07204d8c2001yVyHoWvMiylOCk
+  tool: bash {"command":"git show --check --format=oneline d28ad65","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68- -> d28ad652c1a9ee71c3021533c4307c464287896e F001 record review state | 
+== assistant msg_07204fa24001kEs7lJHpc4Iq13
+  tool: bash {"command":"./factory ticket move F001 done","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0- -> F001  in-review -> done |   2 commits recorded in the ticket |   Report to the user: ./factory report --ticket F001 "<what t
+== assistant msg_072050aeb001r90n09BzS74W5B
+  tool: bash {"command":"git status --short","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/ ->  M .factory/hooks/engine.mjs |  D .factory/tickets/in-progress/F001-write-the-word-hello-into-hello-txt.md |  D .factory/tic
+== assistant msg_072051a5a0015lQ7Yjh6myrMSt
+  tool: bash {"command":"git add -u \".factory/tickets/in-progress/F001-write-the-word-hello-into-hello-txt.md\" \".factory/tickets/in-review/F001-write-the-word-hello-into- -> [main 65c3926] F001 complete ticket |  2 files changed, 1 insertion(+), 24 deletions(-) |  rename .factory/tickets/{in-revie
+== assistant msg_072053018001bFV6I3QDfn6naH
+  tool: bash {"command":"./factory report --ticket F001 \"Write the word hello into hello.txt\" \"hello.txt now contains the word hello.\" \"No work remains for this goal.\" -> ## 2026-09-05 17:42 - F001 | You asked for: Write the word hello into hello.txt | - hello.txt now contains the word hello. | -
+== assistant msg_07205485b001pxbVW7CV97QWwL
+  tool: bash {"command":"./factory next --json","workdir":"/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6c -> { |   "command": "next", |   "action": "plan", |   "item": null, |   "reason": "Every ticket is in done/.", |   "hint": "Agree the
+== assistant msg_07205596b001553FnxCbcsToB2
+  text: You asked for: Write the word hello into hello.txt | - hello.txt now contains the word hello. | - No work remains for this goal. |  | Verified with `rg` and `git diff --check`. Committed as `00ec33b`, `d28ad65`, and `65c3926`.
+
+Two defects found and fixed on the way:
+1. Under OpenCode process.execPath is the opencode binary, not node. The engine spawned the CLI with it, both spawns failed, every stop was allowed. Fix: engine.mjs jsRuntime() falls back to node when the runtime is not node or bun.
+2. The plugin ignored the idle that ends a pushed turn, because it gated on the prompt call still being open. Fix: no gate; the event is the signal.
+
+Host limit: a one-shot 'opencode run' (no server) exits when its own turn ends, before the pushed turn runs. The plugin needs the TUI or opencode serve. Written into AGENTS.md.

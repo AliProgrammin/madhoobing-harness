@@ -132,6 +132,7 @@ test("create writes the whole template", () => {
     ".factory/hooks/codex.mjs",
     ".codex/hooks.json",
     ".opencode/plugins/keep-going.js",
+    ".opencode/opencode.json",
     ".claude/settings.json",
     ".factory/hooks/board-commit.mjs",
     ".factory/hooks/context-recovery.mjs",
@@ -2594,6 +2595,27 @@ test("the OpenCode plugin leaves a subagent session and a read-only session alon
   assert.deepEqual(prose.prompts, []);
 });
 
+// OpenCode raises the idle that ends a pushed turn before the prompt call for that turn
+// returns. Measured live on 2026-09-05: idle at 14:42:37.065, the prompt call back at .068. A
+// plugin that waits for the call misses every continuation, so this one treats the event as
+// the signal and never gates on the call.
+test("the OpenCode plugin handles the idle that ends a pushed turn while the prompt call is still open", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const fake = fakeOpenCode({ parts: OC_WORK });
+  const idle = await openCodePlugin(dir, fake);
+  const prompt = fake.client.session.prompt;
+  let nested = 0;
+  fake.client.session.prompt = async (args) => {
+    const r = await prompt(args);
+    // the pushed turn runs, moves nothing, and goes idle before this call returns
+    if (nested++ === 0) await idle();
+    return r;
+  };
+  await idle();
+  assert.equal(fake.prompts.length, 2, "the first push, then the push for the unmoved continuation");
+});
+
 test("the OpenCode plugin stops after the engine's budget, because the host caps nothing", async () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
@@ -2603,6 +2625,32 @@ test("the OpenCode plugin stops after the engine's budget, because the host caps
   // six pushes, one spent note, then silence
   assert.equal(fake.prompts.length, 7);
   assert.match(fake.prompts[6], /6 automatic continuations are spent/);
+});
+
+// OpenCode reads a project plugin only when .opencode/opencode.json names it, so the config
+// ships with the plugin and follows the settings.json rule: merged into a project's own file,
+// added back by update, taken out by uninstall.
+test("the OpenCode config names the plugin, is merged into a project's own, and comes out on uninstall", () => {
+  const dir = project();
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".opencode/opencode.json"), "utf8"));
+  assert.deepEqual(cfg.plugin, ["./.opencode/plugins/keep-going.js"]);
+
+  const theirs = tmp();
+  fs.mkdirSync(path.join(theirs, ".opencode"), { recursive: true });
+  fs.writeFileSync(path.join(theirs, ".opencode/opencode.json"), JSON.stringify({ plugin: ["opencode-cmux"], model: "x/y" }) + "\n");
+  json(["init", theirs]);
+  let merged = JSON.parse(fs.readFileSync(path.join(theirs, ".opencode/opencode.json"), "utf8"));
+  assert.deepEqual(merged.plugin, ["opencode-cmux", "./.opencode/plugins/keep-going.js"]);
+  assert.equal(merged.model, "x/y", "their other keys stay");
+  assert.equal(json(["update", theirs]).data.surfaces.opencode, "already-current");
+
+  json(["uninstall", theirs, "--force"]);
+  merged = JSON.parse(fs.readFileSync(path.join(theirs, ".opencode/opencode.json"), "utf8"));
+  assert.deepEqual(merged, { plugin: ["opencode-cmux"], model: "x/y" }, "theirs survives, ours is gone");
+
+  fs.rmSync(path.join(dir, ".opencode/opencode.json"));
+  assert.equal(json(["update", dir]).data.surfaces.opencode, "refreshed");
+  assert.ok(fs.existsSync(path.join(dir, ".opencode/opencode.json")));
 });
 
 // ─────────────────────────────────────────── the engine, with no host payload at all
@@ -2640,6 +2688,17 @@ test("the engine pushes open work, says an in-progress ticket once, and spends i
   const kinds = [];
   for (let i = 0; i < 9; i++) kinds.push(decide({ ...ENGINE_INPUT, cwd: dir, maxContinuations: 2 }).kind);
   assert.deepEqual(kinds, ["push", "push", "say", "allow", "allow", "allow", "allow", "allow", "allow"], "the budget the adapter passed in is the budget");
+});
+
+// Under OpenCode the engine runs inside OpenCode's own binary, where process.execPath is
+// opencode itself. Measured live on 2026-09-05: both CLI spawns failed and every stop was
+// allowed. The CLI is a node script, so anything that is not node or bun hands it to node.
+test("the engine runs the CLI with node when the host runtime is not node or bun", async () => {
+  const dir = project();
+  const { jsRuntime } = await import(path.join(dir, ".factory/hooks/engine.mjs"));
+  assert.equal(jsRuntime("/opt/homebrew/Cellar/opencode/1.18.27/bin/opencode"), "node");
+  assert.equal(jsRuntime("/usr/local/bin/node"), "/usr/local/bin/node");
+  assert.equal(jsRuntime("/Users/x/.bun/bin/bun"), "/Users/x/.bun/bin/bun");
 });
 
 test("the engine names no host", () => {

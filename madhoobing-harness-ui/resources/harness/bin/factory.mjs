@@ -1366,7 +1366,7 @@ const VERSION = "13";
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
-  13: "the work loop repaired: one agreement without conflicting rules, session claims that next reads, the stop decision as one engine with a Claude adapter",
+  13: "the work loop repaired: one agreement without conflicting rules, session claims that next reads, the stop decision as one engine with adapters for Claude Code, Codex and OpenCode",
   12: "shared runtime rules: wait for owned agents and jobs, then verify before ending the task",
   11: "cloud mode has no approval step: the plan goes on the ticket and the build starts",
   10: "cloud mode: .factory/config holds the mode, questions and reports go out through .factory/state/outbox.jsonl, and two PreToolUse hooks refuse AskUserQuestion and dangerous commands there",
@@ -1638,6 +1638,8 @@ function cmdUninstall(positional, flags) {
   // output style into it. Leaving those behind points Claude Code at a hook script this
   // command is about to delete, so the entries come out and the rest stays.
   let stripSettings = false;
+  if (same(OPENCODE_CONFIG)) ours.push(OPENCODE_CONFIG);
+  else if (fs.existsSync(path.join(dir, OPENCODE_CONFIG))) kept.push(`${OPENCODE_CONFIG} (yours - our plugin entry is removed)`);
   if (same(settings)) ours.push(settings);
   else if (fs.existsSync(path.join(dir, settings))) {
     stripSettings = settingsHasOurs(dir);
@@ -1685,6 +1687,10 @@ function cmdUninstall(positional, flags) {
     ours.push(settings);
     kept.splice(kept.findIndex((k) => k.startsWith(settings)), 1);
   }
+  if (!ours.includes(OPENCODE_CONFIG) && stripOpenCodeConfig(dir) === "removed") {
+    ours.push(OPENCODE_CONFIG);
+    kept.splice(kept.findIndex((k) => k.startsWith(OPENCODE_CONFIG)), 1);
+  }
 
   // Strip our lines out of files that are theirs, so nothing dangles.
   for (const [file, pattern] of [
@@ -1701,7 +1707,7 @@ function cmdUninstall(positional, flags) {
   // nothing. Only ours is unset: a hooksPath naming any other folder was never ours to set.
   disableGitHooks(dir);
 
-  const emptied = [".githooks", ".codex", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
+  const emptied = [".githooks", ".codex", ".opencode/plugins", ".opencode", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
   for (const rel of emptied) {
     const full = path.join(dir, rel);
     try {
@@ -1736,6 +1742,9 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  // engine.mjs as version 13 first rendered it, before it learned to hand the CLI to node
+  // when the host runtime is a single-file binary.
+  "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508",
   // keep-going.mjs as version 12 shipped it, the last version before the engine split.
   "c1b93ba6cddea6b49ff63a9c5e962f7d71747dbb4c3f58023315d8a8a7b3daeb",
   "d88112cc8eff3de2c2fd9b9a35cf37605e13e0ce8803ed4da4302530fabe6a75", // Version 11 keep-going wording, before owned-work waits.
@@ -1767,6 +1776,8 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 13 as rendered in the harness repository before the OpenCode live-process note.
+  "a81c08d8ed26fd6288a14ef66d7c0d000293c80d8adb9fecd8d9dab47ac7d88a",
   // Version 13 as rendered in the harness repository before the Codex adapter paragraph.
   "4e2e2dab24263e1a84ed36d357e79fd7426182e33c203e0d86a5b17f73480f75",
   // Version 13 as first rendered in the harness repository, before session claims were written in.
@@ -1814,6 +1825,8 @@ const HOOK_DIRS = [
   { rel: `${HOME}/hooks`, keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
   // Codex's wiring. One file, refreshed under the same ownership rule as a hook script.
   { rel: ".codex", keep: (f) => f === "hooks.json", mode: 0o644, inSettings: false },
+  // OpenCode's wiring: the plugin file itself, loaded by OpenCode from this folder.
+  { rel: ".opencode/plugins", keep: (f) => f === "keep-going.js", mode: 0o644, inSettings: false },
   { rel: ".githooks", keep: (f) => !f.startsWith("."), mode: 0o755, inSettings: false },
 ];
 
@@ -1826,6 +1839,7 @@ const SHIPPED_HOOKS = [
   `${HOME}/hooks/claude.mjs`,
   `${HOME}/hooks/codex.mjs`,
   ".codex/hooks.json",
+  ".opencode/plugins/keep-going.js",
   `${HOME}/hooks/board-commit.mjs`,
   `${HOME}/hooks/context-recovery.mjs`,
   `${HOME}/hooks/verify-reminder.mjs`,
@@ -2048,6 +2062,64 @@ function mergeSettings(root) {
   return "refreshed";
 }
 
+// OpenCode loads a project plugin only when .opencode/opencode.json names it - a file in
+// .opencode/plugins/ alone is not read on 1.18.27. The same ownership rule as settings.json:
+// our entry is added or kept beside the project's own, an unparseable file is left alone.
+const OPENCODE_CONFIG = ".opencode/opencode.json";
+const OPENCODE_PLUGIN = "./.opencode/plugins/keep-going.js";
+
+function mergeOpenCodeConfig(root) {
+  const shippedFile = path.join(TEMPLATES, "basic", ...OPENCODE_CONFIG.split("/"));
+  if (!fs.existsSync(shippedFile)) return null;
+  const shippedText = fs.readFileSync(shippedFile, "utf8");
+  const file = path.join(root, ...OPENCODE_CONFIG.split("/"));
+  if (!fs.existsSync(file)) {
+    if (!DRY_RUN) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, shippedText);
+    }
+    return "refreshed";
+  }
+  const text = fs.readFileSync(file, "utf8");
+  if (text === shippedText) return "already-current";
+  let theirs;
+  try {
+    theirs = JSON.parse(text);
+  } catch {
+    return "kept-yours";
+  }
+  const plugins = Array.isArray(theirs.plugin) ? theirs.plugin : [];
+  if (plugins.some((p) => String(Array.isArray(p) ? p[0] : p).includes("plugins/keep-going.js"))) return "already-current";
+  theirs.plugin = [...plugins, OPENCODE_PLUGIN];
+  if (!DRY_RUN) fs.writeFileSync(file, JSON.stringify(theirs, null, 2) + "\n");
+  return "refreshed";
+}
+
+/** Take our plugin entry back out of a project's OpenCode config. A file with nothing else
+ *  in it but the schema line was ours, and goes. Returns what happened, or null if nothing. */
+function stripOpenCodeConfig(root) {
+  const file = path.join(root, ...OPENCODE_CONFIG.split("/"));
+  if (!fs.existsSync(file)) return null;
+  let theirs;
+  try {
+    theirs = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+  const plugins = Array.isArray(theirs.plugin) ? theirs.plugin : [];
+  const mine = plugins.filter((p) => !String(Array.isArray(p) ? p[0] : p).includes("plugins/keep-going.js"));
+  if (mine.length === plugins.length) return null;
+  if (mine.length) theirs.plugin = mine;
+  else delete theirs.plugin;
+  const rest = Object.keys(theirs).filter((k) => k !== "$schema");
+  if (!rest.length) {
+    fs.rmSync(file, { force: true });
+    return "removed";
+  }
+  fs.writeFileSync(file, JSON.stringify(theirs, null, 2) + "\n");
+  return "stripped";
+}
+
 /** Does a settings.json the project owns carry entries the harness put there? */
 function settingsHasOurs(root) {
   return Boolean(readOurSettings(root));
@@ -2165,6 +2237,7 @@ function cmdUpdate(positional, flags) {
   const hooks = haveTemplates() ? refreshHooks(root) : null;
   const styles = haveTemplates() ? refreshOutputStyles(root) : null;
   const settings = haveTemplates() ? mergeSettings(root) : null;
+  const opencode = haveTemplates() ? mergeOpenCodeConfig(root) : null;
   const agreementBody = haveTemplates() ? refreshAgreement(root) : null;
   // The folder `factory agent start` writes into. Made rather than copied, for the same
   // reason the ticket tree is: an empty directory does not survive a copy.
@@ -2202,6 +2275,7 @@ function cmdUpdate(positional, flags) {
     ...(haveTemplates() ? projectOwnedSkills(root).map((n) => `.claude/skills/${n}`) : []),
     ...keptHooks,
     ...(settings === "kept-yours" ? [".claude/settings.json"] : []),
+    ...(opencode === "kept-yours" ? [OPENCODE_CONFIG] : []),
     ...(agreementBody === "kept-yours" ? [agreementFile(root)] : []),
   ];
   const divergence = agreementBody === "kept-yours"
@@ -2213,6 +2287,7 @@ function cmdUpdate(positional, flags) {
     hooks,
     outputStyles: styles,
     settings,
+    opencode,
     gitHooks,
     gitignore: ignore.state,
     ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
@@ -2220,7 +2295,7 @@ function cmdUpdate(positional, flags) {
     agreement: agreementBody,
   };
   const updated =
-    cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || retiredHooks.length > 0 || settings === "refreshed" ||
+    cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || retiredHooks.length > 0 || settings === "refreshed" || opencode === "refreshed" ||
     agreementBody === "refreshed" || gitHooks === "enabled" || ignore.state === "refreshed";
 
   if (!updated) {
@@ -2265,6 +2340,10 @@ function cmdUpdate(positional, flags) {
   if (settings === "refreshed") {
     files.push(".claude/settings.json");
     lines.push("  .claude/settings.json (factory hook entries and output style merged, yours kept)");
+  }
+  if (opencode === "refreshed") {
+    files.push(OPENCODE_CONFIG);
+    lines.push(`  ${OPENCODE_CONFIG} (the stop plugin named in the plugin list, yours kept)`);
   }
   if (agreementBody === "refreshed") {
     files.push(agreementFile(root));
@@ -2372,7 +2451,7 @@ function cmdInit(positional, flags) {
     for (const entry of fs.readdirSync(from))
       merge(path.join(from, entry), path.join(to, entry), `${rel}/${entry}`);
   };
-  for (const name of ["AGENTS.md", ".claude", ".codex", ".githooks", HOME])
+  for (const name of ["AGENTS.md", ".claude", ".codex", ".opencode", ".githooks", HOME])
     merge(path.join(template, name), path.join(dir, name), name);
 
   // merge() leaves a file that already exists, which for settings.json meant a repo with
@@ -2385,6 +2464,11 @@ function cmdInit(positional, flags) {
       skipped.splice(skipped.indexOf(settingsRel), 1);
       added.push(`${settingsRel} (the hook and the output style merged into yours)`);
     }
+  }
+  // The same for OpenCode's config: a project with its own gets our plugin added to its list.
+  if (skipped.includes(OPENCODE_CONFIG) && mergeOpenCodeConfig(dir) === "refreshed") {
+    skipped.splice(skipped.indexOf(OPENCODE_CONFIG), 1);
+    added.push(`${OPENCODE_CONFIG} (the stop plugin added to yours)`);
   }
 
   makeTree(dir);
@@ -3652,7 +3736,7 @@ const HELP = {
   create: {
     usage: "factory create <directory>",
     summary: "Create a new project from the basic template.",
-    detail: "Writes AGENTS.md, memory.md, .claude/skills/, the hooks for every host (Claude Code in .claude/settings.json, Codex in .codex/hooks.json), tickets/ and milestones/. Refuses a non-empty directory.",
+    detail: "Writes AGENTS.md, memory.md, .claude/skills/, the hooks for every host (Claude Code in .claude/settings.json, Codex in .codex/hooks.json, OpenCode in .opencode/plugins/), tickets/ and milestones/. Refuses a non-empty directory.",
   },
   uninstall: {
     usage: "factory uninstall [directory] [--force]",

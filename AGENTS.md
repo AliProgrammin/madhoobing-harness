@@ -22,7 +22,10 @@ The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter p
 `.claude/settings.json` wires it for Claude Code and `.codex/hooks.json` for Codex. Codex runs a
 hook only after a person trusts it: run `/hooks` in the Codex CLI once, and again after any edit
 to the script, because an untrusted hook does not fire and says nothing. OpenCode has no stop
-hook yet, so there the rules below are the only loop. Git hooks run through git when configured.
+hook; `.opencode/plugins/keep-going.js` answers `session.idle` with the engine's decision as a
+new prompt, so there a push starts a fresh turn. That needs a live OpenCode process - the TUI or
+`opencode serve`. A one-shot `opencode run` exits when its own turn ends, before the pushed turn
+can run. Git hooks run through git when configured.
 Do not claim that a markdown instruction enforces a runtime action.
 
 ## The factory CLI

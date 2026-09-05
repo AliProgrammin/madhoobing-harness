@@ -52,3 +52,11 @@ OpenCode reads AGENTS.md, and falls back to CLAUDE.md, so the agreement half nee
 ## Commits
 
 - 1db76db The harness runs its own board, and M1 is filed
+
+## Checks
+
+- 2026-09-05 green: cd madhoob-harness && npm test, cd madhoobing-harness-ui && npx vitest run
+
+## Evidence
+
+- 2026-09-05 .factory/artifacts/F004-opencode-live.txt - OpenCode 1.18.27 live: idle, push, the agent did F001, board moved, stop allowed

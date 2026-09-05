@@ -24,6 +24,15 @@ const BG_STOPS_BEFORE_NOTE = 3;
 
 const ALLOW = { kind: "allow" };
 
+// The CLI is a node script. When this decision runs in node, the current runtime runs it. When
+// a host imports it into its own single-file binary, process.execPath is that binary, and it
+// would answer "unknown command". Anything that is not node or bun hands the CLI to the node
+// on PATH.
+export function jsRuntime(execPath = process.execPath) {
+  const name = path.basename(execPath).toLowerCase();
+  return /^(node|bun)(\.exe)?$/.test(name) ? execPath : "node";
+}
+
 export function findRoot(from) {
   let dir = path.resolve(from || process.cwd());
   for (;;) {
@@ -148,8 +157,9 @@ export function decide(input) {
   // flag, so a failure retries bare - the pause file was already checked above.
   const opts = { cwd: root, encoding: "utf8", timeout: 10_000 };
   const who = input.sessionId ? ["--session", String(input.sessionId)] : [];
-  let run = spawnSync(process.execPath, [cli, "next", "--json", "--peek", ...who], opts);
-  if (run.status !== 0) run = spawnSync(process.execPath, [cli, "next", "--json"], opts);
+  const node = jsRuntime();
+  let run = spawnSync(node, [cli, "next", "--json", "--peek", ...who], opts);
+  if (run.status !== 0) run = spawnSync(node, [cli, "next", "--json"], opts);
   if (run.status !== 0 || !run.stdout) return ALLOW;
 
   let next;
