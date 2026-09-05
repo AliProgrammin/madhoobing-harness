@@ -9,12 +9,16 @@ owner: agent
 
 ## Goal
 
-One sentence on what has to become true.
+The app has a new icon: a pixel-art octopus with the character of an agentic mascot, chosen by the user from generated candidates.
 
 ## Done when
 
-- [ ] Something you can observe being true or false
-- [ ] Another one
+- [ ] Four candidates are generated with the Codex CLI image tool and shown to the user on a page. The user picks one.
+- [ ] The chosen image becomes `resources/icon.png` (1024 square), `resources/icon.icns`, and the window icon, through the existing `scripts/make-icon.mjs` path or a replacement that takes a PNG.
+- [ ] The icon reads at 16, 32 and 128 pixels: checked by rendering those sizes side by side.
+- [ ] The packaged macOS app shows the new icon in the Dock and the Finder, checked by screenshot after `npm run dist` or an equivalent build.
 
 ## Notes
+
+The user's words: use the Codex CLI and its image generation, an icon that feels agentic and pixel-like, a character like the Claude Code mascot, something like an octopus with a similar vibe. `codex features list` on this machine says `image_generation` is stable and on. Candidates are generated in the session scratch folder first, never in the repo, and only the chosen one is copied in.
 
