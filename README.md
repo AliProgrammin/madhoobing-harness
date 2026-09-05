@@ -51,28 +51,37 @@ Note for Windows: the `./factory` shim is a shell script. Use WSL or Git Bash, o
 
 ## Claude Code, Codex, and OpenCode
 
-The project agreement stays in `AGENTS.md`. Claude Code reaches it through the generated
-`CLAUDE.md` import. Codex and OpenCode read `AGENTS.md`. If the project already has its own
-agreement, the harness adds an explicit read instruction for `.factory/working-agreement.md`.
-Read a referenced skill from `.claude/skills/` when the current agent does not list it.
+The harness runs on three hosts today. Each reads the same agreement, `AGENTS.md`. Each gets the
+same stop decision, `.factory/hooks/engine.mjs`, through an adapter for that host. `create` and
+`init` install all three wirings. An unused one costs nothing.
 
-Claude Code runs the supplied `.claude/settings.json` hooks. Those hooks are not installed as
-Codex or OpenCode integrations. The shared rules still apply, but markdown is not a runtime
-enforcement mechanism. Use the current agent's own subagent, wait, and command-result tools.
-Collect and verify owned jobs before ending the task. A `factory next` result of `stop` only
-describes the board; it does not mean a child agent or render has finished.
+| Host | Reads the agreement | Stop decision | What you must do |
+|---|---|---|---|
+| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/settings.json` runs `.factory/hooks/claude.mjs` on Stop | Nothing. |
+| Codex | `AGENTS.md` | `.codex/hooks.json` runs `.factory/hooks/codex.mjs` on Stop | Trust the hook: run `/hooks` in Codex once, and again after any edit to the script. An untrusted hook does not fire and says nothing. |
+| OpenCode | `AGENTS.md` | `.opencode/plugins/keep-going.js` answers `session.idle` with a new prompt | Run the OpenCode app or `opencode serve`. A one-shot `opencode run` exits before the pushed turn starts. |
 
-Version 12 fixes the prior rule that told agents to end the turn during a live wait. From this
-checkout, refresh an existing project with:
+Claude Code and Codex block the stop, and the reason becomes the next turn. OpenCode starts a
+fresh turn with the reason as its prompt. The engine stops after six pushes that moved nothing.
+On OpenCode that budget is the only cap, because the host has none of its own.
+
+Cursor CLI is planned (ticket F003) and not supported yet. Any other host reads the agreement and
+gets no stop decision. There, the rules are the only loop.
+
+If the project already has its own agreement, the harness adds a read instruction for
+`.factory/working-agreement.md`. Read a referenced skill from `.claude/skills/` when the current
+host does not list it.
+
+Refresh an existing project from this checkout:
 
 ```sh
 node madhoob-harness/bin/factory.mjs update /absolute/path/to/project --dry-run
 node madhoob-harness/bin/factory.mjs update /absolute/path/to/project
 ```
 
-The update refreshes unedited harness agreements and preserves project edits as `kept-yours`.
-Review those files before calling the migration complete. Start a new agent session after the
-update so it loads the new instructions. The [research note](.factory/artifacts/B010-agent-instructions-research.md)
+The update refreshes unedited harness files and keeps project edits as `kept-yours`. Read those
+files before you call the migration complete. Start a new agent session after the update, because
+a running session loaded the old files. The [research note](.factory/artifacts/B010-agent-instructions-research.md)
 records the official sources and the remaining limits.
 
 ## Layout
@@ -94,8 +103,9 @@ project<N>-<suffix>/  a disposable experiment                       (gitignored)
 create a project  ->  run an agent in it  ->  read the transcript  ->  fix the harness
 ```
 
-Open Claude Code inside a created project and give it real work. When something goes wrong, the
-transcript under `~/.claude/projects/` is the evidence: it shows every hook firing, every subagent
+Open Claude Code, Codex or OpenCode inside a created project and give it real work. When something
+goes wrong, the transcript is the evidence: Claude Code keeps it under `~/.claude/projects/`, Codex
+under `~/.codex/sessions/`, and OpenCode in its server. It shows every hook firing, every subagent
 spawned, and every turn the agent took. Fix the harness against what actually happened, then create
 a fresh project - `AGENTS.md` and the hooks load once at session start, so a running session never
 sees a change.

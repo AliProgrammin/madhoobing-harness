@@ -72,7 +72,7 @@
         <div class="dot"></div>
         <h1>Madhoobing Harness</h1>
       </div>
-      <p class="subtitle">A file-based work loop for Claude Code, written to be audited. The agent takes
+      <p class="subtitle">A file-based work loop for Claude Code, Codex and OpenCode, written to be audited. The agent takes
       tickets off a folder-based board, builds, verifies blind, and commits. Every rule is either
       deterministic code you can read, or a written instruction the model follows - and this page says
       which is which, step by step, including where the agent can deviate and what catches it.</p>
@@ -90,7 +90,7 @@
   <h2><span class="sec">1</span>The system map</h2>
   <p class="lede">Three pieces. The <b>source repo</b> (bottom) holds the one CLI and the templates.
   A <b>project</b> (center) vendors its own copy of everything, so node and a terminal are enough to run it.
-  The <b>agent</b> (left) is any Claude Code session pointed at the project. The Electron UI (right) is a
+  The <b>agent</b> (left) is any Claude Code, Codex or OpenCode session pointed at the project. The Electron UI (right) is a
   viewer: it reads the same files and shells the same CLI, and deleting it changes nothing.</p>
 
   <div class="diagram-card">
@@ -144,10 +144,10 @@
 
     <rect x="36" y="162" width="168" height="92" rx="6" fill="#0f172a"/>
     <rect x="36" y="162" width="168" height="92" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
-    <text x="120" y="186" fill="white" font-size="12" font-weight="600" text-anchor="middle">Claude Code</text>
-    <text x="120" y="202" fill="#94a3b8" font-size="9" text-anchor="middle">the orchestrator</text>
-    <text x="120" y="220" fill="#94a3b8" font-size="8" text-anchor="middle">reads CLAUDE.md, which imports</text>
-    <text x="120" y="232" fill="#94a3b8" font-size="8" text-anchor="middle">AGENTS.md - the working agreement</text>
+    <text x="120" y="186" fill="white" font-size="12" font-weight="600" text-anchor="middle">The agent host</text>
+    <text x="120" y="202" fill="#94a3b8" font-size="9" text-anchor="middle">Claude Code &#183; Codex &#183; OpenCode</text>
+    <text x="120" y="220" fill="#94a3b8" font-size="8" text-anchor="middle">reads AGENTS.md - the working agreement</text>
+    <text x="120" y="232" fill="#94a3b8" font-size="8" text-anchor="middle">(Claude Code through CLAUDE.md)</text>
 
     <rect x="36" y="318" width="168" height="80" rx="6" fill="#0f172a"/>
     <rect x="36" y="318" width="168" height="80" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
@@ -214,8 +214,8 @@
 
     <rect x="296" y="396" width="208" height="52" rx="6" fill="#0f172a"/>
     <rect x="296" y="396" width="208" height="52" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
-    <text x="400" y="416" fill="white" font-size="11" font-weight="600" text-anchor="middle">keep-going.mjs</text>
-    <text x="400" y="432" fill="#94a3b8" font-size="8" text-anchor="middle">Stop hook: reminds, never forces</text>
+    <text x="400" y="416" fill="white" font-size="11" font-weight="600" text-anchor="middle">engine.mjs + adapters</text>
+    <text x="400" y="432" fill="#94a3b8" font-size="8" text-anchor="middle">stop decision: up to 6 pushes, then stops</text>
 
     <rect x="296" y="472" width="208" height="52" rx="6" fill="#0f172a"/>
     <rect x="296" y="472" width="208" height="52" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
@@ -326,7 +326,7 @@
     <rect x="136" y="548" width="208" height="92" rx="6" fill="#0f172a"/>
     <rect x="136" y="548" width="208" height="92" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
     <text x="240" y="570" fill="white" font-size="11" font-weight="600" text-anchor="middle">7 &#183; the hooks decide</text>
-    <text x="240" y="586" fill="#94a3b8" font-size="8" text-anchor="middle">keep-going: open work + quiet stop?</text>
+    <text x="240" y="586" fill="#94a3b8" font-size="8" text-anchor="middle">stop decision: open work + quiet stop?</text>
     <text x="240" y="598" fill="#94a3b8" font-size="8" text-anchor="middle">say so once. otherwise allow.</text>
     <text x="240" y="612" fill="#94a3b8" font-size="8" text-anchor="middle">board-commit: board dirty?</text>
     <text x="240" y="624" fill="#94a3b8" font-size="8" text-anchor="middle">commit .factory + factory only.</text>
@@ -347,12 +347,12 @@
     <rect x="370" y="560" width="112" height="18" rx="4" fill="rgba(6,78,59,0.5)" stroke="#34d399" stroke-width="1"/>
     <text x="426" y="573" fill="#34d399" font-size="9" font-weight="600" text-anchor="middle">DETERMINISTIC</text>
 
-    <!-- right panel: keep-going decision order -->
+    <!-- right panel: the engine decision order -->
     <rect x="620" y="42" width="424" height="420" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1"/>
-    <text x="640" y="68" fill="#fb7185" font-size="11" font-weight="600">keep-going.mjs, exact decision order</text>
-    <text x="640" y="84" fill="#64748b" font-size="8">every branch exits 0; "block" is advice the model reads, not force</text>
+    <text x="640" y="68" fill="#fb7185" font-size="11" font-weight="600">engine.mjs, exact decision order</text>
+    <text x="640" y="84" fill="#64748b" font-size="8">host-free; the adapter writes the answer in its host's shape</text>
     <text x="640" y="112" fill="#94a3b8" font-size="9">1  a subagent is stopping &#8594; allow</text>
-    <text x="640" y="134" fill="#94a3b8" font-size="9">2  transcript shows no `next` or `ticket move` &#8594; allow</text>
+    <text x="640" y="134" fill="#94a3b8" font-size="9">2  the session ran no `next` or `ticket move` &#8594; allow</text>
     <text x="640" y="148" fill="#64748b" font-size="8">   (a session that never took board work is not held)</text>
     <text x="640" y="170" fill="#94a3b8" font-size="9">3  .factory/state/hook-pause exists &#8594; allow</text>
     <text x="640" y="184" fill="#64748b" font-size="8">   (./factory pause - the user's stop outranks the board)</text>
@@ -443,7 +443,7 @@
     <tr><td><b>## Commits rewrite</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>On every move, greps git log for commits naming the id and rewrites the section. Cannot be faked by prose - the commits either exist or they do not.</td><td>cli.mjs + git</td></tr>
     <tr><td><b>agent start / done</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Writes and stamps the brief file. The spawn itself, and honoring the record, is the model's discipline per the agreement.</td><td>cli.mjs</td></tr>
     <tr><td><b>Blind verification</b></td><td><span class="chip jud">JUDGMENT</span></td><td>A separate agent gets the goals and never the plan, runs the proofs, writes verify-&lt;id&gt;.md. The blindness is orchestrator discipline; the report on disk is the audit trail.</td><td>AGENTS.md + artifacts/</td></tr>
-    <tr><td><b>keep-going hook</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>The nine-branch decision list in section 2. Advice with a budget of 6; it can never force a continuation, and the user's pause file silences it.</td><td>.claude/hooks/</td></tr>
+    <tr><td><b>stop decision</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>The decision list in section 2, one engine for every host. A budget of 6 pushes that moved nothing, and the user's pause file silences it. Claude Code and Codex block the stop; OpenCode gets a new prompt.</td><td>.factory/hooks/engine.mjs, claude.mjs, codex.mjs; .opencode/plugins/keep-going.js</td></tr>
     <tr><td><b>board-commit hook</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Pathspec-limited commit of .factory and the launcher on every Stop. Structurally cannot commit code.</td><td>scripts/</td></tr>
     <tr><td><b>context-recovery hook</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>On the compact event only: prints the board, open briefs, last green run, next's hint. Reads files, decides nothing, ~300 tokens.</td><td>scripts/</td></tr>
     <tr><td><b>commit-msg hook</b></td><td><span class="chip det">DETERMINISTIC</span></td><td>Regex for a ticket id in the message; warns on stderr, exits 0. board: prefix exempt.</td><td>.githooks/</td></tr>
@@ -457,8 +457,10 @@
 
   <div class="table-wrap"><table>
     <tr><th>Deviation</th><th>Caught by</th><th>Strength</th></tr>
-    <tr><td>Stops with open work on the board</td><td>keep-going hook names the ticket and the exact next command, up to 6 times</td><td><span class="chip soft">SOFT - reminds</span></td></tr>
-    <tr><td>Works off the board (never files or moves a ticket)</td><td>The board and git history show no trace; the agreement forbids it; keep-going cannot see it by design (branch 2 allows quiet sessions)</td><td><span class="chip soft">SOFT - agreement</span></td></tr>
+    <tr><td>Stops with open work on the board</td><td>The engine names the ticket and the exact next command, up to 6 times. Claude Code and Codex block the stop and the reason steers the next turn. OpenCode gets the reason as a new prompt, so the agent starts fresh</td><td><span class="chip soft">SOFT - steers</span></td></tr>
+    <tr><td>Stops with open work, on a host with no adapter</td><td><b>Nothing.</b> Cursor CLI is planned (F003). Goose can force a continuation but cannot say why. Cline, Crush, Aider, Zed and Continue have no stop hook at all. There the agreement is the only loop</td><td><span class="chip none">GAP - by host</span></td></tr>
+    <tr><td>Runs past the budget</td><td>The engine stops after 6 pushes that moved nothing. Claude Code overrides a hook at 8 and Cursor caps at 5, so there the host is a second guard. OpenCode has no cap of its own: the engine's budget is the only one</td><td><span class="chip soft">SOFT - budget</span></td></tr>
+    <tr><td>Works off the board (never files or moves a ticket)</td><td>The board and git history show no trace; the agreement forbids it; the engine cannot see it by design (branch 2 allows quiet sessions)</td><td><span class="chip soft">SOFT - agreement</span></td></tr>
     <tr><td>Forgets to commit the board / loses board history</td><td>board-commit hook commits it on every Stop, automatically</td><td><span class="chip hard">HARD - automatic</span></td></tr>
     <tr><td>Commit message names no ticket</td><td>commit-msg hook warns; the ## Commits rewrite then finds nothing, so the ticket visibly lacks its closing commits</td><td><span class="chip soft">SOFT - warns</span></td></tr>
     <tr><td>Moves a ticket to done without recorded checks or a verify report</td><td>cmdTicketMove prints a warning naming exactly what is missing</td><td><span class="chip soft">SOFT - warns</span></td></tr>
@@ -467,24 +469,27 @@
     <tr><td>Pushes red work</td><td>pre-push gate: five checks, any red kills the push. SKIP_GATE=1 exists as a loud, visible escape - a deliberate choice over a silent one</td><td><span class="chip hard">HARD - gate</span></td></tr>
     <tr><td>Leaks the plan to the verifier</td><td>Nothing mechanical - blindness is orchestrator discipline per the agreement. The verify report on disk lets you audit what the verifier was told</td><td><span class="chip none">GAP - discipline</span></td></tr>
     <tr><td>Dies mid-work (crash, kill, sleep)</td><td>Board, briefs, checks and commits are already on disk and committed; the next session reads them and resumes. Open briefs name what was in flight</td><td><span class="chip hard">HARD - by design</span></td></tr>
-    <tr><td>Loses its context to compaction</td><td>context-recovery re-injects board, briefs and last green run; Claude Code itself re-injects CLAUDE.md and the agreement</td><td><span class="chip hard">HARD - automatic</span></td></tr>
-    <tr><td>Two sessions take the same ticket</td><td>An open brief in agents/ names the owner; the agreement's "Two sessions, one board" rules say check it first. The board lock stops file races, not ownership races</td><td><span class="chip soft">SOFT - agreement</span></td></tr>
+    <tr><td>Loses its context to compaction</td><td>Under Claude Code, context-recovery re-injects board, briefs and last green run, and Claude Code re-injects CLAUDE.md and the agreement. Codex and OpenCode have no compaction hook wired yet</td><td><span class="chip hard">HARD - Claude Code only</span></td></tr>
+    <tr><td>Two sessions take the same ticket</td><td>A move to in-progress records the session on the ticket. next --session walks past another session's ticket, and the stop decision asks with --session, so it names free work instead. A takeover is a deliberate second move that says whose the ticket was</td><td><span class="chip soft">SOFT - visible</span></td></tr>
     <tr><td>Edits the vendored CLI and forgets the source</td><td>The vendored copy is tracked, so the drift shows as a git diff; factory update rewrites unmirrored edits - loudly visible, after the fact</td><td><span class="chip soft">SOFT - visible</span></td></tr>
   </table></div>
 
   <h2><span class="sec">6</span>Hook wiring - what runs, when, from where</h2>
-  <p class="lede">Hooks are how deterministic code gets a turn at the right moments. Claude Code fires the
-  events; git fires its own. The wiring itself lives in <code>.claude/settings.json</code>, which is
-  per-machine and untracked - so every hook keeps a tracked recovery copy, and losing the machine
-  loses nothing.</p>
+  <p class="lede">Hooks are how deterministic code gets a turn at the right moments. Each host fires its own
+  events, and git fires its own. One decision, <code>.factory/hooks/engine.mjs</code>, reads the board at every
+  stop. One adapter per host reads that host's payload and writes the answer in that host's shape. The wiring
+  ships in the template, so every project carries all of it, and the unused parts cost nothing.</p>
 
   <div class="table-wrap"><table>
-    <tr><th>Event</th><th>Fires when</th><th>Script</th><th>Tracked recovery copy</th></tr>
-    <tr><td><b>Stop</b> (Claude Code)</td><td>The model finishes a turn</td><td>keep-going.mjs, then board-commit.mjs, in settings order</td><td>board-commit: scripts/board-commit.hook.json &#183; keep-going ships with the harness template</td></tr>
-    <tr><td><b>SessionStart, matcher compact</b> (Claude Code)</td><td>Right after a compaction, before the model continues</td><td>context-recovery.mjs</td><td>scripts/context-recovery.hook.json</td></tr>
-    <tr><td><b>PreToolUse, matcher Bash</b> (Claude Code)</td><td>Before any shell command runs</td><td>sst-guard.mjs - refuses the commands that once printed live secrets or rewrote production state</td><td>scripts/sst-guard.hook.json</td></tr>
-    <tr><td><b>commit-msg</b> (git)</td><td>Every commit</td><td>.githooks/commit-msg</td><td>tracked directly; live once `pnpm run hooks` sets core.hooksPath</td></tr>
-    <tr><td><b>pre-push</b> (git)</td><td>Every push</td><td>.githooks/pre-push</td><td>tracked directly; same activation</td></tr>
+    <tr><th>Host</th><th>Event</th><th>Wiring</th><th>Script</th><th>A push means</th><th>Cap</th></tr>
+    <tr><td><b>Claude Code</b></td><td>Stop</td><td>.claude/settings.json</td><td>.factory/hooks/claude.mjs, then board-commit.mjs, then verify-reminder.mjs, in settings order</td><td>the stop is blocked and the reason is the next turn</td><td>engine budget 6; Claude Code itself overrides a hook at 8</td></tr>
+    <tr><td><b>Claude Code</b></td><td>SessionStart, matcher compact</td><td>.claude/settings.json</td><td>.factory/hooks/context-recovery.mjs</td><td>-</td><td>-</td></tr>
+    <tr><td><b>Claude Code</b></td><td>PreToolUse, matchers AskUserQuestion and Bash</td><td>.claude/settings.json</td><td>.factory/hooks/cloud-question.mjs and cloud-guard.mjs; both act only when .factory/config says mode: cloud</td><td>-</td><td>-</td></tr>
+    <tr><td><b>Codex</b></td><td>Stop</td><td>.codex/hooks.json - fires only after a person trusts it with /hooks, and again after any edit to the script. Untrusted, it does nothing and says nothing</td><td>.factory/hooks/codex.mjs</td><td>the stop is blocked and the reason is the next turn</td><td>engine budget 6; Codex has no cap of its own</td></tr>
+    <tr><td><b>OpenCode</b></td><td>session.idle</td><td>.opencode/opencode.json names .opencode/plugins/keep-going.js; the plugin runs inside OpenCode, so it needs the app or opencode serve, not a one-shot opencode run</td><td>the plugin imports engine.mjs and prompts the session</td><td>a new prompt starts a fresh turn with the reason as its instruction</td><td>engine budget 6, and nothing else</td></tr>
+    <tr><td><b>Cursor CLI</b></td><td>stop</td><td>planned - ticket F003</td><td>-</td><td>a followup_message would be the next turn</td><td>Cursor's own loop_limit, 5</td></tr>
+    <tr><td><b>git</b></td><td>commit-msg</td><td>.githooks, live once core.hooksPath points there - create sets it when the project is a repository</td><td>.githooks/commit-msg</td><td>-</td><td>-</td></tr>
+    <tr><td><b>git</b></td><td>pre-push</td><td>same activation</td><td>.githooks/pre-push</td><td>-</td><td>-</td></tr>
   </table></div>
 
   <h2><span class="sec">7</span>The design in three sentences</h2>
@@ -510,8 +515,8 @@
   </div>
 
   <footer>
-    <span>madhoobing-harness &#183; one repo: CLI source, templates, Electron UI &#183; audit anchors: cli.mjs, keep-going.mjs, board-commit.mjs, context-recovery.mjs, .githooks/, AGENTS.md</span>
-    <span>2026-08-31</span>
+    <span>madhoobing-harness &#183; one repo: CLI source, templates, Electron UI &#183; audit anchors: cli.mjs, engine.mjs and its adapters, board-commit.mjs, context-recovery.mjs, .githooks/, AGENTS.md</span>
+    <span>2026-09-05</span>
   </footer>
 </div>
 
