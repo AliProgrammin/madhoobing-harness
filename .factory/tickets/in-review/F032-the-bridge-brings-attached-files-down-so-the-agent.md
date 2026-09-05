@@ -47,3 +47,14 @@ name alone.
 ## Evidence
 
 - 2026-09-05 .factory/artifacts/F032-attachment-proof.md - Tests 46 green, plus a live Orbit upload and download on the runner
+
+## Commits
+
+- 1817332 F032: The bridge brings attached files down so the agent can see them
+- 966f13c F032: Record the test run and the live runner proof
+
+## Checks
+
+- 2026-09-05 green: node --test 'factory-bridge/test/*.test.mjs' - 46 pass, 0 fail
+- 2026-09-05 green: node --check bridge.mjs on the runner - exit 0
+- 2026-09-05 green: live: real Orbit attach, attachment.list, attachment.url, download - PROOF-OK, bytes match

@@ -2,6 +2,18 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 15:28 - F001
+You asked for: fix the work loop end to end
+- The stop decision is now one engine that names no host, with Claude Code as its first adapter. Behavior is unchanged: every existing hook test passes as it was.
+- Next: session claims (B001), so one session's in-progress ticket does not silence another session's hook.
+- Nothing needs you now.
+
+## 2026-09-05 15:22 - C005
+You asked for: fix the work loop end to end
+- The rules agents read now agree: the verify skill says to collect the verifier's result before a boundary is done, and a question before the handoff takes only the goal's other work first.
+- Next: the stop decision becomes one engine with a Claude adapter (F001), then session claims so one session's ticket does not silence another (B001).
+- Nothing needs you now.
+
 ## 2026-09-05 09:40 - B010
 You asked for: Fix early stops across agent runtimes and explain Orbit preview
 - Agents must now wait for their own jobs and finish review before the final reply.

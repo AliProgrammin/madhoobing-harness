@@ -55,3 +55,8 @@ The earlier skip-in-progress proposal is superseded by the 2026-09-05 audit. Age
 ticket ownership must be resolved together by the shared state reader. Each hook consumes that
 result; it must not maintain its own ownership parser. Missing liveness is unknown, not proof of
 death. See `.factory/artifacts/harness-plan-2026-09-05.md`. This ticket remains unimplemented.
+
+## Commits
+
+- 1db76db The harness runs its own board, and M1 is filed
+- 3bfc718 board: the work-loop repair goal - C005 filed, B001 and F001 criteria updated, C001 and B011 re-ordered

@@ -55,3 +55,8 @@ refactor: if any of those assertions has to change, the refactor changed behavio
 - 1db76db The harness runs its own board, and M1 is filed
 - d2c9d8f board: F001 waits on the user's choice of goal
 - 3bfc718 board: the work-loop repair goal - C005 filed, B001 and F001 criteria updated, C001 and B011 re-ordered
+- 722db80 F001: the stop decision is one engine that no host owns
+
+## Checks
+
+- 2026-09-05 green: cd madhoob-harness && npm test
