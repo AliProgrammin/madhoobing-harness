@@ -71,7 +71,7 @@ function onlyFactory(nodes: FileNode[]): FileNode[] {
 }
 
 export function FilesPanel({ project }: { project: Project }): React.JSX.Element {
-  const say = useStore((s) => s.say)
+  const { say, pendingFile, set } = useStore()
   const [tree, setTree] = useState<FileNode[]>([])
   const [scope, setScope] = useState<'harness' | 'all'>('harness')
   const [open, setOpen] = useState<Set<string>>(new Set(['.factory', '.factory/tickets']))
@@ -106,6 +106,14 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
     setDirty(false)
     setPreview(true)
   }
+
+  // The strip's Edit action names a file before this panel shows. Open it once, then let
+  // the panel go back to its own picks.
+  useEffect(() => {
+    if (!pendingFile) return
+    set('pendingFile', null)
+    void openFile(pendingFile)
+  }, [pendingFile])
 
   const save = async (): Promise<void> => {
     if (!file) return

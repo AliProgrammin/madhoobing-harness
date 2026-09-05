@@ -19,7 +19,7 @@ describe('the bridge table', () => {
       if (typeof group !== 'object' || group === null) continue
       for (const fn of Object.values(group)) if (typeof fn === 'function') await (fn as any)('a', 'b', 'c', [])
     }
-    expect(called.size).toBe(54)
+    expect(called.size).toBe(55)
     const core = new Set(Object.keys(handlers()))
     const rest = [...called].filter((ch) => !core.has(ch))
     expect(rest.length).toBe(15)

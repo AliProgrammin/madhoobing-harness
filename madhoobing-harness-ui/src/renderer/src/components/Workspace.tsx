@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore, type Tab } from '../store'
-import type { HandyNote } from '@shared/types'
+import type { Handy, HandyNote } from '@shared/types'
 import { Icon } from '../icons'
 import { BoardPanel } from './BoardPanel'
 import { ArtifactsPanel } from './ArtifactsPanel'
@@ -28,8 +28,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const { tab, states, set, lavish, openInBrowser } = useStore()
   const state = states[project.id]
   const mine = lavish.filter((s) => s.projectId === project.id)
-  const handy = state?.handy ?? []
-  const [notes, setNotes] = useState(false)
+  const handy = state?.handy
+  // Open by default: what you need to try the project is the first thing to see.
+  const [notes, setNotes] = useState(true)
   // On a phone the terminal and the panel take turns; on the desktop this is never read.
   const [dock, setDock] = useState(false)
   const show = (key: Tab): void => {
@@ -96,16 +97,14 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               next {state.next.item}
             </span>
           )}
-          {handy.length > 0 && (
-            <button
-              className="iconbtn"
-              aria-pressed={notes}
-              title="What you need to try this project"
-              onClick={() => setNotes(!notes)}
-            >
-              <Icon name="inbox" size={14} />
-            </button>
-          )}
+          <button
+            className="iconbtn"
+            aria-pressed={notes}
+            title="What you need to try this project"
+            onClick={() => setNotes(!notes)}
+          >
+            <Icon name="inbox" size={14} />
+          </button>
           <button
             className="iconbtn"
             title="Reveal in Finder"
@@ -121,8 +120,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           </button>
         </div>
 
-        {notes && handy.length > 0 && (
-          <HandyPanel notes={handy} projectId={project.id} onClose={() => setNotes(false)} />
+        {notes && handy && (
+          <HandyPanel handy={handy} projectId={project.id} onClose={() => setNotes(false)} />
         )}
 
         <div className="pj-body">
@@ -171,51 +170,119 @@ function BehindGate({
 }
 
 /** What a person needs to try the project, from the two files that hold it: `memory.md`
- *  for the urls and account names, `credentials.md` for the values. It sits under the
- *  header rather than in a dialog, so it can stay open while you use the app. */
+ *  for the urls and account names, `credentials.md` for the values. One group per file, each
+ *  named after its file, so a glance says what is committed and what never leaves this
+ *  machine. It sits under the header rather than in a dialog, so it can stay open while you
+ *  use the app. */
 function HandyPanel({
-  notes,
+  handy,
   projectId,
   onClose,
 }: {
-  notes: HandyNote[]
+  handy: Handy
   projectId: string
   onClose: () => void
 }): React.JSX.Element {
-  const { say, openInBrowser } = useStore()
+  const { say, openInBrowser, openFile, refresh } = useStore()
+  // Values stay behind dots until asked for. Copy hands over the real value either way.
+  const [revealed, setRevealed] = useState(false)
+  const notes = handy.notes.filter((n) => !n.local)
+  const secrets = handy.notes.filter((n) => n.local)
   const copy = (text: string, what: string): void => {
     void navigator.clipboard.writeText(text)
     say(`Copied ${what}`)
   }
+  const create = async (): Promise<void> => {
+    const r = await window.harness.files.createCredentials(projectId)
+    if (!r.ok) return say(r.error)
+    say('Created credentials.md')
+    await refresh(projectId)
+  }
+  const rows = (list: HandyNote[], masked: boolean): React.JSX.Element[] =>
+    list.map((n, i) =>
+      n.heading ? (
+        <div className="handy-sub" key={`${n.label}-${i}`}>
+          {n.label}
+        </div>
+      ) : (
+        <div className="handy-row" key={`${n.label}-${i}`}>
+          <span className="handy-label">{n.label || 'note'}</span>
+          <span className="handy-body mono" data-masked={masked || undefined}>
+            {masked ? '••••••••••' : n.body}
+          </span>
+          {n.url && (
+            <button className="btn btn-sm" onClick={() => void openInBrowser(n.url!, projectId)}>
+              Open
+            </button>
+          )}
+          <button className="btn btn-sm btn-ghost" onClick={() => copy(n.body, n.label || 'note')}>
+            Copy
+          </button>
+        </div>
+      ),
+    )
   return (
     <div className="handy">
-      <div className="handy-head">
-        <Icon name="inbox" size={13} />
-        Try it yourself
-        <span className="rule" />
-        <button className="btn-flat" onClick={onClose}>
-          hide
-        </button>
+      <div className="handy-group">
+        <div className="handy-head">
+          <Icon name="inbox" size={13} />
+          Try it yourself
+          <span className="handy-file" title="Committed with the project">
+            .factory/memory.md
+          </span>
+          <span className="rule" />
+          <button className="btn-flat" onClick={() => void openFile('.factory/memory.md', projectId)}>
+            Edit
+          </button>
+        </div>
+        <div className="handy-in scroll">
+          {notes.length ? (
+            rows(notes, false)
+          ) : (
+            <p className="handy-hint">
+              Nothing here yet. Put a url or an account under <code>Try it yourself</code> in
+              memory.md, one line each.
+            </p>
+          )}
+        </div>
       </div>
-      <div className="handy-in scroll">
-        {notes.map((n, i) => (
-          <div className="handy-row" key={`${n.label}-${i}`}>
-            <span className="handy-label">{n.label || 'note'}</span>
-            <span className="handy-body mono">{n.body}</span>
-            {n.local && <span className="handy-tag" title="From credentials.md, never committed">local</span>}
-            {n.url && (
-              <button
-                className="btn btn-sm"
-                onClick={() => void openInBrowser(n.url!, projectId)}
-              >
-                Open
-              </button>
-            )}
-            <button className="btn btn-sm btn-ghost" onClick={() => copy(n.body, n.label || 'note')}>
-              Copy
+      <div className="handy-group">
+        <div className="handy-head">
+          <Icon name="lock" size={13} />
+          Credentials
+          <span className="handy-file" title="Gitignored: yours, never committed">
+            .factory/credentials.md · local
+          </span>
+          <span className="rule" />
+          {secrets.some((n) => !n.heading) && (
+            <button className="btn-flat" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>
+              <Icon name="eye" size={12} />
+              {revealed ? 'Hide values' : 'Reveal'}
             </button>
-          </div>
-        ))}
+          )}
+          {handy.hasCredentials ? (
+            <button className="btn-flat" onClick={() => void openFile('.factory/credentials.md', projectId)}>
+              Edit
+            </button>
+          ) : (
+            <button className="btn-flat" onClick={() => void create()}>
+              Create credentials.md
+            </button>
+          )}
+          <button className="btn-flat" onClick={onClose}>
+            hide
+          </button>
+        </div>
+        <div className="handy-in scroll">
+          {secrets.length ? (
+            rows(secrets, !revealed)
+          ) : (
+            <p className="handy-hint">
+              Nothing here yet. Put a password in credentials.md as <code>label: value</code>, one
+              line each. The file is gitignored and no agent reads it.
+            </p>
+          )}
+        </div>
       </div>
     </div>
   )

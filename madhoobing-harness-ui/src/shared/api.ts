@@ -72,6 +72,7 @@ export function makeApi(call: Call, on: On, platform: string) {
       write: (id: string, rel: string, text: string) => call<void>('files:write', id, rel, text),
       artifacts: (id: string) => call<Artifact[]>('files:artifacts', id),
       open: (id: string, rel: string) => call<string>('files:open', id, rel),
+      createCredentials: (id: string) => call<void>('files:createCredentials', id),
     },
     lavish: {
       sessions: () => call<LavishSession[]>('lavish:sessions'),

@@ -13,6 +13,8 @@ interface State {
   lavish: LavishSession[]
   openId: string | null
   tab: Tab
+  /** A file the Files tab opens the moment it shows, then clears. */
+  pendingFile: string | null
   view: View
   filter: string | null
   openLane: string | null
@@ -35,6 +37,7 @@ interface State {
   pollPanes: () => Promise<void>
   pollLavish: () => Promise<void>
   openInBrowser: (url: string, projectId?: string) => Promise<void>
+  openFile: (rel: string, projectId?: string) => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
   addProject: () => Promise<void>
   scanProjects: () => Promise<void>
@@ -50,6 +53,7 @@ export const useStore = create<State>((set, get) => ({
   lavish: [],
   openId: null,
   tab: 'board',
+  pendingFile: null,
   view: 'lanes',
   filter: null,
   openLane: null,
@@ -128,6 +132,15 @@ export const useStore = create<State>((set, get) => ({
     if (target && target !== get().openId) await get().open(target, 'browser')
     else set({ tab: 'browser' })
     await window.harness.preview.navigate(url)
+  },
+
+  /** A file named from outside the Files tab - the Edit action on the strip - opens there
+   *  with that file selected, in the project it belongs to. */
+  openFile: async (rel, projectId) => {
+    const target = projectId ?? get().openId
+    set({ pendingFile: rel })
+    if (target && target !== get().openId) await get().open(target, 'files')
+    else set({ tab: 'files' })
   },
 
   refresh: async (id) => {

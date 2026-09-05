@@ -86,7 +86,7 @@ describe('the handler table', () => {
         'skills:defaults', 'skills:setDefaults', 'skills:of', 'skills:drift', 'skills:set',
         'project:state', 'project:attention',
         'ticket:move', 'ticket:new', 'ticket:evidence',
-        'files:tree', 'files:read', 'files:write', 'files:artifacts',
+        'files:tree', 'files:read', 'files:write', 'files:artifacts', 'files:createCredentials',
         'lavish:sessions', 'lavish:end',
         'herdr:status', 'herdr:pane', 'herdr:panes', 'herdr:send', 'herdr:workspace',
         'herdr:newPane', 'herdr:startAgent',
@@ -94,7 +94,7 @@ describe('the handler table', () => {
         'terminal:configureScrolling',
       ].sort(),
     )
-    expect(channels.length).toBe(39)
+    expect(channels.length).toBe(40)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

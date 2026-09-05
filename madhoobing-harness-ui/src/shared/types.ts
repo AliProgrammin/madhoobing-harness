@@ -69,6 +69,16 @@ export interface HandyNote {
   url: string | null
   /** From credentials.md, which is gitignored and never leaves this machine. */
   local: boolean
+  /** A heading in the file: a title over the lines under it, never a value. */
+  heading: boolean
+}
+
+/** Both files behind the strip, read together. */
+export interface Handy {
+  notes: HandyNote[]
+  /** credentials.md is on disk, even when it has nothing to show. Without it the strip
+   *  offers to create it. */
+  hasCredentials: boolean
 }
 
 export interface ProjectState {
@@ -80,7 +90,7 @@ export interface ProjectState {
   next: { action: string; item: string | null; title?: string; reason?: string; hint?: string } | null
   panes: Pane[]
   agent: AgentState
-  handy: HandyNote[]
+  handy: Handy
   error: string | null
 }
 

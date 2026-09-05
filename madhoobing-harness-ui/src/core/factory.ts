@@ -10,9 +10,10 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, Evidence, HandyNote, Milestone, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
+import type { Behind, Board, Evidence, Handy, HandyNote, Milestone, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { host } from './host.js'
+import { realInside } from './files.js'
 
 const run = promisify(execFile)
 
@@ -142,7 +143,7 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
     next: null,
     panes: [],
     agent: 'unknown',
-    handy: [],
+    handy: { notes: [], hasCredentials: false },
     error: null,
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
@@ -169,21 +170,29 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   return { ...base, tickets, milestones, handy, board: boardOf(tickets), next }
 }
 
-/** The memory file's "Try it yourself" section: the url, the test account, the seeded data.
- *  Only that section, because the rest of memory.md is decisions and reads as prose.
+/** The memory file's "Try it yourself" section and the whole of credentials.md, as one
+ *  list where every note says which file it came from. Only that section of memory.md,
+ *  because the rest is decisions and reads as prose.
  *
- *  Never a credential value: memory.md is committed, so it carries names and urls only. */
-export async function readHandy(dir: string): Promise<HandyNote[]> {
-  const read = async (file: string): Promise<string> =>
-    fs.readFile(path.join(dir, FACTORY_DIR, file), 'utf8').catch(() => '')
-  const [memory, credentials] = await Promise.all([read('memory.md'), read('credentials.md')])
-  // memory.md is committed, so it holds urls and account names. credentials.md is gitignored
-  // and holds the values - one panel, and each row says which side it came from.
-  const section = memory.split(/^#+\s*Try it yourself\s*$/im)[1]
-  return [
-    ...bullets(section ? section.split(/^#\s/m)[0] : '', false),
-    ...bullets(credentials.replace(/^#[^\n]*\n/, ''), true),
-  ]
+ *  memory.md is committed, so it carries names and urls only. credentials.md is gitignored
+ *  and holds the values. The app reads it here, in the main process, for the person at the
+ *  keyboard; no agent and no harness command reads it. */
+export async function readHandy(dir: string): Promise<Handy> {
+  const read = async (file: string): Promise<string | null> =>
+    fs.readFile(path.join(dir, FACTORY_DIR, file), 'utf8').catch(() => null)
+  const [memory, credentials, template] = await Promise.all([
+    read('memory.md'),
+    read('credentials.md'),
+    fs.readFile(path.join(path.dirname(host().harnessCli), '..', 'templates', 'basic', FACTORY_DIR, 'credentials.md'), 'utf8').catch(() => ''),
+  ])
+  const section = (memory ?? '').split(/^#+\s*Try it yourself\s*$/im)[1]
+  return {
+    notes: [
+      ...bullets(section ? section.split(/^#\s/m)[0] : '', false),
+      ...lines(credentials ?? '', template),
+    ],
+    hasCredentials: credentials !== null,
+  }
 }
 
 function bullets(body: string, local: boolean): HandyNote[] {
@@ -202,17 +211,52 @@ function bullets(body: string, local: boolean): HandyNote[] {
     const raw = bullet[1]
     // The templates' own placeholders are instructions, not notes.
     if (/^<label>|^Staging admin: someone@|^Seeded user: demo@|^Staging login: someone@/.test(raw)) continue
-    const split = raw.match(/^([^:]{1,40}):\s*(.+)$/)
-    const label = split ? split[1].trim() : ''
-    const rest = split ? split[2].trim() : raw
-    notes.push({
-      label,
-      body: rest,
-      url: rest.match(/https?:\/\/[^\s`)]+/)?.[0] ?? null,
-      local,
-    })
+    notes.push(note(raw, local))
   }
   return notes
+}
+
+/** credentials.md line by line: the user writes it by hand, so a plain `label: value` line
+ *  counts as much as a bullet. A heading is a title over the lines under it. The first line
+ *  is the file's own title when it is a heading, and the template's own prose is
+ *  instructions, so neither is a value. */
+function lines(body: string, template: string): HandyNote[] {
+  const boilerplate = new Set(template.split('\n').map((l) => l.trim()).filter(Boolean))
+  const notes: HandyNote[] = []
+  body.split('\n').forEach((line, i) => {
+    const text = line.trim()
+    if (!text || boilerplate.has(text) || /^<!--.*-->$/.test(text)) return
+    const heading = text.match(/^#+\s+(.*\S)\s*$/)
+    if (heading) {
+      if (i > 0) notes.push({ label: heading[1], body: '', url: null, local: true, heading: true })
+      return
+    }
+    notes.push(note(text.replace(/^([-*]|\d+\.)\s+/, ''), true))
+  })
+  return notes
+}
+
+function note(raw: string, local: boolean): HandyNote {
+  const split = raw.match(/^([^:]{1,40}):\s*(.+)$/)
+  const rest = split ? split[2].trim() : raw
+  return {
+    label: split ? split[1].trim() : '',
+    body: rest,
+    url: rest.match(/https?:\/\/[^\s`)]+/)?.[0] ?? null,
+    local,
+    heading: false,
+  }
+}
+
+/** credentials.md for a project that has none yet. Written by the app, not the CLI: this is
+ *  the user's own file, and the invariant above is about the harness's state. The path is
+ *  checked the way every file write is, and an existing file is never replaced. */
+export async function createCredentials(dir: string): Promise<void> {
+  const full = await realInside(dir, path.join(FACTORY_DIR, 'credentials.md'))
+  await fs.writeFile(full, '<!-- Test logins for this project. Local only, never committed. One per line: label: value -->\n', {
+    encoding: 'utf8',
+    flag: 'wx',
+  })
 }
 
 /** The project's declared kind, if it says. A harness for marketing or finance can put

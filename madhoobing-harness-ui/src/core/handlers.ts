@@ -145,6 +145,7 @@ export function handlers(): Record<string, Handler> {
     'files:write': async (id: string, rel: string, text: string) =>
       files.write((await project(id)).path, rel, text),
     'files:artifacts': async (id: string) => files.artifacts((await project(id)).path),
+    'files:createCredentials': async (id: string) => factoryApi.createCredentials((await project(id)).path),
 
     'lavish:sessions': async () => {
       const projects = await registry.list()
