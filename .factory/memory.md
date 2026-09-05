@@ -350,3 +350,8 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 - 2026-09-05: the user confirmed factory@orbit.app has no mailbox and authorized direct account provisioning through existing database access. Set up access for the existing Factory account without email delivery. Keep Orbit application code and UI unchanged.
 
 - 2026-09-05: the user requires the orchestrator to wait for its own running agents and renders, collect their results, and finish review before ending the task. The prior instruction to end the turn when only an agent wait remains is superseded. Apply the completion rule across Claude Code, Codex, and OpenCode without assuming shared hook support. Clarified later the same day: Claude already worked. Preserve its host-specific flow; do not apply Codex waiting mechanics to Claude. See the current preservation decisions at the top and B011.
+
+## 2026-09-05 - Harness repair: scope and guard rails
+
+- The user approved the repair plan in `.factory/plans/harness-repair-2026-09-05.html` with these changes: minimum takeover (atomic claim plus one explicit takeover command, no liveness detection), no process-comparison experiment, no Lavish replacement. Order: instruction conflicts, B001 claims, B011 Codex wait, F001 engine, F002 Codex adapter, F004 OpenCode adapter. Cursor (F003) stays in M1 but is not in this pass.
+- The user has other projects open right now that run this harness. Do not touch them: no `factory update` on any existing project, no change to `~/.claude`, `~/.codex`, or `~/.config/opencode`, no global hook. Every live host proof runs in a fresh scratch project under the session scratchpad.
