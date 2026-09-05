@@ -130,6 +130,20 @@ function peekNext(checkout) {
   return JSON.parse(res.stdout);
 }
 
+// A filename from Orbit is a person's own text, so it is untrusted input to the file system: the
+// base name alone, no separators, no leading dot, and never over a file already in the folder.
+export function safeName(raw, taken = () => false) {
+  const base = (path.basename(String(raw || "")).replace(/[^\w.\- ]+/g, "_").replace(/^\.+/, "_") || "file").slice(0, 120);
+  if (!taken(base)) return base;
+  const ext = path.extname(base);
+  const stem = base.slice(0, base.length - ext.length);
+  for (let n = 2; n < 1000; n++) {
+    const next = `${stem}-${n}${ext}`;
+    if (!taken(next)) return next;
+  }
+  return `${stem}-${Date.now()}${ext}`;
+}
+
 // ─────────────────────────────────────────── the bridge
 
 export function createBridge({
@@ -292,8 +306,53 @@ export function createBridge({
   const namedCodebase = (body) => codebases.find((c) => new RegExp(`(^|[^a-z0-9-])${c.name}(?![a-z0-9-])`, "i").test(body));
 
   // The brief goes into the codebase's session, and the ticket says where it went.
+  // Files a person attached in Orbit, brought down into the checkout so the agent can open them.
+  // A screenshot or a design is part of the requirement, and a terminal session cannot see an
+  // Orbit page. Only READY files come down; a file already in this checkout is left alone, so a
+  // second cycle downloads nothing and a re-route fetches into the new checkout.
+  async function syncInbox(key, project) {
+    const m = (state.issues[key] ??= {});
+    const got = (m.files ??= {});
+    const rel = path.join(".factory", "inbox", key);
+    const dir = path.join(project.checkout, rel);
+    const fresh = [];
+    const failed = [];
+    for (const row of await orbit.attachments(key)) {
+      if (row.status !== "READY") continue;
+      if (got[row.id]?.checkout === project.checkout) continue;
+      let file;
+      try {
+        file = await orbit.download(row.id);
+      } catch (err) {
+        log("error", { key, step: "syncInbox", attachment: row.filename, message: err.message });
+        failed.push(row.filename);
+        continue;
+      }
+      fs.mkdirSync(dir, { recursive: true });
+      // A person's files are not project source: git never sees this folder.
+      fs.writeFileSync(path.join(dir, ".gitignore"), "*\n");
+      const name = safeName(file.filename || row.filename, (n) => fs.existsSync(path.join(dir, n)));
+      fs.writeFileSync(path.join(dir, name), file.bytes);
+      got[row.id] = { name, checkout: project.checkout, contentType: row.contentType };
+      fresh.push({ path: path.join(rel, name), contentType: row.contentType });
+    }
+    save();
+    if (fresh.length) log("inbox-files", { key, files: fresh.map((f) => f.path) });
+    if (failed.length) {
+      await orbit.comment(key, `I could not download ${failed.join(", ")}. The rest of the ticket is being worked on. Re-attach the file, or describe it in a comment.`).catch(() => {});
+    }
+    return fresh;
+  }
+
+  // The paths are relative to the checkout, so the agent opens them with its own file tools.
+  const filesPrompt = (files) =>
+    files.length
+      ? `The requester attached ${files.length === 1 ? "a file" : `${files.length} files`}, already downloaded into this checkout: ${files.map((f) => `${f.path} (${f.contentType})`).join(", ")}. Read every one of them before you plan. `
+      : "";
+
   async function startOn(full, project, note) {
-    tmux.type(project.session, oneLine(`Orbit ticket ${full.key}: ${full.title}\n\n${full.description || ""}\n\n${PROMPT}${evidenceSync ? ` ${EVIDENCE_PROMPT}` : ""}`));
+    const files = await syncInbox(full.key, project);
+    tmux.type(project.session, oneLine(`Orbit ticket ${full.key}: ${full.title}\n\n${full.description || ""}\n\n${filesPrompt(files)}${PROMPT}${evidenceSync ? ` ${EVIDENCE_PROMPT}` : ""}`));
     const posted = await orbit.comment(full.key, `${note}. Picked up by the factory runner on ${hostname}, session ${project.session}.`);
     await setLabel(full.key, `codebase:${project.name}`, true);
     state.issues[full.key] = {
@@ -342,7 +401,10 @@ export function createBridge({
         }
         if (!m.waiting) continue;
         const answer = c.body.trim().replace(/\.$/, "");
-        tmux.type(m.session, oneLine(`Answer from the ${m.waiting} on ${key}: ${answer}. Continue: ./factory next.`));
+        // A person often answers with a screenshot. Whatever they attached since the pickup comes
+        // down now, so the answer and its files reach the session together.
+        const files = await syncInbox(key, { checkout: m.checkout, name: m.codebase, session: m.session });
+        tmux.type(m.session, oneLine(`Answer from the ${m.waiting} on ${key}: ${answer}. ${filesPrompt(files)}Continue: ./factory next.`));
         answered = true;
         log("answer", { key, session: m.session, comment: c.id });
       }

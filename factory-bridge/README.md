@@ -38,6 +38,11 @@ journalctl -u factory-bridge -f
 The unit expects the folder at `/home/ubuntu/factory-bridge` and node at `/usr/bin/node`. Change
 the paths in the unit when the machine differs.
 
+The factory runner keeps no token on its disk. Its unit runs `/usr/local/bin/factory-bridge-run`,
+which reads `ORBIT_URL` and `ORBIT_TOKEN` from the SSM parameter `/factory/orbit-env` at start and
+holds them in that process alone. Prefer that on any machine with a secret store. The `env` file
+above is for a machine without one.
+
 A hand check before enabling the unit:
 
 ```sh
@@ -116,8 +121,13 @@ The source is `factory-bridge/factory-codebase` in this repository; the copy tha
 
 You file a ticket in the AIPICK project in Orbit. Nowhere else: that project is the factory's
 only inbox. Write it the way you would for a colleague who has never seen the code: what you
-want, why, and how you will know it is done. A screenshot helps. A one-line title with nothing
-under it gets you a question back.
+want, why, and how you will know it is done. A one-line title with nothing under it gets you a
+question back.
+
+Attach a screenshot, a design or a PDF and the agent reads it. The bridge downloads every
+attached file into the checkout and names its path in the brief, so a picture is part of the
+requirement and not just a link the agent cannot open. Attach a file later, with a reply, and it
+reaches the session with your answer. See "Attached files" below for the limits.
 
 Within a minute the ticket has a comment, "Routed to orbit: ..." with the reason, and the label
 `codebase:orbit`. When the bridge cannot tell where the work belongs, the comment is "Which
@@ -157,7 +167,8 @@ Once for the inbox, then for each codebase, in this order:
      in-review, and build to done - then comments "Routed to <name>: <reason>. Picked up by the
      factory runner on <host>, session <name>.", labels the issue `codebase:<name>`, and stores
      the mapping. Newlines in the description become spaces, because a newline would submit the
-     prompt early.
+     prompt early. Before it types, the bridge downloads the issue's attachments into
+     `<checkout>/.factory/inbox/<key>/` and names each path in the brief. See "Attached files".
    - **Unsure** (null, an unknown name, low confidence, no JSON, a failed or slow call): the
      bridge comments "Which codebase is this for? Reply with one of: <names>. <reason>", labels
      the issue `waiting-on-requester`, and waits. The first comment by a person that names a
@@ -197,6 +208,40 @@ Once for the inbox, then for each codebase, in this order:
 The admin inbox is every open issue in the project with the admin label. When there is none, the
 bridge creates one issue titled "Factory admin inbox" with that label, once, and comments there.
 An admin answers a `waiting-on-admin` question on the ticket itself, not in the inbox.
+
+## Attached files
+
+A person's file on the ticket becomes a file in the checkout, because a tmux session cannot open
+an Orbit page.
+
+On every pickup, re-route and answer, the bridge calls `attachment.list` for the issue. For each
+file it has not yet put in that checkout, it calls `attachment.url` for a short-lived presigned
+GET, downloads the bytes, and writes them to:
+
+```
+<checkout>/.factory/inbox/<ORBIT-KEY>/<filename>
+```
+
+The brief then names each path and its MIME type, and tells the agent to read every one before it
+plans.
+
+The rules:
+
+- Only a file with status `READY` comes down. A file still uploading is skipped, and the next
+  cycle takes it.
+- A file already in that checkout is never downloaded twice. A re-route to another codebase does
+  download it again, into the new checkout.
+- The folder gets a `.gitignore` of `*`. A person's files never enter git.
+- A filename is a person's text, so only its base name is used, with the separators stripped. Two
+  files of the same name become `shot.png` and `shot-2.png`.
+- The presigned url is a secret. It is used once and never logged, never saved to the state file,
+  and never put in a comment.
+- One file that fails to download does not stop the ticket. The bridge comments the filename and
+  types the rest of the brief.
+- Orbit's own limits hold: 25 MB for each file, and its allowed types are png, jpeg, gif, webp,
+  svg+xml, pdf and the office formats. Video is not allowed.
+
+The token needs the `attachments:read` scope.
 
 ## What Orbit does not have yet
 

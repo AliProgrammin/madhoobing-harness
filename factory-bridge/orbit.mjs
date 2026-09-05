@@ -29,6 +29,14 @@ export function createOrbit({ url, token, fetchImpl = fetch }) {
     call,
     whoami: () => call("app.whoami"),
     attachments: async (issueKey) => (await call("attachment.list", { issueKey })).attachments,
+    // The bytes of one attachment. `attachment.url` mints a short-lived presigned GET, which is a
+    // secret: it is used once here and never logged, stored or passed on.
+    download: async (attachmentId) => {
+      const { url, filename } = await call("attachment.url", { attachmentId });
+      const res = await fetchImpl(url);
+      if (!res.ok) throw new Error(`orbit attachment ${attachmentId}: download ${res.status}`);
+      return { filename, bytes: Buffer.from(await res.arrayBuffer()) };
+    },
     listIssues: (projectKey, updatedSince) =>
       call("issue.list", { projectKey, limit: 200, ...(updatedSince ? { updatedSince } : {}) }),
     getIssue: (key) => call("issue.get", { key }),

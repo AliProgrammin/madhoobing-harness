@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createBridge, isDone, isInReview, loadConfig } from "../bridge.mjs";
+import { createBridge, isDone, isInReview, loadConfig, safeName } from "../bridge.mjs";
 import { createOrbit } from "../orbit.mjs";
 import { createTmux } from "../session.mjs";
 import { startFakeOrbit, TOKEN } from "./fake-orbit.mjs";
@@ -516,4 +516,138 @@ test("selected evidence uploads on review, retries independently, and survives a
   fs.appendFileSync(path.join(checkout, relative), "updated");
   await bridge({}, options).runOnce();
   assert.equal(uploads, 3);
+});
+
+// ─────────────────────────────────────────── attached files (F032)
+
+const inboxDir = (key) => path.join(dir, "checkout", ".factory", "inbox", key);
+
+test("an attached file is downloaded into the checkout and named in the typed prompt", async () => {
+  const issue = orbit.create({ projectKey, title: "Logo is cut off", description: "See the screenshot.", status: "TODO" });
+  orbit.attach(issue.key, "shot.png", "PNGBYTES");
+  const b = await pickedUp();
+
+  const file = path.join(inboxDir(issue.key), "shot.png");
+  assert.equal(fs.readFileSync(file, "utf8"), "PNGBYTES");
+  assert.ok(
+    typed()[0].includes(`The requester attached a file, already downloaded into this checkout: .factory/inbox/${issue.key}/shot.png (image/png). Read every one of them before you plan.`),
+    typed()[0],
+  );
+  // The folder keeps a person's files out of git.
+  assert.equal(fs.readFileSync(path.join(inboxDir(issue.key), ".gitignore"), "utf8"), "*\n");
+
+  // A second cycle downloads nothing again.
+  const again = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(again, "raw").length, 0);
+  assert.equal(callsSince(again, "attachment.url").length, 0);
+});
+
+test("two files are both downloaded, and a duplicate name never overwrites the first", async () => {
+  const issue = orbit.create({ projectKey, title: "Two shots", description: "Before and after.", status: "TODO" });
+  orbit.attach(issue.key, "shot.png", "FIRST");
+  orbit.attach(issue.key, "shot.png", "SECOND");
+  await pickedUp();
+
+  const names = fs.readdirSync(inboxDir(issue.key)).filter((n) => n !== ".gitignore").sort();
+  assert.deepEqual(names, ["shot-2.png", "shot.png"]);
+  const bodies = names.map((n) => fs.readFileSync(path.join(inboxDir(issue.key), n), "utf8")).sort();
+  assert.deepEqual(bodies, ["FIRST", "SECOND"]);
+  assert.ok(typed()[0].includes("The requester attached 2 files"), typed()[0]);
+});
+
+test("a file that is not READY is left alone", async () => {
+  const issue = orbit.create({ projectKey, title: "Still uploading", description: "x", status: "TODO" });
+  orbit.attach(issue.key, "half.png", "HALF", { status: "PENDING" });
+  const from = orbit.calls.length;
+  await pickedUp();
+
+  assert.equal(fs.existsSync(inboxDir(issue.key)), false);
+  assert.equal(callsSince(from, "attachment.url").length, 0);
+  assert.equal(typed()[0].includes("attached"), false);
+});
+
+test("a filename cannot write outside the ticket's folder", async () => {
+  const issue = orbit.create({ projectKey, title: "Nasty name", description: "x", status: "TODO" });
+  orbit.attach(issue.key, "../../../../escaped.png", "OWNED");
+  await pickedUp();
+
+  assert.equal(fs.existsSync(path.join(dir, "escaped.png")), false);
+  assert.equal(fs.existsSync(path.join(os.tmpdir(), "escaped.png")), false);
+  const names = fs.readdirSync(inboxDir(issue.key)).filter((n) => n !== ".gitignore");
+  assert.deepEqual(names, ["escaped.png"]);
+  assert.equal(fs.readFileSync(path.join(inboxDir(issue.key), "escaped.png"), "utf8"), "OWNED");
+});
+
+test("one failed download is reported on the ticket and the ticket still starts", async () => {
+  const issue = orbit.create({ projectKey, title: "One good one bad", description: "x", status: "TODO" });
+  orbit.attach(issue.key, "good.png", "GOOD");
+  orbit.attach(issue.key, "bad.png", "BAD", { rawStatus: 500 });
+  const from = orbit.calls.length;
+  await pickedUp();
+
+  assert.equal(fs.readFileSync(path.join(inboxDir(issue.key), "good.png"), "utf8"), "GOOD");
+  assert.equal(fs.existsSync(path.join(inboxDir(issue.key), "bad.png")), false);
+  assert.ok(typed()[0].includes(`.factory/inbox/${issue.key}/good.png`), typed()[0]);
+  assert.ok(callsSince(from, "issue.comment").some((c) => /could not download bad\.png/.test(c.body.body)));
+  // The pickup happened all the same.
+  assert.ok(callsSince(from, "issue.comment").some((c) => /Picked up by the factory runner/.test(c.body.body)));
+});
+
+test("the presigned url never reaches the state file or a comment", async () => {
+  const issue = orbit.create({ projectKey, title: "Keep the url out", description: "x", status: "TODO" });
+  const row = orbit.attach(issue.key, "shot.png", "BYTES");
+  const from = orbit.calls.length;
+  await pickedUp();
+
+  const state = fs.readFileSync(path.join(dir, "state.json"), "utf8");
+  assert.equal(state.includes("sig="), false);
+  assert.equal(state.includes("/raw/"), false);
+  assert.equal(state.includes(`${row.id}-signed`), false);
+  for (const c of callsSince(from, "issue.comment")) assert.equal(c.body.body.includes("sig="), false);
+});
+
+test("a file attached with a reply reaches the waiting session", async () => {
+  const issue = orbit.create({ projectKey, title: "Which shade of blue", description: "x", status: "TODO" });
+  const b = await pickedUp();
+  harnessTicket("F040", `Which shade of blue ${issue.key}`);
+  outbox({ kind: "question", to: "requester", ticket: "F040", text: "Which blue?" });
+  await b.runOnce();
+
+  orbit.attach(issue.key, "palette.png", "PALETTE");
+  orbit.say(issue.key, "This one.");
+  await b.runOnce();
+
+  const line = typed().at(-1);
+  assert.ok(line.includes("Answer from the requester"), line);
+  assert.ok(line.includes(`.factory/inbox/${issue.key}/palette.png (image/png)`), line);
+  assert.equal(fs.readFileSync(path.join(inboxDir(issue.key), "palette.png"), "utf8"), "PALETTE");
+});
+
+test("a re-route downloads the files again into the new checkout", async () => {
+  const issue = orbit.create({ projectKey, title: "Move me", description: "Details.", status: "TODO" });
+  orbit.attach(issue.key, "shot.png", "BYTES");
+  const router = async () => ({ codebase: "eng", confidence: 0.9, reason: "eng-ish" });
+  const b = bridge({}, { codebases: TWO(), router });
+  await b.runOnce();
+  assert.equal(fs.readFileSync(path.join(inboxDir(issue.key), "shot.png"), "utf8"), "BYTES");
+
+  orbit.say(issue.key, "route to web", "Admin");
+  await b.runOnce();
+  const moved = path.join(dir, "checkout-web", ".factory", "inbox", issue.key, "shot.png");
+  assert.equal(fs.readFileSync(moved, "utf8"), "BYTES");
+  assert.ok(typed().at(-1).includes(`.factory/inbox/${issue.key}/shot.png`), typed().at(-1));
+});
+
+test("safeName keeps a filename inside one folder", () => {
+  assert.equal(safeName("../../etc/passwd"), "passwd");
+  assert.equal(safeName("/etc/passwd"), "passwd");
+  assert.equal(safeName(".gitignore"), "_gitignore");
+  assert.equal(safeName(".."), "_");
+  assert.equal(safeName(""), "file");
+  assert.equal(safeName(null), "file");
+  assert.equal(safeName("a b.png"), "a b.png");
+  assert.equal(safeName("weiße rose.png"), "wei_e rose.png");
+  assert.equal(safeName("shot.png", (n) => n === "shot.png"), "shot-2.png");
+  assert.equal(safeName("x".repeat(300) + ".png").length, 120);
 });

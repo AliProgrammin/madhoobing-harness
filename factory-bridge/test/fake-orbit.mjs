@@ -21,6 +21,9 @@ function resolveStatus(value) {
 export async function startFakeOrbit() {
   const calls = [];
   const issues = new Map();
+  const attachments = new Map(); // id -> { id, filename, contentType, size, status, issueKey, bytes }
+  let nextAttachment = 1;
+  const url = () => `http://127.0.0.1:${server.address().port}`;
   const comments = new Map(); // key -> [{ id, body, authorName, createdAt }]
   let nextIssue = 1;
   let nextComment = 1;
@@ -61,6 +64,21 @@ export async function startFakeOrbit() {
       Object.assign(issue, patch, { updatedAt: stamp() });
       return issue;
     },
+    "attachment.list": ({ issueKey }) => {
+      issues.get(issueKey) || fail(404, "not found");
+      // The real action returns a summary alone: the bytes are never in the list.
+      return {
+        attachments: [...attachments.values()]
+          .filter((a) => a.issueKey === issueKey)
+          .map(({ bytes, rawStatus, ...summary }) => summary),
+      };
+    },
+    "attachment.url": ({ attachmentId }) => {
+      const row = attachments.get(attachmentId) || fail(404, "Attachment not found.");
+      if (row.status !== "READY") fail(409, "Attachment is not ready.");
+      // Presigned: the bytes route takes no token, exactly as S3 does.
+      return { id: row.id, filename: row.filename, url: `${url()}/raw/${row.id}?sig=${row.id}-signed` };
+    },
     "issue.create": (input) => {
       const key = `${input.projectKey}-${nextIssue++}`;
       const issue = {
@@ -84,6 +102,20 @@ export async function startFakeOrbit() {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
+    // The presigned bytes route: no token, and it is not an action call.
+    const rawFile = req.url.match(/^\/raw\/([^?]+)/);
+    if (rawFile) {
+      const row = attachments.get(rawFile[1]);
+      calls.push({ name: "raw", body: { attachmentId: rawFile[1] } });
+      if (!row) return send(404, { error: "gone", code: "gone" });
+      if (row.rawStatus) {
+        res.writeHead(row.rawStatus).end("no");
+        return;
+      }
+      res.writeHead(200, { "content-type": row.contentType });
+      res.end(row.bytes);
+      return;
+    }
     let raw = "";
     req.on("data", (chunk) => (raw += chunk));
     req.on("end", () => {
@@ -107,10 +139,33 @@ export async function startFakeOrbit() {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
   return {
-    url: `http://127.0.0.1:${server.address().port}`,
+    url: url(),
     calls,
     issues,
+    attachments,
     refuse,
+    // A person attaches a file to an issue.
+    attach: (issueKey, filename, body = "bytes", extra = {}) => {
+      const bytes = Buffer.from(body);
+      const row = {
+        id: `att${nextAttachment++}`,
+        filename,
+        contentType: "image/png",
+        size: bytes.length,
+        status: "READY",
+        uploadedBy: "Sara",
+        uploaderLabel: null,
+        createdAt: stamp(),
+        issueKey,
+        pageId: null,
+        bytes,
+        ...extra,
+      };
+      attachments.set(row.id, row);
+      const issue = issues.get(issueKey);
+      if (issue) issue.updatedAt = row.createdAt;
+      return row;
+    },
     // A person writes on an issue.
     say: (key, body, authorName = "Sara") => {
       const row = { id: `c${nextComment++}`, body, authorName, createdAt: stamp() };
