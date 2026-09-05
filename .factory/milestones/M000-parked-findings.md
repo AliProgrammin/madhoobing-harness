@@ -105,3 +105,21 @@ the `browser-qa` skill depends on it.
 
 One command on the runner fixes it. It installs a browser, which is runner state, so it waits for
 the user to say go.
+
+### Nothing on the runner deletes anything, 2026-09-05
+Measured while answering a question about stability. The runner has no cleanup job: no crontab for
+`ubuntu`, no cron.d entry, and no timer beyond the Ubuntu defaults. So four things only grow:
+
+- `.factory/inbox/<KEY>/` - the files a person attaches, downloaded by F032. 28K today.
+- `.factory/artifacts/` - screenshots, recordings and reports. 2.1M in madhoobdev already.
+- `/home/ubuntu/.cache/ms-playwright` - 1.3G of browsers.
+- `/tmp` - 389M, with entries from 2026-09-02.
+
+Disk today: 19G used of 96G, 78 free, 19 percent. The journal caps itself at the systemd default,
+so logs are not the risk. At the present rate the disk is years away from full, so this is not
+urgent. It is still unbounded, and an agent that records a screen recording for each ticket moves
+the rate by a lot.
+
+The proportionate fix is a retention rule, not a cleanup script per surface: drop an inbox folder
+when its Orbit ticket reaches done, and age out artifacts over some number of days. Both need a
+product decision on what the project keeps, so it waits for the user.
