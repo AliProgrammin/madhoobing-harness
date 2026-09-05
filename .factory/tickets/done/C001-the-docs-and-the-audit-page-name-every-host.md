@@ -41,6 +41,7 @@ work is as useful as naming what does.
 
 - 1db76db The harness runs its own board, and M1 is filed
 - 3bfc718 board: the work-loop repair goal - C005 filed, B001 and F001 criteria updated, C001 and B011 re-ordered
+- 33f725a C001: the docs and the audit page name every host
 
 ## Checks
 

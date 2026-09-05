@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 17:54 - C001
+You asked for: Somebody new can install the harness on the host they already use and audit what it does there
+- The README has a table for Claude Code, Codex and OpenCode: how each reads the rules, how each gets the stop decision, and what you must do. Codex needs one /hooks trust step. OpenCode needs the app or opencode serve.
+- The architecture page's wiring section is now one row per host, and its deviation table says which host can steer a stopped agent and which caps the loop.
+- Cursor CLI is named as planned, not supported. That is the one ticket left in M1.
+- Next: a blind check of the whole repaired loop, then the app work you asked for.
+
 ## 2026-09-05 17:49 - F004
 You asked for: The harness works under OpenCode too, not only Claude Code and Codex
 - A project made with factory create now carries an OpenCode plugin. When an agent in OpenCode stops with board work open, the plugin sends it back to the board.
