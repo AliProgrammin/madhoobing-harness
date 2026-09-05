@@ -13,13 +13,23 @@ An agent that stops with free work on the board gets pushed back into it, even w
 
 ## Done when
 
-- [ ] With an in-progress ticket whose nudge is already spent, and other unblocked work on the
-      board, the hook still pushes and names a ticket this session can actually take.
-- [ ] A test proves it: spend the nudge, leave free work, stop again, assert a push.
-- [ ] The fix lives in `.factory/hooks/engine.mjs`, so every host inherits it.
-- [ ] `next` uses shared session claims to distinguish owned work, sibling work, and ready work in the current goal. It does not skip every in-progress ticket. A session claim does not remove work from milestone scope.
-- [ ] The old behavior survives where it was right: a session whose own delegated work is
-      genuinely in flight still gets one nudge and then silence, not a nag every turn.
+- [ ] `ticket move <id> in-progress` records the session that holds the ticket in a `session:`
+      field, read from `FACTORY_SESSION`, else `CLAUDE_CODE_SESSION_ID`. With neither set the field
+      stays empty and nothing else changes.
+- [ ] `next --session <id>` treats an in-progress ticket held by a different session as held
+      elsewhere: it is skipped, listed under `heldElsewhere`, and never removes the ticket from
+      its milestone. Ready work is returned instead. Without `--session`, `next` behaves as today.
+- [ ] A ticket held by another session can be taken over on purpose: `ticket move <id>
+      in-progress` on a ticket already in-progress re-records the session and prints the old one.
+      Nothing takes a ticket over by itself.
+- [ ] The Claude adapter passes its `session_id` to `next --peek`. A test proves the B001 shape:
+      an in-progress ticket held by another session, its nudge already spent, free work on the
+      board, stop again, and the hook pushes the free work by name.
+- [ ] The old behavior survives where it was right: a session whose own delegated work is in
+      flight still gets one nudge and then silence, not a nag every turn. The existing hook tests
+      pass unchanged.
+- [ ] `owner` keeps its meaning: a person. Only `owner` excuses a ticket from a milestone; a
+      session claim never does.
 - [ ] `npm test` green.
 
 ## Notes

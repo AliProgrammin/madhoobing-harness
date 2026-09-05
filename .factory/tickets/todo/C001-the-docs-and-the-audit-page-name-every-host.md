@@ -2,7 +2,7 @@
 id: C001
 title: the docs and the audit page name every host
 milestone: M1
-blocked-by: [F002, F003, F004, F005]
+blocked-by: [F002, F004, F005]
 waiting-on:
 ---
 
@@ -13,8 +13,9 @@ what it does there.
 
 ## Done when
 
-- [ ] The README install section names all four hosts and what each needs, including Codex hook
-      trust.
+- [ ] The README install section names the three hosts that run the harness today - Claude Code,
+      Codex, OpenCode - and what each needs, including Codex hook trust. Cursor CLI is named as
+      planned (F003), not as supported.
 - [ ] `architecture.html` section 6 becomes a per-host wiring table, and the diagram no longer
       implies Claude Code is the only host.
 - [ ] `architecture.svg` is regenerated from the updated diagram, so the README picture matches.

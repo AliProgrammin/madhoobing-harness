@@ -3,7 +3,7 @@ id: F001
 title: the stop decision is one engine that no host owns
 milestone: M1
 blocked-by: []
-waiting-on: the user's choice to start M1 (the multi-host engine) as the next goal
+waiting-on:
 ---
 
 ## Goal
@@ -14,8 +14,10 @@ Claude Code becomes the first adapter rather than the only implementation.
 ## Done when
 
 - [ ] `.factory/hooks/engine.mjs` exists and holds every branch. It reads
-      `{ inContinuation, isSubagent, sessionId, cwd, tookWork, backgroundBusy }` and returns
-      `{kind:"allow"}`, `{kind:"say", key, text}` or `{kind:"push", reason}`.
+      `{ inContinuation, isSubagent, sessionId, cwd, tookWork, backgroundBusy, maxContinuations }`
+      and returns `{kind:"allow"}`, `{kind:"say", key, text}` or `{kind:"push", reason}`.
+- [ ] The engine's own words name no host. The background note says "background tasks" and
+      "the runtime's wait or result tool", not "Claude reports".
 - [ ] `grep -iE "claude|hookSpecificOutput|CLAUDE_PROJECT_DIR" .factory/hooks/engine.mjs` finds
       nothing outside the block-reason text that cites AGENTS.md.
 - [ ] `.factory/hooks/claude.mjs` is the Claude Code adapter: it reads the Stop payload, calls the

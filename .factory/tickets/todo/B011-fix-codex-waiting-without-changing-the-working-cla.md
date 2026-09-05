@@ -2,7 +2,7 @@
 id: B011
 title: Fix Codex waiting without changing the working Claude flow
 milestone:
-blocked-by: []
+blocked-by: [C005, F002]
 waiting-on:
 owner: agent
 ---
