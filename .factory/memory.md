@@ -7,6 +7,8 @@ Write a decision here the moment the user makes one ("remove X", "we don't need 
 without waiting to be asked. Read the relevant decisions before planning or changing behavior,
 and again before merging. Check which behavior already works and which host has the reported bug.
 
+- 2026-09-05: **The harness is standalone; the app is optional.** The user reaffirmed that friends must be able to clone a harness-enabled repo and use its files, CLI, and agent workflow without the app. Any replacement review tool must support the complete standalone review loop. The app may present the same files and commands through an optional interface, but cannot own required state or behavior. This supersedes the app-first review proposal below. Prove the workflow on a clean clone with the app absent.
+
 - 2026-09-05: **Review-tool overhead includes the extra process and port.** The user asked for a lighter alternative to Lavish and called out its local server. Evaluate reuse of the existing harness app's viewer and connection before adding another service. This is a proposed option, not approval to replace Lavish or to require the app for CLI work. A tenfold improvement needs a named measure and a baseline.
 
 - 2026-09-05: **Audit and agree before this broader repair.** The user requested a combined plan for waiting, ownership after restart, instruction conflicts, Claude/Codex/OpenCode support, and unnecessary friction. The user also asked about a lighter Lavish alternative. The current deliverable is `.factory/artifacts/harness-plan-2026-09-05.md`; runtime changes and a review-tool replacement remain proposals. Compare with existing tickets before adding work. Preserve working Claude behavior and keep Orbit changes outside this scope.

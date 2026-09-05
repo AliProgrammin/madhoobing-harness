@@ -105,18 +105,24 @@ Anthropic's harness case study removed process one part at a time after broad re
 
 ## Lighter local review tool
 
-The user clarified that an extra server and port are part of the concern. Preferred option to
-evaluate: put review inside the existing harness app and use its existing desktop IPC, or its
-existing web connection in web mode. The desktop already has `ipcMain` handlers and a preload
-API; annotation and feedback delivery are not implemented there yet. This can avoid a separate
-Lavish process and extra listening port while the app is already running. It is not a claim of
-zero additional memory. Starting Electron only for review may cost more than a small server.
+The user reaffirmed the existing agreement: the harness must work on its own from a cloned repo.
+The app is optional. This supersedes the earlier app-first review proposal. Keep durable review
+state in project files and expose the full review loop through the standalone tool. The app may
+provide another interface to the same state and operations; it must not own required behavior.
 
-Keep the core factory CLI independent of the app. For terminal-only use, offer a small temporary
-server, or a static page with explicit feedback export. A plain HTML file alone does not provide
-automatic two-way delivery to an agent. A browser extension or native helper is another component,
-not a free replacement for the connection. For app integration, keep untrusted plan content
-isolated from privileged IPC and validate all annotation messages.
+Preferred design to evaluate: a small standalone review command with a temporary loopback server
+only while a review is open. It serves the plan, saves comments and revision-specific approval,
+and returns feedback to the agent. No always-running service or app installation is required.
+A static page with manual feedback export is an optional reduced mode, not the only standalone
+path. Automatic two-way feedback still needs a connection. Avoiding every port is secondary to
+preserving the complete standalone workflow.
+
+When the app is already running, it can reuse its existing connection and show the same review
+without another server where practical. Keep untrusted plan content isolated from privileged IPC.
+Acceptance: on a clean clone with the app absent, using only documented runtime prerequisites,
+open a plan, annotate it, deliver feedback to the agent, revise, approve the current revision,
+restart and recover saved feedback, then close the review and release its port. Also verify that
+opening or closing the optional app does not lose or change the standalone review state.
 
 The user asked whether a tool like Lavish can be ten times lighter. Evaluate this as a separate optional track. Preserve the core review loop: local HTML, a selected element or text, a comment, durable feedback, and one agent command that returns feedback. A small local server and browser script may cover that loop.
 

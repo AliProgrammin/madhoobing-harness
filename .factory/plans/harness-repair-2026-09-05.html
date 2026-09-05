@@ -47,7 +47,7 @@
 <p>Existing B011, B001, F001, F002, F004, F005, and C001 cover much of this. Reuse them. Cursor stays in the wider M1 scope; the first proof targets the three hosts you named.</p>
 <h2>If you close a session</h2>
 <p>Opening a new session must not silently steal work. The old child or cloud job may still run. The new session should inspect it, resume where possible, or record a deliberate takeover. A browser profile lock is a separate resource and needs its own check.</p>
-<h2>Can our review tool be much lighter?</h2><p><strong>Preferred option: build review into the existing harness app.</strong> Reuse its viewer and connection so review adds no separate server or port. This is not implemented yet. Keep a small terminal-only fallback. Launching the whole app just for review may cost more than a small server.</p>
+<h2>Can our review tool be much lighter?</h2><p><strong>Standalone first. The app stays optional.</strong> A friend must be able to clone the repo and complete the review loop without the app. Keep feedback in project files. A small review command can use a temporary local server while the review is open. The app can offer another interface to the same state. No always-running service is required.</p>
 <p>Yes, for the core review loop: local page, comments on elements or text, durable feedback, agent reply, revision, and explicit approval. Keep this as an optional track.</p>
 <p>Lavish 0.1.53 uses about <strong>23.83 MiB with dependencies</strong> in the inspected cache. Whiteboard assets and a marketing GIF account for about 87% of its own package. A <strong>2.38 MiB installed-tool target</strong> would be ten times smaller on that disk measure. Startup and RAM gains are not measured. Full feature parity needs a separate estimate.</p>
 <h2>What “AI hobbling” means here</h2>
@@ -220,17 +220,22 @@
 <p>Some defects here obstruct work the model could otherwise finish. The ownership mismatch and conflicting review rule are concrete examples. Other costs are candidates to measure, not established harm. Hobbling is an informal term, not a standard performance score. <a href="https://situational-awareness.ai/from-gpt-4-to-agi/">Early use of unhobbling</a></p>
 <p>Anthropic's harness case study removed process one part at a time after broad removal failed. It reduced sprint structure for a newer model and retained evaluation where it caught missing work. Apply that method here: compare small edits, normal features, and a risk-boundary task under fixed model/host/task conditions. Measure acceptance, defects, elapsed time, tokens/cost, user interruptions, and repeated calls. Keep existing scope and access limits fixed. No percentage speed claim is justified yet. <a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Harness design case study</a></p>
 <h2>Lighter local review tool</h2>
-<p>The user clarified that an extra server and port are part of the concern. Preferred option to
-evaluate: put review inside the existing harness app and use its existing desktop IPC, or its
-existing web connection in web mode. The desktop already has <code>ipcMain</code> handlers and a preload
-API; annotation and feedback delivery are not implemented there yet. This can avoid a separate
-Lavish process and extra listening port while the app is already running. It is not a claim of
-zero additional memory. Starting Electron only for review may cost more than a small server.</p>
-<p>Keep the core factory CLI independent of the app. For terminal-only use, offer a small temporary
-server, or a static page with explicit feedback export. A plain HTML file alone does not provide
-automatic two-way delivery to an agent. A browser extension or native helper is another component,
-not a free replacement for the connection. For app integration, keep untrusted plan content
-isolated from privileged IPC and validate all annotation messages.</p>
+<p>The user reaffirmed the existing agreement: the harness must work on its own from a cloned repo.
+The app is optional. This supersedes the earlier app-first review proposal. Keep durable review
+state in project files and expose the full review loop through the standalone tool. The app may
+provide another interface to the same state and operations; it must not own required behavior.</p>
+<p>Preferred design to evaluate: a small standalone review command with a temporary loopback server
+only while a review is open. It serves the plan, saves comments and revision-specific approval,
+and returns feedback to the agent. No always-running service or app installation is required.
+A static page with manual feedback export is an optional reduced mode, not the only standalone
+path. Automatic two-way feedback still needs a connection. Avoiding every port is secondary to
+preserving the complete standalone workflow.</p>
+<p>When the app is already running, it can reuse its existing connection and show the same review
+without another server where practical. Keep untrusted plan content isolated from privileged IPC.
+Acceptance: on a clean clone with the app absent, using only documented runtime prerequisites,
+open a plan, annotate it, deliver feedback to the agent, revise, approve the current revision,
+restart and recover saved feedback, then close the review and release its port. Also verify that
+opening or closing the optional app does not lose or change the standalone review state.</p>
 <p>The user asked whether a tool like Lavish can be ten times lighter. Evaluate this as a separate optional track. Preserve the core review loop: local HTML, a selected element or text, a comment, durable feedback, and one agent command that returns feedback. A small local server and browser script may cover that loop.</p>
 <p>Full Lavish feature parity is a separate estimate. Measure installed bytes, transferred bytes, cold/warm startup, and idle/active memory separately. Do not call a smaller package ten times faster. Compare a minimal replacement and reuse of an existing lightweight mode, if one exists. No replacement is built by this plan.</p>
 <h2>Audit records</h2>
@@ -311,12 +316,12 @@ isolated from privileged IPC and validate all annotation messages.</p>
 <p>The package declares eight runtime dependencies: <code>@tailwindcss/browser</code>, <code>axi-sdk-js</code>, <code>chokidar</code>, <code>cross-spawn</code>, <code>daisyui</code>, <code>express</code>, <code>open</code>, and <code>parse5</code>. It requires Node 22 or later. React, Excalidraw, and Mermaid are listed as development dependencies. The published package still contains the built whiteboard assets. Reading only the runtime dependency list would miss those bytes. <a href="/Users/alihussain/.npm/_npx/1be68cb99ce3a4fa/node_modules/lavish-axi/package.json">Installed package manifest</a></p>
 <p>The README describes element and text annotations, queued feedback, agent replies and presence, live reload, saved sessions, image attachments, layout diagnostics, editable Mermaid whiteboards, exports, optional hosted sharing, design guidance, and setup commands for agent hosts. The compiled code has the corresponding session, poll, prompt, reload event, whiteboard, export, and sharing routes. These are substantial features beyond a local HTML server. <a href="/Users/alihussain/.npm/_npx/1be68cb99ce3a4fa/node_modules/lavish-axi/README.md">Installed README</a> <a href="/Users/alihussain/.npm/_npx/1be68cb99ce3a4fa/node_modules/lavish-axi/dist/cli.mjs:4495">Compiled server and CLI</a></p>
 <h2>Options</h2>
-<p>User clarification: avoid an extra server and port where possible. The preferred option to assess
-is a review panel inside the already-running harness app. Reuse desktop IPC or the existing web
-transport. Source: <code>madhoobing-harness-ui/src/main/index.ts:147</code> and
-<code>madhoobing-harness-ui/src/preload/index.ts:6</code>. The review/annotation feature is not implemented.
-This avoids a separate review server, but still uses app and renderer resources. Do not start the
-whole desktop app solely to claim a lighter review tool. Keep terminal-only operation available.</p>
+<p>Latest user clarification: the harness must remain fully usable from a cloned repo without the
+app. This supersedes the app-first proposal. Assess a small standalone review tool as the base;
+the app can provide an optional interface to the same project files and operations. Standalone
+use must support annotations, feedback, revisions, approval, and recovery, not just file viewing.
+A temporary loopback server during review is a proposed tradeoff; no permanent service is needed.
+The existing desktop IPC can support an optional app interface, but must not be required.</p>
 <table>
 <thead>
 <tr>

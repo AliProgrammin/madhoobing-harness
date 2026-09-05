@@ -37,12 +37,12 @@ The README describes element and text annotations, queued feedback, agent replie
 
 ## Options
 
-User clarification: avoid an extra server and port where possible. The preferred option to assess
-is a review panel inside the already-running harness app. Reuse desktop IPC or the existing web
-transport. Source: `madhoobing-harness-ui/src/main/index.ts:147` and
-`madhoobing-harness-ui/src/preload/index.ts:6`. The review/annotation feature is not implemented.
-This avoids a separate review server, but still uses app and renderer resources. Do not start the
-whole desktop app solely to claim a lighter review tool. Keep terminal-only operation available.
+Latest user clarification: the harness must remain fully usable from a cloned repo without the
+app. This supersedes the app-first proposal. Assess a small standalone review tool as the base;
+the app can provide an optional interface to the same project files and operations. Standalone
+use must support annotations, feedback, revisions, approval, and recovery, not just file viewing.
+A temporary loopback server during review is a proposed tradeoff; no permanent service is needed.
+The existing desktop IPC can support an optional app interface, but must not be required.
 
 | Option | What it keeps | What it costs |
 | --- | --- | --- |
