@@ -1,0 +1,25 @@
+---
+id: F027
+title: Routing on pickup: the bridge reads the ticket and picks the codebase
+milestone: M6
+blocked-by: [F026]
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+A new AIPick ticket is routed to one codebase by reading it. The bridge sends the title, the
+description and each codebase's one-line description to headless Claude on the runner
+(`claude -p`, on the runner's own login) and gets back one codebase, a confidence and a reason.
+
+## Done when
+
+- [ ] A confident answer posts "Routed to <name>: <reason>" on the ticket, adds the label `codebase:<name>`, and types the brief into that codebase's session. Proved by a test with a fake router.
+- [ ] An unsure answer posts one question that lists the codebases, adds `waiting-on-requester`, and starts when a person answers with a codebase name. Proved by a test.
+- [ ] The router call is one place in the bridge with a fake for tests, and a real call on the runner returns valid JSON for three real tickets: one clearly TODO, one clearly Orbit, one vague. The three tickets and the three answers are in the evidence.
+- [ ] A router failure (no JSON, timeout) is treated as unsure, never as a route. Proved by a test.
+- [ ] `npm test` green.
+
+## Notes
+
