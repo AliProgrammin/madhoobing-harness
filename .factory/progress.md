@@ -2,6 +2,18 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 16:06 - B011
+You asked for: fix the work loop end to end
+- Codex waits for its own child jobs and collects them before it ends: proved live. A real credential need is recorded on the board and the stop stands.
+- Claude Code keeps its own wording for background work; the shared engine names no host.
+- Next: the OpenCode plugin (F004), then the docs (C001).
+
+## 2026-09-05 16:00 - F002
+You asked for: fix the work loop end to end
+- Codex now runs the harness loop. Proved live on your installed Codex: it tried to stop, the hook pushed it back, and it did the board work. The budget of six ends a stalled loop, and factory pause still wins.
+- Codex only runs a hook you trusted once with /hooks in the Codex CLI. That step is yours, per project.
+- Next: close the Codex wait ticket (B011), then the OpenCode plugin (F004).
+
 ## 2026-09-05 15:49 - F032
 You asked for: check the bridge with Orbit works, then make sure it sees the attachment
 - An image on an AIPick ticket now reaches the agent as a real file. Proved on your own AIPICK-6: the screenshot landed, the agent described it, and the badge change is committed.

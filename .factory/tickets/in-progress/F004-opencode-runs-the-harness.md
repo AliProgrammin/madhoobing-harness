@@ -4,6 +4,7 @@ title: OpenCode runs the harness
 milestone: M1
 blocked-by: [F001]
 waiting-on:
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -47,3 +48,7 @@ One thing worth taking while the file is open: OpenCode has the best compaction 
 it for a later ticket rather than growing this one.
 
 OpenCode reads AGENTS.md, and falls back to CLAUDE.md, so the agreement half needs nothing.
+
+## Commits
+
+- 1db76db The harness runs its own board, and M1 is filed

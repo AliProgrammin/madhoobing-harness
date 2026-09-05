@@ -52,3 +52,13 @@ receive the fix through `factory update` when the user runs it.
 
 - 9a0b053 B011: Record Codex scope and preserve the working Claude flow
 - 3bfc718 board: the work-loop repair goal - C005 filed, B001 and F001 criteria updated, C001 and B011 re-ordered
+- 650fec9 B011: Codex waits, and Claude keeps its own words
+
+## Checks
+
+- 2026-09-05 green: cd madhoob-harness && npm test
+
+## Evidence
+
+- 2026-09-05 .factory/artifacts/B011-codex-child-job.txt
+- 2026-09-05 .factory/artifacts/B011-codex-credential-wait.txt
