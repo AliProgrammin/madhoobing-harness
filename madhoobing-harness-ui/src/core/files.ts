@@ -2,7 +2,7 @@
 // outside it: a path from the renderer is input, never a permission.
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import type { Artifact, FileNode } from '../shared/types.js'
+import type { Artifact, FileNode, OfficeDoc } from '../shared/types.js'
 
 const SKIP = new Set(['node_modules', '.git', 'dist', 'out', '.next', 'build', '.DS_Store'])
 const DESIGN = new Set(['.html', '.htm'])
@@ -10,8 +10,35 @@ const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.avif'
 const VIDEO = new Set(['.mp4', '.webm', '.mov', '.m4v'])
 const TEXT = new Set([
   '.md', '.txt', '.json', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.css', '.html', '.yml',
-  '.yaml', '.toml', '.sh', '.py', '.rs', '.go', '.sql', '.env', '.gitignore',
+  '.yaml', '.toml', '.sh', '.py', '.rs', '.go', '.sql', '.env', '.gitignore', '.log', '.csv', '.xml',
 ])
+
+/** What a file is called on the wire, by extension. Both hosts serve project files: the
+ *  web server over http, the desktop app over its own scheme for a frame. */
+export const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.md': 'text/markdown; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.pdf': 'application/pdf',
+  '.woff2': 'font/woff2',
+}
 
 /** Refuse anything that resolves outside the project. */
 export function inside(root: string, target: string): string {
@@ -89,6 +116,36 @@ export async function read(root: string, rel: string): Promise<{ text: string | 
   const url = 'file://' + full
   if (TEXT.has(ext)) return { text: await fs.readFile(full, 'utf8'), kind, ext, url }
   return { text: null, kind, ext, url }
+}
+
+/** A Word or Excel file as something the page can draw: docx as html, xlsx as rows per
+ *  sheet. The converter loads the first time a file of its kind is asked for, never at
+ *  startup. A result is kept by path and mtime, so a second look costs one stat. */
+const OFFICE = new Map<string, { mtime: number; doc: OfficeDoc }>()
+export async function office(root: string, rel: string): Promise<OfficeDoc> {
+  const full = await realInside(root, rel)
+  const st = await fs.stat(full)
+  const hit = OFFICE.get(full)
+  if (hit && hit.mtime === st.mtimeMs) return hit.doc
+  const ext = path.extname(full).toLowerCase()
+  let doc: OfficeDoc
+  if (ext === '.docx') {
+    const mammoth = await import('mammoth')
+    doc = { kind: 'docx', html: (await mammoth.convertToHtml({ path: full })).value }
+  } else if (ext === '.xlsx') {
+    const XLSX = await import('xlsx')
+    const book = XLSX.read(await fs.readFile(full), { type: 'buffer' })
+    doc = {
+      kind: 'xlsx',
+      sheets: book.SheetNames.map((name) => ({
+        name,
+        rows: XLSX.utils.sheet_to_json<string[]>(book.Sheets[name], { header: 1, raw: false, defval: '' }),
+      })),
+    }
+  } else throw new Error('No converter for that file.')
+  if (OFFICE.size >= 20) OFFICE.delete(OFFICE.keys().next().value!)
+  OFFICE.set(full, { mtime: st.mtimeMs, doc })
+  return doc
 }
 
 export async function write(root: string, rel: string, text: string): Promise<void> {

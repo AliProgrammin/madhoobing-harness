@@ -121,6 +121,11 @@ export interface Artifact {
   kind: 'design' | 'image' | 'video' | 'other'
 }
 
+/** A Word or Excel file after the main process converted it: what the page draws. */
+export type OfficeDoc =
+  | { kind: 'docx'; html: string }
+  | { kind: 'xlsx'; sheets: { name: string; rows: string[][] }[] }
+
 export const KIND_COLORS: Record<string, string> = {
   develop: '#6B5CFF',
   market: '#FFB020',

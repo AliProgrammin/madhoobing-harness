@@ -157,6 +157,10 @@ function webHandlers(core: Record<string, Handler>): Record<string, Handler> {
       await realInside((await project(id)).path, rel)
       return fileUrl(id, rel)
     },
+    'files:frame': async (id: string, rel: string) => {
+      await realInside((await project(id)).path, rel)
+      return fileUrl(id, rel)
+    },
     'preview:show': (_bounds: unknown, url: string) => {
       if (url && url !== previewUrl) openInPreview(url)
       return true
@@ -180,30 +184,6 @@ const table: Record<string, Handler> = { ...handlers(), ...webHandlers(handlers(
 
 /* ── http: the page and the files ──────────────────────────────────────── */
 const WEB = path.resolve(dir, '../web')
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.htm': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.md': 'text/markdown; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.ico': 'image/x-icon',
-  '.mp4': 'video/mp4',
-  '.m4v': 'video/mp4',
-  '.webm': 'video/webm',
-  '.mov': 'video/quicktime',
-  '.pdf': 'application/pdf',
-  '.woff2': 'font/woff2',
-}
 
 /** One file to the response, with byte ranges so a video seeks. */
 async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, full: string): Promise<void> {
@@ -218,7 +198,7 @@ async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, ful
     res.writeHead(404).end('Not found')
     return
   }
-  const type = TYPES[path.extname(full).toLowerCase()] ?? 'application/octet-stream'
+  const type = files.MIME[path.extname(full).toLowerCase()] ?? 'application/octet-stream'
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '')
   if (range && stat.size > 0) {
     const start = range[1] ? Number(range[1]) : Math.max(0, stat.size - Number(range[2]))

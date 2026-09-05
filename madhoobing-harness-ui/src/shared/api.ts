@@ -9,6 +9,7 @@ import type {
   Evidence,
   FileNode,
   LavishSession,
+  OfficeDoc,
   Pane,
   Project,
   ProjectState,
@@ -71,8 +72,11 @@ export function makeApi(call: Call, on: On, platform: string) {
         call<{ text: string | null; kind: string; ext: string; url: string }>('files:read', id, rel),
       write: (id: string, rel: string, text: string) => call<void>('files:write', id, rel, text),
       artifacts: (id: string) => call<Artifact[]>('files:artifacts', id),
-      open: (id: string, rel: string) => call<string>('files:open', id, rel),
       createCredentials: (id: string) => call<void>('files:createCredentials', id),
+      open: (id: string, rel: string) => call<string>('files:open', id, rel),
+      /** A url a frame in the page may load: a pdf or an html page from the project. */
+      frame: (id: string, rel: string) => call<string>('files:frame', id, rel),
+      office: (id: string, rel: string) => call<OfficeDoc>('files:office', id, rel),
     },
     lavish: {
       sessions: () => call<LavishSession[]>('lavish:sessions'),

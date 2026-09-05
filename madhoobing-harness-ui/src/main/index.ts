@@ -1,8 +1,8 @@
 // Main process: the window, the IPC surface, and the embedded browser. Everything that
 // does not need Electron lives in ../core and is told about this host once.
-import { app, BrowserWindow, WebContentsView, dialog, ipcMain, shell, nativeTheme } from 'electron'
+import { app, BrowserWindow, WebContentsView, dialog, ipcMain, net, protocol, shell, nativeTheme } from 'electron'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setHost } from '../core/host.js'
 import { handlers, type Handler } from '../core/handlers.js'
 import * as registry from '../core/registry.js'
@@ -33,6 +33,13 @@ if (E2E) {
   process.on('SIGINT', bail)
   process.on('disconnect', bail)
 }
+
+// `harness-file://<project id>/<path in the project>`: what a frame in the renderer loads,
+// so a pdf or an html page shows inside the app. The renderer's CSP lets a frame load this
+// scheme and nothing else. Registered before ready, as Chromium requires.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'harness-file', privileges: { standard: true, secure: true, stream: true } },
+])
 
 /** The embedded harness: alongside the app in development, in the resources folder once
  *  packaged. */
@@ -189,6 +196,12 @@ function electronHandlers(): Record<string, Handler> {
       if (!p) throw new Error('Unknown project')
       return shell.openPath(files.inside(p.path, rel))
     },
+    'files:frame': async (id: string, rel: string) => {
+      const p = await registry.get(id)
+      if (!p) throw new Error('Unknown project')
+      await files.realInside(p.path, rel)
+      return `harness-file://${id}/${rel.split(path.sep).map(encodeURIComponent).join('/')}`
+    },
     'preview:show': (bounds: { x: number; y: number; width: number; height: number }, url: string) => {
       const view = ensurePreview()
       view.setBounds({
@@ -249,6 +262,22 @@ function register(): void {
   })
   const table = { ...handlers(), ...electronHandlers() }
   for (const [channel, fn] of Object.entries(table)) handle(channel, fn)
+  // A path is input, never a permission: the file must sit inside the project the url
+  // names, symlinks followed, or the frame gets a refusal.
+  protocol.handle('harness-file', async (req) => {
+    const url = new URL(req.url)
+    const p = await registry.get(url.hostname)
+    if (!p) return new Response('Not found', { status: 404 })
+    let full: string
+    try {
+      full = await files.realInside(p.path, decodeURIComponent(url.pathname.slice(1)))
+    } catch {
+      return new Response('That path is outside the project.', { status: 403 })
+    }
+    const res = await net.fetch(pathToFileURL(full).href).catch(() => new Response('Not found', { status: 404 }))
+    const type = files.MIME[path.extname(full).toLowerCase()]
+    return type ? new Response(res.body, { status: res.status, headers: { 'Content-Type': type } }) : res
+  })
 }
 
 app.whenReady().then(() => {
