@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 08:32 - C004
+You asked for: Set up madhoobdev so I can try it with AIPick
+- madhoobdev is registered on the runner, with its own Claude session and a working preview.
+- Install, content validation, and build passed. Lint has seven existing source errors, recorded for a separate task.
+- Next: open the cloud Harness or file a clear madhoobdev task in AIPick. The Factory token is still needed for replies from your Admin account.
+
 ## 2026-09-05 07:43 - F030
 You asked for: adding a project easily
 - One command on the runner adds a codebase: factory-codebase add <name> <repo> "<describe>". It prints one deploy key to paste into GitHub.
