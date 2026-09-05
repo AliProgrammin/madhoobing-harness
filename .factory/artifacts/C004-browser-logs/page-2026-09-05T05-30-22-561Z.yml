@@ -1,0 +1,780 @@
+- generic [active] [ref=e1]:
+  - link "Skip to content" [ref=e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - banner [ref=e3]:
+    - navigation [ref=e4]:
+      - generic [ref=e5]:
+        - link "<Ali/>" [ref=e6] [cursor=pointer]:
+          - /url: /
+        - generic [ref=e7]:
+          - link "About" [ref=e8] [cursor=pointer]:
+            - /url: "#about"
+          - link "Projects" [ref=e9] [cursor=pointer]:
+            - /url: "#projects"
+          - link "Experience" [ref=e10] [cursor=pointer]:
+            - /url: "#experience"
+          - link "Services" [ref=e11] [cursor=pointer]:
+            - /url: /services
+          - link "Bench" [ref=e12] [cursor=pointer]:
+            - /url: /bench
+          - link "Contact" [ref=e13] [cursor=pointer]:
+            - /url: "#contact"
+          - generic [ref=e14]: online
+          - button "Toggle theme" [ref=e20]
+  - main [ref=e25]:
+    - generic [ref=e29]:
+      - generic [ref=e30]:
+        - generic [ref=e36]:
+          - generic [ref=e37]: madhoob.dev
+          - generic [ref=e38]:
+            - generic [ref=e39]: ·
+            - text: session attached
+        - paragraph [ref=e40]: "> initializing agent profile…"
+        - heading "Ali Almadhoob" [level=1] [ref=e41]
+        - generic [ref=e42]: Agentic Systems Engineer▍
+        - generic [ref=e45]:
+          - paragraph [ref=e46]: Agentic Systems Engineer at Beyon, shipping autonomous AI agents and production-grade systems. Available for AI consulting on the side. Summa Cum Laude graduate, 4.0 GPA.
+          - generic [ref=e47]:
+            - link "View Projects" [ref=e48] [cursor=pointer]:
+              - /url: "#projects"
+            - link "Download CV" [ref=e49] [cursor=pointer]:
+              - /url: /Ali_Almadhoob_CV.pdf
+        - paragraph [ref=e50]:
+          - generic [ref=e51]:
+            - generic [ref=e52]: Available for consulting
+            - link "explore services →" [ref=e57] [cursor=pointer]:
+              - /url: /services
+      - generic [ref=e59]:
+        - generic [ref=e60]: agent:ali · live
+        - generic [ref=e61]:
+          - paragraph [ref=e62]: "task: shipping production agents @ beyon"
+          - paragraph [ref=e63]: "uptime: 3+ yrs building"
+          - paragraph [ref=e64]: "stack: typescript · python · aws · claude-sdk"
+          - paragraph [ref=e65]: "queue: consulting slots open"
+          - paragraph [ref=e66]:
+            - generic [ref=e67]: ">▍"
+    - generic [ref=e69]:
+      - generic [ref=e70]:
+        - generic [ref=e72]:
+          - generic [ref=e73]: sys:about
+          - generic [ref=e74]:
+            - generic [ref=e75]: ·
+            - text: module 01
+        - heading [level=2] [ref=e77]:
+          - text: About
+          - emphasis [ref=e78]: me
+      - generic [ref=e81]:
+        - generic [ref=e83]:
+          - generic [ref=e84]: madhoob.dev · shell
+          - generic [ref=e87]:
+            - paragraph [ref=e88]: $ whoami
+            - paragraph [ref=e89]: Ali Almadhoob
+            - paragraph [ref=e90]: $ cat role.txt
+            - paragraph [ref=e91]: Agentic Systems Engineer @ Beyon
+            - paragraph [ref=e92]: + AI Consulting
+            - paragraph [ref=e93]: $ cat stack.txt
+            - paragraph [ref=e94]: Next.js, Python, AWS, Azure, OpenAI
+            - paragraph [ref=e95]: LangChain, RAG, Claude SDK
+            - paragraph [ref=e96]: $ cat focus.txt
+            - paragraph [ref=e97]: Building agentic systems
+            - paragraph [ref=e98]: Training teams on agentic AI
+            - paragraph [ref=e99]: Full-stack AI product development
+            - paragraph [ref=e100]: _
+        - generic [ref=e101]:
+          - generic [ref=e102]:
+            - paragraph [ref=e103]: I build things at the intersection of AI and product. Right now that means shipping fullstack platforms for banking clients, designing AI agent systems, and turning messy problems into clean, working software. I like moving fast and learning by doing.
+            - paragraph [ref=e104]: I've worked across AI startups, enterprise fintech, and academia — building everything from RAG pipelines and Arabic NLP systems to mobile apps and research papers. I care less about the stack and more about whether the thing I built actually solves a problem.
+          - generic [ref=e105]:
+            - generic [ref=e106]:
+              - generic [ref=e107]: 0+
+              - generic [ref=e109]: Published Papers
+            - generic [ref=e110]:
+              - generic [ref=e111]: 0+
+              - generic [ref=e113]: Projects Shipped
+            - generic [ref=e114]:
+              - generic [ref=e115]: 0+
+              - generic [ref=e117]: Years Building
+    - generic [ref=e120]:
+      - generic [ref=e121]:
+        - generic [ref=e123]:
+          - generic [ref=e124]: sys:skills
+          - generic [ref=e125]:
+            - generic [ref=e126]: ·
+            - text: "modules loaded: 28"
+        - heading [level=2] [ref=e128]:
+          - text: Skill
+          - emphasis [ref=e129]: modules
+        - paragraph [ref=e131]: Technical expertise and soft skills I bring to every project. Hover over folders to explore.
+      - generic [ref=e134]:
+        - generic [ref=e137] [cursor=pointer]:
+          - generic [ref=e139]:
+            - generic:
+              - generic [ref=e143]:
+                - img "Azure AI Foundry" [ref=e144]
+                - paragraph [ref=e146]: Azure AI Foundry
+              - generic [ref=e148]:
+                - img "OpenAI" [ref=e149]
+                - paragraph [ref=e151]: OpenAI
+              - generic [ref=e153]:
+                - img "Claude" [ref=e154]
+                - paragraph [ref=e156]: Claude
+              - generic [ref=e158]:
+                - img "Vercel AI SDK" [ref=e159]
+                - paragraph [ref=e161]: Vercel AI SDK
+              - generic [ref=e163]:
+                - img "Langchain" [ref=e164]
+                - paragraph [ref=e166]: Langchain
+          - generic [ref=e168]:
+            - heading "AI Development" [level=3] [ref=e169]
+            - paragraph [ref=e170]: 7 skills
+          - generic [ref=e171]: Hover
+        - generic [ref=e175] [cursor=pointer]:
+          - generic [ref=e177]:
+            - generic:
+              - generic [ref=e181]:
+                - img "React.js" [ref=e182]
+                - paragraph [ref=e184]: React.js
+              - generic [ref=e186]:
+                - img "Next.js" [ref=e187]
+                - paragraph [ref=e189]: Next.js
+              - generic [ref=e191]:
+                - img "React Native" [ref=e192]
+                - paragraph [ref=e194]: React Native
+              - generic [ref=e196]:
+                - img "TypeScript" [ref=e197]
+                - paragraph [ref=e199]: TypeScript
+              - generic [ref=e201]:
+                - img "Tailwind CSS" [ref=e202]
+                - paragraph [ref=e204]: Tailwind CSS
+          - generic [ref=e206]:
+            - heading "Frontend" [level=3] [ref=e207]
+            - paragraph [ref=e208]: 5 skills
+          - generic [ref=e209]: Hover
+        - generic [ref=e213] [cursor=pointer]:
+          - generic [ref=e215]:
+            - generic:
+              - generic [ref=e219]:
+                - img "Node.js" [ref=e220]
+                - paragraph [ref=e222]: Node.js
+              - generic [ref=e224]:
+                - img "Express.js" [ref=e225]
+                - paragraph [ref=e227]: Express.js
+              - generic [ref=e229]:
+                - img "FastAPI" [ref=e230]
+                - paragraph [ref=e232]: FastAPI
+              - generic [ref=e234]:
+                - img "Python" [ref=e235]
+                - paragraph [ref=e237]: Python
+          - generic [ref=e239]:
+            - heading "Backend" [level=3] [ref=e240]
+            - paragraph [ref=e241]: 4 skills
+          - generic [ref=e242]: Hover
+        - generic [ref=e246] [cursor=pointer]:
+          - generic [ref=e248]:
+            - generic:
+              - generic [ref=e252]:
+                - img "PostgreSQL" [ref=e253]
+                - paragraph [ref=e255]: PostgreSQL
+              - generic [ref=e257]:
+                - img "Supabase" [ref=e258]
+                - paragraph [ref=e260]: Supabase
+              - generic [ref=e262]:
+                - img "Neon DB" [ref=e263]
+                - paragraph [ref=e265]: Neon DB
+              - generic [ref=e267]:
+                - img "MongoDB" [ref=e268]
+                - paragraph [ref=e270]: MongoDB
+          - generic [ref=e272]:
+            - heading "Databases" [level=3] [ref=e273]
+            - paragraph [ref=e274]: 4 skills
+          - generic [ref=e275]: Hover
+        - generic [ref=e279] [cursor=pointer]:
+          - generic [ref=e281]:
+            - generic:
+              - generic [ref=e285]:
+                - img "Git" [ref=e286]
+                - paragraph [ref=e288]: Git
+              - generic [ref=e290]:
+                - img "Docker" [ref=e291]
+                - paragraph [ref=e293]: Docker
+              - generic [ref=e295]:
+                - img "Azure" [ref=e296]
+                - paragraph [ref=e298]: Azure
+          - generic [ref=e300]:
+            - heading "Tools & DevOps" [level=3] [ref=e301]
+            - paragraph [ref=e302]: 3 skills
+          - generic [ref=e303]: Hover
+        - generic [ref=e307] [cursor=pointer]:
+          - generic [ref=e309]:
+            - generic:
+              - generic [ref=e313]:
+                - img "Problem Solving" [ref=e314]
+                - paragraph [ref=e316]: Problem Solving
+              - generic [ref=e318]:
+                - img "Communication" [ref=e319]
+                - paragraph [ref=e321]: Communication
+              - generic [ref=e323]:
+                - img "Teamwork" [ref=e324]
+                - paragraph [ref=e326]: Teamwork
+              - generic [ref=e328]:
+                - img "Time Management" [ref=e329]
+                - paragraph [ref=e331]: Time Management
+              - generic [ref=e333]:
+                - img "Leadership" [ref=e334]
+                - paragraph [ref=e336]: Leadership
+          - generic [ref=e338]:
+            - heading "Soft Skills" [level=3] [ref=e339]
+            - paragraph [ref=e340]: 5 skills
+          - generic [ref=e341]: Hover
+    - generic [ref=e344]:
+      - generic [ref=e345]:
+        - generic [ref=e347]:
+          - generic [ref=e348]: sys:projects
+          - generic [ref=e349]:
+            - generic [ref=e350]: ·
+            - text: 10 artifacts
+        - heading [level=2] [ref=e352]:
+          - text: My
+          - emphasis [ref=e353]: projects
+        - paragraph [ref=e355]: A selection of projects I've built, from AI platforms to mobile applications. Switch between views to explore.
+      - generic [ref=e363]:
+        - generic [ref=e364]: 3 active
+        - generic [ref=e365]:
+          - generic [ref=e366]: ·
+          - text: 4 shipped
+      - generic [ref=e368]:
+        - generic [ref=e369]:
+          - button "Switch to stack layout" [ref=e370]
+          - button "Switch to grid layout" [ref=e375]:
+            - generic [ref=e378]: grid
+          - button "Switch to kanban layout" [ref=e379]
+        - generic [ref=e381]:
+          - generic [ref=e382] [cursor=pointer]:
+            - img "Floor Plan AI Agent" [ref=e384]
+            - generic [ref=e386]:
+              - generic [ref=e394]:
+                - heading "Floor Plan AI Agent" [level=3] [ref=e395]
+                - paragraph [ref=e396]: Agentic AI platform to generate 2D/3D floor plans with rooms, furniture, windows, and doors using conversational AI.
+              - generic [ref=e397]:
+                - generic [ref=e398]: LangChain
+                - generic [ref=e399]: LangGraph
+                - generic [ref=e400]: RAG
+                - generic [ref=e401]: Claude
+                - generic [ref=e402]: "+2"
+          - generic [ref=e404] [cursor=pointer]:
+            - img "Atelier Studio" [ref=e406]
+            - generic [ref=e408]:
+              - generic [ref=e414]:
+                - heading "Atelier Studio" [level=3] [ref=e415]
+                - paragraph [ref=e416]: Transform 2D floor maps to stunning 3D visualizations using ComfyUI and AI image generation.
+              - generic [ref=e417]:
+                - generic [ref=e418]: ComfyUI
+                - generic [ref=e419]: AI Image Gen
+                - generic [ref=e420]: 3D
+                - generic [ref=e421]: Architecture
+          - generic [ref=e423] [cursor=pointer]:
+            - img "ML Algorithm Website" [ref=e425]
+            - generic [ref=e427]:
+              - generic [ref=e429]:
+                - heading "ML Algorithm Website" [level=3] [ref=e430]
+                - paragraph [ref=e431]: Predictive analysis platform for personalized customer messaging and targeted offers.
+              - generic [ref=e432]:
+                - generic [ref=e433]: Predictive Analytics
+                - generic [ref=e434]: Marketing
+                - generic [ref=e435]: Personalization
+                - generic [ref=e436]: AI
+          - generic [ref=e438] [cursor=pointer]:
+            - img "AI Agents Platform" [ref=e440]
+            - generic [ref=e442]:
+              - generic [ref=e448]:
+                - heading "AI Agents Platform" [level=3] [ref=e449]
+                - paragraph [ref=e450]: Multi-agent platform for SEO, web scraping, content creation, RAG, and MCPs built with Claude Agents SDK.
+              - generic [ref=e451]:
+                - generic [ref=e452]: Claude SDK
+                - generic [ref=e453]: AI Agents
+                - generic [ref=e454]: Python
+                - generic [ref=e455]: RAG
+                - generic [ref=e456]: "+1"
+          - generic [ref=e457] [cursor=pointer]:
+            - img "BudgetM8" [ref=e459]
+            - generic [ref=e461]:
+              - generic [ref=e467]:
+                - heading "BudgetM8" [level=3] [ref=e468]
+                - paragraph [ref=e469]: Expense tracking app with AI-powered receipt scanning using OCR technologies.
+              - generic [ref=e470]:
+                - generic [ref=e471]: React Native
+                - generic [ref=e472]: Node.js
+                - generic [ref=e473]: AI
+                - generic [ref=e474]: OCR
+                - generic [ref=e475]: "+1"
+          - generic [ref=e476] [cursor=pointer]:
+            - img "QuizWiz" [ref=e478]
+            - generic [ref=e480]:
+              - generic [ref=e486]:
+                - heading "QuizWiz" [level=3] [ref=e487]
+                - paragraph [ref=e488]: AI-powered platform for generating flashcards and interactive learning experiences.
+              - generic [ref=e489]:
+                - generic [ref=e490]: React.js
+                - generic [ref=e491]: AI
+                - generic [ref=e492]: EdTech
+                - generic [ref=e493]: Learning
+          - generic [ref=e494] [cursor=pointer]:
+            - img "Phishing Detection ML Model" [ref=e496]
+            - generic [ref=e498]:
+              - generic [ref=e503]:
+                - heading "Phishing Detection ML Model" [level=3] [ref=e504]
+                - paragraph [ref=e505]: Machine learning model that predicts and identifies phishing websites.
+              - generic [ref=e506]:
+                - generic [ref=e507]: Python
+                - generic [ref=e508]: Machine Learning
+                - generic [ref=e509]: Security
+                - generic [ref=e510]: Scikit-learn
+          - generic [ref=e511] [cursor=pointer]:
+            - img "AI Image Generation" [ref=e513]
+            - generic [ref=e515]:
+              - generic [ref=e522]:
+                - heading "AI Image Generation" [level=3] [ref=e523]
+                - paragraph [ref=e524]: Full-stack AI image generation platform with Next.js frontend and Flask backend.
+              - generic [ref=e525]:
+                - generic [ref=e526]: Next.js
+                - generic [ref=e527]: Flask
+                - generic [ref=e528]: OpenAI
+                - generic [ref=e529]: AI
+                - generic [ref=e530]: "+1"
+          - generic [ref=e531] [cursor=pointer]:
+            - img "Document Intelligence Pipeline" [ref=e533]
+            - generic [ref=e535]:
+              - generic [ref=e541]:
+                - heading "Document Intelligence Pipeline" [level=3] [ref=e542]
+                - paragraph [ref=e543]: Automated pipeline for extracting structured information from documents.
+              - generic [ref=e544]:
+                - generic [ref=e545]: Azure AI
+                - generic [ref=e546]: Python
+                - generic [ref=e547]: Document AI
+                - generic [ref=e548]: Pipeline
+          - generic [ref=e549] [cursor=pointer]:
+            - img "Car Community App" [ref=e551]
+            - generic [ref=e553]:
+              - generic [ref=e560]:
+                - heading "Car Community App" [level=3] [ref=e561]
+                - paragraph [ref=e562]: Social platform connecting car enthusiasts to share, buy, and sell vehicles.
+              - generic [ref=e563]:
+                - generic [ref=e564]: Mobile
+                - generic [ref=e565]: Social
+                - generic [ref=e566]: Community
+      - link "View More on GitHub" [ref=e568] [cursor=pointer]:
+        - /url: https://github.com/AliProgrammin
+    - generic [ref=e570]:
+      - generic [ref=e571]:
+        - generic [ref=e573]:
+          - generic [ref=e574]: sys:gallery
+          - generic [ref=e575]:
+            - generic [ref=e576]: ·
+            - text: render:live
+        - heading [level=2] [ref=e578]:
+          - text: My
+          - emphasis [ref=e579]: journey
+        - paragraph [ref=e581]: Highlights from hackathons, research publications, and key milestones.
+      - generic [ref=e584]:
+        - button "All" [ref=e585]
+        - button "Hackathons & Competitions" [ref=e586]
+        - button "Research & Publications" [ref=e593]
+        - button "Milestones" [ref=e596]
+        - button "Project Showcases" [ref=e600]
+      - generic [ref=e604]:
+        - generic [ref=e605]: render:safari
+        - generic [ref=e606]:
+          - generic [ref=e607]: ·
+          - text: live preview
+      - generic [ref=e608]:
+        - generic [ref=e610] [cursor=pointer]:
+          - img [ref=e613]:
+            - generic [ref=e614]: quested.madhoob.dev
+          - generic [ref=e623]:
+            - generic [ref=e624]:
+              - generic [ref=e625]:
+                - heading "QuestED - Senior Capstone" [level=3] [ref=e626]
+                - paragraph [ref=e627]: Educational platform developed as senior capstone project.
+              - generic [ref=e628]: Capstone Project
+            - generic [ref=e631]: Project Showcases
+        - generic [ref=e637] [cursor=pointer]:
+          - img [ref=e640]:
+            - generic [ref=e641]: ctf.madhoob.dev
+          - generic [ref=e650]:
+            - generic [ref=e651]:
+              - generic [ref=e652]:
+                - heading "CTF Competition" [level=3] [ref=e653]
+                - paragraph [ref=e654]: Capture The Flag cybersecurity competition testing offensive and defensive skills.
+              - generic [ref=e655]: Competitor
+            - generic [ref=e658]:
+              - generic [ref=e659]: Hackathons & Competitions
+              - generic [ref=e666]: "2024"
+        - generic [ref=e668] [cursor=pointer]:
+          - img [ref=e671]:
+            - generic [ref=e672]: hackathon.madhoob.dev/gen-ai
+          - generic [ref=e681]:
+            - generic [ref=e682]:
+              - generic [ref=e683]:
+                - heading "Gen AI Hackathon" [level=3] [ref=e684]
+                - paragraph [ref=e685]: Participated in a generative AI hackathon building innovative AI-powered solutions.
+              - generic [ref=e686]: Participant
+            - generic [ref=e689]:
+              - generic [ref=e690]: Hackathons & Competitions
+              - generic [ref=e697]: "2024"
+        - generic [ref=e699] [cursor=pointer]:
+          - img [ref=e702]:
+            - generic [ref=e703]: hackathon.madhoob.dev/gen-ai-2
+          - generic [ref=e712]:
+            - generic [ref=e714]:
+              - heading "Gen AI Hackathon" [level=3] [ref=e715]
+              - paragraph [ref=e716]: Team collaboration on cutting-edge generative AI projects.
+            - generic [ref=e717]:
+              - generic [ref=e718]: Hackathons & Competitions
+              - generic [ref=e725]: "2024"
+        - generic [ref=e727] [cursor=pointer]:
+          - img [ref=e730]:
+            - generic [ref=e731]: hackathon.madhoob.dev/reboot
+          - generic [ref=e740]:
+            - generic [ref=e742]:
+              - heading "Reboot Hackathon" [level=3] [ref=e743]
+              - paragraph [ref=e744]: Intensive hackathon focused on rebuilding and innovating tech solutions.
+            - generic [ref=e745]:
+              - generic [ref=e746]: Hackathons & Competitions
+              - generic [ref=e753]: "2024"
+        - generic [ref=e755] [cursor=pointer]:
+          - img [ref=e758]:
+            - generic [ref=e759]: research.madhoob.dev/acm-quizwiz
+          - generic [ref=e768]:
+            - generic [ref=e769]:
+              - generic [ref=e770]:
+                - heading "ACM QuizWiz Research" [level=3] [ref=e771]
+                - paragraph [ref=e772]: Research paper on AI-powered educational technology presented at ACM conference.
+              - generic [ref=e773]: Published
+            - generic [ref=e776]:
+              - generic [ref=e777]: Research & Publications
+              - generic [ref=e780]: "2024"
+        - generic [ref=e782] [cursor=pointer]:
+          - img [ref=e785]:
+            - generic [ref=e786]: research.madhoob.dev/ieee-acdsa
+          - generic [ref=e795]:
+            - generic [ref=e796]:
+              - generic [ref=e797]:
+                - heading "IEEE ACDSA" [level=3] [ref=e798]
+                - paragraph [ref=e799]: IEEE publication on advanced computing and data science applications.
+              - generic [ref=e800]: Published
+            - generic [ref=e803]:
+              - generic [ref=e804]: Research & Publications
+              - generic [ref=e807]: "2024"
+        - generic [ref=e809] [cursor=pointer]:
+          - img [ref=e812]:
+            - generic [ref=e813]: madhoob.dev/graduation
+          - generic [ref=e822]:
+            - generic [ref=e823]:
+              - generic [ref=e824]:
+                - heading "University Graduation" [level=3] [ref=e825]
+                - paragraph [ref=e826]: Graduated with honors in Computer Science, achieving a 4.0 GPA.
+              - generic [ref=e827]: 4.0 GPA
+            - generic [ref=e830]:
+              - generic [ref=e831]: Milestones
+              - generic [ref=e835]: "2024"
+    - generic [ref=e837]:
+      - generic [ref=e838]:
+        - generic [ref=e840]:
+          - generic [ref=e841]: sys:milestone
+          - generic [ref=e842]:
+            - generic [ref=e843]: ·
+            - text: award:2025
+        - heading [level=2] [ref=e845]:
+          - text: The
+          - emphasis [ref=e846]: moment
+          - text: it paid off
+        - paragraph [ref=e848]: Named winner of the Best Academic Achievement Award at the American University of Bahrain — College of Engineering and Computing.
+      - generic [ref=e851]:
+        - button "Unmute video" [ref=e859]: Tap for sound
+        - generic [ref=e864]:
+          - generic [ref=e865]: Best Academic Achievement Award
+          - heading "Recognized for top academic achievement across the College of Engineering & Computing." [level=3] [ref=e872]
+          - paragraph [ref=e873]: Presented on stage at the AUBH Graduation Ceremony 2025. A capstone to years of building, researching, and shipping — the kind of milestone that turns long nights into a single, very good morning.
+          - generic [ref=e874]:
+            - generic [ref=e875]: AUBH Graduation Ceremony
+            - generic [ref=e879]: Bahrain · 2025
+            - generic [ref=e883]: award:granted
+    - generic [ref=e890]:
+      - generic [ref=e891]:
+        - generic [ref=e893]:
+          - generic [ref=e894]: sys:experience
+          - generic [ref=e895]:
+            - generic [ref=e896]: ·
+            - text: session history
+        - heading [level=2] [ref=e898]:
+          - text: Experience &
+          - emphasis [ref=e899]: education
+        - paragraph [ref=e901]: My professional journey and academic achievements
+      - generic [ref=e904]:
+        - generic [ref=e905]: "ali@dev: ~/career"
+        - generic [ref=e911]:
+          - generic [ref=e913]:
+            - generic [ref=e914]: explorer
+            - generic [ref=e917]:
+              - generic [ref=e918]:
+                - generic [ref=e919] [cursor=pointer]: beyon
+                - generic [ref=e928]:
+                  - generic [ref=e930] [cursor=pointer]:
+                    - generic [ref=e933]: ◆
+                    - generic [ref=e939]: role.ts
+                  - generic [ref=e941] [cursor=pointer]:
+                    - generic [ref=e944]: ◊
+                    - generic [ref=e950]: highlights.md
+                  - generic [ref=e952] [cursor=pointer]:
+                    - generic [ref=e955]: ◆
+                    - generic [ref=e961]: tsconfig.ts
+                  - generic [ref=e963] [cursor=pointer]:
+                    - generic [ref=e966]: ◆
+                    - generic [ref=e972]: main.py
+                  - generic [ref=e974] [cursor=pointer]:
+                    - generic [ref=e977]: ◆
+                    - generic [ref=e983]: ai-client.ts
+              - generic [ref=e984]:
+                - generic [ref=e985] [cursor=pointer]: raincode
+                - generic:
+                  - generic:
+                    - generic [ref=e994] [cursor=pointer]:
+                      - generic [ref=e997]: ◆
+                      - generic [ref=e1003]: role.ts
+                    - generic [ref=e1005] [cursor=pointer]:
+                      - generic [ref=e1008]: ◊
+                      - generic [ref=e1014]: highlights.md
+                    - generic [ref=e1016] [cursor=pointer]:
+                      - generic [ref=e1019]: ⚛
+                      - generic [ref=e1025]: next.config.tsx
+                    - generic [ref=e1027] [cursor=pointer]:
+                      - generic [ref=e1030]: ◆
+                      - generic [ref=e1036]: server.py
+                    - generic [ref=e1038] [cursor=pointer]:
+                      - generic [ref=e1041]: ◆
+                      - generic [ref=e1047]: ai-client.ts
+              - generic [ref=e1048]:
+                - generic [ref=e1049] [cursor=pointer]: doo
+                - generic:
+                  - generic:
+                    - generic [ref=e1058] [cursor=pointer]:
+                      - generic [ref=e1061]: ◆
+                      - generic [ref=e1067]: role.ts
+                    - generic [ref=e1069] [cursor=pointer]:
+                      - generic [ref=e1072]: ◊
+                      - generic [ref=e1078]: highlights.md
+                    - generic [ref=e1080] [cursor=pointer]:
+                      - generic [ref=e1083]: "{}"
+                      - generic [ref=e1089]: workflows.json
+                    - generic [ref=e1091] [cursor=pointer]:
+                      - generic [ref=e1094]: "{}"
+                      - generic [ref=e1100]: azure.config.json
+                    - generic [ref=e1102] [cursor=pointer]:
+                      - generic [ref=e1105]: ◆
+                      - generic [ref=e1111]: main.py
+              - generic [ref=e1112]:
+                - generic [ref=e1113] [cursor=pointer]: investcorp
+                - generic:
+                  - generic:
+                    - generic [ref=e1122] [cursor=pointer]:
+                      - generic [ref=e1125]: ◆
+                      - generic [ref=e1131]: role.ts
+                    - generic [ref=e1133] [cursor=pointer]:
+                      - generic [ref=e1136]: ◊
+                      - generic [ref=e1142]: highlights.md
+                    - generic [ref=e1144] [cursor=pointer]:
+                      - generic [ref=e1147]: "{}"
+                      - generic [ref=e1153]: azure.config.json
+                    - generic [ref=e1155] [cursor=pointer]:
+                      - generic [ref=e1158]: ◆
+                      - generic [ref=e1164]: server.js
+                    - generic [ref=e1166] [cursor=pointer]:
+                      - generic [ref=e1169]: ◆
+                      - generic [ref=e1175]: tsconfig.ts
+              - generic [ref=e1176]:
+                - generic [ref=e1177] [cursor=pointer]: american-university-of-bahrain
+                - generic:
+                  - generic:
+                    - generic [ref=e1185]:
+                      - generic [ref=e1186] [cursor=pointer]: part-time-teacher-assistant
+                      - generic:
+                        - generic:
+                          - generic [ref=e1197] [cursor=pointer]:
+                            - generic [ref=e1200]: ◆
+                            - generic [ref=e1206]: role.ts
+                          - generic [ref=e1208] [cursor=pointer]:
+                            - generic [ref=e1211]: ◊
+                            - generic [ref=e1217]: highlights.md
+                          - generic [ref=e1219] [cursor=pointer]:
+                            - generic [ref=e1222]: ◆
+                            - generic [ref=e1228]: main.py
+                          - generic [ref=e1230] [cursor=pointer]:
+                            - generic [ref=e1233]: ◆
+                            - generic [ref=e1239]: App.java.ts
+                          - generic [ref=e1241] [cursor=pointer]:
+                            - generic [ref=e1244]: ◆
+                            - generic [ref=e1250]: index.js
+                    - generic [ref=e1251]:
+                      - generic [ref=e1252] [cursor=pointer]: bachelor's-in-computer-science
+                      - generic:
+                        - generic:
+                          - generic [ref=e1263] [cursor=pointer]:
+                            - generic [ref=e1266]: ◆
+                            - generic [ref=e1272]: role.ts
+                          - generic [ref=e1274] [cursor=pointer]:
+                            - generic [ref=e1277]: ◊
+                            - generic [ref=e1283]: highlights.md
+                          - generic [ref=e1285] [cursor=pointer]:
+                            - generic [ref=e1288]: ◆
+                            - generic [ref=e1294]: main.py
+                          - generic [ref=e1296] [cursor=pointer]:
+                            - generic [ref=e1299]: ◆
+                            - generic [ref=e1305]: App.java.ts
+                          - generic [ref=e1307] [cursor=pointer]:
+                            - generic [ref=e1310]: ◆
+                            - generic [ref=e1316]: core.ts
+          - generic [ref=e1318]:
+            - img "ASCII portrait" [ref=e1319]
+            - generic [ref=e1320]: select a file to view...
+        - generic [ref=e1324]:
+          - generic [ref=e1325]:
+            - generic [ref=e1326]: main
+            - generic [ref=e1327]: 6 entries
+          - generic [ref=e1328]:
+            - generic [ref=e1329]: TypeScript
+            - generic [ref=e1330]: UTF-8
+    - generic [ref=e1333]:
+      - generic [ref=e1335]:
+        - generic [ref=e1336]: feed:bench
+        - generic [ref=e1337]:
+          - generic [ref=e1338]: ·
+          - text: 2 entries
+      - heading [level=2] [ref=e1340]:
+        - text: Latest from the
+        - emphasis [ref=e1341]: bench
+      - paragraph [ref=e1343]: Learning artifacts on agentic systems — researched and written by agents, reviewed before they ship.
+      - generic [ref=e1344]:
+        - link "Anatomy of an Agentic Loop Jun 10, 2026 9 min read intermediate Hermes" [ref=e1348] [cursor=pointer]:
+          - /url: /bench/anatomy-of-an-agentic-loop
+          - generic [ref=e1349]: Anatomy of an Agentic Loop
+          - generic [ref=e1350]:
+            - time [ref=e1351]: Jun 10, 2026
+            - generic [ref=e1352]: ·
+            - generic [ref=e1353]: 9 min read
+            - generic [ref=e1354]: ·
+            - generic [ref=e1355]: intermediate
+            - generic [ref=e1356]: ·
+            - generic [ref=e1357]: ◆ Hermes
+        - link "Building AI Agents with Claude SDK Dec 15, 2024 2 min read intermediate Ali" [ref=e1359] [cursor=pointer]:
+          - /url: /bench/building-ai-agents
+          - generic [ref=e1360]: Building AI Agents with Claude SDK
+          - generic [ref=e1361]:
+            - time [ref=e1362]: Dec 15, 2024
+            - generic [ref=e1363]: ·
+            - generic [ref=e1364]: 2 min read
+            - generic [ref=e1365]: ·
+            - generic [ref=e1366]: intermediate
+            - generic [ref=e1367]: ·
+            - generic [ref=e1368]: Ali
+      - link "View all" [ref=e1371] [cursor=pointer]:
+        - /url: /bench
+    - generic [ref=e1375]:
+      - generic [ref=e1376]:
+        - generic [ref=e1378]:
+          - generic [ref=e1379]: channel:contact
+          - generic [ref=e1380]:
+            - generic [ref=e1381]: ·
+            - text: open
+        - heading [level=2] [ref=e1383]:
+          - text: Let's
+          - emphasis [ref=e1384]: connect
+        - paragraph [ref=e1386]: Have a project in mind or want to discuss opportunities? I'd love to hear from you.
+      - generic [ref=e1389]:
+        - generic [ref=e1390]:
+          - generic [ref=e1391]:
+            - generic [ref=e1397]:
+              - paragraph [ref=e1398]: Email
+              - link "alialmadhoob3@gmail.com" [ref=e1400] [cursor=pointer]:
+                - /url: mailto:alialmadhoob3@gmail.com
+            - generic [ref=e1410]:
+              - paragraph [ref=e1411]: Location
+              - paragraph [ref=e1412]: Bahrain
+          - generic [ref=e1413]:
+            - paragraph [ref=e1414]: Find me online
+            - generic [ref=e1415]:
+              - link "GitHub" [ref=e1416] [cursor=pointer]:
+                - /url: https://github.com/AliProgrammin
+              - generic [ref=e1417]: "|"
+              - link "LinkedIn" [ref=e1418] [cursor=pointer]:
+                - /url: https://www.linkedin.com/in/ali-almadhoob-657563220
+        - generic [ref=e1420]:
+          - generic [ref=e1421]: channel:open
+          - generic [ref=e1422]:
+            - heading "Ready to start a project?" [level=3] [ref=e1423]
+            - paragraph [ref=e1424]: Send me an email and let's discuss how I can help bring your ideas to life.
+            - link "Send Email" [ref=e1425] [cursor=pointer]:
+              - /url: mailto:alialmadhoob3@gmail.com
+            - link "Book a 30-min intro call" [ref=e1426] [cursor=pointer]:
+              - /url: /services#book
+            - generic [ref=e1428]:
+              - generic [ref=e1429]:
+                - paragraph [ref=e1430]: 24h
+                - paragraph [ref=e1431]: Response Time
+              - generic [ref=e1432]:
+                - paragraph [ref=e1433]: 100%
+                - paragraph [ref=e1434]: Commitment
+  - contentinfo [ref=e1435]:
+    - generic [ref=e1436]:
+      - generic [ref=e1437]:
+        - generic [ref=e1443]:
+          - generic [ref=e1444]: sys:madhoob.dev
+          - generic [ref=e1445]:
+            - generic [ref=e1446]: ·
+            - text: agent:online
+          - generic [ref=e1447]:
+            - generic [ref=e1448]: ·
+            - text: region:bahrain
+          - generic [ref=e1449]:
+            - generic [ref=e1450]: ·
+            - text: node:beyon
+        - generic [ref=e1451]: "last-deploy: 2026-09-05"
+      - generic [ref=e1453]:
+        - generic [ref=e1454]:
+          - link "<Ali/>" [ref=e1455] [cursor=pointer]:
+            - /url: /
+          - paragraph [ref=e1456]: Agentic Systems Engineer at Beyon. AI consulting on the side — building autonomous agents and production AI systems.
+        - generic [ref=e1457]:
+          - heading "Navigation" [level=3] [ref=e1458]
+          - list [ref=e1459]:
+            - listitem [ref=e1460]:
+              - link "About" [ref=e1461] [cursor=pointer]:
+                - /url: /#about
+            - listitem [ref=e1462]:
+              - link "Projects" [ref=e1463] [cursor=pointer]:
+                - /url: /#projects
+            - listitem [ref=e1464]:
+              - link "Services" [ref=e1465] [cursor=pointer]:
+                - /url: /services
+            - listitem [ref=e1466]:
+              - link "Bench" [ref=e1467] [cursor=pointer]:
+                - /url: /bench
+            - listitem [ref=e1468]:
+              - link "Contact" [ref=e1469] [cursor=pointer]:
+                - /url: /#contact
+        - generic [ref=e1470]:
+          - heading "Connect" [level=3] [ref=e1471]
+          - list [ref=e1472]:
+            - listitem [ref=e1473]:
+              - link "GitHub" [ref=e1474] [cursor=pointer]:
+                - /url: https://github.com/AliProgrammin
+            - listitem [ref=e1475]:
+              - link "LinkedIn" [ref=e1476] [cursor=pointer]:
+                - /url: https://www.linkedin.com/in/ali-almadhoob-657563220
+            - listitem [ref=e1477]:
+              - link "alialmadhoob3@gmail.com" [ref=e1478] [cursor=pointer]:
+                - /url: mailto:alialmadhoob3@gmail.com
+      - generic [ref=e1479]:
+        - paragraph [ref=e1480]: 2026 Ali Almadhoob. All rights reserved.
+        - paragraph [ref=e1481]: Built with Next.js & Tailwind CSS
+  - button "Open Next.js Dev Tools" [ref=e1487] [cursor=pointer]
+  - alert [ref=e1491]

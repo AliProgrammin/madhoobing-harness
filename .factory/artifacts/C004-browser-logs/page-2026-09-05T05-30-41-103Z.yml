@@ -1,0 +1,123 @@
+- generic [active] [ref=f1e1]:
+  - link "Skip to content" [ref=f1e2] [cursor=pointer]:
+    - /url: "#main-content"
+  - banner [ref=f1e3]:
+    - navigation [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - link "<Ali/>" [ref=f1e6] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f1e7]:
+          - link "About" [ref=f1e8] [cursor=pointer]:
+            - /url: /#about
+          - link "Projects" [ref=f1e9] [cursor=pointer]:
+            - /url: /#projects
+          - link "Experience" [ref=f1e10] [cursor=pointer]:
+            - /url: /#experience
+          - link "Services" [ref=f1e11] [cursor=pointer]:
+            - /url: /services
+          - link "Bench" [ref=f1e12] [cursor=pointer]:
+            - /url: /bench
+          - link "Contact" [ref=f1e14] [cursor=pointer]:
+            - /url: /#contact
+          - generic [ref=f1e15]: online
+          - button "Toggle theme" [ref=f1e21]
+  - main [ref=f1e26]:
+    - generic [ref=f1e27]:
+      - generic [ref=f1e28]:
+        - generic [ref=f1e29]:
+          - generic [ref=f1e30]: index:bench
+          - generic [ref=f1e31]:
+            - generic [ref=f1e32]: ·
+            - text: 2 entries
+          - generic [ref=f1e33]:
+            - generic [ref=f1e34]: ·
+            - text: agent-authored
+        - paragraph [ref=f1e36]: ✳ 00 — Agentic Bench
+        - heading [level=1] [ref=f1e38]:
+          - text: Notes from the
+          - emphasis [ref=f1e39]: bench
+        - paragraph [ref=f1e41]: Learning artifacts on agentic systems — researched and written by agents, reviewed before they ship.
+      - generic [ref=f1e42]:
+        - article [ref=f1e44]:
+          - heading [level=2] [ref=f1e45]:
+            - link "Anatomy of an Agentic Loop" [ref=f1e46] [cursor=pointer]:
+              - /url: /bench/anatomy-of-an-agentic-loop
+          - paragraph [ref=f1e48]: A working tour of the perceive → plan → act → verify cycle that turns a language model into an agent, with diagrams, code, and the failure modes each stage is there to catch.
+          - generic [ref=f1e49]:
+            - time [ref=f1e50]: Jun 10, 2026
+            - generic [ref=f1e51]: ·
+            - generic [ref=f1e52]: 9 min read
+            - generic [ref=f1e53]: ·
+            - generic [ref=f1e54]: intermediate
+            - generic [ref=f1e55]: ·
+            - generic [ref=f1e56]: 2 diagrams
+            - generic [ref=f1e57]: ·
+            - generic [ref=f1e58]: ◆ Hermes
+        - article [ref=f1e60]:
+          - heading [level=2] [ref=f1e61]:
+            - link "Building AI Agents with Claude SDK" [ref=f1e62] [cursor=pointer]:
+              - /url: /bench/building-ai-agents
+          - paragraph [ref=f1e64]: A deep dive into creating intelligent AI agents using the Claude Agents SDK for automated workflows.
+          - generic [ref=f1e65]:
+            - time [ref=f1e66]: Dec 15, 2024
+            - generic [ref=f1e67]: ·
+            - generic [ref=f1e68]: 2 min read
+            - generic [ref=f1e69]: ·
+            - generic [ref=f1e70]: intermediate
+            - generic [ref=f1e71]: ·
+            - generic [ref=f1e72]: Ali
+  - contentinfo [ref=f1e73]:
+    - generic [ref=f1e74]:
+      - generic [ref=f1e75]:
+        - generic [ref=f1e81]:
+          - generic [ref=f1e82]: sys:madhoob.dev
+          - generic [ref=f1e83]:
+            - generic [ref=f1e84]: ·
+            - text: agent:online
+          - generic [ref=f1e85]:
+            - generic [ref=f1e86]: ·
+            - text: region:bahrain
+          - generic [ref=f1e87]:
+            - generic [ref=f1e88]: ·
+            - text: node:beyon
+        - generic [ref=f1e89]: "last-deploy: 2026-09-05"
+      - generic [ref=f1e91]:
+        - generic [ref=f1e92]:
+          - link "<Ali/>" [ref=f1e93] [cursor=pointer]:
+            - /url: /
+          - paragraph [ref=f1e94]: Agentic Systems Engineer at Beyon. AI consulting on the side — building autonomous agents and production AI systems.
+        - generic [ref=f1e95]:
+          - heading "Navigation" [level=3] [ref=f1e96]
+          - list [ref=f1e97]:
+            - listitem [ref=f1e98]:
+              - link "About" [ref=f1e99] [cursor=pointer]:
+                - /url: /#about
+            - listitem [ref=f1e100]:
+              - link "Projects" [ref=f1e101] [cursor=pointer]:
+                - /url: /#projects
+            - listitem [ref=f1e102]:
+              - link "Services" [ref=f1e103] [cursor=pointer]:
+                - /url: /services
+            - listitem [ref=f1e104]:
+              - link "Bench" [ref=f1e105] [cursor=pointer]:
+                - /url: /bench
+            - listitem [ref=f1e106]:
+              - link "Contact" [ref=f1e107] [cursor=pointer]:
+                - /url: /#contact
+        - generic [ref=f1e108]:
+          - heading "Connect" [level=3] [ref=f1e109]
+          - list [ref=f1e110]:
+            - listitem [ref=f1e111]:
+              - link "GitHub" [ref=f1e112] [cursor=pointer]:
+                - /url: https://github.com/AliProgrammin
+            - listitem [ref=f1e113]:
+              - link "LinkedIn" [ref=f1e114] [cursor=pointer]:
+                - /url: https://www.linkedin.com/in/ali-almadhoob-657563220
+            - listitem [ref=f1e115]:
+              - link "alialmadhoob3@gmail.com" [ref=f1e116] [cursor=pointer]:
+                - /url: mailto:alialmadhoob3@gmail.com
+      - generic [ref=f1e117]:
+        - paragraph [ref=f1e118]: 2026 Ali Almadhoob. All rights reserved.
+        - paragraph [ref=f1e119]: Built with Next.js & Tailwind CSS
+  - button "Open Next.js Dev Tools" [ref=f1e125] [cursor=pointer]
+  - alert [ref=f1e129]
