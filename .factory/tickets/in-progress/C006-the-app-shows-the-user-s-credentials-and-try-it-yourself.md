@@ -5,6 +5,7 @@ milestone: M7
 blocked-by: []
 waiting-on:
 owner: agent
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -23,3 +24,8 @@ A person opens any project in the app and sees, in one strip, what they need to 
 ## Notes
 
 The user's words, on the plan review of 2026-09-05: "dw about it" for the password manager; "we need to leverage the credentials.md better such that I can see the credentials, and this one which is try it yourself should happen for projects, I'm not sure is it from memory.md or credentials.md". Today `readHandy` in `src/core/factory.ts` already merges memory.md's `Try it yourself` bullets with credentials.md bullets into one panel (`HandyPanel` in `Workspace.tsx`), tagging the local ones with a small `local` chip and no masking. Only bullet lines are read, so a credentials.md written as plain lines shows nothing, and the one panel does not say which file a row came from. The password manager options researched before the review (persistent sign-in, Bitwarden through electron-chrome-extensions, Bitwarden CLI) are dropped; the app browser already runs on a persistent partition.
+
+## Commits
+
+- 2b96423 board: M7 goal and tickets F033-F036, C006 written from the user's answers
+- a4a9133 board: M7 answers - icon 1, grid/list toggle, C006 rescoped to visible credentials, C007 memory research

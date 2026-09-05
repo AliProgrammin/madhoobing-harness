@@ -5,6 +5,7 @@ milestone: M7
 blocked-by: []
 waiting-on:
 owner: agent
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -22,3 +23,6 @@ The app has a new icon: a pixel-art octopus with the character of an agentic mas
 
 The user's words: use the Codex CLI and its image generation, an icon that feels agentic and pixel-like, a character like the Claude Code mascot, something like an octopus with a similar vibe. `codex features list` on this machine says `image_generation` is stable and on. Candidates are generated in the session scratch folder first, never in the repo, and only the chosen one is copied in.
 
+## Commits
+
+- 2b96423 board: M7 goal and tickets F033-F036, C006 written from the user's answers

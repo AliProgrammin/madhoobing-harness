@@ -5,6 +5,7 @@ milestone: M7
 blocked-by: []
 waiting-on:
 owner: agent
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -23,3 +24,6 @@ The artifacts page shows a project's artifacts as a list a person can scan, grou
 
 The user's words: the artifacts page gets cluttered, and they left the how to us. Today `ArtifactsPanel.tsx` renders a card grid with thumbnails and opens files in a modal lightbox. The file kinds come from `src/core/files.ts`. Reuse `.tree`, `.editor`, `.filters` and the tokens in `styles.css`. F034 puts the formats into the right pane; this ticket builds the pane and the list.
 
+## Commits
+
+- 2b96423 board: M7 goal and tickets F033-F036, C006 written from the user's answers
