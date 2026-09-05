@@ -2,6 +2,16 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 15:49 - F032
+You asked for: check the bridge with Orbit works, then make sure it sees the attachment
+- An image on an AIPick ticket now reaches the agent as a real file. Proved on your own AIPICK-6: the screenshot landed, the agent described it, and the badge change is committed.
+- Give the bridge its own Orbit user, so your comments stop being ignored. Install Playwright chrome on the runner so evidence screenshots work.
+
+## 2026-09-05 15:43 - F005
+You asked for: fix the work loop end to end
+- factory update now moves an existing project onto the new stop engine: the old hook file goes, its settings entry is replaced, and nothing runs twice. The app's built-in harness copy is refreshed.
+- Next: the Codex adapter (F002), proved live on the installed Codex.
+
 ## 2026-09-05 15:35 - B001
 You asked for: fix the work loop end to end
 - A ticket you move to in-progress now carries your session id. Another session's hook walks past it and names free work instead of going quiet.
