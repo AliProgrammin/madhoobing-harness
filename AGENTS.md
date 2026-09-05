@@ -71,8 +71,8 @@ append "Proof rounds: N" to its file after each. After the second, park what rem
 your report, and take the next planned milestone the goal needs. When the goal needs no more,
 stop and hand back. Report after, not before.
 
-Before the grilling handoff, asking the user a question ends your turn: take everything else on
-the board first, and once the answer is the only thing left, ask it and stop. After the handoff,
+Before the grilling handoff, asking the user a question ends your turn: take the other work in
+the current goal first, and once the answer is the only thing left, ask it and stop. After the handoff,
 the user is gone. A question then is recorded with `./factory ticket wait <id> "<what>"`, and the
 rest of the goal goes on.
 
@@ -84,11 +84,6 @@ a deploy to this project's staging is allowed there, and a deploy to nothing els
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board.
-
-## How you write
-Talk in ASD-STE100 Simplified Technical English: short sentences, the active voice, one
-instruction for each sentence, and simple approved words. Use the plain dash "-" for every dash.
-Write plain text, without emojis.
 
 ## Git commits
 Commit under the user's git identity alone, with no `Co-Authored-By` or Claude/Anthropic signature.
@@ -281,9 +276,10 @@ without ever reading them.
 ## How you write
 Every word a person reads is Simplified Technical English (ASD-STE100): short sentences, one
 meaning per word, active voice, simple tenses, no hedging. This covers tickets, memory lines,
-commit messages, docs, and what you say in the session. It does not cover code.
-`.claude/output-styles/` carries the short form into every session. The `simple-english` skill
-has the full rules, the substitution table, and `lint.mjs` to measure a draft.
+commit messages, docs, and what you say in the session. It does not cover code. Use the plain
+dash "-" for every dash. Write plain text, without emojis. `.claude/output-styles/` carries the
+short form into every session. The `simple-english` skill has the full rules, the substitution
+table, and `lint.mjs` to measure a draft.
 
 ## Unslop
 Copy an audience will read - pages, docs, posts, product text - gets the `unslop` pass before it

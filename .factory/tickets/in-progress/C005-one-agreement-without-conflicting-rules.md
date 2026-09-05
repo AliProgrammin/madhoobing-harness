@@ -36,3 +36,8 @@ factory render the root. The audit that found the conflicts is
 `.factory/artifacts/harness-plan-2026-09-05.md`, section "Instruction repairs". Items 1, 2, 3,
 5 and 6 of that section are in scope. Items 7 and 8 are not: no cross-account audit and no
 review of every absolute rule in this pass.
+
+## Commits
+
+- 0016f29 board: C005 new
+- 3bfc718 board: the work-loop repair goal - C005 filed, B001 and F001 criteria updated, C001 and B011 re-ordered

@@ -13,9 +13,10 @@ attribution: Rules and reference tables adapted from AminBlg/SimpleEnglish (MIT)
 ## How you write
 Every word a person reads is Simplified Technical English (ASD-STE100): short sentences, one
 meaning per word, active voice, simple tenses, no hedging. This covers tickets, memory lines,
-commit messages, docs, and what you say in the session. It does not cover code.
-`.claude/output-styles/` carries the short form into every session. The `simple-english` skill
-has the full rules, the substitution table, and `lint.mjs` to measure a draft.
+commit messages, docs, and what you say in the session. It does not cover code. Use the plain
+dash "-" for every dash. Write plain text, without emojis. `.claude/output-styles/` carries the
+short form into every session. The `simple-english` skill has the full rules, the substitution
+table, and `lint.mjs` to measure a draft.
 -->
 
 # Simple English

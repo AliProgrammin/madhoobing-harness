@@ -1344,13 +1344,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "12";
+const VERSION = "13";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  13: "the work loop repaired: one agreement without conflicting rules, session claims that next reads, the stop decision as one engine with a Claude adapter",
   12: "shared runtime rules: wait for owned agents and jobs, then verify before ending the task",
   11: "cloud mode has no approval step: the plan goes on the ticket and the build starts",
   10: "cloud mode: .factory/config holds the mode, questions and reports go out through .factory/state/outbox.jsonl, and two PreToolUse hooks refuse AskUserQuestion and dangerous commands there",
@@ -1717,6 +1718,8 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  // keep-going.mjs as version 12 shipped it, the last version before the engine split.
+  "c1b93ba6cddea6b49ff63a9c5e962f7d71747dbb4c3f58023315d8a8a7b3daeb",
   "d88112cc8eff3de2c2fd9b9a35cf37605e13e0ce8803ed4da4302530fabe6a75", // Version 11 keep-going wording, before owned-work waits.
   // board-commit.mjs and context-recovery.mjs as they stood before F007 added the cancelled
   // and blocked lanes: the commit-message parser named only the four flow folders, and the
@@ -1746,6 +1749,9 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 12: before the pre-handoff rule was bound to the goal and "How you write" moved
+  // into the simple-english skill's region block.
+  "77ddb3276aa76bd558c8c40f172b60ab0749c8cb1a044c389f7e15d65a8c6f49",
   "122b561feeea87bf71725706df338260d8dda82e9fea78e268b1a2f46737b630", // Version 11, before the owned-work wait fix.
   "ba1d72b759e3c0cec7a1499739a9c206bce5ac48254890c69f2cf10ec89f5a9a",
   "07f98389d1f39b79bcc3a951b64f5463cf38fbaed80dd7499c39f4117b2bf4ce",
