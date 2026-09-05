@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 20:25 - C006
+You asked for: See my credentials in the app, and know whether a line comes from memory.md or credentials.md
+- The strip under a project's header now has two groups, each named after its file: Try it yourself from memory.md, Credentials from credentials.md. Each has an Edit button that opens the file.
+- Credential values are masked with dots. One Reveal shows them, and Copy always copies the real value. Every line of credentials.md shows, not only bullets.
+- An empty project says where a url goes and where a password goes, and a button creates credentials.md for you.
+- No agent reads credentials.md. The app reads it only to show it to you on this machine.
+
 ## 2026-09-05 18:25 - B012
 You asked for: The agents must not escape the stop hook by using your pause command
 - The blind check of the loop found Codex and OpenCode agents running factory pause to end a push for work outside their goal. Pause is your stop and it silences every session.
