@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 18:25 - B012
+You asked for: The agents must not escape the stop hook by using your pause command
+- The blind check of the loop found Codex and OpenCode agents running factory pause to end a push for work outside their goal. Pause is your stop and it silences every session.
+- Now an agent ends a goal with factory goal done and a one-line summary. The hook lets that one session go and the summary lands at the top of progress.md.
+- Pause records which session set it, and the next resume names it, so a misuse is visible.
+- Everything else the blind check found is parked on M1 for you to promote. M1 stays open on Cursor CLI (F003).
+
 ## 2026-09-05 17:54 - C001
 You asked for: Somebody new can install the harness on the host they already use and audit what it does there
 - The README has a table for Claude Code, Codex and OpenCode: how each reads the rules, how each gets the stop decision, and what you must do. Codex needs one /hooks trust step. OpenCode needs the app or opencode serve.

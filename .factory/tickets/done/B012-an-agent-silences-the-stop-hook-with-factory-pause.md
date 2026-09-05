@@ -31,3 +31,7 @@ Found by the blind verification of the loop repair on 2026-09-05 (`.factory/arti
 ## Evidence
 
 - 2026-09-05 .factory/artifacts/verify-M1-loop-repair.md - finding 1: Codex and OpenCode agents ended pushes with factory pause
+
+## Commits
+
+- b278b21 B012: goal done is the agent's end of a goal, pause is the user's stop
