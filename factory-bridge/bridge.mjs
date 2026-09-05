@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { createOrbit } from "./orbit.mjs";
 import { createTmux, isIdlePrompt, oneLine, paneLines } from "./session.mjs";
 import { readOutbox, dedupeKey } from "./outbox.mjs";
+import { createRouter } from "./router.mjs";
 
 const TEN_MINUTES = 10 * 60 * 1000;
 const KEEP_SENT = 5000;
@@ -122,11 +123,9 @@ export function createBridge({
   tmux = createTmux(config.tmux),
   now = () => new Date(),
   hostname = os.hostname(),
-  // Which codebase an inbox ticket belongs to. With one codebase there is nothing to decide.
-  router = async (issue, codebases) => {
-    if (codebases.length === 1) return { codebase: codebases[0].name };
-    throw new Error("several codebases need a router");
-  },
+  // Which codebase an inbox ticket belongs to: { codebase, confidence, reason }, codebase null
+  // when unsure. The default asks headless Claude on this machine.
+  router = createRouter(),
 }) {
   const state = loadState(config.stateFile);
   const save = () => saveState(config.stateFile, state);
@@ -216,34 +215,77 @@ export function createBridge({
       // waits to be built is picked up.
       if (isDone(issue) || isInReview(issue) || (issue.labels || []).includes(adminLabel())) continue;
       const full = await orbit.getIssue(issue.key);
-      const { codebase: name } = await router(full, codebases);
-      const project = codebases.find((c) => c.name === name);
-      if (!project) throw new Error(`router named an unknown codebase: ${name}`);
-      tmux.type(
-        project.session,
-        oneLine(`Orbit ticket ${issue.key}: ${issue.title}\n\n${full.description || ""}\n\n${PROMPT}`),
-      );
-      const posted = await orbit.comment(
-        issue.key,
-        `Picked up by the factory runner on ${hostname}, session ${project.session}.`,
-      );
-      state.issues[issue.key] = {
-        project: config.inbox,
-        codebase: project.name,
-        session: project.session,
-        checkout: project.checkout,
-        status: issue.status,
-        done: false,
-        cursor: posted?.id || null,
-        waiting: null,
-        pickedAt: now().toISOString(),
-      };
-      checkoutState(project).lastOutboxAt ??= now().toISOString();
-      save();
-      log("pickup", { key: issue.key, codebase: project.name, session: project.session });
+      const answer = await router(full, codebases);
+      const project = codebases.find((c) => c.name === answer.codebase);
+      if (project) {
+        await startOn(full, project, `Routed to ${project.name}: ${answer.reason}`);
+      } else {
+        const posted = await orbit.comment(issue.key, `Which codebase is this for? Reply with one of: ${names()}. ${answer.reason}`);
+        await setLabel(issue.key, "waiting-on-requester", true);
+        state.issues[issue.key] = {
+          project: config.inbox,
+          codebase: null,
+          session: null,
+          checkout: null,
+          status: issue.status,
+          done: false,
+          cursor: posted?.id || null,
+          waiting: "requester",
+        };
+        save();
+        log("route-asked", { key: issue.key, reason: answer.reason });
+      }
     }
     ps.updatedSince = newest || undefined;
     save();
+  }
+
+  const names = () => codebases.map((c) => c.name).join(", ");
+  // The codebase a person names in a comment, by name as a whole word.
+  const namedCodebase = (body) => codebases.find((c) => new RegExp(`(^|[^a-z0-9-])${c.name}(?![a-z0-9-])`, "i").test(body));
+
+  // The brief goes into the codebase's session, and the ticket says where it went.
+  async function startOn(full, project, note) {
+    tmux.type(project.session, oneLine(`Orbit ticket ${full.key}: ${full.title}\n\n${full.description || ""}\n\n${PROMPT}`));
+    const posted = await orbit.comment(full.key, `${note}. Picked up by the factory runner on ${hostname}, session ${project.session}.`);
+    await setLabel(full.key, `codebase:${project.name}`, true);
+    state.issues[full.key] = {
+      ...(state.issues[full.key] || {}),
+      project: config.inbox,
+      codebase: project.name,
+      session: project.session,
+      checkout: project.checkout,
+      status: full.status,
+      done: false,
+      cursor: posted?.id || state.issues[full.key]?.cursor || null,
+      waiting: null,
+      pickedAt: now().toISOString(),
+    };
+    checkoutState(project).lastOutboxAt ??= now().toISOString();
+    save();
+    log("pickup", { key: full.key, codebase: project.name, session: project.session });
+  }
+
+  // A ticket the router could not place waits for a person to name the codebase.
+  async function readRouteAnswers() {
+    for (const [key, m] of Object.entries(state.issues)) {
+      if (m.codebase || m.done) continue;
+      const comments = await orbit.comments(key, m.cursor);
+      for (const c of comments) {
+        m.cursor = c.id;
+        if (c.authorName === state.me.name) continue;
+        const project = namedCodebase(c.body);
+        if (!project) {
+          const posted = await orbit.comment(key, `I do not know that codebase. Reply with one of: ${names()}.`);
+          m.cursor = posted?.id || m.cursor;
+          continue;
+        }
+        await setLabel(key, "waiting-on-requester", false);
+        await startOn(await orbit.getIssue(key), project, `Routed to ${project.name} by ${c.authorName}`);
+        break;
+      }
+      save();
+    }
   }
 
   async function deliver(project, line) {
@@ -378,10 +420,12 @@ export function createBridge({
       state.me = { id: who.user.id, name: who.user.name };
       save();
     }
-    try {
-      await pickUp();
-    } catch (err) {
-      log("error", { project: config.inbox, step: "pickUp", message: err.message });
+    for (const step of [pickUp, readRouteAnswers]) {
+      try {
+        await step();
+      } catch (err) {
+        log("error", { project: config.inbox, step: step.name, message: err.message });
+      }
     }
     for (const project of codebases) {
       for (const step of [tailOutbox, readReplies, keepGoing, watchSilence]) {

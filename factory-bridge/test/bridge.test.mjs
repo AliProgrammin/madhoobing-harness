@@ -33,16 +33,17 @@ beforeEach(() => {
 
 const CODEBASE = () => ({ name: "eng", describe: "the eng app", session: "eng", checkout: path.join(dir, "checkout") });
 
-function bridge(extra = {}) {
+function bridge(extra = {}, options = {}) {
   const config = {
     orbitUrl: orbit.url,
     token: TOKEN,
     tmux: FAKE_TMUX,
     stateFile: path.join(dir, "state.json"),
     inbox: projectKey,
-    codebases: [{ ...CODEBASE(), ...extra }],
+    codebases: options.codebases || [{ ...CODEBASE(), ...extra }],
   };
   return createBridge({
+    ...options,
     config,
     orbit: createOrbit({ url: orbit.url, token: TOKEN }),
     tmux: createTmux(FAKE_TMUX),
@@ -97,7 +98,8 @@ test("a new issue is typed into the session and gets the pickup comment", async 
 
   const comments = callsSince(from, "issue.comment");
   assert.equal(comments.length, 1);
-  assert.deepEqual(comments[0].body, { key: issue.key, body: "Picked up by the factory runner on runner-1, session eng." });
+  assert.deepEqual(comments[0].body, { key: issue.key, body: "Routed to eng: the only codebase. Picked up by the factory runner on runner-1, session eng." });
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:eng"]);
 
   const state = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
   assert.equal(state.issues[issue.key].session, "eng");
@@ -141,9 +143,9 @@ test("each outbox kind becomes its Orbit call", async () => {
 
   assert.deepEqual(calls.map((c) => [c.name, c.body.key ?? c.body.title, c.body.body ?? c.body.labels ?? c.body.status]), [
     ["issue.comment", issue.key, "Question for the requester: CSV or XLSX?"],
-    ["issue.update", issue.key, ["waiting-on-requester"]],
+    ["issue.update", issue.key, ["codebase:eng", "waiting-on-requester"]],
     ["issue.comment", issue.key, `Question for the admin (${issue.key}): I need the S3 token.`],
-    ["issue.update", issue.key, ["waiting-on-requester", "waiting-on-admin"]],
+    ["issue.update", issue.key, ["codebase:eng", "waiting-on-requester", "waiting-on-admin"]],
     ["issue.create", "Factory admin inbox", ["factory-admin"]],
     ["issue.comment", inbox, `Question for the admin (${issue.key}): I need the S3 token.`],
     ["issue.comment", issue.key, "Progress: an export button\n- The button exists.\n- Next: the file format."],
@@ -268,7 +270,7 @@ test("a reply on a waiting issue is typed into the session and the label comes o
   harnessTicket("F004", `${issue.key} ask`);
   outbox({ kind: "question", to: "requester", ticket: "F004", text: "Which colour?" });
   await b.runOnce();
-  assert.deepEqual(orbit.issues.get(issue.key).labels, ["waiting-on-requester"]);
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:eng", "waiting-on-requester"]);
 
   // The bridge's own question is not an answer.
   let from = orbit.calls.length;
@@ -279,8 +281,8 @@ test("a reply on a waiting issue is typed into the session and the label comes o
   from = orbit.calls.length;
   await b.runOnce();
   assert.equal(typed().at(-1), `Answer from the requester on ${issue.key}: Blue, please. Continue: ./factory next.`);
-  assert.deepEqual(orbit.issues.get(issue.key).labels, []);
-  assert.deepEqual(callsSince(from, "issue.update")[0].body, { key: issue.key, labels: [] });
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:eng"]);
+  assert.deepEqual(callsSince(from, "issue.update")[0].body, { key: issue.key, labels: ["codebase:eng"] });
 
   // Nothing more to read, and no second typing.
   await b.runOnce();
@@ -363,4 +365,62 @@ test("the old per-project config is refused with the new shape named", () => {
   assert.throws(() => loadConfig(file), /`projects` is gone.*inbox.*codebases/);
   fs.writeFileSync(file, JSON.stringify({ orbitUrl: "http://x", inbox: "A", codebases: [{ name: "a", session: "a", checkout: "/a" }] }));
   assert.throws(() => loadConfig(file), /codebase a needs describe/);
+});
+
+const TWO = () => [
+  { ...CODEBASE() },
+  { name: "web", describe: "the web app", session: "web", checkout: path.join(dir, "checkout-web") },
+];
+
+test("a confident route posts where it went and types the brief into that codebase's session", async () => {
+  const issue = orbit.create({ projectKey, title: "Web thing", description: "On the web.", status: "TODO" });
+  const seen = [];
+  const router = async (full, codebases) => {
+    seen.push([full.key, codebases.map((c) => c.name)]);
+    return { codebase: "web", confidence: 0.9, reason: "it says web" };
+  };
+  const from = orbit.calls.length;
+  await bridge({}, { codebases: TWO(), router }).runOnce();
+  assert.deepEqual(seen, [[issue.key, ["eng", "web"]]]);
+  const keys = fs.readFileSync(process.env.FAKE_TMUX_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(keys[0].slice(0, 3), ["send-keys", "-t", "web"]);
+  assert.match(keys[0][4], /^Orbit ticket .*: Web thing On the web\./);
+  const comments = callsSince(from, "issue.comment").map((c) => c.body.body);
+  assert.deepEqual(comments, ["Routed to web: it says web. Picked up by the factory runner on runner-1, session web."]);
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:web"]);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+  assert.equal(state.issues[issue.key].codebase, "web");
+  assert.equal(state.issues[issue.key].checkout, path.join(dir, "checkout-web"));
+});
+
+test("an unsure route asks on the ticket and starts when a person names the codebase", async () => {
+  const issue = orbit.create({ projectKey, title: "Something", status: "TODO" });
+  const router = async () => ({ codebase: null, confidence: 0.4, reason: "It could be either." });
+  const b = bridge({}, { codebases: TWO(), router });
+  let from = orbit.calls.length;
+  await b.runOnce();
+  assert.deepEqual(callsSince(from, "issue.comment").map((c) => c.body.body), ["Which codebase is this for? Reply with one of: eng, web. It could be either."]);
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["waiting-on-requester"]);
+  assert.equal(typed().length, 0);
+
+  // A name nobody knows gets the list again; the bridge's own comments are not answers.
+  orbit.say(issue.key, "mobile", "Admin");
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.deepEqual(callsSince(from, "issue.comment").map((c) => c.body.body), ["I do not know that codebase. Reply with one of: eng, web."]);
+  assert.equal(typed().length, 0);
+
+  orbit.say(issue.key, "It is the web one.", "Admin");
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.deepEqual(callsSince(from, "issue.comment").map((c) => c.body.body), ["Routed to web by Admin. Picked up by the factory runner on runner-1, session web."]);
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:web"]);
+  assert.equal(typed().length, 1);
+  assert.match(typed()[0], /^Orbit ticket .*: Something/);
+
+  // Nothing more on the next cycle.
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(from, "issue.comment").length, 0);
+  assert.equal(typed().length, 1);
 });

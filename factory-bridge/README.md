@@ -74,16 +74,27 @@ comment by any other name counts as an answer. Give the bridge its own user; our
 
 ## What one poll cycle does
 
-For each project, in this order:
+Once for the inbox, then for each codebase, in this order:
 
-1. **Pick up.** `issue.list` with `updatedSince` (the newest `updatedAt` seen so far). Every
-   issue the bridge has not seen, unless it is `DONE` or carries the admin label, is picked up:
-   the bridge reads `issue.get` for the description, types one line into the session -
-   the key, the title, the description, and the instruction to grill it, write harness tickets
-   with the Orbit key in each title, and build them to done - then comments "Picked up by the
-   factory runner on <host>, session <name>." and stores the mapping. Newlines in the
-   description become spaces, because a newline would submit the prompt early.
-   Mind the first poll: it picks up every open issue in the project.
+1. **Pick up.** `issue.list` on the inbox with `updatedSince` (the newest `updatedAt` seen so
+   far). Every issue the bridge has not seen, unless it is done, in review, or carries the admin
+   label, is routed: the bridge reads `issue.get` for the description and asks the router which
+   codebase it belongs to. The router is `claude -p` on the runner's own login, given the title,
+   the description and each codebase's `describe` line, answering with one JSON object
+   (`codebase`, `confidence`, `reason`). With one codebase there is no call.
+   - **Confident** (a known name at confidence 0.7 or more): the bridge types one line into that
+     codebase's session - the key, the title, the description, and the instruction to grill it,
+     write harness tickets with the Orbit key in each title, work on a branch, push it at
+     in-review, and build to done - then comments "Routed to <name>: <reason>. Picked up by the
+     factory runner on <host>, session <name>.", labels the issue `codebase:<name>`, and stores
+     the mapping. Newlines in the description become spaces, because a newline would submit the
+     prompt early.
+   - **Unsure** (null, an unknown name, low confidence, no JSON, a failed or slow call): the
+     bridge comments "Which codebase is this for? Reply with one of: <names>. <reason>", labels
+     the issue `waiting-on-requester`, and waits. The first comment by a person that names a
+     codebase starts it there, with "Routed to <name> by <person>". A comment that names none
+     gets the list again.
+   Mind the first poll: it picks up every open issue in the inbox.
 2. **Tail the outbox.** `<checkout>/.factory/state/outbox.jsonl` from the stored offset. The
    Orbit issue for a line is the mapped key named in the harness ticket's title
    (`<checkout>/.factory/tickets/*/<id>-*.md`), or the checkout's only open mapped issue.
@@ -93,7 +104,7 @@ For each project, in this order:
    | `question` to the requester | Comment "Question for the requester: ..." and label `waiting-on-requester`. |
    | `question` to the admin | Comment "Question for the admin (<key>): ..." and label `waiting-on-admin`, plus the same comment in the admin inbox. |
    | `report` | Comment "Progress: <asked>" with the bullets. |
-   | `status` to `in-review` | Comment "In review. Evidence:" with the ticket's `## Evidence` lines, and `issue.update` to `IN_REVIEW`. |
+   | `status` to `in-review` | Comment "In review. Evidence:" with the ticket's `## Evidence` lines, and `issue.update` to the project's review status. |
    | `status` to `done` | Comment "Done: <n> evidence files, <k> harness tickets." |
    | `refused` | Comment in the admin inbox. |
 
