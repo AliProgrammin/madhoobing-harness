@@ -1,0 +1,98 @@
+# F030 recipe proof on the runner, 2026-09-05. factory-codebase on a throwaway repository AliProgrammin/factory-scratch.
+
+## Run 1: add before the deploy key is on GitHub (the script must stop at the clone)
+
+== ADD (key not on GitHub yet)
+factory-codebase: key made: /home/ubuntu/.ssh/factory-scratch
+factory-codebase: ssh alias added: github.com-scratch
+
+Add this public key on GitHub (AliProgrammin/factory-scratch.git) as a deploy key named factory-runner with write access:
+
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO1G7R09DKoNeYClU3ZrCU2e5cRQ5Jl4GZNy7K8Dkpfy factory-runner
+
+git@github.com: Permission denied (publickey).
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+factory-codebase: clone failed. The key is not on GitHub yet, or it has no write access. Add it and run the same command again.
+exit=1
+== after
+ls: cannot access '/home/ubuntu/projects/scratch': No such file or directory
+orbit: 2 windows (created Sat Sep  5 04:15:03 2026) (attached)
+todo: 2 windows (created Sat Sep  5 03:12:04 2026) (attached)
+todo orbit 
+	
+
+## Run 2: add with the key on GitHub, add again, checks, one bridge cycle, remove, checks
+
+== ADD (key on GitHub)
+factory-codebase: key exists: /home/ubuntu/.ssh/factory-scratch
+factory-codebase: ssh alias exists: github.com-scratch
+
+Add this public key on GitHub (AliProgrammin/factory-scratch) as a deploy key named factory-runner with write access:
+
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO1G7R09DKoNeYClU3ZrCU2e5cRQ5Jl4GZNy7K8Dkpfy factory-runner
+
+factory-codebase: cloned: /home/ubuntu/projects/scratch (git@github.com-scratch:AliProgrammin/factory-scratch.git)
+factory-codebase: harness installed (agreement: AGENTS.md)
+factory-codebase: session started: scratch (windows claude, shell)
+factory-codebase: tab added: scratch session
+factory-codebase: bridge config: added scratch
+factory-codebase: bridge restarted: "event":"start","config":"/home/ubuntu/.factory-bridge/config.json","inbox":"AIPICK","codebases":["todo","orbit","scratch"]
+
+codebase scratch is ready
+  clone    /home/ubuntu/projects/scratch
+  session  scratch  (tmux; Ctrl-b 1 for the shell window)
+  tab      scratch session  (Harness app, project factory-todo)
+  repo     git@github.com-scratch:AliProgrammin/factory-scratch.git
+  key      /home/ubuntu/.ssh/factory-scratch.pub  (deploy key factory-runner on AliProgrammin/factory-scratch)
+next: file a ticket in AIPICK. The bridge routes it here when it fits; reply "route to scratch" to send one here yourself.
+exit=0
+== ADD again (must change nothing)
+factory-codebase: key exists: /home/ubuntu/.ssh/factory-scratch
+factory-codebase: ssh alias exists: github.com-scratch
+factory-codebase: clone exists: /home/ubuntu/projects/scratch
+factory-codebase: harness exists: /home/ubuntu/projects/scratch/.factory
+factory-codebase: session exists: scratch
+factory-codebase: tab exists: scratch session
+factory-codebase: bridge config has scratch already
+
+codebase scratch is ready
+  clone    /home/ubuntu/projects/scratch
+  session  scratch  (tmux; Ctrl-b 1 for the shell window)
+  tab      scratch session  (Harness app, project factory-todo)
+  repo     git@github.com-scratch:AliProgrammin/factory-scratch.git
+  key      /home/ubuntu/.ssh/factory-scratch.pub  (deploy key factory-runner on AliProgrammin/factory-scratch)
+next: file a ticket in AIPICK. The bridge routes it here when it fits; reply "route to scratch" to send one here yourself.
+exit=0
+== check
+git status lines: 0
+mode: cloud
+.githooks
+git@github.com-scratch:AliProgrammin/factory-scratch.git
+0: claude* (
+1: shell (1 
+❯ Try "write a test for <filepath>"
+───────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) ·
+79559 tmux attach -t scratch
+todo session|orbit session|scratch session|
+{"name":"todo","session":"todo","checkout":"/home/ubuntu/projects/factory-todo"}
+{"name":"orbit","session":"orbit","checkout":"/home/ubuntu/projects/orbit"}
+{"name":"scratch","session":"scratch","checkout":"/home/ubuntu/projects/scratch"}
+== one bridge cycle (65 s)
+{"at":"2026-09-05T04:35:11.242Z","event":"start","config":"/home/ubuntu/.factory-bridge/config.json","inbox":"AIPICK","codebases":["todo","orbit","scratch"],"once":false}
+== REMOVE
+factory-codebase: tab closed: scratch session
+factory-codebase: session stopped: scratch
+factory-codebase: bridge config: removed scratch
+factory-codebase: bridge restarted: "event":"start","config":"/home/ubuntu/.factory-bridge/config.json","inbox":"AIPICK","codebases":["todo","orbit"]
+left on disk: the clone at /home/ubuntu/projects/scratch and the key at /home/ubuntu/.ssh/factory-scratch (deploy key factory-runner on GitHub). Delete them yourself when you are sure.
+exit=0
+== check
+orbit todo 
+todo session|orbit session|
+todo orbit 
+{"at":"2026-09-05T04:37:13.326Z","event":"start","config":"/home/ubuntu/.factory-bridge/config.json","inbox":"AIPICK","codebases":["todo","orbit"],"once":false}
+	

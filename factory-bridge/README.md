@@ -72,6 +72,72 @@ ORBIT_TOKEN=orbit_pat_... node factory-bridge/bridge.mjs --once --config ~/.fact
 The token's Orbit user is the bridge's identity. Its comments carry that user's name, and a
 comment by any other name counts as an answer. Give the bridge its own user; ours is Factory.
 
+## Adding a codebase
+
+One command on the runner, one paste into GitHub.
+
+```sh
+factory-codebase add <name> <repo-url> "<one line that says what the code is>"
+```
+
+The name is what people will write in "route to <name>", so keep it short: `orbit`, `todo`.
+The line in quotes is what the router reads when it decides where a ticket belongs, so say
+what the code is and name the repository. Orbit's is "Orbit, the Jira-like ticket and wiki
+system used by the team: Next.js app, Prisma and Postgres ... Repository orbit."
+
+The script makes a deploy key for that codebase alone (`~/.ssh/factory-<name>`) and prints
+the public key with the paste instruction: GitHub, the repository's settings, deploy keys,
+title `factory-runner`, write access ticked. It waits for Enter. Then, in order: the clone
+lands in `/home/ubuntu/projects/<name>`; the harness goes in, in cloud mode, with every harness
+file listed in `.git/info/exclude` so the project's own history never sees a board; the tmux
+session `<name>` starts with a `shell` window beside it; the Harness app gets a tab called
+"<name> session"; the entry goes into `~/.factory-bridge/config.json`; the bridge restarts.
+The last lines are the summary, and they end with "file a ticket in AIPICK".
+
+Run it twice and the second run says "exists" at every step and touches nothing. Run it before
+the key is on GitHub and it stops at the clone with "The key is not on GitHub yet"; add the
+key and run the same command again. `--no-wait` skips the Enter, for a scripted run.
+
+It does not set up what the code itself needs: a database, an `.env`, `npm ci`. Orbit needed
+Postgres in Docker and an `.env` with generated secrets before `npm run ci` was green
+(ticket F029 has the recipe). Do that in the `shell` window before you file the first ticket.
+
+`factory-codebase remove <name>` closes the tab, stops the session, takes the entry out of the
+config and restarts the bridge. The clone and the key stay on disk, and it tells you where.
+
+The source is `factory-bridge/factory-codebase` in this repository; the copy that runs is
+`/usr/local/bin/factory-codebase` on the runner. The proof run is
+`.factory/artifacts/F030-recipe-proof.txt`.
+
+## The flow for a person
+
+You file a ticket in the AIPICK project in Orbit. Nowhere else: that project is the factory's
+only inbox. Write it the way you would for a colleague who has never seen the code: what you
+want, why, and how you will know it is done. A screenshot helps. A one-line title with nothing
+under it gets you a question back.
+
+Within a minute the ticket has a comment, "Routed to orbit: ..." with the reason, and the label
+`codebase:orbit`. When the bridge cannot tell where the work belongs, the comment is "Which
+codebase is this for? Reply with one of: todo, orbit" and the label is `waiting-on-requester`.
+Reply with the name and it starts.
+
+You can overrule the routing at any time, before or after work started: comment "route to todo".
+The first session stops, the second gets the brief, and the ticket says "Re-routed to todo by
+<you>".
+
+While it works, questions come back as comments. "Question for the requester: ..." with the
+label `waiting-on-requester` is for you; answer in a comment and the label comes off. "Question
+for the admin (...)" with `waiting-on-admin` is about access, credentials or environments and
+goes to whoever runs the runner. Progress comments arrive as the work moves.
+
+When the work is done and its checks are green, the ticket moves to In Review with a comment,
+"In review. Evidence:", that lists the evidence files and names the pushed branch. Read the
+evidence, open the branch on GitHub, try it. Comments on the ticket reach the session, so a
+change request is one more comment.
+
+Done is a comment, "Done: 3 evidence files, 2 harness tickets." The factory never merges and
+never deploys to production. You merge the branch on GitHub yourself, when you are satisfied.
+
 ## What one poll cycle does
 
 Once for the inbox, then for each codebase, in this order:

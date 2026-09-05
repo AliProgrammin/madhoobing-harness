@@ -264,6 +264,7 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 
 # Try it yourself
 - Harness app on the VM: https://d2s1isbdxjbrjf.cloudfront.net (CloudFront E38BIJ1XBAZWYW, runner port 8080, service harness-ui). First visit sets the password with the token in `~/.harness-ui/setup-token` on the runner. Projects live in `/home/ubuntu/projects`.
+- Add a codebase to the factory: on the runner, `factory-codebase add <name> <repo-url> "<describe>"` (`/usr/local/bin/factory-codebase`, source `factory-bridge/factory-codebase`), then paste the printed key into GitHub as deploy key `factory-runner`. `factory-codebase remove <name>` takes it out. Clones live in `/home/ubuntu/projects/<name>`, keys in `~/.ssh/factory-<name>`, sessions in tmux `<name>`, tabs "<name> session" in the Harness app, entries in `~/.factory-bridge/config.json`.
 - Runner terminal: run `./factory-bridge/runner-terminal.sh` after `aws login`; it opens http://localhost:7682 with the runner's sessions. Sign in to Claude Code there with `/login` once.
 
 - The factory runner: EC2 `i-0818afbc262c8dc99`, `factory-runner`, t3.xlarge, us-east-1, no inbound

@@ -1,0 +1,217 @@
+#!/bin/bash
+# factory-codebase add <name> <repo-url> "<describe>" [--no-wait]
+# factory-codebase remove <name>
+#
+# Adds a codebase to the factory on this runner: a deploy key, a clone under
+# /home/ubuntu/projects, the harness in cloud mode kept out of the project's git,
+# the tmux session, the Harness app tab, and the bridge config entry. A second run
+# on the same name changes nothing and says so. Lives at /usr/local/bin on the runner;
+# the source is factory-bridge/factory-codebase in the harness repository.
+set -eu
+export PATH=/home/ubuntu/.npm-global/bin:/usr/local/bin:$PATH
+
+PROJECTS=/home/ubuntu/projects
+HARNESS=/home/ubuntu/projects/madhoobing-harness/madhoob-harness/bin/factory.mjs
+CONFIG=/home/ubuntu/.factory-bridge/config.json
+HERDR_SESSION=factory-todo
+HERDR_WORKSPACE=w1
+
+usage() {
+  echo 'usage: factory-codebase add <name> <repo-url> "<describe>" [--no-wait]' >&2
+  echo '       factory-codebase remove <name>' >&2
+  exit 2
+}
+
+say() { echo "factory-codebase: $*"; }
+
+restart_bridge() {
+  local since line=""
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  sudo systemctl restart factory-bridge
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 2
+    line=$(journalctl -u factory-bridge --since "$since" -o cat --no-pager | grep -o '"event":"start".*"codebases":\[[^]]*\]' | tail -1)
+    [ -n "$line" ] && break
+  done
+  say "bridge restarted: ${line:-no start line within 20 s, check journalctl -u factory-bridge}"
+}
+
+tab_id_for() {
+  herdr --session "$HERDR_SESSION" tab list 2>/dev/null | jq -r --arg l "$1" '.result.tabs[]? | select(.label == $l) | .tab_id' | head -1
+}
+
+# ── add ──────────────────────────────────────────────────────────────────────
+add() {
+  local name=$1 url=$2 describe=$3 wait=1
+  [ "${4:-}" = "--no-wait" ] && wait=0
+  case $name in *[!a-z0-9-]*|"") say "name must be lowercase letters, digits and dashes"; exit 2;; esac
+  local dir=$PROJECTS/$name key=$HOME/.ssh/factory-$name alias=github.com-$name
+
+  # 1. The key and the ssh alias.
+  local path
+  path=$(echo "$url" | sed -E 's#^(https://github\.com/|git@github\.com:|git@github\.com-[a-z0-9-]+:)##; s#/*$##')
+  [[ $path == */* ]] || { say "cannot read owner/repo from $url"; exit 2; }
+  [[ $path == *.git ]] || path=$path.git
+  local repo="git@$alias:$path"
+  if [ ! -f "$key" ]; then
+    ssh-keygen -t ed25519 -N "" -C factory-runner -f "$key" -q
+    say "key made: $key"
+  else
+    say "key exists: $key"
+  fi
+  mkdir -p ~/.ssh && chmod 700 ~/.ssh
+  if ! grep -qs "^Host $alias\$" ~/.ssh/config; then
+    printf 'Host %s\n  HostName github.com\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$alias" "$key" >> ~/.ssh/config
+    chmod 600 ~/.ssh/config
+    say "ssh alias added: $alias"
+  else
+    say "ssh alias exists: $alias"
+  fi
+  ssh-keygen -F github.com -f ~/.ssh/known_hosts >/dev/null 2>&1 || ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+
+  # 2. The paste into GitHub, then the clone.
+  if [ ! -d "$dir/.git" ]; then
+    echo
+    echo "Add this public key on GitHub (${path%.git}) as a deploy key named factory-runner with write access:"
+    echo
+    cat "$key.pub"
+    echo
+    if [ $wait = 1 ]; then
+      read -r -p "Press Enter when the key is on GitHub... " _ </dev/tty
+    fi
+    mkdir -p "$PROJECTS"
+    local out
+    if ! out=$(git clone "$repo" "$dir" 2>&1); then
+      echo "$out" | tail -5
+      say "clone failed. The key is not on GitHub yet, or it has no write access. Add it and run the same command again."
+      exit 1
+    fi
+    say "cloned: $dir ($repo)"
+  else
+    say "clone exists: $dir"
+  fi
+
+  # 3. The harness, in cloud mode, kept out of the project's git.
+  cd "$dir"
+  if [ ! -f .factory/cli.mjs ]; then
+    local before_agents=0 before_claude=0 before_ignore=0
+    [ -e AGENTS.md ] && before_agents=1
+    [ -e CLAUDE.md ] && before_claude=1
+    [ -e .gitignore ] && before_ignore=1
+    node "$HARNESS" init "$dir" >/dev/null
+    local f
+    for f in AGENTS.md CLAUDE.md .gitignore; do
+      if git ls-files --error-unmatch "$f" >/dev/null 2>&1 && ! git diff --quiet -- "$f"; then
+        git checkout -- "$f"
+      fi
+    done
+    local excl=".factory/
+factory
+.claude/
+.githooks/
+CLAUDE.local.md"
+    [ $before_agents = 0 ] && excl="$excl
+AGENTS.md"
+    [ $before_claude = 0 ] && excl="$excl
+CLAUDE.md"
+    [ $before_ignore = 0 ] && excl="$excl
+.gitignore"
+    if [ -f .factory/working-agreement.md ]; then
+      printf '@.factory/working-agreement.md\n' > CLAUDE.local.md
+    fi
+    printf '# factory harness: the board lives beside this clone, never in the project history\n%s\n' "$excl" >> .git/info/exclude
+    say "harness installed (agreement: $([ -f .factory/working-agreement.md ] && echo .factory/working-agreement.md || echo AGENTS.md))"
+  else
+    say "harness exists: $dir/.factory"
+  fi
+  if grep -qs '^mode: local$' .factory/config; then
+    sed -i 's/^mode: local$/mode: cloud/' .factory/config
+  elif ! grep -qs '^mode: cloud$' .factory/config; then
+    echo "mode: cloud" >> .factory/config
+  fi
+  [ "$(git config core.hooksPath || true)" = ".githooks" ] || git config core.hooksPath .githooks
+  if [ -n "$(git status --short)" ]; then
+    say "warning: git status is not clean in $dir:"; git status --short | head
+  fi
+
+  # 4. The session and the Harness app tab.
+  if tmux has-session -t "$name" 2>/dev/null; then
+    say "session exists: $name"
+  else
+    factory-session "$name" "$dir" >/dev/null
+    tmux new-window -d -t "$name" -n shell -c "$dir"
+    for _ in 1 2 3 4 5 6; do
+      sleep 3
+      if tmux capture-pane -p -t "$name:0" 2>/dev/null | grep -q "trust this folder"; then
+        tmux send-keys -t "$name:0" Down; sleep 1; tmux send-keys -t "$name:0" Enter; sleep 3
+        break
+      fi
+    done
+    say "session started: $name (windows claude, shell)"
+  fi
+  local label="$name session"
+  if [ -n "$(tab_id_for "$label")" ]; then
+    say "tab exists: $label"
+  else
+    herdr --session "$HERDR_SESSION" tab create --workspace "$HERDR_WORKSPACE" --env "HERDR_ATTACH=$name" --label "$label" >/dev/null
+    say "tab added: $label"
+  fi
+
+  # 5. The bridge config.
+  if jq -e --arg n "$name" '.codebases[] | select(.name == $n)' "$CONFIG" >/dev/null; then
+    say "bridge config has $name already"
+  else
+    local tmp
+    tmp=$(mktemp)
+    jq --arg n "$name" --arg d "$describe" --arg c "$dir" --arg r "$repo" \
+      '.codebases += [{name: $n, describe: $d, session: $n, checkout: $c, repo: $r}]' "$CONFIG" > "$tmp"
+    mv "$tmp" "$CONFIG"
+    say "bridge config: added $name"
+    restart_bridge
+  fi
+
+  # 6. The summary.
+  echo
+  echo "codebase $name is ready"
+  echo "  clone    $dir"
+  echo "  session  $name  (tmux; Ctrl-b 1 for the shell window)"
+  echo "  tab      $label  (Harness app, project $HERDR_SESSION)"
+  echo "  repo     $repo"
+  echo "  key      $key.pub  (deploy key factory-runner on ${path%.git})"
+  echo "next: file a ticket in AIPICK. The bridge routes it here when it fits; reply \"route to $name\" to send one here yourself."
+}
+
+# ── remove ───────────────────────────────────────────────────────────────────
+remove() {
+  local name=$1
+  local dir=$PROJECTS/$name key=$HOME/.ssh/factory-$name label="$name session"
+  local id
+  id=$(tab_id_for "$label")
+  if [ -n "$id" ]; then
+    if herdr --session "$HERDR_SESSION" tab close "$id" >/dev/null 2>&1; then say "tab closed: $label"; else say "tab $label ($id) could not be closed; close it in the app"; fi
+  else
+    say "no tab: $label"
+  fi
+  if tmux has-session -t "$name" 2>/dev/null; then
+    tmux kill-session -t "$name"; say "session stopped: $name"
+  else
+    say "no session: $name"
+  fi
+  if jq -e --arg n "$name" '.codebases[] | select(.name == $n)' "$CONFIG" >/dev/null; then
+    local tmp
+    tmp=$(mktemp)
+    jq --arg n "$name" '.codebases |= map(select(.name != $n))' "$CONFIG" > "$tmp"
+    mv "$tmp" "$CONFIG"
+    say "bridge config: removed $name"
+    restart_bridge
+  else
+    say "bridge config has no $name"
+  fi
+  echo "left on disk: the clone at $dir and the key at $key (deploy key factory-runner on GitHub). Delete them yourself when you are sure."
+}
+
+case ${1:-} in
+  add) [ $# -ge 4 ] || usage; add "$2" "$3" "$4" "${5:-}";;
+  remove) [ $# -eq 2 ] || usage; remove "$2";;
+  *) usage;;
+esac
