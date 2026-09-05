@@ -42,5 +42,5 @@ The user chose native attachments through the existing upload UI. Add a persiste
 ## Commits
 
 - 644cb9d F031: Attach selected evidence through the Orbit browser
-
-2026-09-05 live proof passed on AIPICK-5. Factory uploaded the PNG through the deployed browser uploader. READY was confirmed. A fresh uploader returned the same ID with one attachment. A Factory-authenticated download returned HTTP 200 and bytes identical to the source. All Done when items are now met. See F031-verification.md.
+- 17d526a F031: Record verified checks and the Factory sign-in wait
+- de87f34 F031: Prove native Factory attachments in live Orbit

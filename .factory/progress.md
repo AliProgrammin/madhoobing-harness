@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 09:30 - F031
+You asked for: Attach evidence directly to Orbit tickets
+- Factory attached a real screenshot to AIPICK-5. You can open it in Orbit.
+- The download matched the source image. Retrying created no duplicate.
+- Agents can now attach selected evidence automatically when their work reaches review.
+
 ## 2026-09-05 09:00 - F031
 You asked for: Attach evidence directly to Orbit tickets
 - Native evidence uploads are installed on the cloud runner. Orbit code and UI are unchanged.
