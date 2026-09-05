@@ -27,6 +27,8 @@ by hand, and the docs describe the AIPick flow for a person.
 ## Commits
 
 - 6a922eb M6: AIPick milestone and tickets F026-F030, plan approved
+- 91faeb2 board: F030 in progress with the recipe agent
+- ead5a4b F030: factory-codebase adds a codebase in one command, README has the person's flow
 
 ## Evidence
 

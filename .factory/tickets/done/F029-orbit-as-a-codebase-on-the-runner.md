@@ -45,11 +45,15 @@ checkout at `~/Documents/Projects/orbit` is never touched. Decision: `.factory/m
 ## Commits
 
 - ae9dda2 board: F027 and F029 freed, F026 code landed
+- d0bfbf3 F029: Orbit clone, Postgres and harness on the runner, npm run ci green
+- fae3c57 F029: the review comment names the branch and whether it is pushed
 
 ## Evidence
 
 - 2026-09-05 .factory/artifacts/F029-ci-on-runner.txt - npm run ci green in the runner's Orbit clone (last 60 lines)
+- 2026-09-05 .factory/artifacts/F029-aipick-2-in-review.md - AIPICK-2 in review with a pushed branch on the Orbit repository
 
 ## Checks
 
 - 2026-09-05 green: runner: cd /home/ubuntu/projects/orbit && npm run ci (exit 0, 32 unit test files), runner: npm run test:integration against orbit_test (18 files passed), runner: npx prisma migrate diff --from-url orbit --to-schema-datamodel prisma/schema.prisma --exit-code (exit 0)
+- 2026-09-05 green: npm run ci (in /home/ubuntu/projects/orbit on the runner)

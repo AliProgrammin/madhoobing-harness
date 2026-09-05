@@ -2,6 +2,18 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 07:43 - F030
+You asked for: adding a project easily
+- One command on the runner adds a codebase: factory-codebase add <name> <repo> "<describe>". It prints one deploy key to paste into GitHub.
+- Nothing on this ticket.
+- Delete the throwaway repository AliProgrammin/factory-scratch on GitHub; my GitHub login lacks the delete scope.
+
+## 2026-09-05 07:43 - F029
+You asked for: Orbit as a codebase the factory can build
+- Orbit runs from its own clone on the runner with its checks green. Your first Orbit ticket, AIPICK-2, is in review on branch aipick-2-login-version.
+- The Factory user's token, then the last routing proofs.
+- The Factory token (see F026).
+
 ## 2026-09-05 06:40 - B009
 You asked for: fix the dead runner session and the token
 - The runner session is back, the app password is set, and the bridge speaks Orbit's new statuses. The duplicate comments on TODO-2 and TODO-4 are deleted.
