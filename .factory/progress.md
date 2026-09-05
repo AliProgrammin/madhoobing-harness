@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 20:44 - F036
+You asked for: A new app icon: agentic, pixel-like, an octopus with character, made with the Codex image tool
+- The Harness app icon is now the pixel octopus you picked, the builder with tools. It is in the app, the window and the packaged macOS build.
+- It reads at 16, 32, 64 and 128 pixels, checked side by side on light and dark.
+- The old drawn mark is gone. The icon script now takes a PNG, so a new icon is one file swap and one command.
+
 ## 2026-09-05 20:42 - F035
 You asked for: The ability to copy and paste things, in the browser tab and in the artifact viewer
 - Right-click in the browser tab opens a menu: Back, Forward, Reload, Copy, Paste, Cut, Select All, and Copy Link or Open Link in Browser Tab on a link. Items that do not apply are greyed out.
