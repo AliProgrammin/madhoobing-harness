@@ -1344,13 +1344,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "11";
+const VERSION = "12";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  12: "shared runtime rules: wait for owned agents and jobs, then verify before ending the task",
   11: "cloud mode has no approval step: the plan goes on the ticket and the build starts",
   10: "cloud mode: .factory/config holds the mode, questions and reports go out through .factory/state/outbox.jsonl, and two PreToolUse hooks refuse AskUserQuestion and dangerous commands there",
   9: "a ticket carries its evidence: `## Evidence` names the files that prove it, and a move to in-review or done links the artifacts named with its id",
@@ -1716,6 +1717,7 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  "d88112cc8eff3de2c2fd9b9a35cf37605e13e0ce8803ed4da4302530fabe6a75", // Version 11 keep-going wording, before owned-work waits.
   // board-commit.mjs and context-recovery.mjs as they stood before F007 added the cancelled
   // and blocked lanes: the commit-message parser named only the four flow folders, and the
   // recovery summary could not see a blocked ticket at all.
@@ -1744,6 +1746,7 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  "122b561feeea87bf71725706df338260d8dda82e9fea78e268b1a2f46737b630", // Version 11, before the owned-work wait fix.
   "ba1d72b759e3c0cec7a1499739a9c206bce5ac48254890c69f2cf10ec89f5a9a",
   "07f98389d1f39b79bcc3a951b64f5463cf38fbaed80dd7499c39f4117b2bf4ce",
   "339ffc942af04e256115ef92431f0a6216024d47089733930cdcbe19ced12b7d",

@@ -196,7 +196,7 @@ if (Array.isArray(input.background_tasks) && input.background_tasks.length) {
   if (stops >= BG_STOPS_BEFORE_NOTE && openWork) {
     sayOnce(
       `bg:${signature}`,
-      "Waiting on background work is right - its report is the wake-up. One note, said once: the board has open work and has not moved across the last few stops. When the next report lands, check that its ticket moves too.",
+      "Claude reports background tasks still running. This runtime pause is not task completion. Resume the same goal when the result arrives, collect it, verify it, and move its ticket before the final reply.",
     );
   }
   allowStop();
@@ -238,7 +238,7 @@ if (next.status === "in-progress" || (next.status === "in-review" && gates)) {
   fs.rmSync(counter, { force: true });
   sayOnce(
     `${next.item}:${next.status}`,
-    `${next.item} is in ${next.status} and still open. Pick it back up when whatever you are waiting on reports, and carry it to done.`,
+    `${next.item} is in ${next.status} and still open. If it belongs to this goal, collect any owned job with the runtime wait or result tool, then finish its checks and review. An in-progress status alone does not prove a background job will resume you.`,
   );
 }
 
@@ -254,7 +254,7 @@ if (count >= MAX_CONTINUATIONS) {
   // drains, which is the only legitimate reset.
   sayOnce(
     `spent:${next.item}`,
-    `${MAX_CONTINUATIONS} continuations this session and the board still has work. Stopping to hand control back. ./factory next still returns ${next.item}.`,
+    `${MAX_CONTINUATIONS} automatic continuations are spent. This hook will not force another turn. The goal may still be unfinished: collect owned jobs and report the exact remaining state. ./factory next still returns ${next.item}.`,
   );
 }
 
@@ -268,14 +268,14 @@ process.stdout.write(
       `The board still has unblocked work: ${next.item}${next.title ? ` - ${next.title}` : ""}.`,
       next.reason,
       "",
-      "AGENTS.md: keep going while next returns an item, and a milestone boundary is not a checkpoint to ask at.",
-      `Take it now: ${next.hint}`,
+      "AGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval.",
+      `If this item belongs to the current goal: ${next.hint}`,
       "",
       gates
-        ? "The legitimate stops: a review gate (destructive or irreversible actions, anything external-facing or security-sensitive, or a decision about what the product should be), a plan awaiting approval, or a live wait. Say which one plainly. Announcing the next item and then ending the turn is none of them."
-        : "The legitimate stops: a plan awaiting approval, or a live wait. Say which one plainly. Announcing the next item and then ending the turn is none of them.",
+        ? "The legitimate task stops: the goal is verified, an unapproved plan or review gate needs the user, or every remaining item has a real recorded external blocker. A running child or render still needs its result collected and reviewed."
+        : "The legitimate task stops: the goal is verified, a plan awaits approval, or every remaining item has a real recorded external blocker. A running child or render still needs its result collected and reviewed.",
       "",
-      `If ${next.item} genuinely needs something only the user can give - a credential, an account, a product decision - that is not a reason to write it in a message and stop. Record it where this hook reads it: ./factory ticket wait ${next.item} "<what you need>". Then next skips it, the stop is legitimate, and the turn ends.`,
+      `If ${next.item} genuinely needs something only the user can give - a credential, an account, a product decision - that is not a reason to write it in a message and stop. Record it where this hook reads it: ./factory ticket wait ${next.item} "<what you need>". Then next skips that ticket. Finish all other required work and collect owned jobs before ending the task.`,
     ].join("\n"),
   }) + "\n",
 );

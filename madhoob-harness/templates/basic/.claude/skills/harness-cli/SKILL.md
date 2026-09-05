@@ -47,10 +47,14 @@ so a person can open the proof. Name an evidence file with the ticket id, under
 `done` links it by itself. `./factory ticket evidence` is for a file named some other way, or for
 a note on what it shows. `FORMATS.md` has the line format.
 
-Keep going while `next` returns an item. A finished ticket is not an ending: the report that
-closes it is written in passing, and `./factory next` runs in the same turn. The only reply
-that hands the session back is `stop` - or, before the grilling handoff, a review gate when this
-project has that skill on. After the handoff a gate is recorded with `./factory ticket wait`.
+Keep going while the session goal has work you can do. `next` chooses a board item; it does not
+track live child agents, renders, or commands. A `stop` result does not prove those jobs finished.
+Do not take unrelated work only because the board returns it.
+
+If a child or job you started still serves the goal, use the current runtime's wait or result
+tool, then collect and verify its result before ending the task. A timeout or a progress update
+is not a handoff. Use `ticket block` for a dependency on another ticket and `ticket wait` for
+something a person must supply. Neither command is a substitute for awaiting your own live work.
 
 ## The progress report
 
@@ -75,17 +79,14 @@ A returned item is not a moment to check in: take it. Every result carries a `hi
 command to run next, so there is never a guess about the next move. The reason `next` exists is so
 the work continues without a human in the loop for every step.
 
-**Done when:** `next` returns `stop`, or, before the handoff, you have hit a review gate (if this project has them on).
+**Done when:** the session goal and its required jobs and reviews are complete, or every remaining
+item has a real recorded blocker. Before the handoff, an unapproved plan can also be a stop.
 
 ## Where you genuinely stop and ask
 
-The `review-gates` skill holds the four cases that wait for the user: destructive,
-external-facing, security-sensitive, or a product decision. It is a per-project switch -
-when the project has turned it off, none of those pause the loop, and only `stop` ends it.
-
-Before the grilling handoff: ask, get the answer, then carry on. After it, the user is gone:
-record the question with `./factory ticket wait <id> "<what>"` and carry on with the rest of the
-goal. A gate that needs the user is recorded the same way.
+Before the handoff, settle the plan with the user. After it, record a new question through
+`./factory ticket wait <id> "<what>"` and carry on with the rest of the goal. Do not wait for a
+second approval for work the user already approved. A running agent or render is not a question.
 
 ## Cloud mode
 

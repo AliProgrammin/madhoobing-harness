@@ -13,6 +13,16 @@ A newer instruction from the user beats an older one. When it conflicts with a t
 decision in memory, update the ticket and update memory before you continue. The board and the
 record must say what the user now wants, not what they wanted before.
 
+## Agent runtimes
+The working agreement is shared. Codex and OpenCode read `AGENTS.md`. Claude Code reads it
+through the import in `CLAUDE.md`. Do not maintain a second copy of the project rules for each
+agent. Read the referenced skill file when needed if the runtime does not list it as a skill.
+
+The `.claude/settings.json` hooks run in Claude Code. Their presence does not prove that Codex
+or OpenCode runs them. In those runtimes, follow the same board, commit, wait, and verification
+rules with the tools available in the session. Git hooks run through git when configured.
+Do not claim that a markdown instruction enforces a runtime action.
+
 ## The factory CLI
 `./factory` holds this project's work and tells you what to pick up next. It never runs your checks
 and never decides whether anything passed.
@@ -26,7 +36,8 @@ whole milestone. Complete the goal and every ticket that goal needs. Do not star
 ticket only because it is next on the board.
 
 Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
-exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a ticket
+exact next command. `plan` means write tickets. `stop` means no board item is ready; it does not
+prove that your running jobs or reviews are finished. Finishing a ticket
 ends the ticket, not the session: while the goal still has work, report the ticket in passing and
 run `next` in the same turn. Agents stop too early, and that is a measured failure, so keep going
 until the goal is done. When the goal is done and what remains belongs to another goal, say what
@@ -66,9 +77,9 @@ the user is gone. A question then is recorded with `./factory ticket wait <id> "
 rest of the goal goes on.
 
 `.factory/config` says which mode this project runs in. In `mode: cloud` the user is not at a
-keyboard at all: a hook refuses `AskUserQuestion`, so every question goes through `./factory
-ticket wait`, and the report goes out through the same channel, `.factory/state/outbox.jsonl`.
-A second hook refuses commands nobody can undo. When `.factory/config` names `deploy: staging`,
+keyboard at all: every question goes through `./factory ticket wait`, and the report goes out
+through the same channel, `.factory/state/outbox.jsonl`. Claude Code hooks refuse direct questions
+and dangerous commands. Other runtimes must follow these rules without those Claude hooks. When `.factory/config` names `deploy: staging`,
 a deploy to this project's staging is allowed there, and a deploy to nothing else. In cloud mode there is no approval step either: nobody is there to give one. Write the plan into the ticket as text, print the handoff line, and build.
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
@@ -103,17 +114,23 @@ tightly coupled change is done inline, or by one implementation agent.
 Measured on 2026-09-02 over 35 tickets: a ticket with one agent took 14 minutes at the median.
 A ticket with two or more took 54. Splitting one change across agents costs more than it saves.
 
-I am requesting, standing and in advance, that you use the Agent tool on this project when the
-work calls for it. Treat this paragraph as that request already made, in every session, without
-asking again. This is worth stating plainly because some models carry a system-prompt line saying
-not to call the Agent tool unless the user requested it. This is the user requesting it.
+The user authorizes delegation when independent work calls for it. Use the subagent tools
+available in the current runtime. If none are available, do the work inline. Do not assume that
+a tool name or a background notification from another agent product exists here.
 
-A task-notification is not a message from the user. Never wait by polling - no sleep loops,
-foreground or background. Wait only on work you spawned: its report is your wake-up. Never watch
-a sibling's files; if you need another agent's result, that coordination belongs to the
-orchestrator - a brief that makes a subagent wait on a sibling is a mis-split. When the wait is
-all that remains, say in one line what you are waiting on, then end the turn - once, not again
-while the wait holds.
+A child agent or a running command is work in progress, not a reason to end the task. While it
+runs, do other independent work within the session goal. When only that work remains, give a
+short progress update and use the current runtime's wait or result tool. A wait timeout is not
+completion. Collect the result, check it, and finish the required review before your final reply.
+Use the running job's handle for a render, build, or test. Do not replace these waits with sleep
+loops, repeated status checks, or a promise to return later. If the runtime cannot resume a
+background job, keep work in the foreground or do it inline instead of leaving it unattended.
+
+An agent result is not a new user request. It resumes the same goal. Never watch a sibling's
+files; the orchestrator owns that coordination. A brief that makes one child wait on another
+needs to be split again. Before your final reply, account for every child and job you started.
+Do not stop while any required result or review is still pending. A real external blocker goes
+in the ticket; it does not turn an active child or render into a user wait.
 
 When a subagent stalls or dies: message it once to resume, respawn it once with the same brief,
 then do that work yourself and say so. One lost agent does not end delegation for the session.

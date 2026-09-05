@@ -334,3 +334,5 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 - 2026-09-05: decision - evidence must appear as native attachments in Orbit. The user chose browser uploads through Orbit's existing UI. Prepare a persistent Factory browser on the runner for one-time sign-in. Cloud Harness links are not the evidence delivery method. Keep uploads within Orbit's existing supported types and limits, and report any rejection.
 
 - 2026-09-05: the user confirmed factory@orbit.app has no mailbox and authorized direct account provisioning through existing database access. Set up access for the existing Factory account without email delivery. Keep Orbit application code and UI unchanged.
+
+- 2026-09-05: the user requires the orchestrator to wait for its own running agents and renders, collect their results, and finish review before ending the task. The prior instruction to end the turn when only an agent wait remains is superseded. Apply the completion rule across Claude Code, Codex, and OpenCode without assuming shared hook support.

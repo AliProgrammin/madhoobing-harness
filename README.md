@@ -49,6 +49,32 @@ node madhoob-harness/bin/factory.mjs create my-project
 Note for Windows: the `./factory` shim is a shell script. Use WSL or Git Bash, or call
 `node .factory/cli.mjs` directly.
 
+## Claude Code, Codex, and OpenCode
+
+The project agreement stays in `AGENTS.md`. Claude Code reaches it through the generated
+`CLAUDE.md` import. Codex and OpenCode read `AGENTS.md`. If the project already has its own
+agreement, the harness adds an explicit read instruction for `.factory/working-agreement.md`.
+Read a referenced skill from `.claude/skills/` when the current agent does not list it.
+
+Claude Code runs the supplied `.claude/settings.json` hooks. Those hooks are not installed as
+Codex or OpenCode integrations. The shared rules still apply, but markdown is not a runtime
+enforcement mechanism. Use the current agent's own subagent, wait, and command-result tools.
+Collect and verify owned jobs before ending the task. A `factory next` result of `stop` only
+describes the board; it does not mean a child agent or render has finished.
+
+Version 12 fixes the prior rule that told agents to end the turn during a live wait. From this
+checkout, refresh an existing project with:
+
+```sh
+node madhoob-harness/bin/factory.mjs update /absolute/path/to/project --dry-run
+node madhoob-harness/bin/factory.mjs update /absolute/path/to/project
+```
+
+The update refreshes unedited harness agreements and preserves project edits as `kept-yours`.
+Review those files before calling the migration complete. Start a new agent session after the
+update so it loads the new instructions. The [research note](.factory/artifacts/B010-agent-instructions-research.md)
+records the official sources and the remaining limits.
+
 ## Layout
 
 ```

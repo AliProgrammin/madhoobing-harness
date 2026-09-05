@@ -73,3 +73,5 @@ milestone, twice in one turn, while a plan for the goal the user asked for waits
 `ticket wait` on the waiting ticket is the only recorded stop it accepts. A goal the hook can
 read - a file the orchestrator writes when the user names the goal - is the missing piece. Belongs
 with B001 and the engine work in F001.
+
+- B010, 2026-09-05: local factory update still reports retired secrets-skill references in memory, test source, the app vendored CLI, and its skills check script. This warning was present before the wait-rule fix. Review separately; do not rewrite historical records as part of this task.

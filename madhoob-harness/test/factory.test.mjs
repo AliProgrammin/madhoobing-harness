@@ -1538,8 +1538,10 @@ test("the spent budget is announced once rather than every turn", () => {
   json(["ticket", "new", "Endless"], { cwd: dir });
   for (let i = 0; i < 6; i++) hook(dir);
 
-  assert.match(hook(dir).hookSpecificOutput.additionalContext, /handing control back|hand control back/i);
-  for (let i = 0; i < 10; i++) assert.equal(hook(dir), null, "the cap must end the session, not narrate it");
+  const note = hook(dir).hookSpecificOutput.additionalContext;
+  assert.match(note, /automatic continuations are spent/);
+  assert.match(note, /collect owned jobs/);
+  for (let i = 0; i < 10; i++) assert.equal(hook(dir), null, "the hook must stop pushing, not repeat its note");
 });
 
 test("waiting on in-flight work does not spend the continuation budget", () => {
@@ -2833,6 +2835,28 @@ test("update keeps an edited agreement and reports the divergence", () => {
   assert.equal(fs.readFileSync(file, "utf8"), before, "never overwritten");
 });
 
+test("version 11 upgrades the owned-work wait rule and preserves edited agreements", () => {
+  const prior = fs.readFileSync(new URL("./fixtures/agreement-v11.md", import.meta.url), "utf8");
+  const dir = project();
+  const file = path.join(dir, "AGENTS.md");
+  fs.writeFileSync(file, prior);
+  const dry = json(["update", dir, "--dry-run"]);
+  assert.equal(dry.data.surfaces.agreement, "refreshed");
+  assert.equal(fs.readFileSync(file, "utf8"), prior);
+  const updated = json(["update", dir]);
+  assert.equal(updated.code, 0);
+  assert.equal(updated.data.surfaces.agreement, "refreshed");
+  const after = fs.readFileSync(file, "utf8");
+  assert.match(after, /A wait timeout is not\ncompletion/);
+  assert.doesNotMatch(after, /then end the turn - once/);
+  assert.match(fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8"), /@AGENTS.md/);
+  assert.equal(json(["update", dir]).data.surfaces.agreement, "already-current");
+  const custom = prior + "\nProject rule: keep our deployment manual.\n";
+  fs.writeFileSync(file, custom);
+  assert.equal(json(["update", dir]).data.surfaces.agreement, "kept-yours");
+  assert.equal(fs.readFileSync(file, "utf8"), custom);
+});
+
 test("update re-chmods a shim that lost its exec bit", () => {
   const dir = project();
   fs.chmodSync(path.join(dir, "factory"), 0o644);
@@ -3808,7 +3832,7 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   settings.hooks.Stop.push({ hooks: [{ type: "command", command: "echo mine" }] });
   fs.writeFileSync(path.join(dir, ".claude/settings.json"), JSON.stringify(settings, null, 2) + "\n");
   // The agreement as the harness shipped it before cloud mode, with its skills region intact.
-  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  const agreement = fs.readFileSync(new URL("./fixtures/agreement-v11.md", import.meta.url), "utf8");
   const [before, after] = agreement.split(/`\.factory\/config` says which mode[\s\S]*?\n\n/);
   assert.ok(after, "the paragraph is in a fresh agreement");
   fs.writeFileSync(path.join(dir, "AGENTS.md"), before + after);
