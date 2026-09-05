@@ -26,7 +26,13 @@ description and each codebase's one-line description to headless Claude on the r
 ## Commits
 
 - ae9dda2 board: F027 and F029 freed, F026 code landed
+- 49f77d2 F027: the router picks the codebase for an inbox ticket, or asks
+- ad65b21 F027: one period after the router's reason
 
 ## Checks
 
 - 2026-09-05 green: npm test, node --test factory-bridge/test/*.test.mjs
+
+## Evidence
+
+- 2026-09-05 .factory/artifacts/F027-routing.md - three real tickets routed: todo, orbit, unsure
