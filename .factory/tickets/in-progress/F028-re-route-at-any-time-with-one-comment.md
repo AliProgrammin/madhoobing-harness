@@ -21,3 +21,6 @@ ticket, before or after work started.
 
 ## Notes
 
+## Checks
+
+- 2026-09-05 green: npm test
