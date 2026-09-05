@@ -26,6 +26,7 @@ The user's words: the ability to copy and paste things, in the browser tab and i
 ## Checks
 
 - 2026-09-05 green: cd madhoobing-harness-ui && npx vitest run, cd madhoobing-harness-ui && npm run typecheck, cd madhoobing-harness-ui && npm run build, node scratch f035-check.mjs: 7 of 7 ok
+- 2026-09-05 green: cd madhoobing-harness-ui && npx vitest run - 64 pass after d3abeb5, the core-rule fix
 
 ## Commits
 
