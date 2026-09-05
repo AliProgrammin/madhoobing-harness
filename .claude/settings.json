@@ -31,16 +31,6 @@
             "statusMessage": "Reading what changed"
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/keep-going.mjs\"",
-            "timeout": 20,
-            "statusMessage": "Checking the board"
-          }
-        ]
       }
     ],
     "SessionStart": [

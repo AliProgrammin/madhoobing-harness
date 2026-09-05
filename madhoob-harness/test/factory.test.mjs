@@ -2921,6 +2921,59 @@ test("update keeps an edited hook and reports it", () => {
   assert.equal(fs.readFileSync(hookFile, "utf8"), "// mine now\n");
 });
 
+// The layout before version 13: the stop hook at .claude/hooks/keep-going.mjs, registered
+// there, and no engine. update has to move such a project over whole - the new files in, the
+// old file out, the Stop entry repointed rather than doubled - or the project runs two stop
+// hooks at once, or none.
+function oldLayout(dir) {
+  const old = path.join(dir, ".claude/hooks/keep-going.mjs");
+  fs.mkdirSync(path.dirname(old), { recursive: true });
+  fs.copyFileSync(path.join(path.dirname(CLI), "../test/fixtures/keep-going-v12.mjs"), old);
+  fs.rmSync(path.join(dir, ".factory/hooks/engine.mjs"));
+  fs.rmSync(path.join(dir, ".factory/hooks/claude.mjs"));
+  const file = path.join(dir, ".claude/settings.json");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(".factory/hooks/claude.mjs", ".claude/hooks/keep-going.mjs"));
+  return dir;
+}
+
+test("update moves a project on the old stop hook to the engine and retires the old file", () => {
+  const dir = oldLayout(project());
+  const r = json(["update", dir]);
+  assert.equal(r.data.updated, true);
+  assert.equal(r.data.surfaces.hooks[".factory/hooks/engine.mjs"], "refreshed");
+  assert.equal(r.data.surfaces.hooks[".factory/hooks/claude.mjs"], "refreshed");
+  assert.equal(r.data.surfaces.hooks[".claude/hooks/keep-going.mjs"], "retired");
+  assert.deepEqual(r.data.retired, [".claude/hooks/keep-going.mjs"]);
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/hooks/keep-going.mjs")), "the old file is gone");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/hooks/engine.mjs")));
+
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  const stop = settings.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
+  assert.equal(stop.filter((c) => c.includes("claude.mjs")).length, 1, "one entry for the new hook");
+  assert.ok(!stop.some((c) => c.includes("keep-going")), "and none for the retired one");
+  assert.equal(hook(dir), null, "an empty board: the new hook is quiet");
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  assert.equal(hook(dir).decision, "block", "and it pushes once there is work");
+
+  assert.equal(json(["update", dir]).data.updated, false, "a second update finds nothing to do");
+});
+
+test("update keeps an edited old stop hook and says so", () => {
+  const dir = oldLayout(project());
+  fs.appendFileSync(path.join(dir, ".claude/hooks/keep-going.mjs"), "\n// mine\n");
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.hooks[".claude/hooks/keep-going.mjs"], "kept-yours");
+  assert.ok(r.data.kept.includes(".claude/hooks/keep-going.mjs"));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/hooks/keep-going.mjs")));
+});
+
+test("uninstall takes the retired stop hook out too", () => {
+  const dir = oldLayout(project());
+  json(["uninstall", dir, "--force"]);
+  assert.ok(!fs.existsSync(path.join(dir, ".claude")), "nothing of the harness is left under .claude");
+  assert.ok(!fs.existsSync(path.join(dir, ".factory")));
+});
+
 test("update merges settings additively", () => {
   const dir = project();
   const file = path.join(dir, ".claude/settings.json");

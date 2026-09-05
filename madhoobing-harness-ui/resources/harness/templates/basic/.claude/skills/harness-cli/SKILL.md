@@ -129,8 +129,15 @@ Two lanes sit off that flow, and `next` returns neither:
   decision, which is why it is cancelled and not deleted. It counts as neither open nor done.
 
 A ticket also carries an `owner`, `agent` by default. `./factory ticket own <id> <who>` hands it to
-a person, and `next` walks past it from then on. `next --as <who>` is how that person, or the
-session that claimed it, gets it back.
+a person, and `next` walks past it from then on. `next --as <who>` is how that person gets it back.
+A person's ticket never blocks a milestone.
+
+A session is recorded separately. `ticket move <id> in-progress` writes the session running the
+command into the ticket's `session:` field - `FACTORY_SESSION`, or `CLAUDE_CODE_SESSION_ID` under
+Claude Code - and a move to `todo` clears it. `next --session <id>` walks past an in-progress ticket
+another session holds and returns free work; the stop hook passes its own session id. The ticket
+still counts for its milestone. Moving a held ticket to `in-progress` again from another session is
+the deliberate takeover, and the command says whose it was.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket that needs the user - a review gate before the

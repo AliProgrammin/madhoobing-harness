@@ -14,12 +14,13 @@ and `uninstall` takes all of it away again.
 
 ## Done when
 
-- [ ] `factory create` produces a project whose hooks work on all four hosts, with no manual step.
+- [ ] `factory create` produces a project whose hooks work on every host this version ships wiring
+      for, with no manual step beyond what the host itself demands (Codex hook trust).
 - [ ] `factory update` on a project built from the old template installs the engine and the
       adapters, and repoints the Claude wiring - it must not report `kept-yours` and do nothing.
 - [ ] The retired `.claude/hooks/keep-going.mjs` is removed from an updated project, and its
       settings entry is replaced rather than duplicated.
-- [ ] `factory uninstall --force` leaves no harness file behind on any host.
+- [ ] `factory uninstall --force` leaves no harness file behind, the retired stop hook included.
 - [ ] A test builds a project from the old layout, runs update, and asserts every new file arrived.
 - [ ] `npm test` green.
 

@@ -1678,7 +1678,10 @@ function cmdUninstall(positional, flags) {
 
   for (const rel of ours) fs.rmSync(path.join(dir, rel), { recursive: true, force: true });
 
-  if (stripSettings) stripOurSettings(dir);
+  if (stripSettings && stripOurSettings(dir) === "removed") {
+    ours.push(settings);
+    kept.splice(kept.findIndex((k) => k.startsWith(settings)), 1);
+  }
 
   // Strip our lines out of files that are theirs, so nothing dangles.
   for (const [file, pattern] of [
@@ -1823,11 +1826,20 @@ const SHIPPED_HOOKS = [
   ".githooks/pre-push",
 ];
 
+/** Hook files earlier versions shipped and this one does not. A project that still has one
+ *  is on the old wiring: update removes a copy that matches a shipped version, so the file
+ *  and its settings entry do not fire beside their replacement, and reports an edited one. */
+const RETIRED_HOOKS = [
+  // Version 13 split the stop hook into .factory/hooks/engine.mjs and claude.mjs.
+  ".claude/hooks/keep-going.mjs",
+];
+
 /** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be
  *  told apart there. Git hooks are reached by core.hooksPath and never named in
- *  settings.json, so they are not in this list. */
+ *  settings.json, so they are not in this list. Retired names are here too: an entry that
+ *  names one is the factory's old entry, to be replaced rather than kept beside the new. */
 function shippedHookScripts() {
-  const names = [];
+  const names = RETIRED_HOOKS.map((rel) => path.basename(rel));
   for (const { rel, keep, inSettings } of HOOK_DIRS) {
     if (!inSettings) continue;
     const from = path.join(TEMPLATES, "basic", ...rel.split("/"));
@@ -1869,6 +1881,14 @@ function refreshHooks(root) {
         report[rel] = "refreshed";
       } else report[rel] = "kept-yours";
     }
+  }
+  for (const rel of RETIRED_HOOKS) {
+    const file = path.join(root, rel);
+    if (!fs.existsSync(file)) continue;
+    if (PRIOR_HOOK_HASHES.includes(sha256(fs.readFileSync(file)))) {
+      if (!DRY_RUN) fs.rmSync(file, { force: true });
+      report[rel] = "retired";
+    } else report[rel] = "kept-yours";
   }
   return report;
 }
@@ -2058,7 +2078,14 @@ function stripOurSettings(root) {
   }
   if (theirs.hooks && !Object.keys(theirs.hooks).length) delete theirs.hooks;
   if (hasStyle) delete theirs.outputStyle;
+  // A file with nothing left in it was ours all along - an older template's settings.json,
+  // repointed by an update since - so it goes rather than staying behind as `{}`.
+  if (!Object.keys(theirs).length) {
+    fs.rmSync(file, { force: true });
+    return "removed";
+  }
   fs.writeFileSync(file, JSON.stringify(theirs, null, 2) + "\n");
+  return "stripped";
 }
 
 /** One line per retired tool this project still teaches, and where to get the fix. */
@@ -2160,6 +2187,7 @@ function cmdUpdate(positional, flags) {
 
   const written = { ...(hooks || {}), ...(styles || {}) };
   const refreshedHooks = Object.entries(written).filter(([, s]) => s === "refreshed").map(([f]) => f);
+  const retiredHooks = Object.entries(written).filter(([, s]) => s === "retired").map(([f]) => f);
   const keptHooks = Object.entries(written).filter(([, s]) => s === "kept-yours").map(([f]) => f);
   const kept = [
     ...(haveTemplates() ? projectOwnedSkills(root).map((n) => `.claude/skills/${n}`) : []),
@@ -2183,7 +2211,7 @@ function cmdUpdate(positional, flags) {
     agreement: agreementBody,
   };
   const updated =
-    cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || settings === "refreshed" ||
+    cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || retiredHooks.length > 0 || settings === "refreshed" ||
     agreementBody === "refreshed" || gitHooks === "enabled" || ignore.state === "refreshed";
 
   if (!updated) {
@@ -2224,6 +2252,7 @@ function cmdUpdate(positional, flags) {
     files.push(f);
     lines.push(`  ${f}`);
   }
+  for (const f of retiredHooks) lines.push(`  ${f} removed - its replacement is in ${PATHS.home}/hooks/`);
   if (settings === "refreshed") {
     files.push(".claude/settings.json");
     lines.push("  .claude/settings.json (factory hook entries and output style merged, yours kept)");
@@ -2245,7 +2274,7 @@ function cmdUpdate(positional, flags) {
 
   out(
     { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
-      surfaces, ...(DRY_RUN ? { dryRun: true } : {}),
+      surfaces, ...(DRY_RUN ? { dryRun: true } : {}), ...(retiredHooks.length ? { retired: retiredHooks } : {}),
       ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
       ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
     // "updated" alone would be a lie while hooks are still missing: say what this copy
@@ -3632,7 +3661,7 @@ const HELP = {
     usage: "factory update [directory] [--dry-run]",
     summary: "Refresh a project's vendored CLI and its harness skills from this harness.",
     detail:
-      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
+      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, a hook file this version no longer ships is removed when it matches a shipped version and its settings entry is replaced by the new one, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
   },
   report: {
     usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',

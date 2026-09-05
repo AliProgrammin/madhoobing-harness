@@ -43,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/keep-going.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/claude.mjs\"",
             "timeout": 20,
             "statusMessage": "Checking the board"
           }

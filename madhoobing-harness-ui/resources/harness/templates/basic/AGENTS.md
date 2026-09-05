@@ -59,8 +59,10 @@ outside the board. `cancelled` is work nobody wants any more - write why in the 
 file is the record of that decision, which is why the work is cancelled and never deleted.
 
 Work the user owns is theirs: `./factory ticket own <id> <who>` hands it over and `next` walks past
-it from then on. Claim a ticket under your own name when another session shares this board, so the
-board says who holds it rather than leaving both of you to guess.
+it from then on. A move to `in-progress` records your session on the ticket, so `next` in another
+session walks past it and its stop hook names free work instead. Take a ticket another session
+holds only on purpose, with `./factory ticket move <id> in-progress`, when that session is gone for
+certain - a stale timestamp is not proof.
 
 `milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
 to stop and verify. Triage what the verifying finds: a defect that breaks a ticket's "Done when"
@@ -71,8 +73,8 @@ append "Proof rounds: N" to its file after each. After the second, park what rem
 your report, and take the next planned milestone the goal needs. When the goal needs no more,
 stop and hand back. Report after, not before.
 
-Before the grilling handoff, asking the user a question ends your turn: take everything else on
-the board first, and once the answer is the only thing left, ask it and stop. After the handoff,
+Before the grilling handoff, asking the user a question ends your turn: take the other work in
+the current goal first, and once the answer is the only thing left, ask it and stop. After the handoff,
 the user is gone. A question then is recorded with `./factory ticket wait <id> "<what>"`, and the
 rest of the goal goes on.
 
@@ -84,11 +86,6 @@ a deploy to this project's staging is allowed there, and a deploy to nothing els
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board.
-
-## How you write
-Talk in ASD-STE100 Simplified Technical English: short sentences, the active voice, one
-instruction for each sentence, and simple approved words. Use the plain dash "-" for every dash.
-Write plain text, without emojis.
 
 ## Git commits
 Commit under the user's git identity alone, with no `Co-Authored-By` or Claude/Anthropic signature.
