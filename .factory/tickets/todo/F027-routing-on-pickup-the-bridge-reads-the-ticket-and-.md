@@ -2,7 +2,7 @@
 id: F027
 title: Routing on pickup: the bridge reads the ticket and picks the codebase
 milestone: M6
-blocked-by: [F026]
+blocked-by: []
 waiting-on:
 owner: agent
 ---

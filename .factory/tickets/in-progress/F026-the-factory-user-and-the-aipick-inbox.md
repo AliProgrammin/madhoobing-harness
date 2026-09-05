@@ -3,7 +3,7 @@ id: F026
 title: The Factory user and the AIPick inbox
 milestone: M6
 blocked-by: []
-waiting-on:
+waiting-on: Open the mailbox factory@orbit.app, set the Factory user's password from Orbit's email, sign in as Factory once, create a token at Settings, Tokens with every scope, and put it in the SSM parameter /factory/orbit-env as ORBIT_TOKEN (or paste it in chat and I say where it goes).
 owner: agent
 ---
 
@@ -24,3 +24,6 @@ description for routing, a session and a checkout. Decisions: `.factory/memory.m
 
 ## Notes
 
+## Checks
+
+- 2026-09-05 green: npm test
