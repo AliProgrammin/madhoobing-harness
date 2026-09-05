@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createBridge } from "../bridge.mjs";
+import { createBridge, isDone, isInReview } from "../bridge.mjs";
 import { createOrbit } from "../orbit.mjs";
 import { createTmux } from "../session.mjs";
 import { startFakeOrbit, TOKEN } from "./fake-orbit.mjs";
@@ -133,7 +133,7 @@ test("each outbox kind becomes its Orbit call", async () => {
   );
   const from = orbit.calls.length;
   await b.runOnce();
-  const calls = callsSince(from).filter((c) => !["issue.list", "issue.get", "issue.comments"].includes(c.name));
+  const calls = callsSince(from).filter((c) => !["issue.list", "issue.get", "issue.comments", "project.get"].includes(c.name));
   const inbox = inboxes()[0].key;
 
   assert.deepEqual(calls.map((c) => [c.name, c.body.key ?? c.body.title, c.body.body ?? c.body.labels ?? c.body.status]), [
@@ -144,16 +144,86 @@ test("each outbox kind becomes its Orbit call", async () => {
     ["issue.create", "Factory admin inbox", ["factory-admin"]],
     ["issue.comment", inbox, `Question for the admin (${issue.key}): I need the S3 token.`],
     ["issue.comment", issue.key, "Progress: an export button\n- The button exists.\n- Next: the file format."],
+    ["issue.update", issue.key, "In Review"],
     [
       "issue.comment",
       issue.key,
       "In review. Evidence:\n- 2026-09-03 .factory/artifacts/verify-F001.md - the verify report\n- 2026-09-03 .factory/artifacts/F001-shot.png - the button",
     ],
-    ["issue.update", issue.key, "IN_REVIEW"],
     ["issue.comment", issue.key, "Done: 2 evidence files, 1 harness tickets."],
     ["issue.comment", inbox, "Refused in session eng: git push --force (rule: force push)"],
   ]);
-  assert.equal(orbit.issues.get(issue.key).status, "IN_REVIEW");
+  assert.equal(orbit.issues.get(issue.key).status, "In Review");
+});
+
+test("an issue in review or done, by name or by the old code, is never picked up", async () => {
+  orbit.create({ projectKey, title: "Reviewing", status: "In Review" });
+  orbit.create({ projectKey, title: "Shipped", status: "Done" });
+  const from = orbit.calls.length;
+  await bridge().runOnce();
+  assert.equal(callsSince(from, "issue.comment").length, 0);
+  assert.equal(typed().length, 0);
+
+  assert.ok(isDone({ status: "Done", statusCategory: "DONE" }));
+  assert.ok(isDone({ status: "DONE" }));
+  assert.ok(!isDone({ status: "In Review", statusCategory: "IN_PROGRESS" }));
+  assert.ok(isInReview({ status: "In Review", statusCategory: "IN_PROGRESS" }));
+  assert.ok(isInReview({ status: "IN_REVIEW" }));
+  assert.ok(!isInReview({ status: "In Progress" }));
+});
+
+test("a delivery Orbit refuses is given up after one admin note; an outage is retried", async () => {
+  const issue = orbit.create({ projectKey, title: "Refuse me", status: "TODO" });
+  const b = await pickedUp();
+  harnessTicket("F005", `${issue.key} refuse`);
+  outbox({ kind: "status", ticket: "F005", title: "refuse", from: "in-progress", to: "in-review" });
+  orbit.refuse["issue.update"] = 422;
+  let from = orbit.calls.length;
+  await b.runOnce();
+  const inbox = inboxes()[0].key;
+  let comments = callsSince(from, "issue.comment").map((c) => [c.body.key, c.body.body]);
+  assert.deepEqual(comments, [[inbox, `Orbit refused the status for F005: orbit issue.update: 422 refused refused issue.update`]]);
+  assert.equal(orbit.issues.get(issue.key).status, "To Do");
+
+  // The line is remembered: the next cycle posts nothing more.
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(from, "issue.comment").length, 0);
+  assert.equal(callsSince(from, "issue.update").length, 0);
+
+  // Orbit down: nothing goes out, nothing is given up, and the next cycle delivers it.
+  harnessTicket("F007", `${issue.key} refuse again`);
+  outbox({ kind: "status", ticket: "F007", title: "refuse again", from: "in-progress", to: "in-review" });
+  orbit.refuse["issue.update"] = 503;
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(from, "issue.comment").length, 0);
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(orbit.issues.get(issue.key).status, "In Review");
+  assert.deepEqual(callsSince(from, "issue.comment").map((c) => c.body.body), ["In review. Evidence:\n- none listed"]);
+});
+
+test("a re-read of an old outbox line does not reset the silence report", async () => {
+  const issue = orbit.create({ projectKey, title: "Quiet again", status: "TODO" });
+  const b = await pickedUp();
+  harnessTicket("F006", `${issue.key} quiet`);
+  outbox({ kind: "report", ticket: "F006", asked: "x", bullets: ["one"] });
+  await b.runOnce();
+  clock = new Date(clock.getTime() + 11 * MINUTE);
+  let from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(from, "issue.comment").length, 1);
+
+  // The outbox is rewritten from the start: the same line is read again, and it is old news.
+  const file = path.join(dir, "checkout", ".factory", "state", "outbox.jsonl");
+  const line = fs.readFileSync(file, "utf8");
+  fs.writeFileSync(file, "");
+  fs.writeFileSync(file, line);
+  clock = new Date(clock.getTime() + 11 * MINUTE);
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(from, "issue.comment").length, 0);
 });
 
 test("the admin inbox is created once", async () => {

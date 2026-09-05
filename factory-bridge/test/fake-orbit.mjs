@@ -4,6 +4,20 @@ import http from "node:http";
 export const TOKEN = "test-token";
 export const ME = { id: "u-bridge", name: "Factory Bot", email: "bot@example.test" };
 
+// Every project's workflow, named as Orbit names it. A status is given by name or by category.
+export const STATUSES = [
+  { name: "Backlog", category: "BACKLOG" },
+  { name: "To Do", category: "TODO" },
+  { name: "In Progress", category: "IN_PROGRESS" },
+  { name: "In Review", category: "IN_PROGRESS" },
+  { name: "Done", category: "DONE" },
+];
+function resolveStatus(value) {
+  const found = STATUSES.find((s) => s.name.toLowerCase() === String(value).toLowerCase()) || STATUSES.find((s) => s.category === value);
+  if (!found) fail(422, `No status called "${value}" in this project. Available: ${STATUSES.map((s) => s.name).join(", ")}.`);
+  return { status: found.name, statusCategory: found.category };
+}
+
 export async function startFakeOrbit() {
   const calls = [];
   const issues = new Map();
@@ -13,6 +27,7 @@ export async function startFakeOrbit() {
   let tick = 0;
   const base = Date.now();
   const stamp = () => new Date(base + ++tick).toISOString();
+  const refuse = {}; // action name -> HTTP status to answer with, for one call
 
   const api = {
     "app.whoami": () => ({ user: ME, surface: "http", currentWorkspace: null, workspaces: [] }),
@@ -25,6 +40,7 @@ export async function startFakeOrbit() {
       return { issues: page, count: page.length, limit, truncated };
     },
     "issue.get": ({ key }) => issues.get(key) || fail(404, "not found"),
+    "project.get": ({ key }) => ({ key, statuses: STATUSES.map((s, i) => ({ id: `sts_${i}`, ...s, position: i })) }),
     "issue.comment": ({ key, body }) => {
       const issue = issues.get(key) || fail(404, "not found");
       const row = { id: `c${nextComment++}`, body, authorName: ME.name, createdAt: stamp() };
@@ -41,6 +57,7 @@ export async function startFakeOrbit() {
     },
     "issue.update": ({ key, ...patch }) => {
       const issue = issues.get(key) || fail(404, "not found");
+      if ("status" in patch) Object.assign(patch, resolveStatus(patch.status));
       Object.assign(issue, patch, { updatedAt: stamp() });
       return issue;
     },
@@ -52,7 +69,7 @@ export async function startFakeOrbit() {
         title: input.title,
         description: input.description || null,
         type: input.type || "TASK",
-        status: input.status || "BACKLOG",
+        ...resolveStatus(input.status || "Backlog"),
         labels: input.labels || [],
         projectKey: input.projectKey,
         updatedAt: stamp(),
@@ -75,6 +92,11 @@ export async function startFakeOrbit() {
       const body = raw ? JSON.parse(raw) : {};
       calls.push({ name, body });
       if (!api[name]) return send(404, { error: `unknown action ${name}`, code: "unknown_action" });
+      if (refuse[name]) {
+        const status = refuse[name];
+        delete refuse[name];
+        return send(status, { error: `refused ${name}`, code: "refused" });
+      }
       try {
         send(200, { data: api[name](body) });
       } catch (err) {
@@ -88,6 +110,7 @@ export async function startFakeOrbit() {
     url: `http://127.0.0.1:${server.address().port}`,
     calls,
     issues,
+    refuse,
     // A person writes on an issue.
     say: (key, body, authorName = "Sara") => {
       const row = { id: `c${nextComment++}`, body, authorName, createdAt: stamp() };

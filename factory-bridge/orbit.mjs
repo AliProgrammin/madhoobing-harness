@@ -18,7 +18,9 @@ export function createOrbit({ url, token, fetchImpl = fetch }) {
       json = null;
     }
     if (!res.ok) {
-      throw new Error(`orbit ${name}: ${res.status} ${json?.code || ""} ${json?.error || text}`.trim());
+      const err = new Error(`orbit ${name}: ${res.status} ${json?.code || ""} ${json?.error || text}`.trim());
+      err.status = res.status;
+      throw err;
     }
     return json?.data;
   }
@@ -29,6 +31,7 @@ export function createOrbit({ url, token, fetchImpl = fetch }) {
     listIssues: (projectKey, updatedSince) =>
       call("issue.list", { projectKey, limit: 200, ...(updatedSince ? { updatedSince } : {}) }),
     getIssue: (key) => call("issue.get", { key }),
+    project: (key) => call("project.get", { key }),
     comment: (key, body) => call("issue.comment", { key, body }),
     comments: (key, cursor) => call("issue.comments", { key, limit: 200, ...(cursor ? { cursor } : {}) }),
     update: (key, patch) => call("issue.update", { key, ...patch }),

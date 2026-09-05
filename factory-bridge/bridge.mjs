@@ -97,6 +97,11 @@ function sectionLines(text, name) {
 
 const keyPattern = (key) => new RegExp(`(^|[^A-Z0-9-])${key}(?![A-Z0-9-])`, "i");
 
+// Orbit names its statuses per project and reports the category apart, as statusCategory. Older
+// Orbits returned the category as the status itself, so both spellings are read.
+export const isDone = (issue) => (issue.statusCategory || issue.status) === "DONE";
+export const isInReview = (issue) => /review/i.test(issue.status || "");
+
 function peekNext(checkout) {
   // The CLI by its file, not the ./factory shim: a branch switch in a checkout that committed
   // the harness files takes the shim away, and the bridge must not go blind with it.
@@ -135,7 +140,7 @@ export function createBridge({
     const ticket = harnessTickets(project.checkout).find((t) => t.id === ticketId);
     const named = ticket && keys.find((key) => keyPattern(key).test(ticket.title));
     if (named) return named;
-    const open = mappedIssues(project).filter(([, m]) => m.status !== "DONE").map(([key]) => key);
+    const open = mappedIssues(project).filter(([, m]) => !m.done).map(([key]) => key);
     return open.length === 1 ? open[0] : null;
   }
 
@@ -153,7 +158,7 @@ export function createBridge({
     const ps = projectState(project);
     const { issues } = await orbit.listIssues(project.orbitProjectKey);
     let targets = issues
-      .filter((i) => i.status !== "DONE" && (i.labels || []).includes(adminLabel(project)))
+      .filter((i) => !isDone(i) && (i.labels || []).includes(adminLabel(project)))
       .map((i) => i.key);
     if (!targets.length && ps.adminInbox) targets = [ps.adminInbox];
     if (!targets.length) {
@@ -171,6 +176,17 @@ export function createBridge({
     for (const key of targets) await orbit.comment(key, body);
   }
 
+  // The project's own name for review, read once. Orbit matches the name against the workflow.
+  const reviewNames = new Map();
+  async function reviewStatus(project) {
+    const key = project.orbitProjectKey;
+    if (!reviewNames.has(key)) {
+      const { statuses = [] } = await orbit.project(key);
+      reviewNames.set(key, statuses.find((s) => /review/i.test(s.name))?.name || "In Review");
+    }
+    return reviewNames.get(key);
+  }
+
   async function pickUp(project) {
     const ps = projectState(project);
     const { issues, truncated } = await orbit.listIssues(project.orbitProjectKey, ps.updatedSince);
@@ -181,11 +197,12 @@ export function createBridge({
       const known = state.issues[issue.key];
       if (known) {
         known.status = issue.status;
+        known.done = isDone(issue);
         continue;
       }
       // A fresh state must not re-type work that is already in review or done: only what still
       // waits to be built is picked up.
-      if (issue.status === "DONE" || issue.status === "IN_REVIEW" || (issue.labels || []).includes(adminLabel(project))) continue;
+      if (isDone(issue) || isInReview(issue) || (issue.labels || []).includes(adminLabel(project))) continue;
       const full = await orbit.getIssue(issue.key);
       tmux.type(
         project.session,
@@ -200,6 +217,7 @@ export function createBridge({
         session: project.session,
         checkout: project.checkout,
         status: issue.status,
+        done: false,
         cursor: posted?.id || null,
         waiting: null,
         pickedAt: now().toISOString(),
@@ -240,8 +258,8 @@ export function createBridge({
         const ticket = tickets.find((t) => t.id === line.ticket);
         const evidence = ticket ? sectionLines(ticket.text, "Evidence") : [];
         if (line.to === "in-review") {
+          await orbit.update(key, { status: await reviewStatus(project) });
           await orbit.comment(key, ["In review. Evidence:", ...(evidence.length ? evidence : ["- none listed"])].join("\n"));
-          await orbit.update(key, { status: "IN_REVIEW" });
         } else if (line.to === "done") {
           const count = tickets.filter((t) => keyPattern(key).test(t.title)).length;
           await orbit.comment(key, `Done: ${evidence.length} evidence files, ${count} harness tickets.`);
@@ -262,14 +280,22 @@ export function createBridge({
     const file = path.join(project.checkout, ".factory", "state", "outbox.jsonl");
     const { lines, offset } = readOutbox(file, cs.offset || 0);
     for (const line of lines) {
-      cs.lastOutboxAt = line.at || now().toISOString();
-      cs.silenceReportedAt = null;
       const id = dedupeKey(line);
       if (sent.has(id)) {
         log("duplicate", { checkout: project.checkout, kind: line.kind, ticket: line.ticket });
         continue;
       }
-      await deliver(project, line);
+      cs.lastOutboxAt = line.at || now().toISOString();
+      cs.silenceReportedAt = null;
+      try {
+        await deliver(project, line);
+      } catch (err) {
+        // Orbit refused it. A retry gets the same answer and repeats whatever went out before the
+        // refusal, so say it once and move on. Anything else - Orbit down, the network - retries.
+        if (!(err.status >= 400 && err.status < 500)) throw err;
+        log("gave-up", { checkout: project.checkout, kind: line.kind, ticket: line.ticket, message: err.message });
+        await adminComment(project, `Orbit refused the ${line.kind} for ${line.ticket || `session ${project.session}`}: ${err.message}`);
+      }
       remember(id);
       save();
     }
@@ -315,7 +341,7 @@ export function createBridge({
 
   async function watchSilence(project) {
     const cs = checkoutState(project);
-    const active = mappedIssues(project).some(([, m]) => m.status !== "DONE");
+    const active = mappedIssues(project).some(([, m]) => !m.done);
     if (!active || !cs.lastOutboxAt || cs.silenceReportedAt) return;
     if (now() - new Date(cs.lastOutboxAt) < TEN_MINUTES) return;
     const tail = paneLines(tmux.capture(project.session)).slice(-20).join("\n");
