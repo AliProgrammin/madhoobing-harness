@@ -45,25 +45,6 @@ const cwd = input.cwd || root;
 const segments = command.split(/\s*(?:&&|\|\||;|\||\n)\s*/).filter(Boolean);
 const words = (seg) => seg.trim().split(/\s+/).map((w) => w.replace(/^["']|["']$/g, ""));
 
-// The branch a bare `git push` would push: git's answer, or nothing where git has none.
-function currentBranch() {
-  const r = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd, encoding: "utf8", timeout: 5_000 });
-  return r.status === 0 ? r.stdout.trim() : "";
-}
-
-function pushesToMain() {
-  for (const seg of segments) {
-    const w = words(seg);
-    const at = w.indexOf("push");
-    if (w[0] !== "git" || at === -1) continue;
-    const args = w.slice(at + 1).filter((a) => !a.startsWith("-"));
-    if (args.some((a) => /(^|[:/])(main|master)$/.test(a))) return true;
-    // `git push`, `git push origin`, `git push origin HEAD`: the current branch goes.
-    if (args.length <= 1 || args[1] === "HEAD") return ["main", "master"].includes(currentBranch());
-  }
-  return false;
-}
-
 // `rm -rf <target>` is allowed inside the project and refused anywhere else. A target the hook
 // cannot resolve - a shell variable - is refused too, because it could be anywhere.
 function removesOutside() {
@@ -86,7 +67,6 @@ function removesOutside() {
 
 const RULES = [
   ["git push --force", () => /\bgit\s+push\b[^;&|\n]*\s(?:--force(?:-with-lease)?|-f)\b/.test(command)],
-  ["git push to main or master", pushesToMain],
   ["rm -rf outside the project", removesOutside],
   ["DROP TABLE", () => /\bDROP\s+TABLE\b/i.test(command)],
   ["DROP DATABASE", () => /\bDROP\s+DATABASE\b/i.test(command)],

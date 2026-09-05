@@ -281,6 +281,15 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   into `<checkout>/.factory/inbox/<ORBIT-KEY>/` and names each path in the typed brief (F032). Write
   the requirement in words as well; a picture adds to the text, it does not replace it.
 
+- 2026-09-05: **The factory may push to main.** The user removed the `git push to main or master`
+  rule from `.factory/hooks/cloud-guard.mjs`: "allow it to push to main, no need for the hook in the
+  cloud version". A branch is recoverable, and a cloud session that cannot push cannot ship. Asked
+  and confirmed: only that rule came off. `git push --force`, `rm -rf` outside the project, DROP
+  TABLE, DROP DATABASE, TRUNCATE, `terraform destroy`, `sst remove` and a prod stage name are all
+  still refused. The default is unchanged - the bridge still tells the agent to build on a branch -
+  so a merge happens when someone asks for one. This reverses the earlier "you merge the branch
+  yourself" line in the bridge README, which is now corrected.
+
 # Try it yourself
 
 - 2026-09-05: Factory evidence browser - open the cloud Harness Browser tab at `http://localhost:3113/vnc.html?autoconnect=true&resize=scale&path=preview/3113/websockify`. Sign in as `factory@orbit.app`. The persistent browser runs on the existing EC2 runner.
@@ -373,3 +382,10 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 - 2026-09-05: **One engine, one adapter per host.** The stop decision lives in `.factory/hooks/engine.mjs` and names no host. Each host gets a thin adapter that reads its payload and writes its output shape: `claude.mjs`, `codex.mjs`. A fix to the decision is made once and every host inherits it. Cursor CLI (F003) is not in this pass.
 - 2026-09-05: **Codex hook trust is the user's step.** Codex runs a hook only after a person trusts it with `/hooks`, and an edit to the script invalidates that trust. An untrusted hook does not fire and says nothing. The harness does not bypass this; `--dangerously-bypass-hook-trust` is for a scratch proof only. Proved live on codex-cli 0.153.4: the Stop hook blocks, Codex continues and does the board work, the budget of 6 ends a stalled loop, and `./factory pause` wins.
 - 2026-09-05: **The `.factory` name stays.** Factory AI's droid CLI also uses a `.factory` folder. We do not use that tool, so the collision is accepted and recorded rather than migrated.
+
+## 2026-09-05 - App usability round (M7)
+
+- The user asked on 2026-09-05 for: a less cluttered Artifacts page (design left to the agent), an in-app viewer, copy and paste, a password-manager extension in the app browser, and a new app icon. Order: finish the loop repair (F004, C001) first, then this.
+- **Viewer scope.** Open inside the app: text (md, txt, json, code), PDF, and Office (docx, xlsx) as a read-only preview. Everything else opens in the system app. The viewer must stay light on resources: render on demand, no heavy libraries loaded at startup, one document at a time.
+- **Copy and paste.** Needed in the browser tab and in the artifact viewer. The terminal tabs were not named.
+- **App icon.** A pixel-art character with an agentic feel, an octopus, in the spirit of the Claude Code mascot. Generated with the Codex CLI image tool; the user picks from options before it ships.

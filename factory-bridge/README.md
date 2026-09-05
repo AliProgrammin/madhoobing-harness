@@ -148,8 +148,10 @@ When the work is done and its checks are green, the ticket moves to In Review wi
 evidence, open the branch on GitHub, try it. Comments on the ticket reach the session, so a
 change request is one more comment.
 
-Done is a comment, "Done: 3 evidence files, 2 harness tickets." The factory never merges and
-never deploys to production. You merge the branch on GitHub yourself, when you are satisfied.
+Done is a comment, "Done: 3 evidence files, 2 harness tickets." The factory builds on a branch and
+pushes that branch. It does not merge on its own, and it never deploys to production. You merge the
+branch when you are satisfied - or you tell the session to merge it, and it can, because cloud mode
+no longer refuses a push to main.
 
 ## What one poll cycle does
 

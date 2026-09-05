@@ -131,6 +131,7 @@ test("create writes the whole template", () => {
     ".factory/hooks/claude.mjs",
     ".factory/hooks/codex.mjs",
     ".codex/hooks.json",
+    ".opencode/plugins/keep-going.js",
     ".claude/settings.json",
     ".factory/hooks/board-commit.mjs",
     ".factory/hooks/context-recovery.mjs",
@@ -637,7 +638,7 @@ test("the project root stays the project's own", () => {
   // own wiring folder, the git hooks git will not read from anywhere else, and the
   // project's own files
   assert.deepEqual(atRoot, [
-    ".claude", ".codex", ".factory", ".githooks", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md",
+    ".claude", ".codex", ".factory", ".githooks", ".gitignore", ".opencode", "AGENTS.md", "CLAUDE.md", "README.md",
     "factory", "package.json", "test",
   ]);
 });
@@ -1190,6 +1191,7 @@ function templateHooks() {
   const dirs = [
     [".factory/hooks", (f) => f.endsWith(".mjs")],
     [".codex", (f) => f === "hooks.json"],
+    [".opencode/plugins", (f) => f === "keep-going.js"],
     [".githooks", (f) => !f.startsWith(".")],
   ];
   return dirs.flatMap(([rel, keep]) =>
@@ -1207,7 +1209,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 11, "the template ships eleven hook files");
+  assert.equal(hooks.length, 12, "the template ships twelve hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
@@ -2539,6 +2541,68 @@ test(".codex/hooks.json wires Stop to the adapter and update puts it back", () =
   assert.ok(fs.existsSync(path.join(dir, ".codex/hooks.json")));
   json(["uninstall", dir, "--force"]);
   assert.ok(!fs.existsSync(path.join(dir, ".codex")), "and uninstall takes the folder away");
+});
+
+// ─────────────────────────────────────────── the OpenCode plugin
+
+// A fake of the slice of OpenCode's SDK client the plugin touches: one session, its messages,
+// and a record of every prompt the plugin sends.
+function fakeOpenCode({ parentID, parts }) {
+  const prompts = [];
+  return {
+    prompts,
+    client: {
+      session: {
+        get: async () => ({ data: { id: "oc-1", directory: null, ...(parentID ? { parentID } : {}) } }),
+        messages: async () => ({ data: [{ info: {}, parts }] }),
+        prompt: async ({ body }) => {
+          prompts.push(body.parts[0].text);
+          return { data: {} };
+        },
+      },
+    },
+  };
+}
+const OC_WORK = [{ type: "tool", tool: "bash", state: { status: "completed", input: { command: "./factory next --json" } } }];
+const OC_PROSE = [{ type: "text", text: "then I run ./factory next and ticket move" }];
+
+async function openCodePlugin(dir, fake) {
+  const mod = await import(path.join(dir, ".opencode/plugins/keep-going.js"));
+  const hooks = await mod.KeepGoing({ client: fake.client, directory: dir });
+  const idle = () => hooks.event({ event: { type: "session.idle", properties: { sessionID: "oc-1" } } });
+  return idle;
+}
+
+test("the OpenCode plugin answers session.idle with the engine's push as a new prompt", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const fake = fakeOpenCode({ parts: OC_WORK });
+  const idle = await openCodePlugin(dir, fake);
+  await idle();
+  assert.equal(fake.prompts.length, 1);
+  assert.match(fake.prompts[0], /F001/);
+});
+
+test("the OpenCode plugin leaves a subagent session and a read-only session alone", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const child = fakeOpenCode({ parentID: "oc-parent", parts: OC_WORK });
+  await (await openCodePlugin(dir, child))();
+  assert.deepEqual(child.prompts, []);
+  const prose = fakeOpenCode({ parts: OC_PROSE });
+  await (await openCodePlugin(dir, prose))();
+  assert.deepEqual(prose.prompts, []);
+});
+
+test("the OpenCode plugin stops after the engine's budget, because the host caps nothing", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const fake = fakeOpenCode({ parts: OC_WORK });
+  const idle = await openCodePlugin(dir, fake);
+  for (let i = 0; i < 12; i++) await idle();
+  // six pushes, one spent note, then silence
+  assert.equal(fake.prompts.length, 7);
+  assert.match(fake.prompts[6], /6 automatic continuations are spent/);
 });
 
 // ─────────────────────────────────────────── the engine, with no host payload at all
@@ -4052,10 +4116,6 @@ test("the guard hook lets everything through in local mode and refuses the dange
   const refused = [
     "git push --force",
     "git push -f origin feature",
-    "git push origin main",
-    "git push origin HEAD:master",
-    "git push",
-    "npm test && git push origin HEAD",
     "rm -rf /tmp/anything",
     "rm -rf ../sibling",
     "rm -rf ~/Library",
@@ -4075,6 +4135,12 @@ test("the guard hook lets everything through in local mode and refuses the dange
     assert.match(r.permissionDecisionReason, /Cloud mode refuses this command/);
   }
   const allowed = [
+    // A push to main is allowed: the user decided the branch is recoverable and the factory
+    // has to be able to ship unattended. 2026-09-05, .factory/memory.md.
+    "git push origin main",
+    "git push origin HEAD:master",
+    "git push",
+    "npm test && git push origin HEAD",
     "git push origin feature-x",
     "git push -u origin feature/menu-fix",
     "git status",
@@ -4093,17 +4159,27 @@ test("the guard hook lets everything through in local mode and refuses the dange
   assert.ok(lines.every((l) => l.kind === "refused" && l.rule && Date.parse(l.at)));
 });
 
-test("a bare git push is allowed off main and refused on main, in cloud mode", () => {
+test("a git push is allowed on any branch in cloud mode, and a force push is still refused", () => {
   const dir = project();
   gitRepo(dir);
   cloud(dir);
   const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe" });
+  const bash = (command) => preToolUse(dir, "cloud-guard.mjs", "Bash", { command });
   git("commit", "-qm", "F000 initial");
   git("checkout", "-qb", "feature");
-  assert.equal(preToolUse(dir, "cloud-guard.mjs", "Bash", { command: "git push -u origin feature" }), null);
-  assert.equal(preToolUse(dir, "cloud-guard.mjs", "Bash", { command: "git push" }), null, "the current branch is feature");
+  assert.equal(bash("git push -u origin feature"), null);
+  assert.equal(bash("git push"), null, "the current branch is feature");
   git("checkout", "-q", "main");
-  assert.equal(preToolUse(dir, "cloud-guard.mjs", "Bash", { command: "git push" })?.permissionDecision, "deny");
+  // The user decided the factory may ship to main unattended: a branch is recoverable.
+  // 2026-09-05, .factory/memory.md.
+  assert.equal(bash("git push"), null, "on main too");
+  assert.equal(bash("git push origin main"), null);
+  // A force push still goes: it is the one that loses history.
+  assert.equal(bash("git push --force origin main")?.permissionDecision, "deny");
+  assert.equal(bash("git push -f")?.permissionDecision, "deny");
+  // And the destructive rules are untouched.
+  assert.equal(bash("psql -c 'DROP DATABASE app'")?.permissionDecision, "deny");
+  assert.equal(bash("rm -rf ~/Library")?.permissionDecision, "deny");
 });
 
 test("the stop hooks behave the same in cloud mode", () => {
