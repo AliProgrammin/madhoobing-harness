@@ -417,7 +417,21 @@ svg{display:block;flex:none}
   width:38px;height:38px;border-radius:var(--r-full);background:#0009;backdrop-filter:blur(4px);
   display:grid;place-items:center;color:#fff;
 }
-/* the artifact viewer */
+/* The bar stays put; the grid or the two panes below it are what scroll. */
+.arts-bar{flex:none;padding:14px 16px 12px;margin:0}
+.arts-grid{flex:1;min-height:0;padding:0 16px 30px}
+.arts-split{flex:1;min-height:0;display:flex;border-top:1px solid var(--line)}
+.find{
+  height:26px;width:200px;border-radius:var(--r-md);border:1px solid var(--line);
+  background:var(--surface);padding:0 10px;font-size:12px;outline:none;color:var(--text);
+}
+.find:focus{border-color:var(--accent-line)}
+.find::placeholder{color:var(--text-3)}
+.tnode.agroup{font:600 11px/1 var(--f-mono);letter-spacing:.06em;color:var(--text-3);margin-top:6px}
+.tnode.agroup:hover{color:var(--text)}
+.tnode.agroup .twist{transform:rotate(90deg)}
+.tnode.agroup[aria-expanded="false"] .twist{transform:none}
+
 .fill{flex:1;min-width:0;min-height:0}
 .frame{flex:1;min-width:0;border:0;background:#fff}
 /* code and logs: a gutter of line numbers, long lines wrapped in place */

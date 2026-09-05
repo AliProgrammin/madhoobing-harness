@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Icon } from '../icons'
+import { groupArtifacts } from '../artifacts'
+import { ArtifactViewer } from './ArtifactViewer'
 import type { Artifact, Project } from '@shared/types'
 
 const KB = (n: number): string => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`)
@@ -21,20 +23,35 @@ const FILTERS: [string, string, (a: Artifact) => boolean][] = [
   ['other', 'Docs', (a) => a.kind === 'other'],
 ]
 
+const ICONS: Record<Artifact['kind'], 'globe' | 'art' | 'eye' | 'file'> = {
+  design: 'globe',
+  image: 'art',
+  video: 'eye',
+  other: 'file',
+}
+
+type Layout = 'grid' | 'list'
+/** The layout you last chose on the toggle, kept on this machine. */
+const LAYOUT = 'harness.artifacts.layout'
+
 export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Element {
-  const { states, move, set, say } = useStore()
+  const { states, set, say } = useStore()
   const state = states[project.id]
   const [items, setItems] = useState<Artifact[] | null>(null)
   const [kind, setKind] = useState('all')
-  // The viewer holds a position in the filtered list rather than one artifact, so the
-  // arrow keys and the filter mean the same thing: you move through what you filtered to.
-  const [at, setAt] = useState<number | null>(null)
-  const [url, setUrl] = useState('')
+  const [query, setQuery] = useState('')
+  const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem(LAYOUT) === 'grid' ? 'grid' : 'list'))
+  const [selected, setSelected] = useState<string | null>(null)
+  const [closed, setClosed] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     let live = true
     void window.harness.files.artifacts(project.id).then((r) => {
-      if (live) setItems(r.ok ? r.data : [])
+      if (!live) return
+      const list = r.ok ? r.data : []
+      setItems(list)
+      // The newest file is the one you came to see: it is open before you pick anything.
+      setSelected((s) => s ?? (list.length ? list.reduce((m, a) => (a.mtime > m.mtime ? a : m)).path : null))
     })
     return () => {
       live = false
@@ -42,186 +59,211 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
   }, [project.id, state])
 
   const match = FILTERS.find((f) => f[0] === kind)?.[2] ?? (() => true)
-  const shown = (items ?? []).filter(match)
-  const current = at === null ? null : (shown[at] ?? null)
+  const q = query.trim().toLowerCase()
+  const searched = useMemo(() => (items ?? []).filter((a) => !q || a.name.toLowerCase().includes(q)), [items, q])
+  const shown = useMemo(() => searched.filter(match), [searched, match])
+  const groups = useMemo(() => groupArtifacts(shown), [shown])
+  const current = shown.find((a) => a.path === selected) ?? null
 
-  // Narrowing the shelf while looking at something keeps you on that artifact when it
-  // survives the filter, and closes the viewer when it does not.
-  useEffect(() => {
-    if (at === null) return
-    if (at >= shown.length) setAt(shown.length ? shown.length - 1 : null)
-  }, [shown.length, at])
-
-  const openAt = (i: number): void => {
-    const a = shown[i]
-    if (!a) return
-    if (a.kind === 'design') {
-      set('tab', 'browser')
-      void window.harness.files.read(project.id, a.path).then((r) => {
-        if (r.ok) void window.harness.preview.navigate(r.data.url)
-      })
-      return say(`Opened ${a.name} in the browser`)
-    }
-    void window.harness.files.read(project.id, a.path).then((r) => {
-      if (r.ok) {
-        setUrl(r.data.url)
-        setAt(i)
-      }
-    })
+  const choose = (l: Layout): void => {
+    setLayout(l)
+    localStorage.setItem(LAYOUT, l)
   }
 
-  // Whichever way you move, the url follows the position.
-  useEffect(() => {
-    if (at === null || !current) return
-    void window.harness.files.read(project.id, current.path).then((r) => {
-      if (r.ok) setUrl(r.data.url)
+  const toggle = (id: string): void =>
+    setClosed((s) => {
+      const next = new Set(s)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
     })
-  }, [at, current?.path, project.id])
 
-  useEffect(() => {
-    set('modal', at !== null)
-    return () => set('modal', false)
-  }, [at, set])
-
-  useEffect(() => {
-    if (at === null) return
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        e.preventDefault()
-        e.stopPropagation()
-        setAt((i) => Math.min((i ?? 0) + 1, shown.length - 1))
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        e.preventDefault()
-        e.stopPropagation()
-        setAt((i) => Math.max((i ?? 0) - 1, 0))
-      } else if (e.key === 'Escape') {
-        e.stopPropagation()
-        setAt(null)
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [at, shown.length])
+  const openInBrowser = (a: Artifact): void => {
+    set('tab', 'browser')
+    void window.harness.files.read(project.id, a.path).then((r) => {
+      if (r.ok) void window.harness.preview.navigate(r.data.url)
+    })
+    say(`Opened ${a.name} in the browser`)
+  }
 
   if (!items) return <div className="panel" />
 
-  return (
-    <div className="panel scroll">
-      <div className="panel-pad">
-        <div className="toolbar" style={{ marginBottom: 12 }}>
-          <div className="eyebrow" style={{ margin: 0 }}>
-            All artifacts
-          </div>
-          <div className="spacer" />
-          <div className="filters">
-            {FILTERS.map(([id, label, test]) => {
-              const n = (items ?? []).filter(test).length
-              return (
-                <button
-                  key={id}
-                  className="fbtn"
-                  aria-pressed={kind === id}
-                  disabled={n === 0 && id !== 'all'}
-                  onClick={() => setKind(id)}
-                >
-                  {label}
-                  <span className="mono dim3" style={{ fontSize: 10.5 }}>
-                    {n}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+  const empty = (
+    <div className="empty">
+      <div className="empty-glyph">
+        <Icon name="art" size={20} />
+      </div>
+      <h3>{items.length ? 'Nothing matches' : 'No artifacts yet'}</h3>
+      {items.length ? (
+        <p>No file of that kind has that in its name.</p>
+      ) : (
+        <p>
+          Mocks, screenshots and recordings land in <code>.factory/artifacts/</code> the moment the
+          agent writes one.
+        </p>
+      )}
+    </div>
+  )
 
-        {shown.length ? (
-          <div className="gallery">
-            {shown.map((a, i) => (
-              <div className="art" key={a.path} onClick={() => openAt(i)}>
-                <div className="art-thumb">
-                  <Thumb project={project} artifact={a} />
-                </div>
-                <div className="art-meta">
-                  <div className="art-name">{a.name}</div>
-                  <div className="art-sub">
-                    <span>
-                      {a.kind === 'design' ? 'Design mock' : a.kind === 'video' ? 'Recording' : a.kind === 'image' ? 'Image' : a.ext.slice(1) || 'file'}
-                    </span>
-                    <span className="dim3">
-                      · {KB(a.size)} · {ago(a.mtime)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="empty">
-            <div className="empty-glyph">
-              <Icon name="art" size={20} />
-            </div>
-            <h3>{items.length ? 'Nothing of that kind' : 'No artifacts yet'}</h3>
-            <p>
-              Mocks, screenshots and recordings land in <code>.factory/artifacts/</code> the moment
-              the agent writes one.
-            </p>
-          </div>
-        )}
+  return (
+    <div className="panel">
+      <div className="toolbar arts-bar">
+        <div className="eyebrow" style={{ margin: 0 }}>
+          All artifacts
+        </div>
+        <input
+          className="find"
+          type="search"
+          placeholder="Search by name"
+          aria-label="Search artifacts"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="spacer" />
+        <div className="filters">
+          {FILTERS.map(([id, label, test]) => {
+            const n = searched.filter(test).length
+            return (
+              <button
+                key={id}
+                className="fbtn"
+                aria-pressed={kind === id}
+                disabled={n === 0 && id !== 'all'}
+                onClick={() => setKind(id)}
+              >
+                {label}
+                <span className="mono dim3" style={{ fontSize: 10.5 }}>
+                  {n}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="seg" aria-label="Layout">
+          <button aria-pressed={layout === 'list'} aria-label="List" title="List" onClick={() => choose('list')}>
+            <Icon name="rows" size={13} />
+          </button>
+          <button aria-pressed={layout === 'grid'} aria-label="Grid" title="Grid" onClick={() => choose('grid')}>
+            <Icon name="grid" size={13} />
+          </button>
+        </div>
       </div>
 
-      {current && (
-        <div className="veil" onClick={() => setAt(null)}>
-          <div
-            className="palette"
-            style={{ width: 'min(1000px, 94vw)', padding: 0 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="pal-input">
-              <button
-                className="iconbtn"
-                aria-label="Previous"
-                disabled={at === 0}
-                onClick={() => setAt((i) => Math.max((i ?? 0) - 1, 0))}
-              >
-                <Icon name="back" size={14} />
-              </button>
-              <button
-                className="iconbtn"
-                aria-label="Next"
-                disabled={at === shown.length - 1}
-                onClick={() => setAt((i) => Math.min((i ?? 0) + 1, shown.length - 1))}
-              >
-                <Icon name="chev" size={14} />
-              </button>
-              <b style={{ flex: 1, fontSize: 14 }}>{current.name}</b>
-              <span className="mono dim3" style={{ fontSize: 11.5 }}>
-                {(at ?? 0) + 1} of {shown.length}
-              </span>
-              <button
-                className="btn btn-sm btn-ghost"
-                onClick={() => void window.harness.files.open(project.id, current.path)}
-              >
-                Open elsewhere
-              </button>
-              <button className="iconbtn" onClick={() => setAt(null)} aria-label="Close">
-                <Icon name="x" size={14} />
-              </button>
-            </div>
-            <div style={{ padding: 14, background: 'var(--sunken)', display: 'grid', placeItems: 'center' }}>
-              {current.kind === 'video' ? (
-                <video key={url} src={url} controls style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />
-              ) : current.kind === 'image' ? (
-                <img src={url} alt={current.name} style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />
-              ) : (
-                <div className="empty" style={{ padding: '48px 20px' }}>
-                  <div className="empty-glyph">
-                    <Icon name="file" size={20} />
+      {layout === 'grid' ? (
+        <div className="scroll arts-grid">
+          {shown.length ? (
+            <div className="gallery">
+              {shown.map((a) => (
+                <div
+                  className="art"
+                  key={a.path}
+                  onClick={() => {
+                    setSelected(a.path)
+                    setLayout('list')
+                  }}
+                >
+                  <div className="art-thumb">
+                    <Thumb project={project} artifact={a} />
                   </div>
-                  <h3>{current.ext.slice(1) || 'This file'} has no viewer yet</h3>
-                  <p>Open it in the app that owns it; it stays where it is on disk.</p>
+                  <div className="art-meta">
+                    <div className="art-name">{a.name}</div>
+                    <div className="art-sub">
+                      <span>
+                        {a.kind === 'design' ? 'Design mock' : a.kind === 'video' ? 'Recording' : a.kind === 'image' ? 'Image' : a.ext.slice(1) || 'file'}
+                      </span>
+                      <span className="dim3">
+                        · {KB(a.size)} · {ago(a.mtime)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              )}
+              ))}
             </div>
+          ) : (
+            empty
+          )}
+        </div>
+      ) : (
+        <div className="arts-split">
+          <nav className="tree" aria-label="Artifacts">
+            <div className="tree-body scroll">
+              {groups.length
+                ? groups.map((g) => {
+                    const open = !closed.has(g.id)
+                    return (
+                      <div key={g.id}>
+                        <button className="tnode agroup" aria-expanded={open} onClick={() => toggle(g.id)}>
+                          <span className="twist">
+                            <Icon name="chev" size={11} />
+                          </span>
+                          <span className="tname">{g.id}</span>
+                          <span className="mono dim3" style={{ fontSize: 10.5 }}>
+                            {g.items.length}
+                          </span>
+                        </button>
+                        {open &&
+                          g.items.map((a) => (
+                            <button
+                              key={a.path}
+                              className="tnode"
+                              aria-current={current?.path === a.path}
+                              title={a.name}
+                              style={{ paddingLeft: 18 }}
+                              onClick={() => setSelected(a.path)}
+                            >
+                              <span className="ticon">
+                                <Icon name={ICONS[a.kind]} size={12.5} />
+                              </span>
+                              <span className="tname">{a.name}</span>
+                              <span className="mono dim3" style={{ fontSize: 10.5 }}>
+                                {ago(a.mtime)}
+                              </span>
+                            </button>
+                          ))}
+                      </div>
+                    )
+                  })
+                : empty}
+            </div>
+          </nav>
+
+          <div className="editor">
+            {current ? (
+              <>
+                <div className="ed-head">
+                  <span className="chip" title={current.path}>
+                    {current.name}
+                  </span>
+                  <span className="dim3" style={{ fontSize: 11.5 }}>
+                    {KB(current.size)} · {ago(current.mtime)}
+                  </span>
+                  <div className="spacer" />
+                  {current.kind === 'design' && (
+                    <button className="btn btn-sm" onClick={() => openInBrowser(current)}>
+                      <Icon name="globe" size={12} />
+                      Open in browser
+                    </button>
+                  )}
+                  <button
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => void window.harness.files.open(project.id, current.path)}
+                  >
+                    Open elsewhere
+                  </button>
+                </div>
+                <div className="ed-body scroll" style={{ padding: 0, display: 'flex', minHeight: 0 }}>
+                  <ArtifactViewer project={project} artifact={current} />
+                </div>
+              </>
+            ) : (
+              <div className="empty" style={{ marginTop: 70 }}>
+                <div className="empty-glyph">
+                  <Icon name="art" size={20} />
+                </div>
+                <h3>Pick an artifact</h3>
+                <p>The list is grouped by the ticket a file belongs to. Pick one and it shows here.</p>
+              </div>
+            )}
           </div>
         </div>
       )}
