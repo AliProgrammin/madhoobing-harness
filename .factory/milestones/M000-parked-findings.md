@@ -124,23 +124,33 @@ The proportionate fix is a retention rule, not a cleanup script per surface: dro
 when its Orbit ticket reaches done, and age out artifacts over some number of days. Both need a
 product decision on what the project keeps, so it waits for the user.
 
-### Nothing enforces "never main", 2026-09-05
-Measured while answering a question about merges. Four places tell the agent to stay off `main`:
-the bridge's typed prompt ("Work on a branch, never main"), the AGENTS.md external-state rule, the
-absence of a `deploy:` line in each project's `.factory/config`, and the README ("The factory never
-merges and never deploys to production").
+### The gate on main is real in cloud mode, and only there, 2026-09-05
+Corrects an earlier entry in this file that said nothing enforces "never main". That was wrong.
+Measured on AIPICK-6: at 13:07:17 the madhoobdev session ran `git push origin main` and
+`.factory/hooks/cloud-guard.mjs` refused it. The attempt is in that project's outbox:
 
-All four are instructions. None is a gate.
+```
+{"kind":"refused","command":"git push origin main 2>&1","rule":"git push to main or master","at":"2026-09-05T13:07:17.124Z"}
+```
 
-- The runner's sessions run `claude --dangerously-skip-permissions`.
-- The `factory-<name>` deploy key has write access to the whole repository, `main` included.
+`cloud-guard.mjs` is a Claude Code PreToolUse hook. Its rule list refuses `git push --force`, a
+push to main or master, `rm -rf` outside the project, DROP TABLE, DROP DATABASE, TRUNCATE,
+`terraform destroy`, `sst remove`, and any command naming a stage called prod or production. It
+writes each refusal to the outbox, so the bridge reports the attempt on the Orbit ticket.
+
+What is true, and still worth the user knowing:
+
+- The hook runs in Claude Code. Codex and OpenCode sessions on this runner do not get it. AGENTS.md
+  already says so: the presence of `.claude/settings.json` hooks does not prove another runtime
+  runs them.
+- It matches on the command text, so it is a strong guard against an ordinary mistake, not a
+  sandbox.
 - `main` on `AliProgrammin/madhoobdev` has no branch protection. GitHub answers 403,
-  "Upgrade to GitHub Pro or make this repository public to enable this feature", so the rule
-  cannot be set on a private repository on the present plan.
+  "Upgrade to GitHub Pro or make this repository public to enable this feature", so the
+  server-side rule cannot be set on a private repository on the present plan.
+- The `factory-<name>` deploy key has write access to the whole repository.
 
-The behaviour has held so far: AIPICK-6 built on `aipick-6-agentic-badge`, pushed that branch, and
-left `main` at `ee09f37`, untouched. That is the agent obeying, not the platform refusing.
+So the defence today is one client-side hook in one runtime. A `pre-push` git hook in each checkout
+would hold for every runtime and cost nothing. That is a change to the runner, so it waits for the
+user.
 
-Two ways to make it real, and the choice is the user's: a `pre-push` git hook in each checkout that
-refuses `main`, or GitHub rulesets, which need Pro for a private repository. The hook works today
-and costs nothing.
