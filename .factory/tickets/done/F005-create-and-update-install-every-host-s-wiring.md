@@ -50,3 +50,9 @@ project's own `.factory/cli.mjs`, which has no templates and can only report.
 ## Commits
 
 - 1db76db The harness runs its own board, and M1 is filed
+- e1ba529 board: progress, B001 to done, F005 to in-progress
+- 45b60cc F005: create and update install every host's wiring
+
+## Checks
+
+- 2026-09-05 green: cd madhoob-harness && npm test, cd madhoobing-harness-ui && npx vitest run

@@ -4,6 +4,7 @@ title: Codex runs the harness
 milestone: M1
 blocked-by: [F001]
 waiting-on:
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -60,3 +61,7 @@ Also worth knowing: Codex loads AGENTS.md once per session into the developer me
 turn - the same as Claude Code. It supports `AGENTS.override.md`, and more deeply nested files win.
 It has `SessionStart` with `source: compact`, plus `PreCompact` and `PostCompact`, so context
 recovery has a home here when we get to it.
+
+## Commits
+
+- 1db76db The harness runs its own board, and M1 is filed

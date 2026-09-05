@@ -52,9 +52,11 @@ name alone.
 
 - 1817332 F032: The bridge brings attached files down so the agent can see them
 - 966f13c F032: Record the test run and the live runner proof
+- 0c7ad7f F032: Fix the nine defects the blind review found
 
 ## Checks
 
 - 2026-09-05 green: node --test 'factory-bridge/test/*.test.mjs' - 46 pass, 0 fail
 - 2026-09-05 green: node --check bridge.mjs on the runner - exit 0
 - 2026-09-05 green: live: real Orbit attach, attachment.list, attachment.url, download - PROOF-OK, bytes match
+- 2026-09-05 green: node --test 'factory-bridge/test/*.test.mjs' after the review fixes - 54 pass, 0 fail
