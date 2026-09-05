@@ -32,10 +32,14 @@ export function log(event, fields = {}) {
 export function loadConfig(file) {
   const raw = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!raw.orbitUrl) throw new Error("config: orbitUrl is missing");
-  if (!Array.isArray(raw.projects) || !raw.projects.length) throw new Error("config: projects is empty");
-  for (const p of raw.projects) {
-    for (const k of ["orbitProjectKey", "session", "checkout"]) {
-      if (!p[k]) throw new Error(`config: project ${p.orbitProjectKey || "?"} needs ${k}`);
+  if (raw.projects) {
+    throw new Error("config: `projects` is gone. Name one `inbox` project key and a `codebases` list (name, describe, session, checkout). See the README.");
+  }
+  if (!raw.inbox) throw new Error("config: inbox is missing");
+  if (!Array.isArray(raw.codebases) || !raw.codebases.length) throw new Error("config: codebases is empty");
+  for (const c of raw.codebases) {
+    for (const k of ["name", "describe", "session", "checkout"]) {
+      if (!c[k]) throw new Error(`config: codebase ${c.name || "?"} needs ${k}`);
     }
   }
   const tokenEnv = raw.orbitTokenEnv || "ORBIT_TOKEN";
@@ -118,6 +122,11 @@ export function createBridge({
   tmux = createTmux(config.tmux),
   now = () => new Date(),
   hostname = os.hostname(),
+  // Which codebase an inbox ticket belongs to. With one codebase there is nothing to decide.
+  router = async (issue, codebases) => {
+    if (codebases.length === 1) return { codebase: codebases[0].name };
+    throw new Error("several codebases need a router");
+  },
 }) {
   const state = loadState(config.stateFile);
   const save = () => saveState(config.stateFile, state);
@@ -127,9 +136,12 @@ export function createBridge({
     state.sent.push(key);
     if (state.sent.length > KEEP_SENT) state.sent.splice(0, state.sent.length - KEEP_SENT);
   };
+  // The inbox is the one Orbit project the bridge reads. Each codebase keeps the inbox key so
+  // the per-codebase steps below reach the admin inbox and the state the same way.
+  const codebases = config.codebases.map((c) => ({ ...c, orbitProjectKey: config.inbox }));
   const checkoutState = (project) => (state.checkouts[project.checkout] ??= {});
   const projectState = (project) => (state.projects[project.orbitProjectKey] ??= {});
-  const adminLabel = (project) => project.adminLabel || "factory-admin";
+  const adminLabel = () => config.adminLabel || "factory-admin";
   const mappedIssues = (project) =>
     Object.entries(state.issues).filter(([, m]) => m.checkout === project.checkout);
 
@@ -158,14 +170,14 @@ export function createBridge({
     const ps = projectState(project);
     const { issues } = await orbit.listIssues(project.orbitProjectKey);
     let targets = issues
-      .filter((i) => !isDone(i) && (i.labels || []).includes(adminLabel(project)))
+      .filter((i) => !isDone(i) && (i.labels || []).includes(adminLabel()))
       .map((i) => i.key);
     if (!targets.length && ps.adminInbox) targets = [ps.adminInbox];
     if (!targets.length) {
       const created = await orbit.create({
         projectKey: project.orbitProjectKey,
         title: INBOX_TITLE,
-        labels: [adminLabel(project)],
+        labels: [adminLabel()],
         description: "Questions for the admin, refused commands and silent sessions from the factory bridge land here.",
       });
       ps.adminInbox = created.key;
@@ -187,10 +199,10 @@ export function createBridge({
     return reviewNames.get(key);
   }
 
-  async function pickUp(project) {
-    const ps = projectState(project);
-    const { issues, truncated } = await orbit.listIssues(project.orbitProjectKey, ps.updatedSince);
-    if (truncated) log("truncated", { project: project.orbitProjectKey });
+  async function pickUp() {
+    const ps = projectState({ orbitProjectKey: config.inbox });
+    const { issues, truncated } = await orbit.listIssues(config.inbox, ps.updatedSince);
+    if (truncated) log("truncated", { project: config.inbox });
     let newest = ps.updatedSince || "";
     for (const issue of issues) {
       if (issue.updatedAt > newest) newest = issue.updatedAt;
@@ -202,8 +214,11 @@ export function createBridge({
       }
       // A fresh state must not re-type work that is already in review or done: only what still
       // waits to be built is picked up.
-      if (isDone(issue) || isInReview(issue) || (issue.labels || []).includes(adminLabel(project))) continue;
+      if (isDone(issue) || isInReview(issue) || (issue.labels || []).includes(adminLabel())) continue;
       const full = await orbit.getIssue(issue.key);
+      const { codebase: name } = await router(full, codebases);
+      const project = codebases.find((c) => c.name === name);
+      if (!project) throw new Error(`router named an unknown codebase: ${name}`);
       tmux.type(
         project.session,
         oneLine(`Orbit ticket ${issue.key}: ${issue.title}\n\n${full.description || ""}\n\n${PROMPT}`),
@@ -213,7 +228,8 @@ export function createBridge({
         `Picked up by the factory runner on ${hostname}, session ${project.session}.`,
       );
       state.issues[issue.key] = {
-        project: project.orbitProjectKey,
+        project: config.inbox,
+        codebase: project.name,
         session: project.session,
         checkout: project.checkout,
         status: issue.status,
@@ -224,7 +240,7 @@ export function createBridge({
       };
       checkoutState(project).lastOutboxAt ??= now().toISOString();
       save();
-      log("pickup", { key: issue.key, session: project.session });
+      log("pickup", { key: issue.key, codebase: project.name, session: project.session });
     }
     ps.updatedSince = newest || undefined;
     save();
@@ -362,12 +378,17 @@ export function createBridge({
       state.me = { id: who.user.id, name: who.user.name };
       save();
     }
-    for (const project of config.projects) {
-      for (const step of [pickUp, tailOutbox, readReplies, keepGoing, watchSilence]) {
+    try {
+      await pickUp();
+    } catch (err) {
+      log("error", { project: config.inbox, step: "pickUp", message: err.message });
+    }
+    for (const project of codebases) {
+      for (const step of [tailOutbox, readReplies, keepGoing, watchSilence]) {
         try {
           await step(project);
         } catch (err) {
-          log("error", { project: project.orbitProjectKey, step: step.name, message: err.message });
+          log("error", { codebase: project.name, step: step.name, message: err.message });
         }
       }
     }
@@ -398,7 +419,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   };
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
-  log("start", { config: file, projects: config.projects.map((p) => p.orbitProjectKey), once: args.includes("--once") });
+  log("start", { config: file, inbox: config.inbox, codebases: config.codebases.map((c) => c.name), once: args.includes("--once") });
   do {
     try {
       await bridge.runOnce();

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createBridge, isDone, isInReview } from "../bridge.mjs";
+import { createBridge, isDone, isInReview, loadConfig } from "../bridge.mjs";
 import { createOrbit } from "../orbit.mjs";
 import { createTmux } from "../session.mjs";
 import { startFakeOrbit, TOKEN } from "./fake-orbit.mjs";
@@ -31,7 +31,7 @@ beforeEach(() => {
   clock = new Date("2026-09-03T10:00:00Z");
 });
 
-const PROJECT = () => ({ orbitProjectKey: projectKey, session: "eng", checkout: path.join(dir, "checkout") });
+const CODEBASE = () => ({ name: "eng", describe: "the eng app", session: "eng", checkout: path.join(dir, "checkout") });
 
 function bridge(extra = {}) {
   const config = {
@@ -39,7 +39,8 @@ function bridge(extra = {}) {
     token: TOKEN,
     tmux: FAKE_TMUX,
     stateFile: path.join(dir, "state.json"),
-    projects: [{ ...PROJECT(), ...extra }],
+    inbox: projectKey,
+    codebases: [{ ...CODEBASE(), ...extra }],
   };
   return createBridge({
     config,
@@ -100,6 +101,7 @@ test("a new issue is typed into the session and gets the pickup comment", async 
 
   const state = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
   assert.equal(state.issues[issue.key].session, "eng");
+  assert.equal(state.issues[issue.key].codebase, "eng");
   assert.equal(state.issues[issue.key].checkout, path.join(dir, "checkout"));
   assert.ok(state.projects[projectKey].updatedSince);
 
@@ -110,9 +112,10 @@ test("a new issue is typed into the session and gets the pickup comment", async 
   assert.equal(typed().length, 1);
 });
 
-test("a done issue and the admin inbox are never picked up", async () => {
+test("a done issue, the admin inbox, and another project's ticket are never picked up", async () => {
   orbit.create({ projectKey, title: "Old", status: "DONE" });
   orbit.create({ projectKey, title: "Factory admin inbox", labels: ["factory-admin"] });
+  orbit.create({ projectKey: projectKey + "X", title: "Not in the inbox", status: "TODO" });
   const from = orbit.calls.length;
   await bridge().runOnce();
   assert.equal(callsSince(from, "issue.comment").length, 0);
@@ -272,7 +275,7 @@ test("a reply on a waiting issue is typed into the session and the label comes o
   await b.runOnce();
   assert.equal(typed().length, 1);
 
-  orbit.say(issue.key, "Blue, please.");
+  orbit.say(issue.key, "Blue, please.", "Admin");
   from = orbit.calls.length;
   await b.runOnce();
   assert.equal(typed().at(-1), `Answer from the requester on ${issue.key}: Blue, please. Continue: ./factory next.`);
@@ -342,7 +345,7 @@ function runBridge(args, env) {
 
 test("--once runs one cycle and exits 0", async () => {
   const config = path.join(dir, "config.json");
-  fs.writeFileSync(config, JSON.stringify({ orbitUrl: orbit.url, orbitTokenEnv: "ORBIT_TOKEN", pollSeconds: 60, tmux: FAKE_TMUX, stateFile: path.join(dir, "state.json"), projects: [PROJECT()] }));
+  fs.writeFileSync(config, JSON.stringify({ orbitUrl: orbit.url, orbitTokenEnv: "ORBIT_TOKEN", pollSeconds: 60, tmux: FAKE_TMUX, stateFile: path.join(dir, "state.json"), inbox: projectKey, codebases: [CODEBASE()] }));
   const res = await runBridge(["--once", "--config", config], { ORBIT_TOKEN: TOKEN });
   assert.equal(res.status, 0, res.stdout + res.stderr);
   const events = res.stdout.trim().split("\n").map((l) => JSON.parse(l).event);
@@ -352,4 +355,12 @@ test("--once runs one cycle and exits 0", async () => {
   const missing = await runBridge(["--once", "--config", config], { ORBIT_TOKEN: "" });
   assert.equal(missing.status, 1);
   assert.match(missing.stdout, /ORBIT_TOKEN is empty/);
+});
+
+test("the old per-project config is refused with the new shape named", () => {
+  const file = path.join(dir, "old.json");
+  fs.writeFileSync(file, JSON.stringify({ orbitUrl: "http://x", projects: [{ orbitProjectKey: "A", session: "a", checkout: "/a" }] }));
+  assert.throws(() => loadConfig(file), /`projects` is gone.*inbox.*codebases/);
+  fs.writeFileSync(file, JSON.stringify({ orbitUrl: "http://x", inbox: "A", codebases: [{ name: "a", session: "a", checkout: "/a" }] }));
+  assert.throws(() => loadConfig(file), /codebase a needs describe/);
 });

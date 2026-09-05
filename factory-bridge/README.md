@@ -50,22 +50,27 @@ ORBIT_TOKEN=orbit_pat_... node factory-bridge/bridge.mjs --once --config ~/.fact
   "orbitUrl": "https://orbit.example.com",
   "orbitTokenEnv": "ORBIT_TOKEN",
   "pollSeconds": 60,
-  "projects": [
-    { "orbitProjectKey": "ORB", "session": "orbit", "checkout": "/home/ubuntu/projects/orbit", "adminLabel": "factory-admin" }
+  "inbox": "AIPICK",
+  "codebases": [
+    { "name": "todo", "describe": "The plain todo list app.", "session": "todo", "checkout": "/home/ubuntu/projects/factory-todo", "repo": "git@github.com-todo:AliProgrammin/factory-todo.git" }
   ]
 }
 ```
 
+- `inbox` is the one Orbit project the bridge reads. A ticket in any other project is never
+  picked up. The person decides what the factory gets by filing it there.
+- `codebases[]`: one entry per codebase the factory can build. `name` is what a person writes
+  in "route to <name>". `describe` is one line the router reads to pick a codebase. `session` is
+  the tmux session name, `checkout` the harness project on disk (it has `./factory` and
+  `.factory/`), `repo` the remote the session pushes to. With one codebase every ticket goes
+  there.
 - `orbitTokenEnv` names the environment variable that holds the token. The token is never read
   from the file.
-- `projects[]`: one entry per Orbit project. `session` is the tmux session name, `checkout` the
-  harness project on disk (it has `./factory` and `.factory/`). `adminLabel` is optional and
-  defaults to `factory-admin`.
-- Optional: `tmux` (the binary, default `tmux`) and `stateFile` (default
-  `~/.factory-bridge/state.json`).
+- Optional: `adminLabel` (default `factory-admin`), `tmux` (the binary, default `tmux`) and
+  `stateFile` (default `~/.factory-bridge/state.json`).
 
 The token's Orbit user is the bridge's identity. Its comments carry that user's name, and a
-comment by any other name counts as an answer. Give the bridge its own user.
+comment by any other name counts as an answer. Give the bridge its own user; ours is Factory.
 
 ## What one poll cycle does
 

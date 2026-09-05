@@ -2,12 +2,14 @@
   "orbitUrl": "https://orbit.example.com",
   "orbitTokenEnv": "ORBIT_TOKEN",
   "pollSeconds": 60,
-  "projects": [
+  "inbox": "AIPICK",
+  "codebases": [
     {
-      "orbitProjectKey": "ORB",
-      "session": "orbit",
-      "checkout": "/home/ubuntu/projects/orbit",
-      "adminLabel": "factory-admin"
+      "name": "todo",
+      "describe": "The plain todo list app: one HTML page, a Node server, a JSON file.",
+      "session": "todo",
+      "checkout": "/home/ubuntu/projects/factory-todo",
+      "repo": "git@github.com-todo:AliProgrammin/factory-todo.git"
     }
   ]
 }
