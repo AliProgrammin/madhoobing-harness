@@ -2,6 +2,18 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 20:36 - F034
+You asked for: A viewer for md, txt, json, code, PDF and Office files, optimised and not heavy on resources
+- Text, markdown, JSON and code render in the pane with line numbers. PDF renders through Chromium's own viewer, no library. docx and xlsx convert in the main process, loaded only the first time one is opened and cached.
+- The app bundle grew by 19 KB compressed, against a budget of 50. No office or PDF library is in the app's front end.
+- Markdown and docx HTML are sanitised before display, proved by a test with a script tag.
+
+## 2026-09-05 20:36 - F033
+You asked for: The artifacts page gets cluttered; fix it somehow
+- The artifacts page has a list layout beside the old grid, switched by a toggle that the app remembers. The list groups files by the ticket they belong to, newest group first, with search and the kind filters.
+- Selecting a file shows it in a pane on the right. No more pop-up lightbox.
+- Checked with this repository's 156 artifacts: the list renders in under 80 ms and only the panes scroll.
+
 ## 2026-09-05 20:25 - C006
 You asked for: See my credentials in the app, and know whether a line comes from memory.md or credentials.md
 - The strip under a project's header now has two groups, each named after its file: Try it yourself from memory.md, Credentials from credentials.md. Each has an Edit button that opens the file.
