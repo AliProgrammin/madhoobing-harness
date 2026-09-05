@@ -154,3 +154,30 @@ So the defence today is one client-side hook in one runtime. A `pre-push` git ho
 would hold for every runtime and cost nothing. That is a change to the runner, so it waits for the
 user.
 
+
+### The runner has no git identity, 2026-09-05
+Measured on all five checkouts: `git config --get user.name` and `user.email` are empty, and there
+is no `/etc/gitconfig` and no `~ubuntu/.gitconfig`. `git var GIT_AUTHOR_IDENT` in madhoobdev
+answers `Ubuntu <ubuntu@ip-172-31-80-6.ec2.internal>`.
+
+So the next commit on that machine is authored by `Ubuntu`, not by the user. AGENTS.md says
+"Commit under the user's git identity alone", and nothing on the runner makes that true.
+
+The C001 commit today did land as `aliprogrammin <haaamcar@gmail.com>`, so that agent set the
+author for that one commit by hand. That is luck, not configuration, and it will not repeat.
+
+The fix is two lines of `git config --global` on the runner. The name and the email are the user's
+to choose, so it waits for them.
+
+### The runner's ECR grant is wider than its own inline policy, 2026-09-05
+`factory-runner-role` carries an inline policy `factory-deploy-orbit` scoped tightly: ECR push and
+pull on the single repository `orbit-prod`, and `ecs:UpdateService` and `ecs:DescribeServices` on
+`orbit-prod/*` alone. That scoping is good.
+
+It also carries the AWS managed policy `AmazonEC2ContainerRegistryPowerUser`, which grants those
+same ECR actions on `Resource: *` - every repository in account 879381253378, not just
+`orbit-prod`. The managed policy makes the careful inline scope moot for ECR.
+
+Nothing has used it, and no other project declares a deploy target. Dropping the managed policy
+leaves the inline one doing exactly what it says. That is a change to the runner's role, so it
+waits for the user.
