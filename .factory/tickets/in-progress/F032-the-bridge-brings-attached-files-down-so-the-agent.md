@@ -43,3 +43,7 @@ The presigned url is a secret. Fetch the bytes with it and drop it. Never log it
 
 A filename comes from a person, so treat it as untrusted input to the file system: take its base
 name alone.
+
+## Evidence
+
+- 2026-09-05 .factory/artifacts/F032-attachment-proof.md - Tests 46 green, plus a live Orbit upload and download on the runner
