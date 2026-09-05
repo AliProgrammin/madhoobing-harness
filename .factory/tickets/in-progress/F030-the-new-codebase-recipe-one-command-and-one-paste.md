@@ -2,7 +2,7 @@
 id: F030
 title: The new codebase recipe: one command and one paste
 milestone: M6
-blocked-by: [F027, F029]
+blocked-by: []
 waiting-on:
 owner: agent
 ---
@@ -21,3 +21,6 @@ by hand, and the docs describe the AIPick flow for a person.
 
 ## Notes
 
+## Commits
+
+- 6a922eb M6: AIPick milestone and tickets F026-F030, plan approved
