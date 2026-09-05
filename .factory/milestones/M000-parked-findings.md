@@ -123,3 +123,24 @@ the rate by a lot.
 The proportionate fix is a retention rule, not a cleanup script per surface: drop an inbox folder
 when its Orbit ticket reaches done, and age out artifacts over some number of days. Both need a
 product decision on what the project keeps, so it waits for the user.
+
+### Nothing enforces "never main", 2026-09-05
+Measured while answering a question about merges. Four places tell the agent to stay off `main`:
+the bridge's typed prompt ("Work on a branch, never main"), the AGENTS.md external-state rule, the
+absence of a `deploy:` line in each project's `.factory/config`, and the README ("The factory never
+merges and never deploys to production").
+
+All four are instructions. None is a gate.
+
+- The runner's sessions run `claude --dangerously-skip-permissions`.
+- The `factory-<name>` deploy key has write access to the whole repository, `main` included.
+- `main` on `AliProgrammin/madhoobdev` has no branch protection. GitHub answers 403,
+  "Upgrade to GitHub Pro or make this repository public to enable this feature", so the rule
+  cannot be set on a private repository on the present plan.
+
+The behaviour has held so far: AIPICK-6 built on `aipick-6-agentic-badge`, pushed that branch, and
+left `main` at `ee09f37`, untouched. That is the agent obeying, not the platform refusing.
+
+Two ways to make it real, and the choice is the user's: a `pre-push` git hook in each checkout that
+refuses `main`, or GitHub rulesets, which need Pro for a private repository. The hook works today
+and costs nothing.
