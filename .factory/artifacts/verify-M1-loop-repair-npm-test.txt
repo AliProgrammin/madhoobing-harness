@@ -1,0 +1,1736 @@
+
+> madhoob-harness@0.1.0 test
+> node --test test/*.test.mjs
+
+TAP version 13
+# Subtest: help --json is valid JSON on stdout
+ok 1 - help --json is valid JSON on stdout
+  ---
+  duration_ms: 36.656625
+  type: 'test'
+  ...
+# Subtest: bare factory prints help, exit 0
+ok 2 - bare factory prints help, exit 0
+  ---
+  duration_ms: 38.383625
+  type: 'test'
+  ...
+# Subtest: every command has help detail
+ok 3 - every command has help detail
+  ---
+  duration_ms: 121.936
+  type: 'test'
+  ...
+# Subtest: unknown flag exits 2
+ok 4 - unknown flag exits 2
+  ---
+  duration_ms: 27.07625
+  type: 'test'
+  ...
+# Subtest: unknown command exits 2
+ok 5 - unknown command exits 2
+  ---
+  duration_ms: 30.223542
+  type: 'test'
+  ...
+# Subtest: not a factory project exits 3
+ok 6 - not a factory project exits 3
+  ---
+  duration_ms: 28.32475
+  type: 'test'
+  ...
+# Subtest: human errors go to stderr, not stdout
+ok 7 - human errors go to stderr, not stdout
+  ---
+  duration_ms: 36.653917
+  type: 'test'
+  ...
+# Subtest: create writes the whole template
+ok 8 - create writes the whole template
+  ---
+  duration_ms: 87.036416
+  type: 'test'
+  ...
+# Subtest: the CLI travels with the project, nothing installed globally
+ok 9 - the CLI travels with the project, nothing installed globally
+  ---
+  duration_ms: 733.173042
+  type: 'test'
+  ...
+# Subtest: the copied CLI is byte-identical to the source
+ok 10 - the copied CLI is byte-identical to the source
+  ---
+  duration_ms: 70.495459
+  type: 'test'
+  ...
+# Subtest: create restores the dot on gitignore
+ok 11 - create restores the dot on gitignore
+  ---
+  duration_ms: 66.055542
+  type: 'test'
+  ...
+# Subtest: create refuses a non-empty directory
+ok 12 - create refuses a non-empty directory
+  ---
+  duration_ms: 31.724875
+  type: 'test'
+  ...
+# Subtest: a created project passes its own checks
+ok 13 - a created project passes its own checks
+  ---
+  duration_ms: 258.550625
+  type: 'test'
+  ...
+# Subtest: ticket new lands in todo with a unique padded id
+ok 14 - ticket new lands in todo with a unique padded id
+  ---
+  duration_ms: 126.130375
+  type: 'test'
+  ...
+# Subtest: ids are allocated per type letter
+ok 15 - ids are allocated per type letter
+  ---
+  duration_ms: 171.628917
+  type: 'test'
+  ...
+# Subtest: ids keep climbing after a ticket moves out of todo
+ok 16 - ids keep climbing after a ticket moves out of todo
+  ---
+  duration_ms: 183.158792
+  type: 'test'
+  ...
+# Subtest: bad --type exits 2
+ok 17 - bad --type exits 2
+  ---
+  duration_ms: 97.426042
+  type: 'test'
+  ...
+# Subtest: blocked-by must reference a real ticket
+ok 18 - blocked-by must reference a real ticket
+  ---
+  duration_ms: 103.452875
+  type: 'test'
+  ...
+# Subtest: move is a pure file move, contents untouched
+ok 19 - move is a pure file move, contents untouched
+  ---
+  duration_ms: 156.91425
+  type: 'test'
+  ...
+# Subtest: move walks the whole path to done
+ok 20 - move walks the whole path to done
+  ---
+  duration_ms: 260.720583
+  type: 'test'
+  ...
+# Subtest: move resolves by id even when the slug is renamed
+ok 21 - move resolves by id even when the slug is renamed
+  ---
+  duration_ms: 149.521125
+  type: 'test'
+  ...
+# Subtest: bad status exits 2
+ok 22 - bad status exits 2
+  ---
+  duration_ms: 119.695542
+  type: 'test'
+  ...
+# Subtest: unknown id exits 2
+ok 23 - unknown id exits 2
+  ---
+  duration_ms: 106.333833
+  type: 'test'
+  ...
+# Subtest: list filters by status and milestone
+ok 24 - list filters by status and milestone
+  ---
+  duration_ms: 348.506375
+  type: 'test'
+  ...
+# Subtest: show returns the file contents
+ok 25 - show returns the file contents
+  ---
+  duration_ms: 138.734875
+  type: 'test'
+  ...
+# Subtest: closing the last ticket of a milestone reports it, once
+ok 26 - closing the last ticket of a milestone reports it, once
+  ---
+  duration_ms: 300.011333
+  type: 'test'
+  ...
+# Subtest: a milestone-less ticket never reports a milestone
+ok 27 - a milestone-less ticket never reports a milestone
+  ---
+  duration_ms: 160.296167
+  type: 'test'
+  ...
+# Subtest: a done move with open work left carries a keep-going hint
+ok 28 - a done move with open work left carries a keep-going hint
+  ---
+  duration_ms: 233.976541
+  type: 'test'
+  ...
+# Subtest: a done move that empties the board says so and points at next
+ok 29 - a done move that empties the board says so and points at next
+  ---
+  duration_ms: 164.232625
+  type: 'test'
+  ...
+# Subtest: a move recreates a status folder git dropped
+ok 30 - a move recreates a status folder git dropped
+  ---
+  duration_ms: 167.939916
+  type: 'test'
+  ...
+# Subtest: a non-done move stays hintless
+ok 31 - a non-done move stays hintless
+  ---
+  duration_ms: 162.171209
+  type: 'test'
+  ...
+# Subtest: another milestone still open does not suppress the signal
+ok 32 - another milestone still open does not suppress the signal
+  ---
+  duration_ms: 249.247459
+  type: 'test'
+  ...
+# Subtest: milestone new and list
+ok 33 - milestone new and list
+  ---
+  duration_ms: 179.765834
+  type: 'test'
+  ...
+# Subtest: milestone new hands back the file to write the goal in
+ok 34 - milestone new hands back the file to write the goal in
+  ---
+  duration_ms: 129.059959
+  type: 'test'
+  ...
+# Subtest: milestone list counts tickets and marks an unwritten goal undefined
+ok 35 - milestone list counts tickets and marks an unwritten goal undefined
+  ---
+  duration_ms: 423.249666
+  type: 'test'
+  ...
+# Subtest: milestone show groups the tickets by status
+ok 36 - milestone show groups the tickets by status
+  ---
+  duration_ms: 422.415042
+  type: 'test'
+  ...
+# Subtest: milestone show refuses an id that does not exist
+ok 37 - milestone show refuses an id that does not exist
+  ---
+  duration_ms: 102.671417
+  type: 'test'
+  ...
+# Subtest: next tells an empty project to plan, never leaving the agent idle
+ok 38 - next tells an empty project to plan, never leaving the agent idle
+  ---
+  duration_ms: 101.909542
+  type: 'test'
+  ...
+# Subtest: next asks for a new batch once everything is done
+ok 39 - next asks for a new batch once everything is done
+  ---
+  duration_ms: 185.428167
+  type: 'test'
+  ...
+# Subtest: every next result carries an actionable hint
+ok 40 - every next result carries an actionable hint
+  ---
+  duration_ms: 385.8295
+  type: 'test'
+  ...
+# Subtest: unknown milestone is refused with the command that fixes it
+ok 41 - unknown milestone is refused with the command that fixes it
+  ---
+  duration_ms: 91.091709
+  type: 'test'
+  ...
+# Subtest: a milestone that exists is accepted
+ok 42 - a milestone that exists is accepted
+  ---
+  duration_ms: 117.042875
+  type: 'test'
+  ...
+# Subtest: next returns the only unblocked item
+ok 43 - next returns the only unblocked item
+  ---
+  duration_ms: 126.469583
+  type: 'test'
+  ...
+# Subtest: next skips a blocked item and returns it once the blocker is done
+ok 44 - next skips a blocked item and returns it once the blocker is done
+  ---
+  duration_ms: 289.873958
+  type: 'test'
+  ...
+# Subtest: next stops when everything left is blocked
+ok 45 - next stops when everything left is blocked
+  ---
+  duration_ms: 399.387459
+  type: 'test'
+  ...
+# Subtest: next resumes unfinished work before starting new work
+ok 46 - next resumes unfinished work before starting new work
+  ---
+  duration_ms: 216.62125
+  type: 'test'
+  ...
+# Subtest: next orders by id, so a milestone does not jump the queue
+ok 47 - next orders by id, so a milestone does not jump the queue
+  ---
+  duration_ms: 224.365167
+  type: 'test'
+  ...
+# Subtest: an ad-hoc ticket is not parked behind milestone work
+ok 48 - an ad-hoc ticket is not parked behind milestone work
+  ---
+  duration_ms: 330.731916
+  type: 'test'
+  ...
+# Subtest: a ticket needs no milestone at all
+ok 49 - a ticket needs no milestone at all
+  ---
+  duration_ms: 128.169875
+  type: 'test'
+  ...
+# Subtest: an empty board hands back an instruction, not a verdict about the project
+ok 50 - an empty board hands back an instruction, not a verdict about the project
+  ---
+  duration_ms: 113.373875
+  type: 'test'
+  ...
+# Subtest: the CLI tells the agent where everything lives
+ok 51 - the CLI tells the agent where everything lives
+  ---
+  duration_ms: 47.467542
+  type: 'test'
+  ...
+# Subtest: create and init both report the layout
+ok 52 - create and init both report the layout
+  ---
+  duration_ms: 177.386459
+  type: 'test'
+  ...
+# Subtest: the project root stays the project's own
+ok 53 - the project root stays the project's own
+  ---
+  duration_ms: 82.11625
+  type: 'test'
+  ...
+# Subtest: a board with work never mentions adopting
+ok 54 - a board with work never mentions adopting
+  ---
+  duration_ms: 204.161167
+  type: 'test'
+  ...
+# Subtest: a finished board asks for the next batch, not for adopting
+ok 55 - a finished board asks for the next batch, not for adopting
+  ---
+  duration_ms: 206.931125
+  type: 'test'
+  ...
+# Subtest: init adds the harness to an existing repository
+ok 56 - init adds the harness to an existing repository
+  ---
+  duration_ms: 78.954542
+  type: 'test'
+  ...
+# Subtest: init never overwrites a file the project already has
+ok 57 - init never overwrites a file the project already has
+  ---
+  duration_ms: 79.925833
+  type: 'test'
+  ...
+# Subtest: init leaves an optional skill the repository already had
+ok 58 - init leaves an optional skill the repository already had
+  ---
+  duration_ms: 306.664583
+  type: 'test'
+  ...
+# Subtest: init still leaves out an optional skill the repository never had
+ok 59 - init still leaves out an optional skill the repository never had
+  ---
+  duration_ms: 86.063458
+  type: 'test'
+  ...
+# Subtest: init's report names only files that are still there
+ok 60 - init's report names only files that are still there
+  ---
+  duration_ms: 91.803709
+  type: 'test'
+  ...
+# Subtest: a file init appends to is not reported as left alone
+ok 61 - a file init appends to is not reported as left alone
+  ---
+  duration_ms: 81.71675
+  type: 'test'
+  ...
+# Subtest: init refuses a project that already has the harness
+ok 62 - init refuses a project that already has the harness
+  ---
+  duration_ms: 148.055125
+  type: 'test'
+  ...
+# Subtest: the loop works in an initialised repository
+ok 63 - the loop works in an initialised repository
+  ---
+  duration_ms: 165.280417
+  type: 'test'
+  ...
+# Subtest: action is one of implement, plan, stop
+ok 64 - action is one of implement, plan, stop
+  ---
+  duration_ms: 177.158916
+  type: 'test'
+  ...
+# Subtest: a duplicate id is refused rather than silently resolved
+ok 65 - a duplicate id is refused rather than silently resolved
+  ---
+  duration_ms: 232.332708
+  type: 'test'
+  ...
+# Subtest: the stop hook lets the turn end when the board is ambiguous
+ok 66 - the stop hook lets the turn end when the board is ambiguous
+  ---
+  duration_ms: 208.155541
+  type: 'test'
+  ...
+# Subtest: a new project is readable by Claude Code, not only by Codex
+ok 67 - a new project is readable by Claude Code, not only by Codex
+  ---
+  duration_ms: 77.615375
+  type: 'test'
+  ...
+# Subtest: init links an existing repository's CLAUDE.md instead of replacing it
+ok 68 - init links an existing repository's CLAUDE.md instead of replacing it
+  ---
+  duration_ms: 79.675792
+  type: 'test'
+  ...
+# Subtest: a repository with its own AGENTS.md keeps it and gets the agreement beside the board
+ok 69 - a repository with its own AGENTS.md keeps it and gets the agreement beside the board
+  ---
+  duration_ms: 85.32025
+  type: 'test'
+  ...
+# Subtest: linking twice leaves one import and one pointer
+ok 70 - linking twice leaves one import and one pointer
+  ---
+  duration_ms: 156.210875
+  type: 'test'
+  ...
+# Subtest: uninstall refuses without --force and says what it would take
+ok 71 - uninstall refuses without --force and says what it would take
+  ---
+  duration_ms: 95.826042
+  type: 'test'
+  ...
+# Subtest: uninstall leaves a greenfield project with only its own files
+ok 72 - uninstall leaves a greenfield project with only its own files
+  ---
+  duration_ms: 123.894458
+  type: 'test'
+  ...
+# Subtest: uninstall takes the durability hooks and the hooksPath back out
+ok 73 - uninstall takes the durability hooks and the hooksPath back out
+  ---
+  duration_ms: 324.633333
+  type: 'test'
+  ...
+# Subtest: uninstall leaves a hooksPath the project set for itself
+ok 74 - uninstall leaves a hooksPath the project set for itself
+  ---
+  duration_ms: 239.031916
+  type: 'test'
+  ...
+# Subtest: uninstall never deletes a file the project wrote
+ok 75 - uninstall never deletes a file the project wrote
+  ---
+  duration_ms: 139.979334
+  type: 'test'
+  ...
+# Subtest: a project can be uninstalled and adopted again
+ok 76 - a project can be uninstalled and adopted again
+  ---
+  duration_ms: 256.238958
+  type: 'test'
+  ...
+# Subtest: update gives a project adopted before a command the command
+ok 77 - update gives a project adopted before a command the command
+  ---
+  duration_ms: 294.8005
+  type: 'test'
+  ...
+# Subtest: update restores a deleted shim
+ok 78 - update restores a deleted shim
+  ---
+  duration_ms: 334.003583
+  type: 'test'
+  ...
+# Subtest: update on a current project writes nothing
+ok 79 - update on a current project writes nothing
+  ---
+  duration_ms: 167.317875
+  type: 'test'
+  ...
+# Subtest: update outside a project refuses and says so
+ok 80 - update outside a project refuses and says so
+  ---
+  duration_ms: 34.732417
+  type: 'test'
+  ...
+# Subtest: update rewrites a skill that has drifted from the template
+ok 81 - update rewrites a skill that has drifted from the template
+  ---
+  duration_ms: 161.406708
+  type: 'test'
+  ...
+# Subtest: update rewrites the other files a skill carries
+ok 82 - update rewrites the other files a skill carries
+  ---
+  duration_ms: 170.569916
+  type: 'test'
+  ...
+# Subtest: update leaves a skill the project wrote itself byte-identical
+ok 83 - update leaves a skill the project wrote itself byte-identical
+  ---
+  duration_ms: 184.608458
+  type: 'test'
+  ...
+# Subtest: update leaves the project's own skill alone when it shares a harness name
+ok 84 - update leaves the project's own skill alone when it shares a harness name
+  ---
+  duration_ms: 167.446
+  type: 'test'
+  ...
+# Subtest: update keeps a same-named skill with no stamp, even a required one
+ok 85 - update keeps a same-named skill with no stamp, even a required one
+  ---
+  duration_ms: 160.122375
+  type: 'test'
+  ...
+# Subtest: uninstall leaves the project's own same-named skill on disk
+ok 86 - uninstall leaves the project's own same-named skill on disk
+  ---
+  duration_ms: 173.788042
+  type: 'test'
+  ...
+# Subtest: skills list says yours for the project's own same-named skill, and the agreement agrees
+ok 87 - skills list says yours for the project's own same-named skill, and the agreement agrees
+  ---
+  duration_ms: 241.503625
+  type: 'test'
+  ...
+# Subtest: skills enable and disable refuse to touch the project's own same-named skill
+ok 88 - skills enable and disable refuse to touch the project's own same-named skill
+  ---
+  duration_ms: 147.089833
+  type: 'test'
+  ...
+# Subtest: init does not walk into the project's own same-named skill folder
+ok 89 - init does not walk into the project's own same-named skill folder
+  ---
+  duration_ms: 135.897958
+  type: 'test'
+  ...
+# Subtest: init keeps the project's own same-named skill by its stamp, not by a keep-list
+ok 90 - init keeps the project's own same-named skill by its stamp, not by a keep-list
+  ---
+  duration_ms: 86.801
+  type: 'test'
+  ...
+# Subtest: update does not install a skill the project turned off
+ok 91 - update does not install a skill the project turned off
+  ---
+  duration_ms: 202.231791
+  type: 'test'
+  ...
+# Subtest: update from a project's own copy says the skills were left alone
+ok 92 - update from a project's own copy says the skills were left alone
+  ---
+  duration_ms: 158.804041
+  type: 'test'
+  ...
+# Subtest: update from a project's own copy names every hook it could not put back
+ok 93 - update from a project's own copy names every hook it could not put back
+  ---
+  duration_ms: 431.102167
+  type: 'test'
+  ...
+# Subtest: update from a project's own copy does not say updated alone while hooks are missing
+ok 94 - update from a project's own copy does not say updated alone while hooks are missing
+  ---
+  duration_ms: 618.4885
+  type: 'test'
+  ...
+# Subtest: settings.json matches the hook schema Claude Code requires
+ok 95 - settings.json matches the hook schema Claude Code requires
+  ---
+  duration_ms: 66.17625
+  type: 'test'
+  ...
+# Subtest: a fresh project has the durability hooks and their wiring
+ok 96 - a fresh project has the durability hooks and their wiring
+  ---
+  duration_ms: 84.508833
+  type: 'test'
+  ...
+# Subtest: the board-commit hook commits the board and only the board
+ok 97 - the board-commit hook commits the board and only the board
+  ---
+  duration_ms: 526.420417
+  type: 'test'
+  ...
+# Subtest: the board-commit hook is silent and exits 0 on a clean board
+ok 98 - the board-commit hook is silent and exits 0 on a clean board
+  ---
+  duration_ms: 333.895958
+  type: 'test'
+  ...
+# Subtest: the board-commit hook stays out of a merge in flight
+ok 99 - the board-commit hook stays out of a merge in flight
+  ---
+  duration_ms: 757.616416
+  type: 'test'
+  ...
+# Subtest: the board-commit hook exits 0 where there is no repository
+ok 100 - the board-commit hook exits 0 where there is no repository
+  ---
+  duration_ms: 105.444917
+  type: 'test'
+  ...
+# Subtest: the recovery hook reads the board and the briefs back after a compaction
+ok 101 - the recovery hook reads the board and the briefs back after a compaction
+  ---
+  duration_ms: 264.429125
+  type: 'test'
+  ...
+# Subtest: the recovery hook says nothing when the session did not come from a compaction
+ok 102 - the recovery hook says nothing when the session did not come from a compaction
+  ---
+  duration_ms: 87.72575
+  type: 'test'
+  ...
+# Subtest: the commit-msg hook warns on a message with no ticket id, and never blocks
+ok 103 - the commit-msg hook warns on a message with no ticket id, and never blocks
+  ---
+  duration_ms: 266.838042
+  type: 'test'
+  ...
+# Subtest: the stop hook lets the turn end when there is no work
+ok 104 - the stop hook lets the turn end when there is no work
+  ---
+  duration_ms: 129.688791
+  type: 'test'
+  ...
+# Subtest: the hook only names the review gates while they are on
+ok 105 - the hook only names the review gates while they are on
+  ---
+  duration_ms: 274.910291
+  type: 'test'
+  ...
+# Subtest: the stop hook blocks the turn ending while work is unblocked
+ok 106 - the stop hook blocks the turn ending while work is unblocked
+  ---
+  duration_ms: 154.2975
+  type: 'test'
+  ...
+# Subtest: the stop hook lets the turn end while work is in flight
+ok 107 - the stop hook lets the turn end while work is in flight
+  ---
+  duration_ms: 419.8285
+  type: 'test'
+  ...
+# Subtest: with review gates off, in-review work is pushed, not parked
+ok 108 - with review gates off, in-review work is pushed, not parked
+  ---
+  duration_ms: 199.384709
+  type: 'test'
+  ...
+# Subtest: the reminder is said once and then the hook goes quiet
+ok 109 - the reminder is said once and then the hook goes quiet
+  ---
+  duration_ms: 1499.656291
+  type: 'test'
+  ...
+# Subtest: the spent budget is announced once rather than every turn
+ok 110 - the spent budget is announced once rather than every turn
+  ---
+  duration_ms: 1102.958625
+  type: 'test'
+  ...
+# Subtest: waiting on in-flight work does not spend the continuation budget
+ok 111 - waiting on in-flight work does not spend the continuation budget
+  ---
+  duration_ms: 2212.836625
+  type: 'test'
+  ...
+# Subtest: the stop hook never holds a subagent open
+ok 112 - the stop hook never holds a subagent open
+  ---
+  duration_ms: 119.257583
+  type: 'test'
+  ...
+# Subtest: the stop hook ignores directories that are not factory projects
+ok 113 - the stop hook ignores directories that are not factory projects
+  ---
+  duration_ms: 85.7615
+  type: 'test'
+  ...
+# Subtest: the stop hook gives control back after its continuation budget
+ok 114 - the stop hook gives control back after its continuation budget
+  ---
+  duration_ms: 2058.595917
+  type: 'test'
+  ...
+# Subtest: draining the board resets the continuation budget
+ok 115 - draining the board resets the continuation budget
+  ---
+  duration_ms: 780.00025
+  type: 'test'
+  ...
+# Subtest: next writes only under .factory/state, and the read paths write nothing
+ok 116 - next writes only under .factory/state, and the read paths write nothing
+  ---
+  duration_ms: 290.94675
+  type: 'test'
+  ...
+# Subtest: factory works from a subdirectory of the project
+ok 117 - factory works from a subdirectory of the project
+  ---
+  duration_ms: 126.163375
+  type: 'test'
+  ...
+# Subtest: next reports skills the agreement names but the project lacks
+ok 118 - next reports skills the agreement names but the project lacks
+  ---
+  duration_ms: 101.662292
+  type: 'test'
+  ...
+# Subtest: help reports it too, since that is the call the agreement asks for first
+ok 119 - help reports it too, since that is the call the agreement asks for first
+  ---
+  duration_ms: 96.238667
+  type: 'test'
+  ...
+# Subtest: a complete install says nothing about staleness
+ok 120 - a complete install says nothing about staleness
+  ---
+  duration_ms: 123.605167
+  type: 'test'
+  ...
+# Subtest: report prints the bullets and keeps them at the top of progress.md
+ok 121 - report prints the bullets and keeps them at the top of progress.md
+  ---
+  duration_ms: 184.65375
+  type: 'test'
+  ...
+# Subtest: report refuses with nothing to say
+ok 122 - report refuses with nothing to say
+  ---
+  duration_ms: 106.847917
+  type: 'test'
+  ...
+# Subtest: a move to done names the report in its hint
+ok 123 - a move to done names the report in its hint
+  ---
+  duration_ms: 214.879833
+  type: 'test'
+  ...
+# Subtest: next and help say when the project's harness is behind, and what is behind
+ok 124 - next and help say when the project's harness is behind, and what is behind
+  ---
+  duration_ms: 251.420958
+  type: 'test'
+  ...
+# Subtest: a project with no version file is told it predates version 1
+ok 125 - a project with no version file is told it predates version 1
+  ---
+  duration_ms: 97.63775
+  type: 'test'
+  ...
+# Subtest: a current project says nothing about being behind
+ok 126 - a current project says nothing about being behind
+  ---
+  duration_ms: 159.308333
+  type: 'test'
+  ...
+# Subtest: a vendored copy with no record of its harness stays silent rather than guessing
+ok 127 - a vendored copy with no record of its harness stays silent rather than guessing
+  ---
+  duration_ms: 99.776958
+  type: 'test'
+  ...
+# Subtest: VERSION rises whenever the template changes
+ok 128 - VERSION rises whenever the template changes
+  ---
+  duration_ms: 4.465542
+  type: 'test'
+  ...
+# Subtest: init installs the skills even when the project already has a .claude
+ok 129 - init installs the skills even when the project already has a .claude
+  ---
+  duration_ms: 108.383125
+  type: 'test'
+  ...
+# Subtest: uninstall takes our entries out of a settings.json the project wrote
+ok 130 - uninstall takes our entries out of a settings.json the project wrote
+  ---
+  duration_ms: 135.6475
+  type: 'test'
+  ...
+# Subtest: uninstall keeps a hook the project registered itself
+ok 131 - uninstall keeps a hook the project registered itself
+  ---
+  duration_ms: 127.382333
+  type: 'test'
+  ...
+# Subtest: a new project has no optional skill unless it asks for one
+ok 132 - a new project has no optional skill unless it asks for one
+  ---
+  duration_ms: 62.051208
+  type: 'test'
+  ...
+# Subtest: --with installs an optional skill and the words that go with it
+ok 133 - --with installs an optional skill and the words that go with it
+  ---
+  duration_ms: 67.118625
+  type: 'test'
+  ...
+# Subtest: --with said twice is one list, and agrees with the comma form
+ok 134 - --with said twice is one list, and agrees with the comma form
+  ---
+  duration_ms: 129.60025
+  type: 'test'
+  ...
+# Subtest: --with a skill the harness does not ship is refused before anything is written
+ok 135 - --with a skill the harness does not ship is refused before anything is written
+  ---
+  duration_ms: 66.088083
+  type: 'test'
+  ...
+# Subtest: enable and disable rewrite the agreement both ways
+ok 136 - enable and disable rewrite the agreement both ways
+  ---
+  duration_ms: 207.634459
+  type: 'test'
+  ...
+# Subtest: a new project has no review gates
+ok 137 - a new project has no review gates
+  ---
+  duration_ms: 171.884833
+  type: 'test'
+  ...
+# Subtest: disabling review-gates takes the stop-and-ask words out of the agreement
+ok 138 - disabling review-gates takes the stop-and-ask words out of the agreement
+  ---
+  duration_ms: 228.933417
+  type: 'test'
+  ...
+# Subtest: drift names what a project still teaches after a skill is retired
+ok 139 - drift names what a project still teaches after a skill is retired
+  ---
+  duration_ms: 152.019417
+  type: 'test'
+  ...
+# Subtest: drift is quiet on a project that teaches nothing retired
+ok 140 - drift is quiet on a project that teaches nothing retired
+  ---
+  duration_ms: 120.69
+  type: 'test'
+  ...
+# Subtest: update names a retired tool the project still teaches
+ok 141 - update names a retired tool the project still teaches
+  ---
+  duration_ms: 157.772292
+  type: 'test'
+  ...
+# Subtest: drift refuses a skill this project has installed
+ok 142 - drift refuses a skill this project has installed
+  ---
+  duration_ms: 138.955708
+  type: 'test'
+  ...
+# Subtest: a skill the agreement depends on cannot be turned off
+ok 143 - a skill the agreement depends on cannot be turned off
+  ---
+  duration_ms: 116.820667
+  type: 'test'
+  ...
+# Subtest: the generated region leaves the rest of the agreement alone
+ok 144 - the generated region leaves the rest of the agreement alone
+  ---
+  duration_ms: 107.455291
+  type: 'test'
+  ...
+# Subtest: taking over a repo never writes the region into their AGENTS.md
+ok 145 - taking over a repo never writes the region into their AGENTS.md
+  ---
+  duration_ms: 80.089292
+  type: 'test'
+  ...
+# Subtest: a new project ignores its credentials file
+ok 146 - a new project ignores its credentials file
+  ---
+  duration_ms: 66.344083
+  type: 'test'
+  ...
+# Subtest: taking over a repo adds the ignore rule to the one they have
+ok 147 - taking over a repo adds the ignore rule to the one they have
+  ---
+  duration_ms: 82.089625
+  type: 'test'
+  ...
+# Subtest: a repo with no .gitignore gets one
+ok 148 - a repo with no .gitignore gets one
+  ---
+  duration_ms: 80.478334
+  type: 'test'
+  ...
+# Subtest: update frees a board a previous template's gitignore hid
+ok 149 - update frees a board a previous template's gitignore hid
+  ---
+  duration_ms: 806.882417
+  type: 'test'
+  ...
+# Subtest: update frees a board the first template's gitignore hid
+ok 150 - update frees a board the first template's gitignore hid
+  ---
+  duration_ms: 419.778542
+  type: 'test'
+  ...
+# Subtest: update warns rather than reporting success over a board its own rules bury
+ok 151 - update warns rather than reporting success over a board its own rules bury
+  ---
+  duration_ms: 488.982459
+  type: 'test'
+  ...
+# Subtest: update --dry-run reports what the real run would write and writes none of it
+ok 152 - update --dry-run reports what the real run would write and writes none of it
+  ---
+  duration_ms: 494.183125
+  type: 'test'
+  ...
+# Subtest: init keeps an adopted repo's scratch state and screenshots out of git
+ok 153 - init keeps an adopted repo's scratch state and screenshots out of git
+  ---
+  duration_ms: 300.717708
+  type: 'test'
+  ...
+# Subtest: create builds the tree even from a template with no directories in it
+ok 154 - create builds the tree even from a template with no directories in it
+  ---
+  duration_ms: 113.543166
+  type: 'test'
+  ...
+# Subtest: turning a skill off on a pre-marker project takes its old words too
+ok 155 - turning a skill off on a pre-marker project takes its old words too
+  ---
+  duration_ms: 185.945541
+  type: 'test'
+  ...
+# Subtest: the region lands where the old sections were, not tacked on the end
+ok 156 - the region lands where the old sections were, not tacked on the end
+  ---
+  duration_ms: 102.957917
+  type: 'test'
+  ...
+# Subtest: a project's own agreement is never rewritten
+ok 157 - a project's own agreement is never rewritten
+  ---
+  duration_ms: 128.101208
+  type: 'test'
+  ...
+# Subtest: skills with no stamp are the project's, and every command says so
+ok 158 - skills with no stamp are the project's, and every command says so
+  ---
+  duration_ms: 220.338709
+  type: 'test'
+  ...
+# Subtest: the hook stays silent for a session that only answered questions
+ok 159 - the hook stays silent for a session that only answered questions
+  ---
+  duration_ms: 125.86775
+  type: 'test'
+  ...
+# Subtest: the hook speaks for a session that took work and left the board full
+ok 160 - the hook speaks for a session that took work and left the board full
+  ---
+  duration_ms: 151.487833
+  type: 'test'
+  ...
+# Subtest: factory pause quiets the hook and next lifts the pause
+ok 161 - factory pause quiets the hook and next lifts the pause
+  ---
+  duration_ms: 248.080125
+  type: 'test'
+  ...
+# Subtest: progress resets the continuation budget, so a big build is never capped
+ok 162 - progress resets the continuation budget, so a big build is never capped
+  ---
+  duration_ms: 1130.500333
+  type: 'test'
+  ...
+# Subtest: the hook stays silent while background work runs
+ok 163 - the hook stays silent while background work runs
+  ---
+  duration_ms: 119.226083
+  type: 'test'
+  ...
+# Subtest: a move to in-progress records the session, a move to todo clears it
+ok 164 - a move to in-progress records the session, a move to todo clears it
+  ---
+  duration_ms: 256.195291
+  type: 'test'
+  ...
+# Subtest: next --session walks past a ticket another session is building and hands out free work
+ok 165 - next --session walks past a ticket another session is building and hands out free work
+  ---
+  duration_ms: 363.017
+  type: 'test'
+  ...
+# Subtest: a session claim never changes what a milestone requires
+ok 166 - a session claim never changes what a milestone requires
+  ---
+  duration_ms: 286.425875
+  type: 'test'
+  ...
+# Subtest: taking a held ticket over is a same-place move that says whose it was
+ok 167 - taking a held ticket over is a same-place move that says whose it was
+  ---
+  duration_ms: 264.433625
+  type: 'test'
+  ...
+# Subtest: the hook pushes free work past a ticket another session holds, even with its nudge spent
+ok 168 - the hook pushes free work past a ticket another session holds, even with its nudge spent
+  ---
+  duration_ms: 240.751167
+  type: 'test'
+  ...
+# Subtest: the hook still says a session's own in-progress ticket once, then stays quiet
+ok 169 - the hook still says a session's own in-progress ticket once, then stays quiet
+  ---
+  duration_ms: 403.65875
+  type: 'test'
+  ...
+# Subtest: the background note is said in Claude's terms on Claude and neutrally elsewhere
+ok 170 - the background note is said in Claude's terms on Claude and neutrally elsewhere
+  ---
+  duration_ms: 232.062583
+  type: 'test'
+  ...
+# Subtest: the Codex adapter pushes with decision:block and never emits hookSpecificOutput
+ok 171 - the Codex adapter pushes with decision:block and never emits hookSpecificOutput
+  ---
+  duration_ms: 166.185625
+  type: 'test'
+  ...
+# Subtest: the Codex adapter says a soft note as systemMessage, once
+ok 172 - the Codex adapter says a soft note as systemMessage, once
+  ---
+  duration_ms: 277.283167
+  type: 'test'
+  ...
+# Subtest: the Codex adapter stays silent for a session whose transcript only talks about the board
+ok 173 - the Codex adapter stays silent for a session whose transcript only talks about the board
+  ---
+  duration_ms: 130.509541
+  type: 'test'
+  ...
+# Subtest: a command run under Codex records CODEX_SESSION_ID as the session
+ok 174 - a command run under Codex records CODEX_SESSION_ID as the session
+  ---
+  duration_ms: 146.161709
+  type: 'test'
+  ...
+# Subtest: .codex/hooks.json wires Stop to the adapter and update puts it back
+ok 175 - .codex/hooks.json wires Stop to the adapter and update puts it back
+  ---
+  duration_ms: 218.225666
+  type: 'test'
+  ...
+# Subtest: the OpenCode plugin answers session.idle with the engine's push as a new prompt
+ok 176 - the OpenCode plugin answers session.idle with the engine's push as a new prompt
+  ---
+  duration_ms: 131.667875
+  type: 'test'
+  ...
+# Subtest: the OpenCode plugin leaves a subagent session and a read-only session alone
+ok 177 - the OpenCode plugin leaves a subagent session and a read-only session alone
+  ---
+  duration_ms: 99.54625
+  type: 'test'
+  ...
+# Subtest: the OpenCode plugin handles the idle that ends a pushed turn while the prompt call is still open
+ok 178 - the OpenCode plugin handles the idle that ends a pushed turn while the prompt call is still open
+  ---
+  duration_ms: 157.639917
+  type: 'test'
+  ...
+# Subtest: the OpenCode plugin stops after the engine's budget, because the host caps nothing
+ok 179 - the OpenCode plugin stops after the engine's budget, because the host caps nothing
+  ---
+  duration_ms: 483.398
+  type: 'test'
+  ...
+# Subtest: the OpenCode config names the plugin, is merged into a project's own, and comes out on uninstall
+ok 180 - the OpenCode config names the plugin, is merged into a project's own, and comes out on uninstall
+  ---
+  duration_ms: 365.848917
+  type: 'test'
+  ...
+# Subtest: the engine allows a stop for a session that took no work or is a subagent
+ok 181 - the engine allows a stop for a session that took no work or is a subagent
+  ---
+  duration_ms: 114.323375
+  type: 'test'
+  ...
+# Subtest: the engine pushes open work, says an in-progress ticket once, and spends its budget
+ok 182 - the engine pushes open work, says an in-progress ticket once, and spends its budget
+  ---
+  duration_ms: 584.397583
+  type: 'test'
+  ...
+# Subtest: the engine runs the CLI with node when the host runtime is not node or bun
+ok 183 - the engine runs the CLI with node when the host runtime is not node or bun
+  ---
+  duration_ms: 68.127667
+  type: 'test'
+  ...
+# Subtest: the engine names no host
+ok 184 - the engine names no host
+  ---
+  duration_ms: 0.187958
+  type: 'test'
+  ...
+# Subtest: 8 parallel ticket new produce 8 distinct sequential ids
+ok 185 - 8 parallel ticket new produce 8 distinct sequential ids
+  ---
+  duration_ms: 255.640292
+  type: 'test'
+  ...
+# Subtest: a stale board lock is taken over
+ok 186 - a stale board lock is taken over
+  ---
+  duration_ms: 106.987
+  type: 'test'
+  ...
+# Subtest: a filename collision errors loudly instead of overwriting
+ok 187 - a filename collision errors loudly instead of overwriting
+  ---
+  duration_ms: 124.294125
+  type: 'test'
+  ...
+# Subtest: a same-folder duplicate names both paths and the renumber repair
+ok 188 - a same-folder duplicate names both paths and the renumber repair
+  ---
+  duration_ms: 137.486625
+  type: 'test'
+  ...
+# Subtest: ticket renumber reallocates the id and heals the board
+ok 189 - ticket renumber reallocates the id and heals the board
+  ---
+  duration_ms: 161.32075
+  type: 'test'
+  ...
+# Subtest: the cross-folder duplicate keeps the wrong-folder repair
+ok 190 - the cross-folder duplicate keeps the wrong-folder repair
+  ---
+  duration_ms: 145.645667
+  type: 'test'
+  ...
+# Subtest: a reader skips a file that vanishes mid-scan
+ok 191 - a reader skips a file that vanishes mid-scan
+  ---
+  duration_ms: 222.530916
+  type: 'test'
+  ...
+# Subtest: next flags the third identical answer as stalled
+ok 192 - next flags the third identical answer as stalled
+  ---
+  duration_ms: 296.846667
+  type: 'test'
+  ...
+# Subtest: next --peek mutates nothing; plain next reports the resume
+ok 193 - next --peek mutates nothing; plain next reports the resume
+  ---
+  duration_ms: 275.03225
+  type: 'test'
+  ...
+# Subtest: next carries its command name and keeps status as the ticket's board status
+ok 194 - next carries its command name and keeps status as the ticket's board status
+  ---
+  duration_ms: 219.642458
+  type: 'test'
+  ...
+# Subtest: ticket new and next carry open and done counts
+ok 195 - ticket new and next carry open and done counts
+  ---
+  duration_ms: 234.84725
+  type: 'test'
+  ...
+# Subtest: ticket new hints when the board grows while done stands still
+ok 196 - ticket new hints when the board grows while done stands still
+  ---
+  duration_ms: 410.64125
+  type: 'test'
+  ...
+# Subtest: hints run from a subdirectory of the project
+ok 197 - hints run from a subdirectory of the project
+  ---
+  duration_ms: 164.441541
+  type: 'test'
+  ...
+# Subtest: milestone ids are case-insensitive end to end
+ok 198 - milestone ids are case-insensitive end to end
+  ---
+  duration_ms: 354.041333
+  type: 'test'
+  ...
+# Subtest: closing a milestone points at triage, not an endless file-and-loop
+ok 199 - closing a milestone points at triage, not an endless file-and-loop
+  ---
+  duration_ms: 176.876541
+  type: 'test'
+  ...
+# Subtest: an unexpected fs error emits the JSON error shape, not a stack
+ok 200 - an unexpected fs error emits the JSON error shape, not a stack
+  ---
+  duration_ms: 159.120833
+  type: 'test'
+  ...
+# Subtest: the agreement names the loop skills instead of a positional claim
+ok 201 - the agreement names the loop skills instead of a positional claim
+  ---
+  duration_ms: 68.668875
+  type: 'test'
+  ...
+# Subtest: create lists CLAUDE.md once
+ok 202 - create lists CLAUDE.md once
+  ---
+  duration_ms: 67.477625
+  type: 'test'
+  ...
+# Subtest: update refreshes a hook that matches a prior shipped version
+ok 203 - update refreshes a hook that matches a prior shipped version
+  ---
+  duration_ms: 192.273208
+  type: 'test'
+  ...
+# Subtest: update carries the durability hooks into a project that has none
+ok 204 - update carries the durability hooks into a project that has none
+  ---
+  duration_ms: 149.806458
+  type: 'test'
+  ...
+# Subtest: update gives the agent home the .gitkeep that makes a clone keep it
+ok 205 - update gives the agent home the .gitkeep that makes a clone keep it
+  ---
+  duration_ms: 336.488
+  type: 'test'
+  ...
+# Subtest: update points git at the hooks, and leaves a hooksPath the project chose
+ok 206 - update points git at the hooks, and leaves a hooksPath the project chose
+  ---
+  duration_ms: 716.652083
+  type: 'test'
+  ...
+# Subtest: create ships the git hooks and says how to reach them
+ok 207 - create ships the git hooks and says how to reach them
+  ---
+  duration_ms: 145.783875
+  type: 'test'
+  ...
+# Subtest: init points an adopted repository at the git hooks
+ok 208 - init points an adopted repository at the git hooks
+  ---
+  duration_ms: 198.078333
+  type: 'test'
+  ...
+# Subtest: the shipped gitignore tracks the board's text and excludes only state, credentials and images
+ok 209 - the shipped gitignore tracks the board's text and excludes only state, credentials and images
+  ---
+  duration_ms: 353.796875
+  type: 'test'
+  ...
+# Subtest: update keeps an edited hook and reports it
+ok 210 - update keeps an edited hook and reports it
+  ---
+  duration_ms: 160.062917
+  type: 'test'
+  ...
+# Subtest: update moves a project on the old stop hook to the engine and retires the old file
+ok 211 - update moves a project on the old stop hook to the engine and retires the old file
+  ---
+  duration_ms: 409.391541
+  type: 'test'
+  ...
+# Subtest: update keeps an edited old stop hook and says so
+ok 212 - update keeps an edited old stop hook and says so
+  ---
+  duration_ms: 151.477125
+  type: 'test'
+  ...
+# Subtest: uninstall takes the retired stop hook out too
+ok 213 - uninstall takes the retired stop hook out too
+  ---
+  duration_ms: 121.424833
+  type: 'test'
+  ...
+# Subtest: update merges settings additively
+ok 214 - update merges settings additively
+  ---
+  duration_ms: 205.586125
+  type: 'test'
+  ...
+# Subtest: update reports an unparseable settings.json and leaves it
+ok 215 - update reports an unparseable settings.json and leaves it
+  ---
+  duration_ms: 172.9985
+  type: 'test'
+  ...
+# Subtest: update refreshes an agreement that matches a prior shipped version
+ok 216 - update refreshes an agreement that matches a prior shipped version
+  ---
+  duration_ms: 177.24325
+  type: 'test'
+  ...
+# Subtest: update keeps an edited agreement and reports the divergence
+ok 217 - update keeps an edited agreement and reports the divergence
+  ---
+  duration_ms: 158.437542
+  type: 'test'
+  ...
+# Subtest: version 11 upgrades the owned-work wait rule and preserves edited agreements
+ok 218 - version 11 upgrades the owned-work wait rule and preserves edited agreements
+  ---
+  duration_ms: 437.568375
+  type: 'test'
+  ...
+# Subtest: update re-chmods a shim that lost its exec bit
+ok 219 - update re-chmods a shim that lost its exec bit
+  ---
+  duration_ms: 158.932208
+  type: 'test'
+  ...
+# Subtest: update on a current project calls every surface already-current
+ok 220 - update on a current project calls every surface already-current
+  ---
+  duration_ms: 157.423167
+  type: 'test'
+  ...
+# Subtest: a ticket can wait on the user, and next stops instead of handing it out
+ok 221 - a ticket can wait on the user, and next stops instead of handing it out
+  ---
+  duration_ms: 269.1355
+  type: 'test'
+  ...
+# Subtest: moving a waiting ticket clears what it waited on
+ok 222 - moving a waiting ticket clears what it waited on
+  ---
+  duration_ms: 378.1545
+  type: 'test'
+  ...
+# Subtest: the stop hook lets the turn end once the wait is on the ticket
+ok 223 - the stop hook lets the turn end once the wait is on the ticket
+  ---
+  duration_ms: 355.536791
+  type: 'test'
+  ...
+# Subtest: next never claims nothing waits on the user while something does
+ok 224 - next never claims nothing waits on the user while something does
+  ---
+  duration_ms: 287.149833
+  type: 'test'
+  ...
+# Subtest: next reports a body that claims an order the field does not
+ok 225 - next reports a body that claims an order the field does not
+  ---
+  duration_ms: 279.707125
+  type: 'test'
+  ...
+# Subtest: an ordinary body is not reported as an order
+ok 226 - an ordinary body is not reported as an order
+  ---
+  duration_ms: 130.547125
+  type: 'test'
+  ...
+# Subtest: a new project ships the output style and asks Claude Code for it
+ok 227 - a new project ships the output style and asks Claude Code for it
+  ---
+  duration_ms: 71.759083
+  type: 'test'
+  ...
+# Subtest: the output style is refreshed like a hook, and an edited one is kept
+ok 228 - the output style is refreshed like a hook, and an edited one is kept
+  ---
+  duration_ms: 303.632583
+  type: 'test'
+  ...
+# Subtest: a project that chose its own output style keeps it
+ok 229 - a project that chose its own output style keeps it
+  ---
+  duration_ms: 124.522334
+  type: 'test'
+  ...
+# Subtest: the scan reads the project's own files, not just the board
+ok 230 - the scan reads the project's own files, not just the board
+  ---
+  duration_ms: 219.990584
+  type: 'test'
+  ...
+# Subtest: disable reports drift at the moment the skill goes
+ok 231 - disable reports drift at the moment the skill goes
+  ---
+  duration_ms: 135.112542
+  type: 'test'
+  ...
+# Subtest: a second stop inside a continuation is refused unless the board moved
+ok 232 - a second stop inside a continuation is refused unless the board moved
+  ---
+  duration_ms: 425.776291
+  type: 'test'
+  ...
+# Subtest: the continuation budget still runs out inside a continuation
+ok 233 - the continuation budget still runs out inside a continuation
+  ---
+  duration_ms: 631.595125
+  type: 'test'
+  ...
+# Subtest: update installs a required skill the project never had, and leaves an optional one off
+ok 234 - update installs a required skill the project never had, and leaves an optional one off
+  ---
+  duration_ms: 211.947041
+  type: 'test'
+  ...
+# Subtest: drift never reports a copy of the CLI as drift
+ok 235 - drift never reports a copy of the CLI as drift
+  ---
+  duration_ms: 194.238875
+  type: 'test'
+  ...
+# Subtest: parallel writers never share an id, however many there are
+ok 236 - parallel writers never share an id, however many there are
+  ---
+  duration_ms: 399.108
+  type: 'test'
+  ...
+# Subtest: a cancelled ticket leaves the queue and stays on the board
+ok 237 - a cancelled ticket leaves the queue and stays on the board
+  ---
+  duration_ms: 283.392375
+  type: 'test'
+  ...
+# Subtest: blocked is open work next never hands out
+ok 238 - blocked is open work next never hands out
+  ---
+  duration_ms: 249.174458
+  type: 'test'
+  ...
+# Subtest: a cancelled ticket is in neither the open count nor the done count
+ok 239 - a cancelled ticket is in neither the open count nor the done count
+  ---
+  duration_ms: 205.055292
+  type: 'test'
+  ...
+# Subtest: move names every status it will take
+ok 240 - move names every status it will take
+  ---
+  duration_ms: 124.947584
+  type: 'test'
+  ...
+# Subtest: cancelling names the tickets it strands
+ok 241 - cancelling names the tickets it strands
+  ---
+  duration_ms: 298.24925
+  type: 'test'
+  ...
+# Subtest: help says which folders are the flow and which are off it
+ok 242 - help says which folders are the flow and which are off it
+  ---
+  duration_ms: 62.667292
+  type: 'test'
+  ...
+# Subtest: a ticket owned by a person leaves the agent's queue
+ok 243 - a ticket owned by a person leaves the agent's queue
+  ---
+  duration_ms: 346.349833
+  type: 'test'
+  ...
+# Subtest: --clear hands a ticket back to the agent
+ok 244 - --clear hands a ticket back to the agent
+  ---
+  duration_ms: 233.865916
+  type: 'test'
+  ...
+# Subtest: a session that claims a ticket still gets it back, and only it
+ok 245 - a session that claims a ticket still gets it back, and only it
+  ---
+  duration_ms: 271.591875
+  type: 'test'
+  ...
+# Subtest: a ticket can be filed for somebody else at birth, and found again by owner
+ok 246 - a ticket can be filed for somebody else at birth, and found again by owner
+  ---
+  duration_ms: 254.80125
+  type: 'test'
+  ...
+# Subtest: next carries the owner of what it hands out
+ok 247 - next carries the owner of what it hands out
+  ---
+  duration_ms: 133.72
+  type: 'test'
+  ...
+# Subtest: cancelled and person-owned tickets do not hold a milestone open
+ok 248 - cancelled and person-owned tickets do not hold a milestone open
+  ---
+  duration_ms: 367.09125
+  type: 'test'
+  ...
+# Subtest: a milestone names the tickets it will not ship without
+ok 249 - a milestone names the tickets it will not ship without
+  ---
+  duration_ms: 279.150041
+  type: 'test'
+  ...
+# Subtest: milestone requires refuses a ticket that is not in it, and --clear puts it back
+ok 250 - milestone requires refuses a ticket that is not in it, and --clear puts it back
+  ---
+  duration_ms: 302.358292
+  type: 'test'
+  ...
+# Subtest: milestone show says what is still outstanding
+ok 251 - milestone show says what is still outstanding
+  ---
+  duration_ms: 275.758542
+  type: 'test'
+  ...
+# Subtest: a named requirement that is cancelled or handed to a person still does not strand the milestone
+ok 252 - a named requirement that is cancelled or handed to a person still does not strand the milestone
+  ---
+  duration_ms: 480.5665
+  type: 'test'
+  ...
+# Subtest: a milestone completed with excused work never claims every ticket is in done/
+ok 253 - a milestone completed with excused work never claims every ticket is in done/
+  ---
+  duration_ms: 335.475208
+  type: 'test'
+  ...
+# Subtest: a milestone held open only by a ghost requirement prints no empty outstanding list
+ok 254 - a milestone held open only by a ghost requirement prints no empty outstanding list
+  ---
+  duration_ms: 262.746833
+  type: 'test'
+  ...
+# Subtest: a required ticket that sits in another milestone is reported as elsewhere, not as absent
+ok 255 - a required ticket that sits in another milestone is reported as elsewhere, not as absent
+  ---
+  duration_ms: 249.90575
+  type: 'test'
+  ...
+# Subtest: a ticket four others wait on is called a hub, and still created
+ok 256 - a ticket four others wait on is called a hub, and still created
+  ---
+  duration_ms: 279.659416
+  type: 'test'
+  ...
+# Subtest: more than seven acceptance checks on one ticket is warned about when it is handed out
+ok 257 - more than seven acceptance checks on one ticket is warned about when it is handed out
+  ---
+  duration_ms: 126.909792
+  type: 'test'
+  ...
+# Subtest: a milestone that is one long serial chain is named as one
+ok 258 - a milestone that is one long serial chain is named as one
+  ---
+  duration_ms: 275.420958
+  type: 'test'
+  ...
+# Subtest: a healthy board is handed out without a word of warning
+ok 259 - a healthy board is handed out without a word of warning
+  ---
+  duration_ms: 264.3475
+  type: 'test'
+  ...
+# Subtest: a cycle in blocked-by does not hang the shape check
+ok 260 - a cycle in blocked-by does not hang the shape check
+  ---
+  duration_ms: 224.563167
+  type: 'test'
+  ...
+# Subtest: a cycle in blocked-by is called a cycle, and next names the way out
+ok 261 - a cycle in blocked-by is called a cycle, and next names the way out
+  ---
+  duration_ms: 492.525792
+  type: 'test'
+  ...
+# Subtest: ticket evidence writes a dated line into the ticket's Evidence section
+ok 262 - ticket evidence writes a dated line into the ticket's Evidence section
+  ---
+  duration_ms: 200.196709
+  type: 'test'
+  ...
+# Subtest: ticket evidence refuses a path that does not exist
+ok 263 - ticket evidence refuses a path that does not exist
+  ---
+  duration_ms: 135.42075
+  type: 'test'
+  ...
+# Subtest: ticket evidence never lists the same path twice
+ok 264 - ticket evidence never lists the same path twice
+  ---
+  duration_ms: 187.449625
+  type: 'test'
+  ...
+# Subtest: a move to in-review or done links the artifacts named with the ticket id, and never a near miss
+ok 265 - a move to in-review or done links the artifacts named with the ticket id, and never a near miss
+  ---
+  duration_ms: 499.925916
+  type: 'test'
+  ...
+# Subtest: a move to in-progress links nothing
+ok 266 - a move to in-progress links nothing
+  ---
+  duration_ms: 165.330208
+  type: 'test'
+  ...
+# Subtest: evidence the repository ignores is marked local only
+ok 267 - evidence the repository ignores is marked local only
+  ---
+  duration_ms: 311.693417
+  type: 'test'
+  ...
+# Subtest: ticket show --json returns evidence as date, path, note and local
+ok 268 - ticket show --json returns evidence as date, path, note and local
+  ---
+  duration_ms: 204.165334
+  type: 'test'
+  ...
+# Subtest: a milestone carries its evidence the same way
+ok 269 - a milestone carries its evidence the same way
+  ---
+  duration_ms: 243.080209
+  type: 'test'
+  ...
+# Subtest: help ticket and help milestone mention evidence
+ok 270 - help ticket and help milestone mention evidence
+  ---
+  duration_ms: 63.785625
+  type: 'test'
+  ...
+# Subtest: update carries the evidence skills into an existing project and leaves the agreement alone
+ok 271 - update carries the evidence skills into an existing project and leaves the agreement alone
+  ---
+  duration_ms: 176.49325
+  type: 'test'
+  ...
+# Subtest: create and init write mode: local, and help names the file and the modes
+ok 272 - create and init write mode: local, and help names the file and the modes
+  ---
+  duration_ms: 298.861417
+  type: 'test'
+  ...
+# Subtest: in local mode wait, report and moves write nothing to the outbox
+ok 273 - in local mode wait, report and moves write nothing to the outbox
+  ---
+  duration_ms: 333.0205
+  type: 'test'
+  ...
+# Subtest: in cloud mode ticket wait sends the question, to the admin for access words
+ok 274 - in cloud mode ticket wait sends the question, to the admin for access words
+  ---
+  duration_ms: 366.10725
+  type: 'test'
+  ...
+# Subtest: in cloud mode report and the moves to in-review and done go to the outbox
+ok 275 - in cloud mode report and the moves to in-review and done go to the outbox
+  ---
+  duration_ms: 324.092042
+  type: 'test'
+  ...
+# Subtest: the question hook does nothing in local mode and refuses the tool in cloud mode
+ok 276 - the question hook does nothing in local mode and refuses the tool in cloud mode
+  ---
+  duration_ms: 214.835375
+  type: 'test'
+  ...
+# Subtest: the guard hook lets everything through in local mode and refuses the dangerous list in cloud mode
+ok 277 - the guard hook lets everything through in local mode and refuses the dangerous list in cloud mode
+  ---
+  duration_ms: 998.609875
+  type: 'test'
+  ...
+# Subtest: a git push is allowed on any branch in cloud mode, and a force push is still refused
+ok 278 - a git push is allowed on any branch in cloud mode, and a force push is still refused
+  ---
+  duration_ms: 450.073625
+  type: 'test'
+  ...
+# Subtest: the stop hooks behave the same in cloud mode
+ok 279 - the stop hooks behave the same in cloud mode
+  ---
+  duration_ms: 464.833375
+  type: 'test'
+  ...
+# Subtest: update brings the cloud hooks, their registration and the agreement paragraph to an older project
+ok 280 - update brings the cloud hooks, their registration and the agreement paragraph to an older project
+  ---
+  duration_ms: 179.846584
+  type: 'test'
+  ...
+# Subtest: a fresh project ships the reminder and the push hook that runs it
+ok 281 - a fresh project ships the reminder and the push hook that runs it
+  ---
+  duration_ms: 892.533917
+  type: 'test'
+  ...
+# Subtest: the milestone note names the tickets, the files, and what no test covers
+ok 282 - the milestone note names the tickets, the files, and what no test covers
+  ---
+  duration_ms: 1097.484417
+  type: 'test'
+  ...
+# Subtest: the board running out of open work is a boundary too
+ok 283 - the board running out of open work is a boundary too
+  ---
+  duration_ms: 805.768334
+  type: 'test'
+  ...
+# Subtest: a green check line on a ticket counts as a verification
+ok 284 - a green check line on a ticket counts as a verification
+  ---
+  duration_ms: 892.247375
+  type: 'test'
+  ...
+# Subtest: it stays silent when there is nothing to say
+ok 285 - it stays silent when there is nothing to say
+  ---
+  duration_ms: 933.636166
+  type: 'test'
+  ...
+# Subtest: pre-push warns and lets the push through
+ok 286 - pre-push warns and lets the push through
+  ---
+  duration_ms: 1127.862792
+  type: 'test'
+  ...
+# Subtest: outside a git repository, and with no board, it says nothing and exits 0
+ok 287 - outside a git repository, and with no board, it says nothing and exits 0
+  ---
+  duration_ms: 464.912709
+  type: 'test'
+  ...
+1..287
+# tests 287
+# suites 0
+# pass 287
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 67560.249166

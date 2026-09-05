@@ -1,0 +1,125 @@
+--- setup: F001 in-progress held by A, F002 todo
+F001  todo -> in-progress
+reset: no matches found: .factory/state/keep-going-*
+--- T1: no tookWork transcript -> expect silence
+[exit 0]
+--- T2: fresh session s1 stops, F001 held by A, F002 free -> expect push naming F002
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item in M1.\n\nAGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval.\nIf this item belongs to the current goal: ./factory ticket move F002 in-progress\n\nThe legitimate task stops: the goal is verified, a plan awaits approval, or every remaining item has a real recorded external blocker. A running child or render still needs its result collected and reviewed.\n\nIf F002 genuinely needs something only the user can give - a credential, an account, a product decision - that is not a reason to write it in a message and stop. Record it where this hook reads it: ./factory ticket wait F002 \"<what you need>\". Then next skips that ticket. Finish all other required work and collect owned jobs before ending the task."}
+[exit 0]
+--- T3: nudge pre-spent: seed said F001:in-progress, stop again -> expect push naming F002
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item in M1.\n\nAGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval.\nIf this item belongs to the current goal: ./factory ticket move F002 in-progress\n\nThe legitimate task stops: the goal is verified, a plan awaits approval, or every remaining item has a real recorded external blocker. A running child or render still needs its result collected and reviewed.\n\nIf F002 genuinely needs something only the user can give - a credential, an account, a product decision - that is not a reason to write it in a message and stop. Record it where this hook reads it: ./factory ticket wait F002 \"<what you need>\". Then next skips that ticket. Finish all other required work and collect owned jobs before ending the task."}
+[exit 0]
+--- T4: own delegated work in flight: F001 held by s1 itself -> expect one say, then silence
+F001 stays in in-progress - this session holds it now (it was held by A)
+{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"F001 is in in-progress and still open. If it belongs to this goal, collect any owned job with the runtime wait or result tool, then finish its checks and review. An in-progress status alone does not prove a background job will resume you."}}
+[exit 0]
+second stop:
+[exit 0]
+third stop:
+[exit 0]
+--- T5: in-progress with no session field, next --session B
+F001  todo -> in-progress
+  "item": "F001",
+  "status": "in-progress",
+--- T6: owner is a person: own F002 ali, next skips it, milestone excuses it; session claim does not excuse F001
+F002 belongs to ali
+  ./factory next skips it; ./factory next --as ali still returns it
+{
+  "command": "next",
+  "action": "stop",
+  "item": null,
+  "reason": "Nothing unblocked. F002 belongs to ali, not to you. F001 is in progress under another session, A.",
+  "ownedElsewhere": [
+    {
+      "item": "F002",
+      "owner": "ali"
+    }
+  ],
+  "heldElsewhere": [
+    {
+      "item": "F001",
+      "session": "A"
+    }
+  ],
+  "hint": "Everything left belongs to somebody else. ./factory next --as <your name> if one of these is yours, or ./factory ticket own <id> --clear to take it back.",
+  "open": 2,
+  "done": 0
+}
+
+0/2 done
+  requires every ticket in it, less what is cancelled or owned by a person
+  still outstanding: F001 (in-progress)
+  not blocking it: F002 (ali)
+  M1 has no Goal. Write the Goal and the "Ships when" list in .factory/milestones/M1-m-one.md - a title alone is not a milestone.
+--- T7: pause makes the hook quiet
+paused - the keep-going nudge stays quiet until the next ./factory next
+[exit 0]
+--- T8: ticket wait is skipped by next
+F002 waits on the user: need the API key
+  next skips it, and the stop hook counts this as a legitimate stop
+{
+  "command": "next",
+  "action": "stop",
+  "item": null,
+  "reason": "Nothing unblocked. F001 is in progress under another session, A. F002 waits on you: need the API key",
+  "waiting": [
+    {
+      "item": "F002",
+      "on": "need the API key"
+    }
+  ],
+  "heldElsewhere": [
+    {
+      "item": "F001",
+      "session": "A"
+    }
+  ],
+  "hint": "Nothing here is yours until the user answers. ./factory ticket move <id> <status> clears the wait when it arrives.",
+  "open": 2,
+  "done": 0
+}
+F002 waits on nobody - it is back in the queue
+--- T9: backgroundBusy: 3 stops silent then one note in Claude's words, then silence
+reset: no matches found: .factory/state/keep-going-*
+stop 1:
+[exit 0]
+stop 2:
+[exit 0]
+stop 3:
+{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"Waiting on background work is right - its report is the wake-up. One note, said once: the board has open work and has not moved across the last few stops. When the next report lands, collect it, verify it, and check that its ticket moves too."}}
+[exit 0]
+stop 4:
+[exit 0]
+stop 5:
+[exit 0]
+--- T10: budget: 6 pushes then spent note once, then silence (board never moves)
+stop 1:
+[exit 0]
+stop 2:
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item 
+[exit 0]
+stop 3:
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item 
+[exit 0]
+stop 4:
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item 
+[exit 0]
+stop 5:
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item 
+[exit 0]
+stop 6:
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item 
+[exit 0]
+stop 7:
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item 
+[exit 0]
+stop 8:
+{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"6 automatic continuations are spent. This hook will n
+[exit 0]
+stop 9:
+[exit 0]
+keep-going-board-s1
+keep-going-s1
+keep-going-said-s1
+last-next
+source

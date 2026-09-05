@@ -1,0 +1,119 @@
+  "item": "F001",
+  "path": ".factory/tickets/todo/F001-first-thing.md",
+  "item": "F002",
+  "path": ".factory/tickets/todo/F002-second-thing.md",
+F001-first-thing.md
+F002-second-thing.md
+--- 1. move with no session env
+F001  todo -> in-progress
+7:owner: agent
+---
+id: F001
+title: first thing
+milestone: M1
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+One sentence on what has to become true.
+--- 2. move again with FACTORY_SESSION=A (takeover from empty)
+F001 stays in in-progress - this session holds it now
+8:session: A
+--- 3. next --session B (json)
+{
+  "command": "next",
+  "action": "implement",
+  "item": "F002",
+  "title": "second thing",
+  "path": ".factory/tickets/todo/F002-second-thing.md",
+  "milestone": "M1",
+  "status": "todo",
+  "reason": "F002 is the next unblocked item in M1.",
+  "hint": "./factory ticket move F002 in-progress",
+  "owner": "agent",
+  "heldElsewhere": [
+    {
+      "item": "F001",
+      "session": "A"
+    }
+  ],
+  "reviewGates": false,
+  "open": 2,
+  "done": 0
+}
+--- 4. next without --session
+{
+  "command": "next",
+  "action": "implement",
+  "item": "F001",
+  "title": "first thing",
+  "path": ".factory/tickets/in-progress/F001-first-thing.md",
+  "milestone": "M1",
+  "status": "in-progress",
+  "reason": "F001 is already in in-progress; finish it before starting anything new.",
+  "hint": "Finish what F001 is waiting on, then ./factory ticket move F001 in-review.",
+  "owner": "agent",
+  "reviewGates": false,
+  "open": 2,
+  "done": 0
+}
+--- 5. milestone show M1 (is F001 still counted?)
+M1  M one
+  .factory/milestones/M1-m-one.md
+
+## Goal
+
+One sentence on what shipping this gets us.
+
+## Ships when
+
+- [ ]
+
+todo (1)
+  F002   second thing
+in-progress (1)
+  F001   first thing
+in-review (0)
+  none
+done (0)
+  none
+cancelled (0)
+  none
+blocked (0)
+  none
+
+0/2 done
+  requires every ticket in it, less what is cancelled or owned by a person
+  still outstanding: F002 (todo), F001 (in-progress)
+  M1 has no Goal. Write the Goal and the "Ships when" list in .factory/milestones/M1-m-one.md - a title alone is not a milestone.
+--- 6. takeover by B
+F001 stays in in-progress - this session holds it now (it was held by A)
+8:session: B
+--- 7. CLAUDE_CODE_SESSION_ID=C takeover (FACTORY_SESSION unset)
+F001 stays in in-progress - this session holds it now (it was held by B)
+8:session: C
+--- 7b. both set: FACTORY_SESSION wins?
+F001 stays in in-progress - this session holds it now (it was held by C)
+8:session: D
+--- 8. move to todo clears session
+F001  in-progress -> todo
+8:session:
+--- 9. next --session X when nothing is held
+{
+  "command": "next",
+  "action": "implement",
+  "item": "F001",
+  "title": "first thing",
+  "path": ".factory/tickets/todo/F001-first-thing.md",
+  "milestone": "M1",
+  "status": "todo",
+  "reason": "F001 is the next unblocked item in M1.",
+  "hint": "./factory ticket move F001 in-progress",
+  "owner": "agent",
+  "reviewGates": false,
+  "open": 2,
+  "done": 0
+}
