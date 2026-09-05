@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createBridge, isDone, isInReview, loadConfig } from "../bridge.mjs";
 import { createOrbit } from "../orbit.mjs";
@@ -461,4 +461,19 @@ test("route to <name> from a person moves an open ticket, before or after work s
   await b.runOnce();
   assert.equal(callsSince(from, "issue.comment").length, 0);
   assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:web"]);
+});
+
+test("the review comment names the checkout's branch and whether it is pushed", async () => {
+  const issue = orbit.create({ projectKey, title: "Branchy", status: "TODO" });
+  const b = await pickedUp();
+  const checkout = path.join(dir, "checkout");
+  const git = (...args) => spawnSync("git", ["-C", checkout, ...args], { encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "start");
+  git("checkout", "-q", "-b", "aipick-9-branchy");
+  harnessTicket("F010", `${issue.key} branchy`);
+  outbox({ kind: "status", ticket: "F010", title: "branchy", from: "in-progress", to: "in-review" });
+  let from = orbit.calls.length;
+  await b.runOnce();
+  assert.deepEqual(callsSince(from, "issue.comment").map((c) => c.body.body), ["In review. Evidence:\n- none listed\n- branch aipick-9-branchy, not pushed"]);
 });

@@ -100,6 +100,18 @@ function sectionLines(text, name) {
     .filter((line) => line.startsWith("- "));
 }
 
+// The checkout's branch and whether it is pushed, for the review comment. Empty when it is
+// not a git checkout.
+function branchLine(checkout) {
+  const git = (args) => spawnSync("git", ["-C", checkout, ...args], { encoding: "utf8" });
+  const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
+  if (branch.status !== 0) return "";
+  const name = branch.stdout.trim();
+  const ahead = git(["rev-list", "--count", `${name}@{upstream}..HEAD`]);
+  const state = ahead.status !== 0 ? "not pushed" : ahead.stdout.trim() === "0" ? "pushed" : `${ahead.stdout.trim()} commits not pushed`;
+  return `- branch ${name}, ${state}`;
+}
+
 const keyPattern = (key) => new RegExp(`(^|[^A-Z0-9-])${key}(?![A-Z0-9-])`, "i");
 
 // Orbit names its statuses per project and reports the category apart, as statusCategory. Older
@@ -348,7 +360,8 @@ export function createBridge({
         const evidence = ticket ? sectionLines(ticket.text, "Evidence") : [];
         if (line.to === "in-review") {
           await orbit.update(key, { status: await reviewStatus(project) });
-          await orbit.comment(key, ["In review. Evidence:", ...(evidence.length ? evidence : ["- none listed"])].join("\n"));
+          const branch = branchLine(project.checkout);
+          await orbit.comment(key, ["In review. Evidence:", ...(evidence.length ? evidence : ["- none listed"]), ...(branch ? [branch] : [])].join("\n"));
         } else if (line.to === "done") {
           const count = tickets.filter((t) => keyPattern(key).test(t.title)).length;
           await orbit.comment(key, `Done: ${evidence.length} evidence files, ${count} harness tickets.`);
