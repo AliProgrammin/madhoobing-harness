@@ -12,11 +12,20 @@ const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/f
 // The harness version this CLI carries. Read from the file, so a bump does not break tests.
 const VERSION = fs.readFileSync(CLI, "utf8").match(/^const VERSION = "(\d+)";/m)[1];
 
+// The suite may itself run inside an agent session, and the CLI reads the session id from
+// the environment. A test's session is the one it names, never the terminal's.
+function cleanEnv(extra = {}) {
+  const env = { ...process.env, ...extra };
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
+  return env;
+}
+
 function run(args, opts = {}) {
   try {
     const stdout = execFileSync(process.execPath, [CLI, ...args], {
       encoding: "utf8",
       cwd: opts.cwd,
+      env: cleanEnv(opts.env),
       stdio: ["ignore", "pipe", "pipe"],
     });
     return { code: 0, stdout };
@@ -1264,6 +1273,7 @@ function hook(dir, input) {
   const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/claude.mjs")], {
     input: JSON.stringify({ session_id: "test", cwd: dir, transcript_path, ...input }),
     encoding: "utf8",
+    env: cleanEnv(),
   });
   return r.trim() ? JSON.parse(r) : null;
 }
@@ -2340,6 +2350,98 @@ test("the hook stays silent while background work runs", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   assert.equal(hook(dir, { background_tasks: [{ id: "b1" }] }), null);
+});
+
+// ─────────────────────────────────────────── session claims
+
+// B001, measured on 2026-09-01: one session held C032 in in-progress all day. Every other
+// session's hook was handed C032 by next, had already said its one line about it, and went
+// silent while free work sat on the board. A claim is the session id on the ticket.
+const asSession = (id) => ({ env: { FACTORY_SESSION: id } });
+
+test("a move to in-progress records the session, a move to todo clears it", () => {
+  const dir = project();
+  json(["ticket", "new", "Held"], { cwd: dir });
+  const r = json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-other") });
+  assert.equal(r.data.session, "s-other");
+  const file = path.join(dir, ".factory/tickets/in-progress/F001-held.md");
+  assert.match(fs.readFileSync(file, "utf8"), /^session: s-other$/m);
+
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir, ...asSession("s-other") });
+  assert.match(fs.readFileSync(path.join(dir, ".factory/tickets/in-review/F001-held.md"), "utf8"), /^session: s-other$/m, "review keeps the record of who built it");
+  json(["ticket", "move", "F001", "todo"], { cwd: dir });
+  assert.match(fs.readFileSync(path.join(dir, ".factory/tickets/todo/F001-held.md"), "utf8"), /^session:\s*$/m, "back in the queue, nobody holds it");
+});
+
+test("next --session walks past a ticket another session is building and hands out free work", () => {
+  const dir = project();
+  json(["ticket", "new", "Held"], { cwd: dir });
+  json(["ticket", "new", "Free"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-other") });
+
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F001", "a plain next still finishes what is started");
+  assert.equal(json(["next", "--session", "s-other"], { cwd: dir }).data.item, "F001", "the holder gets its own ticket back");
+  const mine = json(["next", "--session", "s-me"], { cwd: dir }).data;
+  assert.equal(mine.item, "F002", "another session is handed the free work");
+  assert.deepEqual(mine.heldElsewhere, [{ item: "F001", session: "s-other" }]);
+
+  json(["ticket", "move", "F002", "done"], { cwd: dir });
+  const stop = json(["next", "--session", "s-me"], { cwd: dir }).data;
+  assert.equal(stop.action, "stop");
+  assert.match(stop.reason, /F001 is in progress under another session, s-other/);
+  assert.match(stop.hint, /ticket move <id> in-progress records this session/);
+});
+
+test("a session claim never changes what a milestone requires", () => {
+  const dir = project();
+  json(["milestone", "new", "M"], { cwd: dir });
+  json(["ticket", "new", "Held", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Other", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-other") });
+  const done = json(["ticket", "move", "F002", "done"], { cwd: dir, ...asSession("s-me") }).data;
+  assert.equal(done.milestoneComplete, undefined, "F001 still counts, whoever holds it");
+  const m = json(["milestone", "show", "M1"], { cwd: dir }).data;
+  assert.deepEqual(m.standing.outstanding.map((o) => o.item), ["F001"]);
+  assert.deepEqual(m.standing.excused, []);
+});
+
+test("taking a held ticket over is a same-place move that says whose it was", () => {
+  const dir = project();
+  json(["ticket", "new", "Held"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-other") });
+  const again = json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-other") }).data;
+  assert.equal(again.claimed, undefined, "the holder moving it again is a no-op");
+  const took = json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-me") }).data;
+  assert.equal(took.claimed, true);
+  assert.equal(took.previousSession, "s-other");
+  assert.equal(json(["next", "--session", "s-me"], { cwd: dir }).data.item, "F001");
+  assert.equal(json(["next", "--session", "s-other"], { cwd: dir }).data.action, "stop");
+});
+
+test("the hook pushes free work past a ticket another session holds, even with its nudge spent", () => {
+  const dir = project();
+  json(["ticket", "new", "Held"], { cwd: dir });
+  json(["ticket", "new", "Free"], { cwd: dir });
+  // The other session took F001 and this session, "test", has already been told about it once:
+  // the spent-nudge state B001 found the hook in.
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-other") });
+  fs.mkdirSync(path.join(dir, ".factory/state"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".factory/state/keep-going-said-test"), JSON.stringify({ "F001:in-progress": true }));
+
+  const r = hook(dir);
+  assert.equal(r?.decision, "block", "the hook speaks");
+  assert.match(r.reason, /F002/, "and names work this session can take");
+  assert.doesNotMatch(r.reason, /F001 is already in in-progress/);
+});
+
+test("the hook still says a session's own in-progress ticket once, then stays quiet", () => {
+  const dir = project();
+  json(["ticket", "new", "Mine"], { cwd: dir });
+  json(["ticket", "new", "Free"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("test") });
+  const first = hook(dir);
+  assert.match(first.hookSpecificOutput.additionalContext, /F001 is in in-progress/);
+  assert.equal(hook(dir), null, "one nudge, then silence, because its own build is in flight");
 });
 
 // ─────────────────────────────────────────── the engine, with no host payload at all

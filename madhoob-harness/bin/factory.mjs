@@ -89,7 +89,7 @@ function parseArgs(argv) {
     const name = a.slice(2);
     if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -877,6 +877,15 @@ function ownerOf(data) {
   return String(data.owner || "").trim() || AGENT_OWNER;
 }
 
+/** Which agent session is running this command. `owner` says which person holds a ticket;
+ *  this says which session is building it, and `next --session` reads it back so a ticket one
+ *  session is building is not the ticket another session's stop hook is told to finish.
+ *  FACTORY_SESSION is for any host; Claude Code sets CLAUDE_CODE_SESSION_ID for every command a
+ *  session runs, and its Stop hook receives the same id. Empty when neither is set. */
+function sessionIdentity() {
+  return String(process.env.FACTORY_SESSION || process.env.CLAUDE_CODE_SESSION_ID || "").trim();
+}
+
 /** Is this ticket the asking agent's to take? `as` is who is asking - a session that
  *  claimed work under its own name passes it and gets its own ticket back, while every
  *  other session walks past. Without it, only work left with the agent is takeable. */
@@ -918,6 +927,9 @@ function readTickets(root) {
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.
         owner: ownerOf(data),
+        // Which session is building it, recorded by `ticket move <id> in-progress`. Empty on a
+        // ticket moved with no session identity in the environment.
+        session: String(data.session || "").trim(),
         status,
         file,
         path: path.relative(root, full),
@@ -1749,6 +1761,8 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 13 as first rendered in the harness repository, before session claims were written in.
+  "ce5b2f9fbddda9d5f2dff3e6229d5585ec622f399fe42224c7c81ab7fd1013ab",
   // Version 12: before the pre-handoff rule was bound to the goal and "How you write" moved
   // into the simple-english skill's region block.
   "77ddb3276aa76bd558c8c40f172b60ab0749c8cb1a044c389f7e15d65a8c6f49",
@@ -2809,7 +2823,17 @@ function cmdTicketMove(root, positional) {
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    const session = sessionIdentity();
     if (ticket.status === status) {
+      // The one same-place move that does something: a session taking an in-progress ticket
+      // over on purpose. The old session's id is said back, so the takeover is on the record.
+      if (status === "in-progress" && session && session !== ticket.session) {
+        setField(root, ticket, "session", session);
+        return out(
+          { status: "ok", command: "ticket move", item: ticket.id, from: status, to: status, path: ticket.path, claimed: true, session, previousSession: ticket.session || null },
+          `${ticket.id} stays in in-progress - this session holds it now` + (ticket.session ? ` (it was held by ${ticket.session})` : ""),
+        );
+      }
       return out(
         { status: "ok", command: "ticket move", item: ticket.id, from: status, to: status, path: ticket.path },
         `${ticket.id} is already in ${status}`,
@@ -2827,6 +2851,10 @@ function cmdTicketMove(root, positional) {
     // is what stops a stale `waiting-on` from parking work forever.
     const moved = { ...ticket, path: rel };
     if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
+    // Who is building it. Set when a session starts on it, cleared when it goes back to the
+    // queue, and left alone on the way through review, so the record of who built it stays.
+    if (status === "in-progress" && session) setField(root, moved, "session", session);
+    else if (status === "todo" && ticket.session) setField(root, moved, "session", "");
 
     // The commits that closed this ticket, written into the ticket itself. A move is the
     // one moment the CLI is certain to be called, so deriving it here is what keeps the
@@ -2843,6 +2871,7 @@ function cmdTicketMove(root, positional) {
         : [];
 
     const body = { status: "ok", command: "ticket move", item: ticket.id, from: ticket.status, to: status, path: rel };
+    if (status === "in-progress" && session) body.session = session;
     if (ticket.waitingOn) body.waitingOnCleared = ticket.waitingOn;
     if (commits.length) body.commits = commits;
     if (linked.length) body.evidenceLinked = linked;
@@ -3375,6 +3404,10 @@ function cmdNext(root, flags) {
   // Who is asking. A session that claimed work under its own name gets it back; every
   // other session, and a plain `next`, walks past it.
   const as = flags?.as ? String(flags.as).trim() : "";
+  // Which session is asking. With it, an in-progress ticket another session is building is
+  // held elsewhere and walked past, not handed out as "finish what is started". Without it
+  // nothing changes: a plain `next` still returns unfinished work first.
+  const session = flags?.session ? String(flags.session).trim() : "";
 
   // The same item in the same place three calls running is a loop, not progress. The
   // record lives in .factory/state/last-next; the stall is reported, never enforced.
@@ -3406,10 +3439,12 @@ function cmdNext(root, flags) {
   const waiting = [];
   const stalledOutside = []; // status blocked: needs a change nobody here can make
   const theirs = []; // owned by somebody who is not this agent
+  const held = []; // in-progress under another session's id
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
+    else if (session && t.status === "in-progress" && t.session && t.session !== session) held.push(t);
     else if (t.waitingOn) waiting.push(t);
     else if (missing.length) blocked.push({ ...t, missing, dead: missing.filter((b) => cancelledIds.has(b.toUpperCase())) });
     else unblocked.push(t);
@@ -3477,6 +3512,7 @@ function cmdNext(root, flags) {
     }
     for (const t of stalledOutside) parts.push(`${t.id} is blocked on something outside this board.`);
     for (const t of theirs) parts.push(`${t.id} belongs to ${t.owner}, not to you.`);
+    for (const t of held) parts.push(`${t.id} is in progress under another session, ${t.session}.`);
     for (const t of waiting) parts.push(`${t.id} waits on you: ${t.waitingOn}`);
     const reason = `Nothing unblocked. ${parts.join(" ")}`;
     return say(
@@ -3487,13 +3523,16 @@ function cmdNext(root, flags) {
         ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn })) } : {}),
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
+        ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
         ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.`
           : theirs.length
             ? `Everything left belongs to somebody else. ${FACTORY} next --as <your name> if one of these is yours, or ${FACTORY} ticket own <id> --clear to take it back.`
-            : stalledOutside.length
+            : held.length
+              ? `Another session is building what is left. Leave it with that session. If that session is gone for certain, take it over on purpose: ${FACTORY} ticket move <id> in-progress records this session on it.`
+              : stalledOutside.length
               ? `${FACTORY} ticket move <id> todo puts one back in the queue when the outside change lands.`
               : rings.length
                 ? `${FACTORY} ticket block <id> --clear on one ticket of the cycle, then ${FACTORY} next.`
@@ -3554,6 +3593,7 @@ function cmdNext(root, flags) {
       reason: why,
       hint,
       owner: pick.owner,
+      ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
       // Whether the review-gates skill is installed here. The stop engine reads it from this
       // payload so it never has to know where a host keeps its skills.
       reviewGates: fs.existsSync(path.join(root, ".claude", "skills", "review-gates")),
@@ -3607,16 +3647,16 @@ const HELP = {
       "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The next `factory next` removes the file, because asking for work is the declaration that the loop is back on.",
   },
   next: {
-    usage: "factory next [--as <owner>] [--peek] [--json]",
+    usage: "factory next [--as <owner>] [--session <id>] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
   ticket: {
     usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
     summary: "Create, list, show, move, own, record checks and evidence on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records who holds a ticket. It defaults to `agent`, and any other value is a person or another session: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. Moving an in-progress ticket to in-progress again from another session is the deliberate takeover: it re-records the session and says whose it was. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',

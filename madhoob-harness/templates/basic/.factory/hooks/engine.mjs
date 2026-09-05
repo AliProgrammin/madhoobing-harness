@@ -143,10 +143,12 @@ export function decide(input) {
   fs.rmSync(bgStops, { force: true });
 
   // --peek is the read-only look: plain `next` clears a pause, and this decision must never
-  // resume a loop the user paused. An older vendored CLI does not know the flag, so a failure
-  // retries without it - the pause file was already checked above.
+  // resume a loop the user paused. --session says who is asking, so a ticket another session
+  // is building is walked past rather than nagged about. An older vendored CLI knows neither
+  // flag, so a failure retries bare - the pause file was already checked above.
   const opts = { cwd: root, encoding: "utf8", timeout: 10_000 };
-  let run = spawnSync(process.execPath, [cli, "next", "--json", "--peek"], opts);
+  const who = input.sessionId ? ["--session", String(input.sessionId)] : [];
+  let run = spawnSync(process.execPath, [cli, "next", "--json", "--peek", ...who], opts);
   if (run.status !== 0) run = spawnSync(process.execPath, [cli, "next", "--json"], opts);
   if (run.status !== 0 || !run.stdout) return ALLOW;
 
