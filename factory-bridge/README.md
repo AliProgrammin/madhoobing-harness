@@ -238,8 +238,15 @@ The rules:
   and never put in a comment.
 - One file that fails to download does not stop the ticket. The bridge comments the filename and
   types the rest of the brief.
-- Orbit's own limits hold: 25 MB for each file, and its allowed types are png, jpeg, gif, webp,
-  svg+xml, pdf and the office formats. Video is not allowed.
+- A file over 25 MB is skipped and reported, and never downloaded. That is Orbit's own cap
+  (`orbit/lib/attachments-core.ts`), and the bridge holds to it on both the declared size and the
+  bytes it receives.
+- Orbit's allowed types are png, jpeg, gif, webp, svg+xml, pdf, the office formats, zip, xml and
+  drawio, plain text, csv, markdown and json. Video is not allowed.
+- A download that never answers gives up after 60 seconds, so one slow file cannot hold the poll
+  loop and stop every other ticket.
+- A refused `attachment.list` does not stop the ticket. The bridge says so on the ticket and works
+  from the text alone.
 
 The token needs the `attachments:read` scope.
 

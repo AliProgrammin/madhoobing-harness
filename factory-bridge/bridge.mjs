@@ -19,6 +19,8 @@ import { createEvidenceSync } from "./evidence.mjs";
 import { createBrowserUploader } from "./evidence-browser.mjs";
 
 const TEN_MINUTES = 10 * 60 * 1000;
+// Orbit's own limit on one attachment (orbit/lib/attachments-core.ts).
+const MAX_ATTACHMENT = 25 * 1024 * 1024;
 const KEEP_SENT = 5000;
 const PROMPT =
   "This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Work on a branch, never main, and push the branch when a ticket reaches in-review. Questions go through ./factory ticket wait.";
@@ -132,14 +134,22 @@ function peekNext(checkout) {
 
 // A filename from Orbit is a person's own text, so it is untrusted input to the file system: the
 // base name alone, no separators, no leading dot, and never over a file already in the folder.
+// Only the characters a path or a terminal cannot carry are replaced, so an Arabic or a Japanese
+// name survives whole. The extension is kept when a long name is cut, because the agent reads it.
+const UNSAFE = /[\\/:*?"<>|\x00-\x1f\x7f]+/g;
+// One attachment, remembered against every checkout it now sits in.
+function record(got, id, name, checkout, contentType) {
+  const was = got[id] || { checkouts: [] };
+  got[id] = { name, contentType, checkouts: [...new Set([...(was.checkouts || []), checkout])] };
+}
+
 export function safeName(raw, taken = () => false) {
-  const base = (path.basename(String(raw || "")).replace(/[^\w.\- ]+/g, "_").replace(/^\.+/, "_") || "file").slice(0, 120);
-  if (!taken(base)) return base;
-  const ext = path.extname(base);
-  const stem = base.slice(0, base.length - ext.length);
+  const clean = path.basename(String(raw || "")).replace(UNSAFE, "_").replace(/^\.+/, "_") || "file";
+  const ext = path.extname(clean).slice(0, 16);
+  const stem = clean.slice(0, clean.length - path.extname(clean).length).slice(0, 120 - ext.length) || "file";
+  if (!taken(stem + ext)) return stem + ext;
   for (let n = 2; n < 1000; n++) {
-    const next = `${stem}-${n}${ext}`;
-    if (!taken(next)) return next;
+    if (!taken(`${stem}-${n}${ext}`)) return `${stem}-${n}${ext}`;
   }
   return `${stem}-${Date.now()}${ext}`;
 }
@@ -310,16 +320,50 @@ export function createBridge({
   // A screenshot or a design is part of the requirement, and a terminal session cannot see an
   // Orbit page. Only READY files come down; a file already in this checkout is left alone, so a
   // second cycle downloads nothing and a re-route fetches into the new checkout.
+  // It records what it fetched under `state.inbox`, never under `state.issues`: an entry there
+  // marks an issue as already picked up, and a half-written one would lose the ticket for ever.
+  // It never throws, so a refused `attachment.list` cannot stop the pickup of every other ticket.
   async function syncInbox(key, project) {
-    const m = (state.issues[key] ??= {});
-    const got = (m.files ??= {});
+    const got = ((state.inbox ??= {})[key] ??= {});
     const rel = path.join(".factory", "inbox", key);
     const dir = path.join(project.checkout, rel);
     const fresh = [];
     const failed = [];
-    for (const row of await orbit.attachments(key)) {
+    let rows;
+    try {
+      rows = await orbit.attachments(key);
+    } catch (err) {
+      log("error", { key, step: "syncInbox", message: err.message });
+      await orbit.comment(key, `I could not read the files attached to this ticket: ${err.message}. Work goes on from the text alone. Describe what the file shows in a comment.`).catch(() => {});
+      return [];
+    }
+    for (const row of rows) {
       if (row.status !== "READY") continue;
-      if (got[row.id]?.checkout === project.checkout) continue;
+      const type = row.contentType || "unknown type";
+      // Already in this checkout, so a re-route back fetches no second copy. The brief still
+      // names it: the file is there, and the session being told is a new one.
+      if ((got[row.id]?.checkouts || []).includes(project.checkout)) {
+        fresh.push({ path: path.join(rel, got[row.id].name), contentType: got[row.id].contentType || type });
+        continue;
+      }
+      // Orbit's own cap. It measures what the uploader declared, so the bytes are checked too.
+      if (row.size > MAX_ATTACHMENT) {
+        log("skipped", { key, step: "syncInbox", attachment: row.filename, size: row.size });
+        failed.push(`${row.filename} (over ${MAX_ATTACHMENT / 1024 / 1024} MB)`);
+        continue;
+      }
+      fs.mkdirSync(dir, { recursive: true });
+      // A person's files are not project source: git never sees this folder.
+      fs.writeFileSync(path.join(dir, ".gitignore"), "*\n");
+      // A file already here with the same size is the same file: this survives a lost state
+      // file, and a re-route back to a checkout that still holds it.
+      const plain = safeName(row.filename);
+      const here = path.join(dir, plain);
+      if (fs.existsSync(here) && fs.statSync(here).size === row.size) {
+        record(got, row.id, plain, project.checkout, type);
+        fresh.push({ path: path.join(rel, plain), contentType: type });
+        continue;
+      }
       let file;
       try {
         file = await orbit.download(row.id);
@@ -328,13 +372,15 @@ export function createBridge({
         failed.push(row.filename);
         continue;
       }
-      fs.mkdirSync(dir, { recursive: true });
-      // A person's files are not project source: git never sees this folder.
-      fs.writeFileSync(path.join(dir, ".gitignore"), "*\n");
+      if (file.bytes.length > MAX_ATTACHMENT) {
+        log("skipped", { key, step: "syncInbox", attachment: row.filename, size: file.bytes.length });
+        failed.push(`${row.filename} (over ${MAX_ATTACHMENT / 1024 / 1024} MB)`);
+        continue;
+      }
       const name = safeName(file.filename || row.filename, (n) => fs.existsSync(path.join(dir, n)));
       fs.writeFileSync(path.join(dir, name), file.bytes);
-      got[row.id] = { name, checkout: project.checkout, contentType: row.contentType };
-      fresh.push({ path: path.join(rel, name), contentType: row.contentType });
+      record(got, row.id, name, project.checkout, type);
+      fresh.push({ path: path.join(rel, name), contentType: type });
     }
     save();
     if (fresh.length) log("inbox-files", { key, files: fresh.map((f) => f.path) });

@@ -108,6 +108,8 @@ export async function startFakeOrbit() {
       const row = attachments.get(rawFile[1]);
       calls.push({ name: "raw", body: { attachmentId: rawFile[1] } });
       if (!row) return send(404, { error: "gone", code: "gone" });
+      // A storage connection that accepts the GET and never answers.
+      if (row.hang) return;
       if (row.rawStatus) {
         res.writeHead(row.rawStatus).end("no");
         return;

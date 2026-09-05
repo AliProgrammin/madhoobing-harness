@@ -28,6 +28,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(dir, "checkout", ".factory", "state"), { recursive: true });
   process.env.FAKE_TMUX_LOG = path.join(dir, "tmux.log");
   process.env.FAKE_TMUX_PANE = "";
+  delete process.env.FAKE_TMUX_FAIL;
   clock = new Date("2026-09-03T10:00:00Z");
 });
 
@@ -647,7 +648,110 @@ test("safeName keeps a filename inside one folder", () => {
   assert.equal(safeName(""), "file");
   assert.equal(safeName(null), "file");
   assert.equal(safeName("a b.png"), "a b.png");
-  assert.equal(safeName("weiße rose.png"), "wei_e rose.png");
   assert.equal(safeName("shot.png", (n) => n === "shot.png"), "shot-2.png");
+  assert.equal(safeName("x".repeat(300) + ".png").length, 120);
+});
+
+// ─────────────────────────────────────────── what the blind review found (F032)
+
+test("a session that cannot be typed into leaves the ticket to be picked up again", async () => {
+  const issue = orbit.create({ projectKey, title: "Typing fails", description: "x", status: "TODO" });
+  orbit.attach(issue.key, "shot.png", "BYTES");
+  process.env.FAKE_TMUX_FAIL = "eng";
+  // runOnce logs a failing step and goes on, so it does not reject.
+  await bridge().runOnce();
+
+  // Nothing in state.issues, so the next cycle does not walk past the ticket.
+  const state = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+  assert.deepEqual(state.issues, {});
+
+  // A healthy session gets the brief on the retry, and the file is not fetched twice.
+  delete process.env.FAKE_TMUX_FAIL;
+  const from = orbit.calls.length;
+  await bridge().runOnce();
+  // Two send-keys: the attempt that failed, and the retry that landed.
+  assert.equal(typed().length, 2);
+  assert.ok(typed().at(-1).includes(`.factory/inbox/${issue.key}/shot.png`), typed().at(-1));
+  // The file was on disk already, so it is not fetched a second time.
+  assert.equal(callsSince(from, "raw").length, 0);
+  const after = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+  assert.equal(after.issues[issue.key].codebase, "eng");
+});
+
+test("a refused attachment.list still starts the ticket and says so", async () => {
+  const issue = orbit.create({ projectKey, title: "List refused", description: "x", status: "TODO" });
+  orbit.attach(issue.key, "shot.png", "BYTES");
+  orbit.refuse["attachment.list"] = 403;
+  const from = orbit.calls.length;
+  await pickedUp();
+
+  assert.equal(typed().length, 1);
+  assert.equal(typed()[0].includes("attached"), false);
+  const said = callsSince(from, "issue.comment").map((c) => c.body.body);
+  assert.ok(said.some((t) => /could not read the files attached/.test(t)), said.join(" | "));
+  assert.ok(said.some((t) => /Picked up by the factory runner/.test(t)), said.join(" | "));
+});
+
+test("a file over the Orbit cap is skipped and reported, and never downloaded", async () => {
+  const issue = orbit.create({ projectKey, title: "Too big", description: "x", status: "TODO" });
+  orbit.attach(issue.key, "huge.png", "x", { size: 26 * 1024 * 1024 });
+  orbit.attach(issue.key, "small.png", "SMALL");
+  const from = orbit.calls.length;
+  await pickedUp();
+
+  assert.equal(callsSince(from, "raw").length, 1);
+  assert.equal(fs.existsSync(path.join(inboxDir(issue.key), "huge.png")), false);
+  assert.equal(fs.readFileSync(path.join(inboxDir(issue.key), "small.png"), "utf8"), "SMALL");
+  assert.ok(callsSince(from, "issue.comment").some((c) => /huge\.png \(over 25 MB\)/.test(c.body.body)));
+});
+
+test("a re-route there and back does not make a second copy", async () => {
+  const issue = orbit.create({ projectKey, title: "There and back", description: "Details.", status: "TODO" });
+  orbit.attach(issue.key, "shot.png", "BYTES");
+  const router = async () => ({ codebase: "eng", confidence: 0.9, reason: "eng-ish" });
+  const b = bridge({}, { codebases: TWO(), router });
+  await b.runOnce();
+  orbit.say(issue.key, "route to web", "Admin");
+  await b.runOnce();
+  orbit.say(issue.key, "route to eng", "Admin");
+  await b.runOnce();
+
+  const names = fs.readdirSync(inboxDir(issue.key)).filter((n) => n !== ".gitignore");
+  assert.deepEqual(names, ["shot.png"]);
+  assert.ok(typed().at(-1).includes(`.factory/inbox/${issue.key}/shot.png`), typed().at(-1));
+});
+
+test("a lost state file does not make a second copy either", async () => {
+  const issue = orbit.create({ projectKey, title: "Lost state", description: "x", status: "TODO" });
+  orbit.attach(issue.key, "shot.png", "BYTES");
+  await pickedUp();
+  fs.rmSync(path.join(dir, "state.json"));
+  await bridge().runOnce();
+
+  const names = fs.readdirSync(inboxDir(issue.key)).filter((n) => n !== ".gitignore");
+  assert.deepEqual(names, ["shot.png"]);
+});
+
+test("a download that never answers gives up instead of holding the bridge", async () => {
+  const issue = orbit.create({ projectKey, title: "Hangs", description: "x", status: "TODO" });
+  const row = orbit.attach(issue.key, "slow.png", "BYTES", { hang: true });
+  const client = createOrbit({ url: orbit.url, token: TOKEN });
+  await assert.rejects(() => client.download(row.id, 300), /abort|timeout/i);
+  assert.ok(orbit.issues.get(issue.key));
+});
+
+test("a missing contentType is named as unknown, not as undefined", async () => {
+  const issue = orbit.create({ projectKey, title: "No type", description: "x", status: "TODO" });
+  orbit.attach(issue.key, "mystery.bin", "BYTES", { contentType: null });
+  await pickedUp();
+  assert.ok(typed()[0].includes("mystery.bin (unknown type)"), typed()[0]);
+});
+
+test("safeName keeps the letters of every script and the extension", () => {
+  assert.equal(safeName("日本語.png"), "日本語.png");
+  assert.equal(safeName("ملف الشاشة.png"), "ملف الشاشة.png");
+  assert.equal(safeName("résumé.pdf"), "résumé.pdf");
+  assert.equal(safeName("a b-c.png"), "a b-c.png");
+  assert.equal(safeName("x".repeat(300) + ".png").endsWith(".png"), true);
   assert.equal(safeName("x".repeat(300) + ".png").length, 120);
 });

@@ -31,9 +31,11 @@ export function createOrbit({ url, token, fetchImpl = fetch }) {
     attachments: async (issueKey) => (await call("attachment.list", { issueKey })).attachments,
     // The bytes of one attachment. `attachment.url` mints a short-lived presigned GET, which is a
     // secret: it is used once here and never logged, stored or passed on.
-    download: async (attachmentId) => {
+    // The timeout matters: a storage connection that accepts the GET and never answers would
+    // otherwise hold the one poll loop for ever, and stop every ticket on the machine.
+    download: async (attachmentId, timeoutMs = 60000) => {
       const { url, filename } = await call("attachment.url", { attachmentId });
-      const res = await fetchImpl(url);
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
       if (!res.ok) throw new Error(`orbit attachment ${attachmentId}: download ${res.status}`);
       return { filename, bytes: Buffer.from(await res.arrayBuffer()) };
     },
