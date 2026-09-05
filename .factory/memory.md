@@ -4,7 +4,15 @@ Durable choices only: things that stay true after the task that produced them is
 One line each, dated, with the reason.
 
 Write a decision here the moment the user makes one ("remove X", "we don't need Y", "keep Z"),
-without waiting to be asked. Read this file before merging anything.
+without waiting to be asked. Read the relevant decisions before planning or changing behavior,
+and again before merging. Check which behavior already works and which host has the reported bug.
+
+
+- 2026-09-05: **Preserve the working host when fixing another host.** The user confirms Claude Code did not have the reported early-stop problem; Codex did. B010 changed Claude-specific wording too broadly. B011 must preserve Claude's established Stop-hook and background-notification flow, restore the unnecessary Claude-specific changes, and target Codex's wait/result behavior. Shared AGENTS.md carries common goals and completion criteria, not one host's wake-up mechanism. This narrows the earlier same-day cross-runtime wait decision and follows the 2026-09-01 thin-adapter decision.
+
+- 2026-09-05: **Check memory and the working baseline before a fix.** Before behavioral changes, identify relevant decisions, the failing host, the working hosts, and the exact failing case. Trace shared files and generated copies before editing. Put preservation of working behavior in the ticket's Done when list and run its regression checks. A passing general test suite does not prove a host-specific wait flow. Do not replace or extend another host's behavior without evidence that the change is needed.
+
+- 2026-09-05: **Do not claim prompt changes provide runtime enforcement.** For the Codex fix, verify the installed host's actual wait and continuation capabilities. Prove child completion, wait timeout handling, a real credential blocker, and user stop. Preserve the user's stop and existing permission limits. If a runner adapter is required, name it and its deployment scope before changing external state. B011 records the accepted correction plan; it is not implemented yet.
 
 - 2026-08-19: **Guidelines-not-gates extends to agent behavior.** A PreToolUse hook denying
   backgrounded sleep polls was proposed and rejected by the user ("not needed"): misbehavior is
@@ -335,4 +343,4 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
 
 - 2026-09-05: the user confirmed factory@orbit.app has no mailbox and authorized direct account provisioning through existing database access. Set up access for the existing Factory account without email delivery. Keep Orbit application code and UI unchanged.
 
-- 2026-09-05: the user requires the orchestrator to wait for its own running agents and renders, collect their results, and finish review before ending the task. The prior instruction to end the turn when only an agent wait remains is superseded. Apply the completion rule across Claude Code, Codex, and OpenCode without assuming shared hook support.
+- 2026-09-05: the user requires the orchestrator to wait for its own running agents and renders, collect their results, and finish review before ending the task. The prior instruction to end the turn when only an agent wait remains is superseded. Apply the completion rule across Claude Code, Codex, and OpenCode without assuming shared hook support. Clarified later the same day: Claude already worked. Preserve its host-specific flow; do not apply Codex waiting mechanics to Claude. See the current preservation decisions at the top and B011.

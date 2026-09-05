@@ -41,3 +41,7 @@ Version 12 replaces the early-end rule and aligns the shared agreement, harness-
 ## Commits
 
 - 5590d7d B010: Wait for owned jobs across agent runtimes
+
+## Later user correction
+
+2026-09-05: the user clarified that Claude Code already handled this wait correctly and Codex did not. The broad Claude-specific wording changes were unnecessary. B011 supersedes that part of this approach and records preservation of the working Claude flow. B010 remains the record of what was changed and checked; its passing tests do not prove Codex runtime enforcement.
