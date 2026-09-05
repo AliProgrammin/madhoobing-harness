@@ -1,0 +1,110 @@
+--- make it an old-template project
+commit-msg: no ticket id ([BCF]000) in the message. Fine when intended.
+before:
+12
+.claude/hooks:
+keep-going.mjs
+
+.factory/hooks:
+board-commit.mjs
+cloud-guard.mjs
+cloud-question.mjs
+context-recovery.mjs
+verify-reminder.mjs
+ls: .codex: No such file or directory
+ls: .opencode: No such file or directory
+46:            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/keep-going.mjs\"",
+--- factory update
+updated /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/verify-M1/p2
+
+  .factory/cli.mjs
+  .factory/version -> 13
+  factory
+  .factory/hooks/claude.mjs
+  .factory/hooks/codex.mjs
+  .factory/hooks/engine.mjs
+  .codex/hooks.json
+  .opencode/plugins/keep-going.js
+  .claude/hooks/keep-going.mjs removed - its replacement is in .factory/hooks/
+  .claude/settings.json (factory hook entries and output style merged, yours kept)
+  .opencode/opencode.json (the stop plugin named in the plugin list, yours kept)
+
+the board and .factory/memory.md were not touched
+--- after:
+13
+
+board-commit.mjs
+claude.mjs
+cloud-guard.mjs
+cloud-question.mjs
+codex.mjs
+context-recovery.mjs
+engine.mjs
+verify-reminder.mjs
+.codex:
+hooks.json
+
+.opencode:
+opencode.json
+plugins
+
+.opencode/plugins:
+keep-going.js
+Stop entries in settings.json:
+[
+ [
+  "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/claude.mjs\""
+ ],
+ [
+  "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/board-commit.mjs\""
+ ],
+ [
+  "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/verify-reminder.mjs\""
+ ]
+]
+0
+--- diff engine/adapters vs template
+same: .factory/hooks/engine.mjs
+same: .factory/hooks/claude.mjs
+same: .factory/hooks/codex.mjs
+same: .codex/hooks.json
+same: .opencode/opencode.json
+same: .opencode/plugins/keep-going.js
+same: .claude/settings.json
+--- second update is idempotent?
+/private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/verify-M1/p2 already has this harness's CLI and skills
+--- hook works after update (Stop payload with tookWork transcript, board empty -> allow, exit 0)
+[exit 0]
+[exit 0]
+--- uninstall --force
+removed the harness from /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/verify-M1/p2
+
+  .factory
+  factory
+  .codex/hooks.json
+  .opencode/plugins/keep-going.js
+  .githooks/commit-msg
+  .githooks/pre-push
+  .claude/output-styles/simple-english.md
+  .opencode/opencode.json
+  .claude/settings.json
+  .claude/skills/adopt
+  .claude/skills/browser
+  .claude/skills/browser-qa
+  .claude/skills/design-mock
+  .claude/skills/frontend-design
+  .claude/skills/grill
+  .claude/skills/harness-cli
+  .claude/skills/plan-review
+  .claude/skills/security-check
+  .claude/skills/simple-english
+  .claude/skills/verify
+  AGENTS.md
+  CLAUDE.md
+
+run factory init here to put a current one back
+left behind:
+./.gitignore
+./package.json
+./README.md
+./test/smoke.test.mjs

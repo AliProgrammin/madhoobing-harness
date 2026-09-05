@@ -1,0 +1,64 @@
+--- uninstall --force on an old-template project without update
+removed the harness from /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/verify-M1/p2b
+
+  .factory
+  factory
+  .claude/hooks/keep-going.mjs
+  .githooks/commit-msg
+  .githooks/pre-push
+  .claude/output-styles/simple-english.md
+  .claude/skills/adopt
+  .claude/skills/browser
+  .claude/skills/browser-qa
+  .claude/skills/design-mock
+  .claude/skills/frontend-design
+  .claude/skills/grill
+  .claude/skills/harness-cli
+  .claude/skills/plan-review
+  .claude/skills/security-check
+  .claude/skills/simple-english
+  .claude/skills/verify
+  AGENTS.md
+  CLAUDE.md
+  .claude/settings.json
+
+run factory init here to put a current one back
+left behind:
+./.gitignore
+./package.json
+./README.md
+./test/smoke.test.mjs
+gitignore:
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+
+# The board is this project's history, so its text is tracked: tickets,
+# milestones, memory.md, plan pages and verify reports. They were once ignored
+# wholesale, which left every decision and every agreed requirement one `rm -rf`
+# from gone with no copy anywhere - and the Stop hook that commits the board
+# cannot commit what git is told to ignore.
+#
+# Text only. What stays out is what is transient, private, or regenerable:
+.factory/state/
+
+# The values behind the "Try it yourself" notes. Yours, on this machine only:
+# memory.md names the account and the url, and this file is where the password
+# may sit.
+.factory/credentials.md
+
+# Screenshots and decks the agents captured. Heavy against the text beside them,
+# and regenerable by running the check that took them again.
+.factory/**/*.png
+.factory/**/*.jpg
+.factory/**/*.pptx
+
+# A new text subfolder under .factory/ tracks itself, which is the point. Test
+# any change here with `git check-ignore -v <path>` before you commit it.
+
+.DS_Store
+*.log

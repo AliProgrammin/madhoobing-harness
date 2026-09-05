@@ -1,0 +1,17 @@
+--- grep hookSpecificOutput in codex.mjs (code lines, not comments)
+72:// as systemMessage and never as hookSpecificOutput.
+--- a Codex rollout transcript with a CommandExecution item
+--- push shape (session c1, F001 held by A, F002 free)
+{"decision":"block","reason":"The board still has unblocked work: F002 - second thing.\nF002 is the next unblocked item in M1.\n\nAGENTS.md: finish the current goal and its owned jobs and reviews. Do 
+[exit 0]
+--- say shape (F001 held by c1 itself)
+{"systemMessage":"F001 is in in-progress and still open. If it belongs to this goal, collect any owned job with the runtime wait or result tool, then finish its checks and review. An in-progress status alone does not prove a background job will resume you."}
+[exit 0]
+--- keys emitted across a budget run
+decision,reason
+decision,reason
+decision,reason
+decision,reason
+decision,reason
+decision,reason
+systemMessage

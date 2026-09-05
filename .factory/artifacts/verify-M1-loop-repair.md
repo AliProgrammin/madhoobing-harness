@@ -55,3 +55,38 @@ Scratch project: verify-M1/p1 (created with `factory create`, git initialised). 
 
 Extra observations from the same log: `./factory pause` silences the hook (T7); `ticket wait F002 "..."` makes `next` return `action: stop` with `waiting: [F002]` (T8); with `background_tasks` in the Stop payload the hook is silent for two stops and says the Claude-worded background note once on the third, then silence (T9); with the board never moving the hook pushes six times, then says "6 automatic continuations are spent" once, then goes silent (T10).
 
+## F005 - create and update install every host's wiring
+
+Logs: verify-M1-loop-repair-F005-update.txt, verify-M1-loop-repair-F005-uninstall-old.txt.
+
+1. `factory create` ships every host's wiring - HOLDS for the file set; the live behaviour per host is judged under F002 and F004 below.
+   `create p1` produced `.claude/settings.json` (Stop -> `.factory/hooks/claude.mjs`), `.codex/hooks.json` (Stop -> `.factory/hooks/codex.mjs`), `.opencode/opencode.json` + `.opencode/plugins/keep-going.js`, and `.factory/hooks/{engine,claude,codex}.mjs`. The hand-simulated Claude and Codex Stop payloads in p1 both produced decisions with no extra step.
+2. `factory update` on an old-template project installs the engine and adapters and repoints Claude - HOLDS.
+   Built p2 as told (keep-going-v12.mjs at `.claude/hooks/keep-going.mjs`, settings Stop pointed at it, engine/adapters/.codex/.opencode deleted, version 12). `node madhoob-harness/bin/factory.mjs update` printed: `.factory/version -> 13`, `.factory/hooks/claude.mjs`, `.factory/hooks/codex.mjs`, `.factory/hooks/engine.mjs`, `.codex/hooks.json`, `.opencode/plugins/keep-going.js`, `.claude/hooks/keep-going.mjs removed - its replacement is in .factory/hooks/`, `.claude/settings.json (factory hook entries and output style merged, yours kept)`, `.opencode/opencode.json (the stop plugin named in the plugin list, yours kept)`. No `kept-yours` and no no-op. After the update all seven wiring files are byte-identical to the template (`cmp` on each). A second `update` says "already has this harness's CLI and skills".
+3. Retired `keep-going.mjs` removed, settings entry replaced not duplicated - HOLDS.
+   After update `ls .claude/hooks` -> directory gone. Stop entries in settings.json: exactly three, `claude.mjs`, `board-commit.mjs`, `verify-reminder.mjs`. `grep -c keep-going .claude/settings.json` = 0.
+4. `factory uninstall --force` leaves no harness file, retired hook included - HOLDS.
+   On p2b (old-template, never updated) uninstall listed `.claude/hooks/keep-going.mjs` among the removals. On p2 (updated) it removed `.factory`, `factory`, `.codex/hooks.json`, `.opencode/plugins/keep-going.js`, `.opencode/opencode.json`, `.githooks/*`, `.claude/*`, `AGENTS.md`, `CLAUDE.md`. `find . -type f` afterwards on both: only `.gitignore`, `package.json`, `README.md`, `test/smoke.test.mjs`. Note: the `.gitignore` left behind still carries the harness's `.factory/state/`, `.factory/credentials.md` and `.factory/**/*.png` block with its comments. It is the project's own file, so this is outside the "harness file" line; see the noticed list.
+
+## F002 - Codex runs the harness (part 1: adapter and wiring)
+
+Log: verify-M1-loop-repair-F002-codex-hand.txt.
+
+1. `codex.mjs` reads the Codex Stop payload, calls the engine, writes `{"decision":"block","reason"}` for a push and `{"systemMessage"}` for a say - HOLDS.
+   Hand payload with `hook_event_name: "Stop"` and a rollout transcript carrying a `CommandExecution` item with `./factory next --json`: F001 held by another session, F002 free -> `{"decision":"block","reason":"The board still has unblocked work: F002 - second thing. ..."}`. F001 held by the same session -> `{"systemMessage":"F001 is in in-progress and still open. ..."}`.
+2. Never emits `hookSpecificOutput` - HOLDS. `grep -n hookSpecificOutput codex.mjs` finds only the comment on line 72. Nine consecutive stops on an unmoving board emitted keys `decision,reason` six times then `systemMessage` once, then nothing.
+3. `.codex/hooks.json` ships and wires Stop to the adapter - HOLDS. Template file: `hooks.Stop[0].hooks[0].command = "node .factory/hooks/codex.mjs"`. Present in p1, p3, p4 after `create`, and installed into p2 by `update`.
+4. AGENTS.md tells the agent about hook trust - HOLDS. Template `AGENTS.md` lines 22-24: "Codex runs a hook only after a person trusts it: run `/hooks` in the Codex CLI once, and again after any edit to the script, because an untrusted hook does not fire and says nothing."
+5. Watched live - see part 2 below.
+
+## C001 - the docs and the audit page name every host
+
+1. README install section names the three hosts and what each needs, Cursor planned - HOLDS.
+   `README.md` lines 52-69, section "Claude Code, Codex, and OpenCode": a table with Claude Code ("Nothing."), Codex ("Trust the hook: run `/hooks` in Codex once, and again after any edit to the script. An untrusted hook does not fire and says nothing."), OpenCode ("Run the OpenCode app or `opencode serve`. A one-shot `opencode run` exits before the pushed turn starts."). Line 68: "Cursor CLI is planned (ticket F003) and not supported yet." Note: this sits in its own section directly after "## Install", not inside it.
+2. `architecture.html` section 6 is a per-host wiring table; diagram not Claude-only - HOLDS.
+   Section 6 "Hook wiring - what runs, when, from where" has columns Host / Event / Wiring / Script / A push means / Cap, with rows for Claude Code (Stop, SessionStart, PreToolUse), Codex (Stop, hook trust named), OpenCode (session.idle, needs the app or `opencode serve`), Cursor CLI (planned, F003), and git (commit-msg, pre-push). Section 1 diagram text reads "Claude Code · Codex · OpenCode" (line 148) and the lede says "any Claude Code, Codex or OpenCode session" (line 93).
+3. `architecture.svg` matches the section 1 diagram - HOLDS.
+   Extracted every `<text>`/`<tspan>` string from the inline SVG in section 1 (lines 90-266) and from `architecture.svg`: 76 lines each, `diff` exit 0.
+4. Audit page deviation table says what changes per host - HOLDS.
+   Section 5 rows: "Stops with open work on the board" - "Claude Code and Codex block the stop and the reason steers the next turn. OpenCode gets the reason as a new prompt" (who can steer); "Stops with open work, on a host with no adapter" - Cursor planned, Goose/Cline/Crush/Aider/Zed/Continue have nothing (where enforcement is weaker); "Runs past the budget" - "Claude Code overrides a hook at 8 and Cursor caps at 5 ... OpenCode has no cap of its own: the engine's budget is the only one" (who caps); "Loses its context to compaction" - "Codex and OpenCode have no compaction hook wired yet" (HARD - Claude Code only).
+
