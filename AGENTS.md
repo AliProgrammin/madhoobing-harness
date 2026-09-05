@@ -59,8 +59,10 @@ outside the board. `cancelled` is work nobody wants any more - write why in the 
 file is the record of that decision, which is why the work is cancelled and never deleted.
 
 Work the user owns is theirs: `./factory ticket own <id> <who>` hands it over and `next` walks past
-it from then on. Claim a ticket under your own name when another session shares this board, so the
-board says who holds it rather than leaving both of you to guess.
+it from then on. A move to `in-progress` records your session on the ticket, so `next` in another
+session walks past it and its stop hook names free work instead. Take a ticket another session
+holds only on purpose, with `./factory ticket move <id> in-progress`, when that session is gone for
+certain - a stale timestamp is not proof.
 
 `milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
 to stop and verify. Triage what the verifying finds: a defect that breaks a ticket's "Done when"
