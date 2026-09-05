@@ -86,6 +86,13 @@ answer either way, and use the `design-mock` skill if they want one.
 Turn the settled requirement into tickets. Each "Done when" line comes from the grilling: it is
 the observable answer to "what proves this worked".
 
+Cut the tickets as vertical slices, never as layers. A slice crosses every layer the feature needs -
+data, service, UI - and ends in something a person can see or run. The first slice is the thinnest
+path through all of them, a tracer bullet, and the later slices widen it. A ticket named after a
+layer ("the API returns the list", "the schema", "the frontend") is the smell: an agent builds it
+layer by layer, gets no feedback until the last one, and the person reviews nothing real until the
+end. A slice a day beats a layer a week.
+
 Record any product decision the user made in `.factory/memory.md` as you go.
 
 **Done when:** the tickets cover the whole requirement, and someone who was not in the conversation

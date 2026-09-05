@@ -152,6 +152,11 @@ status, so a ticket file carries no `status:` field and there is nothing to keep
 Keep a ticket short enough to read in full and specific enough to act on. Every ticket answers two
 things: what has to become true, and how you will know it did.
 
+A ticket is a vertical slice: it crosses every layer it needs and ends in something a person can see
+or run. Never cut a feature into layer tickets - data, then API, then UI - because the feedback
+only arrives at the last one. Cut it into thin paths through all the layers, the first one the
+thinnest, and widen from there.
+
 Before you write or edit a ticket or a milestone, read [`FORMATS.md`](FORMATS.md) in this folder for
 the file anatomy, the id scheme, and the milestone format.
 
