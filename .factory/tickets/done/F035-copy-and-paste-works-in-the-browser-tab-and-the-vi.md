@@ -23,3 +23,14 @@ A person can select and copy text in the browser tab and in the artifact viewer,
 
 The user's words: the ability to copy and paste things, in the browser tab and in the artifact viewer. The in-app browser is a `WebContentsView` created in `src/main/index.ts`. Nothing wires a context menu or Edit roles today: no `Menu`, no `context-menu` listener, no `clipboard` use in main. The default Electron menu carries Edit roles on macOS, so check what already works before adding.
 
+## Checks
+
+- 2026-09-05 green: cd madhoobing-harness-ui && npx vitest run, cd madhoobing-harness-ui && npm run typecheck, cd madhoobing-harness-ui && npm run build, node scratch f035-check.mjs: 7 of 7 ok
+
+## Commits
+
+- 63edb53 F035: copy and paste in the browser tab and the viewer
+
+## Evidence
+
+- 2026-09-05 .factory/artifacts/F035-copy-paste-check.txt

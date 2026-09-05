@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 20:42 - F035
+You asked for: The ability to copy and paste things, in the browser tab and in the artifact viewer
+- Right-click in the browser tab opens a menu: Back, Forward, Reload, Copy, Paste, Cut, Select All, and Copy Link or Open Link in Browser Tab on a link. Items that do not apply are greyed out.
+- Cmd+C, Cmd+V, Cmd+X and Cmd+A work in the browser tab and in the viewer. Proved live: text copied from a page landed in the app's search field.
+- The viewer's text is selectable, and right-click there offers Copy and Select All.
+
 ## 2026-09-05 20:36 - F034
 You asked for: A viewer for md, txt, json, code, PDF and Office files, optimised and not heavy on resources
 - Text, markdown, JSON and code render in the pane with line numbers. PDF renders through Chromium's own viewer, no library. docx and xlsx convert in the main process, loaded only the first time one is opened and cached.
