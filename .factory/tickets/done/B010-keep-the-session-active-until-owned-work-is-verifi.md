@@ -37,3 +37,7 @@ Version 12 replaces the early-end rule and aligns the shared agreement, harness-
 - 2026-09-05 .factory/artifacts/B010-review.md - Independent completion-rule review
 - 2026-09-05 .factory/artifacts/B010-agent-instructions-research.md - Official sources and local findings
 - 2026-09-05 .factory/artifacts/attachment-preview-audit.md - Orbit download behavior proved live
+
+## Commits
+
+- 5590d7d B010: Wait for owned jobs across agent runtimes

@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 09:40 - B010
+You asked for: Fix early stops across agent runtimes and explain Orbit preview
+- Agents must now wait for their own jobs and finish review before the final reply.
+- The shared rules cover Claude Code, Codex, and OpenCode without assuming the same hooks.
+- Version 12 passed all 300 tests and independent review. Existing projects need an update and a fresh session.
+
 ## 2026-09-05 09:30 - F031
 You asked for: Attach evidence directly to Orbit tickets
 - Factory attached a real screenshot to AIPICK-5. You can open it in Orbit.
