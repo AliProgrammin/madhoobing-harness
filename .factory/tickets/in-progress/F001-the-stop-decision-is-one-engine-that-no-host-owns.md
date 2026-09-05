@@ -48,3 +48,10 @@ Everything else the hook reads is project state and stays in the engine: the boa
 The safety net is the existing test suite. About 30 cases drive the hook through the helper at
 `madhoob-harness/test/factory.test.mjs:972-981` and assert both output shapes. This ticket is a
 refactor: if any of those assertions has to change, the refactor changed behavior and is wrong.
+
+## Commits
+
+- ff2833e Stop the hook livelocking on work a subagent is already building
+- 1db76db The harness runs its own board, and M1 is filed
+- d2c9d8f board: F001 waits on the user's choice of goal
+- 3bfc718 board: the work-loop repair goal - C005 filed, B001 and F001 criteria updated, C001 and B011 re-ordered

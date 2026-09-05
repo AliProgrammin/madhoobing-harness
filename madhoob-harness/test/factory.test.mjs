@@ -118,7 +118,8 @@ test("create writes the whole template", () => {
     "README.md",
     "package.json",
     ".gitignore",
-    ".claude/hooks/keep-going.mjs",
+    ".factory/hooks/engine.mjs",
+    ".factory/hooks/claude.mjs",
     ".claude/settings.json",
     ".factory/hooks/board-commit.mjs",
     ".factory/hooks/context-recovery.mjs",
@@ -1175,7 +1176,6 @@ test("update from a project's own copy says the skills were left alone", () => {
 function templateHooks() {
   const root = path.resolve(path.dirname(CLI), "../templates/basic");
   const dirs = [
-    [".claude/hooks", (f) => f.endsWith(".mjs")],
     [".factory/hooks", (f) => f.endsWith(".mjs")],
     [".githooks", (f) => !f.startsWith(".")],
   ];
@@ -1194,7 +1194,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 8, "the template ships eight hook files");
+  assert.equal(hooks.length, 9, "the template ships nine hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
@@ -1261,7 +1261,7 @@ function hook(dir, input) {
   // The default caller is a session that took work: that is the case every pre-existing
   // test means, and the question-session tests pass their own transcript instead.
   const transcript_path = input?.transcript_path ?? transcriptOf(PROSE_LINE, WORK_LINE);
-  const r = execFileSync(process.execPath, [path.join(dir, ".claude/hooks/keep-going.mjs")], {
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/claude.mjs")], {
     input: JSON.stringify({ session_id: "test", cwd: dir, transcript_path, ...input }),
     encoding: "utf8",
   });
@@ -1310,7 +1310,7 @@ test("a fresh project has the durability hooks and their wiring", () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
   const stop = cfg.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
   assert.ok(stop.some((c) => c.includes("board-commit.mjs")), "the board commits itself on Stop");
-  assert.ok(stop.some((c) => c.includes("keep-going.mjs")), "and the keep-going hook is still there");
+  assert.ok(stop.some((c) => c.includes("claude.mjs")), "and the stop hook is still there");
 
   const recovery = cfg.hooks.SessionStart.filter((e) => e.matcher === "compact");
   assert.equal(recovery.length, 1, "recovery runs on a compaction and nothing else");
@@ -1754,7 +1754,7 @@ test("init installs the skills even when the project already has a .claude", () 
   const settings = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
   assert.equal(settings.theirs, true, "their own keys survive");
   assert.equal(settings.outputStyle, "simple-english", "and the harness's output style arrives");
-  assert.match(JSON.stringify(settings.hooks), /keep-going\.mjs/, "and the stop hook is registered");
+  assert.match(JSON.stringify(settings.hooks), /hooks\/claude\.mjs/, "and the stop hook is registered");
 });
 
 // init merges the hook and the output style into a settings.json the project owns, so
@@ -1777,7 +1777,7 @@ test("uninstall keeps a hook the project registered itself", () => {
   const mine = { hooks: { Stop: [{ hooks: [{ type: "command", command: "echo mine" }] }] } };
   fs.writeFileSync(path.join(dir, ".claude/settings.json"), JSON.stringify(mine) + "\n");
   json(["init", dir]);
-  assert.match(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"), /keep-going/);
+  assert.match(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"), /hooks\/claude\.mjs/);
   json(["uninstall", dir, "--force"]);
   const after = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
   assert.deepEqual(after, mine, "theirs survives untouched");
@@ -2342,6 +2342,48 @@ test("the hook stays silent while background work runs", () => {
   assert.equal(hook(dir, { background_tasks: [{ id: "b1" }] }), null);
 });
 
+// ─────────────────────────────────────────── the engine, with no host payload at all
+
+// The decision is one engine that names no host. These drive it directly: no Stop payload,
+// no transcript, no settings - the normalized input and the board alone.
+async function engine(dir) {
+  return (await import(path.join(dir, ".factory/hooks/engine.mjs"))).decide;
+}
+const ENGINE_INPUT = { inContinuation: false, isSubagent: false, sessionId: "eng", tookWork: true, backgroundBusy: false, maxContinuations: 6 };
+
+test("the engine allows a stop for a session that took no work or is a subagent", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const decide = await engine(dir);
+  assert.deepEqual(decide({ ...ENGINE_INPUT, cwd: dir, tookWork: false }), { kind: "allow" });
+  assert.deepEqual(decide({ ...ENGINE_INPUT, cwd: dir, isSubagent: true }), { kind: "allow" });
+});
+
+test("the engine pushes open work, says an in-progress ticket once, and spends its budget", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const decide = await engine(dir);
+  const push = decide({ ...ENGINE_INPUT, cwd: dir });
+  assert.equal(push.kind, "push");
+  assert.match(push.reason, /F001/);
+
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  const say = decide({ ...ENGINE_INPUT, cwd: dir });
+  assert.equal(say.kind, "say");
+  assert.equal(say.key, "F001:in-progress");
+  assert.deepEqual(decide({ ...ENGINE_INPUT, cwd: dir }), { kind: "allow" }, "said once, then silence");
+
+  json(["ticket", "move", "F001", "todo"], { cwd: dir });
+  const kinds = [];
+  for (let i = 0; i < 9; i++) kinds.push(decide({ ...ENGINE_INPUT, cwd: dir, maxContinuations: 2 }).kind);
+  assert.deepEqual(kinds, ["push", "push", "say", "allow", "allow", "allow", "allow", "allow", "allow"], "the budget the adapter passed in is the budget");
+});
+
+test("the engine names no host", () => {
+  const text = fs.readFileSync(path.join(path.dirname(CLI), "../templates/basic/.factory/hooks/engine.mjs"), "utf8");
+  assert.doesNotMatch(text, /claude|hookSpecificOutput|CLAUDE_PROJECT_DIR|codex|opencode|cursor/i);
+});
+
 // ─────────────────────────────────────────── writers under one lock
 
 test("8 parallel ticket new produce 8 distinct sequential ids", async () => {
@@ -2634,7 +2676,7 @@ function strippedAgreementOf(text) {
 
 test("update refreshes a hook that matches a prior shipped version", () => {
   const dir = project();
-  const rel = ".claude/hooks/keep-going.mjs";
+  const rel = ".factory/hooks/claude.mjs";
   const hash = sha256Of(fs.readFileSync(path.join(dir, rel)));
   const cli2 = harnessCopy((h) => {
     fs.appendFileSync(path.join(h, "templates/basic", rel), "\n// a newer shipped hook\n");
@@ -2769,11 +2811,11 @@ test("the shipped gitignore tracks the board's text and excludes only state, cre
 
 test("update keeps an edited hook and reports it", () => {
   const dir = project();
-  const hookFile = path.join(dir, ".claude/hooks/keep-going.mjs");
+  const hookFile = path.join(dir, ".factory/hooks/claude.mjs");
   fs.writeFileSync(hookFile, "// mine now\n");
   const r = json(["update", dir]);
-  assert.equal(r.data.surfaces.hooks[".claude/hooks/keep-going.mjs"], "kept-yours");
-  assert.ok(r.data.kept.includes(".claude/hooks/keep-going.mjs"), "and it is named in the report");
+  assert.equal(r.data.surfaces.hooks[".factory/hooks/claude.mjs"], "kept-yours");
+  assert.ok(r.data.kept.includes(".factory/hooks/claude.mjs"), "and it is named in the report");
   assert.equal(fs.readFileSync(hookFile, "utf8"), "// mine now\n");
 });
 
@@ -2789,7 +2831,7 @@ test("update merges settings additively", () => {
   assert.equal(r.data.surfaces.settings, "refreshed");
   const after = JSON.parse(fs.readFileSync(file, "utf8"));
   const commands = after.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
-  assert.ok(commands.some((c) => c.includes("keep-going.mjs")), "the factory entry is back");
+  assert.ok(commands.some((c) => c.includes("hooks/claude.mjs")), "the factory entry is back");
   assert.ok(commands.includes("echo mine"), "and the user's entry survives");
 });
 
@@ -2873,7 +2915,7 @@ test("update on a current project calls every surface already-current", () => {
   assert.equal(r.data.surfaces.skills, "already-current");
   assert.equal(r.data.surfaces.settings, "already-current");
   assert.equal(r.data.surfaces.agreement, "already-current");
-  assert.equal(r.data.surfaces.hooks[".claude/hooks/keep-going.mjs"], "already-current");
+  assert.equal(r.data.surfaces.hooks[".factory/hooks/claude.mjs"], "already-current");
 });
 
 // ─────────────────────────────────────────── waiting on a person

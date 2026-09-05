@@ -1781,11 +1781,12 @@ const PRIOR_AGREEMENT_HASHES = [
 
 /** The three directories of shipped hook scripts, and what makes a file in each one a hook.
  *
- *  `.claude/hooks/` is the Claude-Code-shaped stop hook. `.factory/hooks/` is where harness
- *  hooks live from now on, beside the CLI: board-commit is host-neutral and context-recovery
- *  wants an adapter per host, so neither belongs under one host's folder. `.githooks/` is
- *  reached by git rather than by an agent, through core.hooksPath, and its files are made
- *  executable because git runs them directly. */
+ *  `.factory/hooks/` is where harness hooks live, beside the CLI: the stop decision is one
+ *  engine with one thin adapter per host, so none of it belongs under one host's folder.
+ *  `.claude/hooks/` is empty in the template since version 13 and stays listed so the retired
+ *  keep-going.mjs is still recognised in projects that have it. `.githooks/` is reached by git
+ *  rather than by an agent, through core.hooksPath, and its files are made executable because
+ *  git runs them directly. */
 const HOOK_DIRS = [
   { rel: ".claude/hooks", keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
   { rel: `${HOME}/hooks`, keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
@@ -1797,7 +1798,8 @@ const HOOK_DIRS = [
  *  it, and that copy still has to say which hooks the project is missing. So the names live
  *  here too, and a test holds this list to the template folders. */
 const SHIPPED_HOOKS = [
-  ".claude/hooks/keep-going.mjs",
+  `${HOME}/hooks/engine.mjs`,
+  `${HOME}/hooks/claude.mjs`,
   `${HOME}/hooks/board-commit.mjs`,
   `${HOME}/hooks/context-recovery.mjs`,
   `${HOME}/hooks/verify-reminder.mjs`,
@@ -3552,6 +3554,9 @@ function cmdNext(root, flags) {
       reason: why,
       hint,
       owner: pick.owner,
+      // Whether the review-gates skill is installed here. The stop engine reads it from this
+      // payload so it never has to know where a host keeps its skills.
+      reviewGates: fs.existsSync(path.join(root, ".claude", "skills", "review-gates")),
       ...(stalled ? { stalled } : {}),
       ...(ordering ? { ordering } : {}),
       ...(warnings.length ? { warnings } : {}),
