@@ -3,7 +3,7 @@ id: F027
 title: Routing on pickup: the bridge reads the ticket and picks the codebase
 milestone: M6
 blocked-by: []
-waiting-on:
+waiting-on: The Factory user's token in the SSM parameter /factory/orbit-env as ORBIT_TOKEN (see F026). Until the bridge runs as Factory, a reply from Admin on AIPICK-3 reads as the bridge's own comment, so the person-answer proof cannot run.
 owner: agent
 ---
 
