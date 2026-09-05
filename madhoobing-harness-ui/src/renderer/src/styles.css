@@ -691,7 +691,7 @@ svg{display:block;flex:none}
 .handy-head .btn-flat{display:inline-flex;align-items:center;gap:4px;flex:none;white-space:nowrap}
 .handy-head .btn-flat[aria-pressed="true"]{color:var(--text)}
 .handy-file{
-  font-weight:500;letter-spacing:0;text-transform:none;color:var(--text-3);
+  min-width:0;font-weight:500;letter-spacing:0;text-transform:none;color:var(--text-3);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .handy-in{max-height:190px;padding:0 10px 10px}
