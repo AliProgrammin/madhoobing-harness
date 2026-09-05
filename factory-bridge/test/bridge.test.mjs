@@ -90,7 +90,7 @@ test("a new issue is typed into the session and gets the pickup comment", async 
   assert.deepEqual(keys[0].slice(0, 4), ["send-keys", "-t", "eng", "-l"]);
   assert.equal(
     keys[0][4],
-    `Orbit ticket ${issue.key}: Fix login Users loop on Safari. - step one - step two This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Questions go through ./factory ticket wait.`,
+    `Orbit ticket ${issue.key}: Fix login Users loop on Safari. - step one - step two This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Work on a branch, never main, and push the branch when a ticket reaches in-review. Questions go through ./factory ticket wait.`,
   );
   assert.deepEqual(keys[1], ["send-keys", "-t", "eng", "Enter"]);
 

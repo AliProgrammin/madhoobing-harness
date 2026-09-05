@@ -18,7 +18,7 @@ import { readOutbox, dedupeKey } from "./outbox.mjs";
 const TEN_MINUTES = 10 * 60 * 1000;
 const KEEP_SENT = 5000;
 const PROMPT =
-  "This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Questions go through ./factory ticket wait.";
+  "This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Work on a branch, never main, and push the branch when a ticket reaches in-review. Questions go through ./factory ticket wait.";
 const NUDGE = "./factory next - take it.";
 const INBOX_TITLE = "Factory admin inbox";
 const EMPTY_STATE = { me: null, issues: {}, checkouts: {}, projects: {}, sent: [] };

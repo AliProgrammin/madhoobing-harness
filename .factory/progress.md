@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 06:40 - B009
+You asked for: fix the dead runner session and the token
+- The runner session is back, the app password is set, and the bridge speaks Orbit's new statuses. The duplicate comments on TODO-2 and TODO-4 are deleted.
+- The bridge's brief now tells the runner to push its branch when work reaches review.
+- Nothing.
+
 ## 2026-09-04 14:33
 You asked for: F023
 - Serve the Harness app from the VM in the browser

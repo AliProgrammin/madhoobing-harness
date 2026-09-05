@@ -39,3 +39,4 @@ on TODO-4 and 1169 duplicate silence reports on TODO-2, over one day.
 ## Commits
 
 - 91bb572 B009: the bridge speaks Orbit's named statuses and gives up a refused delivery once
+- a57c143 B009: a failed give-up note is logged, never retried
