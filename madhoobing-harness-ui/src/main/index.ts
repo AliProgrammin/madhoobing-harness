@@ -1,6 +1,8 @@
 // Main process: the window, the IPC surface, and the embedded browser. Everything that
 // does not need Electron lives in ../core and is told about this host once.
-import { app, BrowserWindow, WebContentsView, dialog, ipcMain, net, protocol, shell, nativeTheme } from 'electron'
+import { app, BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, net, protocol, shell, nativeTheme } from 'electron'
+import type { WebContents } from 'electron'
+import { contextMenu, type MenuContext } from '../core/menu'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setHost } from '../core/host.js'
@@ -90,8 +92,27 @@ function createWindow(): void {
     openInPreview(url)
   })
 
+  // The viewer's text is selectable, so it gets the same right-click menu as any page:
+  // Copy and Select All, plus Paste and Cut inside a field.
+  attachContextMenu(win.webContents, {})
+
   if (DEV) void win.loadURL(process.env.ELECTRON_RENDERER_URL!)
   else void win.loadFile(path.join(dir, '../renderer/index.html'))
+}
+
+/** Right-click on a web contents opens the menu core/menu.ts decides. Electron only knows
+ *  roles and clicks, so each entry is turned into one of those here. */
+function attachContextMenu(wc: WebContents, ctx: MenuContext): void {
+  wc.on('context-menu', (_e, params) => {
+    const entries = contextMenu(params, ctx).map((entry) =>
+      'type' in entry
+        ? { type: 'separator' as const }
+        : 'role' in entry
+          ? { label: entry.label, role: entry.role, enabled: entry.enabled, accelerator: entry.accelerator }
+          : { label: entry.label, enabled: entry.enabled, click: entry.click },
+    )
+    if (win) Menu.buildFromTemplate(entries).popup({ window: win })
+  })
 }
 
 /* ── the embedded browser ──────────────────────────────────────────────────
@@ -133,6 +154,22 @@ function ensurePreview(): WebContentsView {
     toRenderer('preview:url', url)
   })
   preview.setBackgroundColor('#ffffff')
+  // The browser tab's menu: history and reload first, then the edit items, and the two link
+  // items on a link. Cmd+C and friends already reach this view through the Edit menu.
+  const wc = preview.webContents
+  attachContextMenu(wc, {
+    get canGoBack() {
+      return wc.navigationHistory.canGoBack()
+    },
+    get canGoForward() {
+      return wc.navigationHistory.canGoForward()
+    },
+    onBack: () => wc.navigationHistory.goBack(),
+    onForward: () => wc.navigationHistory.goForward(),
+    onReload: () => wc.reload(),
+    onCopyLink: (url) => clipboard.writeText(url),
+    onOpenLink: (url) => openInPreview(url),
+  })
   win?.contentView.addChildView(preview)
   return preview
 }

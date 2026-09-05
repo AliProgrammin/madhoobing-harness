@@ -1,0 +1,11 @@
+F035 - copy and paste, live check on 2026-09-05 (scripts: scratch m7-shots/f035-check.mjs, headless Electron, HARNESS_E2E=1)
+
+ok   Edit menu carries copy, paste, cut, selectAll with accelerators - undo,redo,cut,copy,paste,pasteandmatchstyle,delete,selectall
+ok   Copy in the browser tab puts the page text on the clipboard - {"text":"copied from the browser tab","menus":1}
+ok   the browser tab has one right-click menu listener
+ok   Paste lands the same text in the app search field - copied from the browser tab
+ok   viewer text is selectable - {"style":"auto","len":16280}
+ok   Copy from the viewer fills the clipboard - 15134
+ok   the app window has one right-click menu listener
+
+The menu items themselves are decided by src/core/menu.ts and proved by test/menu.test.ts (4 tests): Back, Forward, Reload, Copy, Paste, Cut, Select All, Copy Link, Open Link in Browser Tab, with the disabled states. A popup menu cannot be captured headless.
