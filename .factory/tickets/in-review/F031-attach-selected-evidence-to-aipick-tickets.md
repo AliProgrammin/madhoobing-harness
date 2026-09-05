@@ -3,7 +3,7 @@ id: F031
 title: Attach selected evidence to AIPick tickets
 milestone:
 blocked-by: []
-waiting-on: Sign in as Factory in the cloud Harness Browser at http://localhost:3113/vnc.html?autoconnect=true&resize=scale&path=preview/3113/websockify. Then prove a real PNG attachment in Orbit and confirm that retry does not create a duplicate.
+waiting-on:
 owner: codex-evidence
 ---
 
@@ -14,7 +14,7 @@ Give factory agents the ability to attach useful images, videos, and reports as 
 ## Done when
 
 - [x] An agent can select evidence through the existing ticket evidence record. Media is optional and serves the acceptance criteria.
-- [ ] Selected supported files reach the matching AIPick ticket and open for its authorized users. A real image upload is proved end to end.
+- [x] Selected supported files reach the matching AIPick ticket and open for its authorized users. A real image upload is proved end to end.
 - [x] A repeated event or bridge restart does not upload the same unchanged evidence twice.
 - [x] Missing, unsupported, oversized, or inaccessible files produce a clear failure record, not a false attachment claim.
 - [x] Uploads read only selected evidence under the project's artifact directory. Paths outside it and symlink escapes are rejected.
@@ -42,3 +42,5 @@ The user chose native attachments through the existing upload UI. Add a persiste
 ## Commits
 
 - 644cb9d F031: Attach selected evidence through the Orbit browser
+
+2026-09-05 live proof passed on AIPICK-5. Factory uploaded the PNG through the deployed browser uploader. READY was confirmed. A fresh uploader returned the same ID with one attachment. A Factory-authenticated download returned HTTP 200 and bytes identical to the source. All Done when items are now met. See F031-verification.md.

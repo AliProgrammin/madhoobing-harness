@@ -3,7 +3,7 @@ id: F026
 title: The Factory user and the AIPick inbox
 milestone: M6
 blocked-by: []
-waiting-on: Password setup succeeded. Sign in as factory@orbit.app in the prepared cloud browser with the password you entered. Factory API token setup remains pending after sign-in.
+waiting-on: Factory browser sign-in is complete. Create a Factory API token at Orbit Settings, Tokens and place it as ORBIT_TOKEN in SSM /factory/orbit-env. The bridge token still uses the prior account.
 owner: agent
 ---
 
@@ -35,3 +35,5 @@ description for routing, a session and a checkout. Decisions: `.factory/memory.m
 2026-09-05: the setup link expired before the user submitted it. The user asks the agent to complete it. Renew only the reset identifier in the already-open Factory form, then click its submit button. Do not read the password fields. Confirm the reset result and whether sign-in still needs the user.
 
 2026-09-05 result: the existing reset identifier was renewed for 15 minutes. The agent clicked Set new password on the filled form without reading either password field. Orbit returned HTTP 200 and status true. The browser reached the login page, with factory@orbit.app filled in. A read-only database check confirmed the same Factory account, emailVerified true, member role unchanged, and the reset token consumed. The password is set. Sign-in and API token placement still wait on the user.
+
+2026-09-05: Factory browser sign-in is confirmed. The native attachment proof on AIPICK-5 passed. The bridge API token still needs separate setup; browser sign-in does not replace that token.
