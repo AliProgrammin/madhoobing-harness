@@ -276,12 +276,25 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   served to the user's browser over Tailscale; the bridge types into the same session. Cloud mode
   is a switch in `.factory/config`. Production is per project, on a human ship comment.
 
+- 2026-09-05: **An attached file is part of the requirement.** A screenshot, design or PDF on an
+  AIPICK ticket now reaches the agent as a real file: the bridge downloads every READY attachment
+  into `<checkout>/.factory/inbox/<ORBIT-KEY>/` and names each path in the typed brief (F032). Write
+  the requirement in words as well; a picture adds to the text, it does not replace it.
+
 # Try it yourself
 
 - 2026-09-05: Factory evidence browser - open the cloud Harness Browser tab at `http://localhost:3113/vnc.html?autoconnect=true&resize=scale&path=preview/3113/websockify`. Sign in as `factory@orbit.app`. The persistent browser runs on the existing EC2 runner.
 - madhoobdev runner checkout: /home/ubuntu/projects/madhoobdev. Cloud Harness: https://d2s1isbdxjbrjf.cloudfront.net, factory-todo project, madhoobdev session tab. Preview: enter http://localhost:3112 in its Browser tab. Preview process: tmux madhoobdev-preview. AIPick codebase name: madhoobdev. Setup evidence: .factory/artifacts/C004-madhoobdev-setup.md.
 - Harness app on the VM: https://d2s1isbdxjbrjf.cloudfront.net (CloudFront E38BIJ1XBAZWYW, runner port 8080, service harness-ui). First visit sets the password with the token in `~/.harness-ui/setup-token` on the runner. Projects live in `/home/ubuntu/projects`.
 - Add a codebase to the factory: on the runner, `factory-codebase add <name> <repo-url> "<describe>"` (`/usr/local/bin/factory-codebase`, source `factory-bridge/factory-codebase`), then paste the printed key into GitHub as deploy key `factory-runner`. `factory-codebase remove <name>` takes it out. Clones live in `/home/ubuntu/projects/<name>`, keys in `~/.ssh/factory-<name>`, sessions in tmux `<name>`, tabs "<name> session" in the Harness app, entries in `~/.factory-bridge/config.json`.
+- The bridge's Orbit token lives in the SSM parameter `/factory/orbit-env`, read at start by
+  `/usr/local/bin/factory-bridge-run` and held in that process alone. Nothing is on the runner's
+  disk. Its Orbit user is `Admin` today, which is a known defect: see M000 parked findings.
+- `/home/ubuntu/factory-bridge` on the runner is a symlink to
+  `/home/ubuntu/projects/madhoobing-harness/factory-bridge`. A bridge change deploys by writing
+  there and restarting `factory-bridge`.
+- Orbit project keys are 6 characters at most. `FQA` is the scratch project for factory proofs, so a
+  test never touches the AIPICK inbox.
 - Runner terminal: run `./factory-bridge/runner-terminal.sh` after `aws login`; it opens http://localhost:7682 with the runner's sessions. Sign in to Claude Code there with `/login` once.
 
 - The factory runner: EC2 `i-0818afbc262c8dc99`, `factory-runner`, t3.xlarge, us-east-1, no inbound

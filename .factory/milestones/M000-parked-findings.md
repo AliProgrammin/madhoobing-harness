@@ -75,3 +75,20 @@ read - a file the orchestrator writes when the user names the goal - is the miss
 with B001 and the engine work in F001.
 
 - B010, 2026-09-05: local factory update still reports retired secrets-skill references in memory, test source, the app vendored CLI, and its skills check script. This warning was present before the wait-rule fix. Review separately; do not rewrite historical records as part of this task.
+
+### The bridge's Orbit token is the user's own Admin account, 2026-09-05
+Found while building F032. The bridge skips any comment written by its own Orbit user
+(`factory-bridge/bridge.mjs:324`, `if (c.authorName === state.me.name) continue;`). On the factory
+runner that user is `Admin` (`103843@beyon.com`), which is the user's own account: `app.whoami`
+returns `{"name":"Admin"}` and `~/.factory-bridge/state.json` holds `"me": {"name": "Admin"}`.
+
+So every comment the user writes on an AIPICK ticket as Admin is treated as the bridge's own and
+ignored. That silently breaks three things in production: answering a question, `route to <name>`,
+and F032's new path where a file attached with a reply reaches the session.
+
+`factory-bridge/README.md` already states the rule: "Give the bridge its own user; ours is
+Factory." The evidence browser does sign in as `factory@orbit.app`. The PAT does not match it.
+
+The fix is config, not code: create an Orbit user for the factory, mint its PAT with the scopes the
+bridge needs (including `attachments:read`), and put it in the SSM parameter `/factory/orbit-env`.
+That is the user's own external state and their credential to place, so it is parked, not done.
