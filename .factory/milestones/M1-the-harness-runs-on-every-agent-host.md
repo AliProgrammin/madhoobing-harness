@@ -35,3 +35,25 @@ copied four times.
 drives it. A model can decline to call a tool. It cannot decline a Stop hook.
 
 Proof rounds: 0
+
+## Evidence
+
+- 2026-09-05 .factory/artifacts/verify-M1-loop-repair.md - Blind verification of the loop repair, 2026-09-05: every Done-when holds, two live-watch lines partial, ten findings
+
+## Parked findings
+
+From the blind verification on 2026-09-05 (`.factory/artifacts/verify-M1-loop-repair.md`). Finding 1, the pause escape, became B012.
+
+- Codex's workspace-write sandbox refuses writes under `.git`, so every commit in `codex exec` failed and the agent moved tickets to done uncommitted or put them on `ticket wait`. The board-commit hook is Claude Code wiring only: on Codex and OpenCode nothing commits the board. Candidate ticket: a board-commit path for the other hosts, and a note on the Codex sandbox setting.
+- OpenCode sets no session variable, so under OpenCode `ticket move` records no `session:` and `next --session` hands the ticket out anyway. The held-elsewhere protection depends on `FACTORY_SESSION`, `CODEX_SESSION_ID` or `CLAUDE_CODE_SESSION_ID`. Candidate: the OpenCode plugin or the agreement sets `FACTORY_SESSION` for the agent's shell.
+- With no session variable, `move in-progress` writes no `session:` line and a later `move todo` writes an empty one. Cosmetic.
+- `uninstall --force` leaves the harness block in the project's `.gitignore`.
+- The template ships `unslop` and `review-gates` skills; `create` installs neither and the rendered Skills list omits them, while this repository's own AGENTS.md lists `unslop`.
+- `.opencode/plugins/keep-going.js` and the retired `.claude/hooks/keep-going.mjs` nearly share a name; `update` removes one of them.
+- The engine keeps a `|| 6` default beside each adapter's constant. Harmless.
+- The README hosts table sits after `## Install`, not inside it; a reader who stops at the end of Install misses the Codex trust step.
+- The OpenCode plugin re-reads every session message on each idle to answer `tookWork`; the cost grows with session length. Not measured.
+- Live-watch lines for F002 and F004 were partial in the verifier's runs: stop, block and continue were seen, but the agent declined the pushed ticket because the verifier's prompt scoped it out. The builder's own runs (`F002-codex-live-continues.txt`, `F004-opencode-live.txt`) show the agent doing the named work when the ticket is in the goal.
+
+Proof rounds: 1
+

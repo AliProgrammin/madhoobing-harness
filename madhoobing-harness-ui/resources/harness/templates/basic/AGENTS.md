@@ -45,8 +45,9 @@ exact next command. `plan` means write tickets. `stop` means no board item is re
 prove that your running jobs or reviews are finished. Finishing a ticket
 ends the ticket, not the session: while the goal still has work, report the ticket in passing and
 run `next` in the same turn. Agents stop too early, and that is a measured failure, so keep going
-until the goal is done. When the goal is done and what remains belongs to another goal, say what
-you finished and stop.
+until the goal is done. When the goal is done and what remains belongs to another goal, run
+`./factory goal done "<what you finished>"`, say what you finished, and stop. That command is
+how the stop hook learns this session's goal is over, and it releases this session alone.
 
 When a ticket lands in `done`, tell the user where their request stands: `./factory report`
 with what they asked for in their words, then a few plain bullets - what works now, what comes
@@ -90,7 +91,9 @@ and dangerous commands. Other runtimes must follow these rules without those Cla
 a deploy to this project's staging is allowed there, and a deploy to nothing else. In cloud mode there is no approval step either: nobody is there to give one. Write the plan into the ticket as text, print the handoff line, and build.
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
-stays quiet until the next `./factory next`. The user's stop outranks the board.
+stays quiet until the next `./factory next`. The user's stop outranks the board. The pause is
+the user's alone and it silences every session: never run it to end a push. A finished goal is
+`goal done`, a real human dependency is `ticket wait`.
 
 ## Git commits
 Commit under the user's git identity alone, with no `Co-Authored-By` or Claude/Anthropic signature.

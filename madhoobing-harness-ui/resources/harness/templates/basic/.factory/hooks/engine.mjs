@@ -72,6 +72,12 @@ export function decide(input) {
   // Runtime scratch belongs to the harness, not to any host's own directory.
   const stateDir = path.join(root, ".factory", "state");
   const session = input.sessionId || "session";
+
+  // A session that declared its goal finished (`factory goal done`) may end its turn while
+  // the marker stands, and only that session: the board may still hold another goal's work.
+  // A marker with no session name came from a host that gives its shell no session id, so it
+  // stands for every unnamed session. Plain `next` by the session clears it.
+  if (fs.existsSync(path.join(stateDir, `goal-done-${session}`)) || fs.existsSync(path.join(stateDir, "goal-done-session"))) return ALLOW;
   const counter = path.join(stateDir, `keep-going-${session}`);
   const spoken = path.join(stateDir, `keep-going-said-${session}`);
   const boardSeen = path.join(stateDir, `keep-going-board-${session}`);
@@ -225,6 +231,8 @@ export function decide(input) {
         : "The legitimate task stops: the goal is verified, a plan awaits approval, or every remaining item has a real recorded external blocker. A running child or render still needs its result collected and reviewed.",
       "",
       `If ${next.item} genuinely needs something only the user can give - a credential, an account, a product decision - that is not a reason to write it in a message and stop. Record it where this hook reads it: ./factory ticket wait ${next.item} "<what you need>". Then next skips that ticket. Finish all other required work and collect owned jobs before ending the task.`,
+      "",
+      `If the current goal is finished and ${next.item} belongs to another goal, say so where this hook reads it: ./factory goal done "<what you finished>". Then report what you finished and stop. ./factory pause is the user's stop, not an answer to this push.`,
     ].join("\n"),
   };
 }

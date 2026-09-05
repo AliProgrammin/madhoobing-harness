@@ -2701,6 +2701,63 @@ test("the engine runs the CLI with node when the host runtime is not node or bun
   assert.equal(jsRuntime("/Users/x/.bun/bin/bun"), "/Users/x/.bun/bin/bun");
 });
 
+// B012: on Codex and OpenCode the agent ended a push by running `factory pause`, the user's
+// stop, because nothing else told the hook that its goal was over. `goal done` is that
+// signal, per session; the pause carries a name so a misuse is visible.
+test("goal done releases the session that declared it, and only that session", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const decide = await engine(dir);
+  const r = json(["goal", "done", "the docs are written"], { cwd: dir, ...asSession("s-me") });
+  assert.equal(r.code, 0);
+  assert.equal(r.data.session, "s-me");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/state/goal-done-s-me")));
+  const progress = fs.readFileSync(path.join(dir, ".factory/progress.md"), "utf8");
+  assert.match(progress, /goal done\nSession s-me finished its goal: the docs are written/);
+  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "s-me" }).kind, "allow");
+  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "s-other" }).kind, "push");
+  // asking for work starts the next goal
+  json(["next"], { cwd: dir, ...asSession("s-me") });
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/goal-done-s-me")));
+  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "s-me" }).kind, "push");
+});
+
+test("goal done with no session name stands for every unnamed session, and needs a summary", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const decide = await engine(dir);
+  assert.notEqual(run(["goal", "done"], { cwd: dir }).code, 0);
+  json(["goal", "done", "finished"], { cwd: dir });
+  assert.ok(fs.existsSync(path.join(dir, ".factory/state/goal-done-session")));
+  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "oc-1" }).kind, "allow");
+  json(["next"], { cwd: dir });
+  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "oc-1" }).kind, "push");
+});
+
+test("pause records the session that set it, and the resume names it", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const p = json(["pause"], { cwd: dir, ...asSession("s-me") });
+  assert.equal(p.data.session, "s-me");
+  assert.match(fs.readFileSync(path.join(dir, ".factory/state/hook-pause"), "utf8"), /^session: s-me$/m);
+  const n = json(["next"], { cwd: dir });
+  assert.equal(n.data.resumed, true);
+  assert.equal(n.data.pausedBy, "s-me");
+  const bare = json(["pause"], { cwd: dir });
+  assert.equal(bare.data.session, undefined);
+  assert.equal(json(["next"], { cwd: dir }).data.pausedBy, undefined);
+});
+
+test("the push text names goal done and says pause is the user's stop", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const decide = await engine(dir);
+  const d = decide({ ...ENGINE_INPUT, cwd: dir });
+  assert.equal(d.kind, "push");
+  assert.match(d.reason, /\.\/factory goal done "<what you finished>"/);
+  assert.match(d.reason, /pause is the user's stop/);
+});
+
 test("the engine names no host", () => {
   const text = fs.readFileSync(path.join(path.dirname(CLI), "../templates/basic/.factory/hooks/engine.mjs"), "utf8");
   assert.doesNotMatch(text, /claude|hookSpecificOutput|CLAUDE_PROJECT_DIR|codex|opencode|cursor/i);

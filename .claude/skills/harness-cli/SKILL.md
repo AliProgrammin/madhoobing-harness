@@ -163,7 +163,13 @@ The CLI reports the state of the board and hands back an instruction. It never r
 never guesses what your project is, and has no opinion baked into it: the judging is yours.
 
 Plain `next` also resumes: it clears a pause set by `./factory pause` and reports `resumed: true`
-when it did. `next --peek` is the read-only form - use it to look at the board without resuming.
+when it did, with `pausedBy` when a session set the pause. It also clears this session's `goal done`
+marker, because asking for work starts the next goal. `next --peek` is the read-only form - use it
+to look at the board without resuming.
+
+`./factory goal done "<what you finished>"` is how a session ends a goal while the board still
+holds another goal's work: the stop hook lets that session go, and only that session. `pause` is
+the user's stop and silences every session, so it is never an answer to a push.
 
 `next` scans the ticket folders, skips anything whose `blocked-by` is not all in `done/`, and
 returns the first item that is left. Order is status rank, then id:

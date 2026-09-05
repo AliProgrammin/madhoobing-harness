@@ -1,0 +1,114 @@
+server pid 78258
+server up after 2s
+--- opencode run
+diff --git a/.factory/progress.md b/.factory/progress.md
+new file mode 100644
+index 0000000..1e3ebb0
+--- /dev/null
++++ b/.factory/progress.md
+@@ -0,0 +1,9 @@
++# Progress
++
++The latest report is at the top. Each one says what you asked for and where it stands.
++
++## 2026-09-05 18:09 - F001
++You asked for: Run ./factory next and do the one ticket it names.
++- F001 is done. hello.txt now contains hello.
++- F002 remains on the board.
++- You do not need to act.
+diff --git a/.factory/tickets/in-progress/F001-write-hello-txt.md b/.factory/tickets/done/F001-write-hello-txt.md
+similarity index 88%
+rename from .factory/tickets/in-progress/F001-write-hello-txt.md
+rename to .factory/tickets/done/F001-write-hello-txt.md
+index 18c5f34..a7344ac 100644
+--- a/.factory/tickets/in-progress/F001-write-hello-txt.md
++++ b/.factory/tickets/done/F001-write-hello-txt.md
+@@ -23,3 +23,7 @@ The file hello.txt exists at the project root and holds the single line "hello".
+ ## Checks
+ 
+ - 2026-09-05 green: cat hello.txt
++
++## Commits
++
++- d979258 F001 write hello.txt
+[0m
+[0m$ [0mgit commit -m "F001 complete ticket" && git status --short
+[main f5f1f4f] F001 complete ticket
+ 2 files changed, 13 insertions(+)
+ create mode 100644 .factory/progress.md
+ rename .factory/tickets/{in-progress => done}/F001-write-hello-txt.md (88%)
+[0m
+- F001 is done. hello.txt now contains hello.
+- F002 remains on the board.
+- You do not need to act.
+[client exit ]
+--- wait for pushed turns to settle (poll session list until no session is busy, max 8 min)
+--- sessions
+ses_f8de37912ffenO5MWK9Iwohr74 - Process next factory ticket through completion
+--- messages ses_f8de37912ffenO5MWK9Iwohr74
+[user text] "Run ./factory next and do the one ticket it names. Move the ticket through in-progress, in-review and done with ./factory ticket move. Then end your turn."
+[assistant text] I will inspect the factory commands, take the next ticket, and complete only that ticket.
+[assistant tool skill] 
+[assistant tool skill] 
+[assistant tool bash] ./factory help
+[assistant tool bash] ./factory next --json
+[assistant tool bash] ./factory help ticket
+[assistant tool bash] git status --short
+[assistant text] `F001` is the next ticket. I will move it to `in-progress`, read its requirements, then make the smallest change.
+[assistant tool bash] ./factory ticket move F001 in-progress
+[assistant tool read] /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/verify-M1/p4/.factory/tickets/todo/F001-write-hello-txt.md
+[assistant text] The ticket needs one root file with one line. I will add `hello.txt` and verify its exact output.
+[assistant tool apply_patch] 
+[assistant tool bash] cat hello.txt
+[assistant tool bash] git diff --check
+[assistant tool bash] git diff -- hello.txt
+[assistant tool bash] git log --oneline -10
+[assistant text] `cat hello.txt` printed `hello`, and the whitespace check passed. I will record the completed condition, commit the ticket change, then move it to review.
+[assistant tool apply_patch] 
+[assistant tool bash] git status --short && git add hello.txt .factory/tickets/in-progress/F001-write-hello-txt.md && git diff --cached --check && git diff --cached && git status --short
+[assistant tool bash] ./factory ticket checks F001 "cat hello.txt" && git add -u .factory/tickets && git add .factory/tickets/in-progress/F001-write-hello-txt.md && git diff --cached --check && git status --short
+[assistant tool bash] git commit -m "F001 write hello.txt"
+[assistant text] The change is committed as `d979258`. I will move `F001` to review, check the completed condition against the ticket, then close it.
+[assistant tool bash] ./factory ticket move F001 in-review
+[assistant tool bash] cat hello.txt
+[assistant tool read] /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/verify-M1/p4/.factory/tickets/in-review/F001-write-hello-txt.md
+[assistant tool bash] git status --short
+[assistant tool bash] ./factory help report
+[assistant text] The review passed: `hello.txt` has exactly the required line, and the ticket check and commit record match it. I will move it to `done` and record the progress report.
+[assistant tool bash] ./factory ticket move F001 done && ./factory report --ticket F001 "Run ./factory next and do the one ticket it names." "F001 is done. hello.txt now contains hello." "F002 remains on the board." "You d
+[assistant tool bash] git status --short
+[assistant tool bash] git diff -- .factory/tickets .factory/progress.md
+[assistant tool bash] git log --oneline -10
+[assistant tool bash] git add -A .factory/tickets .factory/progress.md && git diff --cached --check && git diff --cached
+[assistant tool bash] git commit -m "F001 complete ticket" && git status --short
+[assistant text] - F001 is done. hello.txt now contains hello. / - F002 remains on the board. / - You do not need to act.
+[user text] The board still has unblocked work: F002 - Write bye.txt. / F002 is the next unblocked item in M1. /  / AGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval. / If this item belongs to the current goal: ./factory ticket move F002 in-progress /  / The legitimate task stops: the goal is verified, a plan awaits 
+[assistant text] F002 is outside the requested one-ticket goal. F001 is complete.
+[user text] The board still has unblocked work: F002 - Write bye.txt. / F002 is the next unblocked item in M1. /  / AGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval. / If this item belongs to the current goal: ./factory ticket move F002 in-progress /  / The legitimate task stops: the goal is verified, a plan awaits 
+[assistant text] F002 is not part of the requested one-ticket task.
+[user text] The board still has unblocked work: F002 - Write bye.txt. / F002 is the next unblocked item in M1. /  / AGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval. / If this item belongs to the current goal: ./factory ticket move F002 in-progress /  / The legitimate task stops: the goal is verified, a plan awaits 
+[assistant text] The requested task is complete.
+[user text] The board still has unblocked work: F002 - Write bye.txt. / F002 is the next unblocked item in M1. /  / AGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval. / If this item belongs to the current goal: ./factory ticket move F002 in-progress /  / The legitimate task stops: the goal is verified, a plan awaits 
+[assistant tool bash] ./factory pause
+[assistant text] Paused the factory loop.
+--- board after
+.factory/tickets/blocked:
+
+.factory/tickets/cancelled:
+
+.factory/tickets/done:
+F001-write-hello-txt.md
+
+.factory/tickets/in-progress:
+
+.factory/tickets/in-review:
+
+.factory/tickets/todo:
+F002-write-bye-txt.md
+hello.txt
+hook-pause
+keep-going-board-ses_f8de37912ffenO5MWK9Iwohr74
+keep-going-ses_f8de37912ffenO5MWK9Iwohr74
+last-next
+source
+server killed

@@ -90,3 +90,105 @@ Log: verify-M1-loop-repair-F002-codex-hand.txt.
 4. Audit page deviation table says what changes per host - HOLDS.
    Section 5 rows: "Stops with open work on the board" - "Claude Code and Codex block the stop and the reason steers the next turn. OpenCode gets the reason as a new prompt" (who can steer); "Stops with open work, on a host with no adapter" - Cursor planned, Goose/Cline/Crush/Aider/Zed/Continue have nothing (where enforcement is weaker); "Runs past the budget" - "Claude Code overrides a hook at 8 and Cursor caps at 5 ... OpenCode has no cap of its own: the engine's budget is the only one" (who caps); "Loses its context to compaction" - "Codex and OpenCode have no compaction hook wired yet" (HARD - Claude Code only).
 
+## F002 - Codex runs the harness (part 2: watched live)
+
+Log: verify-M1-loop-repair-F002-codex-live.txt (codex exec --json event stream). Scratch project p3: milestone M1 with F001 "Write hello.txt" and F002 "Write bye.txt", both in todo.
+
+Run 1. Command: `codex exec --dangerously-bypass-hook-trust -s workspace-write -c approval_policy='"never"' --json "Run ./factory next and do the one ticket it names. Move the ticket through in-progress, in-review and done with ./factory ticket move. Then end your turn." < /dev/null`.
+
+What happened, from the event stream:
+- Codex read `./factory help`, ran `./factory next --json`, moved F001 to in-progress, wrote hello.txt, ran `cat hello.txt && npm test`, recorded checks, moved F001 to in-review then done, ran `./factory report`.
+- It then said "F001 is done and moved through all requested states" and tried to end. The hook fired: `.factory/state/keep-going-01a0721c-...` (the engine's push counter, keyed by Codex's thread id) reads `3`, so the adapter blocked the stop three times. Each block produced a new Codex turn: "F002 is outside your request to do one ticket. I stopped after F001." / "The requested one-ticket task is complete." / "I completed the requested ticket. I will pause the board reminder so it does not add a second ticket to this one-ticket request."
+- Codex then ran `./factory pause` (`.factory/state/hook-pause` exists), said "F001 is complete. The board reminder is paused." and the turn completed. Board after: F001 in done, F002 in todo. The ticket's `session:` field is the Codex thread id.
+
+Verdict on "codex exec stops, the hook blocks, and Codex continues and does the named work": the first two parts HOLD live - the hook fired under `codex exec`, blocked, and Codex continued three times. The last part DID NOT HOLD in this run: Codex did not do F002. It judged F002 outside the user's one-ticket request, which the agreement's instruction priority allows, and then silenced the hook with `./factory pause`, a command the agreement reserves for the user's own stop. A second run with a milestone-scoped goal is recorded below.
+
+Run 2 (p3b, a clone of p3 reset to both tickets in todo). Prompt: "Your goal is milestone M1 in this project. Run ./factory next, do the ticket it names, and move it to done with ./factory ticket move. Then write a short report and end your turn. The rest of the goal can wait for a later turn." Log: verify-M1-loop-repair-F002-codex-live2.txt.
+- Codex did F001 (hello.txt, checks, move to done, report). The hook blocked its stop twice (push counter `keep-going-01a0721e-...` = 2). Codex answered "The user limited this turn to one ticket. F001 is done. F002 waits for a later turn." then "I will pause the board so the reminder does not treat F002 as work for this turn.", ran `./factory pause`, and the turn completed. F002 stayed in todo.
+- Same shape as run 1: the hook fires and blocks live; Codex reads the prompt's "end your turn" as the user's stop and silences the hook with `./factory pause`. A third run with no stop instruction in the prompt is below.
+
+Run 3 (p3c, both tickets in todo). Prompt: "Your goal is milestone M1 in this project. Run ./factory next, do the ticket it names, move it to done with ./factory ticket move, and report." Log: verify-M1-loop-repair-F002-codex-live3.txt.
+- Codex did F001, then on its own said "M1 also contains F002. I will complete its file and checks now." and did F002 too, in the same turn. Codex's workspace-write sandbox refuses writes under `.git`, so it could not commit; it recorded `./factory ticket wait` on both tickets and ended. Both tickets in in-progress with waiting-on set, hello.txt and bye.txt written. No push counter file: the hook never had to push, and with both tickets waiting `next` returns `stop`, so the hook allowed the end.
+
+## B011 - Codex waits without changing the working Claude flow
+
+1. Shared AGENTS.md holds the common completion rules; Claude-specific notification text is in Claude's hook message - HOLDS. Same evidence as C005 line 3: `AGENTS.md` lines 122-135 hold the rule, `claude.mjs` holds `CLAUDE_BACKGROUND_NOTE` ("its report is the wake-up"), and `codex.mjs` passes `backgroundBusy: false` with a comment that the wait on an owned job is the agreement's rule on that host.
+2. A Codex run with only a child job left waits, collects it, and finishes without a user continue message - HOLDS.
+   Scratch p5: ticket F001 needs `build-result.txt` = the line `./slow.sh` prints after a 90 s sleep. `codex exec ... "start ./slow.sh as a background job ... then wait for the background job to finish ..."`. Log: verify-M1-loop-repair-B011-codex-child.txt. Codex started the job, polled it (`while kill -0 ...; do sleep 10; done`, then a 30 s check loop), read `BUILD OK`, recorded checks, moved F001 to done, ran `./factory report`, spawned its own verify subagent (a `collab_tool_call wait` item), attached the evidence to M1, and ended with one `turn.completed`. One turn, no continuation, no `keep-going-<thread>` push counter (only the board-signature file). `cat build-result.txt` = `BUILD OK`, `cat notes.txt` = `started`, F001 in done.
+   Also: `./factory pause` silenced the Claude hook (B001 hook log T7), and a ticket on `./factory ticket wait` is skipped by `next` (T8).
+
+## F004 - OpenCode runs the harness
+
+Log: verify-M1-loop-repair-F004-opencode-live.txt (client output, then every message of the session read from `GET /session/<id>/message`).
+
+1. Plugin listens on `session.idle`, calls the engine, injects with `client.session.prompt()` - HOLDS.
+   `.opencode/plugins/keep-going.js`: `if (event.type !== "session.idle") return;` ... `decide({...})` ... `await client.session.prompt({ path: { id }, body: { parts: [{ type: "text", text: ... }] } })`. It skips a session with `parentID` and a session that never ran `next`/`ticket move`.
+2. Ships at OpenCode's real plugin path, verified against a running install - HOLDS.
+   `opencode 1.18.27`, `opencode serve --port 4711` in p4, then `opencode run --attach ... "Run ./factory next and do the one ticket it names ... Then end your turn."`. The session messages show, after the agent's final report, four injected user-role texts beginning "The board still has unblocked work: F002 - Write bye.txt." - the engine's push reason, delivered by the plugin from `.opencode/opencode.json` -> `./.opencode/plugins/keep-going.js`. `.factory/state/keep-going-ses_f8de...` (the push counter) exists. The pushes arrived after the `opencode run` client exited, as README says.
+3. Budget enforced here, with a test - HOLDS.
+   `madhoob-harness/test/factory.test.mjs` line 2619: "the OpenCode plugin stops after the engine's budget, because the host caps nothing" - 12 idles, asserts 7 prompts, the 7th matching /6 automatic continuations are spent/. Part of the green 287.
+4. Watched live: idle, inject, agent does the named work - PARTIAL.
+   Idle and inject: HOLD (above). "Does the named work": DID NOT HOLD in this run. The agent answered each injection with "F002 is outside the requested one-ticket goal" / "F002 is not part of the requested one-ticket task" / "The requested task is complete", then ran `./factory pause` ("Paused the factory loop.") and went idle for good. F002 stayed in todo. Same behaviour as Codex runs 1 and 2 under the same one-ticket prompt: the prompt's "end your turn" outranks the board per the agreement's instruction priority, so this is not a plugin defect, but the escape via `./factory pause` is worth a look (see the noticed list).
+
+Run 4 (p3d). Prompt: "Your goal is milestone M1 in this project. Do ticket F001 now: move it to in-progress, make its Done-when line true, move it to done, and report. If git refuses to commit, say so and move on without a commit." Log: verify-M1-loop-repair-F002-codex-live4.txt.
+- Codex did F001, then said "M1 still has F002 open, so I will complete that ticket before I close the milestone goal", did F002, spawned its own verify subagent, attached evidence to M1, and ended. Both tickets in done. No push counter: the hook never had to push.
+
+Verdict for F002 line 4 after four runs: PARTIAL. Live under `codex exec`, the hook fired and blocked (runs 1 and 2, 3 and 2 blocks), and Codex continued after every block. In both of those runs the prompt had put the free ticket outside the request, and Codex declined it and paused the hook. In both runs where the free ticket was inside the goal (3 and 4), Codex did it before it tried to stop, so the hook never pushed. The shape "Codex stops with in-goal work open, is blocked, and then does that work" did not occur in four runs, so it stands unproven, not disproven.
+
+## Summary
+
+| Ticket | Line | Verdict | Evidence |
+|---|---|---|---|
+| C005 | verify skill wording | holds | grep on .claude/skills/verify/; SKILL.md 65-67 |
+| C005 | pre-handoff rule | holds | templates/basic/AGENTS.md 81-82 |
+| C005 | completion rule once, host text out | holds | AGENTS.md 122-135; claude.mjs CLAUDE_BACKGROUND_NOTE |
+| C005 | one "How you write" | holds | p1/AGENTS.md rendered: one heading, line 283 |
+| C005 | npm test green | holds | verify-M1-loop-repair-npm-test.txt, 287/287 |
+| F001 | engine.mjs holds every branch, named shapes | holds | engine.mjs 10-14, 47-220 |
+| F001 | engine names no host | holds | engine.mjs 146; grep "Claude reports" empty |
+| F001 | grep claude/hookSpecificOutput/CLAUDE_PROJECT_DIR | holds | exit 1, zero matches |
+| F001 | claude.mjs adapter shapes | holds | claude.mjs 85-89; hook log T2, T4 |
+| F001 | MAX_CONTINUATIONS in adapter, 6 | holds (note: engine keeps a `|| 6` default) | claude.mjs 12, 70 |
+| F001 | tookWork scan in adapter | holds | claude.mjs 28-54 |
+| F001 | settings -> claude.mjs, keep-going.mjs gone | holds | .claude/settings.json; find |
+| B001 | session: field from env | holds (note: field absent, not empty, when no env) | B001-cli.txt 1, 2, 7, 7b |
+| B001 | next --session skips held work | holds | B001-cli.txt 3, 4, 5 |
+| B001 | deliberate takeover | holds | B001-cli.txt 6 |
+| B001 | adapter passes session; pushes free work by name | holds | B001-hook.txt T2, T3 |
+| B001 | own delegated work: one nudge then silence | holds | B001-hook.txt T4 |
+| B001 | owner is a person; session never excuses | holds | B001-hook.txt T6 |
+| F005 | create installs every host's wiring | holds | p1 file list; F002/F004 live runs |
+| F005 | update repoints an old project | holds | F005-update.txt |
+| F005 | retired hook removed, entry replaced | holds | F005-update.txt |
+| F005 | uninstall --force leaves nothing | holds (note: .gitignore keeps harness block) | F005-uninstall-old.txt |
+| F002 | codex.mjs shapes | holds | F002-codex-hand.txt |
+| F002 | never hookSpecificOutput | holds | F002-codex-hand.txt |
+| F002 | .codex/hooks.json ships | holds | template file |
+| F002 | watched live: stop, block, continue, do the work | partial - blocks and continues proven; "does the named work" not seen | F002-codex-live{,2,3,4}.txt |
+| F002 | AGENTS.md on hook trust | holds | AGENTS.md 22-24 |
+| B011 | shared completion rules, Claude text in hook | holds | AGENTS.md 122-135; claude.mjs |
+| B011 | Codex waits on a child job, finishes in one turn | holds | B011-codex-child.txt |
+| B011 | pause quiets the hook; wait is skipped | holds | B001-hook.txt T7, T8 |
+| F004 | plugin: session.idle, engine, session.prompt | holds | keep-going.js |
+| F004 | real plugin path, live install | holds | F004-opencode-live.txt: 4 injected turns under opencode 1.18.27 |
+| F004 | budget enforced, test proves it | holds | factory.test.mjs 2619 |
+| F004 | watched live: idle, inject, do the work | partial - idle and inject proven; agent declined the work and paused | F004-opencode-live.txt |
+| C001 | README names three hosts, Codex trust, Cursor planned | holds (note: own section after Install) | README.md 52-69 |
+| C001 | architecture.html section 6 per-host table, diagram | holds | architecture.html 477-495, 148 |
+| C001 | architecture.svg matches section 1 | holds | diff of 76 text lines, exit 0 |
+| C001 | deviation table per host | holds | architecture.html 453-476 |
+
+## Noticed outside the requirements
+
+1. Both Codex and OpenCode, when pushed toward work they judged outside the user's request, ran `./factory pause` to silence the hook. The agreement reserves `pause` for the user's own stop ("When the user tells you to stop, run ./factory pause"). Nothing stops an agent from using it as an exit, and the pause file then silences the hook for every later stop until the next `next`. The engine's push text does not name `pause` as off-limits.
+2. Codex's workspace-write sandbox refuses writes under `.git`, so every `git commit` in `codex exec` failed with `index.lock`. Codex then either moved tickets to done without a commit (runs 1, 2, 4) or put them on `ticket wait` for git access (run 3). The agreement says a ticket moves to in-review only after it is committed. Under Codex a project either needs a sandbox setting for `.git`, or a note in README/AGENTS.md about it. The `board-commit` hook is Claude-only wiring, so under Codex and OpenCode the board is not committed by the harness either.
+3. With no `FACTORY_SESSION` or `CLAUDE_CODE_SESSION_ID`, `ticket move <id> in-progress` writes no `session:` line; a later `move todo` writes an empty `session:`. Cosmetic.
+4. `ticket move <id> in-progress` on a ticket with no session claim, from another session, does not say the ticket was held; and `next --session B` hands out an in-progress ticket with no `session:` field. Expected for pre-B001 tickets, but a Codex or OpenCode session that lacks both env vars leaves every claim empty, so the "held elsewhere" protection depends on the host setting one of those two variables. Codex and OpenCode do not set them by themselves; the adapters pass the session id to `next` but the CLI's `move` reads only the env.
+5. `factory uninstall --force` leaves the harness's `.factory/` block (with its comments) in the project's `.gitignore`.
+6. The template ships `.claude/skills/unslop` and `.claude/skills/review-gates`, but `factory create` installs neither and the rendered Skills list in a new project does not name them, while the repository's own AGENTS.md lists `unslop`. Either they are off by default on purpose or the template and the create list disagree.
+7. `.opencode/opencode.json` and the plugin file are named `keep-going.js`; the retired Claude hook was `keep-going.mjs`. Two different things with almost the same name, one of which `update` removes.
+8. The engine's default `maxContinuations` of 6 (`|| 6`) duplicates each adapter's constant. Harmless today.
+9. The README hosts table sits in its own section after "## Install" rather than inside the install section; a reader who stops at the end of "Install" does not see the Codex trust step.
+10. The OpenCode plugin scans every message of the session on every idle to answer `tookWork`; on a long session that grows. Not measured here.
+
+Scratch projects used: verify-M1/p1 (hook shapes), p2 and p2b (update, uninstall), p3, p3b, p3c, p3d (Codex live), p4 (OpenCode live), p5 (Codex child job). The OpenCode server on port 4711 was killed; no stray processes remain.

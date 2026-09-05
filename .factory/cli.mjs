@@ -1742,6 +1742,8 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  // engine.mjs as version 13 stood before `goal done` and the runtime fallback, in that order.
+  "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd",
   // engine.mjs as version 13 first rendered it, before it learned to hand the CLI to node
   // when the host runtime is a single-file binary.
   "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508",
@@ -1776,6 +1778,8 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 13 as rendered in the harness repository before `goal done`.
+  "5d3b34f5b4b5fc6fb3162d4f062b1398d77447def7b70a421e7a7c52b01945b6",
   // Version 13 as rendered in the harness repository before the OpenCode live-process note.
   "a81c08d8ed26fd6288a14ef66d7c0d000293c80d8adb9fecd8d9dab47ac7d88a",
   // Version 13 as rendered in the harness repository before the Codex adapter paragraph.
@@ -3099,6 +3103,23 @@ function reportHint(ticket) {
 // printing. The user never sees a tool result.
 const REPORT_HINT = "Now put these bullets in your reply to the user, word for word - they do not see this output.";
 
+// Local time: the person reading this is on this machine, not in UTC.
+function localStamp() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+/** Put a block at the top of progress.md, under its fixed heading, and return the block. */
+function progressPrepend(root, lines) {
+  const block = lines.join("\n") + "\n";
+  const file = path.join(root, PATHS.progress);
+  const head = "# Progress\n\nThe latest report is at the top. Each one says what you asked for and where it stands.\n\n";
+  const prior = fs.existsSync(file) ? fs.readFileSync(file, "utf8").slice(head.length) : "";
+  fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+  return block;
+}
+
 function cmdReport(root, positional, flags) {
   const [asked, ...bullets] = positional;
   if (!asked || !bullets.length) {
@@ -3107,19 +3128,11 @@ function cmdReport(root, positional, flags) {
     });
   }
   const ticket = flags.ticket ? String(flags.ticket).toUpperCase() : null;
-  // Local time: the person reading this is on this machine, not in UTC.
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  const when = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const block = [
-    `## ${when}${ticket ? ` - ${ticket}` : ""}`,
+  const block = progressPrepend(root, [
+    `## ${localStamp()}${ticket ? ` - ${ticket}` : ""}`,
     `You asked for: ${asked}`,
     ...bullets.map((line) => `- ${line}`),
-  ].join("\n") + "\n";
-  const file = path.join(root, PATHS.progress);
-  const head = "# Progress\n\nThe latest report is at the top. Each one says what you asked for and where it stands.\n\n";
-  const prior = fs.existsSync(file) ? fs.readFileSync(file, "utf8").slice(head.length) : "";
-  fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+  ]);
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   // In cloud mode the reply reaches nobody, so the report goes out the same way a question does.
@@ -3497,10 +3510,44 @@ const PAUSE_FILE = ["state", "hook-pause"];
 function cmdPause(root) {
   const p = path.join(root, HOME, ...PAUSE_FILE);
   fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, new Date().toISOString() + "\n");
+  // The pause is the user's stop, and it is global: every session's hook goes quiet. So the
+  // file says which session set it, and the next resume says so too. A pause with no name
+  // on it came from a person's own shell.
+  const session = sessionIdentity();
+  fs.writeFileSync(p, new Date().toISOString() + "\n" + (session ? `session: ${session}\n` : ""));
   out(
-    { status: "ok", command: "pause", path: path.join(HOME, ...PAUSE_FILE) },
-    `paused - the keep-going nudge stays quiet until the next ${FACTORY} next`,
+    { status: "ok", command: "pause", path: path.join(HOME, ...PAUSE_FILE), ...(session ? { session } : {}) },
+    `paused - the keep-going nudge stays quiet until the next ${FACTORY} next` +
+      (session ? `\n  set by session ${session} - the pause is the user's stop; if the user did not say stop, undo it with ${FACTORY} next` : ""),
+  );
+}
+
+// A session whose goal is finished says so here, and the stop decision lets that session go
+// while the marker stands. It is the sanctioned end of a goal - per session, visible in
+// progress.md - so an agent never reaches for the user's pause to end a push. Plain `next`
+// by the same session clears it: asking for work is the start of the next goal.
+const GOAL_DONE_PREFIX = "goal-done-";
+function goalDoneFile(root, session) {
+  return path.join(root, HOME, "state", GOAL_DONE_PREFIX + (session || "session"));
+}
+
+function cmdGoalDone(root, positional) {
+  const summary = positional.join(" ").trim();
+  if (!summary) {
+    fail("bad-args", `goal done needs what was finished: ${FACTORY} goal done "<what you finished>"`, { command: "factory help goal" });
+  }
+  const session = sessionIdentity();
+  const marker = goalDoneFile(root, session);
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, new Date().toISOString() + "\n" + summary + "\n");
+  const block = progressPrepend(root, [
+    `## ${localStamp()} - goal done`,
+    `${session ? `Session ${session}` : "A session"} finished its goal: ${summary}`,
+  ]);
+  out(
+    { status: "ok", command: "goal done", session: session || null, summary, path: PATHS.progress, text: block },
+    block.trimEnd() +
+      `\n\n  kept in ${PATHS.progress}\n  the stop hook lets this session end its turn now; ${FACTORY} next starts the next goal and clears this`,
   );
 }
 
@@ -3510,7 +3557,12 @@ function cmdNext(root, flags) {
   const peek = Boolean(flags?.peek);
   const pauseFile = path.join(root, HOME, ...PAUSE_FILE);
   const resumed = !peek && fs.existsSync(pauseFile);
+  let pausedBy = null;
+  if (resumed) pausedBy = (fs.readFileSync(pauseFile, "utf8").match(/^session: (.+)$/m) || [])[1] || null;
   if (!peek) fs.rmSync(pauseFile, { force: true });
+  // Asking for work starts the next goal, so the asking session's goal-done marker goes.
+  const asker = flags?.session ? String(flags.session) : sessionIdentity();
+  if (!peek) fs.rmSync(goalDoneFile(root, asker), { force: true });
   // Whatever the board says, a broken install is the more urgent answer, so it rides along
   // with every shape `next` can return rather than only the ones that happen to be quiet.
   const stale = staleInstall(root);
@@ -3552,7 +3604,7 @@ function cmdNext(root, flags) {
   };
 
   const say = (obj, human) => {
-    const body = { command: "next", ...obj, ...counts, ...(resumed ? { resumed: true } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
+    const body = { command: "next", ...obj, ...counts, ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
     out(body, human + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : ""));
   };
 
@@ -3762,11 +3814,17 @@ const HELP = {
     detail:
       "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply.",
   },
+  goal: {
+    usage: 'factory goal done "<what you finished>"',
+    summary: "Say this session's goal is finished. The stop hook then lets this session end; other sessions are untouched.",
+    detail:
+      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today.",
+  },
   pause: {
     usage: "factory pause",
-    summary: "Quiet the keep-going nudge until the next `factory next`. Run it when the user says stop.",
+    summary: "Quiet the keep-going nudge until the next `factory next`. Run it when the user says stop, and only then.",
     detail:
-      "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The next `factory next` removes the file, because asking for work is the declaration that the loop is back on.",
+      "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The pause is global - every session's hook goes quiet - so the file records which session set it and the next `factory next` says who paused. It is never the answer to a push: a finished goal is `factory goal done`, a real human dependency is `factory ticket wait`. The next `factory next` removes the file, because asking for work is the declaration that the loop is back on.",
   },
   next: {
     usage: "factory next [--as <owner>] [--session <id>] [--peek] [--json]",
@@ -3877,6 +3935,12 @@ function main(argv) {
       return cmdNext(requireRoot(flags), flags);
     case "pause":
       return cmdPause(requireRoot(flags));
+    case "goal": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "done") return cmdGoalDone(root, positional);
+      return fail("bad-args", "goal takes: done", { command: "factory help goal" });
+    }
     case "report":
       return cmdReport(requireRoot(flags), positional, flags);
     case "skills":
