@@ -266,26 +266,57 @@ export function createBridge({
     log("pickup", { key: full.key, codebase: project.name, session: project.session });
   }
 
-  // A ticket the router could not place waits for a person to name the codebase.
-  async function readRouteAnswers() {
+  // Every new comment by a person on an open inbox ticket, read once per cycle. "route to
+  // <name>" moves the ticket. A ticket the router could not place starts where the person names.
+  // A ticket that waits on an answer gets the answer typed into its session.
+  async function readComments() {
     for (const [key, m] of Object.entries(state.issues)) {
-      if (m.codebase || m.done) continue;
+      if (m.done || m.project !== config.inbox) continue;
       const comments = await orbit.comments(key, m.cursor);
+      let answered = false;
       for (const c of comments) {
         m.cursor = c.id;
         if (c.authorName === state.me.name) continue;
-        const project = namedCodebase(c.body);
-        if (!project) {
-          const posted = await orbit.comment(key, `I do not know that codebase. Reply with one of: ${names()}.`);
-          m.cursor = posted?.id || m.cursor;
-          continue;
+        const moveTo = c.body.match(/\broute (?:it )?to\s+([a-z0-9-]+)/i)?.[1];
+        if (moveTo || !m.codebase) {
+          const project = moveTo ? codebases.find((p) => p.name.toLowerCase() === moveTo.toLowerCase()) : namedCodebase(c.body);
+          if (!project) {
+            const posted = await orbit.comment(key, `I do not know that codebase. Reply with one of: ${names()}.`);
+            m.cursor = posted?.id || m.cursor;
+            continue;
+          }
+          if (project.name === m.codebase) continue;
+          if (m.codebase) await reroute(key, m, project, c.authorName);
+          else {
+            await setLabel(key, "waiting-on-requester", false);
+            await startOn(await orbit.getIssue(key), project, `Routed to ${project.name} by ${c.authorName}`);
+          }
+          break;
         }
-        await setLabel(key, "waiting-on-requester", false);
-        await startOn(await orbit.getIssue(key), project, `Routed to ${project.name} by ${c.authorName}`);
-        break;
+        if (!m.waiting) continue;
+        const answer = c.body.trim().replace(/\.$/, "");
+        tmux.type(m.session, oneLine(`Answer from the ${m.waiting} on ${key}: ${answer}. Continue: ./factory next.`));
+        answered = true;
+        log("answer", { key, session: m.session, comment: c.id });
+      }
+      if (answered) {
+        await setLabel(key, `waiting-on-${m.waiting}`, false);
+        m.waiting = null;
       }
       save();
     }
+  }
+
+  // The old session drops the ticket, the new one gets the brief, the ticket says so.
+  async function reroute(key, m, project, who) {
+    tmux.type(
+      m.session,
+      oneLine(`Orbit ticket ${key} moved to the ${project.name} codebase. Stop work on it, move its harness tickets to cancelled with the reason "routed to ${project.name}", and run ./factory next.`),
+    );
+    await setLabel(key, `codebase:${m.codebase}`, false);
+    if (m.waiting) await setLabel(key, `waiting-on-${m.waiting}`, false);
+    log("reroute", { key, from: m.codebase, to: project.name, by: who });
+    await startOn(await orbit.getIssue(key), project, `Re-routed to ${project.name} by ${who}`);
   }
 
   async function deliver(project, line) {
@@ -363,27 +394,6 @@ export function createBridge({
     save();
   }
 
-  async function readReplies(project) {
-    for (const [key, m] of mappedIssues(project)) {
-      if (!m.waiting) continue;
-      const comments = await orbit.comments(key, m.cursor);
-      let answered = false;
-      for (const c of comments) {
-        m.cursor = c.id;
-        if (c.authorName === state.me.name) continue;
-        const answer = c.body.trim().replace(/\.$/, "");
-        tmux.type(project.session, oneLine(`Answer from the ${m.waiting} on ${key}: ${answer}. Continue: ./factory next.`));
-        answered = true;
-        log("answer", { key, session: project.session, comment: c.id });
-      }
-      if (answered) {
-        await setLabel(key, `waiting-on-${m.waiting}`, false);
-        m.waiting = null;
-      }
-      save();
-    }
-  }
-
   async function keepGoing(project) {
     const cs = checkoutState(project);
     if (cs.lastNudgeAt && now() - new Date(cs.lastNudgeAt) < TEN_MINUTES) return;
@@ -420,7 +430,7 @@ export function createBridge({
       state.me = { id: who.user.id, name: who.user.name };
       save();
     }
-    for (const step of [pickUp, readRouteAnswers]) {
+    for (const step of [pickUp, readComments]) {
       try {
         await step();
       } catch (err) {
@@ -428,7 +438,7 @@ export function createBridge({
       }
     }
     for (const project of codebases) {
-      for (const step of [tailOutbox, readReplies, keepGoing, watchSilence]) {
+      for (const step of [tailOutbox, keepGoing, watchSilence]) {
         try {
           await step(project);
         } catch (err) {

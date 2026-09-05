@@ -109,9 +109,16 @@ Once for the inbox, then for each codebase, in this order:
    | `refused` | Comment in the admin inbox. |
 
    A line is delivered once: the dedupe key is `(kind, ticket, text)` and survives a restart.
-3. **Read replies.** For every mapped issue that is waiting, `issue.comments` after the stored
-   cursor. A comment by anyone but the bridge's own user is typed as "Answer from the requester
-   on <key>: <text>. Continue: ./factory next." and the waiting label comes off.
+3. **Read comments.** For every open inbox ticket, `issue.comments` after the stored cursor,
+   and every comment by anyone but the bridge's own user is read once:
+   - "route to <name>" moves the ticket to that codebase, at any time. The old session is told
+     to stop, cancel its harness tickets for that key, and take the next ticket. The new session
+     gets the brief. The ticket gets "Re-routed to <name> by <person>" and the `codebase:` label
+     changes. An unknown name gets the list of codebases.
+   - On a ticket the router could not place, the first comment that names a codebase starts it
+     there.
+   - On a ticket that waits on a question, the comment is typed as "Answer from the requester on
+     <key>: <text>. Continue: ./factory next." and the waiting label comes off.
 4. **Keep going.** When `./factory next --peek --json` in the checkout says `implement` and the
    pane's last non-empty line looks like a prompt (ends with `>`, `❯` or `$`), the bridge types
    "./factory next - take it." - at most once in ten minutes per session.

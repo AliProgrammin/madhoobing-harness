@@ -22,3 +22,6 @@ checkout at `~/Documents/Projects/orbit` is never touched. Decision: `.factory/m
 
 ## Notes
 
+## Commits
+
+- ae9dda2 board: F027 and F029 freed, F026 code landed

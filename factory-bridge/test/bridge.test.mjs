@@ -424,3 +424,41 @@ test("an unsure route asks on the ticket and starts when a person names the code
   assert.equal(callsSince(from, "issue.comment").length, 0);
   assert.equal(typed().length, 1);
 });
+
+test("route to <name> from a person moves an open ticket, before or after work started", async () => {
+  const issue = orbit.create({ projectKey, title: "Moving thing", description: "Details.", status: "TODO" });
+  const router = async () => ({ codebase: "eng", confidence: 0.9, reason: "eng-ish" });
+  const b = bridge({}, { codebases: TWO(), router });
+  await b.runOnce();
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:eng"]);
+
+  // Work started in eng: the session asked a question. Then the person moves the ticket.
+  harnessTicket("F009", `${issue.key} moving`);
+  outbox({ kind: "question", to: "requester", ticket: "F009", text: "Which colour?" });
+  await b.runOnce();
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:eng", "waiting-on-requester"]);
+  orbit.say(issue.key, "Please route it to web.", "Admin");
+  let from = orbit.calls.length;
+  await b.runOnce();
+  const keys = fs.readFileSync(process.env.FAKE_TMUX_LOG, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((a) => a[3] === "-l");
+  assert.deepEqual(keys.at(-2).slice(1, 3), ["-t", "eng"]);
+  assert.equal(keys.at(-2)[4], `Orbit ticket ${issue.key} moved to the web codebase. Stop work on it, move its harness tickets to cancelled with the reason "routed to web", and run ./factory next.`);
+  assert.deepEqual(keys.at(-1).slice(1, 3), ["-t", "web"]);
+  assert.match(keys.at(-1)[4], /^Orbit ticket .*: Moving thing Details\./);
+  assert.deepEqual(callsSince(from, "issue.comment").map((c) => c.body.body), ["Re-routed to web by Admin. Picked up by the factory runner on runner-1, session web."]);
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:web"]);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+  assert.equal(state.issues[issue.key].codebase, "web");
+  assert.equal(state.issues[issue.key].waiting, null);
+
+  // An unknown name gets the list; the same name is a no-op.
+  orbit.say(issue.key, "route to mobile", "Admin");
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.deepEqual(callsSince(from, "issue.comment").map((c) => c.body.body), ["I do not know that codebase. Reply with one of: eng, web."]);
+  orbit.say(issue.key, "route to web", "Admin");
+  from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(callsSince(from, "issue.comment").length, 0);
+  assert.deepEqual(orbit.issues.get(issue.key).labels, ["codebase:web"]);
+});

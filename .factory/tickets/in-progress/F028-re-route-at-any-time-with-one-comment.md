@@ -2,7 +2,7 @@
 id: F028
 title: Re-route at any time with one comment
 milestone: M6
-blocked-by: [F027]
+blocked-by: []
 waiting-on:
 owner: agent
 ---

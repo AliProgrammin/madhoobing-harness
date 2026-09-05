@@ -23,3 +23,10 @@ description and each codebase's one-line description to headless Claude on the r
 
 ## Notes
 
+## Commits
+
+- ae9dda2 board: F027 and F029 freed, F026 code landed
+
+## Checks
+
+- 2026-09-05 green: npm test, node --test factory-bridge/test/*.test.mjs
