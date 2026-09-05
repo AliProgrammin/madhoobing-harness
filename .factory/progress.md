@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 17:49 - F004
+You asked for: The harness works under OpenCode too, not only Claude Code and Codex
+- A project made with factory create now carries an OpenCode plugin. When an agent in OpenCode stops with board work open, the plugin sends it back to the board.
+- Proved live: an OpenCode agent stopped after one step, the plugin pushed, the agent finished the ticket and moved it to done.
+- The plugin needs the OpenCode app or opencode serve. A one-shot opencode run exits before the pushed turn can start.
+- Next: the README and architecture page for all three hosts (C001), then a blind check of the whole loop.
+- Your own projects are untouched. Run factory update in a project when you want this.
+
 ## 2026-09-05 16:06 - B011
 You asked for: fix the work loop end to end
 - Codex waits for its own child jobs and collects them before it ends: proved live. A real credential need is recorded on the board and the stop stands.

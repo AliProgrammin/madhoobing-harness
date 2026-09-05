@@ -54,6 +54,7 @@ OpenCode reads AGENTS.md, and falls back to CLAUDE.md, so the agreement half nee
 - 1db76db The harness runs its own board, and M1 is filed
 - 319e6e3 board: progress, B011 to done, F004 to in-progress
 - 0cf1233 F004: OpenCode runs the harness
+- 21955de F004: done-when lines checked
 
 ## Checks
 
