@@ -294,7 +294,9 @@ export function createBridge({
         // refusal, so say it once and move on. Anything else - Orbit down, the network - retries.
         if (!(err.status >= 400 && err.status < 500)) throw err;
         log("gave-up", { checkout: project.checkout, kind: line.kind, ticket: line.ticket, message: err.message });
-        await adminComment(project, `Orbit refused the ${line.kind} for ${line.ticket || `session ${project.session}`}: ${err.message}`);
+        await adminComment(project, `Orbit refused the ${line.kind} for ${line.ticket || `session ${project.session}`}: ${err.message}`).catch(
+          (e) => log("error", { checkout: project.checkout, step: "gave-up-note", message: e.message }),
+        );
       }
       remember(id);
       save();

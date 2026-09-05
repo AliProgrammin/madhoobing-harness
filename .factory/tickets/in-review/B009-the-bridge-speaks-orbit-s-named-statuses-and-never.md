@@ -32,3 +32,10 @@ on TODO-4 and 1169 duplicate silence reports on TODO-2, over one day.
 
 ## Notes
 
+## Checks
+
+- 2026-09-05 green: npm test, node --test factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 91bb572 B009: the bridge speaks Orbit's named statuses and gives up a refused delivery once
