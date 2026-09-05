@@ -1,0 +1,60 @@
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/29) ...
+  Generating static pages using 3 workers (7/29) 
+  Generating static pages using 3 workers (14/29) 
+  Generating static pages using 3 workers (21/29) 
+✓ Generating static pages using 3 workers (29/29) in 438ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /admin
+├ ƒ /admin/audit
+├ ƒ /admin/cost
+├ ƒ /admin/import
+├ ƒ /admin/observability
+├ ƒ /admin/users
+├ ƒ /admin/workspaces
+├ ƒ /api/attachments/[id]/raw
+├ ƒ /api/auth/[...all]
+├ ƒ /api/bassam/stream
+├ ƒ /api/discovery/llms.txt
+├ ƒ /api/discovery/manifest
+├ ƒ /api/health
+├ ƒ /api/mcp
+├ ƒ /api/ready
+├ ƒ /api/v1/actions
+├ ƒ /api/v1/actions/[name]
+├ ○ /apple-icon.png
+├ ƒ /assistant
+├ ƒ /dashboard
+├ ƒ /forgot-password
+├ ○ /icon.svg
+├ ƒ /issues/[key]
+├ ƒ /login
+├ ƒ /notifications
+├ ○ /opengraph-image.png
+├ ƒ /portfolio
+├ ƒ /projects
+├ ƒ /projects/[key]/backlog
+├ ƒ /projects/[key]/board
+├ ƒ /projects/[key]/issues
+├ ƒ /projects/[key]/settings
+├ ƒ /reset-password
+├ ƒ /search
+├ ƒ /settings/connect
+├ ƒ /settings/security
+├ ƒ /settings/tokens
+├ ƒ /wiki
+├ ƒ /wiki/[spaceKey]
+├ ƒ /wiki/[spaceKey]/[pageId]
+└ ƒ /wiki/p/[pageId]
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+EXIT=0

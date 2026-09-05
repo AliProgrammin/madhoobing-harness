@@ -22,6 +22,34 @@ checkout at `~/Documents/Projects/orbit` is never touched. Decision: `.factory/m
 
 ## Notes
 
+- 2026-09-05: set up on the runner. Deploy key `~/.ssh/factory-orbit` (ed25519, comment
+  factory-runner) on GitHub as `factory-runner`, read-write. SSH alias `github.com-orbit` in
+  `~/.ssh/config`. Clone `/home/ubuntu/projects/orbit` on main (081a466), remote
+  `git@github.com-orbit:AliProgrammin/orbit.git`. Postgres 16 in Docker: container
+  `factory-postgres`, volume `factory_postgres`, `127.0.0.1:5432`, user orbit, databases `orbit`
+  and `orbit_test`, both migrated. `.env` and `.env.test` in the clone, secrets from
+  `openssl rand -hex 32` on the runner. `.env.example` is not tracked in Orbit's git; the `.env`
+  was written from the Mac copy's keys. `LOG_LEVEL=""` in `.env.example` breaks pino
+  (`actions:check` fails with "default level: must be included in custom levels"), so the
+  optional keys LOG_LEVEL, TRUSTED_PROXY_HOPS, SENTRY_DSN, NEXT_PUBLIC_SENTRY_DSN and
+  NEXT_PUBLIC_DRAWIO_URL are left unset. Harness installed with `factory init` from
+  `/home/ubuntu/projects/madhoobing-harness` (b74770d), `mode: cloud`. Orbit's tracked
+  AGENTS.md, CLAUDE.md and .gitignore are restored after init; the agreement reaches Claude Code
+  through `CLAUDE.local.md` (`@.factory/working-agreement.md`). `.git/info/exclude` hides
+  `.factory/`, `factory`, `.claude/`, `.githooks/` and `CLAUDE.local.md`; `git status` is clean.
+  Session `orbit` (Claude Code at its prompt, folder trusted) with a second window `shell`.
+  Harness app tab "orbit session" (w1:tB) in the factory-todo herdr session.
+- Open: the bridge config entry for the codebase (lands with the router) and the AIPick ticket
+  through to In Review.
+
 ## Commits
 
 - ae9dda2 board: F027 and F029 freed, F026 code landed
+
+## Evidence
+
+- 2026-09-05 .factory/artifacts/F029-ci-on-runner.txt - npm run ci green in the runner's Orbit clone (last 60 lines)
+
+## Checks
+
+- 2026-09-05 green: runner: cd /home/ubuntu/projects/orbit && npm run ci (exit 0, 32 unit test files), runner: npm run test:integration against orbit_test (18 files passed), runner: npx prisma migrate diff --from-url orbit --to-schema-datamodel prisma/schema.prisma --exit-code (exit 0)
