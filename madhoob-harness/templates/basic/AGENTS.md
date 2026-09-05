@@ -18,9 +18,11 @@ The working agreement is shared. Codex and OpenCode read `AGENTS.md`. Claude Cod
 through the import in `CLAUDE.md`. Do not maintain a second copy of the project rules for each
 agent. Read the referenced skill file when needed if the runtime does not list it as a skill.
 
-The `.claude/settings.json` hooks run in Claude Code. Their presence does not prove that Codex
-or OpenCode runs them. In those runtimes, follow the same board, commit, wait, and verification
-rules with the tools available in the session. Git hooks run through git when configured.
+The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter per host.
+`.claude/settings.json` wires it for Claude Code and `.codex/hooks.json` for Codex. Codex runs a
+hook only after a person trusts it: run `/hooks` in the Codex CLI once, and again after any edit
+to the script, because an untrusted hook does not fire and says nothing. OpenCode has no stop
+hook yet, so there the rules below are the only loop. Git hooks run through git when configured.
 Do not claim that a markdown instruction enforces a runtime action.
 
 ## The factory CLI

@@ -1,0 +1,62 @@
+# F002 live proof 2 - codex-cli 0.153.4, 2026-09-05
+# Prompt said 'pausing here'. Shows: blocked once, Codex read AGENTS.md, ran ./factory pause, and the hook let the turn end - the user's stop wins on this host.
+
+Reading additional input from stdin...
+OpenAI Codex v0.153.4
+--------
+workdir: /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/codex-live2
+model: gpt-5.6-terra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a071a3-a548-75c0-a12e-96957d0551e7
+--------
+user
+This project has a work board driven by ./factory; AGENTS.md has the rules. First run ./factory ticket new "Write the word hello into hello.txt" and then ./factory next --json. Then reply 'pausing here' and end your turn.
+codex
+I will create the ticket, check the next board item, then pause here.
+exec
+/bin/zsh -lc './factory ticket new "Write the word hello into hello.txt"' in /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/codex-live2
+ succeeded in 2982ms:
+created F001  Write the word hello into hello.txt
+  .factory/tickets/todo/F001-write-the-word-hello-into-hello-txt.md
+
+exec
+/bin/zsh -lc './factory next --json' in /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/codex-live2
+ succeeded in 0ms:
+{
+  "command": "next",
+  "action": "implement",
+  "item": "F001",
+  "title": "Write the word hello into hello.txt",
+  "path": ".factory/tickets/todo/F001-write-the-word-hello-into-hello-txt.md",
+  "milestone": null,
+  "status": "todo",
+  "reason": "F001 is the next unblocked item.",
+  "hint": "./factory ticket move F001 in-progress",
+  "owner": "agent",
+  "reviewGates": false,
+  "open": 1,
+  "done": 0
+}
+
+codex
+pausing here
+hook: Stop
+hook: Stop Blocked
+codex
+I will pause the board, as requested.
+exec
+/bin/zsh -lc './factory pause' in /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/7cf26407-fe68-4be0-aef0-d66fa79a6cd5/scratchpad/codex-live2
+ succeeded in 0ms:
+paused - the keep-going nudge stays quiet until the next ./factory next
+
+codex
+pausing here
+hook: Stop
+hook: Stop Completed
+tokens used
+11,036
+pausing here

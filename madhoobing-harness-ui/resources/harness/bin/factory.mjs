@@ -880,10 +880,13 @@ function ownerOf(data) {
 /** Which agent session is running this command. `owner` says which person holds a ticket;
  *  this says which session is building it, and `next --session` reads it back so a ticket one
  *  session is building is not the ticket another session's stop hook is told to finish.
- *  FACTORY_SESSION is for any host; Claude Code sets CLAUDE_CODE_SESSION_ID for every command a
- *  session runs, and its Stop hook receives the same id. Empty when neither is set. */
+ *  FACTORY_SESSION is for any host; Claude Code sets CLAUDE_CODE_SESSION_ID and Codex sets
+ *  CODEX_SESSION_ID for every command a session runs, and each host's Stop hook receives the
+ *  same id. Empty when none is set. */
 function sessionIdentity() {
-  return String(process.env.FACTORY_SESSION || process.env.CLAUDE_CODE_SESSION_ID || "").trim();
+  // Codex before Claude: Claude Code's Codex plugin starts Codex inside a Claude session, and
+  // the commands Codex runs then carry both ids. The inner host is the one building.
+  return String(process.env.FACTORY_SESSION || process.env.CODEX_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || "").trim();
 }
 
 /** Is this ticket the asking agent's to take? `as` is who is asking - a session that
@@ -1698,7 +1701,7 @@ function cmdUninstall(positional, flags) {
   // nothing. Only ours is unset: a hooksPath naming any other folder was never ours to set.
   disableGitHooks(dir);
 
-  const emptied = [".githooks", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
+  const emptied = [".githooks", ".codex", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
   for (const rel of emptied) {
     const full = path.join(dir, rel);
     try {
@@ -1764,6 +1767,8 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 13 as rendered in the harness repository before the Codex adapter paragraph.
+  "4e2e2dab24263e1a84ed36d357e79fd7426182e33c203e0d86a5b17f73480f75",
   // Version 13 as first rendered in the harness repository, before session claims were written in.
   "ce5b2f9fbddda9d5f2dff3e6229d5585ec622f399fe42224c7c81ab7fd1013ab",
   // Version 12: before the pre-handoff rule was bound to the goal and "How you write" moved
@@ -1807,6 +1812,8 @@ const PRIOR_AGREEMENT_HASHES = [
 const HOOK_DIRS = [
   { rel: ".claude/hooks", keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
   { rel: `${HOME}/hooks`, keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
+  // Codex's wiring. One file, refreshed under the same ownership rule as a hook script.
+  { rel: ".codex", keep: (f) => f === "hooks.json", mode: 0o644, inSettings: false },
   { rel: ".githooks", keep: (f) => !f.startsWith("."), mode: 0o755, inSettings: false },
 ];
 
@@ -1817,6 +1824,8 @@ const HOOK_DIRS = [
 const SHIPPED_HOOKS = [
   `${HOME}/hooks/engine.mjs`,
   `${HOME}/hooks/claude.mjs`,
+  `${HOME}/hooks/codex.mjs`,
+  ".codex/hooks.json",
   `${HOME}/hooks/board-commit.mjs`,
   `${HOME}/hooks/context-recovery.mjs`,
   `${HOME}/hooks/verify-reminder.mjs`,
@@ -2363,7 +2372,7 @@ function cmdInit(positional, flags) {
     for (const entry of fs.readdirSync(from))
       merge(path.join(from, entry), path.join(to, entry), `${rel}/${entry}`);
   };
-  for (const name of ["AGENTS.md", ".claude", ".githooks", HOME])
+  for (const name of ["AGENTS.md", ".claude", ".codex", ".githooks", HOME])
     merge(path.join(template, name), path.join(dir, name), name);
 
   // merge() leaves a file that already exists, which for settings.json meant a repo with
@@ -3643,7 +3652,7 @@ const HELP = {
   create: {
     usage: "factory create <directory>",
     summary: "Create a new project from the basic template.",
-    detail: "Writes AGENTS.md, memory.md, .claude/skills/, tickets/ and milestones/. Refuses a non-empty directory.",
+    detail: "Writes AGENTS.md, memory.md, .claude/skills/, the hooks for every host (Claude Code in .claude/settings.json, Codex in .codex/hooks.json), tickets/ and milestones/. Refuses a non-empty directory.",
   },
   uninstall: {
     usage: "factory uninstall [directory] [--force]",

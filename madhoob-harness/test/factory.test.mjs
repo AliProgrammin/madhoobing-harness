@@ -129,6 +129,8 @@ test("create writes the whole template", () => {
     ".gitignore",
     ".factory/hooks/engine.mjs",
     ".factory/hooks/claude.mjs",
+    ".factory/hooks/codex.mjs",
+    ".codex/hooks.json",
     ".claude/settings.json",
     ".factory/hooks/board-commit.mjs",
     ".factory/hooks/context-recovery.mjs",
@@ -631,10 +633,11 @@ test("create and init both report the layout", () => {
 test("the project root stays the project's own", () => {
   const dir = project();
   const atRoot = fs.readdirSync(dir).sort();
-  // only the shim, the agreement, the import that makes Claude Code read it, the agent
-  // dir, the git hooks git will not read from anywhere else, and the project's own files
+  // only the shim, the agreement, the import that makes Claude Code read it, each host's
+  // own wiring folder, the git hooks git will not read from anywhere else, and the
+  // project's own files
   assert.deepEqual(atRoot, [
-    ".claude", ".factory", ".githooks", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md",
+    ".claude", ".codex", ".factory", ".githooks", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md",
     "factory", "package.json", "test",
   ]);
 });
@@ -1186,6 +1189,7 @@ function templateHooks() {
   const root = path.resolve(path.dirname(CLI), "../templates/basic");
   const dirs = [
     [".factory/hooks", (f) => f.endsWith(".mjs")],
+    [".codex", (f) => f === "hooks.json"],
     [".githooks", (f) => !f.startsWith(".")],
   ];
   return dirs.flatMap(([rel, keep]) =>
@@ -1203,7 +1207,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 9, "the template ships nine hook files");
+  assert.equal(hooks.length, 11, "the template ships eleven hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
@@ -2442,6 +2446,78 @@ test("the hook still says a session's own in-progress ticket once, then stays qu
   const first = hook(dir);
   assert.match(first.hookSpecificOutput.additionalContext, /F001 is in in-progress/);
   assert.equal(hook(dir), null, "one nudge, then silence, because its own build is in flight");
+});
+
+// ─────────────────────────────────────────── the Codex adapter
+
+// One line of a Codex rollout transcript as codex 0.153.4 writes it: an executed command is an
+// item_completed event carrying a CommandExecution item with the argv it ran. Prose that
+// mentions the same words is a message item and must not count.
+const CODEX_WORK_LINE = JSON.stringify({
+  type: "event_msg",
+  payload: { type: "item_completed", item: { type: "CommandExecution", command: ["/bin/zsh", "-lc", "./factory next --json"] } },
+});
+const CODEX_PROSE_LINE = JSON.stringify({
+  type: "response_item",
+  payload: { type: "message", role: "assistant", content: [{ type: "output_text", text: "next I run ./factory next and ticket move" }] },
+});
+
+function codexHook(dir, input) {
+  const transcript_path = input?.transcript_path ?? transcriptOf(CODEX_PROSE_LINE, CODEX_WORK_LINE);
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/codex.mjs")], {
+    input: JSON.stringify({
+      session_id: "codex-test", turn_id: "t1", cwd: dir, hook_event_name: "Stop", model: "gpt-5.6",
+      permission_mode: "bypassPermissions", stop_hook_active: false, last_assistant_message: "done",
+      transcript_path, ...input,
+    }),
+    encoding: "utf8",
+    env: cleanEnv(),
+  });
+  return r.trim() ? JSON.parse(r) : null;
+}
+
+test("the Codex adapter pushes with decision:block and never emits hookSpecificOutput", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const r = codexHook(dir);
+  assert.equal(r.decision, "block");
+  assert.match(r.reason, /F001/);
+  assert.deepEqual(Object.keys(r).sort(), ["decision", "reason"], "only the keys Codex's schema names");
+});
+
+test("the Codex adapter says a soft note as systemMessage, once", () => {
+  const dir = project();
+  json(["ticket", "new", "Mine"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("codex-test") });
+  const r = codexHook(dir);
+  assert.deepEqual(Object.keys(r), ["systemMessage"]);
+  assert.match(r.systemMessage, /F001 is in in-progress/);
+  assert.equal(codexHook(dir), null, "then silence");
+});
+
+test("the Codex adapter stays silent for a session whose transcript only talks about the board", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  assert.equal(codexHook(dir, { transcript_path: transcriptOf(CODEX_PROSE_LINE) }), null);
+});
+
+test("a command run under Codex records CODEX_SESSION_ID as the session", () => {
+  const dir = project();
+  json(["ticket", "new", "Held"], { cwd: dir });
+  const r = json(["ticket", "move", "F001", "in-progress"], { cwd: dir, env: { CODEX_SESSION_ID: "cdx-1", CLAUDE_CODE_SESSION_ID: "outer" } });
+  assert.equal(r.data.session, "cdx-1", "the inner host wins over the Claude session that started it");
+});
+
+test(".codex/hooks.json wires Stop to the adapter and update puts it back", () => {
+  const dir = project();
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".codex/hooks.json"), "utf8"));
+  assert.match(cfg.hooks.Stop[0].hooks[0].command, /\.factory\/hooks\/codex\.mjs/);
+  fs.rmSync(path.join(dir, ".codex"), { recursive: true });
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.hooks[".codex/hooks.json"], "refreshed");
+  assert.ok(fs.existsSync(path.join(dir, ".codex/hooks.json")));
+  json(["uninstall", dir, "--force"]);
+  assert.ok(!fs.existsSync(path.join(dir, ".codex")), "and uninstall takes the folder away");
 });
 
 // ─────────────────────────────────────────── the engine, with no host payload at all

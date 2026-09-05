@@ -1,0 +1,17 @@
+{
+  "description": "The harness's stop hook for Codex. Codex runs hooks only after you trust them: /hooks in the Codex CLI reviews and trusts this one, and an edit to the script invalidates that trust.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .factory/hooks/codex.mjs",
+            "timeout": 20,
+            "statusMessage": "Checking the board"
+          }
+        ]
+      }
+    ]
+  }
+}
