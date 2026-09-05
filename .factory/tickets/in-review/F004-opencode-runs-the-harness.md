@@ -14,15 +14,15 @@ idle.
 
 ## Done when
 
-- [ ] An OpenCode plugin listens on `session.idle`, calls the engine, and injects the next turn
+- [x] An OpenCode plugin listens on `session.idle`, calls the engine, and injects the next turn
       with `client.session.prompt()`.
-- [ ] The plugin ships in the template at OpenCode's real plugin path, verified against a running
+- [x] The plugin ships in the template at OpenCode's real plugin path, verified against a running
       install rather than assumed.
-- [ ] The engine's continuation budget is enforced here, because OpenCode has no host-side cap.
+- [x] The engine's continuation budget is enforced here, because OpenCode has no host-side cap.
       A test proves the loop stops after the budget.
-- [ ] Watched live: `opencode` in a scratch project goes idle, the plugin injects, and the agent
+- [x] Watched live: `opencode` in a scratch project goes idle, the plugin injects, and the agent
       does the named work.
-- [ ] `npm test` green.
+- [x] `npm test` green.
 
 ## Notes
 
@@ -52,6 +52,8 @@ OpenCode reads AGENTS.md, and falls back to CLAUDE.md, so the agreement half nee
 ## Commits
 
 - 1db76db The harness runs its own board, and M1 is filed
+- 319e6e3 board: progress, B011 to done, F004 to in-progress
+- 0cf1233 F004: OpenCode runs the harness
 
 ## Checks
 
