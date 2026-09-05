@@ -13,7 +13,7 @@ The artifacts page shows a project's artifacts as a list a person can scan, grou
 
 ## Done when
 
-- [ ] The page is two panes: a list on the left, the selected artifact on the right. The list groups files by the ticket or milestone id in the file name (`verify-F061.md`, `F004-opencode-live.txt`), and files with no id sit under `Other`. Groups collapse and expand, newest group first.
+- [ ] A toggle in the toolbar switches between the current grid and a new two-pane layout: a list on the left, the selected artifact on the right. The choice is remembered per person. In the two-pane layout the list groups files by the ticket or milestone id in the file name (`verify-F061.md`, `F004-opencode-live.txt`), and files with no id sit under `Other`. Groups collapse and expand, newest group first.
 - [ ] A search field filters the list by file name as you type. The kind filters (Pages, Images, Video, Docs) stay and combine with the search.
 - [ ] Selecting a file shows it in the right pane without leaving the page. Pages (html) still open in the browser tab on a second action, and the lightbox is gone: images and video render in the pane.
 - [ ] With 60 artifacts on the board, the list renders in one frame and the page scrolls only inside the panes. Verified in the app with a seeded project.

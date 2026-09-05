@@ -13,7 +13,7 @@ The app has a new icon: a pixel-art octopus with the character of an agentic mas
 
 ## Done when
 
-- [ ] Four candidates are generated with the Codex CLI image tool and shown to the user on a page. The user picks one.
+- [x] Four candidates are generated with the Codex CLI image tool and shown to the user on a page. The user picks one. Picked on 2026-09-05: candidate 1, the violet builder octopus with tools (`.lavish/m7/octopus-1.png`, source in the session scratch `icons/octopus-1.png`).
 - [ ] The chosen image becomes `resources/icon.png` (1024 square), `resources/icon.icns`, and the window icon, through the existing `scripts/make-icon.mjs` path or a replacement that takes a PNG.
 - [ ] The icon reads at 16, 32 and 128 pixels: checked by rendering those sizes side by side.
 - [ ] The packaged macOS app shows the new icon in the Dock and the Finder, checked by screenshot after `npm run dist` or an equivalent build.
