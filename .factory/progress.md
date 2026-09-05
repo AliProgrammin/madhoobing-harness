@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 15:35 - B001
+You asked for: fix the work loop end to end
+- A ticket you move to in-progress now carries your session id. Another session's hook walks past it and names free work instead of going quiet.
+- Taking over a ticket another session holds is one deliberate command, and the record says whose it was.
+- Next: factory update carries the new hooks into existing projects and retires the old one (F005), then the Codex adapter (F002).
+
 ## 2026-09-05 15:28 - F001
 You asked for: fix the work loop end to end
 - The stop decision is now one engine that names no host, with Claude Code as its first adapter. Behavior is unchanged: every existing hook test passes as it was.

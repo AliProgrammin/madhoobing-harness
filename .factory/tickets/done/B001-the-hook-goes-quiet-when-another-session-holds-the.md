@@ -60,3 +60,9 @@ death. See `.factory/artifacts/harness-plan-2026-09-05.md`. This ticket remains 
 
 - 1db76db The harness runs its own board, and M1 is filed
 - 3bfc718 board: the work-loop repair goal - C005 filed, B001 and F001 criteria updated, C001 and B011 re-ordered
+- 167c92b board: progress, F001 to done, B001 to in-progress
+- f53d396 B001: session claims that next reads
+
+## Checks
+
+- 2026-09-05 green: cd madhoob-harness && npm test

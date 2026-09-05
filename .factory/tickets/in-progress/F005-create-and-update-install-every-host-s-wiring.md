@@ -4,6 +4,7 @@ title: create and update install every host's wiring
 milestone: M1
 blocked-by: [F001]
 waiting-on:
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -44,3 +45,7 @@ flag adds a surface and a way to be half-installed.
 Two vendored copies of the template exist and both go stale silently:
 `madhoobing-harness-ui/resources/harness/`, refreshed by `scripts/embed-harness.mjs`, and each
 project's own `.factory/cli.mjs`, which has no templates and can only report.
+
+## Commits
+
+- 1db76db The harness runs its own board, and M1 is filed
