@@ -1,9 +1,9 @@
 ---
 id: F031
 title: Attach selected evidence to AIPick tickets
-milestone: 
+milestone:
 blocked-by: []
-waiting-on:
+waiting-on: Sign in as Factory in the cloud Harness Browser at http://localhost:3113/vnc.html?autoconnect=true&resize=scale&path=preview/3113/websockify. Then prove a real PNG attachment in Orbit and confirm that retry does not create a duplicate.
 owner: codex-evidence
 ---
 
@@ -38,3 +38,7 @@ The user chose native attachments through the existing upload UI. Add a persiste
 
 - 2026-09-05 green: node --test factory-bridge/test/*.test.mjs, node --test --test-name-pattern='evidence|artifact' madhoob-harness/test/factory.test.mjs, node --test factory-bridge/test/browser-proof.mjs, bash -n factory-bridge/evidence-browser.sh, git diff --check
 - 2026-09-05 green: npm test
+
+## Commits
+
+- 644cb9d F031: Attach selected evidence through the Orbit browser

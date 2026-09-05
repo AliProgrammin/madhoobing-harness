@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-05 09:00 - F031
+You asked for: Attach evidence directly to Orbit tickets
+- Native evidence uploads are installed on the cloud runner. Orbit code and UI are unchanged.
+- Checks passed. The live image test still needs your Factory browser sign-in.
+
 ## 2026-09-05 08:32 - C004
 You asked for: Set up madhoobdev so I can try it with AIPick
 - madhoobdev is registered on the runner, with its own Claude session and a working preview.

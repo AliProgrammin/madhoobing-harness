@@ -20,3 +20,5 @@ The user chose native Orbit attachments through the existing upload UI. Orbit ap
 The browser session check returned HTTP 200 with factorySignedIn false. The user must sign in as Factory in the runner browser. Then upload one real PNG to an AIPick proof issue, open it in Orbit, and repeat the upload to prove deduplication. Do not call the feature complete before that proof.
 
 Video has a MIME mapping, but the inspected Orbit allowlist rejects MP4 and WebM. Images and reports are supported by that source; deployed acceptance still needs the live proof.
+
+The first staged whitespace check reported `milestone: ` as trailing whitespace in the new ticket. The space was removed. The final staged check passed.
