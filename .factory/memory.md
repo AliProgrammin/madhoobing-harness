@@ -7,6 +7,10 @@ Write a decision here the moment the user makes one ("remove X", "we don't need 
 without waiting to be asked. Read the relevant decisions before planning or changing behavior,
 and again before merging. Check which behavior already works and which host has the reported bug.
 
+- 2026-09-05: **Review-tool overhead includes the extra process and port.** The user asked for a lighter alternative to Lavish and called out its local server. Evaluate reuse of the existing harness app's viewer and connection before adding another service. This is a proposed option, not approval to replace Lavish or to require the app for CLI work. A tenfold improvement needs a named measure and a baseline.
+
+- 2026-09-05: **Audit and agree before this broader repair.** The user requested a combined plan for waiting, ownership after restart, instruction conflicts, Claude/Codex/OpenCode support, and unnecessary friction. The user also asked about a lighter Lavish alternative. The current deliverable is `.factory/artifacts/harness-plan-2026-09-05.md`; runtime changes and a review-tool replacement remain proposals. Compare with existing tickets before adding work. Preserve working Claude behavior and keep Orbit changes outside this scope.
+
 
 - 2026-09-05: **Preserve the working host when fixing another host.** The user confirms Claude Code did not have the reported early-stop problem; Codex did. B010 changed Claude-specific wording too broadly. B011 must preserve Claude's established Stop-hook and background-notification flow, restore the unnecessary Claude-specific changes, and target Codex's wait/result behavior. Shared AGENTS.md carries common goals and completion criteria, not one host's wake-up mechanism. This narrows the earlier same-day cross-runtime wait decision and follows the 2026-09-01 thin-adapter decision.
 

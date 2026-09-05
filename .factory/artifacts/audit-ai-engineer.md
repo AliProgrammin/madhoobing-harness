@@ -1,5 +1,10 @@
 # Madhoobing Harness - audit against the AI Engineer literature
 
+Historical report. The 2026-09-05 audit in `harness-plan-2026-09-05.md` supersedes its claims about
+recovery after a killed session and the causes of timing differences. Durable notes do not prove
+safe takeover. The observed timing figures do not establish causation. Recheck recommendations
+against current code and decisions before implementing them.
+
 Date: 2026-09-02. Scope: read-only audit of `/Users/alihussain/Documents/Projects/Madhoobing-harness`
 against what recognised practitioners in the AI Engineer community say about agent harnesses.
 Nothing in the repository was changed except this report and its HTML twin.

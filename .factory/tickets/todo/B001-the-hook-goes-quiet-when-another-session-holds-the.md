@@ -17,7 +17,7 @@ An agent that stops with free work on the board gets pushed back into it, even w
       board, the hook still pushes and names a ticket this session can actually take.
 - [ ] A test proves it: spend the nudge, leave free work, stop again, assert a push.
 - [ ] The fix lives in `.factory/hooks/engine.mjs`, so every host inherits it.
-- [ ] `next` can be asked to skip in-progress items, and the flag is in `factory help next`.
+- [ ] `next` uses shared session claims to distinguish owned work, sibling work, and ready work in the current goal. It does not skip every in-progress ticket. A session claim does not remove work from milestone scope.
 - [ ] The old behavior survives where it was right: a session whose own delegated work is
       genuinely in flight still gets one nudge and then silence, not a nag every turn.
 - [ ] `npm test` green.
@@ -41,8 +41,7 @@ Two rules collide to make it:
 Both rules are right on their own. The bug is that the hook takes one answer from `next` and that
 answer is a ticket it has promised never to mention again.
 
-The fix is not to nag. It is to ask a better question: when the nudge for an in-progress ticket is
-spent, ask `next` for something that is not in-progress and push that instead.
-
-Do not solve this by having the hook read ownership from `.factory/agents/`. The hook already knows
-what it has said; that is enough, and it avoids teaching the hook about session identity.
+The earlier skip-in-progress proposal is superseded by the 2026-09-05 audit. Agent records and
+ticket ownership must be resolved together by the shared state reader. Each hook consumes that
+result; it must not maintain its own ownership parser. Missing liveness is unknown, not proof of
+death. See `.factory/artifacts/harness-plan-2026-09-05.md`. This ticket remains unimplemented.

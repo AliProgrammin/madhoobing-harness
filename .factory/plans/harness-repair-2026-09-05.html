@@ -1,0 +1,371 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Harness audit and repair plan</title><style>*{box-sizing:border-box} :root{color-scheme:light dark;--bg:#F6F7F9;--surface:#fff;--text:#12151A;--muted:#525B6B;--line:#E1E5EC;--accent:#5546E8} @media(prefers-color-scheme:dark){:root{--bg:#0E1013;--surface:#15181D;--text:#E8EBF1;--muted:#A8B0BF;--line:#252A33;--accent:#8A7DFF}} body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif} main{max-width:1080px;margin:auto;padding:48px 30px 90px} .label{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase} h1{font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.035em;max-width:800px;margin:14px 0 22px} h2{font-size:23px;line-height:1.3;margin-top:38px} p{max-width:86ch} a{color:var(--accent);overflow-wrap:anywhere} table{border-collapse:collapse;width:100%;background:var(--surface);margin:22px 0;font-size:15px;table-layout:fixed} th,td{text-align:left;padding:15px 18px;border:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere} th{color:var(--accent)} li{padding:4px 0} details{border:1px solid var(--line);border-radius:9px;background:var(--surface);margin-top:24px;padding:20px} summary{cursor:pointer;font-weight:650} details h1{font-size:29px} code{font-size:.9em;overflow-wrap:anywhere} .note{border-left:3px solid var(--accent);padding:10px 20px;color:var(--muted);margin-top:30px} @media(max-width:600px){main{padding:25px 16px 60px} th,td{padding:10px 8px;font-size:13px} details{padding:13px}}</style></head><body><main><div class="label">Madhoobing Harness / Review</div><h1>Keep the harness. Fix the work loop.</h1>
+<p>Audit and proposed plan - 5 September 2026. No runtime changes made.</p>
+<p>The useful parts are already here: a durable board, memory, evidence, and checks by risk. The gaps are in ownership, goal completion, host wiring, and conflicting rules.</p>
+<h2>What will change</h2>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>After</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An agent can end while its render or reviewer is still running.</td>
+<td>Collect the result and required review before completing the goal. Preserve Claude's working notification flow.</td>
+</tr>
+<tr>
+<td>Agent briefs and ticket ownership are separate.</td>
+<td>One atomic session claim. Other sessions skip that work without removing it from milestone scope.</td>
+</tr>
+<tr>
+<td>A new session cannot tell whether an old claim is abandoned.</td>
+<td>Resume the same session, or explicitly take over after checking the old worker and its children. Unknown is not dead.</td>
+</tr>
+<tr>
+<td>An empty board asks the agent to plan more work.</td>
+<td>Stop when your goal is complete, even if unrelated work exists.</td>
+</tr>
+<tr>
+<td>Skills, old tickets, and memory disagree.</td>
+<td>One short shared agreement. Current decisions first. Host-specific instructions where they belong.</td>
+</tr>
+<tr>
+<td>Claude hooks are shipped; other adapters are still planned.</td>
+<td>Test installed Claude, Codex, and OpenCode behavior. Show missing wiring or trust clearly.</td>
+</tr>
+</tbody>
+</table>
+<h2>In what order?</h2>
+<ol>
+<li>Save the working baseline and reproduce the failures.</li>
+<li>Fix shared goal and ownership state, then recovery.</li>
+<li>Connect each host's native wait and continuation support.</li>
+<li>Align instructions and update templates and installed copies.</li>
+<li>Prove the real scenarios and measure whether process changes help.</li>
+</ol>
+<p>Existing B011, B001, F001, F002, F004, F005, and C001 cover much of this. Reuse them. Cursor stays in the wider M1 scope; the first proof targets the three hosts you named.</p>
+<h2>If you close a session</h2>
+<p>Opening a new session must not silently steal work. The old child or cloud job may still run. The new session should inspect it, resume where possible, or record a deliberate takeover. A browser profile lock is a separate resource and needs its own check.</p>
+<h2>Can our review tool be much lighter?</h2><p><strong>Preferred option: build review into the existing harness app.</strong> Reuse its viewer and connection so review adds no separate server or port. This is not implemented yet. Keep a small terminal-only fallback. Launching the whole app just for review may cost more than a small server.</p>
+<p>Yes, for the core review loop: local page, comments on elements or text, durable feedback, agent reply, revision, and explicit approval. Keep this as an optional track.</p>
+<p>Lavish 0.1.53 uses about <strong>23.83 MiB with dependencies</strong> in the inspected cache. Whiteboard assets and a marketing GIF account for about 87% of its own package. A <strong>2.38 MiB installed-tool target</strong> would be ten times smaller on that disk measure. Startup and RAM gains are not measured. Full feature parity needs a separate estimate.</p>
+<h2>What “AI hobbling” means here</h2>
+<p>It means process that holds back work the model could do. We found real instruction and ownership defects. We have not proved a performance penalty for every rule. Remove suspected waste one part at a time, and compare quality, elapsed time, cost, and interruptions. <a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Anthropic's harness case study</a> supports that approach.</p><div class="note">Proposed plan. Use the review controls to leave comments. Ending a review is not approval to build.</div><details><summary>Full plan, source evidence, migration, and acceptance checks</summary><h1>Harness audit and proposed repair plan</h1>
+<p>Date: 2026-09-05. Status: for discussion. No runtime changes approved by this page.</p>
+<h2>Decision</h2>
+<p>Keep the harness. Repair how it tracks goals, sessions, and pending results. Reduce repeated instructions and process where they do not help. Preserve the working Claude flow. Prove Codex and OpenCode behavior on the installed hosts before claiming support.</p>
+<p>The repository was clean at commit <code>9a0b053</code> before this audit. This change records research and a plan only. It does not change Orbit, the bridge, cloud configuration, agent instructions, or another project's files.</p>
+<h2>What the audit can establish</h2>
+<p>The board, durable briefs, memory, scoped changes, and checks remain useful. The current rules already call for selective delegation and verification at risk boundaries. Those are implemented instructions, not new proposals.</p>
+<p>The work loop has real gaps. Source inspection and the B129 record show that agent claims and ticket selection are separate. This audit does not prove that the B129 process is alive or dead. It does not measure the harness's effect on success, speed, or cost. No new live continuation experiment was run.</p>
+<p>The earlier <code>audit-ai-engineer.md</code> is historical. Its claim that the loop survives a killed terminal is too broad: durable notes survive, but safe ownership transfer and job recovery are not proved. Its timing figures do not establish that delegation or verification caused the observed delay. This plan supersedes those conclusions.</p>
+<h2>Before and after</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Current evidence</th>
+<th>Proposed result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Waiting</td>
+<td>Shared prose changed in B010; host wiring remains Claude-only.</td>
+<td>An owned job remains pending through timeouts. Its result is collected and checked before goal completion. Each host uses its own supported wait and resume flow.</td>
+</tr>
+<tr>
+<td>Ownership</td>
+<td><code>next</code> does not read agent records. A session name can also excuse a ticket from milestone scope.</td>
+<td>Claim a ticket and record its session together. Skip live sibling claims. A session claim never removes required work from the goal.</td>
+</tr>
+<tr>
+<td>Restart</td>
+<td>An unfinished record has no reliable liveness information.</td>
+<td>Resume the same session where supported. A new session uses an explicit takeover with evidence and a preserved work record. No silent transfer on terminal close.</td>
+</tr>
+<tr>
+<td>Finish</td>
+<td>An empty board returns <code>plan</code>; the CLI has no session goal.</td>
+<td>Complete the agreed goal and its required results/reviews. Stop without inventing unrelated work.</td>
+</tr>
+<tr>
+<td>Instructions</td>
+<td>Root AGENTS.md has 313 lines; the template has 282. Skills, memory, and old tickets carry conflicting directions.</td>
+<td>A short shared agreement states scope and completion. Detailed procedures load when needed. Current decisions are separate from historical lessons.</td>
+</tr>
+<tr>
+<td>Multiple hosts</td>
+<td>Installed: Claude Code 2.1.260, Codex 0.153.4, OpenCode 1.18.27. Codex reports hooks enabled.</td>
+<td>Test actual installed wiring and behavior on all three. An unavailable or untrusted adapter is reported clearly.</td>
+</tr>
+<tr>
+<td>Friction</td>
+<td>Existing rules already reduce delegation and repeated review. Some absolute rules and repeated reporting remain.</td>
+<td>Keep useful checks. Remove only measured waste. No new daemon or mandatory app dependency for the core loop.</td>
+</tr>
+</tbody>
+</table>
+<h2>Instruction repairs</h2>
+<ol>
+<li>Resolve the direct conflict between AGENTS.md's requirement to collect owned results and <code>.claude/skills/verify/SKILL.md:65</code>, which says never wait on a verifier and that a later pass catches a lost result. Work on independent tasks while it runs, then collect required review before declaring completion.</li>
+<li>Keep the common completion rule in AGENTS.md. Put Claude background notifications, Codex wait tools/hooks, and OpenCode event handling in their adapters or host guidance. A turn pause is not the same as a completed goal.</li>
+<li>Change the pre-handoff instruction to take other work from the current goal, not everything on the board. Clarification must not cause unrelated work.</li>
+<li>Replace B001's old prohibition on reading ownership. Resolve claims once in the shared state reader; hooks must not each parse their own version.</li>
+<li>Mark older memory rules about ending waits and deferring missing review as superseded. Keep history and reasons. Put active decisions first, with scope and date.</li>
+<li>Remove duplicate writing sections and historical timing narratives from the always-loaded agreement. Keep a short map to the relevant skills. Do not enforce an arbitrary line count.</li>
+<li>Audit the effective loaded instructions, not just each file separately: project rules, nested rules, skills, generated copies, and the ccp/ccw global instruction paths. Global and project files may differ. Flag contradictory behavior, not harmless differences. This turn reused the earlier global-account audit; it did not freshly inspect both accounts' complete configuration.</li>
+<li>Review absolute requirements such as pixel perfection for every touched surface and repeated reports for small changes. Keep acceptance checks tied to the task. Do not automatically turn each prose rule into a blocking hook.</li>
+</ol>
+<h2>Small shared state model</h2>
+<p>Use the existing CLI and board lock. Add a goal reference, a session identity, and linked job/result records. Preserve the existing human owner field separately from a session claim. Retain legacy records as unknown when their liveness cannot be established.</p>
+<p>The shared decision reads goal scope, ready tickets, claims, pending results, real blockers, and pause state. Its result distinguishes work ready, await owned work, needs external input, goal complete, and user paused. Names are proposed, not existing CLI commands. Inspection stays read-only. Claim changes are atomic and reject a competing claim.</p>
+<p>Wait and restart behavior belongs to the host adapter. Use native job events and result handles. Use bounded waits that return to the same job when needed; do not add sleep loops or repeated model turns just to check elapsed time. A pending job that has failed or lost its host must become a recovery state, not an endless wait.</p>
+<p>Keep normal progress and continuation budgets per session. Retain an explicit project-wide pause. A second session's read or progress must not clear another session's stop. Budget exhaustion means unfinished with a named cause; it never means complete.</p>
+<h2>If you kill a session</h2>
+<table>
+<thead>
+<tr>
+<th>Observed state</th>
+<th>New session action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Same native session can resume</td>
+<td>Reattach and recover its goal, claims, and results.</td>
+</tr>
+<tr>
+<td>Previous session or child is still running</td>
+<td>Keep its claim. Work elsewhere or request a deliberate handoff.</td>
+</tr>
+<tr>
+<td>Previous session is confirmed dead</td>
+<td>Explicit takeover records old/new session and evidence. Inspect files, commits, pending jobs, and partial results before continuing.</td>
+</tr>
+<tr>
+<td>Host is unreachable or status is unknown</td>
+<td>Preserve the claim and report the uncertainty. A stale timestamp alone cannot authorize a duplicate worker.</td>
+</tr>
+</tbody>
+</table>
+<p>On takeover, verify both the parent and any child that can still write. Revoked claims must reject later harness state changes from an old worker. Separate worktrees or checkouts protect file edits when independent sessions work at once. A claim token alone cannot stop an old process from writing files.</p>
+<p>Browser ownership is separate. The Playwright profile lock in the screenshot does not clear when a ticket changes owner. Reuse the intended browser connection or use a separate profile for an independent session. Do not kill an unknown browser process. Keep this repair scoped to the harness's browser setup.</p>
+<h2>Host evidence and smallest implementation</h2>
+<p>Codex's current official documentation includes Stop continuation, SubagentStart/Stop, and Interrupt. Non-managed hooks require trust; changed definitions can be skipped until trusted. A background hook does not start a new turn. The installed CLI reports <code>hooks stable true</code>. This supports testing a native adapter first, not adding an app-server controller by default. Prior F002 notes describe a live test on 0.148.0; they are historical evidence, not a live test on 0.153.4. <a href="https://learn.chatgpt.com/docs/hooks">Codex hooks</a></p>
+<p>OpenCode documents <code>.opencode/plugins/</code> and events including <code>session.idle</code>. Use a small plugin only after verifying its event and prompt behavior on 1.18.27. Prevent duplicate continuation, re-entry, and continuation after user stop. Shared AGENTS.md loading does not install a runtime adapter. <a href="https://opencode.ai/docs/plugins/">OpenCode plugins</a>, <a href="https://opencode.ai/docs/rules/">OpenCode rules</a></p>
+<p>The app-server API offers thread resume, turn start, and status events. It is a fallback integration option if the chosen host flow needs it, not a reason to add another controller. Native goals must not create a second conflicting goal store or start work without the user's requested scope. <a href="https://learn.chatgpt.com/docs/app-server">Codex app server</a></p>
+<h2>Implementation order and existing work</h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Work</th>
+<th>Existing record</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Save baseline and reproduce premature completion, sibling claim selection, and a completed goal with unrelated work. Capture working Claude behavior.</td>
+<td>B011; this audit</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Extract the shared decision reader while preserving Claude behavior. Add goal scope, atomic session claims, and distinct pending/blocked/complete results.</td>
+<td>Reuse F001 and B001. Add goal/claim criteria before implementation.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Add recovery and explicit takeover. Separate human ownership, session claims, and resource locks. Scope counters and pause.</td>
+<td>New recovery ticket after plan agreement; link app F018 rather than duplicating its restart work.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Repair Codex's flow with native capabilities, then add OpenCode's adapter. Retest Claude.</td>
+<td>Reuse B011, F002, F004. Cursor F003 remains in M1 but is not part of the first three-host proof.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Align AGENTS.md, skills, active memory, hook messages, and docs. Show installed versus active support.</td>
+<td>Reuse C001; add instruction acceptance criteria.</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Update create/update/uninstall, app result readers, generated template copies, and the affected Agentic-lab project without overwriting custom edits.</td>
+<td>Reuse F005. Report any host trust step; do not bypass it or promise zero setup.</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Run the scenario matrix and a small controlled comparison. Keep only changes that improve outcomes or remove a proved defect.</td>
+<td>Add outcome-evaluation ticket after agreement.</td>
+</tr>
+</tbody>
+</table>
+<p>M1 is not complete until its own full host scope is proved or the user changes that scope. Existing tickets need the updated criteria before being activated. The old exact engine input fields, payload assumptions, and no-manual-step promise are design notes to revise, not facts to copy forward. Cloud rollout requires its own explicit target scope; this plan does not authorize deployment.</p>
+<h2>Proof before calling the repair done</h2>
+<ul>
+<li>Claude still receives background results without repeated nags or changed working behavior.</li>
+<li>Codex and OpenCode finish a child-only task and its required review without a user continue message. A timeout does not produce a final success reply.</li>
+<li>A missing key blocks only dependent work. An independent owned render is collected first.</li>
+<li>Two sessions cannot claim the same ticket. A session claim does not excuse it from the goal or milestone.</li>
+<li>Confirmed-dead takeover, live refusal, and unknown status each produce the right result. A surviving child is not duplicated.</li>
+<li>User stop wins, including when a result arrives just after the stop. An empty board does not cause extra planning.</li>
+<li>A finished goal stops even when unrelated tickets remain. A missing required review prevents completion.</li>
+<li>Fresh create, upgrade, custom-file preservation, restart, and uninstall work for each target host. The app renders every new result state.</li>
+</ul>
+<p>Run targeted tests during changes and the declared <code>npm test</code> at the feature boundary. Use installed-host end-to-end runs for continuation proof. Record host versions, configuration status, result artifacts, and exit codes. A prose diff or a mocked hook test is not live proof.</p>
+<h2>Is the harness hobbling the AI?</h2>
+<p>Some defects here obstruct work the model could otherwise finish. The ownership mismatch and conflicting review rule are concrete examples. Other costs are candidates to measure, not established harm. Hobbling is an informal term, not a standard performance score. <a href="https://situational-awareness.ai/from-gpt-4-to-agi/">Early use of unhobbling</a></p>
+<p>Anthropic's harness case study removed process one part at a time after broad removal failed. It reduced sprint structure for a newer model and retained evaluation where it caught missing work. Apply that method here: compare small edits, normal features, and a risk-boundary task under fixed model/host/task conditions. Measure acceptance, defects, elapsed time, tokens/cost, user interruptions, and repeated calls. Keep existing scope and access limits fixed. No percentage speed claim is justified yet. <a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Harness design case study</a></p>
+<h2>Lighter local review tool</h2>
+<p>The user clarified that an extra server and port are part of the concern. Preferred option to
+evaluate: put review inside the existing harness app and use its existing desktop IPC, or its
+existing web connection in web mode. The desktop already has <code>ipcMain</code> handlers and a preload
+API; annotation and feedback delivery are not implemented there yet. This can avoid a separate
+Lavish process and extra listening port while the app is already running. It is not a claim of
+zero additional memory. Starting Electron only for review may cost more than a small server.</p>
+<p>Keep the core factory CLI independent of the app. For terminal-only use, offer a small temporary
+server, or a static page with explicit feedback export. A plain HTML file alone does not provide
+automatic two-way delivery to an agent. A browser extension or native helper is another component,
+not a free replacement for the connection. For app integration, keep untrusted plan content
+isolated from privileged IPC and validate all annotation messages.</p>
+<p>The user asked whether a tool like Lavish can be ten times lighter. Evaluate this as a separate optional track. Preserve the core review loop: local HTML, a selected element or text, a comment, durable feedback, and one agent command that returns feedback. A small local server and browser script may cover that loop.</p>
+<p>Full Lavish feature parity is a separate estimate. Measure installed bytes, transferred bytes, cold/warm startup, and idle/active memory separately. Do not call a smaller package ten times faster. Compare a minimal replacement and reuse of an existing lightweight mode, if one exists. No replacement is built by this plan.</p>
+<h2>Audit records</h2>
+<ul>
+<li><code>harness-loop-audit-2026-09-05.md</code>: CLI, hook, ownership, recovery, app evidence.</li>
+<li><code>harness-hobbling-research-2026-09-05.md</code>: primary sources and evaluation method.</li>
+<li><code>lavish-lightweight-options-2026-09-05.md</code>: separate local package inspection and options.</li>
+</ul>
+<p>This is an engineering audit of the requested behavior and instruction surfaces. It is not a full security audit or proof that all hosts currently work.</p></details><details><summary>Lighter review tool: measured size, options, and omitted features</summary><h1>A lighter local review tool</h1>
+<p>Checked on 2026-09-05. This is a read-only check of the cached Lavish package. No tool was built, installed, changed, or started.</p>
+<p>We can build a much smaller tool for the local review loop. We cannot yet promise an exact Lavish replacement that uses one tenth of the disk, RAM, or time. Those are separate goals. The first decision is which features must stay.</p>
+<h2>Measured baseline</h2>
+<p>The inspected package is <code>lavish-axi</code> version <code>0.1.53</code>. Its cached location is <code>/Users/alihussain/.npm/_npx/1be68cb99ce3a4fa/node_modules/lavish-axi</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Cached item</th>
+<th style="text-align: right;">Allocated disk, from <code>du -sk</code></th>
+<th style="text-align: right;">Regular file contents, from file sizes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lavish package</td>
+<td style="text-align: right;">14,892 KiB / 14.54 MiB</td>
+<td style="text-align: right;">15,163,805 bytes</td>
+</tr>
+<tr>
+<td>Full node_modules tree, including Lavish</td>
+<td style="text-align: right;">24,404 KiB / 23.83 MiB</td>
+<td style="text-align: right;">21,505,760 bytes</td>
+</tr>
+<tr>
+<td>Whole npx cache directory</td>
+<td style="text-align: right;">24,452 KiB / 23.88 MiB</td>
+<td style="text-align: right;">21,547,242 bytes</td>
+</tr>
+</tbody>
+</table>
+<p>The regular file totals exclude symbolic links. Allocated disk use includes filesystem allocation effects. These numbers do not include the Node runtime or browser. They are not package download sizes, process memory, or browser memory. They also do not describe every other npx cache directory on the machine.</p>
+<p>Largest parts inside the package:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th style="text-align: right;">Allocated disk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Whiteboard assets</td>
+<td style="text-align: right;">8,180 KiB</td>
+</tr>
+<tr>
+<td>Whiteboard JavaScript, included above</td>
+<td style="text-align: right;">7,472 KiB</td>
+</tr>
+<tr>
+<td>Marketing GIF</td>
+<td style="text-align: right;">4,816 KiB</td>
+</tr>
+<tr>
+<td>Design assets</td>
+<td style="text-align: right;">1,256 KiB</td>
+</tr>
+<tr>
+<td>Server and CLI bundle</td>
+<td style="text-align: right;">460 KiB</td>
+</tr>
+<tr>
+<td>Browser UI JavaScript</td>
+<td style="text-align: right;">84 KiB</td>
+</tr>
+</tbody>
+</table>
+<p>Whiteboard assets and the GIF account for about 87% of the package's allocated disk. Removing those bytes alone does not give a tenfold reduction of the full dependency tree. It also removes whiteboard support. The GIF is documentation media, so its disk cost must not be treated as running process cost.</p>
+<h2>What the package contains</h2>
+<p>The package declares eight runtime dependencies: <code>@tailwindcss/browser</code>, <code>axi-sdk-js</code>, <code>chokidar</code>, <code>cross-spawn</code>, <code>daisyui</code>, <code>express</code>, <code>open</code>, and <code>parse5</code>. It requires Node 22 or later. React, Excalidraw, and Mermaid are listed as development dependencies. The published package still contains the built whiteboard assets. Reading only the runtime dependency list would miss those bytes. <a href="/Users/alihussain/.npm/_npx/1be68cb99ce3a4fa/node_modules/lavish-axi/package.json">Installed package manifest</a></p>
+<p>The README describes element and text annotations, queued feedback, agent replies and presence, live reload, saved sessions, image attachments, layout diagnostics, editable Mermaid whiteboards, exports, optional hosted sharing, design guidance, and setup commands for agent hosts. The compiled code has the corresponding session, poll, prompt, reload event, whiteboard, export, and sharing routes. These are substantial features beyond a local HTML server. <a href="/Users/alihussain/.npm/_npx/1be68cb99ce3a4fa/node_modules/lavish-axi/README.md">Installed README</a> <a href="/Users/alihussain/.npm/_npx/1be68cb99ce3a4fa/node_modules/lavish-axi/dist/cli.mjs:4495">Compiled server and CLI</a></p>
+<h2>Options</h2>
+<p>User clarification: avoid an extra server and port where possible. The preferred option to assess
+is a review panel inside the already-running harness app. Reuse desktop IPC or the existing web
+transport. Source: <code>madhoobing-harness-ui/src/main/index.ts:147</code> and
+<code>madhoobing-harness-ui/src/preload/index.ts:6</code>. The review/annotation feature is not implemented.
+This avoids a separate review server, but still uses app and renderer resources. Do not start the
+whole desktop app solely to claim a lighter review tool. Keep terminal-only operation available.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it keeps</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Keep cached Lavish and call its local CLI</td>
+<td>Current review behavior</td>
+<td>Lowest maintenance. No proven RAM or speed gain. Avoids relying on a fresh npx resolution, but direct invocation alone does not make the server lighter.</td>
+</tr>
+<tr>
+<td>Build a small review tool inside this project</td>
+<td>The core plan, comment, revise, approve loop</td>
+<td>A narrower feature set and new tests. A tenfold disk target is plausible, but unproved until measured.</td>
+</tr>
+<tr>
+<td>Build full feature parity</td>
+<td>All annotation, whiteboard, attachment, export, diagnostic, and host integration behavior</td>
+<td>Much larger scope. No sound basis for promising tenfold savings now.</td>
+</tr>
+</tbody>
+</table>
+<p>Recommendation: use the second option only if the user wants to own this review tool. First keep the current Lavish workflow for this plan, as the project requires. Changing the required review tool is a separate product decision.</p>
+<h2>Proposed small version</h2>
+<p>Keep these visible behaviors:</p>
+<ul>
+<li>Open a generated plan in a local browser page.</li>
+<li>Select an element or a text range and add a comment. Include the selected text, a target identifier, and the document revision in the feedback.</li>
+<li>Queue several comments and send them as one batch.</li>
+<li>Store feedback locally. Return it through one CLI wait command that the agent can resume.</li>
+<li>Show the agent's reply and reload a revised plan. Preserve unsent comments and basic review position.</li>
+<li>Let the user end the review. Record approval explicitly against a revision. Ending a session or an empty queue must not mean approval.</li>
+</ul>
+<p>A possible implementation uses the existing Node runtime, its built-in HTTP and filesystem APIs, plain browser JavaScript, CSS, local JSON state, and one event stream. No React, Tailwind, Excalidraw, AXI SDK, database, or new agent framework is required for that narrow scope. This is a design proposal, not running code.</p>
+<p>Omit from the first version: editable diagram whiteboards, image uploads, automatic layout diagnostics, bundled design libraries and fonts, automatic local-asset export, hosted sharing, global hook installers, plugin registration, and a self-updater. Ordinary HTML, images, and diagrams in the plan can still render through their own local assets. Omitted review features must be named in the approval plan.</p>
+<p>Keep local file access limited to the chosen artifact directory. Bind to loopback. Validate Host and mutation origin, bound request sizes, and use a session token. Validate target paths and store feedback atomically. Do not remove access or persistence controls to win a size target. The current compiled server already includes Host checks and request limits. <a href="/Users/alihussain/.npm/_npx/1be68cb99ce3a4fa/node_modules/lavish-axi/dist/cli.mjs:8448">Existing checks</a></p>
+<h2>Make "10x lighter" testable</h2>
+<p>For a disk target, define it as at most one tenth of the current full installed dependency tree: 2,440.4 KiB allocated disk, measured on this machine. Count all code and required dependencies of the replacement. Exclude the already installed Node runtime, browser, and user plan assets from both sides. Also report logical bytes to avoid hiding allocation effects.</p>
+<p>Measure startup separately: process launch to a ready local endpoint, with the same Node version and repeated warm starts. Measure cold install or package resolution separately if that delay matters. Measure server RSS after idle and after a full review. Measure browser memory separately with the same plan and viewport. Do not claim tenfold improvement in any of these until the comparison passes.</p>
+<p>The acceptance test must complete the actual loop: open, annotate element and text, send, receive in CLI, revise, reload, approve the current revision, and end. Test restart recovery, preserved queued feedback, duplicate send handling, and rejection of an approval for an old revision. A small server that merely displays HTML is not a replacement for this loop.</p>
+<h2>Check record</h2>
+<ul>
+<li><code>du -sk</code> on the package, dependency tree, and cache directory: exit 0.</li>
+<li><code>du -ak</code> on the package: exit 0.</li>
+<li>Python regular-file size count: exit 0.</li>
+<li>Manifest, README, and compiled source inspection: completed.</li>
+<li>Startup, server RAM, browser RAM, replacement size, and feature parity: not measured.</li>
+</ul></details></main></body></html>

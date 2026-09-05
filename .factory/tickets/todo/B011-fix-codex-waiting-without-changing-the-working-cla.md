@@ -22,6 +22,10 @@ Fix the reported Codex early stop while its own child or render is running. Pres
 
 ## Plan
 
+The combined audit and proposed sequence are in `.factory/artifacts/harness-plan-2026-09-05.md`.
+They reuse B001 and M1 instead of creating a second host-adapter effort. Codex 0.153.4 reports
+hooks enabled; this is capability evidence, not proof that this project's adapter is installed.
+
 The user accepted a Codex-specific correction and asked that memory prevent collisions with behavior that already works. First check the current preservation decisions and the 2026-09-01 thin-adapter decision. Compare Claude against the pre-B010 baseline. Restore only the unnecessary host-specific changes. Verify Codex's supported mechanisms, implement the smallest correction, and prove both the failing case and the working Claude case. Do not change Orbit, cloud configuration, or unrelated projects as part of this record-only step.
 
 ## Status
