@@ -2601,7 +2601,7 @@ const LOCAL_ONLY = " (local only)";
 function readEvidence(root, item) {
   return readSection(root, item, "Evidence").flatMap((line) => {
     const local = line.endsWith(LOCAL_ONLY);
-    const m = (local ? line.slice(0, -LOCAL_ONLY.length) : line).match(/^- (\d{4}-\d{2}-\d{2}) (\S+)(?: - (.*))?$/);
+    const m = (local ? line.slice(0, -LOCAL_ONLY.length) : line).match(/^- (\d{4}-\d{2}-\d{2}) (.+?)(?: - (.*))?$/);
     return m ? [{ date: m[1], path: m[2], note: m[3] || "", local }] : [];
   });
 }

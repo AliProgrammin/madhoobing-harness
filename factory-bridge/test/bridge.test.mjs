@@ -41,6 +41,7 @@ function bridge(extra = {}, options = {}) {
     stateFile: path.join(dir, "state.json"),
     inbox: projectKey,
     codebases: options.codebases || [{ ...CODEBASE(), ...extra }],
+    ...(options.evidenceBrowser ? { evidenceBrowser: options.evidenceBrowser } : {}),
   };
   return createBridge({
     ...options,
@@ -476,4 +477,43 @@ test("the review comment names the checkout's branch and whether it is pushed", 
   let from = orbit.calls.length;
   await b.runOnce();
   assert.deepEqual(callsSince(from, "issue.comment").map((c) => c.body.body), ["In review. Evidence:\n- none listed\n- branch aipick-9-branchy, not pushed"]);
+});
+
+test("selected evidence uploads on review, retries independently, and survives a bridge restart", async () => {
+  const issue = orbit.create({ projectKey, title: "Screenshot proof", status: "TODO" });
+  const checkout = CODEBASE().checkout;
+  const relative = ".factory/artifacts/F050-proof.png";
+  let uploads = 0;
+  const options = {
+    evidenceBrowser: { endpoint: "http://127.0.0.1:9333", email: "factory@orbit.app" },
+    uploadEvidence: async () => { if (++uploads === 1) throw new Error("Sign in as Factory."); return { id: "proof1", status: "READY" }; },
+    readEvidence: () => [{ path: relative }],
+  };
+  const b = bridge({}, options);
+  await b.runOnce();
+  assert.match(typed()[0], /select it with .\/factory ticket evidence/);
+  harnessTicket("F050", `${issue.key} proof`);
+  fs.mkdirSync(path.join(checkout, ".factory/tickets/in-review"), { recursive: true });
+  fs.renameSync(path.join(checkout, ".factory/tickets/in-progress/F050-slug.md"), path.join(checkout, ".factory/tickets/in-review/F050-slug.md"));
+  fs.mkdirSync(path.join(checkout, ".factory/artifacts"), { recursive: true });
+  fs.writeFileSync(path.join(checkout, relative), "selected proof");
+  fs.writeFileSync(path.join(checkout, ".factory/artifacts/not-selected.png"), "not evidence");
+  outbox({ kind: "status", ticket: "F050", to: "in-review" });
+  await b.runOnce();
+  assert.equal(uploads, 1);
+  assert.equal(orbit.issues.get(issue.key).status, "In Review");
+  let from = orbit.calls.length;
+  await b.runOnce();
+  assert.equal(uploads, 1);
+  assert.equal(callsSince(from, "issue.comment").length, 0);
+  clock = new Date(+clock + 11 * MINUTE);
+  await bridge({}, options).runOnce();
+  assert.equal(uploads, 2);
+  assert.ok(callsSince(from, "issue.comment").some((c) => /Evidence attached for F050/.test(c.body.body)));
+  await bridge({}, options).runOnce();
+  assert.equal(uploads, 2);
+  // A later selected file revision is not hidden by status-event deduplication.
+  fs.appendFileSync(path.join(checkout, relative), "updated");
+  await bridge({}, options).runOnce();
+  assert.equal(uploads, 3);
 });

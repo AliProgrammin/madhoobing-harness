@@ -1,0 +1,18 @@
+[Unit]
+Description=Factory Orbit evidence browser
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+Environment=HOME=/home/ubuntu
+ExecStart=/home/ubuntu/.factory-bridge/evidence-browser.sh
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

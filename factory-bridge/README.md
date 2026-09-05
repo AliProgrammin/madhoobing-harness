@@ -7,7 +7,7 @@ A small service on the runner machine. It carries Orbit tickets in and harness a
   Orbit issue.
 - A reply on a waiting issue is typed back into the session.
 
-Plain Node 22, ESM, no dependencies. Files:
+Node 22 and ESM. Browser evidence uploads use Playwright; the basic bridge needs no packages. Files:
 
 | File | What it is |
 | --- | --- |
@@ -15,6 +15,9 @@ Plain Node 22, ESM, no dependencies. Files:
 | `orbit.mjs` | The Orbit client: `POST {orbitUrl}/api/v1/actions/<name>` with a Bearer token. |
 | `session.mjs` | tmux: type a line, read the pane. |
 | `outbox.mjs` | Tail the outbox from a byte offset, and the dedupe key. |
+| `evidence.mjs` | Read selected evidence and persist upload receipts and retry state. |
+| `evidence-browser.mjs` | Upload through Orbit's existing Attach file button. |
+| `evidence-browser.sh` | Run the persistent browser and its private login desktop. |
 | `config.example.json` | Copy to `~/.factory-bridge/config.json`. |
 | `factory-bridge.service` | A systemd unit for user `ubuntu`. |
 | `test/` | `node --test 'factory-bridge/test/*.test.mjs'` (also part of `npm test`) with a fake Orbit and a fake tmux. No network. |
@@ -202,10 +205,73 @@ states do not exist, so the bridge marks waiting with the labels above. Orbit's 
 the whole array, so the bridge reads the issue before every label change. Comments carry
 `authorName` only, so the bridge tells its own comments apart by name, from `app.whoami`.
 
-There is no upload action, so evidence goes into the in-review comment as the ticket's `## Evidence`
-lines, not as attachments. The bridge does not know the session's cost, duration or model: the
-harness does not write them to the outbox, so the done comment carries the evidence and ticket
-counts only.
+The live API has no upload action. With browser evidence enabled, selected files upload through
+the existing UI as native attachments. Without it, the review comment contains evidence paths.
+The bridge does not know the session's cost, duration or model: the harness does not write them
+to the outbox, so the done comment carries the evidence and ticket counts only.
+
+## Native evidence attachments
+
+The agent chooses evidence when it helps prove the result. It saves a file under the codebase's
+`.factory/artifacts/`, then runs:
+
+```sh
+./factory ticket evidence F001 .factory/artifacts/F001-screen.png "The completed form"
+```
+
+The harness ticket title must contain its AIPick key. A review or done event queues its evidence.
+The bridge reads the CLI's evidence records and uploads selected files. It also checks for new
+or changed evidence on those queued tickets in later cycles. It does not scan and upload all old
+files on installation. Images and media are optional; reports are useful evidence too.
+
+Install the browser dependency with `npm ci --prefix factory-bridge`. On the runner install
+Xvfb, x11vnc, noVNC, websockify, x11-utils, and Playwright Chromium. The supplied browser service
+uses the existing runner and listens on loopback only. Its login desktop reaches the user through
+the cloud Harness's authenticated preview, not a public VNC port.
+
+Copy `evidence-browser.sh` to `/home/ubuntu/.factory-bridge/` and its service to
+`/etc/systemd/system/`. On Ubuntu 24.04, run the script with `sudo` and `--allow-sandbox`
+to install its scoped AppArmor profile. Then enable and start `factory-evidence-browser`.
+Keep the Chromium sandbox enabled. Refresh each codebase's harness CLI when installing this
+bridge version; its evidence parser now accepts spaces in filenames.
+
+Add this field to the existing bridge config:
+
+```json
+"evidenceBrowser": {
+  "endpoint": "http://127.0.0.1:9333",
+  "email": "factory@orbit.app"
+}
+```
+
+Open the cloud Harness Browser tab and enter:
+
+```text
+http://localhost:3113/vnc.html?autoconnect=true&resize=scale&path=preview/3113/websockify
+```
+
+Sign in as Factory inside that browser. Its private profile stays on the runner. The bridge
+checks the signed-in email before each new upload. It never copies cookies or reads passwords.
+An expired login produces a ticket comment and a retry; it does not stop other ticket progress.
+
+Files are limited to 25 MB. Images, PDF, Markdown, text, CSV, JSON, and MP4/WebM have MIME mappings.
+Orbit has the final say on accepted types. The inspected Orbit version rejects video, so a video
+can produce a clear refusal rather than an attachment. This integration does not change Orbit.
+
+The attachment filename includes the ticket id and a content hash. The bridge checks the existing
+attachments before an upload and confirms READY afterward. A pending upload is reported rather
+than duplicated. Fix or remove that pending attachment in Orbit before retrying. File changes
+create a new attachment; earlier evidence is kept. Retry delays rise to ten minutes, and the same
+error is reported once until it changes. A later attachment confirmation names the actual file.
+
+Only selected files inside the artifact directory can upload. Path escapes, empty files,
+unsupported extensions, and files above the size limit fail before upload. The agent must never
+select secrets or unrelated data; the uploader does not classify the contents of reports.
+
+Run unit and bridge checks with `npm test`. The additional real-browser fixture is
+`node --test factory-bridge/test/browser-proof.mjs`; it needs Chromium installed or the
+`EVIDENCE_TEST_CHROMIUM` executable path. A live Orbit image round trip still needs the Factory
+browser login and is recorded separately from the fixture test.
 
 ## State and logs
 

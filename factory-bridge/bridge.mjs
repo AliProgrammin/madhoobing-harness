@@ -15,11 +15,14 @@ import { createOrbit } from "./orbit.mjs";
 import { createTmux, isIdlePrompt, oneLine, paneLines } from "./session.mjs";
 import { readOutbox, dedupeKey } from "./outbox.mjs";
 import { createRouter } from "./router.mjs";
+import { createEvidenceSync } from "./evidence.mjs";
+import { createBrowserUploader } from "./evidence-browser.mjs";
 
 const TEN_MINUTES = 10 * 60 * 1000;
 const KEEP_SENT = 5000;
 const PROMPT =
   "This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Work on a branch, never main, and push the branch when a ticket reaches in-review. Questions go through ./factory ticket wait.";
+const EVIDENCE_PROMPT = "When evidence helps prove the result, save a screenshot, recording, or report under .factory/artifacts and select it with ./factory ticket evidence <id> <path> <description> before review. Selected files are uploaded as Orbit attachments. Do not select secrets or unrelated files. Media is optional; only claim an attachment after the bridge confirms it. Orbit can reject unsupported formats or files above 25 MB.";
 const NUDGE = "./factory next - take it.";
 const INBOX_TITLE = "Factory admin inbox";
 const EMPTY_STATE = { me: null, issues: {}, checkouts: {}, projects: {}, sent: [] };
@@ -138,6 +141,8 @@ export function createBridge({
   // Which codebase an inbox ticket belongs to: { codebase, confidence, reason }, codebase null
   // when unsure. The default asks headless Claude on this machine.
   router = createRouter(),
+  uploadEvidence,
+  readEvidence,
 }) {
   const state = loadState(config.stateFile);
   const save = () => saveState(config.stateFile, state);
@@ -155,6 +160,36 @@ export function createBridge({
   const adminLabel = () => config.adminLabel || "factory-admin";
   const mappedIssues = (project) =>
     Object.entries(state.issues).filter(([, m]) => m.checkout === project.checkout);
+  const evidenceSync = config.evidenceBrowser ? createEvidenceSync({
+    state, save, now, read: readEvidence,
+    upload: uploadEvidence || createBrowserUploader({ ...config.evidenceBrowser, orbitUrl: config.orbitUrl, orbit }),
+    comment: (key, text) => orbit.comment(key, text),
+  }) : null;
+  if (evidenceSync) state.evidenceTickets ??= {};
+
+  async function syncEvidence(project) {
+    if (!evidenceSync) return;
+    const tickets = harnessTickets(project.checkout);
+    for (const entry of Object.values(state.evidenceTickets)) {
+      if (entry.checkout !== project.checkout || state.issues[entry.key]?.checkout !== project.checkout) continue;
+      const ticket = tickets.find((t) => t.id === entry.ticket);
+      if (!ticket || !["in-review", "done"].includes(ticket.status)) continue;
+      if (!keyPattern(entry.key).test(ticket.title)) {
+        if (!entry.unmappedReported) {
+          try {
+            await orbit.comment(entry.key, `Evidence not attached for ${entry.ticket}: put ${entry.key} in the harness ticket title to confirm its destination.`);
+            entry.unmappedReported = true;
+            save();
+          } catch {
+            log("evidence-comment-failed", { key: entry.key, ticket: entry.ticket });
+          }
+        }
+        continue;
+      }
+      delete entry.unmappedReported;
+      await evidenceSync(entry);
+    }
+  }
 
   // The Orbit issue a harness ticket belongs to: the mapped key named in the ticket's title,
   // or the checkout's only open mapped issue when the title names none.
@@ -258,7 +293,7 @@ export function createBridge({
 
   // The brief goes into the codebase's session, and the ticket says where it went.
   async function startOn(full, project, note) {
-    tmux.type(project.session, oneLine(`Orbit ticket ${full.key}: ${full.title}\n\n${full.description || ""}\n\n${PROMPT}`));
+    tmux.type(project.session, oneLine(`Orbit ticket ${full.key}: ${full.title}\n\n${full.description || ""}\n\n${PROMPT}${evidenceSync ? ` ${EVIDENCE_PROMPT}` : ""}`));
     const posted = await orbit.comment(full.key, `${note}. Picked up by the factory runner on ${hostname}, session ${project.session}.`);
     await setLabel(full.key, `codebase:${project.name}`, true);
     state.issues[full.key] = {
@@ -364,7 +399,7 @@ export function createBridge({
           await orbit.comment(key, ["In review. Evidence:", ...(evidence.length ? evidence : ["- none listed"]), ...(branch ? [branch] : [])].join("\n"));
         } else if (line.to === "done") {
           const count = tickets.filter((t) => keyPattern(key).test(t.title)).length;
-          await orbit.comment(key, `Done: ${evidence.length} evidence files, ${count} harness tickets.`);
+          await orbit.comment(key, `Done: ${evidence.length} evidence files${evidenceSync ? " recorded; attachment results follow separately" : ""}, ${count} harness tickets.`);
         }
         break;
       }
@@ -382,6 +417,13 @@ export function createBridge({
     const file = path.join(project.checkout, ".factory", "state", "outbox.jsonl");
     const { lines, offset } = readOutbox(file, cs.offset || 0);
     for (const line of lines) {
+      if (evidenceSync && line.kind === "status" && ["in-review", "done"].includes(line.to)) {
+        const key = orbitKeyFor(project, line.ticket);
+        if (key) {
+          state.evidenceTickets[JSON.stringify([project.checkout, key, line.ticket])] = { checkout: project.checkout, key, ticket: line.ticket };
+          save();
+        }
+      }
       const id = dedupeKey(line);
       if (sent.has(id)) {
         log("duplicate", { checkout: project.checkout, kind: line.kind, ticket: line.ticket });
@@ -451,7 +493,7 @@ export function createBridge({
       }
     }
     for (const project of codebases) {
-      for (const step of [tailOutbox, keepGoing, watchSilence]) {
+      for (const step of [tailOutbox, syncEvidence, keepGoing, watchSilence]) {
         try {
           await step(project);
         } catch (err) {

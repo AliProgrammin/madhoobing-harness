@@ -28,6 +28,7 @@ export function createOrbit({ url, token, fetchImpl = fetch }) {
   return {
     call,
     whoami: () => call("app.whoami"),
+    attachments: async (issueKey) => (await call("attachment.list", { issueKey })).attachments,
     listIssues: (projectKey, updatedSince) =>
       call("issue.list", { projectKey, limit: 200, ...(updatedSince ? { updatedSince } : {}) }),
     getIssue: (key) => call("issue.get", { key }),
