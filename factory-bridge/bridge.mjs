@@ -218,7 +218,7 @@ export function createBridge({
       const answer = await router(full, codebases);
       const project = codebases.find((c) => c.name === answer.codebase);
       if (project) {
-        await startOn(full, project, `Routed to ${project.name}: ${answer.reason}`);
+        await startOn(full, project, `Routed to ${project.name}: ${answer.reason.replace(/\.+$/, "")}`);
       } else {
         const posted = await orbit.comment(issue.key, `Which codebase is this for? Reply with one of: ${names()}. ${answer.reason}`);
         await setLabel(issue.key, "waiting-on-requester", true);
