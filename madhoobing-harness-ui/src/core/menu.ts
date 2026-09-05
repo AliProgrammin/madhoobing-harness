@@ -1,8 +1,8 @@
-// The right-click menu, as a list Electron can build. It lives here, away from Electron, so
-// the choice of items and which are enabled is a plain function a test can call. The main
-// process turns each item into a real menu entry and does the clicking.
+// The right-click menu, as a plain list. It lives here, away from the host, so the choice of
+// items and which are enabled is a function a test can call. The main process turns each item
+// into a real menu entry and does the clicking.
 
-/** The slice of Electron's ContextMenuParams that decides the menu. */
+/** The slice of the host's right-click parameters that decides the menu. */
 export interface MenuParams {
   isEditable: boolean
   selectionText: string
