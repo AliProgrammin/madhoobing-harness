@@ -29,3 +29,14 @@ The user approved recovery and required Harness to close before installation. Ha
 ## Checks
 
 - 2026-09-06 green: codesign --verify --deep --strict /Applications/Harness.app, node /tmp/B015-probe.cjs under replacement Agentic-lab herdr - 8 checks passed, Diagnostic port 9238 is closed
+
+## Commits
+
+- db5ab46 B015: install verified Harness and restore Agentic-lab sessions
+
+## Evidence
+
+- 2026-09-06 .factory/artifacts/B015-probe-result.json
+- 2026-09-06 .factory/artifacts/B015-probe.cjs
+- 2026-09-06 .factory/artifacts/B015-recovery.json
+- 2026-09-06 .factory/artifacts/B015-verification.md

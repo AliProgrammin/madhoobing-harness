@@ -2,7 +2,7 @@
 name: mac-runtime-access
 description: Diagnose macOS project access or browser launch failures in Harness agent sessions.
 scope: project
-learned-from: C009
+learned-from: C009, B015
 menu: diagnose access in the affected runtime and verify the Mac package signature
 ---
 
@@ -23,3 +23,5 @@ The package uses `scripts/sign-mac.mjs` because builder 25 needs a custom hook f
 Do not stop a shared herdr server to test a theory. Prepare the replacement app and preserve the session continuation paths first. Ask before ending existing user panes.
 
 A valid package signature does not grant macOS privacy access. Verify file reads and browser launch again in the replacement session.
+
+After an approved restart, open the project through the installed app. Run the probe in a new tab under that server. Read the returned pane ID instead of reusing an old one. Restore agents with their saved conversation IDs. Leave any new hook trust request to the user.

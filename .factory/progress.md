@@ -2,6 +2,15 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 18:38 - goal done
+Session 01a0774a-ffff-7d32-acf1-b08bdabc57a6 finished its goal: Installed the verified Harness app with the app closed, restored Agentic-lab sessions, and verified runtime recovery.
+
+## 2026-09-06 18:38 - B015
+You asked for: Close Harness before installing the verified app and restore Agentic-lab
+- I closed Harness before installation, then reopened the verified app.
+- Agentic-lab file access, hooks, and Chromium pass all eight recovery checks.
+- Claude and Codex resumed their saved sessions. Codex has a hook review for you to complete.
+
 ## 2026-09-06 18:26 - C009
 You asked for: Investigate and fix the Claude failure, check my latest fixes, and understand the Batelco goal
 - I fixed the Harness package signature. The rebuilt app passes 14 package checks and 68 tests.
