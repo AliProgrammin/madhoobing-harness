@@ -1,0 +1,33 @@
+B014 - the artifacts page at scale, measured headless (Playwright + Electron, offscreen, 1400x900)
+Project: /Users/alihussain/Documents/Projects/Agentic-lab - 2,934 listed artifacts (1,147 images, 46 videos, 18 pages, 1,723 docs), 5,589 files, 2.8 GB
+Scripts: scratchpad/b014/measure.mjs (Agentic-lab) and scratchpad/b014/writer.mjs (scratch project writer-lab, 302 files)
+
+BEFORE (2026-09-06, commit b5a5f7f, scratchpad/m7-shots/scale-measure2.mjs and toggle-check.mjs)
+  first row after the Artifacts click: 366 ms; 2,804 rows as 28,854 DOM nodes; long tasks on open 52 and 117 ms
+  row click: 145 ms with a 71 ms long task
+  F075-run-records.json (4.2 MB): 979-1,095 ms, a 693-773 ms long task, 26,662-26,870 lines in the DOM
+  Grid button 1,743 ms, List button 738 ms; a click on a grid card flipped the layout back to list
+  every image card put the full-size file:// url in an <img>; the list re-walked the folder on every board push and never refreshed on its own
+
+AFTER (this change)
+  first row after the Artifacts click: 127 ms by Playwright round trip, 52 ms in-page (pointerdown to the first rows painted)
+  files:artifacts IPC walk, three runs: 44, 26, 25 ms for 2934 files
+  DOM nodes, whole page / artifacts panel / rows: on open 1527 / 309 / 31; mid scroll 1596 / 378 / 40; end 1487 / 269 / 28 (list scrollHeight 73466 px)
+  long tasks over 50 ms: on open [], on scroll [], on click [], grid [], grid scroll [], tile click [], big file [], show all [] (all empty = none)
+  row click (F076-verification-proof.json): 43 ms by round trip, 4 ms in-page; three more rows in-page: F076-approved-production-source.zip 11 ms, F076-saved-APPROVED.json 2 ms, F076-verification-stream.txt 2 ms
+  F075-run-records.json (4.2 MB, 27,135 lines): 113 ms to first lines; 25 lines in the DOM, 34 at mid scroll; control 'Show all 27135 lines'; Show all took 33 ms and left 24 lines in the DOM over 1586888 px
+  F076-workspace-before.tgz (478 MB): click answered in 54 ms with the no-viewer state ('tgz · 477.8 MB. No viewer for it here yet: open it in the app that owns it, and it stays where it is on disk.') - files:read returns no text for it and never reads it
+  Grid button: 52 ms round trip, 2 ms in-page; first paint 5 tiles, 0 <img>, viewer beside the pane: True; settled 5 tiles, page DOM 1359; mid scroll 8 tiles
+  tile click: 96 ms round trip, 5 ms in-page; after it layout=grid, gallery still shown=True, Grid pressed=true, selected tile=mock-m8-one-screen.html; two more tiles in-page: F069-stills.html 1 ms, mock-m8-one-screen.html 2 ms
+  Images filter (1,147) then Grid: 30 ms; first paint 5 tiles and 0 <img>; settled 5 <img> decoded 5, data: urls 5, file urls 0
+  Video filter (46): 0 <video> elements, 5 play marks, 5 thumbnails as data: urls
+  List button: 34 ms round trip, 2 ms in-page; 31 rows in the DOM
+  page errors: []
+
+WRITER LOOP (scratch project writer-lab: 300 small PNGs in 12 groups, a 9.6 MB log, a 3.3 MB json of 300,002 pretty lines)
+  list row model check: scrollHeight 7,658 px = 302 rows x 24 + 13 headings x 30 + 20 padding
+  a png every 300 ms for 12 s (40 files): the list redrew 7 times, gaps 2001, 2005, 1997, 2007, 1996, 2009 ms; the viewer had 0 DOM mutations; no long tasks; the count went 302 -> 342
+  a ticket file written every 400 ms for 6 s (15 board pushes, no artifact change): 0 mutations in the list, 0 in the viewer
+  the same file touched with its own mtime every 400 ms for 5 s (13 touches): 0 mutations in the list, 0 in the viewer
+  B001-huge.log (9.6 MB): 'Could not open it - B001-huge.log is 9.6 MB, too big to show here. Use Open elsewhere.'
+  B001-records.json (3.3 MB): first lines in 66 ms, 41 lines in the DOM, control 'Show all 300002 lines'
