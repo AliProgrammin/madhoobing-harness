@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 10:21 - goal done
+Session 7cf26407-fe68-4be0-aef0-d66fa79a6cd5 finished its goal: Memory has an index a session reads (C007) and project skills are the agent's own (C008), both done and green. F003, Cursor CLI, stays out of this pass at the user's call.
+
 ## 2026-09-06 10:20 - C008
 You asked for: Skills per project, learned from experience there, created and used by the agent itself with no approval
 - An agent that repeats a procedure in a project, or finds the working path after a dead end, now writes it as a skill inside that project, marked as the project's own and naming the tickets it came from.
