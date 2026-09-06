@@ -27,3 +27,14 @@ Identify the app responsible for Claude file access, repair the invalid Harness 
 - 2026-09-06 green: UI: npm run build, UI: npm run typecheck, UI: npx electron-builder --mac --dir, UI: codesign --verify --deep --strict dist/mac-arm64/Harness.app, UI: npm run check:packaged - 14 passed, UI: npm test - 68 passed, git diff --check
 
 The rebuilt app and checks are complete. B015 records the runtime restart that needs the user. The installed app remains unchanged. Root reviewed the source and evidence against every Done when line.
+
+## Commits
+
+- 70a837d C009: sign the Mac package and diagnose Claude access
+
+## Evidence
+
+- 2026-09-06 .factory/artifacts/C009-access-review.md
+- 2026-09-06 .factory/artifacts/C009-herdr-browser-failure.txt
+- 2026-09-06 .factory/artifacts/C009-herdr-file-access.txt
+- 2026-09-06 .factory/artifacts/C009-tcc-attribution.txt

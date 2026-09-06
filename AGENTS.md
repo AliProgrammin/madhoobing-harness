@@ -326,4 +326,9 @@ The loop runs on `grill`, `plan-review`, `harness-cli` and `verify` - grill it, 
 look at it - whichever of those this list carries. Anything a user will see gets a mock offered
 during grilling, before it gets built.
 
+## Skills this project learned
+Written by this project's own agents from their experience here, and read like any other skill:
+
+- `mac-runtime-access` - diagnose access in the affected runtime and verify the Mac package signature (learned from C009)
+
 <!-- /factory:skills -->

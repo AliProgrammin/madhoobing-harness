@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 18:26 - C009
+You asked for: Investigate and fix the Claude failure, check my latest fixes, and understand the Batelco goal
+- I fixed the Harness package signature. The rebuilt app passes 14 package checks and 68 tests.
+- File access works under the affected server. Chromium still fails there, so session recovery remains open.
+- Your staging account-separation fixes have saved verification proof. B129 still has two network-isolation defects.
+- The Batelco goal remains two reels inside staging, with a fresh marketing review and a failure record for each attempt.
+
 ## 2026-09-06 13:28 - B014
 You asked for: The artifacts page feels sluggish and the grid/list toggle does not work properly with a lot of files
 - Against Agentic-lab's 2,900 artifacts the page now opens in under 100 ms, holds only the rows in view, and never blocks. A click answers in under 50 ms. Before: over 28,000 elements and clicks that queued behind the page.
