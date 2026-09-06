@@ -3,7 +3,7 @@ id: C007
 title: memory.md stays bounded and skills grow from experience
 milestone: 
 blocked-by: []
-waiting-on:
+waiting-on: A product decision: the memory.md design (generated index at the top, body below, superseded entries leave the index) and the project-skill rule (proposed skills in the project, trusted when the user lists them, with or without a one-run check). Discussed on 2026-09-05; the user has not answered yet.
 owner: agent
 ---
 

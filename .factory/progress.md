@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 10:06 - goal done
+Session 7cf26407-fe68-4be0-aef0-d66fa79a6cd5 finished its goal: The loop repair (C005, F001, B001, F005, F002, B011, F004, C001, B012) and M7 (F033, F034, F035, F036, C006, B013) are done, blind-verified, and reported. C007 waits on the user's design decision.
+
 ## 2026-09-06 10:06 - B013
 You asked for: Right-click menu items that do not apply are greyed out, not missing
 - Paste and Cut are always in the browser tab's right-click menu, greyed out outside a field. The blind check of the app found them missing there; now the menu keeps one shape.
