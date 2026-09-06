@@ -3,17 +3,28 @@
 // the native terminal binding, the embedded harness, and reading a project off disk.
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import assert from 'node:assert/strict'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
-const ROOT = process.cwd(), LAB = path.resolve(ROOT, '..')
+const ROOT = process.cwd()
 const APP = path.join(ROOT, 'dist/mac-arm64/Harness.app/Contents/MacOS/Harness')
+const bundle = path.resolve(APP, '../../..')
+execFileSync('codesign', ['--verify', '--deep', '--strict', bundle], { stdio: 'pipe' })
+const identity = execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleIdentifier', path.join(bundle, 'Contents/Info.plist')], { encoding: 'utf8' }).trim()
+assert.equal(identity, 'dev.madhoob.harness')
+// codesign writes its display output to stderr. Assert the signing identity too.
+const signature = spawnSync('codesign', ['--display', '--verbose=4', bundle], { encoding: 'utf8' })
+assert.equal(signature.status, 0, signature.stderr)
+assert.match(signature.stderr, /^Identifier=dev\.madhoob\.harness$/m)
+
 const bundledCli = path.join(ROOT, 'dist/mac-arm64/Harness.app/Contents/Resources/harness/bin/factory.mjs')
 
 // The probe project is scaffolded fresh by the bundle under test, so this check never
 // depends on a scratch project someone may have reset since the last run.
 const probe = await fs.mkdtemp(path.join(os.tmpdir(), 'pk-probe-'))
-const project = path.join(probe, 'packaged-probe')
+const probeName = `packaged-probe-${path.basename(probe)}`
+const project = path.join(probe, probeName)
 execFileSync(process.execPath, [bundledCli, 'create', project])
 execFileSync(process.execPath, [bundledCli, 'ticket', 'new', 'Probe one', '--project', project])
 execFileSync(process.execPath, [bundledCli, 'ticket', 'new', 'Probe two', '--project', project])
@@ -22,7 +33,7 @@ execFileSync(process.execPath, [bundledCli, 'ticket', 'move', 'F001', 'done', '-
 const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'pk-'))
 await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
   id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
-  name: 'packaged-probe', path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
+  name: probeName, path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
 }]))
 
 const checks = []
@@ -33,6 +44,7 @@ const app = await electron.launch({
   args: [],
   env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud },
 })
+try {
 const page = await app.firstWindow()
 await page.waitForLoadState('domcontentloaded')
 await page.waitForSelector('.lane, .empty', { timeout: 20_000 })
@@ -101,9 +113,11 @@ await fs.rm(scratch, { recursive: true, force: true })
 await page.screenshot({ path: '.factory/artifacts/e2e/21-packaged.png' })
 check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', 'Harness.app/Contents/MacOS/Harness'], { stdio: 'ignore' }) } catch {}
-try { execFileSync('herdr', ['--session', 'packaged-probe', 'server', 'stop'], { stdio: 'ignore' }) } catch {}
-await fs.rm(ud, { recursive: true, force: true })
+} finally {
+  await app.close().catch(() => app.process().kill('SIGKILL'))
+  try { execFileSync('herdr', ['--session', probeName, 'server', 'stop'], { stdio: 'ignore' }) } catch {}
+  await fs.rm(ud, { recursive: true, force: true })
+  await fs.rm(probe, { recursive: true, force: true })
+}
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} packaged checks passed`)
 process.exit(checks.every(Boolean) ? 0 : 1)

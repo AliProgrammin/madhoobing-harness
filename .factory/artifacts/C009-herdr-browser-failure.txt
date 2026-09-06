@@ -1,0 +1,23 @@
+allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/playwright_chromiumdev_profile-wKLHYC --remote-debugging-pipe --no-startup-window
+<launched> pid=76771
+[pid=76771][err] [0906/182236.894201:ERROR:base/power_monitor/thermal_state_observer_mac.mm:140] ThermalStateObserverMac unable to register to power notifications. Result: 8
+[pid=76771][err] [0906/182236.913273:ERROR:net/dns/dns_config_service_posix.cc:138] DNS config watch failed to start.
+[pid=76771][err] [0906/182236.914860:WARNING:net/dns/dns_config_service_posix.cc:197] Failed to read DnsConfig.
+[pid=76771][err] [0906/182236.921669:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.76771: unknown error code (141)
+Call log:
+  - <launching> /Users/alihussain/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,BoundaryEventDispatchTracksNodeRemoval,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/playwright_chromiumdev_profile-wKLHYC --remote-debugging-pipe --no-startup-window
+  - <launched> pid=76771
+  - [pid=76771][err] [0906/182236.894201:ERROR:base/power_monitor/thermal_state_observer_mac.mm:140] ThermalStateObserverMac unable to register to power notifications. Result: 8
+  - [pid=76771][err] [0906/182236.913273:ERROR:net/dns/dns_config_service_posix.cc:138] DNS config watch failed to start.
+  - [pid=76771][err] [0906/182236.914860:WARNING:net/dns/dns_config_service_posix.cc:197] Failed to read DnsConfig.
+  - [pid=76771][err] [0906/182236.921669:FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed: kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.76771: unknown error code (141)
+  - [pid=76771] <gracefully close start>
+  - [pid=76771] <kill>
+  - [pid=76771] <will force kill>
+  - [pid=76771] exception while trying to kill process: Error: kill EPERM
+  - [pid=76771] <process did exit: exitCode=null, signal=SIGTRAP>
+  - [pid=76771] starting temporary directories cleanup
+  - [pid=76771] finished temporary directories cleanup
+  - [pid=76771] <gracefully close end>
+
+@Alis-MacBook-Pro Agentic-lab %

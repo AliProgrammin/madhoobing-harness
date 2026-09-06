@@ -67,7 +67,7 @@
     "mac": {
       "icon": "resources/icon.icns",
       "category": "public.app-category.developer-tools",
-      "identity": null,
+      "sign": "scripts/sign-mac.mjs",
       "target": [
         {
           "target": "dmg",

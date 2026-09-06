@@ -1,0 +1,21 @@
+@Alis-MacBook-Pro Agentic-lab % node -e 'const fs=req
+uire("node:fs");const cp=require("node:child_process"
+);let bad=false;for(const p of ["AGENTS.md",".factory
+/hooks/engine.mjs",".factory/hooks/verify-reminder.mj
+s",".claude/skills/impeccable/scripts/hook.mjs"]){try
+{fs.readFileSync(p);console.log("READ PASS "+p)}catch
+(e){bad=true;console.log("READ FAIL "+p+" "+e.code)}}
+const r=cp.spawnSync(process.execPath,[".factory/hook
+s/cloud-guard.mjs"],{input:JSON.stringify({cwd:proces
+s.cwd(),tool_name:"Bash",tool_input:{command:"pwd"}})
+,encoding:"utf8"});console.log("HOOK EXIT "+r.status)
+;console.log(r.stderr);console.log("C009_PROBE_FINISH
+ED "+(!bad&&r.status===0?"PASS":"FAIL"));'
+READ PASS AGENTS.md
+READ PASS .factory/hooks/engine.mjs
+READ PASS .factory/hooks/verify-reminder.mjs
+READ PASS .claude/skills/impeccable/scripts/hook.mjs
+HOOK EXIT 0
+
+C009_PROBE_FINISHED PASS
+@Alis-MacBook-Pro Agentic-lab %
