@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 10:06 - B013
+You asked for: Right-click menu items that do not apply are greyed out, not missing
+- Paste and Cut are always in the browser tab's right-click menu, greyed out outside a field. The blind check of the app found them missing there; now the menu keeps one shape.
+- The blind pass over the whole app found no other broken line. Nine small things it noticed are parked on M7 for you to promote.
+
 ## 2026-09-05 20:44 - F036
 You asked for: A new app icon: agentic, pixel-like, an octopus with character, made with the Codex image tool
 - The Harness app icon is now the pixel octopus you picked, the builder with tools. It is in the app, the window and the packaged macOS build.
