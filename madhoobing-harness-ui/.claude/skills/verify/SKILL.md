@@ -62,9 +62,11 @@ Give it **none** of this:
 Quote the requirement into the prompt rather than pointing at a file. A file path is a door to
 everything else in the repository.
 
-Spawn it as a tracked background task and keep working; never sit blocked on it. A verifier that
-stays quiet is noted and the work continues - message it once or respawn it once if judgement says
-so. A later pass catches what a lost one missed, and its partial findings are already on disk.
+Spawn it as a tracked background task and keep working on independent tasks while it runs. Its
+result is yours to collect: use the runtime's wait or result tool when only that work remains, and
+act on the findings before you call the boundary done. A verifier that stays quiet is not
+finished - message it once, respawn it once with the same brief, then verify the boundary yourself
+and say so. Its partial findings are already on disk.
 
 **Done when:** the brief contains the requirement and nothing about the implementation.
 

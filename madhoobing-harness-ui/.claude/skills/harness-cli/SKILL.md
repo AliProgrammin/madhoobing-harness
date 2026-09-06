@@ -47,10 +47,14 @@ so a person can open the proof. Name an evidence file with the ticket id, under
 `done` links it by itself. `./factory ticket evidence` is for a file named some other way, or for
 a note on what it shows. `FORMATS.md` has the line format.
 
-Keep going while `next` returns an item. A finished ticket is not an ending: the report that
-closes it is written in passing, and `./factory next` runs in the same turn. The only reply
-that hands the session back is `stop` - or, before the grilling handoff, a review gate when this
-project has that skill on. After the handoff a gate is recorded with `./factory ticket wait`.
+Keep going while the session goal has work you can do. `next` chooses a board item; it does not
+track live child agents, renders, or commands. A `stop` result does not prove those jobs finished.
+Do not take unrelated work only because the board returns it.
+
+If a child or job you started still serves the goal, use the current runtime's wait or result
+tool, then collect and verify its result before ending the task. A timeout or a progress update
+is not a handoff. Use `ticket block` for a dependency on another ticket and `ticket wait` for
+something a person must supply. Neither command is a substitute for awaiting your own live work.
 
 ## The progress report
 
@@ -75,17 +79,14 @@ A returned item is not a moment to check in: take it. Every result carries a `hi
 command to run next, so there is never a guess about the next move. The reason `next` exists is so
 the work continues without a human in the loop for every step.
 
-**Done when:** `next` returns `stop`, or, before the handoff, you have hit a review gate (if this project has them on).
+**Done when:** the session goal and its required jobs and reviews are complete, or every remaining
+item has a real recorded blocker. Before the handoff, an unapproved plan can also be a stop.
 
 ## Where you genuinely stop and ask
 
-The `review-gates` skill holds the four cases that wait for the user: destructive,
-external-facing, security-sensitive, or a product decision. It is a per-project switch -
-when the project has turned it off, none of those pause the loop, and only `stop` ends it.
-
-Before the grilling handoff: ask, get the answer, then carry on. After it, the user is gone:
-record the question with `./factory ticket wait <id> "<what>"` and carry on with the rest of the
-goal. A gate that needs the user is recorded the same way.
+Before the handoff, settle the plan with the user. After it, record a new question through
+`./factory ticket wait <id> "<what>"` and carry on with the rest of the goal. Do not wait for a
+second approval for work the user already approved. A running agent or render is not a question.
 
 ## Cloud mode
 
@@ -128,8 +129,15 @@ Two lanes sit off that flow, and `next` returns neither:
   decision, which is why it is cancelled and not deleted. It counts as neither open nor done.
 
 A ticket also carries an `owner`, `agent` by default. `./factory ticket own <id> <who>` hands it to
-a person, and `next` walks past it from then on. `next --as <who>` is how that person, or the
-session that claimed it, gets it back.
+a person, and `next` walks past it from then on. `next --as <who>` is how that person gets it back.
+A person's ticket never blocks a milestone.
+
+A session is recorded separately. `ticket move <id> in-progress` writes the session running the
+command into the ticket's `session:` field - `FACTORY_SESSION`, or `CLAUDE_CODE_SESSION_ID` under
+Claude Code - and a move to `todo` clears it. `next --session <id>` walks past an in-progress ticket
+another session holds and returns free work; the stop hook passes its own session id. The ticket
+still counts for its milestone. Moving a held ticket to `in-progress` again from another session is
+the deliberate takeover, and the command says whose it was.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket that needs the user - a review gate before the
@@ -144,10 +152,45 @@ status, so a ticket file carries no `status:` field and there is nothing to keep
 Keep a ticket short enough to read in full and specific enough to act on. Every ticket answers two
 things: what has to become true, and how you will know it did.
 
+A ticket is a vertical slice: it crosses every layer it needs and ends in something a person can see
+or run. Never cut a feature into layer tickets - data, then API, then UI - because the feedback
+only arrives at the last one. Cut it into thin paths through all the layers, the first one the
+thinnest, and widen from there.
+
 Before you write or edit a ticket or a milestone, read [`FORMATS.md`](FORMATS.md) in this folder for
 the file anatomy, the id scheme, and the milestone format.
 
 **Done when:** someone who was not in the conversation could pick the ticket up.
+
+## Project skills: what this project taught you
+
+A project skill is a folder under `.claude/skills/` that this project's own agent wrote, with
+frontmatter `scope: project`, `learned-from: F012, F019` and a one-line `menu`. Write one at
+`done` when the ticket repeated a procedure from another ticket here or recovered from a dead
+end. The body is the lesson - the working path, the trap, the command - never a log of the ticket.
+The move to `done` renders it into the agreement under "Skills this project learned";
+`./factory skills sync` does the same by hand, and `./factory skills list` shows `learned` rows.
+`update` and `uninstall` never touch a project skill.
+
+## Memory: the index and the entries
+
+`.factory/memory.md` is three parts. `## Index` is generated, one line per decision that is
+still true, and it is all a session reads at the start. `## Entries` holds every decision in
+full, dated, under `### D012 - <date> - <title>`, append-only. `# Try it yourself` is the
+person's section. The commands:
+
+```
+./factory memory add "<title>" "<the decision and why>"      write a decision
+./factory memory supersede D012 "<title>" "<text>"           retire D012, add the new one
+./factory memory show D012                                    open one entry
+./factory memory list                                         the index
+./factory memory index                                        rebuild the index
+./factory memory migrate                                      convert a pre-14 file once
+```
+
+`add` warns from 100 index lines and refuses at 120: retire what a newer decision replaced with
+`supersede`. A superseded entry keeps its text and leaves the index. After a compaction the
+recovery hook injects the index, never the file.
 
 ## What `next` returns
 
@@ -155,7 +198,13 @@ The CLI reports the state of the board and hands back an instruction. It never r
 never guesses what your project is, and has no opinion baked into it: the judging is yours.
 
 Plain `next` also resumes: it clears a pause set by `./factory pause` and reports `resumed: true`
-when it did. `next --peek` is the read-only form - use it to look at the board without resuming.
+when it did, with `pausedBy` when a session set the pause. It also clears this session's `goal done`
+marker, because asking for work starts the next goal. `next --peek` is the read-only form - use it
+to look at the board without resuming.
+
+`./factory goal done "<what you finished>"` is how a session ends a goal while the board still
+holds another goal's work: the stop hook lets that session go, and only that session. `pause` is
+the user's stop and silences every session, so it is never an answer to a push.
 
 `next` scans the ticket folders, skips anything whose `blocked-by` is not all in `done/`, and
 returns the first item that is left. Order is status rank, then id:

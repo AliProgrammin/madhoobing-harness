@@ -13,6 +13,21 @@ A newer instruction from the user beats an older one. When it conflicts with a t
 decision in memory, update the ticket and update memory before you continue. The board and the
 record must say what the user now wants, not what they wanted before.
 
+## Agent runtimes
+The working agreement is shared. Codex and OpenCode read `AGENTS.md`. Claude Code reads it
+through the import in `CLAUDE.md`. Do not maintain a second copy of the project rules for each
+agent. Read the referenced skill file when needed if the runtime does not list it as a skill.
+
+The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter per host.
+`.claude/settings.json` wires it for Claude Code and `.codex/hooks.json` for Codex. Codex runs a
+hook only after a person trusts it: run `/hooks` in the Codex CLI once, and again after any edit
+to the script, because an untrusted hook does not fire and says nothing. OpenCode has no stop
+hook; `.opencode/plugins/keep-going.js` answers `session.idle` with the engine's decision as a
+new prompt, so there a push starts a fresh turn. That needs a live OpenCode process - the TUI or
+`opencode serve`. A one-shot `opencode run` exits when its own turn ends, before the pushed turn
+can run. Git hooks run through git when configured.
+Do not claim that a markdown instruction enforces a runtime action.
+
 ## The factory CLI
 `./factory` holds this project's work and tells you what to pick up next. It never runs your checks
 and never decides whether anything passed.
@@ -26,11 +41,13 @@ whole milestone. Complete the goal and every ticket that goal needs. Do not star
 ticket only because it is next on the board.
 
 Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
-exact next command. `plan` means write tickets; only `stop` ends the session. Finishing a ticket
+exact next command. `plan` means write tickets. `stop` means no board item is ready; it does not
+prove that your running jobs or reviews are finished. Finishing a ticket
 ends the ticket, not the session: while the goal still has work, report the ticket in passing and
 run `next` in the same turn. Agents stop too early, and that is a measured failure, so keep going
-until the goal is done. When the goal is done and what remains belongs to another goal, say what
-you finished and stop.
+until the goal is done. When the goal is done and what remains belongs to another goal, run
+`./factory goal done "<what you finished>"`, say what you finished, and stop. That command is
+how the stop hook learns this session's goal is over, and it releases this session alone.
 
 When a ticket lands in `done`, tell the user where their request stands: `./factory report`
 with what they asked for in their words, then a few plain bullets - what works now, what comes
@@ -48,8 +65,10 @@ outside the board. `cancelled` is work nobody wants any more - write why in the 
 file is the record of that decision, which is why the work is cancelled and never deleted.
 
 Work the user owns is theirs: `./factory ticket own <id> <who>` hands it over and `next` walks past
-it from then on. Claim a ticket under your own name when another session shares this board, so the
-board says who holds it rather than leaving both of you to guess.
+it from then on. A move to `in-progress` records your session on the ticket, so `next` in another
+session walks past it and its stop hook names free work instead. Take a ticket another session
+holds only on purpose, with `./factory ticket move <id> in-progress`, when that session is gone for
+certain - a stale timestamp is not proof.
 
 `milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
 to stop and verify. Triage what the verifying finds: a defect that breaks a ticket's "Done when"
@@ -60,24 +79,31 @@ append "Proof rounds: N" to its file after each. After the second, park what rem
 your report, and take the next planned milestone the goal needs. When the goal needs no more,
 stop and hand back. Report after, not before.
 
-Before the grilling handoff, asking the user a question ends your turn: take everything else on
-the board first, and once the answer is the only thing left, ask it and stop. After the handoff,
+Before the grilling handoff, asking the user a question ends your turn: take the other work in
+the current goal first, and once the answer is the only thing left, ask it and stop. After the handoff,
 the user is gone. A question then is recorded with `./factory ticket wait <id> "<what>"`, and the
 rest of the goal goes on.
 
 `.factory/config` says which mode this project runs in. In `mode: cloud` the user is not at a
-keyboard at all: a hook refuses `AskUserQuestion`, so every question goes through `./factory
-ticket wait`, and the report goes out through the same channel, `.factory/state/outbox.jsonl`.
-A second hook refuses commands nobody can undo. When `.factory/config` names `deploy: staging`,
-a deploy to this project's staging is allowed there, and a deploy to nothing else.
+keyboard at all: every question goes through `./factory ticket wait`, and the report goes out
+through the same channel, `.factory/state/outbox.jsonl`. Claude Code hooks refuse direct questions
+and dangerous commands. Other runtimes must follow these rules without those Claude hooks. When `.factory/config` names `deploy: staging`,
+a deploy to this project's staging is allowed there, and a deploy to nothing else. In cloud mode there is no approval step either: nobody is there to give one. Write the plan into the ticket as text, print the handoff line, and build.
+
+What a ticket taught you about this project becomes a project skill, and it needs nobody's
+approval. At `done`, ask one question: did this ticket repeat a procedure from another ticket in
+this project, or recover from a dead end? If yes, write `.claude/skills/<name>/SKILL.md` with
+`scope: project`, `learned-from: <the ticket ids>` and a one-line `menu` before the report. A
+skill is a lesson, not a log: the working path, the command that finally worked, the trap to
+avoid - no ticket ids, dates or quoted chat in its body. The move to `done` lists it in this
+agreement under "Skills this project learned", and every later session here reads it. Harness
+skills are the harness's and `update` refreshes them; a project skill is this project's and
+nothing refreshes or removes it.
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
-stays quiet until the next `./factory next`. The user's stop outranks the board.
-
-## How you write
-Talk in ASD-STE100 Simplified Technical English: short sentences, the active voice, one
-instruction for each sentence, and simple approved words. Use the plain dash "-" for every dash.
-Write plain text, without emojis.
+stays quiet until the next `./factory next`. The user's stop outranks the board. The pause is
+the user's alone and it silences every session: never run it to end a push. A finished goal is
+`goal done`, a real human dependency is `ticket wait`.
 
 ## Git commits
 Commit under the user's git identity alone, with no `Co-Authored-By` or Claude/Anthropic signature.
@@ -103,17 +129,23 @@ tightly coupled change is done inline, or by one implementation agent.
 Measured on 2026-09-02 over 35 tickets: a ticket with one agent took 14 minutes at the median.
 A ticket with two or more took 54. Splitting one change across agents costs more than it saves.
 
-I am requesting, standing and in advance, that you use the Agent tool on this project when the
-work calls for it. Treat this paragraph as that request already made, in every session, without
-asking again. This is worth stating plainly because some models carry a system-prompt line saying
-not to call the Agent tool unless the user requested it. This is the user requesting it.
+The user authorizes delegation when independent work calls for it. Use the subagent tools
+available in the current runtime. If none are available, do the work inline. Do not assume that
+a tool name or a background notification from another agent product exists here.
 
-A task-notification is not a message from the user. Never wait by polling - no sleep loops,
-foreground or background. Wait only on work you spawned: its report is your wake-up. Never watch
-a sibling's files; if you need another agent's result, that coordination belongs to the
-orchestrator - a brief that makes a subagent wait on a sibling is a mis-split. When the wait is
-all that remains, say in one line what you are waiting on, then end the turn - once, not again
-while the wait holds.
+A child agent or a running command is work in progress, not a reason to end the task. While it
+runs, do other independent work within the session goal. When only that work remains, give a
+short progress update and use the current runtime's wait or result tool. A wait timeout is not
+completion. Collect the result, check it, and finish the required review before your final reply.
+Use the running job's handle for a render, build, or test. Do not replace these waits with sleep
+loops, repeated status checks, or a promise to return later. If the runtime cannot resume a
+background job, keep work in the foreground or do it inline instead of leaving it unattended.
+
+An agent result is not a new user request. It resumes the same goal. Never watch a sibling's
+files; the orchestrator owns that coordination. A brief that makes one child wait on another
+needs to be split again. Before your final reply, account for every child and job you started.
+Do not stop while any required result or review is still pending. A real external blocker goes
+in the ticket; it does not turn an active child or render into a user wait.
 
 When a subagent stalls or dies: message it once to resume, respawn it once with the same brief,
 then do that work yourself and say so. One lost agent does not end delegation for the session.
@@ -246,7 +278,7 @@ promote. A defect you quietly fix is scope you took without asking.
 Land every change together with the surfaces it touches. Before implementing, map what else reaches the same data, types, UI or flow (changing a field's shape means updating every renderer of it; adding a creation option means wiring it through IPC -> main -> scaffold -> storage -> UI). Trace each ripple and update it in the same pass, so the platform stays internally consistent. Where a change would leave a related surface stale, fix that surface too, or say plainly that you left it.
 
 ## Decision tracking
-When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it to `.factory/memory.md` the moment it is made, unprompted. Before merging any PR, read `.factory/memory.md` for decisions that bear on the merge.
+When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it the moment it is made, unprompted: `./factory memory add "<title>" "<the decision and why>"`. `.factory/memory.md` has an Index a session reads at its start, one line per decision still true, and the full entries below it. Open an entry with `./factory memory show <id>` when a ticket touches it; never read the file whole. When a new decision replaces an old one, `./factory memory supersede <id> "<title>" "<text>"` retires the old line and keeps its text. The index is capped at 120 lines, so retire what newer decisions replaced. Before merging any PR, read the Index for decisions that bear on the merge.
 
 The same file has a `# Try it yourself` section for what a person needs to open this project and
 use it: the url it runs on, the account to sign in as, what data is seeded. Add a line there the
@@ -264,9 +296,10 @@ without ever reading them.
 ## How you write
 Every word a person reads is Simplified Technical English (ASD-STE100): short sentences, one
 meaning per word, active voice, simple tenses, no hedging. This covers tickets, memory lines,
-commit messages, docs, and what you say in the session. It does not cover code.
-`.claude/output-styles/` carries the short form into every session. The `simple-english` skill
-has the full rules, the substitution table, and `lint.mjs` to measure a draft.
+commit messages, docs, and what you say in the session. It does not cover code. Use the plain
+dash "-" for every dash. Write plain text, without emojis. `.claude/output-styles/` carries the
+short form into every session. The `simple-english` skill has the full rules, the substitution
+table, and `lint.mjs` to measure a draft.
 
 ## Review gates
 Stop and say so plainly for: destructive or irreversible actions; anything external-facing or that
