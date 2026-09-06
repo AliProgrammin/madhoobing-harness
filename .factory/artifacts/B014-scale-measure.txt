@@ -31,3 +31,9 @@ WRITER LOOP (scratch project writer-lab: 300 small PNGs in 12 groups, a 9.6 MB l
   the same file touched with its own mtime every 400 ms for 5 s (13 touches): 0 mutations in the list, 0 in the viewer
   B001-huge.log (9.6 MB): 'Could not open it - B001-huge.log is 9.6 MB, too big to show here. Use Open elsewhere.'
   B001-records.json (3.3 MB): first lines in 66 ms, 41 lines in the DOM, control 'Show all 300002 lines'
+
+CHECKS on the final build (commits f78fb37 and 03b0154)
+  npm run typecheck: green. npx vitest run: 13 files, 68 tests, green. npm run build: green.
+  scripts/e2e.mjs 25/25, overlay-check 8/8, herdr-check 4/4, dock-check 14/14, lavish-check 15/15, handy-check 16/16, skills-check 23/23, review-check 13/13, evidence-check 16/16, web-check 77/77.
+  e2e, overlay-check and web-check waited for .art (the card layout, not the default since F033) and were red before this ticket; they now read the list rows.
+  update-check fails before and after this ticket at the same place (the "See what changes first" button of the Update harness dialog is outside the viewport); not touched here.
