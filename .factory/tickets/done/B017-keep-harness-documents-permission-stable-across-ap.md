@@ -53,6 +53,7 @@ Apple requirement language defines exact code hash matching: https://developer.a
 
 - b9f3e44 B017 keep the Mac signing identity stable across builds
 - b4cab1b B017 record the installed repair and final permission check
+- 888577e B017 trace network prompts to the root skill scan and verify recovery
 
 ## Evidence
 

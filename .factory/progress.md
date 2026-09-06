@@ -2,6 +2,15 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 20:27 - goal done
+Session 01a0774a-ffff-7d32-acf1-b08bdabc57a6 finished its goal: Stopped the network-volume prompt trigger and completed independent recovery verification
+
+## 2026-09-06 20:27 - B017
+You asked for: Stop the repeated permission popups and get an unbiased agent to verify it works
+- Stopped the whole-machine skill search that caused this popup. Your Claude and herdr sessions stayed running.
+- The independent verifier confirmed successful file reads, no open permission dialog, and no new prompts during the final check.
+- Recorded the correct skill paths and bounded-search rule to prevent the same search mistake.
+
 ## 2026-09-06 20:08 - B017
 You asked for: Stop the repeated Harness Documents permission popup
 - Installed a stable signing identity to fix the build-to-build permission resets. Signing and packaged app checks pass.
