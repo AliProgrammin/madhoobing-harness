@@ -85,6 +85,7 @@ describe('the handler table', () => {
         'projects:skills', 'projects:init', 'projects:create',
         'skills:defaults', 'skills:setDefaults', 'skills:of', 'skills:drift', 'skills:set',
         'project:state', 'project:attention',
+        'git:status', 'git:diff', 'git:stage', 'git:unstage', 'git:commit',
         'ticket:move', 'ticket:new', 'ticket:evidence',
         'files:tree', 'files:read', 'files:write', 'files:artifacts', 'files:office', 'files:createCredentials',
         'lavish:sessions', 'lavish:end',
@@ -94,7 +95,7 @@ describe('the handler table', () => {
         'terminal:configureScrolling',
       ].sort(),
     )
-    expect(channels.length).toBe(41)
+    expect(channels.length).toBe(46)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

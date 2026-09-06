@@ -17,6 +17,8 @@ import type {
   UpdateReport,
 } from './types.js'
 
+import type { GitStatus, GitDiff } from './git.js'
+
 export type Res<T> = { ok: true; data: T } | { ok: false; error: string }
 export type Call = <T>(channel: string, ...args: unknown[]) => Promise<Res<T>>
 
@@ -60,6 +62,13 @@ export function makeApi(call: Call, on: On, platform: string) {
     project: {
       state: (id: string) => call<ProjectState>('project:state', id),
       attention: () => call<Attention[]>('project:attention'),
+    },
+    git: {
+      status: (id: string) => call<GitStatus>('git:status', id),
+      diff: (id: string, path: string, staged: boolean) => call<GitDiff>('git:diff', id, path, staged),
+      stage: (id: string, paths: string[]) => call<void>('git:stage', id, paths),
+      unstage: (id: string, paths: string[]) => call<void>('git:unstage', id, paths),
+      commit: (id: string, message: string, indexToken: string) => call<{ hash: string }>('git:commit', id, message, indexToken),
     },
     ticket: {
       move: (id: string, ticket: string, to: Status) => call<unknown>('ticket:move', id, ticket, to),

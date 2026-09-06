@@ -8,6 +8,7 @@ import { FilesPanel } from './FilesPanel'
 import { BrowserPanel } from './BrowserPanel'
 import { Dock } from './Dock'
 import { UpdateHarness } from './UpdateHarness'
+import { SourceControl } from './SourceControl'
 import type { Project } from '@shared/types'
 
 const TABS: [Tab, string, string][] = [
@@ -33,6 +34,11 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const [notes, setNotes] = useState(true)
   // On a phone the terminal and the panel take turns; on the desktop this is never read.
   const [dock, setDock] = useState(false)
+  const [source, setSource] = useState(() => localStorage.getItem('sourceControlVisible') === 'true')
+  const toggleSource = (value: boolean): void => {
+    localStorage.setItem('sourceControlVisible', String(value))
+    setSource(value)
+  }
   const show = (key: Tab): void => {
     set('tab', key)
     setDock(false)
@@ -47,7 +53,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   }, [tab])
 
   return (
-    <div className="pj" data-show={dock ? 'dock' : 'panel'}>
+    <div className="pj" data-show={dock ? 'dock' : 'panel'} data-source={source || undefined}>
       <div className="pj-main">
         <div className="tabs" role="tablist">
           <div className="tabs-in">
@@ -113,6 +119,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             <Icon name="folder" size={14} />
           </button>
           </div>
+          <button className="tab source-toggle" aria-label="Toggle Source Control" title="Source Control" aria-pressed={source} onClick={() => toggleSource(!source)}>
+            <Icon name="branch" size={14} /><span>Source</span>
+          </button>
           {/* The switch a phone shows: the terminal in place of the panel, and back. */}
           <button className="tab tab-dock" aria-pressed={dock} onClick={() => setDock(!dock)}>
             <Icon name="term" size={13} />
@@ -131,6 +140,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           {tab === 'browser' && <BrowserPanel project={project} />}
         </div>
       </div>
+      {source && <SourceControl key={project.id} project={project} onClose={() => toggleSource(false)} />}
       {/* The dock waits for the answer: mounting it starts the session, and an update that
           lands after the agent read its files is an update the session never sees. */}
       <BehindGate project={project}>

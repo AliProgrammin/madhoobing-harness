@@ -5,6 +5,7 @@ import * as registry from './registry.js'
 import * as factoryApi from './factory.js'
 import * as herdr from './herdr.js'
 import * as files from './files.js'
+import * as git from './git.js'
 import * as terminal from './terminal.js'
 import * as lavish from './lavish.js'
 import { watch, unwatch } from './watch.js'
@@ -139,6 +140,12 @@ export function handlers(): Record<string, Handler> {
       factoryApi.newTicket((await project(id)).path, title, type),
     'ticket:evidence': async (id: string, ticket: string) =>
       factoryApi.ticketEvidence((await project(id)).path, ticket),
+
+    'git:status': async (id: string) => git.status((await project(id)).path),
+    'git:diff': async (id: string, rel: string, staged: boolean) => git.diff((await project(id)).path, rel, staged),
+    'git:stage': async (id: string, paths: string[]) => git.stage((await project(id)).path, paths),
+    'git:unstage': async (id: string, paths: string[]) => git.unstage((await project(id)).path, paths),
+    'git:commit': async (id: string, message: string, token: string) => git.commit((await project(id)).path, message, token),
 
     'files:tree': async (id: string) => files.tree((await project(id)).path),
     'files:read': async (id: string, rel: string) => files.read((await project(id)).path, rel),

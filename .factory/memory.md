@@ -83,6 +83,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D075 2026-09-05 - M7 answers from the plan review
 - D076 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
 - D077 2026-09-06 - Close Harness before the approved recovery install
+- D078 2026-09-06 - Source Control beside the board
 
 ## Entries
 
@@ -579,6 +580,10 @@ the user requires the orchestrator to wait for its own running agents and render
 ### D077 - 2026-09-06 - Close Harness before the approved recovery install
 
 The user approved the verified Harness build installation and restart of only the Agentic-lab herdr server. Close Harness before replacing the app. Preserve the affected session continuation details and leave other project servers running.
+
+### D078 - 2026-09-06 - Source Control beside the board
+
+The user approved a toggleable Source Control panel between the board and herdr terminal. It remembers visibility and shows changes, diffs, staging, commits, and outgoing commits. Build while agent sessions continue. The commit graph is a later extension.
 
 # Try it yourself
 
