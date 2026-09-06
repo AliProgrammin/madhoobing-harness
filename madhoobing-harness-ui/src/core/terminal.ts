@@ -42,6 +42,8 @@ function agentEnv(): Record<string, string> {
   const clean: Record<string, string> = {}
   for (const [k, v] of Object.entries(process.env))
     if (v !== undefined && !k.startsWith('CLAUDE_')) clean[k] = v
+  // Automation can disable colors for its logs. This is an interactive terminal.
+  delete clean.NO_COLOR
   return { ...clean, TERM: 'xterm-256color', ...AGENT_ENV }
 }
 

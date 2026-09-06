@@ -25,7 +25,7 @@ try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: '
 
 // This script is launched from a Claude Code session, so the app inherits CLAUDE_CODE_*
 // exactly as it does when a person starts it that way. That is the condition under test.
-const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
+const app = await electron.launch({ args: [ROOT], env: { ...process.env, NO_COLOR: '1', HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
 await page.waitForSelector('.lane', { timeout: 15000 })
 await page.waitForTimeout(1000)
@@ -69,6 +69,15 @@ check(
   /leaked:0\b/.test(env),
   (env.match(/leaked:\d+/g) || ['(no answer)']).join(' '),
 )
+
+// A log setting in the parent must not suppress colors in the interactive child.
+await page.keyboard.type(' ', { delay: 40 })
+await page.keyboard.type("node -e 'console.log(\"color-disabled:\" + (\"NO_COLOR\" in process.env)); console.log(\"color-depth:\" + process.stdout.getColorDepth())'", { delay: 10 })
+await page.keyboard.press('Enter')
+await page.waitForTimeout(2500)
+const colorEnv = await shown()
+check('automation does not disable interactive colors', /color-disabled:false\b/.test(colorEnv))
+check('the terminal supports at least 256 colors', /color-depth:(8|24)\b/.test(colorEnv))
 
 // A url printed in the terminal is the main thing worth clicking in there.
 await page.keyboard.type(' ', { delay: 40 })
@@ -188,8 +197,7 @@ check('and returns to the live view', paneScroll().offset_from_bottom === 0)
 const sock = path.join(os.homedir(), '.config/herdr/sessions', session, 'herdr.sock')
 check("the project has its own herdr session", await fs.stat(sock).then(() => true).catch(() => false), sock.split('/').slice(-3).join('/'))
 
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+await app.close().catch(() => app.process().kill('SIGKILL'))
 await new Promise((r) => setTimeout(r, 1500))
 const alive = await fs.stat(sock).then(() => true).catch(() => false)
 check('closing the app leaves the session running', alive)
