@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 10:20 - C008
+You asked for: Skills per project, learned from experience there, created and used by the agent itself with no approval
+- An agent that repeats a procedure in a project, or finds the working path after a dead end, now writes it as a skill inside that project, marked as the project's own and naming the tickets it came from.
+- The move to done lists it in the project's agreement under Skills this project learned, so the next session in Claude Code, Codex or OpenCode reads it. No approval step.
+- Harness updates and uninstall never touch a project skill. Your own projects get this rule on their next factory update.
+
 ## 2026-09-06 10:16 - C007
 You asked for: memory.md must not grow without bound, and an index at the start so the agent can navigate it
 - memory.md now opens with an Index: one dated line per decision that is still true, capped at 120 lines. The full entries sit below it, and a session reads the Index alone.
