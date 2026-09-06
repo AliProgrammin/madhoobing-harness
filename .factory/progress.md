@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 10:16 - C007
+You asked for: memory.md must not grow without bound, and an index at the start so the agent can navigate it
+- memory.md now opens with an Index: one dated line per decision that is still true, capped at 120 lines. The full entries sit below it, and a session reads the Index alone.
+- New commands: memory add writes a decision, memory supersede retires one when a newer decision replaces it, memory show opens one entry. After a compaction the agent gets the Index back, not the file.
+- This project's own memory is converted: 76 decisions in the index, every word kept. Your other projects convert with one command, memory migrate, after their next factory update.
+
 ## 2026-09-06 10:06 - goal done
 Session 7cf26407-fe68-4be0-aef0-d66fa79a6cd5 finished its goal: The loop repair (C005, F001, B001, F005, F002, B011, F004, C001, B012) and M7 (F033, F034, F035, F036, C006, B013) are done, blind-verified, and reported. C007 waits on the user's design decision.
 
