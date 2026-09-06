@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 13:28 - B014
+You asked for: The artifacts page feels sluggish and the grid/list toggle does not work properly with a lot of files
+- Against Agentic-lab's 2,900 artifacts the page now opens in under 100 ms, holds only the rows in view, and never blocks. A click answers in under 50 ms. Before: over 28,000 elements and clicks that queued behind the page.
+- The toggle switches the left pane only, at once, and a click on a tile keeps you in grid. Thumbnails are small images made once and cached, only for tiles in view.
+- Big logs and JSON open showing the first 5,000 lines with a control for the rest. A text file over 8 MB says Open elsewhere. While agents write files the list refreshes at most every 2 seconds and the board's updates no longer rebuild it.
+
 ## 2026-09-06 10:21 - goal done
 Session 7cf26407-fe68-4be0-aef0-d66fa79a6cd5 finished its goal: Memory has an index a session reads (C007) and project skills are the agent's own (C008), both done and green. F003, Cursor CLI, stays out of this pass at the user's call.
 

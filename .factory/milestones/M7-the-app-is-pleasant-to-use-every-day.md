@@ -37,3 +37,10 @@ Proof rounds: 1
 ## Evidence
 
 - 2026-09-06 .factory/artifacts/verify-M7.md - Blind verification of M7, 2026-09-06: every line holds, one deviation (B013), nine findings parked
+
+From the B014 build on 2026-09-06.
+
+- `scripts/update-check.mjs` was red before B014 and stays red at the same place: the Update harness dialog's "See what changes first" button sits outside the viewport in the headless window.
+- The markdown viewer still renders a whole `.md` file; text, log and json are windowed and capped. The 8 MB text cap also applies to the Files tab editor through the shared `files:read`.
+- Grid tiles show one per row at the list pane's width. A two-column grid at wider panes is a design choice to make.
+
