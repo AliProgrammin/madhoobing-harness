@@ -1359,13 +1359,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "13";
+const VERSION = "14";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  14: "memory.md has an index a session reads and entries it opens by id: factory memory add, supersede, show, list, index, migrate; the recovery hook injects the index",
   13: "the work loop repaired: one agreement without conflicting rules, session claims that next reads, the stop decision as one engine with adapters for Claude Code, Codex and OpenCode",
   12: "shared runtime rules: wait for owned agents and jobs, then verify before ending the task",
   11: "cloud mode has no approval step: the plan goes on the ticket and the build starts",
@@ -1742,6 +1743,8 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  // context-recovery.mjs as version 13 shipped it, before it injected the memory index.
+  "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff",
   // engine.mjs as version 13 stood before `goal done` and the runtime fallback, in that order.
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd",
   // engine.mjs as version 13 first rendered it, before it learned to hand the CLI to node
@@ -1778,6 +1781,8 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 13 final, before the memory index commands were written in.
+  "2248490b1c8bdbfe859deb2f125bfdede067f7e078a90f986e0a27daf05d574f",
   // Version 13 as rendered in the harness repository before `goal done`.
   "5d3b34f5b4b5fc6fb3162d4f062b1398d77447def7b70a421e7a7c52b01945b6",
   // Version 13 as rendered in the harness repository before the OpenCode live-process note.
@@ -3551,6 +3556,218 @@ function cmdGoalDone(root, positional) {
   );
 }
 
+
+// ─────────────────────────────────────────── memory: an index a session reads
+
+// memory.md is three parts. `## Index` is generated: one line per decision that is still true,
+// and it is all a session reads at the start. `## Entries` is append-only: every decision in
+// full, dated, under a `### D012 - date - title` heading; a superseded entry stays there with
+// a pointer and leaves the index. `# Try it yourself` is the person's section and is kept as
+// it is. The index is capped, because a file every session reads must stay short; the entries
+// are not, because nobody reads them whole.
+const MEMORY_INDEX_WARN = 100;
+const MEMORY_INDEX_CAP = 120;
+const MEMORY_HEAD = "# Memory\n\nDecisions that stay true after the task that produced them. Read the Index at the start of a session. Open an entry with `factory memory show <id>` when a ticket touches it. Write a decision the moment the user makes one with `factory memory add`.\n";
+const MEMORY_INDEX_NOTE = "One line per live decision, newest last. Generated: `factory memory index` rebuilds it, `factory memory supersede` retires a line.";
+const MEMORY_TRY = "# Try it yourself";
+const ENTRY_RE = /^### (D\d{3}) - (\d{4}-\d{2}-\d{2}) - (.+)$/;
+
+/** The file as parts. `shape` is "new", "old" (dated bullets, the shape before version 14),
+ *  or "empty". `tail` is everything from `# Try it yourself` on, verbatim. */
+function memoryRead(root) {
+  const file = path.join(root, PATHS.memory);
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const cut = text.search(new RegExp(`^${MEMORY_TRY}\\s*$`, "m"));
+  const head = cut === -1 ? text : text.slice(0, cut);
+  const tail = cut === -1 ? "" : text.slice(cut);
+  const entries = [];
+  if (/^## Entries\s*$/m.test(head)) {
+    const body = head.split(/^## Entries\s*$/m)[1] || "";
+    let current = null;
+    for (const line of body.split("\n")) {
+      const m = line.match(ENTRY_RE);
+      if (m) {
+        current = { id: m[1], date: m[2], title: m[3].trim(), lines: [] };
+        entries.push(current);
+      } else if (current) current.lines.push(line);
+    }
+    for (const e of entries) {
+      e.text = e.lines.join("\n").trim();
+      e.supersededBy = (e.text.match(/^Superseded by: (D\d{3})/m) || [])[1] || null;
+      delete e.lines;
+    }
+    return { shape: "new", entries, tail };
+  }
+  const old = /^- \d{4}-\d{2}-\d{2}:/m.test(head) || /^## \d{4}-\d{2}-\d{2}/m.test(head);
+  return { shape: old ? "old" : "empty", entries, tail, head };
+}
+
+function memoryIndexLines(entries) {
+  return entries.filter((e) => !e.supersededBy).map((e) => `- ${e.id} ${e.date} - ${e.title}`);
+}
+
+function memoryWrite(root, entries, tail) {
+  const index = memoryIndexLines(entries);
+  const out = [
+    MEMORY_HEAD,
+    "## Index",
+    "",
+    MEMORY_INDEX_NOTE,
+    "",
+    ...(index.length ? index : ["- (no decisions yet)"]),
+    "",
+    "## Entries",
+    "",
+    ...entries.flatMap((e) => [`### ${e.id} - ${e.date} - ${e.title}`, "", e.text, ""]),
+  ].join("\n");
+  const file = path.join(root, PATHS.memory);
+  fs.writeFileSync(file, out.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n") + (tail ? "\n" + tail.replace(/\n*$/, "\n") : ""));
+  return index.length;
+}
+
+function memoryNextId(entries) {
+  const top = entries.reduce((n, e) => Math.max(n, Number(e.id.slice(1))), 0);
+  return "D" + String(top + 1).padStart(3, "0");
+}
+
+function memoryRequireNew(root) {
+  const mem = memoryRead(root);
+  if (mem.shape === "old") {
+    fail("memory-old-shape", `${PATHS.memory} is in the shape before version 14 - dated bullets with no index. Run: ${FACTORY} memory migrate`, {
+      command: "factory memory migrate",
+    });
+  }
+  return mem;
+}
+
+function cmdMemoryAdd(root, positional, flags, supersedes) {
+  const [title, ...rest] = positional;
+  if (!title || !title.trim()) {
+    fail("bad-args", `memory ${supersedes ? "supersede <id>" : "add"} needs a title: ${FACTORY} memory add "<title>" ["<text>"]`, { command: "factory help memory" });
+  }
+  const mem = memoryRequireNew(root);
+  const live = memoryIndexLines(mem.entries).length;
+  const grows = !supersedes;
+  if (grows && live >= MEMORY_INDEX_CAP) {
+    fail("memory-index-full", `the index has ${live} lines and the cap is ${MEMORY_INDEX_CAP}. Retire what a newer decision replaced first: ${FACTORY} memory supersede <id> "<title>"`, {
+      command: "factory memory list",
+    });
+  }
+  let old = null;
+  if (supersedes) {
+    old = mem.entries.find((e) => e.id === supersedes);
+    if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
+    if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
+  }
+  const id = memoryNextId(mem.entries);
+  const text = [rest.join(" ").trim(), supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
+  mem.entries.push({ id, date: today(), title: title.trim(), text, supersededBy: null });
+  if (old) {
+    old.supersededBy = id;
+    old.text = `${old.text}\n\nSuperseded by: ${id}`.trim();
+  }
+  const count = memoryWrite(root, mem.entries, mem.tail);
+  const warn = count >= MEMORY_INDEX_WARN ? `the index has ${count} lines; the cap is ${MEMORY_INDEX_CAP}. Retire what newer decisions replaced: ${FACTORY} memory supersede <id> "<title>"` : null;
+  out(
+    { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}) },
+    `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : ""),
+  );
+}
+
+function cmdMemoryShow(root, positional) {
+  const id = String(positional[0] || "").toUpperCase();
+  const mem = memoryRequireNew(root);
+  const e = mem.entries.find((x) => x.id === id);
+  if (!e) fail("no-such-entry", `no memory entry ${id || "(none given)"}`, { command: "factory memory list" });
+  out({ status: "ok", command: "memory show", ...e }, `${e.id} - ${e.date} - ${e.title}\n\n${e.text}`);
+}
+
+function cmdMemoryList(root) {
+  const mem = memoryRequireNew(root);
+  const live = mem.entries.filter((e) => !e.supersededBy);
+  out(
+    { status: "ok", command: "memory list", index: live.map(({ id, date, title }) => ({ id, date, title })), count: live.length, cap: MEMORY_INDEX_CAP, entries: mem.entries.length },
+    (live.length ? memoryIndexLines(mem.entries).join("\n") : "(no decisions yet)") + `\n\n  ${live.length} live of ${mem.entries.length} entries, cap ${MEMORY_INDEX_CAP}`,
+  );
+}
+
+function cmdMemoryIndex(root) {
+  const mem = memoryRequireNew(root);
+  if (mem.shape === "empty") memoryWrite(root, [], mem.tail || memoryTemplateTail());
+  else memoryWrite(root, mem.entries, mem.tail);
+  const count = memoryIndexLines(mem.entries).length;
+  out({ status: "ok", command: "memory index", index: count, path: PATHS.memory }, `index rebuilt: ${count} lines`);
+}
+
+function memoryTemplateTail() {
+  const shipped = path.join(TEMPLATES, "basic", ".factory", "memory.md");
+  if (!haveTemplates() || !fs.existsSync(shipped)) return "";
+  const text = fs.readFileSync(shipped, "utf8");
+  const cut = text.indexOf(MEMORY_TRY);
+  return cut === -1 ? "" : text.slice(cut);
+}
+
+/** The old shape into entries, every word kept. A dated bullet becomes one entry; its
+ *  continuation lines and any prose up to the next bullet stay in its text. A dated `##`
+ *  section becomes one entry with the section body as its text. The template's own
+ *  placeholder and intro lines are dropped, because they were never a decision. */
+function memoryMigrateEntries(head) {
+  const entries = [];
+  const lines = head.split("\n");
+  let current = null;
+  let n = 0;
+  const start = (date, title, first) => {
+    n += 1;
+    current = { id: "D" + String(n).padStart(3, "0"), date, title, lines: first ? [first] : [], supersededBy: null };
+    entries.push(current);
+  };
+  const titleOf = (text) => {
+    const bold = text.match(/\*\*(.+?)\*\*/);
+    const raw = (bold ? bold[1] : text).replace(/[`*]/g, "").trim();
+    const sentence = raw.split(/(?<=[.!?])\s/)[0].replace(/[.:]\s*$/, "");
+    return sentence.length > 90 ? sentence.slice(0, 87).trimEnd() + "..." : sentence;
+  };
+  for (const line of lines) {
+    const bullet = line.match(/^- (\d{4}-\d{2}-\d{2}):\s*(.*)$/);
+    const section = line.match(/^## (\d{4}-\d{2}-\d{2})\s*-\s*(.+)$/);
+    if (bullet) {
+      start(bullet[1], titleOf(bullet[2]), bullet[2].trim());
+      continue;
+    }
+    if (section) {
+      start(section[1], section[2].trim(), "");
+      continue;
+    }
+    if (/^#/.test(line) || /^- YYYY-MM-DD:/.test(line)) {
+      current = null;
+      continue;
+    }
+    if (current) current.lines.push(line);
+  }
+  for (const e of entries) {
+    e.text = e.lines.join("\n").replace(/^\s+|\s+$/g, "").replace(/\n{3,}/g, "\n\n");
+    delete e.lines;
+  }
+  return entries;
+}
+
+function cmdMemoryMigrate(root) {
+  const mem = memoryRead(root);
+  if (mem.shape === "new") {
+    return out({ status: "ok", command: "memory migrate", migrated: false, entries: mem.entries.length }, `${PATHS.memory} is already in the index shape - nothing to do`);
+  }
+  const entries = mem.shape === "old" ? memoryMigrateEntries(mem.head) : [];
+  const words = (t) => t.split(/\s+/).filter(Boolean).length;
+  const before = words(mem.head.replace(/^#.*$/gm, "").replace(/^- YYYY-MM-DD:.*$/gm, ""));
+  const count = memoryWrite(root, entries, mem.tail || memoryTemplateTail());
+  const after = words(entries.map((e) => `${e.title} ${e.text}`).join(" "));
+  out(
+    { status: "ok", command: "memory migrate", migrated: true, entries: entries.length, index: count, path: PATHS.memory },
+    `migrated ${PATHS.memory}: ${entries.length} entries, ${count} in the index` +
+      (before > after + 40 ? `\n  note: the old text had ${before} words and the entries carry ${after}; template prose was dropped, check the diff` : ""),
+  );
+}
+
 function cmdNext(root, flags) {
   // --peek mutates nothing at all: the pause file stays, and nothing is recorded. Plain
   // `next` lifting the pause is the documented resume, and it says when it did.
@@ -3814,6 +4031,12 @@ const HELP = {
     detail:
       "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply.",
   },
+  memory: {
+    usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | show <id> | list | index | migrate',
+    summary: "The decisions file with an index a session reads and entries it opens by id. add writes a decision; supersede retires one.",
+    detail:
+      ".factory/memory.md is three parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` is append-only: each decision in full under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section and is never touched. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and refuses at 120, because a file every session reads must stay short - retire what a newer decision replaced with supersede, which adds the new entry, marks the old one `Superseded by:`, and drops the old line from the index while its text stays. show prints one entry, list prints the index, index rebuilds it from the entries. migrate converts a file in the shape before version 14 (dated bullets) into entries, every word kept, and is a no-op on a file already in this shape; add refuses on an old-shape file and names migrate.",
+  },
   goal: {
     usage: 'factory goal done "<what you finished>"',
     summary: "Say this session's goal is finished. The stop hook then lets this session end; other sessions are untouched.",
@@ -3935,6 +4158,17 @@ function main(argv) {
       return cmdNext(requireRoot(flags), flags);
     case "pause":
       return cmdPause(requireRoot(flags));
+    case "memory": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "add") return cmdMemoryAdd(root, positional, flags, null);
+      if (sub === "supersede") return cmdMemoryAdd(root, positional.slice(1), flags, String(positional[0] || "").toUpperCase());
+      if (sub === "show") return cmdMemoryShow(root, positional);
+      if (sub === "list" || !sub) return cmdMemoryList(root);
+      if (sub === "index") return cmdMemoryIndex(root);
+      if (sub === "migrate") return cmdMemoryMigrate(root);
+      return fail("bad-args", "memory takes: add, supersede, show, list, index, migrate", { command: "factory help memory" });
+    }
     case "goal": {
       const root = requireRoot(flags);
       const sub = positional.shift();

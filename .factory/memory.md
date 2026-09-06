@@ -1,48 +1,147 @@
-# Product Decisions
+# Memory
 
-Durable choices only: things that stay true after the task that produced them is finished.
-One line each, dated, with the reason.
+Decisions that stay true after the task that produced them. Read the Index at the start of a session. Open an entry with `factory memory show <id>` when a ticket touches it. Write a decision the moment the user makes one with `factory memory add`.
 
-Write a decision here the moment the user makes one ("remove X", "we don't need Y", "keep Z"),
-without waiting to be asked. Read the relevant decisions before planning or changing behavior,
-and again before merging. Check which behavior already works and which host has the reported bug.
+## Index
 
-- 2026-09-05: **The harness is standalone; the app is optional.** The user reaffirmed that friends must be able to clone a harness-enabled repo and use its files, CLI, and agent workflow without the app. Any replacement review tool must support the complete standalone review loop. The app may present the same files and commands through an optional interface, but cannot own required state or behavior. This supersedes the app-first review proposal below. Prove the workflow on a clean clone with the app absent.
+One line per live decision, newest last. Generated: `factory memory index` rebuilds it, `factory memory supersede` retires a line.
 
-- 2026-09-05: **Review-tool overhead includes the extra process and port.** The user asked for a lighter alternative to Lavish and called out its local server. Evaluate reuse of the existing harness app's viewer and connection before adding another service. This is a proposed option, not approval to replace Lavish or to require the app for CLI work. A tenfold improvement needs a named measure and a baseline.
+- D001 2026-09-05 - The harness is standalone; the app is optional
+- D002 2026-09-05 - Review-tool overhead includes the extra process and port
+- D003 2026-09-05 - Audit and agree before this broader repair
+- D004 2026-09-05 - Preserve the working host when fixing another host
+- D005 2026-09-05 - Check memory and the working baseline before a fix
+- D006 2026-09-05 - Do not claim prompt changes provide runtime enforcement
+- D007 2026-08-19 - Guidelines-not-gates extends to agent behavior
+- D008 2026-08-19 - A waiting turn names its wait, once
+- D009 2026-08-19 - Verification is agile, not a protocol
+- D010 2026-08-19 - The stop hook is supportive, never an enforcer
+- D011 2026-08-19 - Proof rounds converge by triage and a cap
+- D012 2026-08-05 - The CLI never hardcodes judgement about a project
+- D013 2026-08-05 - The agent owns a ticket the whole way to done
+- D014 2026-08-05 - next orders by id, not by milestone
+- D015 2026-08-05 - Nothing is installed globally
+- D016 2026-08-05 - The harness sets guidelines, it does not gate
+- D017 2026-08-06 - The stop hook blocks on unstarted work only
+- D018 2026-08-09 - AGENTS.md is the agreement; CLAUDE.md is the doorway
+- D019 2026-08-08 - Some skills ship with the harness without being part of it
+- D020 2026-08-07 - The harness stands alone; the UI depends on it
+- D021 2026-08-06 - A question ends the turn
+- D022 2026-08-06 - A Stop hook says a thing once and then stays silent
+- D023 2026-08-06 - The agent orchestrates; the harness does not schedule it
+- D024 2026-08-05 - Design and discussion are separate surfaces
+- D025 2026-08-05 - A UI gets a mock offered before it gets built
+- D026 2026-08-05 - Skills live in .claude/skills/
+- D027 2026-08-05 - One Lavish session served at a time
+- D028 2026-08-22 - Skill-drift reconciliation ships as a copyable prompt, not a runner
+- D029 2026-08-24 - A ticket can wait on a person, and that is the only prose-free stop
+- D030 2026-08-24 - An order that matters lives in blocked-by, never in the body
+- D031 2026-08-24 - Every word a person reads is Simplified Technical English
+- D032 2026-08-24 - A skill that is not optional is not a choice, so update installs it
+- D033 2026-08-28 - Automic Vault is uninstalled, and the secrets skill is retired from the harness
+- D034 2026-08-28 - A skill that leaves the harness goes into RETIRED, it is not just deleted
+- D035 2026-08-28 - Drift is asked for, not only reported at the toggle
+- D036 2026-08-28 - The board lock releases only if it still owns the lock
+- D037 2026-08-31 - A vendored CLI edit is mirrored into madhoob-harness/bin/factory.mjs in the same
+- D038 2026-08-31 - All memory lives in the project's memory.md, never in Claude's built-in memory
+- D039 2026-09-01 - The harness runs on itself
+- D040 2026-09-01 - One decision engine, one thin adapter per host
+- D041 2026-09-01 - All four hosts in the first pass
+- D042 2026-09-01 - MCP cannot carry the enforcement half
+- D043 2026-09-01 - The .factory/ directory name collides with Factory AI's droid CLI, and we keep
+- D044 2026-09-01 - Work proved in one project is not shipped
+- D045 2026-09-02 - A skill is the harness's only when its own SKILL.md carries harness: true
+- D046 2026-09-02 - Grill the user up front, while they are present: grill, research and check access,
+- D047 2026-09-02 - One approval, at the end of grilling: the last grill round ends with the plan in
+- D048 2026-09-02 - Cut the ceremony, keep the harness
+- D049 2026-09-03 - The software factory, phase 1
+- D050 2026-09-03 - A ticket carries its proof
+- D051 2026-09-03 - Production is allowed for the factory in some projects
+- D052 2026-09-03 - The software factory plan is approved
+- D053 2026-09-05 - An attached file is part of the requirement
+- D054 2026-09-05 - The factory may push to main
+- D055 2026-09-04 - decision - the factory never shares a checkout with a person
+- D056 2026-09-04 - decision - Orbit is the ticket system and nothing else
+- D057 2026-09-04 - decision - the Harness app gets a web mode served from the VM: the same React page, a N...
+- D058 2026-09-05 - decision - one Orbit project, AIPick, under the Beyon workspace, is the factory's only...
+- D059 2026-09-05 - decision - the Factory Orbit user gets the email factory@orbit.app
+- D060 2026-09-05 - decision - factory features belong in the bridge or cloud Harness
+- D061 2026-09-05 - decision - agents need the ability to attach selected images, videos, or other evidence...
+- D062 2026-09-05 - decision - evidence must appear as native attachments in Orbit
+- D063 2026-09-05 - the user confirmed factory@orbit.app has no mailbox and authorized direct account provi...
+- D064 2026-09-05 - the user requires the orchestrator to wait for its own running agents and renders, coll...
+- D065 2026-09-05 - Harness repair: scope and guard rails
+- D066 2026-09-05 - Superseded wait rules
+- D067 2026-09-05 - Every host's wiring is installed always
+- D068 2026-09-05 - One engine, one adapter per host
+- D069 2026-09-05 - Codex hook trust is the user's step
+- D070 2026-09-05 - The .factory name stays
+- D071 2026-09-05 - App usability round (M7)
+- D072 2026-09-05 - OpenCode runs the engine inside its own binary
+- D073 2026-09-05 - goal done is the agent's end of a goal; pause is the user's stop
+- D074 2026-09-05 - Tickets are vertical slices, never layers
+- D075 2026-09-05 - M7 answers from the plan review
+- D076 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
 
-- 2026-09-05: **Audit and agree before this broader repair.** The user requested a combined plan for waiting, ownership after restart, instruction conflicts, Claude/Codex/OpenCode support, and unnecessary friction. The user also asked about a lighter Lavish alternative. The current deliverable is `.factory/artifacts/harness-plan-2026-09-05.md`; runtime changes and a review-tool replacement remain proposals. Compare with existing tickets before adding work. Preserve working Claude behavior and keep Orbit changes outside this scope.
+## Entries
 
+### D001 - 2026-09-05 - The harness is standalone; the app is optional
 
-- 2026-09-05: **Preserve the working host when fixing another host.** The user confirms Claude Code did not have the reported early-stop problem; Codex did. B010 changed Claude-specific wording too broadly. B011 must preserve Claude's established Stop-hook and background-notification flow, restore the unnecessary Claude-specific changes, and target Codex's wait/result behavior. Shared AGENTS.md carries common goals and completion criteria, not one host's wake-up mechanism. This narrows the earlier same-day cross-runtime wait decision and follows the 2026-09-01 thin-adapter decision.
+**The harness is standalone; the app is optional.** The user reaffirmed that friends must be able to clone a harness-enabled repo and use its files, CLI, and agent workflow without the app. Any replacement review tool must support the complete standalone review loop. The app may present the same files and commands through an optional interface, but cannot own required state or behavior. This supersedes the app-first review proposal below. Prove the workflow on a clean clone with the app absent.
 
-- 2026-09-05: **Check memory and the working baseline before a fix.** Before behavioral changes, identify relevant decisions, the failing host, the working hosts, and the exact failing case. Trace shared files and generated copies before editing. Put preservation of working behavior in the ticket's Done when list and run its regression checks. A passing general test suite does not prove a host-specific wait flow. Do not replace or extend another host's behavior without evidence that the change is needed.
+### D002 - 2026-09-05 - Review-tool overhead includes the extra process and port
 
-- 2026-09-05: **Do not claim prompt changes provide runtime enforcement.** For the Codex fix, verify the installed host's actual wait and continuation capabilities. Prove child completion, wait timeout handling, a real credential blocker, and user stop. Preserve the user's stop and existing permission limits. If a runner adapter is required, name it and its deployment scope before changing external state. B011 records the accepted correction plan; it is not implemented yet.
+**Review-tool overhead includes the extra process and port.** The user asked for a lighter alternative to Lavish and called out its local server. Evaluate reuse of the existing harness app's viewer and connection before adding another service. This is a proposed option, not approval to replace Lavish or to require the app for CLI work. A tenfold improvement needs a named measure and a baseline.
 
-- 2026-08-19: **Guidelines-not-gates extends to agent behavior.** A PreToolUse hook denying
+### D003 - 2026-09-05 - Audit and agree before this broader repair
+
+**Audit and agree before this broader repair.** The user requested a combined plan for waiting, ownership after restart, instruction conflicts, Claude/Codex/OpenCode support, and unnecessary friction. The user also asked about a lighter Lavish alternative. The current deliverable is `.factory/artifacts/harness-plan-2026-09-05.md`; runtime changes and a review-tool replacement remain proposals. Compare with existing tickets before adding work. Preserve working Claude behavior and keep Orbit changes outside this scope.
+
+### D004 - 2026-09-05 - Preserve the working host when fixing another host
+
+**Preserve the working host when fixing another host.** The user confirms Claude Code did not have the reported early-stop problem; Codex did. B010 changed Claude-specific wording too broadly. B011 must preserve Claude's established Stop-hook and background-notification flow, restore the unnecessary Claude-specific changes, and target Codex's wait/result behavior. Shared AGENTS.md carries common goals and completion criteria, not one host's wake-up mechanism. This narrows the earlier same-day cross-runtime wait decision and follows the 2026-09-01 thin-adapter decision.
+
+### D005 - 2026-09-05 - Check memory and the working baseline before a fix
+
+**Check memory and the working baseline before a fix.** Before behavioral changes, identify relevant decisions, the failing host, the working hosts, and the exact failing case. Trace shared files and generated copies before editing. Put preservation of working behavior in the ticket's Done when list and run its regression checks. A passing general test suite does not prove a host-specific wait flow. Do not replace or extend another host's behavior without evidence that the change is needed.
+
+### D006 - 2026-09-05 - Do not claim prompt changes provide runtime enforcement
+
+**Do not claim prompt changes provide runtime enforcement.** For the Codex fix, verify the installed host's actual wait and continuation capabilities. Prove child completion, wait timeout handling, a real credential blocker, and user stop. Preserve the user's stop and existing permission limits. If a runner adapter is required, name it and its deployment scope before changing external state. B011 records the accepted correction plan; it is not implemented yet.
+
+### D007 - 2026-08-19 - Guidelines-not-gates extends to agent behavior
+
+**Guidelines-not-gates extends to agent behavior.** A PreToolUse hook denying
   backgrounded sleep polls was proposed and rejected by the user ("not needed"): misbehavior is
   fixed by teaching the correct mechanism in the agreement, not by deny-hooks. The root cause of
   the marketing-folder sleep storm was an agent told to wait on a sibling's files - a wait nothing
   can wake; the agreement now says agents wait only on their own children and the orchestrator owns
   cross-agent coordination.
 
-- 2026-08-19: **A waiting turn names its wait, once.** Rejected "end the turn with no text": the
+### D008 - 2026-08-19 - A waiting turn names its wait, once
+
+**A waiting turn names its wait, once.** Rejected "end the turn with no text": the
   agent ends a waiting turn by saying in one line what it is waiting on, then repeats nothing on
   later turns while the wait holds. Visibility without status churn.
 
-- 2026-08-19: **Verification is agile, not a protocol.** No deadline contract: the one hard rule
+### D009 - 2026-08-19 - Verification is agile, not a protocol
+
+**Verification is agile, not a protocol.** No deadline contract: the one hard rule
   is that a parent never sits blocked on a verifier (spawn tracked, keep working, read the report
   when it lands). A quiet verifier is noted and the work continues - a later pass catches what a
   lost one missed. The verifier writes findings to `.factory/artifacts/verify-<id>.md` as it goes,
   so partial findings survive. One blind pass per ticket is guidance, not enforcement.
 
-- 2026-08-19: **The stop hook is supportive, never an enforcer.** Its whole job is reminding an
+### D010 - 2026-08-19 - The stop hook is supportive, never an enforcer
+
+**The stop hook is supportive, never an enforcer.** Its whole job is reminding an
   agent that stopped for no reason that work remains; an agent that continues on its own never
   hears from it. Stops caused by network loss or a closed laptop fire no Stop event and are out of
   any hook's reach - session auto-resume is an app concern, filed as a ticket.
 
-- 2026-08-19: **Proof rounds converge by triage and a cap.** A verifying round files a must-fix
+### D011 - 2026-08-19 - Proof rounds converge by triage and a cap
+
+**Proof rounds converge by triage and a cap.** A verifying round files a must-fix
   ticket only for a defect that breaks a ticket's "Done when"; minor findings are parked as bullets
   under "## Parked findings" in the milestone's own file (never as ticket files, so `next` cannot
   serve them; milestone-less work parks into `.factory/milestones/M000-parked-findings.md`), for
@@ -52,36 +151,50 @@ and again before merging. Check which behavior already works and which host has 
   the harness exists for. Reason: marketing-folder ran proof -> tickets -> proof for three
   milestones (M6-M8), filing 17 tickets while closing 0.
 
-- 2026-08-05: **The CLI never hardcodes judgement about a project.** It reports the state of the
+### D012 - 2026-08-05 - The CLI never hardcodes judgement about a project
+
+**The CLI never hardcodes judgement about a project.** It reports the state of the
   board and hands back an instruction telling the agent what to weigh. It does not inspect source,
   scan for known filenames, or guess what a project is. A heuristic list of "legacy work files"
   (`TODO.md`, `ROADMAP.md`, `adr/` ...) was built into `next` and then removed for this reason:
   the CLI is feedback for the agent, and the agent does the judging. Anything the harness wants an
   agent to consider belongs in a `hint`, in AGENTS.md, or in a skill, never in a lookup table.
 
-- 2026-08-05: **The agent owns a ticket the whole way to `done`.** No human moves the board. This
+### D013 - 2026-08-05 - The agent owns a ticket the whole way to done
+
+**The agent owns a ticket the whole way to `done`.** No human moves the board. This
   removed a deadlock where `blocked-by` was satisfied only by `done/` while `done/` required a
   human, so the loop stalled on its first blocked chain.
 
-- 2026-08-05: **`next` orders by id, not by milestone.** A milestone groups related tickets, like an
+### D014 - 2026-08-05 - next orders by id, not by milestone
+
+**`next` orders by id, not by milestone.** A milestone groups related tickets, like an
   epic; it is not a priority. Ordering by it parked every milestone-less ad-hoc ticket behind an
   entire epic. Tickets are the unit of work and never need a milestone.
 
-- 2026-08-05: **Nothing is installed globally.** `create` and `init` copy the CLI into the project
+### D015 - 2026-08-05 - Nothing is installed globally
+
+**Nothing is installed globally.** `create` and `init` copy the CLI into the project
   with a `./factory` shim, so a project is self-contained and works anywhere node runs. Cost: the
   harness improving does not update projects already made.
 
-- 2026-08-05: **The harness sets guidelines, it does not gate.** `verify`, `inspect`, `doctor` and
+### D016 - 2026-08-05 - The harness sets guidelines, it does not gate
+
+**The harness sets guidelines, it does not gate.** `verify`, `inspect`, `doctor` and
   `factory.json` were all removed. The project owns truth through its own test, lint and build
   commands; AGENTS.md and the skills own behaviour; the CLI owns work state only.
 
-- 2026-08-06: **The stop hook blocks on unstarted work only.** A ticket in `in-progress` is being
+### D017 - 2026-08-06 - The stop hook blocks on unstarted work only
+
+**The stop hook blocks on unstarted work only.** A ticket in `in-progress` is being
   built, often by a delegated agent, and the turn has to end so that result can wake the agent.
   Blocking there demanded work it had already taken and could not comply with until the subagent
   reported, so it answered identically every turn until the budget ran out. In-flight work now gets
   a non-blocking reminder instead.
 
-- 2026-08-09: **AGENTS.md is the agreement; CLAUDE.md is the doorway.** Claude Code loads
+### D018 - 2026-08-09 - AGENTS.md is the agreement; CLAUDE.md is the doorway
+
+**AGENTS.md is the agreement; CLAUDE.md is the doorway.** Claude Code loads
   `CLAUDE.md` and never `AGENTS.md`, so a project carrying only AGENTS.md hands its working
   agreement to Codex and hands Claude nothing - which is exactly what happened in a real project,
   where the agent read AGENTS.md as a file *about* the repo and never applied it. `create` and
@@ -91,7 +204,9 @@ and again before merging. Check which behavior already works and which host has 
   find it too. Duplicating the agreement into both files was the alternative and was rejected:
   two copies drift.
 
-- 2026-08-08: **Some skills ship with the harness without being part of it.** The loop is grill ->
+### D019 - 2026-08-08 - Some skills ship with the harness without being part of it
+
+**Some skills ship with the harness without being part of it.** The loop is grill ->
   plan-review -> harness-cli -> verify, and AGENTS.md lists those because an agent needs them to
   work here. Others are good work an agent should have to hand and nothing in the loop calls -
   `security-check` is the first - so they live in `.claude/skills/` and stay out of the AGENTS.md
@@ -99,99 +214,135 @@ and again before merging. Check which behavior already works and which host has 
   skill nothing routes to is invoked when the user asks for it by name. Expect this set to grow;
   the test for adding a line to AGENTS.md is whether the loop breaks without it.
 
-- 2026-08-07: **The harness stands alone; the UI depends on it.** madhoob-harness works with
+### D020 - 2026-08-07 - The harness stands alone; the UI depends on it
+
+**The harness stands alone; the UI depends on it.** madhoob-harness works with
   nothing but node and a terminal - the CLI, AGENTS.md, the skills and the hook are the whole
   product, and an agent never needs the UI to use them. madhoobing-harness-ui is a viewer and a
   driver: it reads `.factory/` and shells the project's own `./factory`, so removing the app leaves
   every project working. The dependency runs one way, and every change is judged by it: nothing goes
   into the harness to serve the UI, and the UI adapts to whatever the harness does.
 
-- 2026-08-06: **A question ends the turn.** The agent takes every other ticket first, and once the
+### D021 - 2026-08-06 - A question ends the turn
+
+**A question ends the turn.** The agent takes every other ticket first, and once the
   user's answer is the only thing left it asks and stops: their reply is what restarts it. In
   project7 it asked for approval of a mock, built the whole backend behind it, then had nothing left
   and filled thirty minutes with "Waiting." The `next` hint for a ticket already taken now names
   what it is waiting on before it names the move, because "move it to done" alone read as permission
   to close work the user owns.
 
-- 2026-08-06: **A Stop hook says a thing once and then stays silent.** `additionalContext` reads as
+### D022 - 2026-08-06 - A Stop hook says a thing once and then stays silent
+
+**A Stop hook says a thing once and then stays silent.** `additionalContext` reads as
   non-blocking and is still a continuation: any output wakes the agent again. A ticket parked in
   `in-review` awaiting the user's approval therefore drew 162 identical nudges over 30 minutes, each
   answered "Waiting." The hook now keys its message to the situation (ticket plus status) and
   repeats only when that changes, and the spent-budget message is announced once rather than every
   turn. Silence is the only real way to let a turn end.
 
-- 2026-08-06: **The agent orchestrates; the harness does not schedule it.** Delegation and
+### D023 - 2026-08-06 - The agent orchestrates; the harness does not schedule it
+
+**The agent orchestrates; the harness does not schedule it.** Delegation and
   verification are the agent's judgement, not a rule keyed to tickets or milestones. It stops to
   verify wherever being wrong would be expensive to discover later, and the only fixed rule is that
   nothing is reported done until it has been verified. The CLI names the moment a milestone closes
   and suggests; it never commands.
 
-- 2026-08-05: **Design and discussion are separate surfaces.** Lavish (`plan-review`) is for plans,
+### D024 - 2026-08-05 - Design and discussion are separate surfaces
+
+**Design and discussion are separate surfaces.** Lavish (`plan-review`) is for plans,
   comparisons and open decisions. A UI mock is never shown through it: `design-mock` builds a
   standalone, self-contained page the user opens and meets as a product, because a design framed
   inside a review tool gets judged as a document rather than as the thing it will become.
 
-- 2026-08-05: **A UI gets a mock offered before it gets built.** Step 5 of `grill` asks the user
+### D025 - 2026-08-05 - A UI gets a mock offered before it gets built
+
+**A UI gets a mock offered before it gets built.** Step 5 of `grill` asks the user
   once whether they want an HTML mock, builds it with `frontend-design` into
   `.factory/artifacts/design/`, and shows it through `plan-review`. Each agreed screen becomes a
   "Done when" line, so the interface is part of the requirement rather than invented at build time.
   Design mocks are the one thing under `artifacts/` that stays in git, for that reason.
 
-- 2026-08-05: **Skills live in `.claude/skills/`.** A bare `skills/` folder is loaded by nothing.
+### D026 - 2026-08-05 - Skills live in .claude/skills/
 
-- 2026-08-05: **One Lavish session served at a time.** Write as many artifacts as the work needs,
+**Skills live in `.claude/skills/`.** A bare `skills/` folder is loaded by nothing.
+
+### D027 - 2026-08-05 - One Lavish session served at a time
+
+**One Lavish session served at a time.** Write as many artifacts as the work needs,
   but only one may be open, because a second review surface means the first gets forgotten.
 
-- 2026-08-22: **Skill-drift reconciliation ships as a copyable prompt, not a runner.** When a
+### D028 - 2026-08-22 - Skill-drift reconciliation ships as a copyable prompt, not a runner
+
+**Skill-drift reconciliation ships as a copyable prompt, not a runner.** When a
   project still contradicts a skill it turned off, the harness offers a generated, goal-based prompt
   the user copies into an agent. It does not launch a session itself: owning a session is a bigger
   thing than this feature. The scan reads tracked source, docs and README as well as the board,
   because a README step is what an agent reads when it looks for how to do something.
 
-- 2026-08-24: **A ticket can wait on a person, and that is the only prose-free stop.** `blocked-by`
+### D029 - 2026-08-24 - A ticket can wait on a person, and that is the only prose-free stop
+
+**A ticket can wait on a person, and that is the only prose-free stop.** `blocked-by`
   names tickets only, so a real human dependency - a credential, an account, a product decision -
   had nowhere to live, and the agent expressed it by ending its turn while the stop hook fought it.
   `./factory ticket wait <id> "<what>"` records it where `next` and the hook both read it. Any
   `ticket move` clears it, because the move is the proof the wait ended.
 
-- 2026-08-24: **An order that matters lives in `blocked-by`, never in the body.** A ticket carrying
+### D030 - 2026-08-24 - An order that matters lives in blocked-by, never in the body
+
+**An order that matters lives in `blocked-by`, never in the body.** A ticket carrying
   "sequence this after B053" with `blocked-by: []` is how an agent talks itself out of buildable
   work: it wrote the note, then obeyed it. `next` reports the contradiction when it hands the ticket
   out, and `./factory ticket block` is the fix it names.
 
-- 2026-08-24: **Every word a person reads is Simplified Technical English.** Enforced per project,
+### D031 - 2026-08-24 - Every word a person reads is Simplified Technical English
+
+**Every word a person reads is Simplified Technical English.** Enforced per project,
   not globally: `.claude/output-styles/simple-english.md` plus `"outputStyle"` in the project's
   settings.json, so it reaches every session in a harness project and nothing else. A project that
   names a different output style keeps its own - that is the off switch. No linter can prove
   compliance; `lint.mjs` measures the mechanical subset and the rest is judgment.
 
-- 2026-08-24: **A skill that is not optional is not a choice, so `update` installs it.** An optional
+### D032 - 2026-08-24 - A skill that is not optional is not a choice, so update installs it
+
+**A skill that is not optional is not a choice, so `update` installs it.** An optional
   skill that is absent is one the user turned off and stays off. Without this rule a project adopted
   before a required skill existed reads an agreement naming a folder that is not there.
 
-- 2026-08-28: **Automic Vault is uninstalled, and the `secrets` skill is retired from the harness.**
+### D033 - 2026-08-28 - Automic Vault is uninstalled, and the secrets skill is retired from the harness
+
+**Automic Vault is uninstalled, and the `secrets` skill is retired from the harness.**
   The product decision is the user's: the tool is gone from this machine, so a skill teaching it
   teaches a command that does not exist.
 
-- 2026-08-28: **A skill that leaves the harness goes into `RETIRED`, it is not just deleted.**
+### D034 - 2026-08-28 - A skill that leaves the harness goes into RETIRED, it is not just deleted
+
+**A skill that leaves the harness goes into `RETIRED`, it is not just deleted.**
   Keywords live in a skill's own frontmatter, so deleting the folder deletes the only record of
   what it taught - and a project still naming the tool goes silent exactly when it most needs
   telling. `RETIRED` keeps the name, the date, the reason, the keywords and what replaces it.
   It is what `skills drift` reports against, and it is what lets the pre-marker migration lift a
   retired skill's old section out of an agreement.
 
-- 2026-08-28: **Drift is asked for, not only reported at the toggle.** `./factory skills drift`
+### D035 - 2026-08-28 - Drift is asked for, not only reported at the toggle
+
+**Drift is asked for, not only reported at the toggle.** `./factory skills drift`
   runs the scan on demand, `update` reports it, and the app's skills panel reads it when it opens.
   Reporting only at the moment a skill is switched off missed every project that drifted before
   the scan existed, which is all of them.
 
-- 2026-08-28: **The board lock releases only if it still owns the lock.** `withBoardLock`
+### D036 - 2026-08-28 - The board lock releases only if it still owns the lock
+
+**The board lock releases only if it still owns the lock.** `withBoardLock`
   released twice - once in `finally`, once from the exit handler - and the exit handler ran after
   the next writer had already taken the lock, so it deleted theirs. Two writers then allocated the
   same ticket id. Found as an intermittent failure in the 8-parallel test; a 24-writer test now
   covers it.
 
-- 2026-08-31: **A vendored CLI edit is mirrored into `madhoob-harness/bin/factory.mjs` in the same
+### D037 - 2026-08-31 - A vendored CLI edit is mirrored into madhoob-harness/bin/factory.mjs in the same
+
+**A vendored CLI edit is mirrored into `madhoob-harness/bin/factory.mjs` in the same
   session.** `factory update` rewrites a vendored copy that differs from the source, so a feature
   added only in a project's `.factory/cli.mjs` dies on the next update. Learned on C026 in
   Agentic-lab, where `ticket checks`, the `## Commits` rewrite and `agent start/done` landed in the
@@ -199,35 +350,49 @@ and again before merging. Check which behavior already works and which host has 
   `github.com/AliProgrammin/madhoobing-harness` - one repo; the old `madhoob-harness` and
   `madhoobing-harness-ui` repos on GitHub are stale August-10 snapshots.
 
-- 2026-08-31: **All memory lives in the project's memory.md, never in Claude's built-in memory
+### D038 - 2026-08-31 - All memory lives in the project's memory.md, never in Claude's built-in memory
+
+**All memory lives in the project's memory.md, never in Claude's built-in memory
   folder.** The user's call: one visible, git-tracked file per project. The global CLAUDE.md now
   carries the rule, and the one built-in memory that existed was migrated here and deleted.
 
-- 2026-09-01: **The harness runs on itself.** This repository had no board, so the work that fixes
+### D039 - 2026-09-01 - The harness runs on itself
+
+**The harness runs on itself.** This repository had no board, so the work that fixes
   the loop had nowhere to live and the loop could not supervise it. `factory init` was run here and
   the root `memory.md` moved into `.factory/memory.md`, because two decision logs is drift.
 
-- 2026-09-01: **One decision engine, one thin adapter per host.** The stop decision is nine
+### D040 - 2026-09-01 - One decision engine, one thin adapter per host
+
+**One decision engine, one thin adapter per host.** The stop decision is nine
   branches about the board and nothing about any host, so it becomes `.factory/hooks/engine.mjs`,
   and each host gets an adapter that maps its payload in and its output shape out. The order is
   deliberate: the blind spot found in B001 lives in the decision logic, so it is fixed in the
   engine before any porting, or it gets copied four times.
 
-- 2026-09-01: **All four hosts in the first pass** - Claude Code, Codex, Cursor CLI and OpenCode.
+### D041 - 2026-09-01 - All four hosts in the first pass
+
+**All four hosts in the first pass** - Claude Code, Codex, Cursor CLI and OpenCode.
   The user's call. Codex, Cursor and OpenCode are all installed on this machine and all three can
   steer a stopped agent, verified by research on the day.
 
-- 2026-09-01: **MCP cannot carry the enforcement half.** It is reactive by normative rule: a server
+### D042 - 2026-09-01 - MCP cannot carry the enforcement half
+
+**MCP cannot carry the enforcement half.** It is reactive by normative rule: a server
   answers the model and never drives it, and the current revision closed the remaining server-push
   channels. MCP can expose board commands as tools, which buys discovery, not enforcement. A model
   can decline to call a tool. It cannot decline a Stop hook.
 
-- 2026-09-01: **The `.factory/` directory name collides with Factory AI's droid CLI, and we keep
+### D043 - 2026-09-01 - The .factory/ directory name collides with Factory AI's droid CLI, and we keep
+
+**The `.factory/` directory name collides with Factory AI's droid CLI, and we keep
   it.** The user's call: renaming migrates every project, every hook path, the CLI, the UI and the
   docs, for a tool we do not use. Recorded so the collision is an accepted risk rather than a
   forgotten one. Revisit if a project ever needs both tools at once.
 
-- 2026-09-01: **Work proved in one project is not shipped.** The whole C026 durability set - the
+### D044 - 2026-09-01 - Work proved in one project is not shipped
+
+**Work proved in one project is not shipped.** The whole C026 durability set - the
   board auto-commit hook, the compaction recovery hook, the commit-msg hook and the `agents/`
   folder - was built and verified in Agentic-lab on 2026-08-31 and never reached the harness
   template, so every project created after it lacked all of it. The CLI half did come home, which
@@ -235,23 +400,38 @@ and again before merging. Check which behavior already works and which host has 
   it, exactly like the vendored-CLI rule above.
 
 Not for: ticket status, progress summaries, debug logs, or temporary notes. Those live in `tickets/`.
-- 2026-09-02: A skill is the harness's only when its own SKILL.md carries `harness: true`. Folder
+
+### D045 - 2026-09-02 - A skill is the harness's only when its own SKILL.md carries harness: true
+
+A skill is the harness's only when its own SKILL.md carries `harness: true`. Folder
   names decide nothing. A same-named skill with no stamp is the project's, every command keeps
   it, and every command says so (`kept` in update, `yours` in skills list). B004.
-- 2026-09-02: Grill the user up front, while they are present: grill, research and check access,
+
+### D046 - 2026-09-02 - Grill the user up front, while they are present: grill, research and check access,
+
+Grill the user up front, while they are present: grill, research and check access,
   grill again, then announce "grilling done, moving to implementing" so they can leave. Do not
   stop later for a question that grilling could have asked. Report progress to the user now and
   then in a few plain, high-level bullets: what they asked for and where it stands. Less technical
   than a ticket.
-- 2026-09-02: One approval, at the end of grilling: the last grill round ends with the plan in
+
+### D047 - 2026-09-02 - One approval, at the end of grilling: the last grill round ends with the plan in
+
+One approval, at the end of grilling: the last grill round ends with the plan in
   front of the user, they say go, the agent announces the handoff and builds. No second stop for
   a plan page. Progress report when a ticket finishes: a few plain bullets, printed in the chat
   and kept as the latest in `.factory/progress.md`.
-- 2026-09-02: Cut the ceremony, keep the harness. Blind verification only at a milestone end or
+
+### D048 - 2026-09-02 - Cut the ceremony, keep the harness
+
+Cut the ceremony, keep the harness. Blind verification only at a milestone end or
   before a push, never per ticket. One agent for one ticket under an hour; subagents only for work
   that truly runs side by side. Then measure one milestone: if the median ticket is not under
   20 minutes, the user pulls the plug with numbers.
-- 2026-09-03: The software factory, phase 1. An Orbit ticket becomes harness work on a runner and
+
+### D049 - 2026-09-03 - The software factory, phase 1
+
+The software factory, phase 1. An Orbit ticket becomes harness work on a runner and
   comes back as a verified, deployed feature with evidence attached. Decisions: runtime is Claude
   Code on the user's Max plan through setup-token; the runner is an EC2 VM in the work AWS account
   from day one; the first project wired is Orbit itself; the spend cap is 50 dollars per ticket,
@@ -259,29 +439,42 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   go to the ticket as comments; access, credentials and environment questions go to the admin.
   Production deploys always wait for a human. Bassam is bypassed: the runner talks to Orbit through
   a PAT on /api/v1/actions and MCP.
-- 2026-09-03: A ticket carries its proof. A `## Evidence` section, same shape as Checks and Commits,
+
+### D050 - 2026-09-03 - A ticket carries its proof
+
+A ticket carries its proof. A `## Evidence` section, same shape as Checks and Commits,
   one dated line per file: path and what it shows. On a move to review or done the CLI links any
   file under `.factory/artifacts/` whose name carries the ticket id; `ticket evidence <id> <path>
   "<what>"` adds the rest. A git-ignored file is marked local only. Milestones get the same section.
   The app renders it under Checks: images inline, a video player, a link for a report.
-- 2026-09-03: Production is allowed for the factory in some projects. The gate is a human comment
+
+### D051 - 2026-09-03 - Production is allowed for the factory in some projects
+
+Production is allowed for the factory in some projects. The gate is a human comment
   that says ship, plus the destructive-command hook, not a role that cannot reach production. The
   runner's instance role carries what each project's deploy needs. Verified: the deepseek-harness
   EC2 (t3.large, Ubuntu 24.04, role dsh-harness-role with SSM and Bedrock only) was reached through
   SSM with no key, so an instance role with no pasted credentials is the mechanism. That box serves
   two live DeepSeek Harness web instances behind Caddy and has no AWS CLI, gh, Claude Code or
   browser; the recommendation is a new instance for the runner, not a share.
-- 2026-09-03: The software factory plan is approved. The runner is a new EC2 instance, not the
+
+### D052 - 2026-09-03 - The software factory plan is approved
+
+The software factory plan is approved. The runner is a new EC2 instance, not the
   deepseek-harness box. Headed, not headless: one tmux session per harness project on the machine,
   served to the user's browser over Tailscale; the bridge types into the same session. Cloud mode
   is a switch in `.factory/config`. Production is per project, on a human ship comment.
 
-- 2026-09-05: **An attached file is part of the requirement.** A screenshot, design or PDF on an
+### D053 - 2026-09-05 - An attached file is part of the requirement
+
+**An attached file is part of the requirement.** A screenshot, design or PDF on an
   AIPICK ticket now reaches the agent as a real file: the bridge downloads every READY attachment
   into `<checkout>/.factory/inbox/<ORBIT-KEY>/` and names each path in the typed brief (F032). Write
   the requirement in words as well; a picture adds to the text, it does not replace it.
 
-- 2026-09-05: **The factory may push to main.** The user removed the `git push to main or master`
+### D054 - 2026-09-05 - The factory may push to main
+
+**The factory may push to main.** The user removed the `git push to main or master`
   rule from `.factory/hooks/cloud-guard.mjs`: "allow it to push to main, no need for the hook in the
   cloud version". A branch is recoverable, and a cloud session that cannot push cannot ship. Asked
   and confirmed: only that rule came off. `git push --force`, `rm -rf` outside the project, DROP
@@ -289,6 +482,98 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   still refused. The default is unchanged - the bridge still tells the agent to build on a branch -
   so a merge happens when someone asks for one. This reverses the earlier "you merge the branch
   yourself" line in the bridge README, which is now corrected.
+
+### D055 - 2026-09-04 - decision - the factory never shares a checkout with a person
+
+decision - the factory never shares a checkout with a person. Each factory project gets its own clone or worktree, and the harness hooks in cloud mode apply there alone. On the Mac the Orbit loop was stopped (bridge, session, ttyd) and `Projects/orbit` was set back to `mode: local` after the factory collided with the user's own session. See M4 parked findings.
+
+### D056 - 2026-09-04 - decision - Orbit is the ticket system and nothing else
+
+decision - Orbit is the ticket system and nothing else. No harness file, no clone, no factory session touches `~/Documents/Projects/orbit`. The bridge is the product: it polls Orbit and drives harness projects in their own folders. The ORBIT project is no longer a bridge target; the first target stays TODO at `~/Documents/Projects/factory-todo`. The night's Orbit board is kept as text under `.factory/archive/orbit-factory-board/`. The bridge's token lives in `~/.factory-bridge/env`, placed unread.
+
+### D057 - 2026-09-04 - decision - the Harness app gets a web mode served from the VM: the same React page, a N...
+
+decision - the Harness app gets a web mode served from the VM: the same React page, a Node server, projects only from one fixed folder on the VM (`/home/ubuntu/projects`), no folder dialogs. Access is one https link (CloudFront in the work account, no domain needed) with a password login set once through a setup token. The user runs nothing on their side. Milestone M5.
+
+### D058 - 2026-09-05 - decision - one Orbit project, AIPick, under the Beyon workspace, is the factory's only...
+
+decision - one Orbit project, AIPick, under the Beyon workspace, is the factory's only inbox. The user decides what the factory picks up by filing the ticket there; no other Orbit project is polled. The bridge routes each AIPick ticket to the right set-up codebase on the runner. A project-per-project wiring in Orbit is not wanted.
+
+### D059 - 2026-09-05 - decision - the Factory Orbit user gets the email factory@orbit.app
+
+decision - the Factory Orbit user gets the email factory@orbit.app. Plan M6 approved on the page `.lavish/aipick-plan.html`.
+
+### D060 - 2026-09-05 - decision - factory features belong in the bridge or cloud Harness
+
+decision - factory features belong in the bridge or cloud Harness. Do not change Orbit code, UI, or schema to support the factory. Use Orbit's existing interfaces for AIPick tickets, comments, and attachments. This supersedes permission to change Orbit for factory integration or proof runs. Keep codebase setup and repository and staging configuration outside Orbit. Existing Orbit fields stay as they are unless the user separately requests their removal.
+
+### D061 - 2026-09-05 - decision - agents need the ability to attach selected images, videos, or other evidence...
+
+decision - agents need the ability to attach selected images, videos, or other evidence when useful. Media is optional, not mandatory for every ticket. F031 records this work. Live preflight found only attachment.list and attachment.url in Orbit's API catalog despite attachments:write on the token; an upload transport must respect the no-Orbit-changes boundary.
+
+### D062 - 2026-09-05 - decision - evidence must appear as native attachments in Orbit
+
+decision - evidence must appear as native attachments in Orbit. The user chose browser uploads through Orbit's existing UI. Prepare a persistent Factory browser on the runner for one-time sign-in. Cloud Harness links are not the evidence delivery method. Keep uploads within Orbit's existing supported types and limits, and report any rejection.
+
+### D063 - 2026-09-05 - the user confirmed factory@orbit.app has no mailbox and authorized direct account provi...
+
+the user confirmed factory@orbit.app has no mailbox and authorized direct account provisioning through existing database access. Set up access for the existing Factory account without email delivery. Keep Orbit application code and UI unchanged.
+
+### D064 - 2026-09-05 - the user requires the orchestrator to wait for its own running agents and renders, coll...
+
+the user requires the orchestrator to wait for its own running agents and renders, collect their results, and finish review before ending the task. The prior instruction to end the turn when only an agent wait remains is superseded. Apply the completion rule across Claude Code, Codex, and OpenCode without assuming shared hook support. Clarified later the same day: Claude already worked. Preserve its host-specific flow; do not apply Codex waiting mechanics to Claude. See the current preservation decisions at the top and B011.
+
+### D065 - 2026-09-05 - Harness repair: scope and guard rails
+
+- The user approved the repair plan in `.factory/plans/harness-repair-2026-09-05.html` with these changes: minimum takeover (atomic claim plus one explicit takeover command, no liveness detection), no process-comparison experiment, no Lavish replacement. Order: instruction conflicts, B001 claims, B011 Codex wait, F001 engine, F002 Codex adapter, F004 OpenCode adapter. Cursor (F003) stays in M1 but is not in this pass.
+- The user has other projects open right now that run this harness. Do not touch them: no `factory update` on any existing project, no change to `~/.claude`, `~/.codex`, or `~/.config/opencode`, no global hook. Every live host proof runs in a fresh scratch project under the session scratchpad.
+
+### D066 - 2026-09-05 - Superseded wait rules
+
+**Superseded wait rules.** The B010 line "shared runtime rules: wait for owned agents and jobs" stands as the common completion rule in the agreement. Two older readings are history now: the verify skill's "never sit blocked on it, a later pass catches a lost result" (replaced by C005: collect the verifier's result before the boundary is done), and the pre-handoff rule "take everything else on the board" (replaced by C005: take the other work in the current goal). The 2026-08-19 "a waiting turn names its wait, once" line still holds.
+
+### D067 - 2026-09-05 - Every host's wiring is installed always
+
+**Every host's wiring is installed always.** `create`, `init` and `update` ship the wiring for every host the harness supports, with no `--host` flag. An unused `.codex/hooks.json` or OpenCode plugin costs nothing at runtime, and a flag is one more way to be half-installed. A hook file a version retires is removed by `update` when it matches a shipped version, so the old and the new never fire side by side.
+
+### D068 - 2026-09-05 - One engine, one adapter per host
+
+**One engine, one adapter per host.** The stop decision lives in `.factory/hooks/engine.mjs` and names no host. Each host gets a thin adapter that reads its payload and writes its output shape: `claude.mjs`, `codex.mjs`. A fix to the decision is made once and every host inherits it. Cursor CLI (F003) is not in this pass.
+
+### D069 - 2026-09-05 - Codex hook trust is the user's step
+
+**Codex hook trust is the user's step.** Codex runs a hook only after a person trusts it with `/hooks`, and an edit to the script invalidates that trust. An untrusted hook does not fire and says nothing. The harness does not bypass this; `--dangerously-bypass-hook-trust` is for a scratch proof only. Proved live on codex-cli 0.153.4: the Stop hook blocks, Codex continues and does the board work, the budget of 6 ends a stalled loop, and `./factory pause` wins.
+
+### D070 - 2026-09-05 - The .factory name stays
+
+**The `.factory` name stays.** Factory AI's droid CLI also uses a `.factory` folder. We do not use that tool, so the collision is accepted and recorded rather than migrated.
+
+### D071 - 2026-09-05 - App usability round (M7)
+
+- The user asked on 2026-09-05 for: a less cluttered Artifacts page (design left to the agent), an in-app viewer, copy and paste, a password-manager extension in the app browser, and a new app icon. Order: finish the loop repair (F004, C001) first, then this.
+- **Viewer scope.** Open inside the app: text (md, txt, json, code), PDF, and Office (docx, xlsx) as a read-only preview. Everything else opens in the system app. The viewer must stay light on resources: render on demand, no heavy libraries loaded at startup, one document at a time.
+- **Copy and paste.** Needed in the browser tab and in the artifact viewer. The terminal tabs were not named.
+- **App icon.** A pixel-art character with an agentic feel, an octopus, in the spirit of the Claude Code mascot. Generated with the Codex CLI image tool; the user picks from options before it ships.
+
+### D072 - 2026-09-05 - OpenCode runs the engine inside its own binary
+
+**OpenCode runs the engine inside its own binary.** There `process.execPath` is `opencode`, not node, so the engine hands the CLI to the node on PATH when the runtime is not node or bun. The idle event that ends a pushed turn arrives before the prompt call returns, so the plugin never waits on that call. A one-shot `opencode run` exits before the pushed turn starts: the plugin needs the app or `opencode serve`. Proof: `.factory/artifacts/F004-opencode-live.txt`.
+
+### D073 - 2026-09-05 - goal done is the agent's end of a goal; pause is the user's stop
+
+**`goal done` is the agent's end of a goal; `pause` is the user's stop.** The blind verification found Codex and OpenCode agents running `./factory pause` to end a push for work outside their goal, because nothing else told the hook the goal was over. `./factory goal done "<summary>"` now writes a per-session marker the engine allows on, and puts the summary in progress.md. `pause` records the session that set it and `next` names it on resume. (B012)
+
+### D074 - 2026-09-05 - Tickets are vertical slices, never layers
+
+**Tickets are vertical slices, never layers.** The user asked, after Matt Pocock's tracer-bullets clip, whether the harness cuts work vertically. It did so by habit and had no written rule. Now the grill skill's ticket step and the harness-cli ticket format say it: a ticket crosses every layer it needs and ends in something a person can see or run, the first slice is the thinnest path, and a ticket named after a layer is the smell.
+
+### D075 - 2026-09-05 - M7 answers from the plan review
+
+**M7 answers from the plan review.** Icon: octopus 1, the builder with tools (F036). The artifacts page keeps the current grid and adds the list-with-viewer layout behind a toggle (F033). No password manager in the app browser: the user said "dw about it". Instead the app shows `.factory/credentials.md` to the user beside the `Try it yourself` strip, so the person sees the values; the agent still never reads that file (C006 rescoped). OnlyOffice was asked about for docx: it is a document server, too heavy for the resource rule; mammoth stays.
+
+### D076 - 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
+
+**memory.md gets a generated index; project skills are the agent's own.** The user said yes to the memory design: an index at the top, one dated line per decision still true, capped at 120 lines, full entries below and append-only, a superseded entry leaves the index, sessions read the index alone. For skills the user said: the agent creates project skills and uses them by itself, no approval step. So a project skill is written inside the project, listed in the agreement's Skills region at once, and loaded like any skill; `update` never touches it. (C007, C008)
 
 # Try it yourself
 
@@ -354,43 +639,9 @@ Not for: ticket status, progress summaries, debug logs, or temporary notes. Thos
   comments: webhook targets (admin, ORBIT-7) and project-token page access (requester, ORBIT-8).
   The bridge, the `orbit` Claude Code session and `ttyd` on localhost:7681 keep running on the
   Mac. Waiting on the user: promote the branches, `aws login`, then the runner.
-- 2026-09-04: decision - the factory never shares a checkout with a person. Each factory project gets its own clone or worktree, and the harness hooks in cloud mode apply there alone. On the Mac the Orbit loop was stopped (bridge, session, ttyd) and `Projects/orbit` was set back to `mode: local` after the factory collided with the user's own session. See M4 parked findings.
 - 2026-09-04: the Orbit factory loop runs from its own clone at `~/Documents/Projects/factory/orbit` (cloud mode, test database `orbit_test_factory`, harness files excluded from git). `~/Documents/Projects/orbit` holds no harness file any more. Sessions on the Mac: tmux `orbit` (Claude Code, personal login), `bridge`, `ttyd` on `localhost:7681`.
-- 2026-09-04: decision - Orbit is the ticket system and nothing else. No harness file, no clone, no factory session touches `~/Documents/Projects/orbit`. The bridge is the product: it polls Orbit and drives harness projects in their own folders. The ORBIT project is no longer a bridge target; the first target stays TODO at `~/Documents/Projects/factory-todo`. The night's Orbit board is kept as text under `.factory/archive/orbit-factory-board/`. The bridge's token lives in `~/.factory-bridge/env`, placed unread.
 - 2026-09-04: the factory loop now runs on the EC2 runner alone: `factory-bridge.service` (TODO project, token read from SSM at start, nothing on disk), `factory-ttyd.service` on the runner's localhost 7681 attached to tmux `todo`, the todo clone at `/home/ubuntu/projects/factory-todo`. The Orbit clone and the Orbit deploy key were removed from the runner and from GitHub. The Mac runs no bridge and no factory session.
-- 2026-09-04: decision - the Harness app gets a web mode served from the VM: the same React page, a Node server, projects only from one fixed folder on the VM (`/home/ubuntu/projects`), no folder dialogs. Access is one https link (CloudFront in the work account, no domain needed) with a password login set once through a setup token. The user runs nothing on their side. Milestone M5.
 - 2026-09-05: Orbit's API changed under the bridge: statuses are named per project (`status: "In Review"`, `statusCategory: "IN_PROGRESS"`) and `issue.update` takes the name. The old codes (`IN_REVIEW`) fail with a 422. The bridge reads the category for done, matches "review" by name, and reads the review name from `project.get`. A delivery Orbit refuses is given up after one admin note; a retry loop over one refused line posted 1182 duplicate comments on TODO-4 and 1169 on TODO-2 in one day, all deleted through `issue.comment_delete`. The runner keeps a plain copy of the bridge at `/home/ubuntu/factory-bridge`: a change lands there by file copy over SSM, then `systemctl restart factory-bridge`. The runner's tmux server can die with the session in it; `factory-session todo /home/ubuntu/projects/factory-todo` on the runner starts it again, and the `todo` session keeps a second window, `shell`, for a plain prompt (Ctrl-b 1 in the browser terminal).
 - 2026-09-05: on the runner, `ccp` is an alias for `claude --dangerously-skip-permissions` in `~/.bashrc`, for the shell tabs in the Harness app. The app password is set; the setup page is gone.
-- 2026-09-05: decision - one Orbit project, AIPick, under the Beyon workspace, is the factory's only inbox. The user decides what the factory picks up by filing the ticket there; no other Orbit project is polled. The bridge routes each AIPick ticket to the right set-up codebase on the runner. A project-per-project wiring in Orbit is not wanted.
 - 2026-09-05: decisions on AIPick routing. The bridge reads each ticket and picks the codebase itself, posts "Routed to <project>" and starts; a reply "route to X" at any later time moves the ticket, not only within the first minute. Codebases on the runner first: TODO and Orbit (Orbit from its own clone on the runner, never the user's checkout - this reverses the 2026-09-04 rule that no factory session touches Orbit, for the runner clone alone). The factory acts in Orbit as its own user, Factory, with its own token.
 - 2026-09-05: Orbit on the runner: clone `/home/ubuntu/projects/orbit` (main, deploy key `factory-runner`, alias `github.com-orbit`), Postgres 16 container `factory-postgres` on localhost:5432 with `orbit` and `orbit_test`, harness in cloud mode kept out of Orbit's git by `.git/info/exclude`, tmux session `orbit`, Harness app tab "orbit session". `npm run ci` is green there.
-- 2026-09-05: decision - the Factory Orbit user gets the email factory@orbit.app. Plan M6 approved on the page `.lavish/aipick-plan.html`.
-- 2026-09-05: decision - factory features belong in the bridge or cloud Harness. Do not change Orbit code, UI, or schema to support the factory. Use Orbit's existing interfaces for AIPick tickets, comments, and attachments. This supersedes permission to change Orbit for factory integration or proof runs. Keep codebase setup and repository and staging configuration outside Orbit. Existing Orbit fields stay as they are unless the user separately requests their removal.
-- 2026-09-05: decision - agents need the ability to attach selected images, videos, or other evidence when useful. Media is optional, not mandatory for every ticket. F031 records this work. Live preflight found only attachment.list and attachment.url in Orbit's API catalog despite attachments:write on the token; an upload transport must respect the no-Orbit-changes boundary.
-- 2026-09-05: decision - evidence must appear as native attachments in Orbit. The user chose browser uploads through Orbit's existing UI. Prepare a persistent Factory browser on the runner for one-time sign-in. Cloud Harness links are not the evidence delivery method. Keep uploads within Orbit's existing supported types and limits, and report any rejection.
-
-- 2026-09-05: the user confirmed factory@orbit.app has no mailbox and authorized direct account provisioning through existing database access. Set up access for the existing Factory account without email delivery. Keep Orbit application code and UI unchanged.
-
-- 2026-09-05: the user requires the orchestrator to wait for its own running agents and renders, collect their results, and finish review before ending the task. The prior instruction to end the turn when only an agent wait remains is superseded. Apply the completion rule across Claude Code, Codex, and OpenCode without assuming shared hook support. Clarified later the same day: Claude already worked. Preserve its host-specific flow; do not apply Codex waiting mechanics to Claude. See the current preservation decisions at the top and B011.
-
-## 2026-09-05 - Harness repair: scope and guard rails
-
-- The user approved the repair plan in `.factory/plans/harness-repair-2026-09-05.html` with these changes: minimum takeover (atomic claim plus one explicit takeover command, no liveness detection), no process-comparison experiment, no Lavish replacement. Order: instruction conflicts, B001 claims, B011 Codex wait, F001 engine, F002 Codex adapter, F004 OpenCode adapter. Cursor (F003) stays in M1 but is not in this pass.
-- The user has other projects open right now that run this harness. Do not touch them: no `factory update` on any existing project, no change to `~/.claude`, `~/.codex`, or `~/.config/opencode`, no global hook. Every live host proof runs in a fresh scratch project under the session scratchpad.
-- 2026-09-05: **Superseded wait rules.** The B010 line "shared runtime rules: wait for owned agents and jobs" stands as the common completion rule in the agreement. Two older readings are history now: the verify skill's "never sit blocked on it, a later pass catches a lost result" (replaced by C005: collect the verifier's result before the boundary is done), and the pre-handoff rule "take everything else on the board" (replaced by C005: take the other work in the current goal). The 2026-08-19 "a waiting turn names its wait, once" line still holds.
-- 2026-09-05: **Every host's wiring is installed always.** `create`, `init` and `update` ship the wiring for every host the harness supports, with no `--host` flag. An unused `.codex/hooks.json` or OpenCode plugin costs nothing at runtime, and a flag is one more way to be half-installed. A hook file a version retires is removed by `update` when it matches a shipped version, so the old and the new never fire side by side.
-- 2026-09-05: **One engine, one adapter per host.** The stop decision lives in `.factory/hooks/engine.mjs` and names no host. Each host gets a thin adapter that reads its payload and writes its output shape: `claude.mjs`, `codex.mjs`. A fix to the decision is made once and every host inherits it. Cursor CLI (F003) is not in this pass.
-- 2026-09-05: **Codex hook trust is the user's step.** Codex runs a hook only after a person trusts it with `/hooks`, and an edit to the script invalidates that trust. An untrusted hook does not fire and says nothing. The harness does not bypass this; `--dangerously-bypass-hook-trust` is for a scratch proof only. Proved live on codex-cli 0.153.4: the Stop hook blocks, Codex continues and does the board work, the budget of 6 ends a stalled loop, and `./factory pause` wins.
-- 2026-09-05: **The `.factory` name stays.** Factory AI's droid CLI also uses a `.factory` folder. We do not use that tool, so the collision is accepted and recorded rather than migrated.
-
-## 2026-09-05 - App usability round (M7)
-
-- The user asked on 2026-09-05 for: a less cluttered Artifacts page (design left to the agent), an in-app viewer, copy and paste, a password-manager extension in the app browser, and a new app icon. Order: finish the loop repair (F004, C001) first, then this.
-- **Viewer scope.** Open inside the app: text (md, txt, json, code), PDF, and Office (docx, xlsx) as a read-only preview. Everything else opens in the system app. The viewer must stay light on resources: render on demand, no heavy libraries loaded at startup, one document at a time.
-- **Copy and paste.** Needed in the browser tab and in the artifact viewer. The terminal tabs were not named.
-- **App icon.** A pixel-art character with an agentic feel, an octopus, in the spirit of the Claude Code mascot. Generated with the Codex CLI image tool; the user picks from options before it ships.
-- 2026-09-05: **OpenCode runs the engine inside its own binary.** There `process.execPath` is `opencode`, not node, so the engine hands the CLI to the node on PATH when the runtime is not node or bun. The idle event that ends a pushed turn arrives before the prompt call returns, so the plugin never waits on that call. A one-shot `opencode run` exits before the pushed turn starts: the plugin needs the app or `opencode serve`. Proof: `.factory/artifacts/F004-opencode-live.txt`.
-- 2026-09-05: **`goal done` is the agent's end of a goal; `pause` is the user's stop.** The blind verification found Codex and OpenCode agents running `./factory pause` to end a push for work outside their goal, because nothing else told the hook the goal was over. `./factory goal done "<summary>"` now writes a per-session marker the engine allows on, and puts the summary in progress.md. `pause` records the session that set it and `next` names it on resume. (B012)
-- 2026-09-05: **Tickets are vertical slices, never layers.** The user asked, after Matt Pocock's tracer-bullets clip, whether the harness cuts work vertically. It did so by habit and had no written rule. Now the grill skill's ticket step and the harness-cli ticket format say it: a ticket crosses every layer it needs and ends in something a person can see or run, the first slice is the thinnest path, and a ticket named after a layer is the smell.
-- 2026-09-05: **M7 answers from the plan review.** Icon: octopus 1, the builder with tools (F036). The artifacts page keeps the current grid and adds the list-with-viewer layout behind a toggle (F033). No password manager in the app browser: the user said "dw about it". Instead the app shows `.factory/credentials.md` to the user beside the `Try it yourself` strip, so the person sees the values; the agent still never reads that file (C006 rescoped). OnlyOffice was asked about for docx: it is a document server, too heavy for the resource rule; mammoth stays.
-- 2026-09-06: **memory.md gets a generated index; project skills are the agent's own.** The user said yes to the memory design: an index at the top, one dated line per decision still true, capped at 120 lines, full entries below and append-only, a superseded entry leaves the index, sessions read the index alone. For skills the user said: the agent creates project skills and uses them by itself, no approval step. So a project skill is written inside the project, listed in the agreement's Skills region at once, and loaded like any skill; `update` never touches it. (C007, C008)

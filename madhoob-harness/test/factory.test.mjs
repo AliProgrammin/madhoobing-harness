@@ -2544,6 +2544,125 @@ test(".codex/hooks.json wires Stop to the adapter and update puts it back", () =
   assert.ok(!fs.existsSync(path.join(dir, ".codex")), "and uninstall takes the folder away");
 });
 
+// ─────────────────────────────────────────── memory: an index a session reads
+
+const OLD_MEMORY = `# Product Decisions
+
+Durable choices only: things that stay true after the task that produced them is finished.
+
+- YYYY-MM-DD: <decision> - <why>
+
+- 2026-08-19: **The CLI never gates.** It reports state and hands back a hint - the judging is the agent's.
+  A second line of the same bullet, kept.
+- 2026-08-20: Keep the board in git so a lost terminal costs nothing. Because files survive.
+
+## 2026-09-05 - Harness repair: scope and guard rails
+
+- Never touch the user's live projects.
+- Every proof runs in a scratch folder.
+
+# Try it yourself
+
+- Staging: https://staging.example.test
+
+## 2026-09-06 - Appended after the person's section
+
+- A decision that landed in the wrong place.
+`;
+
+test("memory add writes an entry with the next id and rebuilds the index", () => {
+  const dir = project();
+  const a = json(["memory", "add", "The CLI never gates", "It reports state and hands back a hint."], { cwd: dir });
+  assert.equal(a.data.id, "D001");
+  const b = json(["memory", "add", "Keep the board in git"], { cwd: dir });
+  assert.equal(b.data.id, "D002");
+  assert.equal(b.data.index, 2);
+  const text = fs.readFileSync(path.join(dir, ".factory/memory.md"), "utf8");
+  assert.match(text, /^## Index$/m);
+  assert.match(text, /^- D001 \d{4}-\d{2}-\d{2} - The CLI never gates$/m);
+  assert.match(text, /^### D001 - \d{4}-\d{2}-\d{2} - The CLI never gates\n\nIt reports state and hands back a hint\./m);
+  assert.match(text, /^# Try it yourself$/m, "the person's section stays");
+  assert.ok(text.indexOf("## Entries") < text.indexOf("# Try it yourself"));
+  const shown = json(["memory", "show", "d001"], { cwd: dir }).data;
+  assert.equal(shown.title, "The CLI never gates");
+  assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 2);
+  assert.notEqual(run(["memory", "add"], { cwd: dir }).code, 0, "a title is required");
+});
+
+test("memory supersede retires the old line from the index and keeps its text", () => {
+  const dir = project();
+  json(["memory", "add", "Ship on Fridays", "Because releases were quiet."], { cwd: dir });
+  const r = json(["memory", "supersede", "D001", "Ship on Tuesdays", "Fridays broke the weekend twice."], { cwd: dir });
+  assert.equal(r.data.id, "D002");
+  assert.equal(r.data.supersedes, "D001");
+  const text = fs.readFileSync(path.join(dir, ".factory/memory.md"), "utf8");
+  assert.doesNotMatch(text, /^- D001 /m, "the old line leaves the index");
+  assert.match(text, /^- D002 .* - Ship on Tuesdays$/m);
+  assert.match(text, /### D001 - .*\n\nBecause releases were quiet\.\n\nSuperseded by: D002/);
+  assert.match(text, /### D002 - .*\n\nFridays broke the weekend twice\.\n\nSupersedes: D001/);
+  assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 1);
+  assert.notEqual(run(["memory", "supersede", "D001", "Again"], { cwd: dir }).code, 0, "an entry is superseded once");
+  assert.notEqual(run(["memory", "supersede", "D099", "Nothing"], { cwd: dir }).code, 0);
+});
+
+test("the memory index warns at 100 lines and refuses at 120, and supersede still works there", () => {
+  const dir = project();
+  for (let i = 1; i <= 120; i++) {
+    const r = json(["memory", "add", `Decision ${i}`], { cwd: dir });
+    assert.equal(r.code, 0);
+    if (i >= 100) assert.match(r.data.warning, /cap is 120/);
+    else assert.equal(r.data.warning, undefined);
+  }
+  const full = run(["memory", "add", "One more", "--json"], { cwd: dir });
+  assert.notEqual(full.code, 0);
+  assert.match(full.stdout, /memory-index-full/);
+  assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 120, "a refused add writes nothing");
+  assert.equal(json(["memory", "supersede", "D001", "Decision 1, revised"], { cwd: dir }).code, 0);
+  assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 120);
+});
+
+test("memory migrate turns dated bullets and dated sections into entries, keeps every word, and is a no-op after", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".factory/memory.md"), OLD_MEMORY);
+  const refused = run(["memory", "add", "New", "--json"], { cwd: dir });
+  assert.notEqual(refused.code, 0);
+  assert.match(refused.stdout, /memory-old-shape/);
+  const r = json(["memory", "migrate"], { cwd: dir });
+  assert.equal(r.data.entries, 4);
+  const text = fs.readFileSync(path.join(dir, ".factory/memory.md"), "utf8");
+  assert.match(text, /^- D001 2026-08-19 - The CLI never gates$/m);
+  assert.match(text, /^- D002 2026-08-20 - Keep the board in git so a lost terminal costs nothing$/m);
+  assert.match(text, /^- D003 2026-09-05 - Harness repair: scope and guard rails$/m);
+  assert.match(text, /A second line of the same bullet, kept\./, "continuation lines survive");
+  assert.match(text, /Because files survive\./);
+  assert.match(text, /- Never touch the user's live projects\.\n- Every proof runs in a scratch folder\./);
+  assert.match(text, /^# Try it yourself\n\n- Staging: https:\/\/staging\.example\.test\n$/m);
+  assert.match(text, /^- D004 2026-09-06 - Appended after the person's section$/m, "a dated section after the person's section is a decision block");
+  assert.ok(text.indexOf("# Try it yourself") > text.indexOf("D004 - 2026-09-06"), "and the person's section is last again");
+  assert.doesNotMatch(text, /YYYY-MM-DD/);
+  const again = json(["memory", "migrate"], { cwd: dir });
+  assert.equal(again.data.migrated, false);
+  assert.equal(json(["memory", "add", "New one"], { cwd: dir }).data.id, "D005");
+});
+
+test("the recovery hook injects the memory index and never the entries", () => {
+  const dir = project();
+  json(["memory", "add", "The CLI never gates", "A long body that must not be injected."], { cwd: dir });
+  json(["memory", "add", "Old one"], { cwd: dir });
+  json(["memory", "supersede", "D002", "New one"], { cwd: dir });
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/context-recovery.mjs")], {
+    input: JSON.stringify({ source: "compact", cwd: dir }),
+    encoding: "utf8",
+    env: cleanEnv(),
+  });
+  const text = JSON.parse(r).hookSpecificOutput.additionalContext;
+  assert.match(text, /The memory index/);
+  assert.match(text, /D001 .* - The CLI never gates/);
+  assert.match(text, /D003 .* - New one/);
+  assert.doesNotMatch(text, /D002 /, "a superseded entry is not in the index");
+  assert.doesNotMatch(text, /must not be injected/);
+});
+
 // ─────────────────────────────────────────── the OpenCode plugin
 
 // A fake of the slice of OpenCode's SDK client the plugin touches: one session, its messages,

@@ -1,15 +1,14 @@
-# Product Decisions
+# Memory
 
-Durable choices only: things that stay true after the task that produced them is finished.
-One line each, dated, with the reason.
+Decisions that stay true after the task that produced them. Read the Index at the start of a session. Open an entry with `factory memory show <id>` when a ticket touches it. Write a decision the moment the user makes one with `factory memory add`.
 
-Write a decision here the moment the user makes one ("remove X", "we don't need Y", "keep Z"),
-without waiting to be asked. Read this file before merging anything.
+## Index
 
-- YYYY-MM-DD: <decision> - <why>
+One line per live decision, newest last. Generated: `factory memory index` rebuilds it, `factory memory supersede` retires a line.
 
-Not for: ticket status, progress summaries, debug logs, or temporary notes. Those live in
-`tickets/`.
+- (no decisions yet)
+
+## Entries
 
 # Try it yourself
 

@@ -268,7 +268,7 @@ promote. A defect you quietly fix is scope you took without asking.
 Land every change together with the surfaces it touches. Before implementing, map what else reaches the same data, types, UI or flow (changing a field's shape means updating every renderer of it; adding a creation option means wiring it through IPC -> main -> scaffold -> storage -> UI). Trace each ripple and update it in the same pass, so the platform stays internally consistent. Where a change would leave a related surface stale, fix that surface too, or say plainly that you left it.
 
 ## Decision tracking
-When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it to `.factory/memory.md` the moment it is made, unprompted. Before merging any PR, read `.factory/memory.md` for decisions that bear on the merge.
+When the user makes a product decision ("remove X", "we don't need Y", "keep Z"), save it the moment it is made, unprompted: `./factory memory add "<title>" "<the decision and why>"`. `.factory/memory.md` has an Index a session reads at its start, one line per decision still true, and the full entries below it. Open an entry with `./factory memory show <id>` when a ticket touches it; never read the file whole. When a new decision replaces an old one, `./factory memory supersede <id> "<title>" "<text>"` retires the old line and keeps its text. The index is capped at 120 lines, so retire what newer decisions replaced. Before merging any PR, read the Index for decisions that bear on the merge.
 
 The same file has a `# Try it yourself` section for what a person needs to open this project and
 use it: the url it runs on, the account to sign in as, what data is seeded. Add a line there the

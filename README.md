@@ -113,8 +113,9 @@ sees a change.
 ## Where decisions live
 
 `.factory/memory.md` holds the choices that stay true after the task that produced them: why the
-CLI never gates, why a Stop hook says a thing once, why the board lives in git. Read it before
-changing behaviour that looks arbitrary - it usually is not.
+CLI never gates, why a Stop hook says a thing once, why the board lives in git. Its Index at the
+top is one line per decision still true; `./factory memory show <id>` opens one. Read the Index
+before changing behaviour that looks arbitrary - it usually is not.
 
 This repository runs the harness on itself, so its own work sits on a board in `.factory/tickets/`.
 Run `./factory next` here like in any other project.

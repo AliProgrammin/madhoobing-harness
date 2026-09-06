@@ -131,6 +131,22 @@ for (const status of [...STATUSES, "done"]) {
   }
 }
 
+// ── the memory index
+// The Index is the part of memory.md a session reads; the entries below it are opened by id
+// when a ticket touches one. Only the index goes back in, never the file.
+const memoryIndex = [];
+try {
+  const text = fs.readFileSync(path.join(root, ".factory", "memory.md"), "utf8");
+  const section = text.split(/^## Index\s*$/m)[1];
+  if (section) {
+    for (const line of section.split(/^## /m)[0].split("\n")) {
+      if (/^- D\d{3} /.test(line)) memoryIndex.push("  " + line.slice(2));
+    }
+  }
+} catch {
+  // no memory file, or the shape before version 14: nothing to inject
+}
+
 // ── what to do next, from the CLI rather than guessed at here
 let hint = "";
 const cli = path.join(root, ".factory", "cli.mjs");
@@ -168,6 +184,10 @@ say(
       : "No green check run is recorded on any ticket. Treat every check as red until you run it and watch it exit 0.",
     "",
     "Nothing above is proof that a check is green now. Re-run what your change can reach.",
+    "",
+    memoryIndex.length ? "The memory index - open an entry with ./factory memory show <id> when a ticket touches it:" : "",
+    ...memoryIndex,
+    "",
     hint ? `Next: ${hint}` : "",
   ]
     .join("\n")

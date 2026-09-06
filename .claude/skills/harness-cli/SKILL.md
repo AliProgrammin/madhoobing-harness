@@ -162,6 +162,26 @@ the file anatomy, the id scheme, and the milestone format.
 
 **Done when:** someone who was not in the conversation could pick the ticket up.
 
+## Memory: the index and the entries
+
+`.factory/memory.md` is three parts. `## Index` is generated, one line per decision that is
+still true, and it is all a session reads at the start. `## Entries` holds every decision in
+full, dated, under `### D012 - <date> - <title>`, append-only. `# Try it yourself` is the
+person's section. The commands:
+
+```
+./factory memory add "<title>" "<the decision and why>"      write a decision
+./factory memory supersede D012 "<title>" "<text>"           retire D012, add the new one
+./factory memory show D012                                    open one entry
+./factory memory list                                         the index
+./factory memory index                                        rebuild the index
+./factory memory migrate                                      convert a pre-14 file once
+```
+
+`add` warns from 100 index lines and refuses at 120: retire what a newer decision replaced with
+`supersede`. A superseded entry keeps its text and leaves the index. After a compaction the
+recovery hook injects the index, never the file.
+
 ## What `next` returns
 
 The CLI reports the state of the board and hands back an instruction. It never reads your source,
