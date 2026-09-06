@@ -161,6 +161,11 @@ function webHandlers(core: Record<string, Handler>): Record<string, Handler> {
       await realInside((await project(id)).path, rel)
       return fileUrl(id, rel)
     },
+    // No nativeImage here: the browser is handed the file and scales it itself.
+    'files:thumb': async (id: string, rel: string) => {
+      await realInside((await project(id)).path, rel)
+      return fileUrl(id, rel)
+    },
     'preview:show': (_bounds: unknown, url: string) => {
       if (url && url !== previewUrl) openInPreview(url)
       return true

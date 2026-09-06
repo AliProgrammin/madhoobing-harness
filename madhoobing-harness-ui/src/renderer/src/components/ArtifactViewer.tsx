@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { Icon } from '../icons'
+import { useWindow } from '../window'
 import { clean, markdown } from '../sanitize'
 import type { Artifact, OfficeDoc, Project } from '@shared/types'
 
@@ -8,6 +9,11 @@ const MARKDOWN = /\.(md|markdown)$/i
 const OFFICE = new Set(['.docx', '.xlsx'])
 /** Rows an Excel sheet shows before you ask for the rest. */
 const ROWS = 500
+/** Lines a text file shows before you ask for the rest. */
+const LINES = 5000
+/** A code line's height and the gutter before it, from `.code` in styles.css. */
+const LINE = 12 * 1.7
+const GUTTER = 54
 
 /** One artifact, drawn the way its format asks for: a page or a pdf in a frame, a Word or
  *  Excel file after the main process converted it, text as markdown, json or code, images
@@ -194,20 +200,55 @@ function Text({ text, artifact }: { text: string; artifact: Artifact }): React.J
       }
     return text.split('\n')
   }, [text, artifact.ext, artifact.name])
+  const [all, setAll] = useState(false)
+  const shown = useMemo(() => (all || lines.length <= LINES ? lines : lines.slice(0, LINES)), [lines, all])
   if (html)
     return (
       <div className="scroll fill" style={{ padding: '20px 30px' }}>
         <div className="doc" dangerouslySetInnerHTML={{ __html: html }} />
       </div>
     )
+  return <Code lines={shown} total={lines.length} onAll={() => setAll(true)} />
+}
+
+/** Lines with a gutter, windowed: a long line wraps in place, so its height is how many
+ *  rows it takes at the pane's width, in the font's own character width. */
+function Code({ lines, total, onAll }: { lines: string[]; total: number; onAll: () => void }): React.JSX.Element {
+  const [charW, setCharW] = useState(7.2)
+  const count = useCallback(() => lines.length, [lines])
+  const heightOf = useCallback(
+    (i: number, width: number) => Math.max(1, Math.ceil(lines[i].length / Math.max(1, Math.floor((width - GUTTER) / charW)))) * LINE,
+    [lines, charW],
+  )
+  const { ref, win } = useWindow(count, heightOf)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const cs = getComputedStyle(el)
+    const c = document.createElement('canvas').getContext('2d')!
+    c.font = `${cs.fontSize} ${cs.fontFamily}`
+    setCharW(c.measureText('0').width)
+  }, [ref])
   return (
-    <div className="scroll fill code">
-      {lines.map((l, i) => (
-        <div key={i}>
-          <span>{i + 1}</span>
+    <div className="scroll fill code" ref={ref}>
+      <div style={{ height: win.top }} />
+      {lines.slice(win.start, win.end).map((l, i) => (
+        <div key={win.start + i}>
+          <span>{win.start + i + 1}</span>
           <span>{l}</span>
         </div>
       ))}
+      <div style={{ height: win.bottom }} />
+      {lines.length < total && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
+          <span className="dim3" style={{ fontSize: 12 }}>
+            First {lines.length} of {total} lines
+          </span>
+          <button className="btn btn-sm" onClick={onAll}>
+            Show all {total} lines
+          </button>
+        </div>
+      )}
     </div>
   )
 }

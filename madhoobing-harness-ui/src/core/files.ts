@@ -109,13 +109,19 @@ export function editable(file: string): boolean {
   return TEXT.has(path.extname(file).toLowerCase())
 }
 
+/** The most text the page is handed at once. A bigger file belongs to the app that owns it. */
+export const MAX_TEXT = 8 * 1024 * 1024
+
 export async function read(root: string, rel: string): Promise<{ text: string | null; kind: string; ext: string; url: string }> {
   const full = await realInside(root, rel)
   const ext = path.extname(full).toLowerCase()
   const kind = kindOf(full)
   const url = 'file://' + full
-  if (TEXT.has(ext)) return { text: await fs.readFile(full, 'utf8'), kind, ext, url }
-  return { text: null, kind, ext, url }
+  if (!TEXT.has(ext)) return { text: null, kind, ext, url }
+  const st = await fs.stat(full)
+  if (st.size > MAX_TEXT)
+    throw new Error(`${path.basename(full)} is ${(st.size / 1048576).toFixed(1)} MB, too big to show here. Use Open elsewhere.`)
+  return { text: await fs.readFile(full, 'utf8'), kind, ext, url }
 }
 
 /** A Word or Excel file as something the page can draw: docx as html, xlsx as rows per
@@ -167,15 +173,18 @@ export async function artifacts(root: string): Promise<Artifact[]> {
     } catch {
       return
     }
-    for (const e of entries) {
-      if (e.name.startsWith('.')) continue
+    const plain = entries.filter((e) => !e.name.startsWith('.'))
+    // One stat per file, a whole folder's at once, and its folders walked at the same time:
+    // thousands in a row is what made the list slow to appear.
+    const stats = await Promise.all(plain.map((e) => (e.isDirectory() ? null : fs.stat(inside(root, path.join(rel, e.name))))))
+    const below: Promise<void>[] = []
+    for (const [i, e] of plain.entries()) {
       const childRel = path.join(rel, e.name)
-      if (e.isDirectory()) {
-        if (depth > 0) await walk(childRel, depth - 1)
+      const st = stats[i]
+      if (!st) {
+        if (depth > 0) below.push(walk(childRel, depth - 1))
         continue
       }
-      const full = inside(root, childRel)
-      const st = await fs.stat(full)
       out.push({
         name: e.name,
         path: childRel,
@@ -185,6 +194,7 @@ export async function artifacts(root: string): Promise<Artifact[]> {
         kind: kindOf(e.name),
       })
     }
+    await Promise.all(below)
   }
 
   await walk(base, 3)

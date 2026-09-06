@@ -2,7 +2,7 @@ import { describe, expect, it, beforeAll } from 'vitest'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { realInside, write, read } from '../src/core/files'
+import { MAX_TEXT, realInside, write, read } from '../src/core/files'
 
 // A symlink inside the project is a path that says one thing and points at another. Every
 // reader and writer must refuse it the way it refuses `..`.
@@ -47,5 +47,14 @@ describe('write and read', () => {
   it('still write and read a real file', async () => {
     await write(root, 'notes.md', 'hello')
     expect((await read(root, 'notes.md')).text).toBe('hello')
+  })
+  it('refuse a text file over the cap and name Open elsewhere', async () => {
+    await fs.writeFile(path.join(root, 'big.log'), Buffer.alloc(MAX_TEXT + 1, 0x61))
+    await expect(read(root, 'big.log')).rejects.toThrow('Open elsewhere')
+    expect((await read(root, 'big.log').catch((e: Error) => e.message))).toContain('big.log')
+  })
+  it('never read a file with no text viewer', async () => {
+    await fs.writeFile(path.join(root, 'huge.zip'), Buffer.alloc(MAX_TEXT * 2, 0))
+    expect((await read(root, 'huge.zip')).text).toBeNull()
   })
 })

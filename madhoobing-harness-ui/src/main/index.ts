@@ -1,8 +1,9 @@
 // Main process: the window, the IPC surface, and the embedded browser. Everything that
 // does not need Electron lives in ../core and is told about this host once.
-import { app, BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, net, protocol, shell, nativeTheme } from 'electron'
+import { app, BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, nativeImage, net, protocol, shell, nativeTheme } from 'electron'
 import type { WebContents } from 'electron'
 import { contextMenu, type MenuContext } from '../core/menu'
+import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setHost } from '../core/host.js'
@@ -197,6 +198,27 @@ function handle(channel: string, fn: Handler): void {
   })
 }
 
+/** Thumbnails by real path, each with the mtime it was made from. A tile that scrolls back
+ *  into view costs one stat. Bounded, because a project can hold thousands. */
+const THUMBS = new Map<string, { mtime: number; url: string }>()
+const THUMB_PX = 320
+
+/** A small picture of a file for a tile: the OS's own thumbnail where it makes one, else the
+ *  image itself scaled down here. The page never decodes a full-size file for a tile. A
+ *  format neither can read, an svg say, is handed over as its url. */
+async function thumbnail(full: string): Promise<string> {
+  const st = await fs.stat(full)
+  const hit = THUMBS.get(full)
+  if (hit && hit.mtime === st.mtimeMs) return hit.url
+  let img = await nativeImage.createThumbnailFromPath(full, { width: THUMB_PX, height: THUMB_PX }).catch(() => nativeImage.createEmpty())
+  if (img.isEmpty()) img = nativeImage.createFromPath(full)
+  if (!img.isEmpty() && img.getSize().width > THUMB_PX) img = img.resize({ width: THUMB_PX })
+  const url = img.isEmpty() ? pathToFileURL(full).href : img.toDataURL()
+  if (THUMBS.size >= 400) THUMBS.delete(THUMBS.keys().next().value!)
+  THUMBS.set(full, { mtime: st.mtimeMs, url })
+  return url
+}
+
 /** The channels only Electron can answer: the OS folder dialog, the Finder, the browser
  *  view and the OS theme. Everything else is in the core table. */
 function electronHandlers(): Record<string, Handler> {
@@ -238,6 +260,11 @@ function electronHandlers(): Record<string, Handler> {
       if (!p) throw new Error('Unknown project')
       await files.realInside(p.path, rel)
       return `harness-file://${id}/${rel.split(path.sep).map(encodeURIComponent).join('/')}`
+    },
+    'files:thumb': async (id: string, rel: string) => {
+      const p = await registry.get(id)
+      if (!p) throw new Error('Unknown project')
+      return thumbnail(await files.realInside(p.path, rel))
     },
     'preview:show': (bounds: { x: number; y: number; width: number; height: number }, url: string) => {
       const view = ensurePreview()

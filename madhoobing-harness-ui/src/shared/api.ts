@@ -77,6 +77,8 @@ export function makeApi(call: Call, on: On, platform: string) {
       /** A url a frame in the page may load: a pdf or an html page from the project. */
       frame: (id: string, rel: string) => call<string>('files:frame', id, rel),
       office: (id: string, rel: string) => call<OfficeDoc>('files:office', id, rel),
+      /** A small picture of an image or a video for a tile, never the file itself. */
+      thumb: (id: string, rel: string) => call<string>('files:thumb', id, rel),
     },
     lavish: {
       sessions: () => call<LavishSession[]>('lavish:sessions'),

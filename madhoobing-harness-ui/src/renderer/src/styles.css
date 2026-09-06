@@ -403,7 +403,12 @@ svg{display:block;flex:none}
 .art:hover{border-color:var(--accent-line);transform:translateY(-2px)}
 .art-thumb{height:152px;background:var(--sunken);position:relative;overflow:hidden;border-bottom:1px solid var(--line-soft)}
 .art-meta{padding:10px 11px}
-.art-name{font-weight:550;font-size:12.5px;letter-spacing:-.1px}
+.art-name{font-weight:550;font-size:12.5px;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The tiles pane: one tile per row at the list's width, the same height each so only the
+   rows in view are drawn. TILE and GAP in ArtifactsPanel.tsx are these numbers. */
+.tree .gallery{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.tree .art{height:208px}
+.art[aria-current="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .art-sub{font:11px/1 var(--f-mono);color:var(--text-3);margin-top:4px;display:flex;gap:8px}
 .badge-need{
   position:absolute;top:8px;right:8px;z-index:2;height:21px;padding:0 8px;border-radius:var(--r-full);
@@ -648,6 +653,7 @@ svg{display:block;flex:none}
   .panel-pad{padding:10px 10px 30px}
   .panel-row{flex-direction:column}
   .tree{width:100%;max-height:40vh;border-right:0;border-bottom:1px solid var(--line)}
+  .arts-split{flex-direction:column}
   .ed-body{padding:16px 14px 40px}
   .toolbar{flex-wrap:wrap}
   .toolbar .eyebrow{white-space:nowrap}

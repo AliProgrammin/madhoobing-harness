@@ -32,3 +32,21 @@ export function groupArtifacts(items: Artifact[]): Group[] {
     })
     .sort((a, b) => b.mtime - a.mtime)
 }
+
+/** One row of the grouped list: a group's heading, or a file under an open group. */
+export type Row = { group: Group } | { item: Artifact }
+
+/** The groups as the rows the list draws, closed groups as their heading alone. */
+export function rowsOf(groups: Group[], closed: Set<string>): Row[] {
+  const rows: Row[] = []
+  for (const group of groups) {
+    rows.push({ group })
+    if (!closed.has(group.id)) for (const item of group.items) rows.push({ item })
+  }
+  return rows
+}
+
+/** True when a fresh walk found the same files, unchanged: nothing to redraw. */
+export function sameArtifacts(a: Artifact[], b: Artifact[]): boolean {
+  return a.length === b.length && a.every((x, i) => x.path === b[i].path && x.mtime === b[i].mtime && x.size === b[i].size)
+}

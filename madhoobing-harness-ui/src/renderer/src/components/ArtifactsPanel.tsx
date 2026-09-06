@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Icon } from '../icons'
-import { groupArtifacts } from '../artifacts'
+import { groupArtifacts, rowsOf, sameArtifacts, type Group } from '../artifacts'
+import { useWindow } from '../window'
 import { ArtifactViewer } from './ArtifactViewer'
 import type { Artifact, Project } from '@shared/types'
 
@@ -33,10 +34,23 @@ const ICONS: Record<Artifact['kind'], 'globe' | 'art' | 'eye' | 'file'> = {
 type Layout = 'grid' | 'list'
 /** The layout you last chose on the toggle, kept on this machine. */
 const LAYOUT = 'harness.artifacts.layout'
+/** The list refreshes at most this often while agents write. */
+const REFRESH = 2000
+/** Row heights the list is windowed by: `.tnode` is 24px, a group heading has 6px above it. */
+const ROW = 24
+const HEADING = 30
+/** The tiles pane, from styles.css: a tile's height, the gap, and the narrowest tile. */
+const TILE = 208
+const GAP = 10
+const MIN_TILE = 200
+/** How many tiles the css grid fits in a row of that width. */
+const cols = (width: number): number => Math.max(1, Math.floor((width + GAP) / (MIN_TILE + GAP)))
 
-export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Element {
-  const { states, set, say } = useStore()
-  const state = states[project.id]
+/** The board's pushes change the store, not this list: the panel reads only what it needs
+ *  and refreshes its own list from the watcher, at most once every two seconds. */
+export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { project: Project }): React.JSX.Element {
+  const set = useStore((s) => s.set)
+  const say = useStore((s) => s.say)
   const [items, setItems] = useState<Artifact[] | null>(null)
   const [kind, setKind] = useState('all')
   const [query, setQuery] = useState('')
@@ -46,17 +60,33 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
 
   useEffect(() => {
     let live = true
-    void window.harness.files.artifacts(project.id).then((r) => {
-      if (!live) return
-      const list = r.ok ? r.data : []
-      setItems(list)
-      // The newest file is the one you came to see: it is open before you pick anything.
-      setSelected((s) => s ?? (list.length ? list.reduce((m, a) => (a.mtime > m.mtime ? a : m)).path : null))
+    let last = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const load = (): void => {
+      last = Date.now()
+      void window.harness.files.artifacts(project.id).then((r) => {
+        if (!live) return
+        const list = r.ok ? r.data : []
+        // The same files with the same mtimes is the same list: nothing to redraw.
+        setItems((prev) => (prev && sameArtifacts(prev, list) ? prev : list))
+        // The newest file is the one you came to see: it is open before you pick anything.
+        setSelected((s) => s ?? (list.length ? list.reduce((m, a) => (a.mtime > m.mtime ? a : m)).path : null))
+      })
+    }
+    load()
+    const off = window.harness.on('project:changed', (id: string) => {
+      if (id !== project.id || timer) return
+      timer = setTimeout(() => {
+        timer = null
+        load()
+      }, Math.max(0, last + REFRESH - Date.now()))
     })
     return () => {
       live = false
+      off()
+      if (timer) clearTimeout(timer)
     }
-  }, [project.id, state])
+  }, [project.id])
 
   const match = FILTERS.find((f) => f[0] === kind)?.[2] ?? (() => true)
   const q = query.trim().toLowerCase()
@@ -70,13 +100,16 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
     localStorage.setItem(LAYOUT, l)
   }
 
-  const toggle = (id: string): void =>
-    setClosed((s) => {
-      const next = new Set(s)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  const toggle = useCallback(
+    (id: string): void =>
+      setClosed((s) => {
+        const next = new Set(s)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      }),
+    [],
+  )
 
   const openInBrowser = (a: Artifact): void => {
     set('tab', 'browser')
@@ -149,149 +182,200 @@ export function ArtifactsPanel({ project }: { project: Project }): React.JSX.Ele
         </div>
       </div>
 
-      {layout === 'grid' ? (
-        <div className="scroll arts-grid">
-          {shown.length ? (
-            <div className="gallery">
-              {shown.map((a) => (
-                <div
-                  className="art"
-                  key={a.path}
-                  onClick={() => {
-                    setSelected(a.path)
-                    setLayout('list')
-                  }}
-                >
-                  <div className="art-thumb">
-                    <Thumb project={project} artifact={a} />
-                  </div>
-                  <div className="art-meta">
-                    <div className="art-name">{a.name}</div>
-                    <div className="art-sub">
-                      <span>
-                        {a.kind === 'design' ? 'Design mock' : a.kind === 'video' ? 'Recording' : a.kind === 'image' ? 'Image' : a.ext.slice(1) || 'file'}
-                      </span>
-                      <span className="dim3">
-                        · {KB(a.size)} · {ago(a.mtime)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+      <div className="arts-split">
+        <nav className="tree" aria-label="Artifacts">
+          {!shown.length ? (
+            <div className="tree-body scroll">{empty}</div>
+          ) : layout === 'grid' ? (
+            <Tiles project={project} items={shown} selected={selected} onSelect={setSelected} />
           ) : (
-            empty
+            <Tree groups={groups} closed={closed} selected={selected} onToggle={toggle} onSelect={setSelected} />
+          )}
+        </nav>
+
+        <div className="editor">
+          {current ? (
+            <>
+              <div className="ed-head">
+                <span className="chip" title={current.path}>
+                  {current.name}
+                </span>
+                <span className="dim3" style={{ fontSize: 11.5 }}>
+                  {KB(current.size)} · {ago(current.mtime)}
+                </span>
+                <div className="spacer" />
+                {current.kind === 'design' && (
+                  <button className="btn btn-sm" onClick={() => openInBrowser(current)}>
+                    <Icon name="globe" size={12} />
+                    Open in browser
+                  </button>
+                )}
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => void window.harness.files.open(project.id, current.path)}
+                >
+                  Open elsewhere
+                </button>
+              </div>
+              <div className="ed-body scroll" style={{ padding: 0, display: 'flex', minHeight: 0 }}>
+                <ArtifactViewer project={project} artifact={current} />
+              </div>
+            </>
+          ) : (
+            <div className="empty" style={{ marginTop: 70 }}>
+              <div className="empty-glyph">
+                <Icon name="art" size={20} />
+              </div>
+              <h3>Pick an artifact</h3>
+              <p>The list is grouped by the ticket a file belongs to. Pick one and it shows here.</p>
+            </div>
           )}
         </div>
-      ) : (
-        <div className="arts-split">
-          <nav className="tree" aria-label="Artifacts">
-            <div className="tree-body scroll">
-              {groups.length
-                ? groups.map((g) => {
-                    const open = !closed.has(g.id)
-                    return (
-                      <div key={g.id}>
-                        <button className="tnode agroup" aria-expanded={open} onClick={() => toggle(g.id)}>
-                          <span className="twist">
-                            <Icon name="chev" size={11} />
-                          </span>
-                          <span className="tname">{g.id}</span>
-                          <span className="mono dim3" style={{ fontSize: 10.5 }}>
-                            {g.items.length}
-                          </span>
-                        </button>
-                        {open &&
-                          g.items.map((a) => (
-                            <button
-                              key={a.path}
-                              className="tnode"
-                              aria-current={current?.path === a.path}
-                              title={a.name}
-                              style={{ paddingLeft: 18 }}
-                              onClick={() => setSelected(a.path)}
-                            >
-                              <span className="ticon">
-                                <Icon name={ICONS[a.kind]} size={12.5} />
-                              </span>
-                              <span className="tname">{a.name}</span>
-                              <span className="mono dim3" style={{ fontSize: 10.5 }}>
-                                {ago(a.mtime)}
-                              </span>
-                            </button>
-                          ))}
-                      </div>
-                    )
-                  })
-                : empty}
-            </div>
-          </nav>
+      </div>
+    </div>
+  )
+})
 
-          <div className="editor">
-            {current ? (
-              <>
-                <div className="ed-head">
-                  <span className="chip" title={current.path}>
-                    {current.name}
-                  </span>
-                  <span className="dim3" style={{ fontSize: 11.5 }}>
-                    {KB(current.size)} · {ago(current.mtime)}
-                  </span>
-                  <div className="spacer" />
-                  {current.kind === 'design' && (
-                    <button className="btn btn-sm" onClick={() => openInBrowser(current)}>
-                      <Icon name="globe" size={12} />
-                      Open in browser
-                    </button>
-                  )}
-                  <button
-                    className="btn btn-sm btn-ghost"
-                    onClick={() => void window.harness.files.open(project.id, current.path)}
-                  >
-                    Open elsewhere
-                  </button>
-                </div>
-                <div className="ed-body scroll" style={{ padding: 0, display: 'flex', minHeight: 0 }}>
-                  <ArtifactViewer project={project} artifact={current} />
-                </div>
-              </>
-            ) : (
-              <div className="empty" style={{ marginTop: 70 }}>
-                <div className="empty-glyph">
-                  <Icon name="art" size={20} />
-                </div>
-                <h3>Pick an artifact</h3>
-                <p>The list is grouped by the ticket a file belongs to. Pick one and it shows here.</p>
-              </div>
-            )}
-          </div>
-        </div>
+/** The grouped list, windowed: the rows in view and two spacers for the rest. */
+function Tree({
+  groups,
+  closed,
+  selected,
+  onToggle,
+  onSelect,
+}: {
+  groups: Group[]
+  closed: Set<string>
+  selected: string | null
+  onToggle: (id: string) => void
+  onSelect: (path: string) => void
+}): React.JSX.Element {
+  const rows = useMemo(() => rowsOf(groups, closed), [groups, closed])
+  const count = useCallback(() => rows.length, [rows])
+  const heightOf = useCallback((i: number) => ('group' in rows[i] ? HEADING : ROW), [rows])
+  const { ref, win } = useWindow(count, heightOf)
+  return (
+    <div className="tree-body scroll" ref={ref}>
+      <div style={{ height: win.top }} />
+      {rows.slice(win.start, win.end).map((row) =>
+        'group' in row ? (
+          <button
+            key={row.group.id}
+            className="tnode agroup"
+            aria-expanded={!closed.has(row.group.id)}
+            onClick={() => onToggle(row.group.id)}
+          >
+            <span className="twist">
+              <Icon name="chev" size={11} />
+            </span>
+            <span className="tname">{row.group.id}</span>
+            <span className="mono dim3" style={{ fontSize: 10.5 }}>
+              {row.group.items.length}
+            </span>
+          </button>
+        ) : (
+          <button
+            key={row.item.path}
+            className="tnode"
+            aria-current={selected === row.item.path}
+            title={row.item.name}
+            style={{ paddingLeft: 18 }}
+            onClick={() => onSelect(row.item.path)}
+          >
+            <span className="ticon">
+              <Icon name={ICONS[row.item.kind]} size={12.5} />
+            </span>
+            <span className="tname">{row.item.name}</span>
+            <span className="mono dim3" style={{ fontSize: 10.5 }}>
+              {ago(row.item.mtime)}
+            </span>
+          </button>
+        ),
       )}
+      <div style={{ height: win.bottom }} />
     </div>
   )
 }
 
-/** Images and video get their own frame as the thumbnail; everything else gets a mark
- *  that says what it is rather than a grey rectangle pretending to be a preview. */
+/** The tiles, windowed by row: the columns follow the pane's width the way the css grid
+ *  fills it, so a row here is a row on screen. */
+function Tiles({
+  project,
+  items,
+  selected,
+  onSelect,
+}: {
+  project: Project
+  items: Artifact[]
+  selected: string | null
+  onSelect: (path: string) => void
+}): React.JSX.Element {
+  const count = useCallback((width: number) => Math.ceil(items.length / cols(width)), [items])
+  const heightOf = useCallback(() => TILE + GAP, [])
+  const { ref, win } = useWindow(count, heightOf, 2)
+  const n = cols(win.width)
+  return (
+    <div className="tree-body scroll" ref={ref}>
+      <div style={{ height: win.top }} />
+      <div className="gallery">
+        {items.slice(win.start * n, win.end * n).map((a) => (
+          <div className="art" key={a.path} aria-current={selected === a.path} onClick={() => onSelect(a.path)}>
+            <div className="art-thumb">
+              <Thumb project={project} artifact={a} />
+            </div>
+            <div className="art-meta">
+              <div className="art-name">{a.name}</div>
+              <div className="art-sub">
+                <span>
+                  {a.kind === 'design' ? 'Design mock' : a.kind === 'video' ? 'Recording' : a.kind === 'image' ? 'Image' : a.ext.slice(1) || 'file'}
+                </span>
+                <span className="dim3">
+                  · {KB(a.size)} · {ago(a.mtime)}
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ height: win.bottom }} />
+    </div>
+  )
+}
+
+/** Thumbnails already fetched, by path and mtime, so a tile that scrolls back costs nothing. */
+const THUMBS = new Map<string, string>()
+
+/** Images and video get a small picture the main process made as the thumbnail; everything
+ *  else gets a mark that says what it is rather than a grey rectangle pretending to be a
+ *  preview. A tile asks only once it is drawn, which is only once it is in view. */
 function Thumb({ project, artifact }: { project: Project; artifact: Artifact }): React.JSX.Element {
-  const [url, setUrl] = useState<string | null>(null)
+  const key = `${artifact.path}@${artifact.mtime}`
+  const [url, setUrl] = useState<string | null>(() => THUMBS.get(key) ?? null)
   useEffect(() => {
+    if (artifact.kind !== 'image' && artifact.kind !== 'video') return
+    const hit = THUMBS.get(key)
+    if (hit) {
+      setUrl(hit)
+      return
+    }
     let live = true
-    if (artifact.kind === 'image' || artifact.kind === 'video')
-      void window.harness.files.read(project.id, artifact.path).then((r) => {
-        if (live && r.ok) setUrl(r.data.url)
-      })
+    void window.harness.files.thumb(project.id, artifact.path).then((r) => {
+      if (!r.ok) return
+      if (THUMBS.size >= 400) THUMBS.delete(THUMBS.keys().next().value!)
+      THUMBS.set(key, r.data)
+      if (live) setUrl(r.data)
+    })
     return () => {
       live = false
     }
-  }, [project.id, artifact.path, artifact.kind])
+  }, [project.id, artifact.path, artifact.kind, key])
 
   if (artifact.kind === 'image' && url)
     return <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-  if (artifact.kind === 'video' && url)
+  if (artifact.kind === 'video')
     return (
       <>
-        <video src={url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted />
+        {url && <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
         <div className="play">
           <i>
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
