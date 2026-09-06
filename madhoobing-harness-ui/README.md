@@ -63,8 +63,20 @@ npm install
 npm run dev          # the app, with hot reload
 npm run check        # every check, offscreen: nothing appears on your screen
 npm run web -- --projects <dir> --port 8080   # the same app in a browser, no Electron
-npm run dist         # a signed-by-nobody .dmg in dist/
+npm run dist         # a certificate-signed .dmg in dist/
 ```
+
+Mac packages require a persistent code-signing certificate in Keychain. This machine uses
+its existing local `RecordBox Dev Signing` certificate. On another build machine, set
+`HARNESS_SIGN_IDENTITY` to the 40-character SHA-1 fingerprint of its signing certificate.
+Keep that certificate across updates. Missing certificates fail the build; ad hoc signing
+is refused because it changes the identity used for macOS privacy access. This local
+certificate does not provide Developer ID notarization.
+
+`npm run check:signing` changes a copied package and checks that both builds satisfy the
+same signed identity. It also rejects an unlisted ad hoc copy. Two exact historical local
+build hashes remain accepted during the transition for existing herdr sessions. Do not
+extend that list automatically or remove it while those sessions still use Documents.
 
 `npm run web` asks for a password. The first visit sets it: the page asks for the setup
 token the server wrote to `~/.harness-ui/setup-token`, then the password. After that every
