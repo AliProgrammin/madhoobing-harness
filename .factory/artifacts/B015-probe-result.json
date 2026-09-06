@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "checks": [
+    "read AGENTS.md",
+    "read .factory/hooks/engine.mjs",
+    "read .factory/hooks/verify-reminder.mjs",
+    "read .claude/skills/impeccable/scripts/hook.mjs",
+    "project write and read-back",
+    "execute .factory/hooks/cloud-guard.mjs",
+    "execute scripts/sst-guard.mjs",
+    "Chromium launch, page, close"
+  ]
+}

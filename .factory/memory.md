@@ -82,6 +82,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D074 2026-09-05 - Tickets are vertical slices, never layers
 - D075 2026-09-05 - M7 answers from the plan review
 - D076 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
+- D077 2026-09-06 - Close Harness before the approved recovery install
 
 ## Entries
 
@@ -574,6 +575,10 @@ the user requires the orchestrator to wait for its own running agents and render
 ### D076 - 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
 
 **memory.md gets a generated index; project skills are the agent's own.** The user said yes to the memory design: an index at the top, one dated line per decision still true, capped at 120 lines, full entries below and append-only, a superseded entry leaves the index, sessions read the index alone. For skills the user said: the agent creates project skills and uses them by itself, no approval step. So a project skill is written inside the project, listed in the agreement's Skills region at once, and loaded like any skill; `update` never touches it. (C007, C008)
+
+### D077 - 2026-09-06 - Close Harness before the approved recovery install
+
+The user approved the verified Harness build installation and restart of only the Agentic-lab herdr server. Close Harness before replacing the app. Preserve the affected session continuation details and leave other project servers running.
 
 # Try it yourself
 

@@ -1,0 +1,65 @@
+{
+  "project": "/Users/alihussain/Documents/Projects/Agentic-lab",
+  "claudeResume": "bbd18b6f-77cc-4478-a6b2-2c2c7610f4f5",
+  "claudeEarlierSession": "68e02dd0-3e7d-4283-9bf1-16df460927b8",
+  "codexResume": "01a06ff9-2239-77b1-b8d1-5c6f76f10d1a",
+  "codexSessionStore": "/Users/alihussain/.codex-personal",
+  "oldServerPid": 5086,
+  "oldAppPid": 57621,
+  "panes": [
+    {
+      "agent": "claude",
+      "agent_status": "idle",
+      "cwd": "/Users/alihussain/Documents/Projects/Agentic-lab",
+      "focused": true,
+      "foreground_cwd": "/Users/alihussain/Documents/Projects/Agentic-lab",
+      "pane_id": "w1:p1",
+      "revision": 21694,
+      "scroll": {
+        "max_offset_from_bottom": 0,
+        "offset_from_bottom": 0,
+        "viewport_rows": 75
+      },
+      "tab_id": "w1:t1",
+      "terminal_id": "term_65a02bca936f21",
+      "terminal_title": "\u2733 Agentic system Batelco Instagram replication",
+      "terminal_title_stripped": "Agentic system Batelco Instagram replication",
+      "workspace_id": "w1"
+    },
+    {
+      "agent": "codex",
+      "agent_status": "idle",
+      "cwd": "/Users/alihussain/Documents/Projects/Agentic-lab",
+      "focused": false,
+      "foreground_cwd": "/Users/alihussain/Documents/Projects/Agentic-lab",
+      "pane_id": "w1:pB",
+      "revision": 5,
+      "scroll": {
+        "max_offset_from_bottom": 939,
+        "offset_from_bottom": 0,
+        "viewport_rows": 75
+      },
+      "tab_id": "w1:tB",
+      "terminal_id": "term_65a6fd9c976d88",
+      "terminal_title": "Agentic-lab",
+      "terminal_title_stripped": "Agentic-lab",
+      "workspace_id": "w1"
+    },
+    {
+      "agent_status": "unknown",
+      "cwd": "/Users/alihussain/Documents/Projects/Agentic-lab",
+      "focused": false,
+      "foreground_cwd": "/Users/alihussain/Documents/Projects/Agentic-lab",
+      "pane_id": "w1:pC",
+      "revision": 0,
+      "scroll": {
+        "max_offset_from_bottom": 0,
+        "offset_from_bottom": 0,
+        "viewport_rows": 75
+      },
+      "tab_id": "w1:tC",
+      "terminal_id": "term_65ab814b7c36c9",
+      "workspace_id": "w1"
+    }
+  ]
+}
