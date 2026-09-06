@@ -2544,6 +2544,63 @@ test(".codex/hooks.json wires Stop to the adapter and update puts it back", () =
   assert.ok(!fs.existsSync(path.join(dir, ".codex")), "and uninstall takes the folder away");
 });
 
+// ─────────────────────────────────────────── project skills: what a project taught its agent
+
+const PROJECT_SKILL = `---
+name: deploy-staging
+description: How this project's staging deploy really goes.
+scope: project
+learned-from: F003, F007
+menu: the staging deploy, with the migration step that the docs leave out
+---
+
+# Deploy to staging
+
+Run the migration before the build, or the health check fails on the old schema.
+`;
+
+function writeProjectSkill(dir, name = "deploy-staging") {
+  const folder = path.join(dir, ".claude/skills", name);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "SKILL.md"), PROJECT_SKILL.replace("deploy-staging", name));
+  return folder;
+}
+
+test("a project skill is listed in the agreement under its own block, by sync and by a move to done", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  writeProjectSkill(dir);
+  const s = json(["skills", "sync"], { cwd: dir });
+  assert.deepEqual(s.data.learned, ["deploy-staging"]);
+  let text = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.match(text, /^## Skills this project learned$/m);
+  assert.match(text, /^- `deploy-staging` - the staging deploy, with the migration step that the docs leave out \(learned from F003, F007\)$/m);
+  assert.ok(text.indexOf("## Skills this project learned") > text.indexOf("## Skills\n"), "after the harness skills");
+  const list = json(["skills", "list"], { cwd: dir }).data;
+  assert.deepEqual(list.learned, [{ name: "deploy-staging", summary: "the staging deploy, with the migration step that the docs leave out", learnedFrom: ["F003", "F007"] }]);
+  // a second skill written on the way to done lands without sync
+  writeProjectSkill(dir, "flaky-suite");
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  const done = json(["ticket", "move", "F001", "done"], { cwd: dir }).data;
+  assert.deepEqual(done.skillsSynced, ["flaky-suite"]);
+  text = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.match(text, /^- `flaky-suite` - /m);
+  assert.equal((text.match(/## Skills this project learned/g) || []).length, 1);
+});
+
+test("update and uninstall leave a project skill exactly as it is", () => {
+  const dir = project();
+  const folder = writeProjectSkill(dir);
+  json(["skills", "sync"], { cwd: dir });
+  const before = fs.readFileSync(path.join(folder, "SKILL.md"), "utf8");
+  fs.writeFileSync(path.join(dir, ".factory/version"), "12\n");
+  json(["update", dir]);
+  assert.equal(fs.readFileSync(path.join(folder, "SKILL.md"), "utf8"), before);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /^- `deploy-staging` - /m, "still listed after update");
+  json(["uninstall", dir, "--force"]);
+  assert.ok(fs.existsSync(path.join(folder, "SKILL.md")), "uninstall leaves the project's own skill");
+});
+
 // ─────────────────────────────────────────── memory: an index a session reads
 
 const OLD_MEMORY = `# Product Decisions

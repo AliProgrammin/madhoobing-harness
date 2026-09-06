@@ -226,8 +226,36 @@ function readSkill(from, name) {
     // Stamped into every skill the harness ships, so a project's own skills stay its own
     // even when this CLI is the copy inside .factory and has no templates to compare with.
     ours: String(data.harness) === "true",
+    // A skill this project's agent wrote from its own experience: `scope: project`, with the
+    // tickets it was learned from. Never shipped, never refreshed, listed in its own block.
+    project: String(data.scope) === "project",
+    learnedFrom: String(data["learned-from"] || "").split(",").map((s) => s.trim()).filter(Boolean),
     agreement: agreement ? agreement[1].trim() : "",
   };
+}
+
+/** The skills this project's agent wrote for itself, by name. */
+function projectSkills(dir) {
+  const here = skillsDir(dir);
+  if (!fs.existsSync(here)) return [];
+  return fs
+    .readdirSync(here)
+    .map((n) => readSkill(here, n))
+    .filter((s) => s && s.project)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Re-render the agreement's skills region when a project skill exists that it does not
+ *  list yet. Called on a move to done, because that is when a skill gets written. */
+function syncProjectSkills(root) {
+  const learned = projectSkills(root);
+  if (!learned.length) return null;
+  const file = path.join(root, agreementFile(root));
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  const missing = learned.filter((s) => !text.includes(`- \`${s.name}\` - `));
+  if (!missing.length) return null;
+  writeRegion(root);
+  return missing.map((s) => s.name);
 }
 
 /** Every skill the harness ships, whether or not this project has it.
@@ -292,7 +320,16 @@ function renderRegion(dir) {
         "during grilling, before it gets built.",
       ].join("\n")
     : "";
-  return [SKILLS_OPEN, ...owned, menu, SKILLS_CLOSE].filter(Boolean).join("\n\n") + "\n";
+  const learned = projectSkills(dir);
+  const own = learned.length
+    ? [
+        "## Skills this project learned",
+        "Written by this project's own agents from their experience here, and read like any other skill:",
+        "",
+        ...learned.map((s) => `- \`${s.name}\` - ${s.menu || "(no menu line)"}${s.learnedFrom.length ? ` (learned from ${s.learnedFrom.join(", ")})` : ""}`),
+      ].join("\n")
+    : "";
+  return [SKILLS_OPEN, ...owned, menu, own, SKILLS_CLOSE].filter(Boolean).join("\n\n") + "\n";
 }
 
 /** The headings this region owns: whatever the skills bring with them, plus the list.
@@ -612,18 +649,29 @@ function cmdSkills(positional, flags) {
   }));
 
   if (!sub || sub === "list") {
+    const learned = root ? projectSkills(root).map((s) => ({ name: s.name, summary: s.menu, learnedFrom: s.learnedFrom })) : [];
     return out(
-      { status: "ok", command: "skills list", skills: all },
+      { status: "ok", command: "skills list", skills: all, learned },
       all
         .map((s) => `  ${s.installed ? "on   " : s.yours ? "yours" : "off  "} ${s.name.padEnd(16)}${s.optional ? "optional" : ""}`)
+        .concat(learned.map((s) => `  learned ${s.name.padEnd(14)}${s.learnedFrom.length ? `from ${s.learnedFrom.join(", ")}` : ""}`))
         .join("\n"),
     );
   }
 
   if (sub === "drift") return cmdSkillsDrift(root, positional[0]);
 
+  if (sub === "sync") {
+    const learned = projectSkills(root);
+    const file = writeRegion(root);
+    return out(
+      { status: "ok", command: "skills sync", learned: learned.map((s) => s.name), file },
+      learned.length ? `${file} lists ${learned.length} project skill${learned.length === 1 ? "" : "s"}: ${learned.map((s) => s.name).join(", ")}` : `no project skill to list; ${file} re-rendered`,
+    );
+  }
+
   if (sub !== "enable" && sub !== "disable") {
-    fail("bad-args", "skills takes: list, drift, enable, disable", { command: "factory help skills" });
+    fail("bad-args", "skills takes: list, drift, enable, disable, sync", { command: "factory help skills" });
   }
 
   const name = positional.shift();
@@ -1366,7 +1414,7 @@ const VERSION = "14";
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
-  14: "memory.md has an index a session reads and entries it opens by id: factory memory add, supersede, show, list, index, migrate; the recovery hook injects the index",
+  14: "memory.md has an index a session reads and entries it opens by id (factory memory add, supersede, show, list, index, migrate; the recovery hook injects the index), and a project's own skills, marked scope: project, are listed in the agreement under Skills this project learned",
   13: "the work loop repaired: one agreement without conflicting rules, session claims that next reads, the stop decision as one engine with adapters for Claude Code, Codex and OpenCode",
   12: "shared runtime rules: wait for owned agents and jobs, then verify before ending the task",
   11: "cloud mode has no approval step: the plan goes on the ticket and the build starts",
@@ -1781,6 +1829,8 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 14 as rendered before the project-skills paragraph.
+  "7e51683c09e11d49ec74d6c0dcaa7d72772c5b421a8434f67a0e37618e6b24d7",
   // Version 13 final, before the memory index commands were written in.
   "2248490b1c8bdbfe859deb2f125bfdede067f7e078a90f986e0a27daf05d574f",
   // Version 13 as rendered in the harness repository before `goal done`.
@@ -3058,6 +3108,13 @@ function cmdTicketMove(root, positional) {
         : null;
       // A milestone with no file of its own can still be completed by its tickets, so it is
       // judged the old way rather than not at all.
+      // A skill written on the way to done goes into the agreement now, so the next session
+      // reads it without anyone running sync by hand.
+      const synced = syncProjectSkills(root);
+      if (synced) {
+        body.skillsSynced = synced;
+        human += `\n  the agreement now lists what this project learned: ${synced.join(", ")}`;
+      }
       const standing = ticket.milestone
         ? milestoneStanding(milestone || { id: ticket.milestone, requires: [] }, all)
         : null;
@@ -3578,8 +3635,15 @@ function memoryRead(root) {
   const file = path.join(root, PATHS.memory);
   const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
   const cut = text.search(new RegExp(`^${MEMORY_TRY}\\s*$`, "m"));
-  const head = cut === -1 ? text : text.slice(0, cut);
-  const tail = cut === -1 ? "" : text.slice(cut);
+  let head = cut === -1 ? text : text.slice(0, cut);
+  let tail = cut === -1 ? "" : text.slice(cut);
+  // A dated `## ` section that was appended after the person's section is a decision block,
+  // not a way to try the project: it goes back with the entries, and the tail ends before it.
+  const stray = tail.search(/^## \d{4}-\d{2}-\d{2}\s*-/m);
+  if (stray !== -1) {
+    head += "\n" + tail.slice(stray);
+    tail = tail.slice(0, stray);
+  }
   const entries = [];
   if (/^## Entries\s*$/m.test(head)) {
     const body = head.split(/^## Entries\s*$/m)[1] || "";
@@ -4074,10 +4138,10 @@ const HELP = {
       "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. requires names the milestone's required outcomes in its `requires:` frontmatter, and those tickets alone decide whether it is complete - everything else in the milestone is welcome and not load-bearing. With requires empty, every ticket in the milestone decides, less the ones nothing here can move: cancelled work and work a person owns. That is the whole point of the field. Completion used to mean 'no ticket of mine is outside done/', which one cancelled or handed-over ticket made permanently unreachable, so the signal that says 'this is the natural place to verify' would never fire again. list gives each milestone its ticket counts, marks one whose Goal is still the scaffold placeholder as undefined, and marks a complete one complete. show prints the file plus its tickets grouped by status, what it requires, what is still outstanding and what is no longer blocking it. evidence adds a file that proves the milestone - the verify report at its boundary, a screenshot - to its `## Evidence` section, the same line and the same rules as ticket evidence, and show --json returns it as evidence: [{ date, path, note, local }].",
   },
   skills: {
-    usage: "factory skills list\nfactory skills enable <name>\nfactory skills disable <name>",
+    usage: "factory skills [list|drift|enable <name>|disable <name>|sync]",
     summary: "Turn a project's harness skills on and off. Each change rewrites the agreement.",
     detail:
-      "A skill is a folder under .claude/skills/. On means the harness's copy is there, off means no folder is there, and yours means a folder by that name is there that the project wrote itself - it carries no harness: true stamp, and no harness command touches it. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work.",
+      "sync re-renders the agreement's skills region so a project skill - a folder under .claude/skills/ whose SKILL.md says scope: project, written by this project's own agent from what a ticket taught it, with learned-from naming the tickets - is listed under Skills this project learned. A move to done runs the same render when a new project skill exists. update and uninstall never touch a project skill. A skill is a folder under .claude/skills/. On means the harness's copy is there, off means no folder is there, and yours means a folder by that name is there that the project wrote itself - it carries no harness: true stamp, and no harness command touches it. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work.",
   },
   help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
 };

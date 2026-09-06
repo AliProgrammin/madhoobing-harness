@@ -90,6 +90,16 @@ through the same channel, `.factory/state/outbox.jsonl`. Claude Code hooks refus
 and dangerous commands. Other runtimes must follow these rules without those Claude hooks. When `.factory/config` names `deploy: staging`,
 a deploy to this project's staging is allowed there, and a deploy to nothing else. In cloud mode there is no approval step either: nobody is there to give one. Write the plan into the ticket as text, print the handoff line, and build.
 
+What a ticket taught you about this project becomes a project skill, and it needs nobody's
+approval. At `done`, ask one question: did this ticket repeat a procedure from another ticket in
+this project, or recover from a dead end? If yes, write `.claude/skills/<name>/SKILL.md` with
+`scope: project`, `learned-from: <the ticket ids>` and a one-line `menu` before the report. A
+skill is a lesson, not a log: the working path, the command that finally worked, the trap to
+avoid - no ticket ids, dates or quoted chat in its body. The move to `done` lists it in this
+agreement under "Skills this project learned", and every later session here reads it. Harness
+skills are the harness's and `update` refreshes them; a project skill is this project's and
+nothing refreshes or removes it.
+
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board. The pause is
 the user's alone and it silences every session: never run it to end a push. A finished goal is

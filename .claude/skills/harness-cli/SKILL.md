@@ -162,6 +162,16 @@ the file anatomy, the id scheme, and the milestone format.
 
 **Done when:** someone who was not in the conversation could pick the ticket up.
 
+## Project skills: what this project taught you
+
+A project skill is a folder under `.claude/skills/` that this project's own agent wrote, with
+frontmatter `scope: project`, `learned-from: F012, F019` and a one-line `menu`. Write one at
+`done` when the ticket repeated a procedure from another ticket here or recovered from a dead
+end. The body is the lesson - the working path, the trap, the command - never a log of the ticket.
+The move to `done` renders it into the agreement under "Skills this project learned";
+`./factory skills sync` does the same by hand, and `./factory skills list` shows `learned` rows.
+`update` and `uninstall` never touch a project skill.
+
 ## Memory: the index and the entries
 
 `.factory/memory.md` is three parts. `## Index` is generated, one line per decision that is
