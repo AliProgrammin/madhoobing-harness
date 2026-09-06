@@ -47,38 +47,28 @@ await page.keyboard.press('Escape')
 await page.waitForTimeout(1200)
 check('closing it brings the page back', (await previewSize()) > 0)
 
-// ── artifacts: filters and arrows, working on the same list ─────────────────
+// ── artifacts: filters and the viewer, working on the same list ─────────────
 await page.click('.tab:has-text("Artifacts")')
 await page.waitForTimeout(1500)
 
-const cards = await page.locator('.art').count()
+const rows = '.arts-split .tnode:not(.agroup)'
+const cards = await page.locator(rows).count()
 check('artifacts are listed', cards > 1, `${cards}`)
 
 // Narrowing to images and counting again
 await page.click('.filters .fbtn:has-text("Images")')
 await page.waitForTimeout(500)
-const images = await page.locator('.art').count()
+const images = await page.locator(rows).count()
 check('a filter narrows the shelf', images > 0 && images <= cards, `${images} of ${cards}`)
 
-// Opening one and walking it with the keyboard
-await page.locator('.art').first().click()
-await page.waitForSelector('.veil .pal-input', { timeout: 5000 })
-const positionText = async () => (await page.locator('.veil .pal-input .mono').innerText()).trim()
-check('the viewer says where you are', /1 of \d+/.test(await positionText()), await positionText())
-
-await page.keyboard.press('ArrowRight')
+// Opening one shows it in the pane beside the list
+const first = page.locator(rows).first()
+const name = await first.getAttribute('title')
+await first.click()
 await page.waitForTimeout(600)
-check('right arrow moves to the next one', /2 of \d+/.test(await positionText()), await positionText())
-await page.keyboard.press('ArrowLeft')
-await page.waitForTimeout(600)
-check('left arrow moves back', /1 of \d+/.test(await positionText()), await positionText())
-
-const total = Number((await positionText()).split('of')[1].trim())
-check('arrows walk the filtered list, not everything', total === images, `${total} vs ${images} shown`)
+check('the viewer shows the one you picked', (await page.locator('.ed-head .chip').innerText()).trim() === name, name)
+check('the picked row is marked', (await page.locator(`${rows}[aria-current="true"]`).count()) === 1)
 await page.screenshot({ path: '.factory/artifacts/e2e/25-artifacts.png' })
-await page.keyboard.press('Escape')
-await page.waitForTimeout(400)
-check('escape closes the viewer', (await page.locator('.veil').count()) === 0)
 
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}

@@ -167,7 +167,8 @@ await page.waitForTimeout(150)
 await page.click('.tab:has-text("Artifacts")')
 await page.waitForTimeout(600)
 await shot('07-artifacts')
-const arts = await page.locator('.art').count()
+// The list is the default layout: one row per file under its group heading.
+const arts = await page.locator('.arts-split .tnode:not(.agroup)').count()
 check('artifacts are found on disk', arts > 0, `${arts} artifacts`)
 check('no ticket queue in the artifacts panel', (await page.locator('.panel .attn-card').count()) === 0)
 

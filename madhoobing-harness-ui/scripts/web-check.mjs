@@ -261,20 +261,19 @@ await shot('32-web-file')
 
 // artifacts, through /files on the same origin
 await page.click('.tab:has-text("Artifacts")')
-await page.waitForSelector('.art', { timeout: 5000 })
-const arts = await page.locator('.art').count()
+const rows = '.arts-split .tnode:not(.agroup)'
+await page.waitForSelector(rows, { timeout: 5000 })
+const arts = await page.locator(rows).count()
 check('artifacts are listed', arts === 2, `${arts} artifacts`)
-await page.locator('.art', { hasText: 'shot.png' }).click()
-await page.waitForSelector('.veil img', { timeout: 5000 })
-await page.waitForFunction(() => document.querySelector('.veil img')?.naturalWidth > 0, { timeout: 5000 })
+await page.locator(rows, { hasText: 'shot.png' }).click()
+await page.waitForSelector('.editor img', { timeout: 5000 })
+await page.waitForFunction(() => document.querySelector('.editor img')?.naturalWidth > 0, { timeout: 5000 })
 const img = await page.evaluate(() => {
-  const el = document.querySelector('.veil img')
+  const el = document.querySelector('.editor img')
   return { src: el.getAttribute('src'), width: el.naturalWidth }
 })
 check('an artifact shows through /files on this origin', img.src.startsWith('/files/') && img.width === 2, `${img.src} ${img.width}px`)
 await shot('33-web-artifact')
-await page.keyboard.press('Escape')
-await page.waitForTimeout(200)
 
 // the files route refuses what is outside the project
 const id = img.src.split('/')[2]
