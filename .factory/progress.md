@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 20:08 - B017
+You asked for: Stop the repeated Harness Documents permission popup
+- Installed a stable signing identity to fix the build-to-build permission resets. Signing and packaged app checks pass.
+- Your herdr sessions stayed running.
+- Click Allow once for the new identity. I still need to verify that prompts stop during use.
+
 ## 2026-09-06 19:37 - F037
 You asked for: Add Source Control between the board and herdr, with a toggle, while sessions keep running
 - Built and installed. Source shows files, diffs, staging, commits, and outgoing commits; its toggle state is saved.

@@ -3,7 +3,7 @@ id: B017
 title: Keep Harness Documents permission stable across app builds
 milestone: 
 blocked-by: []
-waiting-on:
+waiting-on: Click Allow on the stable-signature Harness Documents prompt, then verify alternating reads from the installed app and the old Agentic-lab herdr ancestry. Signing checks pass; no end-to-end prompt-loop success is claimed yet.
 owner: agent
 session: 01a0774a-ffff-7d32-acf1-b08bdabc57a6
 ---
@@ -49,3 +49,11 @@ Apple requirement language defines exact code hash matching: https://developer.a
 - 2026-09-06 green: npx electron-builder --mac --dir - exit 0, npm run check:signing - 4 passed, npm run check:packaged - 14 passed, HARNESS_PACKAGE=dist/mac-arm64/Harness.app/Contents/MacOS/Harness npm run check:source-control - 15 passed, codesign --verify --deep --strict -R with the new requirement against both legacy builds - exit 0
 
 Harness was reopened normally without diagnostic flags. Quit was delayed by pending filesystem reads; only remaining installed Harness processes were terminated. The 13 shared herdr servers stayed alive.
+
+## Commits
+
+- b9f3e44 B017 keep the Mac signing identity stable across builds
+
+## Evidence
+
+- 2026-09-06 .factory/artifacts/verify-B017.md
