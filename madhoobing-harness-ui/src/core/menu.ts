@@ -28,7 +28,7 @@ export type MenuEntry =
   | { label: string; enabled: boolean; click: () => void }
 
 /** Build the menu for one right-click. Items that do not apply are disabled, not hidden, so
- *  the menu keeps one shape a person can learn. Link items appear only on a link. */
+ *  the menu keeps one shape a person can learn. Only the link items appear on a link alone. */
 export function contextMenu(params: MenuParams, ctx: MenuContext = {}): MenuEntry[] {
   const items: MenuEntry[] = []
   if (ctx.onReload) {
@@ -40,14 +40,12 @@ export function contextMenu(params: MenuParams, ctx: MenuContext = {}): MenuEntr
     )
   }
   const f = params.editFlags
-  items.push({ label: 'Copy', role: 'copy', enabled: f.canCopy && params.selectionText.length > 0, accelerator: 'CmdOrCtrl+C' })
-  if (params.isEditable) {
-    items.push(
-      { label: 'Paste', role: 'paste', enabled: f.canPaste, accelerator: 'CmdOrCtrl+V' },
-      { label: 'Cut', role: 'cut', enabled: f.canCut && params.selectionText.length > 0, accelerator: 'CmdOrCtrl+X' },
-    )
-  }
-  items.push({ label: 'Select All', role: 'selectAll', enabled: f.canSelectAll, accelerator: 'CmdOrCtrl+A' })
+  items.push(
+    { label: 'Copy', role: 'copy', enabled: f.canCopy && params.selectionText.length > 0, accelerator: 'CmdOrCtrl+C' },
+    { label: 'Paste', role: 'paste', enabled: params.isEditable && f.canPaste, accelerator: 'CmdOrCtrl+V' },
+    { label: 'Cut', role: 'cut', enabled: params.isEditable && f.canCut && params.selectionText.length > 0, accelerator: 'CmdOrCtrl+X' },
+    { label: 'Select All', role: 'selectAll', enabled: f.canSelectAll, accelerator: 'CmdOrCtrl+A' },
+  )
   if (params.linkURL && ctx.onOpenLink) {
     const url = params.linkURL
     items.push(

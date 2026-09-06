@@ -16,16 +16,18 @@ const item = (items: ReturnType<typeof contextMenu>, label: string) =>
   items.find((i) => 'label' in i && i.label === label) as Extract<ReturnType<typeof contextMenu>[number], { label: string }>
 
 describe('the right-click menu', () => {
-  it('in the viewer offers Copy and Select All, and Copy is disabled with nothing selected', () => {
+  it('keeps one shape: Paste and Cut are listed and disabled outside a field, Copy disabled with nothing selected', () => {
     const items = contextMenu(params())
-    expect(labels(items)).toEqual(['Copy', 'Select All'])
+    expect(labels(items)).toEqual(['Copy', 'Paste', 'Cut', 'Select All'])
     expect(item(items, 'Copy').enabled).toBe(false)
+    expect(item(items, 'Paste').enabled).toBe(false)
+    expect(item(items, 'Cut').enabled).toBe(false)
     expect(item(items, 'Select All').enabled).toBe(true)
     const withText = contextMenu(params({ selectionText: 'hello', editFlags: { canCut: false, canCopy: true, canPaste: false, canSelectAll: true } }))
     expect(item(withText, 'Copy').enabled).toBe(true)
   })
 
-  it('adds Paste and Cut only inside a field', () => {
+  it('enables Paste and Cut inside a field when the host allows them', () => {
     const items = contextMenu(params({ isEditable: true, editFlags: { canCut: false, canCopy: false, canPaste: true, canSelectAll: true } }))
     expect(labels(items)).toEqual(['Copy', 'Paste', 'Cut', 'Select All'])
     expect(item(items, 'Paste').enabled).toBe(true)
@@ -34,7 +36,7 @@ describe('the right-click menu', () => {
 
   it('in the browser tab leads with Back, Forward and Reload, and greys out a history that is not there', () => {
     const items = contextMenu(params(), { canGoBack: false, canGoForward: true, onBack() {}, onForward() {}, onReload() {} })
-    expect(labels(items)).toEqual(['Back', 'Forward', 'Reload', '-', 'Copy', 'Select All'])
+    expect(labels(items)).toEqual(['Back', 'Forward', 'Reload', '-', 'Copy', 'Paste', 'Cut', 'Select All'])
     expect(item(items, 'Back').enabled).toBe(false)
     expect(item(items, 'Forward').enabled).toBe(true)
   })
@@ -52,6 +54,6 @@ describe('the right-click menu', () => {
     if ('click' in copy) copy.click()
     if ('click' in open) open.click()
     expect(seen).toEqual(['copy https://example.test/a', 'open https://example.test/a'])
-    expect(labels(contextMenu(params({ linkURL: 'https://example.test/a' })))).toEqual(['Copy', 'Select All'])
+    expect(labels(contextMenu(params({ linkURL: 'https://example.test/a' })))).toEqual(['Copy', 'Paste', 'Cut', 'Select All'])
   })
 })
