@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-06 19:37 - F037
+You asked for: Add Source Control between the board and herdr, with a toggle, while sessions keep running
+- Built and installed. Source shows files, diffs, staging, commits, and outgoing commits; its toggle state is saved.
+- All 84 tests, 45 Source Control checks across desktop/web/package, and 14 package checks pass. Existing herdr servers stayed running.
+- One step remains: click Allow on the macOS Documents prompt so Harness can load your projects. Final installed-project verification is waiting on that.
+
 ## 2026-09-06 18:38 - goal done
 Session 01a0774a-ffff-7d32-acf1-b08bdabc57a6 finished its goal: Installed the verified Harness app with the app closed, restored Agentic-lab sessions, and verified runtime recovery.
 
