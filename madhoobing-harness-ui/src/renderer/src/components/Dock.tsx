@@ -216,6 +216,10 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
           className="term-host"
           ref={host}
           onMouseDown={() => term.current?.focus()}
+          // herdr owns the right-click here: it ships its own controls, and the app's
+          // menu on top of them was two menus. Preventing the default keeps the host
+          // from asking for one, so the terminal is the only surface without it.
+          onContextMenu={(e) => e.preventDefault()}
         />
       ) : (
         <div className="term scroll">
