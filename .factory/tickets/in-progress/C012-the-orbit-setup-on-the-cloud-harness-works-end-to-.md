@@ -26,3 +26,11 @@ The user on 2026-09-07: make sure my setup for orbit in the cloud harness is 100
 ## Commits
 
 - ac5e2e5 board: M8 planned - B018, C012, F039, C011 waiting on the production branch
+
+## Checks
+
+- 2026-09-07 green: runner: npm run ci in /home/ubuntu/projects/orbit - exit 0, 370 tests passed, runner: GET http://127.0.0.1:3000/login - 200 from tmux orbit-preview, runner: scratch harness-ui, preview:navigate then GET /preview/3000/login - 200 with Orbit1 and the sign-in form, Mac: GET https://d2s1isbdxjbrjf.cloudfront.net/login - 200
+
+## Evidence
+
+- 2026-09-07 .factory/artifacts/C012-orbit-setup.md - every line of the setup check with its command and result
