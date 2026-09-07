@@ -2,6 +2,13 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-07 19:29
+You asked for: make sure my setup for orbit in the cloud harness is 100% working, and fix image paste in the cloud terminal
+- Your Orbit setup on the runner is checked line by line and works: the clone, the deploy key, the harness hooks, the tests (370 green), the database, and now a dev server in tmux orbit-preview that the Browser tab shows when you enter http://localhost:3000.
+- Paste or drop an image into the terminal, cloud or desktop: it is saved in the project under .factory/artifacts/pasted/ and its path is typed into the prompt. The runner's session read one and described it.
+- The desktop app's right-click menu stays off the terminal; herdr's own controls are the only ones there. The new build is in /Applications, relaunch to get it.
+- What needs you: push factory-door from ~/Documents/Projects/orbit-qa and say which branch production deploys from. Also: the shared Claude login on the runner is at 82 percent of its weekly limit.
+
 ## 2026-09-07 18:15 - goal done
 Session 7cf26407-fe68-4be0-aef0-d66fa79a6cd5 finished its goal: Cloud harness updated (C010), the octopus mark and favicon (F038), the HERDR color state recorded on B016
 

@@ -24,3 +24,5 @@ What was wrong and is fixed here:
 What is not this ticket's to fix:
 
 - Production Orbit is built from the local branch factory-door on the user's Mac, 50 commits not on GitHub. The runner cannot see them. Ticket C011 waits on the user's push.
+
+The session answers a prompt, and reads a pasted image: the runner's orbit session (Claude Code, tmux orbit:0) was given the line "What is in this image? Answer in one sentence and do not change any file: /home/ubuntu/projects/orbit/.factory/artifacts/pasted/2026-09-07-1.png". It answered with a description of the pixel octopus with large white eyes, tools in its tentacles, on a dark blue background, and the stop hook ran "Checking the board" after it. The pane also showed "You've used 82% of your weekly limit" for the shared Claude login, and "Update installed - Restart to apply" for Claude Code on the runner.

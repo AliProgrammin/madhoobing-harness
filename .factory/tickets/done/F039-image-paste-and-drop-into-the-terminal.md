@@ -27,7 +27,13 @@ Research 2026-09-07: t3code carries pasted images as base64 in its RPC, writes t
 
 - ac5e2e5 board: M8 planned - B018, C012, F039, C011 waiting on the production branch
 - 069b69e F039: an image pasted or dropped on the terminal is saved in the project and its path typed into the prompt
+- 5a3960c board: F039 in review
 
 ## Checks
 
 - 2026-09-07 green: cd madhoobing-harness-ui && npx vitest run - 87 passed, cd madhoobing-harness-ui && node scripts/paste-check.mjs - 3/3 passed, cd madhoobing-harness-ui && node scripts/web-check.mjs - 79/79 passed, cd madhoobing-harness-ui && npm run typecheck - exit 0
+- 2026-09-07 green: runner: the orbit session described the image at .factory/artifacts/pasted/2026-09-07-1.png from its path
+
+## Evidence
+
+- 2026-09-07 .factory/artifacts/C012-orbit-setup.md - the runner's session reads a pasted image from its path
