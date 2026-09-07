@@ -410,7 +410,7 @@ const PAGE_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
-  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
 }
 function html(res: http.ServerResponse, status: number, body: string, extra: Record<string, string> = {}): void {
   res.writeHead(status, { ...PAGE_HEADERS, ...extra }).end(body)
@@ -427,6 +427,12 @@ function minutes(ms: number): string {
 async function serveAuth(req: http.IncomingMessage, res: http.ServerResponse, route: string): Promise<boolean> {
   const method = req.method ?? 'GET'
   const hasPassword = await auth.hasPassword()
+
+  // The icon is public: the tab shows it on the sign-in page, before anyone has a session.
+  if (route === '/favicon.png' && (method === 'GET' || method === 'HEAD')) {
+    await sendFile(req, res, path.join(WEB, 'favicon.png'))
+    return true
+  }
 
   if (route === '/setup') {
     if (hasPassword) return redirect(res, '/login'), true

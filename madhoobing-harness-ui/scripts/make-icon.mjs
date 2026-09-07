@@ -41,5 +41,25 @@ if (process.platform === 'darwin') {
   execFileSync('iconutil', ['-c', 'icns', set, '-o', path.join(out, 'icon.icns')])
   fs.rmSync(set, { recursive: true, force: true })
 }
+// The mark in the app's top bar and the browser tab's favicon are the octopus's head alone:
+// at 24 pixels the whole scene is a purple blob, the visor and eyes still read. The crop is
+// the head in source pixels, rounded so the CSS radius on the 24 pixel mark matches its edge.
+const HEAD = { x: 370, y: 165, size: 520, rx: 152 }
+const MARK = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="${HEAD.x} ${HEAD.y} ${HEAD.size} ${HEAD.size}" width="100%" height="100%">
+  <defs>
+    <clipPath id="head"><rect x="${HEAD.x}" y="${HEAD.y}" width="${HEAD.size}" height="${HEAD.size}" rx="${HEAD.rx}"/></clipPath>
+  </defs>
+  <image href="data:image/png;base64,${source.toString('base64')}" width="1254" height="1254" clip-path="url(#head)"/>
+</svg>`
+for (const [file, size] of [
+  ['src/renderer/src/assets/mark.png', 128],
+  ['src/renderer/public/favicon.png', 64],
+]) {
+  fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true })
+  await page.setViewportSize({ width: size, height: size })
+  await page.setContent(`<body style="margin:0;background:transparent">${MARK}</body>`)
+  await page.screenshot({ path: path.resolve(file), omitBackground: true })
+}
 await browser.close()
-console.log('icon written to resources/')
+console.log('icon written to resources/, mark and favicon written to src/renderer/')

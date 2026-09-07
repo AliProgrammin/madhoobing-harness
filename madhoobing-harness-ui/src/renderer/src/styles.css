@@ -59,7 +59,7 @@ svg{display:block;flex:none}
 [data-platform="darwin"] .topbar{padding-left:82px}
 .topbar button,.topbar input,.topbar .searchbtn{-webkit-app-region:no-drag}
 .mark{display:flex;align-items:center;gap:8px;padding-right:4px}
-.mark svg:first-child{border-radius:7px;box-shadow:0 2px 8px -2px #6B5CFF66}
+.mark img:first-child{border-radius:7px;box-shadow:0 2px 8px -2px #6B5CFF66}
 .mark-name{font-weight:600;letter-spacing:-.2px;font-size:13px}
 .mark-name span{color:var(--text-3);font-weight:500}
 

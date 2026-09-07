@@ -33,6 +33,7 @@ function page(title: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)} - Harness</title>
+<link rel="icon" type="image/png" href="/favicon.png">
 <style>${CSS}</style>
 </head>
 <body>

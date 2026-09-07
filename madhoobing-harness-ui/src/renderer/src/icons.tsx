@@ -1,4 +1,5 @@
 // The icon set from the agreed mock: one 24 grid, one stroke weight.
+import mark from './assets/mark.png'
 export const ICON: Record<string, string> = {
   branch:'<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M6 7.5v9M18 7.5v2a5 5 0 0 1-5 5H6"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>',
@@ -41,21 +42,6 @@ export function Icon({ name, size = 14, width = 1.75 }: { name: string; size?: n
 /** The product mark: a prompt with an agent working beside it. The same drawing as the
  *  app icon, so the thing in your dock and the thing in the window are one mark. */
 export function Mark({ size = 24 }: { size?: number }): React.JSX.Element {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <rect width="24" height="24" rx="7" fill="url(#mark-bg)" />
-      <defs>
-        <linearGradient id="mark-bg" x1="0.1" y1="0" x2="0.9" y2="1">
-          <stop offset="0" stopColor="#8375FF" />
-          <stop offset="0.5" stopColor="#6B5CFF" />
-          <stop offset="1" stopColor="#4433CE" />
-        </linearGradient>
-      </defs>
-      <g fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9">
-        <path d="M7.4 8.6 L10.9 12 L7.4 15.4" />
-        <path d="M13.2 15.4 H16.4" strokeOpacity="0.55" />
-      </g>
-      <circle cx="17.6" cy="8.6" r="1.5" fill="#17C4A0" />
-    </svg>
-  )
+  // The pixel octopus's head, cut from the app icon's source by scripts/make-icon.mjs.
+  return <img src={mark} width={size} height={size} alt="" aria-hidden="true" style={{ display: 'block' }} />
 }
