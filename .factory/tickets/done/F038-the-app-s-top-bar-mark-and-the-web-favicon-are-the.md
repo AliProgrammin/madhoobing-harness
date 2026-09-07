@@ -30,6 +30,7 @@ The user asked for it on 2026-09-07: the icon in the app must be the new octopus
 ## Evidence
 
 - 2026-09-07 .factory/artifacts/F038-mark-topbar.png - the octopus head as the top-bar mark in the running app (local only)
+- 2026-09-07 .factory/artifacts/F038-mark-real-window.png - the whole Dock icon as the mark in the real Harness window after the relaunch (local only)
 
 ## Commits
 
