@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-07 18:14
+You asked for: update the cloud harness
+- The cloud Harness at https://d2s1isbdxjbrjf.cloudfront.net now runs the current app: the octopus favicon, the fast artifacts page, the viewer, credentials, copy and paste.
+- Every project on the runner (factory-todo, madhoobdev, orbit, todolist) runs harness 14 with the memory index. The tmux sessions and the bridge kept running.
+- The restart signed every browser out. Sign in again with your password.
+
 ## 2026-09-06 20:27 - goal done
 Session 01a0774a-ffff-7d32-acf1-b08bdabc57a6 finished its goal: Stopped the network-volume prompt trigger and completed independent recovery verification
 
