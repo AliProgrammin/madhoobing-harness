@@ -29,3 +29,7 @@ The user asked for it on 2026-09-07: the icon in the app must be the new octopus
 ## Evidence
 
 - 2026-09-07 .factory/artifacts/F038-mark-topbar.png - the octopus head as the top-bar mark in the running app (local only)
+
+## Commits
+
+- 14f18d3 F038: the top-bar mark and the web favicon are the pixel octopus's head
