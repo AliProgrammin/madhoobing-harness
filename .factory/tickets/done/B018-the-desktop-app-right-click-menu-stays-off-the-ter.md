@@ -22,3 +22,11 @@ A right-click on the terminal pane of the desktop app shows herdr's own controls
 
 The user on 2026-09-07: herdr already ships with right-click controls, so the app's copy menu over the terminal is a second menu on top of it. Keep the app's menu where the app owns the surface.
 
+## Checks
+
+- 2026-09-07 green: cd madhoobing-harness-ui && node scripts/context-menu-check.mjs - 2/2 passed, cd madhoobing-harness-ui && npm run typecheck - exit 0, cd madhoobing-harness-ui && npx vitest run - 84 passed
+
+## Commits
+
+- ac5e2e5 board: M8 planned - B018, C012, F039, C011 waiting on the production branch
+- accad8a B018: the app's right-click menu stays off the terminal, where herdr has its own
