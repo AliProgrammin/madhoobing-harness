@@ -80,6 +80,8 @@ export function makeApi(call: Call, on: On, platform: string) {
       read: (id: string, rel: string) =>
         call<{ text: string | null; kind: string; ext: string; url: string }>('files:read', id, rel),
       write: (id: string, rel: string, text: string) => call<void>('files:write', id, rel, text),
+      /** Saves an image pasted or dropped on the terminal and returns its absolute path. */
+      pasteImage: (id: string, dataUrl: string) => call<string>('files:pasteImage', id, dataUrl),
       artifacts: (id: string) => call<Artifact[]>('files:artifacts', id),
       createCredentials: (id: string) => call<void>('files:createCredentials', id),
       open: (id: string, rel: string) => call<string>('files:open', id, rel),

@@ -160,6 +160,29 @@ export async function write(root: string, rel: string, text: string): Promise<vo
   await fs.writeFile(full, text, 'utf8')
 }
 
+/** An image pasted or dropped on the terminal. Claude Code in a terminal reads an image from
+ *  a path, and on a headless machine a path is the only route, so the bytes land in the
+ *  project and the caller types the path into the prompt. Named by day and a counter, so a
+ *  session's pastes sort in order and never collide. */
+export const MAX_PASTE = 10 * 1024 * 1024
+export const PASTE_DIR = path.join('.factory', 'artifacts', 'pasted')
+const PASTE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }
+
+export async function savePastedImage(root: string, dataUrl: string): Promise<string> {
+  const m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl)
+  const ext = m && PASTE_TYPES[m[1]]
+  if (!m || !ext) throw new Error('That is not an image the terminal can take: png, jpeg, gif or webp.')
+  const bytes = Buffer.from(m[2], 'base64')
+  if (bytes.length === 0 || bytes.length > MAX_PASTE) throw new Error('An image pasted into the terminal must be under 10 MB.')
+  const dir = await realInside(root, PASTE_DIR)
+  await fs.mkdir(dir, { recursive: true })
+  const day = new Date().toISOString().slice(0, 10)
+  const taken = (await fs.readdir(dir)).filter((f) => f.startsWith(day + '-')).length
+  const full = path.join(dir, `${day}-${taken + 1}.${ext}`)
+  await fs.writeFile(full, bytes, { flag: 'wx' })
+  return full
+}
+
 /** Artifacts are what the agent made for you to look at. Design mocks first: they are
  *  the ones that carry a decision. */
 export async function artifacts(root: string): Promise<Artifact[]> {

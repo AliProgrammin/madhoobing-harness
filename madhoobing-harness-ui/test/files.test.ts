@@ -2,7 +2,8 @@ import { describe, expect, it, beforeAll } from 'vitest'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { MAX_TEXT, realInside, write, read } from '../src/core/files'
+import { MAX_PASTE, PASTE_DIR, realInside, savePastedImage, write, read } from '../src/core/files'
+import { MAX_TEXT } from '../src/core/files'
 
 // A symlink inside the project is a path that says one thing and points at another. Every
 // reader and writer must refuse it the way it refuses `..`.
@@ -56,5 +57,31 @@ describe('write and read', () => {
   it('never read a file with no text viewer', async () => {
     await fs.writeFile(path.join(root, 'huge.zip'), Buffer.alloc(MAX_TEXT * 2, 0))
     expect((await read(root, 'huge.zip')).text).toBeNull()
+  })
+})
+
+describe('an image pasted on the terminal', () => {
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')
+  const url = (bytes: Buffer, type = 'image/png') => `data:${type};base64,${bytes.toString('base64')}`
+  it('lands under .factory/artifacts/pasted, named by day and count, and the path comes back absolute', async () => {
+    const first = await savePastedImage(root, url(png))
+    const second = await savePastedImage(root, url(png, 'image/jpeg'))
+    const day = new Date().toISOString().slice(0, 10)
+    expect(path.isAbsolute(first)).toBe(true)
+    expect(path.relative(await fs.realpath(root), first)).toBe(path.join(PASTE_DIR, `${day}-1.png`))
+    expect(path.basename(second)).toBe(`${day}-2.jpg`)
+    expect(await fs.readFile(first)).toEqual(png)
+  })
+  it('refuses what is not an image and what is over the cap', async () => {
+    await expect(savePastedImage(root, url(png, 'text/plain'))).rejects.toThrow('not an image')
+    await expect(savePastedImage(root, 'hello')).rejects.toThrow('not an image')
+    await expect(savePastedImage(root, url(Buffer.alloc(MAX_PASTE + 1, 1)))).rejects.toThrow('under 10 MB')
+  })
+  it('never writes through a link', async () => {
+    await fs.mkdir(path.join(root, '.factory', 'artifacts'), { recursive: true })
+    await fs.rm(path.join(root, PASTE_DIR), { recursive: true, force: true })
+    await fs.symlink(outside, path.join(root, PASTE_DIR))
+    await expect(savePastedImage(root, url(png))).rejects.toThrow('outside')
+    await fs.unlink(path.join(root, PASTE_DIR))
   })
 })

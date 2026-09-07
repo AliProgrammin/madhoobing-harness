@@ -308,6 +308,20 @@ const screen = await shown()
 check('the terminal echoes a typed command', screen.includes(marker), screen.replace(/\s+/g, ' ').slice(-80))
 await shot('34-web-terminal')
 
+// an image pasted on the terminal lands in the project, and its path lands in the prompt
+await page.locator('.dock .term-host').evaluate((host) => {
+  const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
+  const dt = new DataTransfer()
+  dt.items.add(new File([bytes], 'shot.png', { type: 'image/png' }))
+  host.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }))
+})
+await page.waitForTimeout(3000)
+const pastedDirs = (await fs.readdir(projects)).map((d) => path.join(projects, d, '.factory', 'artifacts', 'pasted'))
+const pasted = (await Promise.all(pastedDirs.map((d) => fs.readdir(d).then((f) => f.map((n) => path.join(d, n)), () => [])))).flat()
+check('a pasted image is saved under .factory/artifacts/pasted', pasted.length === 1 && /\d{4}-\d{2}-\d{2}-1\.png$/.test(pasted[0] ?? ''), pasted.join(' '))
+check('and its path is typed into the terminal', (await shown()).replace(/[\s│]+/g, '').includes('artifacts/pasted/'), (await shown()).replace(/\s+/g, ' ').slice(-120))
+await page.keyboard.press('Control+U')
+
 // a new project, in the one folder, with no dialog
 await page.click('header .btn-primary')
 await page.waitForSelector('[aria-label="New project"]')

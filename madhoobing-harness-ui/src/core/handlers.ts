@@ -151,6 +151,7 @@ export function handlers(): Record<string, Handler> {
     'files:read': async (id: string, rel: string) => files.read((await project(id)).path, rel),
     'files:write': async (id: string, rel: string, text: string) =>
       files.write((await project(id)).path, rel, text),
+    'files:pasteImage': async (id: string, dataUrl: string) => files.savePastedImage((await project(id)).path, dataUrl),
     'files:artifacts': async (id: string) => files.artifacts((await project(id)).path),
     'files:office': async (id: string, rel: string) => files.office((await project(id)).path, rel),
     'files:createCredentials': async (id: string) => factoryApi.createCredentials((await project(id)).path),

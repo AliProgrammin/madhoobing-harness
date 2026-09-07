@@ -69,6 +69,24 @@ function storedWidth(): number {
   return saved >= 360 && saved <= 1100 ? saved : 560
 }
 
+/** Each image in a paste or a drop becomes a file in the project, and its path is typed into
+ *  the terminal with a space after it, in the order the files came. A file that is not an
+ *  image is left to whatever else handles the event. */
+async function pasteImages(projectId: string, files: FileList): Promise<void> {
+  for (const file of Array.from(files)) {
+    if (!file.type.startsWith('image/')) continue
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(file)
+    })
+    const saved = await window.harness.files.pasteImage(projectId, dataUrl)
+    if (saved.ok) await window.harness.terminal.write(projectId, saved.data + ' ')
+    else console.error('paste image:', saved.error)
+  }
+}
+
 export function Dock({ project }: { project: Project }): React.JSX.Element {
   const { states, herdrInstalled, say } = useStore()
   const [width, setWidth] = useState(storedWidth)
@@ -220,6 +238,15 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
           // menu on top of them was two menus. Preventing the default keeps the host
           // from asking for one, so the terminal is the only surface without it.
           onContextMenu={(e) => e.preventDefault()}
+          // An image pasted or dropped here goes to the project as a file, and its path
+          // goes into the prompt, which is how Claude Code reads an image from a terminal.
+          // xterm takes the text of a paste itself; an image-only paste has none.
+          onPaste={(e) => void pasteImages(project.id, e.clipboardData.files)}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            void pasteImages(project.id, e.dataTransfer.files)
+          }}
         />
       ) : (
         <div className="term scroll">
