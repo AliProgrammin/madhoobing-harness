@@ -84,7 +84,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D076 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
 - D077 2026-09-06 - Close Harness before the approved recovery install
 - D078 2026-09-06 - Source Control beside the board
-- D079 2026-09-07 - The in-app mark and the web favicon are the octopus head
+- D080 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
+- D081 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
 
 ## Entries
 
@@ -589,6 +590,18 @@ The user approved a toggleable Source Control panel between the board and herdr 
 ### D079 - 2026-09-07 - The in-app mark and the web favicon are the octopus head
 
 The user asked on 2026-09-07 that the icon inside the app matches the new octopus Dock icon. At 24 pixels the whole scene is a blob, so the top-bar mark and the favicon are the head alone, cut from resources/icon-source.png by scripts/make-icon.mjs. One source, every size.
+
+Superseded by: D080
+
+### D080 - 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
+
+The user saw the head crop as cut off on 2026-09-07. The mark in the top bar and the favicon are now the Dock icon itself, the whole octopus in its rounded square, rendered at mark size by scripts/make-icon.mjs. One icon everywhere.
+
+Supersedes: D079
+
+### D081 - 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
+
+On 2026-09-07 the user chose no named users yet: the colleague signs in with the user's password and works in the user's orbit session on the runner, under the user's Claude login. Named users scoped to one project and a tab per person are parked until the user asks. The setup itself must be proved working first, which M8 did.
 
 # Try it yourself
 
