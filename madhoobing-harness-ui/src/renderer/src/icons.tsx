@@ -42,6 +42,6 @@ export function Icon({ name, size = 14, width = 1.75 }: { name: string; size?: n
 /** The product mark: a prompt with an agent working beside it. The same drawing as the
  *  app icon, so the thing in your dock and the thing in the window are one mark. */
 export function Mark({ size = 24 }: { size?: number }): React.JSX.Element {
-  // The pixel octopus's head, cut from the app icon's source by scripts/make-icon.mjs.
+  // The Dock icon at mark size, rendered by scripts/make-icon.mjs.
   return <img src={mark} width={size} height={size} alt="" aria-hidden="true" style={{ display: 'block' }} />
 }
