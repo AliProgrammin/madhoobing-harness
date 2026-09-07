@@ -15,3 +15,5 @@ The user's own Orbit setup in the cloud Harness works end to end, so the user ca
 - An image pasted or dropped on the terminal, in the web app and in the desktop app, is saved under the project's .factory/artifacts/pasted/ and its path is typed into the prompt, and Claude Code on the runner reads an image from such a path.
 - A right-click on the desktop app's terminal shows herdr's controls and nothing from the app; the viewer and the browser tab keep the app's menu.
 - The runner's Orbit memory names the dev server url, the session, the database and the test command.
+
+Proof rounds: 1
