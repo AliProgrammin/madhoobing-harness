@@ -25,6 +25,7 @@ The user asked for it on 2026-09-07: the icon in the app must be the new octopus
 ## Checks
 
 - 2026-09-07 green: cd madhoobing-harness-ui && npm run typecheck - exit 0, cd madhoobing-harness-ui && npx vitest run - 84 passed, cd madhoobing-harness-ui && node scripts/web-check.mjs - 77/77 passed
+- 2026-09-07 green: npm run dist - signing 4 passed, packaged 14/14 passed
 
 ## Evidence
 
@@ -33,3 +34,4 @@ The user asked for it on 2026-09-07: the icon in the app must be the new octopus
 ## Commits
 
 - 14f18d3 F038: the top-bar mark and the web favicon are the pixel octopus's head
+- 7e31bd2 board: F038 in review, C010 in progress

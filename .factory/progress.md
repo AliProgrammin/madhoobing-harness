@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-07 18:15
+You asked for: the icon in the app must be the new octopus
+- The mark at the top left of the app and the favicon of the cloud Harness are the octopus head now, cut from the same source as the Dock icon.
+- The new build is installed in /Applications. Quit Harness and open it again to see it. Your herdr sessions stay alive across that.
+- The cloud Harness already shows the favicon on its sign-in page.
+
 ## 2026-09-07 18:14
 You asked for: update the cloud harness
 - The cloud Harness at https://d2s1isbdxjbrjf.cloudfront.net now runs the current app: the octopus favicon, the fast artifacts page, the viewer, credentials, copy and paste.
