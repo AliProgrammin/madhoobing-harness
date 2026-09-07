@@ -86,6 +86,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D078 2026-09-06 - Source Control beside the board
 - D080 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
 - D081 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
+- D082 2026-09-07 - The runner ships Orbit to production on the user's ship
 
 ## Entries
 
@@ -602,6 +603,10 @@ Supersedes: D079
 ### D081 - 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
 
 On 2026-09-07 the user chose no named users yet: the colleague signs in with the user's password and works in the user's orbit session on the runner, under the user's Claude login. Named users scoped to one project and a tab per person are parked until the user asks. The setup itself must be proved working first, which M8 did.
+
+### D082 - 2026-09-07 - The runner ships Orbit to production on the user's ship
+
+Decided 2026-09-07. The session on the runner builds Orbit's image and restarts the ECS services in orbit-prod when the user says ship on a ticket, through the instance role factory-runner-role and nothing else. Production is built from the branch factory-door until it merges into main; the user pushes it from the orbit-qa worktree. Every deploy tags the image with the commit and as latest, so a rollback is a retag of an older image as latest and a restart. An image rollback does not undo a database migration.
 
 # Try it yourself
 
