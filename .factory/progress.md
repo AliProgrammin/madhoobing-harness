@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-07 19:46 - goal done
+Session 7cf26407-fe68-4be0-aef0-d66fa79a6cd5 finished its goal: M8: your Orbit setup in the cloud Harness proved end to end (C012), image paste (F039), the menu off the terminal (B018), the service keeps sessions (B019); C011 waits on your push
+
 ## 2026-09-07 19:29
 You asked for: make sure my setup for orbit in the cloud harness is 100% working, and fix image paste in the cloud terminal
 - Your Orbit setup on the runner is checked line by line and works: the clone, the deploy key, the harness hooks, the tests (370 green), the database, and now a dev server in tmux orbit-preview that the Browser tab shows when you enter http://localhost:3000.
