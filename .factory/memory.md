@@ -84,6 +84,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D076 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
 - D077 2026-09-06 - Close Harness before the approved recovery install
 - D078 2026-09-06 - Source Control beside the board
+- D079 2026-09-07 - The in-app mark and the web favicon are the octopus head
 
 ## Entries
 
@@ -584,6 +585,10 @@ The user approved the verified Harness build installation and restart of only th
 ### D078 - 2026-09-06 - Source Control beside the board
 
 The user approved a toggleable Source Control panel between the board and herdr terminal. It remembers visibility and shows changes, diffs, staging, commits, and outgoing commits. Build while agent sessions continue. The commit graph is a later extension.
+
+### D079 - 2026-09-07 - The in-app mark and the web favicon are the octopus head
+
+The user asked on 2026-09-07 that the icon inside the app matches the new octopus Dock icon. At 24 pixels the whole scene is a blob, so the top-bar mark and the favicon are the head alone, cut from resources/icon-source.png by scripts/make-icon.mjs. One source, every size.
 
 # Try it yourself
 
