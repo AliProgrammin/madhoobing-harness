@@ -29,3 +29,7 @@ Found by the M8 blind verifier. The service had no KillMode line, so systemd's d
 ## Evidence
 
 - 2026-09-07 .factory/artifacts/verify-M8.md - the blind verifier's finding with the herdr log and journal times
+
+## Commits
+
+- f2b472f B019: harness-ui keeps the herdr sessions across a restart
