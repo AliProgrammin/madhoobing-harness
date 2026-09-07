@@ -5,6 +5,7 @@ milestone: M8
 blocked-by: []
 waiting-on:
 owner: agent
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -22,3 +23,11 @@ An image pasted or dropped into the terminal reaches Claude Code: the file is sa
 
 Research 2026-09-07: t3code carries pasted images as base64 in its RPC, writes them under an attachments folder, and inlines them into the model message through its SDK adapter. Its terminal paste takes text only. Our terminal is a PTY, and Claude Code on a headless VM has no clipboard, so the path in the prompt is the working route.
 
+## Commits
+
+- ac5e2e5 board: M8 planned - B018, C012, F039, C011 waiting on the production branch
+- 069b69e F039: an image pasted or dropped on the terminal is saved in the project and its path typed into the prompt
+
+## Checks
+
+- 2026-09-07 green: cd madhoobing-harness-ui && npx vitest run - 87 passed, cd madhoobing-harness-ui && node scripts/paste-check.mjs - 3/3 passed, cd madhoobing-harness-ui && node scripts/web-check.mjs - 79/79 passed, cd madhoobing-harness-ui && npm run typecheck - exit 0

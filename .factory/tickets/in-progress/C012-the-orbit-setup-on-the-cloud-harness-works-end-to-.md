@@ -5,6 +5,7 @@ milestone: M8
 blocked-by: []
 waiting-on:
 owner: agent
+session: 7cf26407-fe68-4be0-aef0-d66fa79a6cd5
 ---
 
 ## Goal
@@ -22,3 +23,6 @@ Your Orbit setup in the cloud Harness works end to end, proved line by line, and
 
 The user on 2026-09-07: make sure my setup for orbit in the cloud harness is 100 percent working, then I give my colleague access to my setup.
 
+## Commits
+
+- ac5e2e5 board: M8 planned - B018, C012, F039, C011 waiting on the production branch
