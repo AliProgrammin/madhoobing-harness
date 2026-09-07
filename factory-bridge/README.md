@@ -352,3 +352,8 @@ The runner serves the Harness app itself at `https://d2s1isbdxjbrjf.cloudfront.n
 `~/.harness-ui/setup-token` on the runner; read it in the runner terminal. Each project's
 terminal is a herdr session on the runner (`herdr-session@<project>.service`); the todo project's
 session has a tab that attaches the bridge's tmux session `todo`.
+
+`harness-ui.service` carries `KillMode=process`. The app starts a herdr server for a project that
+has no unit of its own, inside the service's cgroup, and systemd's default kill mode ends the whole
+group on a restart - the agents with it. With `KillMode=process` a restart ends the node process
+alone and every session keeps running. Set it on a new runner before the first restart.
