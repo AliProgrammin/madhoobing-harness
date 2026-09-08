@@ -30,15 +30,14 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const state = states[project.id]
   const mine = lavish.filter((s) => s.projectId === project.id)
   const handy = state?.handy
-  // Open by default: what you need to try the project is the first thing to see.
-  const [notes, setNotes] = useState(true)
+  const [notes, setNotes] = useState(false)
   // On a phone the terminal and the panel take turns; on the desktop this is never read.
   const [dock, setDock] = useState(false)
-  const [source, setSource] = useState(() => localStorage.getItem('sourceControlVisible') === 'true')
-  const toggleSource = (value: boolean): void => {
-    localStorage.setItem('sourceControlVisible', String(value))
-    setSource(value)
-  }
+  const [source, setSource] = useState(false)
+  useEffect(() => {
+    setNotes(false)
+    setSource(false)
+  }, [project.id])
   const show = (key: Tab): void => {
     set('tab', key)
     setDock(false)
@@ -119,7 +118,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             <Icon name="folder" size={14} />
           </button>
           </div>
-          <button className="tab source-toggle" aria-label="Toggle Source Control" title="Source Control" aria-pressed={source} onClick={() => toggleSource(!source)}>
+          <button className="tab source-toggle" aria-label="Toggle Source Control" title="Source Control" aria-pressed={source} onClick={() => setSource(!source)}>
             <Icon name="branch" size={14} /><span>Source</span>
           </button>
           {/* The switch a phone shows: the terminal in place of the panel, and back. */}
@@ -140,7 +139,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           {tab === 'browser' && <BrowserPanel project={project} />}
         </div>
       </div>
-      {source && <SourceControl key={project.id} project={project} onClose={() => toggleSource(false)} />}
+      {source && <SourceControl key={project.id} project={project} onClose={() => setSource(false)} />}
       {/* The dock waits for the answer: mounting it starts the session, and an update that
           lands after the agent read its files is an update the session never sees. */}
       <BehindGate project={project}>

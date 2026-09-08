@@ -2,7 +2,7 @@
 name: mac-runtime-access
 description: Diagnose macOS project access or browser launch failures in Harness agent sessions.
 scope: project
-learned-from: C009, B015, F037, B017, C013
+learned-from: C009, B015, F037, B017, C013, C014
 menu: diagnose access in the affected runtime and verify the Mac package signature
 ---
 

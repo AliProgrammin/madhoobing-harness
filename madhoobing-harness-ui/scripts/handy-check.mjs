@@ -34,7 +34,10 @@ await page.waitForTimeout(1500)
 
 const icon = page.locator('.tabs .iconbtn[title="What you need to try this project"]')
 check('the header offers the notes', (await icon.count()) === 1)
-check('and the strip is open before any click', (await page.locator('.handy').count()) === 1)
+check('the notes and credentials start closed', (await page.locator('.handy').count()) === 0)
+await icon.click()
+await page.waitForSelector('.handy')
+check('the toggle opens the notes and credentials', (await icon.getAttribute('aria-pressed')) === 'true')
 const groups = page.locator('.handy-group')
 check('two groups, each named after its file',
   /memory\.md/.test(await groups.nth(0).locator('.handy-head').innerText()) &&
@@ -74,6 +77,13 @@ check('and it hides again', (await page.locator('.handy').count()) === 0)
 await icon.click()
 await page.waitForTimeout(300)
 check('and the header brings it back', (await page.locator('.handy').count()) === 1)
+
+await page.click('[aria-label="All projects"]')
+await page.waitForSelector('.lane')
+if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
+await page.click('.drawer-actions .btn-primary')
+await page.waitForSelector('.pj')
+check('reopening the project closes the notes and credentials', (await icon.getAttribute('aria-pressed')) === 'false' && (await page.locator('.handy').count()) === 0)
 
 // The values must never be committable.
 const ignore = await fs.readFile(path.join(project, '.gitignore'), 'utf8')

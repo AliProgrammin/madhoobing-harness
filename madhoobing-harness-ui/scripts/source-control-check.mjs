@@ -55,7 +55,10 @@ try {
     page = await app.firstWindow()
   }
   await page.setViewportSize({width:1440,height:1000})
-  await page.evaluate(() => localStorage.setItem('dockWidth','1100'))
+  await page.evaluate(() => {
+    localStorage.setItem('dockWidth','1100')
+    localStorage.setItem('sourceControlVisible','true')
+  })
   await page.reload()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
@@ -63,6 +66,8 @@ try {
   await page.getByRole('button', {name:'Open project',exact:true}).click()
   const terminal = page.locator('.dock .xterm')
   await terminal.waitFor()
+  await expect(page.locator('.source-control')).toHaveCount(0)
+  check('Source Control starts closed despite an old saved open state', true)
   await page.getByRole('button', {name:'Toggle Source Control'}).click()
   await expect(page.locator('.sc-repo')).toContainText('main')
   await expect(page.locator('.sc-file').first()).toBeVisible()
@@ -127,8 +132,9 @@ try {
   await page.reload()
   await page.locator('.lane-head').first().click()
   await page.getByRole('button',{name:'Open project',exact:true}).click()
-  await expect(page.locator('.source-control')).toBeVisible()
-  check('panel preference survives a page reload',true)
+  await expect(page.locator('.source-control')).toHaveCount(0)
+  check('Source Control starts closed after a page reload',true)
+  await page.getByRole('button',{name:'Toggle Source Control'}).click()
   await page.setViewportSize({width:600,height:850})
   await expect(page.getByRole('button',{name:'Hide Source Control'})).toBeVisible()
   await page.getByRole('button',{name:'Hide Source Control'}).click()

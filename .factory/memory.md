@@ -83,10 +83,11 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D075 2026-09-05 - M7 answers from the plan review
 - D076 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
 - D077 2026-09-06 - Close Harness before the approved recovery install
-- D078 2026-09-06 - Source Control beside the board
 - D080 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
 - D081 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
 - D083 2026-09-07 - The runner ships Orbit to production from main on the user's ship
+- D084 2026-09-08 - Optional project panels start closed
+- D085 2026-09-08 - Source Control starts closed beside the board
 
 ## Entries
 
@@ -588,6 +589,8 @@ The user approved the verified Harness build installation and restart of only th
 
 The user approved a toggleable Source Control panel between the board and herdr terminal. It remembers visibility and shows changes, diffs, staging, commits, and outgoing commits. Build while agent sessions continue. The commit graph is a later extension.
 
+Superseded by: D085
+
 ### D079 - 2026-09-07 - The in-app mark and the web favicon are the octopus head
 
 The user asked on 2026-09-07 that the icon inside the app matches the new octopus Dock icon. At 24 pixels the whole scene is a blob, so the top-bar mark and the favicon are the head alone, cut from resources/icon-source.png by scripts/make-icon.mjs. One source, every size.
@@ -615,6 +618,16 @@ Superseded by: D083
 Decided 2026-09-07. factory-door was merged into main and pushed the same day, so main is Orbit's production source: commit 78ea914 is on it. The session on the runner builds Orbit's image and restarts the ECS services in orbit-prod when the user says ship on a ticket, through the instance role factory-runner-role and nothing else. Every deploy tags the image with the commit and as latest, so a rollback is a retag of an older image as latest and a restart. An image rollback does not undo a database migration.
 
 Supersedes: D082
+
+### D084 - 2026-09-08 - Optional project panels start closed
+
+Source Control and the Try it yourself and credentials box start closed by default. The user opens them with their toggles when needed.
+
+### D085 - 2026-09-08 - Source Control starts closed beside the board
+
+Source Control remains a toggleable panel between the board and terminal with changes, diffs, staging, commits, and outgoing commits. The user now wants it closed whenever a project opens, instead of restoring saved visibility. The commit graph remains a later extension.
+
+Supersedes: D078
 
 # Try it yourself
 
