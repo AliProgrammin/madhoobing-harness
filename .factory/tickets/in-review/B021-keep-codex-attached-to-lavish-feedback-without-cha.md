@@ -3,7 +3,7 @@ id: B021
 title: Keep Codex attached to Lavish feedback without changing the review UI
 milestone: 
 blocked-by: []
-waiting-on:
+waiting-on: In the Agentic-lab Codex terminal, run /hooks and trust the updated Harness stop hook. Then send: continue the Lavish review. This activates the repair in the existing idle conversation.
 owner: agent
 session: 01a08058-9520-7f61-a7c4-471f7806ae59
 ---
@@ -34,3 +34,11 @@ Only user trust and activation in the existing review remain. Proof is in `.fact
 ## Checks
 
 - 2026-09-08 green: node --test madhoob-harness/test/codex-lavish.test.mjs (55 passed), env -u CODEX_SESSION_ID -u CODEX_THREAD_ID npm test (407 passed), cd madhoobing-harness-ui && npm run typecheck, cd madhoobing-harness-ui && npm run dist (14 package checks and signing passed), cd madhoobing-harness-ui && CODEX_TEST_CLI=/Users/alihussain/.hermes/node/bin/codex npm run check:codex-lavish
+
+## Commits
+
+- 745f467 B021: keep Codex attached to Lavish feedback
+
+## Evidence
+
+- 2026-09-08 .factory/artifacts/verify-B021.md
