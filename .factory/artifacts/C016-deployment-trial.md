@@ -186,7 +186,7 @@ workflow, full data integrity, or full shared-runner isolation. No EC2 resize wa
 
 ## Final independent check
 
-The final production check passes. See verify-C016-production.md for raw command evidence.
+The final production check passes. See `verify-C016-production.md` for raw command evidence.
 Fresh work-account status identifies the Beyon account and separate ccw profile.
 The restored source tree and running image match the production baseline.
 Harness services and existing Claude processes retain their start times.
