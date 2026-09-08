@@ -1,7 +1,7 @@
 ---
 id: B022
 title: Keep Lavish reviews attached across Codex projects
-milestone: 
+milestone:
 blocked-by: []
 waiting-on:
 owner: agent
@@ -14,12 +14,12 @@ Codex keeps its own Lavish review attached across projects, including a reopened
 
 ## Done when
 
-- [ ] The screenshot failure has a regression test: an opened page without a poll produces a continuation.
-- [ ] Literal custom state and port settings survive open, poll, and feedback receipts.
-- [ ] A personal hook works outside Harness projects without reading their boards.
-- [ ] Interrupt, user end, unknown state, and repeated failures release the conversation in tests.
-- [ ] Existing Claude behavior and terminal controls remain unchanged.
-- [ ] Tests and independent review pass. The report names the required personal hook trust step.
+- [x] The screenshot failure has a regression test: an opened page without a poll produces a continuation.
+- [x] Literal custom state and port settings survive open, poll, and feedback receipts.
+- [x] A personal hook works outside Harness projects without reading their boards.
+- [x] Interrupt, user end, unknown state, and repeated failures release the conversation in tests.
+- [x] Existing Claude behavior and terminal controls remain unchanged.
+- [x] Tests and independent review pass. The report names the required personal hook trust step.
 
 ## Notes
 
