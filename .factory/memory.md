@@ -89,6 +89,9 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D084 2026-09-08 - Optional project panels start closed
 - D085 2026-09-08 - Source Control starts closed beside the board
 - D086 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
+- D090 2026-09-08 - Cloud work account and production trial are approved
+- D092 2026-09-08 - Restore Orbit after the cloud deployment trial
+- D093 2026-09-08 - Orbit cloud trial must use the deployed source
 
 ## Entries
 
@@ -633,6 +636,18 @@ Supersedes: D078
 ### D086 - 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
 
 The user approved the Codex feedback repair. Keep the existing Lavish review page, buttons, terminal conversation, and Claude Code behavior. Do not start a second agent against an active conversation or change the user workflow.
+
+### D090 - 2026-09-08 - Cloud work account and production trial are approved
+
+The user authorizes installing ccw on the existing cloud runner, using computer use to sign in as ali.almadhoob@beyon.com with Outlook verification, and asking Claude through the browser to implement and deploy an Orbit2 title change. Diagnose and fix cloud Harness slowness, including an EC2 upgrade if measurements justify it. No further approval gate is required for this scope. Preserve the personal account and existing work.
+
+### D092 - 2026-09-08 - Restore Orbit after the cloud deployment trial
+
+The user has signed in with ccw. Test a cloud Claude title change to Orbit2, deploy it, and capture production browser proof with the URL visible. Then restore the title to Orbit, deploy, and verify it. Avoid computer use except where needed for proof. This replaces the earlier request to leave Orbit2 deployed.
+
+### D093 - 2026-09-08 - Orbit cloud trial must use the deployed source
+
+The runner branch chore-title-orbit1 is older than production image 5fb9ac7. Do not deploy that branch. Build the title-only trial from the exact deployed commit in a separate worktree. Preserve the existing checkout and sessions. Restore the original production image after proof.
 
 # Try it yourself
 

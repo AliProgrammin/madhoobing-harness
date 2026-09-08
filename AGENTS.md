@@ -329,6 +329,7 @@ during grilling, before it gets built.
 ## Skills this project learned
 Written by this project's own agents from their experience here, and read like any other skill:
 
+- `cloud-release-proof` - compare cloud source with the live release and collect proof before restoring it (learned from C016, B023)
 - `mac-runtime-access` - diagnose access in the affected runtime and verify the Mac package signature (learned from C009)
 
 <!-- /factory:skills -->

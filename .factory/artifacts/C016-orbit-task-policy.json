@@ -1,0 +1,36 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "RegisterOrbitAppRelease",
+      "Effect": "Allow",
+      "Action": "ecs:RegisterTaskDefinition",
+      "Resource": "arn:aws:ecs:us-east-1:879381253378:task-definition/orbit-prod-app:*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-1", "aws:RequestTag/Project": "orbit"}}
+    },
+    {
+      "Sid": "TagOnlyNewOrbitAppReleases",
+      "Effect": "Allow",
+      "Action": "ecs:TagResource",
+      "Resource": "arn:aws:ecs:us-east-1:879381253378:task-definition/orbit-prod-app:*",
+      "Condition": {"StringEquals": {"ecs:CreateAction": "RegisterTaskDefinition", "aws:RequestTag/Project": "orbit"}}
+    },
+    {
+      "Sid": "ReadTaskReleaseMetadata",
+      "Effect": "Allow",
+      "Action": "ecs:DescribeTaskDefinition",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-1"}}
+    },
+    {
+      "Sid": "UseExistingOrbitAppRoles",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::879381253378:role/orbit-prod-app-task",
+        "arn:aws:iam::879381253378:role/orbit-prod-ecs-execution"
+      ],
+      "Condition": {"StringEquals": {"iam:PassedToService": "ecs-tasks.amazonaws.com"}}
+    }
+  ]
+}
