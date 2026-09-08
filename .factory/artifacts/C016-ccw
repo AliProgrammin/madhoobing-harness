@@ -1,0 +1,5 @@
+#!/bin/sh
+# Work profile for interactive Claude sessions on the cloud runner.
+exec env -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN \
+  CLAUDE_CONFIG_DIR=/home/ubuntu/.claude-work \
+  /home/ubuntu/.npm-global/bin/claude "$@"

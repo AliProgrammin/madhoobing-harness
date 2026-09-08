@@ -10,6 +10,9 @@ user to promote, so they are neither lost nor allowed to grow the board on their
 
 ## Parked findings
 
+- C016: The shared runner has existing broad ECR image-write and Parameter Store read permissions. Its existing deploy policy covers all Orbit services. The new app-release policy restricts registration and PassRole, but it does not remove these prior grants. Scope a separate access-hardening task across the runner's projects before removing shared permissions. See .factory/artifacts/verify-C016-release-access.md.
+- C016: The performance baseline found two long-running madhoobdev browser processes consuming about 3.2 CPU cores. Their ownership was not confirmed before the user narrowed the task to a deployment trial. No process was stopped and no instance was resized. See .factory/artifacts/C016-performance-baseline.md.
+
 - B020: The full app check stops in scripts/update-check.mjs:92. The update dialog's "See what changes first" button is outside the viewport. Playwright reports "locator.click: Timeout 30000ms exceeded" and "element is outside of the viewport". This happens before a terminal opens. The terminal fix does not change this dialog. The remaining checks run separately. See .factory/artifacts/verify-B020.md.
 
 - 2026-09-05, C004: madhoobdev at ee09f372 has seven existing lint errors and five warnings in portfolio source. Its default lint also scans the installed .factory CLI and adds one warning. Content validation and production build pass. Source files remain unchanged. See .factory/artifacts/C004-madhoobdev-setup.md. A separate portfolio task can fix the errors; a harness task can address lint inclusion without editing app source.

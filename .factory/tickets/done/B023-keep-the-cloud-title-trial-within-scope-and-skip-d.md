@@ -33,3 +33,8 @@ Production is ARM64; the runner is x86. Keep the production task platform unchan
 ## Evidence
 
 - 2026-09-08 .factory/artifacts/C016-deployment-trial.md - Corrected two-file candidate, checks, image architecture, and safe startup proof
+- 2026-09-08 .factory/artifacts/verify-C016-production.md - Independent live check confirms two-file title release and unchanged service settings
+
+## Commits
+
+- 6f8794e B023: limit cloud title release and preserve production runtime

@@ -3,8 +3,8 @@
 ## Scope
 
 Use ccw on the existing cloud runner to change the visible product name to Orbit2.
-Verify and deploy to the existing Orbit production service. Capture a browser image
-with the production URL visible. Then restore Orbit and verify the second deployment.
+Check and deploy to the existing Orbit production service. Capture a browser image
+with the production URL visible. Then restore Orbit and check the second deployment.
 Do not change database data, schema, accounts, or unrelated services.
 
 The user completed work-account login. `ccw auth status` returned loggedIn true,
@@ -39,7 +39,7 @@ The original checkout was restored to its prior clean state. The restore command
 A separate worktree at `/home/ubuntu/projects/orbit-C016` starts at exact production
 commit 5fb9ac72e8293e6336d96384ad3b8be0fe452a56. Cloud ccw changed only
 `app/layout.tsx` and `components/brand/orbit-logo.tsx`. The parent read the full diff
-and confirmed that only title/name metadata, wordmark text, and accessible name changed.
+and checked that only title/name metadata, wordmark text, and accessible name changed.
 
 SSM command 9112b29f-b693-4aee-a530-d4dcdc0c4585 returned Success with these results:
 
@@ -47,11 +47,11 @@ SSM command 9112b29f-b693-4aee-a530-d4dcdc0c4585 returned Success with these res
 - `npm run typecheck`: exit 0.
 - `npx eslint app/layout.tsx components/brand/orbit-logo.tsx`: exit 0.
 - `npm test`: exit 0, 83 files and 1266 tests passed.
-- `git diff --check 5fb9ac7..HEAD`: exit 0, confirmed separately by the parent.
+- `git diff --check 5fb9ac7..HEAD`: exit 0, checked separately by the parent.
 
 Integration tests were excluded, and no shared database was used for these checks.
-The source is committed. A follow-up corrects its author to the user's configured
-identity, without changing shared Git configuration, and builds the image.
+The source is committed. A follow-up corrected its author to the user's configured
+identity, without changing shared Git configuration, and built the image.
 Build SSM command: 9e63fd40-bc48-4557-abea-e03155b55337.
 
 ## Release access
@@ -60,18 +60,18 @@ The existing runner policy allowed ECR push and ECS service updates, but not new
 definitions. The added `factory-orbit-app-releases` policy requires an Orbit tag at
 registration. Tag-on-create permission is restricted to the Orbit app family. It can
 pass only the two existing Orbit ECS roles to ECS tasks. The policy file is
-`C016-orbit-task-policy.json`. Independent security verification is pending.
+`C016-orbit-task-policy.json`. The security result follows.
 
 The first policy simulations had incomplete inputs and failed or denied. Independent
-review confirmed current family resource support. The final policy uses the exact app
+review checked current family resource support. The final policy uses the exact app
 family resource in addition to tag-on-create checks. Live simulations with full context
 allow Orbit app registration and deny other-project registration. Both commands exit 0.
 The tag-on-create checks follow AWS documentation:
 https://docs.aws.amazon.com/AmazonECS/latest/developerguide/supported-iam-actions-tagging.html
 
-The security review passes the new registration and PassRole restrictions. It fails a
-broader whole-runner least-privilege requirement because existing managed policies grant
-cross-project ECR writes and broad parameter reads, and the existing deploy policy covers
+The security review passes the new registration and PassRole restrictions. It fails the
+broader whole-runner least-privilege requirement. Existing managed policies grant
+cross-project ECR writes and broad parameter reads. The existing deploy policy covers
 all Orbit services. These prior permissions are not widened by this trial. They are parked
 for a separate access-hardening task. No complete isolation claim is made for the runner.
 
@@ -105,9 +105,9 @@ No service changed. The production platform remains ARM64.
 Original ARM64 image digest:
 sha256:76b42cf9425f64dd88b9be9bd72ae79bdd8b3059e8f448009d4d78687e812976.
 
-The corrected release will reuse that exact ARM64 runtime and its native dependencies,
-replace the platform-independent Next build and the two changed source files, and keep
-the task platform unchanged. It must pass an ARM64 container smoke test before release.
+The corrected release reused that exact ARM64 runtime and its native dependencies.
+It replaced the platform-independent Next build and the two changed source files.
+The task platform stayed unchanged. Its ARM64 container smoke test passed before release.
 
 The parent compared 633 production image code and package files with the chosen source
 baseline. All hashes matched. This check ran under ARM64 emulation with network disabled,
@@ -133,7 +133,7 @@ package-lock.json match the baseline. The repository Dockerfile was not changed.
 - Public /login: HTTP 200, `Sign in — Orbit2`.
 - Public /api/health and /api/ready: HTTP 200, status ok.
 - Parent compared both new task definitions with app:8: only image and startup command differ.
-- Parent confirmed both revisions were registered by the runner instance role.
+- Parent checked that both revisions were registered by the runner instance role.
 - Worker remains revision 3 and collab remains revision 4.
 
 Screenshot: C016-Orbit2-production.png. It shows the real Chromium address bar,
@@ -143,6 +143,52 @@ SHA256 c747eb3d44a4166b31b5a872ea773a007d122554014a60e27e2fbd9c693aa841.
 Capture command: 26bcc107-5309-46ff-9162-9deb67b5bd28.
 
 Readiness exposes package version 0.1.0, not the build SHA. The ECS image digest and
-the live title provide release identification; readiness alone is not a version proof.
+the live title provide release identification. Readiness alone is not a version proof.
 
-The restore is not yet complete.
+## Restore proof
+
+Cloud ccw restore command: e2d6c7ec-61af-4302-86c8-6a6ecf6c746e.
+The command returned Success. The public page returned to Orbit.
+The parent checked the sole app:9 deployment: COMPLETED, one running task, zero pending.
+The cloud `aws ecs wait services-stable` returned exit 0.
+The app uses the original digest 76b42cf9425f64dd88b9be9bd72ae79bdd8b3059e8f448009d4d78687e812976.
+Public health and readiness returned HTTP 200 with status ok.
+
+Cloud ccw reverted the source trial in commit 4ea6e907cf3a4c09561e7d17fcfd562837d88b7a.
+Its first revert failed because `git revert` rejects `--no-verify`.
+The second command removed that option and returned exit 0.
+The trial worktree tree matches production baseline tree 40655f2889a839219bdf1706b27179ba9e835cb0.
+The source diff is empty. The commit uses the user's identity and no co-author trailer.
+The original checkout remains on chore-title-orbit1 at d6a8896.
+Worker and collaboration services retain their original revisions.
+The cloud agent collected its jobs. Its temporary smoke containers are removed.
+Unused trial image tags and task definition 10 remain as release evidence.
+Nothing was pushed to GitHub.
+
+Screenshot: C016-Orbit-production.png. The parent viewed the browser tab, address bar,
+and restored Orbit wordmark. Capture command f4589c6a-4e12-420c-bd2a-ae691dfc4262
+returned Success. The download integrity check passed:
+SHA256 caf8aa32ed2901db3ff5ba418652984e7cf66105f29baf64f204427c400ae4c9.
+
+## Local proof checks
+
+- `node --check .factory/artifacts/C016-browser-proof.mjs`: exit 0.
+- `node --check .factory/artifacts/C016-fetch-proof.mjs`: exit 0.
+- `./factory skills sync` and `./factory skills list`: exit 0, learned release skill recognized.
+- The generic skill validator rejected the project-required scope, learned-from, and menu fields.
+  The project skill loader accepted these fields. The project metadata stays intact.
+- The initial `git diff --cached --check` found trailing whitespace in two new records.
+  The whitespace was corrected. The next check returned exit 0.
+- The first prose lint found five style issues. The corrected record returned exit 0.
+
+This trial proves one cloud deployment and restore. It does not prove every development
+workflow, full data integrity, or full shared-runner isolation. No EC2 resize was made.
+
+## Final independent check
+
+The final production check passes. See verify-C016-production.md for raw command evidence.
+Fresh work-account status identifies the Beyon account and separate ccw profile.
+The restored source tree and running image match the production baseline.
+Harness services and existing Claude processes retain their start times.
+Individual session contents, effective personal-account identity, and database integrity were not audited.
+All parent and verifier jobs were collected. No review or command remains open for this trial.
