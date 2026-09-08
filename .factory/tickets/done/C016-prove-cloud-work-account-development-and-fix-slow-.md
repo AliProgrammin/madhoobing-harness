@@ -37,8 +37,22 @@ No database audit or full user-workflow test was done. These evidence limits rem
 ## Checks
 
 - 2026-09-08 green: Cloud ccw candidate: typecheck, focused ESLint, 1266 unit tests, Docker build and ARM64 smoke passed, Cloud aws ecs wait services-stable: exit 0 for Orbit2 and restored Orbit, Browser proof captures and SHA256 downloads: exit 0 for both titles, Cloud git diff baseline HEAD: empty after revert4ea6e907; original tree restored, node --check: both local screenshot helpers exit 0, Simple English evidence lint: exit 0 after corrections
+- 2026-09-08 green: Independent final production check: pass, original image and source restored, work auth and Harness service continuity checked
 
 ## Evidence
 
 - 2026-09-08 .factory/artifacts/C016-Orbit2-production.png - Production Orbit2 with real browser address bar (local only)
 - 2026-09-08 .factory/artifacts/C016-Orbit-production.png - Restored Orbit with real browser address bar (local only)
+- 2026-09-08 .factory/artifacts/C016-browser-proof.mjs
+- 2026-09-08 .factory/artifacts/C016-ccw
+- 2026-09-08 .factory/artifacts/C016-deployment-trial.md
+- 2026-09-08 .factory/artifacts/C016-fetch-proof.mjs
+- 2026-09-08 .factory/artifacts/C016-orbit-task-policy.json
+- 2026-09-08 .factory/artifacts/C016-performance-baseline.md
+- 2026-09-08 .factory/artifacts/verify-C016-predeploy.md
+- 2026-09-08 .factory/artifacts/verify-C016-production.md
+- 2026-09-08 .factory/artifacts/verify-C016-release-access.md
+
+## Commits
+
+- 2c949cc C016: prove cloud ccw deployment and restore Orbit with browser evidence
