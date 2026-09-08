@@ -2,7 +2,7 @@
 name: mac-runtime-access
 description: Diagnose macOS project access or browser launch failures in Harness agent sessions.
 scope: project
-learned-from: C009, B015, F037, B017
+learned-from: C009, B015, F037, B017, C013
 menu: diagnose access in the affected runtime and verify the Mac package signature
 ---
 
@@ -27,6 +27,8 @@ A valid package signature does not grant macOS privacy access. Verify file reads
 After an approved restart, open the project through the installed app. Run the probe in a new tab under that server. Read the returned pane ID instead of reusing an old one. Restore agents with their saved conversation IDs. Leave any new hook trust request to the user.
 
 For an app-only update, keep the shared herdr servers alive. Record their PIDs, quit Harness, and confirm all installed app processes have ended. Copy and verify the replacement before moving the old app to a backup. Reopen Harness and confirm the same server PIDs still exist. A package test must stop only its own probe server.
+
+Check the running app path before a rebuild. The open app can come from `dist/mac-arm64/Harness.app` instead of Applications. Compare the old and rebuilt `Contents/Resources/app.asar` hashes. Equal hashes mean the rebuilt app code is unchanged.
 
 An ad hoc rebuild can change the code requirement that TCC saved. If all filesystem workers wait in open or scandir, check `/usr/bin/log` for `AUTHREQ_PROMPTING` and the macOS permission prompt. Ask the user to answer it. Do not reset privacy settings or treat the blocked reads as missing project files.
 
