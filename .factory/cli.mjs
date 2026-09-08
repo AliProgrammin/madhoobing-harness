@@ -1407,13 +1407,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "15";
+const VERSION = "16";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  16: "Codex tracks opened Lavish pages before polling and preserves custom review state directories",
   15: "the Codex stop hook keeps owned Lavish waits and feedback attached to the same review, with interrupt handling and a finite retry limit; trust the changed hook with /hooks",
   14: "memory.md has an index a session reads and entries it opens by id (factory memory add, supersede, show, list, index, migrate; the recovery hook injects the index), and a project's own skills, marked scope: project, are listed in the agreement under Skills this project learned",
   13: "the work loop repaired: one agreement without conflicting rules, session claims that next reads, the stop decision as one engine with adapters for Claude Code, Codex and OpenCode",
@@ -1792,6 +1793,8 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  "1e0d8302a6fb8cddf83f2532f2bf23c1a164de32ddacf7ef0690726d8cce91e5",
+  "f993444683309360fda6537c462dd525bcf2d6ae792bb09607a8c1a62f56a243",
   // Version 14, before the owned Lavish wait check.
   "3375cc44cd341354ff91b295c57f8e1f021f4d60c11d1ab4f2aa3f48021b1b90",
   "cdddae08aded3c71010368b13879bbe40b2c120109e3488b47511fc9ccd5895d",

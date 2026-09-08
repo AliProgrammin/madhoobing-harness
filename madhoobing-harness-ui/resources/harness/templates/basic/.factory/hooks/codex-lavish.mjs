@@ -4,6 +4,11 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import readline from "node:readline";
+import { createHash } from "node:crypto";
+
+export function reviewKey(wait) {
+  return JSON.stringify([wait.stateFile || path.join(process.env.LAVISH_AXI_STATE_DIR || path.join(os.homedir(), ".lavish-axi"), "state.json"), wait.port || process.env.LAVISH_AXI_PORT || "4387", wait.file]);
+}
 
 
 // Parse only a single literal command. Shell expansions and command lists are not
@@ -34,16 +39,27 @@ function nativeCall(p, cwd) {
     if (p.name.endsWith("write_stdin")) return { handle: args.session_id };
     if (!p.name.endsWith("exec_command") || typeof args.cmd !== "string") return {};
     let words = literalWords(args.cmd);
+    let stateDir, port;
+    while (/^LAVISH_AXI_(STATE_DIR|PORT|NO_OPEN)=/.test(words[0] || "")) {
+      const assignment = words.shift();
+      if (assignment.startsWith("LAVISH_AXI_STATE_DIR=")) stateDir = assignment.slice(21);
+      if (assignment.startsWith("LAVISH_AXI_PORT=")) port = assignment.slice(16);
+    }
     if (path.basename(words[0] || "") === "npx") {
       words.shift();
       if (["-y", "--yes"].includes(words[0])) words.shift();
     }
     const bin = path.basename(words[0] || "");
-    if (bin !== "lavish-axi" || words[1] !== "poll" || !words[2] || words[2].startsWith("-")) return {};
+    if (bin !== "lavish-axi") return {};
+    const action = ["poll", "end"].includes(words[1]) ? words[1] : "open";
+    const file = words[action === "open" ? 1 : 2];
+    if (!file || file.startsWith("-") || !file.endsWith(".html")) return {};
     // Relative paths use the command cwd or the host's recorded thread cwd.
     const base = args.workdir || cwd;
-    if (!path.isAbsolute(words[2]) && !path.isAbsolute(base || "")) return {};
-    return { file: path.resolve(base || "/", words[2]) };
+    if (!path.isAbsolute(file) && !path.isAbsolute(base || "")) return {};
+    return { file: path.resolve(base || "/", file), action,
+      ...(/^\d+$/.test(port || "") ? { port } : {}),
+      ...(stateDir ? { stateFile: path.resolve(base || "/", stateDir, "state.json") } : {}) };
   } catch { return {}; }
 }
 
@@ -116,6 +132,7 @@ async function lavishReviews(transcript, sessionId) {
   const cells = new Map();
   let owner = false;
   let cwd;
+  const keyFor = reviewKey;
   const lines = readline.createInterface({ input: fs.createReadStream(transcript), crlfDelay: Infinity });
   for await (const line of lines) {
     let entry;
@@ -152,7 +169,10 @@ async function lavishReviews(transcript, sessionId) {
           const previous = pending?.handle != null ? [...waits.values()].find((w) => w.handle === pending.handle) : null;
           if (pending?.file || previous) {
             const file = pending.file || previous.file;
-            waits.set(file, { file, handle: previous?.handle ?? null, cell, receipt: entry.ordinal ?? entry.timestamp });
+            waits.set(keyFor(pending.file ? pending : previous), { file, handle: previous?.handle ?? null, cell,
+              ...((pending.stateFile || previous?.stateFile) ? {stateFile:pending.stateFile || previous.stateFile} : {}),
+              ...((pending.port || previous?.port) ? {port:pending.port || previous.port} : {}),
+              receipt: entry.timestamp ?? entry.ordinal });
           }
         }
       }
@@ -169,24 +189,25 @@ async function lavishReviews(transcript, sessionId) {
       if (!Number.isInteger(result.exit_code) && !Number.isSafeInteger(result.session_id)) continue;
       const call = meta.queue[meta.index++] || {};
       if (Number.isSafeInteger(result.session_id) && result.session_id > 0 && !Number.isInteger(result.exit_code) && call.file) {
-        waits.set(call.file, { file: call.file, handle: result.session_id, receipt: entry.ordinal ?? entry.timestamp });
+        waits.set(keyFor(call), { file: call.file, handle: result.session_id, ...(call.stateFile ? { stateFile: call.stateFile } : {}), ...(call.port ? {port:call.port} : {}), receipt: entry.timestamp ?? entry.ordinal });
       }
       // Lavish's default TOON response has this fixed session header. Compare the
       // known filename, rather than interpreting arbitrary feedback or shell code.
       if (Number.isInteger(result.exit_code)) {
         const candidates = [...waits];
-        if (call.file && !waits.has(call.file)) candidates.push([call.file, { handle: null }]);
-        for (const [file, wait] of candidates) {
-          if (call.file !== file && !(call.handle != null && call.handle === wait.handle)) continue;
+        if (call.file && !waits.has(keyFor(call))) candidates.push([keyFor(call), { file: call.file, handle: null }]);
+        for (const [key, wait] of candidates) {
+          const file = wait.file;
+          if (!(call.file && keyFor(call) === key) && !(call.handle != null && call.handle === wait.handle)) continue;
           let status;
           let ended = false;
-          const header = `session:\n  file: ${file}\n  status: `;
+          const header = `session:\n  file: ${file}\n`;
           const at = output.indexOf(header);
           if (at >= 0) {
             const sessionHeader = output.slice(at + header.length).split("\n");
-            status = sessionHeader[0];
-            for (const line of sessionHeader.slice(1)) {
+            for (const line of sessionHeader) {
               if (!line.startsWith("  ")) break;
+              if (line.startsWith("  status: ")) status = line.slice(10);
               if (line === "  session_ended: true") ended = true;
             }
           }
@@ -194,9 +215,9 @@ async function lavishReviews(transcript, sessionId) {
             const body = JSON.parse(output);
             if (body?.session?.file === file) { status = body.session.status; ended = body.session.session_ended === true; }
           } catch {}
-          if (status === "feedback" && !ended && result.exit_code === 0) {
-            waits.set(file, { file, handle: null, receipt: entry.ordinal ?? entry.timestamp });
-          } else if (status || (call.handle != null && call.handle === wait.handle)) waits.delete(file);
+          if (["feedback", "opened", "open"].includes(status) && !ended && result.exit_code === 0 && call.action !== "end") {
+            waits.set(key, { file, handle: null, ...(call.stateFile || wait.stateFile ? { stateFile: call.stateFile || wait.stateFile } : {}), ...(call.port || wait.port ? {port:call.port || wait.port} : {}), receipt: entry.timestamp ?? entry.ordinal });
+          } else if (status || (call.handle != null && call.handle === wait.handle)) waits.delete(key);
         }
       }
     }
@@ -208,22 +229,40 @@ export async function lavishWaits(transcript, sessionId) {
   return (await lavishReviews(transcript, sessionId)).filter((wait) => wait.handle !== null || wait.cell);
 }
 
-export async function lavishDecision(input, root, stateFile = path.join(process.env.LAVISH_AXI_STATE_DIR || path.join(os.homedir(), ".lavish-axi"), "state.json")) {
+export async function lavishDecision(input, root, stateFile = path.join(process.env.LAVISH_AXI_STATE_DIR || path.join(os.homedir(), ".lavish-axi"), "state.json"), personal = false) {
   if (!root || input.hook_event_name !== "Stop" || !input.session_id || !input.transcript_path) return null;
   if (fs.existsSync(path.join(root, ".factory/state/hook-pause"))) return null;
   try {
-    const waits = await lavishReviews(input.transcript_path, input.session_id);
-    const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
-    const sessions = Object.values(state.sessions ?? {});
-    const wait = waits.find((w) => sessions.some((s) => s.file === w.file && ["open", "feedback", "ended"].includes(s.status)));
+    const personalState = process.env.HARNESS_LAVISH_STATE_DIR || path.join(os.homedir(), ".codex", "lavish-state");
+    const key = createHash("sha256").update(String(input.session_id)).digest("hex");
+    try {
+      if (!personal && input.turn_id && fs.readFileSync(path.join(personalState, `active-${key}`), "utf8") === input.turn_id) return null;
+    } catch {}
+    try {
+      if (!personal && input.turn_id && fs.readFileSync(path.join(personalState, `handled-${key}`), "utf8") === input.turn_id) return null;
+    } catch {}
+    let release = 0;
+    try { release = Date.parse(fs.readFileSync(path.join(personalState, `release-${key}`), "utf8")) || 0; } catch {}
+    const waits = (await lavishReviews(input.transcript_path, input.session_id)).filter((w) => !release || Date.parse(w.receipt) > release);
+    const wait = waits.find((w) => {
+      try {
+        const claimKey = createHash("sha256").update(reviewKey(w)).digest("hex");
+        let claim = {};
+        try { claim = JSON.parse(fs.readFileSync(path.join(personalState, `review-${claimKey}.json`), "utf8")); } catch {}
+        if (claim.session && claim.session !== input.session_id && Date.parse(claim.receipt) >= Date.parse(w.receipt)) return false;
+        const state = JSON.parse(fs.readFileSync(w.stateFile || stateFile, "utf8"));
+        return Object.values(state.sessions ?? {}).some((s) => s.file === w.file && ["open", "feedback", "ended"].includes(s.status));
+      } catch { return false; }
+    });
     if (!wait) return null;
+    const environment = (wait.stateFile ? ` Use LAVISH_AXI_STATE_DIR=${JSON.stringify(path.dirname(wait.stateFile))} for Lavish commands.` : "") + (wait.port ? ` Use LAVISH_AXI_PORT=${wait.port}.` : "");
     return {
       signature: JSON.stringify(wait),
-      reason: wait.cell
+      reason: environment + (wait.cell
         ? `This conversation owns a Lavish call in Code Mode cell ${wait.cell}. Use functions.wait with cell_id ${JSON.stringify(wait.cell)} and yield_time_ms at most 60000 to collect it. Keep waiting until the cell returns. Then collect any returned process handle and answer the feedback. Do not start another poll while that call is live. A user stop or interrupt takes priority.`
         : wait.handle === null
-        ? `This conversation received Lavish feedback, but its review is still open or its final response is not collected. Read the full feedback and answer it. Poll ${JSON.stringify(wait.file)} again with --agent-reply to continue an open review or collect the final response of an ended review. Do not reopen an ended session. Keep that poll attached until it returns. A user stop or interrupt takes priority.`
-        : `This conversation still owns Lavish wait handle ${wait.handle}. Use write_stdin with session_id ${wait.handle}, empty chars, and yield_time_ms at most 60000. Keep waiting on that handle until it returns. Do not start a second poll while it is live. Read the full feedback, answer it, then poll again with --agent-reply while the review remains open. If the user ended the review, collect its final response and do not reopen it. If the handle is unavailable, report that fact and stop. Do not end the turn while the wait is running. A user stop or interrupt takes priority.`,
+        ? `This conversation opened a Lavish review or received feedback, but no poll is attached. Poll ${JSON.stringify(wait.file)} with --agent-reply and keep collecting its process handle until feedback arrives. Read and answer the full response, then poll again while the review is open. Do not call end merely to release a wait or finish your turn. End only after the user finishes or approves the review. Do not reopen a user-ended session. A user stop, interrupt, or new unrelated request takes priority.`
+        : `This conversation still owns Lavish wait handle ${wait.handle}. Use write_stdin with session_id ${wait.handle}, empty chars, and yield_time_ms at most 60000. Keep waiting on that handle until it returns. Do not start a second poll while it is live. Read the full feedback, answer it, then poll again with --agent-reply while the review remains open. If the user ended the review, collect its final response and do not reopen it. If the handle is unavailable, report that fact and stop. Do not end the turn while the wait is running. A user stop or interrupt takes priority.`),
     };
   } catch {
     // Missing state, unknown transcript formats, and unreadable files fail open.

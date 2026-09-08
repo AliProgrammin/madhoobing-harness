@@ -61,20 +61,18 @@ export function decide(input) {
   if (!input.tookWork && !input.ownedWait) return ALLOW;
 
   const root = findRoot(input.cwd);
-  if (!root) return ALLOW;
-
-  const cli = path.join(root, ".factory", "cli.mjs");
-  if (!fs.existsSync(cli)) return ALLOW;
+  if (!root && !input.waitStateDir) return ALLOW;
+  if (root && !input.waitStateDir && !fs.existsSync(path.join(root, ".factory", "cli.mjs"))) return ALLOW;
 
   // The user's stop wins over the board, every time. `factory pause` writes this file and the
   // next `factory next` clears it - the loop stays quiet in between.
-  if (fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) return ALLOW;
+  if (root && fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) return ALLOW;
 
   // A host with no background wake path must collect its owned wait before Stop.
   // This is independent of board work: a plan review can precede every ticket.
   if (input.ownedWait) {
     const key = createHash("sha256").update(String(input.sessionId)).digest("hex");
-    const file = path.join(root, ".factory", "state", `owned-wait-${key}.json`);
+    const file = path.join(input.waitStateDir || path.join(root, ".factory", "state"), `owned-wait-${key}.json`);
     let saved = {};
     try { saved = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
     const signature = input.ownedWait.signature;
@@ -85,6 +83,10 @@ export function decide(input) {
     fs.writeFileSync(file, JSON.stringify({ signature, count: count + 1 }));
     return { kind: "push", reason: input.ownedWait.reason };
   }
+
+  if (!root || !input.tookWork) return ALLOW;
+  const cli = path.join(root, ".factory", "cli.mjs");
+  if (!fs.existsSync(cli)) return ALLOW;
 
   // Runtime scratch belongs to the harness, not to any host's own directory.
   const stateDir = path.join(root, ".factory", "state");

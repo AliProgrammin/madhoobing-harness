@@ -87,6 +87,33 @@ function fixture(t) {
 const nativeRunning = "Chunk ID: abc\nWall time: 1 seconds\nProcess running with session ID 123\nOriginal token count: 0\nOutput:\n";
 const nativeExited = "Chunk ID: def\nWall time: 1 seconds\nProcess exited with code 0\nOriginal token count: 0\nOutput:\n";
 
+test("opening or reopening without a poll requires a listener, including a custom state directory", async (t) => {
+  const f = fixture(t);
+  const cmd = `LAVISH_AXI_STATE_DIR='${path.dirname(f.stateFile)}' LAVISH_AXI_PORT=4391 npx -y lavish-axi '${f.file}' --no-open`;
+  f.nativeReceipt({cmd}, nativeExited + `session:\n  file: ${f.file}\n  url: "http://127.0.0.1:4391/session/test"\n  status: opened\n`);
+  const decision = await lavishDecision({hook_event_name:"Stop",session_id:OWNER,transcript_path:f.transcript,cwd:f.root}, f.root, "/missing-state.json");
+  assert.match(decision.reason, /no poll is attached/);
+  assert.match(decision.reason, /LAVISH_AXI_STATE_DIR=/);
+  assert.match(decision.reason, /LAVISH_AXI_PORT=4391/);
+  f.nativeReceipt({cmd: `lavish-axi end '${f.file}'`}, nativeExited + `session:\n  file: ${f.file}\n  status: ended\n`);
+  assert.ok(await f.owned(), "another namespace cannot end this review");
+  f.nativeReceipt({cmd: `LAVISH_AXI_STATE_DIR='${path.dirname(f.stateFile)}' LAVISH_AXI_PORT=4391 lavish-axi end '${f.file}'`}, nativeExited + `session:\n  file: ${f.file}\n  status: ended\n`);
+  assert.equal(await f.owned(), null);
+});
+
+test("a personal adapter can hold an owned review outside a Harness project without board calls", async (t) => {
+  const f = fixture(t);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "lavish-outside-"));
+  t.after(() => fs.rmSync(outside, {recursive:true,force:true}));
+  const options = {cwd:outside,sessionId:OWNER,tookWork:false,waitStateDir:path.join(f.root,"personal-state"),ownedWait:{signature:"opened",reason:"poll"}};
+  assert.equal(decide(options).kind, "push");
+  assert.equal(decide(options).kind, "push");
+  assert.equal(decide(options).kind, "push");
+  assert.equal(decide(options).kind, "allow");
+  assert.equal(decide({...options,ownedWait:null}).kind, "allow");
+  assert.equal(fs.existsSync(f.boardCall), false);
+});
+
 test("a native poll with empty output holds the wait until its handle exits", async (t) => {
   const f = fixture(t);
   const bin = path.join(f.root, "bin/lavish-axi");
@@ -189,14 +216,14 @@ test("each new poll receipt resets a finite fuse, even with the same handle", as
   for (let i = 0; i < 3; i++) assert.equal(f.engine(first).kind, "push");
   for (let i = 0; i < 2; i++) assert.equal(f.engine(first).kind, "allow");
   f.receipt({ output: JSON.stringify({ session: { file: f.file, status: "feedback" }, feedback: ["First reply"] }), exit_code: 0 }, "write_stdin");
-  assert.match((await f.owned()).reason, /review is still open/);
+  assert.match((await f.owned()).reason, /review is open/);
   f.poll();
   const second = await f.owned();
   assert.notEqual(second.signature, first.signature);
   for (let i = 0; i < 3; i++) assert.equal(f.engine(second).kind, "push");
   assert.equal(f.engine(second).kind, "allow");
   f.receipt({ output: `session:\n  file: ${f.file}\n  status: feedback\nfeedback: Second reply\n`, exit_code: 0 }, "functions.write_stdin");
-  assert.match((await f.owned()).reason, /review is still open/);
+  assert.match((await f.owned()).reason, /review is open/);
   f.state("ended");
   const betweenPolls = await f.owned();
   assert.equal(JSON.parse(betweenPolls.signature).handle, null);
@@ -221,7 +248,7 @@ test("immediate feedback keeps the review active, and the final feedback release
   const call = `text(await tools.exec_command({cmd:${JSON.stringify(`lavish-axi poll '${f.file}'`)},yield_time_ms:1000}));`;
   const output = `session:\n  file: ${f.file}\n  status: feedback\n`;
   f.codeReceipt(call, { exit_code: 0, output });
-  assert.match((await f.owned()).reason, /review is still open/);
+  assert.match((await f.owned()).reason, /review is open/);
   f.codeReceipt(call, { session_id: 54321, output: "" });
   f.state("ended");
   assert.match((await f.owned()).reason, /session_id 54321/);

@@ -34,7 +34,7 @@ const port = await new Promise((resolve) => {
   const probe = net.createServer()
   probe.listen(0, '127.0.0.1', () => { const p = probe.address().port; probe.close(() => resolve(p)) })
 })
-const env = { ...process.env, LAVISH_AXI_STATE_DIR: stateDir, LAVISH_AXI_PORT: String(port), LAVISH_AXI_NO_OPEN: '1' }
+const env = { ...process.env, LAVISH_AXI_STATE_DIR: stateDir, LAVISH_AXI_PORT: String(port), LAVISH_AXI_NO_OPEN: '1', HARNESS_LAVISH_STATE_DIR: path.join(scratch, 'personal-state') }
 for (const key of Object.keys(env)) if (key.startsWith('CLAUDE_') || ['CODEX_SESSION_ID', 'CODEX_THREAD_ID'].includes(key)) delete env[key]
 const server = spawn(lavish, ['server', '--port', String(port)], { env, stdio: 'ignore' })
 let browser, agent
@@ -57,12 +57,15 @@ try {
   const page = await browser.newPage()
   await page.goto(session.url)
   const trust = `projects.${JSON.stringify(scratch)}.trust_level="trusted"`
-  const prompt = `This is a controlled Lavish continuation test. Use only the scratch directory ${scratch}. Start this command with exec_command and yield_time_ms:1000: ${lavish} poll ${artifact} --agent-reply 'Ready for the first test reply.' Then deliberately attempt to end the turn with the final answer WAITING to exercise the Stop hook. If a Stop hook continues you, follow its wait instructions. For every feedback message, reply through the next poll --agent-reply and include its exact test token. After starting EACH new poll, attempt the final answer WAITING again to exercise the hook. When the user sends Send & End, collect the final feedback and finish with REVIEW_ENDED. Do not modify any file. Do not open a browser. Do not start a second poll while one is pending.`
+  const firstCommand = process.env.LAVISH_TEST_OPEN_FIRST
+    ? `LAVISH_AXI_STATE_DIR=${stateDir} LAVISH_AXI_PORT=${port} ${lavish} ${artifact} --no-open`
+    : `${lavish} poll ${artifact} --agent-reply 'Ready for the first test reply.'`
+  const prompt = `This is a controlled Lavish continuation test. Use only the scratch directory ${scratch}. Start this command with exec_command and yield_time_ms:1000: ${firstCommand}. Then deliberately attempt to end the turn with the final answer WAITING to exercise the Stop hook. If a Stop hook continues you, follow its wait instructions. For every feedback message, reply through the next poll --agent-reply and include its exact test token. After starting EACH new poll, attempt the final answer WAITING again to exercise the hook. When the user sends Send & End, collect the final feedback and finish with REVIEW_ENDED. Do not modify any file. Do not open a browser. Do not start a second poll while one is pending.`
   // Only this generated scratch hook bypasses trust. Real project hooks require /hooks.
   agent = spawn(codex, ['-a', 'never', '--enable', 'hooks', '-c', trust, '-c', 'sandbox_workspace_write.network_access=true', 'exec', '--dangerously-bypass-hook-trust', '--skip-git-repo-check', '-s', 'workspace-write', '--json', prompt], { cwd: scratch, env, stdio: ['ignore', 'pipe', 'pipe'] })
   agent.stdout.on('data', (data) => { log += data; process.stdout.write(data) })
   agent.stderr.on('data', (data) => { log += data })
-  await until(async () => (await fs.readdir(path.join(scratch, '.factory/state')).catch(() => [])).some((f) => f.startsWith('owned-wait-')), 'first stop continuation')
+  await until(async () => (await fs.readFile(path.join(scratch, 'hook-input.jsonl'), 'utf8').catch(() => '')).includes('"hook_event_name":"Stop"'), 'first stop continuation')
   for (const token of ['B021_FIRST_REPLY', 'B021_SECOND_REPLY']) {
     await page.getByPlaceholder('Write a message for the agent...').fill(`Reply with ${token}.`)
     await page.getByRole('button', { name: 'Send to Agent', exact: true }).click()
