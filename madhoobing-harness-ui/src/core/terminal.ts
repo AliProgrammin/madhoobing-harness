@@ -14,6 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { host } from './host.js'
+import { ensureWorkspace } from './herdr.js'
 
 export interface Terminal {
   projectId: string
@@ -88,13 +89,13 @@ function send(projectId: string, data: string): void {
  *  tracking is on falls back to turning the wheel into arrow keys, which is how
  *  scrolling in a reopened dock ended up typing into the agent. The client is only a
  *  view: agents live in the session server, which this never touches. */
-export function open(
+export async function open(
   projectId: string,
   projectPath: string,
   projectName: string,
   cols = 100,
   rows = 30,
-): { herdr: boolean } {
+): Promise<{ herdr: boolean }> {
   const existing = terminals.get(projectId)
   if (existing) {
     terminals.delete(projectId)
@@ -129,6 +130,14 @@ export function open(
     terminals.delete(projectId)
     send(projectId, `\r\n\x1b[38;5;244m[herdr detached, exit ${exitCode}]\x1b[0m\r\n`)
   })
+
+  // A restored session can be focused on a home workspace. The client's cwd does
+  // not move that workspace, so bind the dock to this project's own server explicitly.
+  const socket = sessionSocket(projectName)
+  for (let i = 0; i < 50 && !existsSync(socket); i++)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  if (terminals.get(projectId) === terminal)
+    await ensureWorkspace(projectPath, projectName, socket, true)
 
   return { herdr: true }
 }

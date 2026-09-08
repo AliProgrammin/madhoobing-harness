@@ -10,6 +10,8 @@ user to promote, so they are neither lost nor allowed to grow the board on their
 
 ## Parked findings
 
+- B020: The full app check stops in scripts/update-check.mjs:92. The update dialog's "See what changes first" button is outside the viewport. Playwright reports "locator.click: Timeout 30000ms exceeded" and "element is outside of the viewport". This happens before a terminal opens. The terminal fix does not change this dialog. The remaining checks run separately. See .factory/artifacts/verify-B020.md.
+
 - 2026-09-05, C004: madhoobdev at ee09f372 has seven existing lint errors and five warnings in portfolio source. Its default lint also scans the installed .factory CLI and adds one warning. Content validation and production build pass. Source files remain unchanged. See .factory/artifacts/C004-madhoobdev-setup.md. A separate portfolio task can fix the errors; a harness task can address lint inclusion without editing app source.
 
 - 2026-09-01, from B002's blind verification: **a crash mid-init leaves a half-written repository

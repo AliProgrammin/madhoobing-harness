@@ -168,9 +168,9 @@ export async function sendKeys(paneId: string, text: string): Promise<void> {
 }
 
 /** The workspace a project's panes live in, if it has one. */
-async function workspaceOf(projectPath: string): Promise<string> {
+async function workspaceOf(projectPath: string, socket = SOCKET): Promise<string> {
   const root = real(projectPath)
-  const res = await call('pane.list')
+  const res = await call('pane.list', {}, socket)
   const hit = (res?.panes || []).find((p: any) => {
     const cwd = real(String(p.cwd || p.foreground_cwd || ''))
     return cwd === root || cwd.startsWith(root + path.sep)
@@ -180,10 +180,13 @@ async function workspaceOf(projectPath: string): Promise<string> {
 
 /** One workspace per project. Creating one also gives it a first pane in the project
  *  directory, so this returns a workspace you can immediately talk to. */
-export async function ensureWorkspace(projectPath: string, label: string): Promise<string> {
-  const found = await workspaceOf(projectPath)
-  if (found) return found
-  const made = await call('workspace.create', { cwd: projectPath, label, env: AGENT_ENV })
+export async function ensureWorkspace(projectPath: string, label: string, socket = SOCKET, focus = false): Promise<string> {
+  const found = await workspaceOf(projectPath, socket)
+  if (found) {
+    if (focus) await call('workspace.focus', { workspace_id: found }, socket)
+    return found
+  }
+  const made = await call('workspace.create', { cwd: projectPath, label, env: AGENT_ENV, focus }, socket)
   return String(made?.workspace?.workspace_id ?? '')
 }
 
