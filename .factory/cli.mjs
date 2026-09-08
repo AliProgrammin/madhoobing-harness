@@ -1407,13 +1407,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "14";
+const VERSION = "15";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  15: "the Codex stop hook keeps owned Lavish waits and feedback attached to the same review, with interrupt handling and a finite retry limit; trust the changed hook with /hooks",
   14: "memory.md has an index a session reads and entries it opens by id (factory memory add, supersede, show, list, index, migrate; the recovery hook injects the index), and a project's own skills, marked scope: project, are listed in the agreement under Skills this project learned",
   13: "the work loop repaired: one agreement without conflicting rules, session claims that next reads, the stop decision as one engine with adapters for Claude Code, Codex and OpenCode",
   12: "shared runtime rules: wait for owned agents and jobs, then verify before ending the task",
@@ -1791,6 +1792,11 @@ function sha256(bytes) {
 // this". A file matching one of these is a shipped copy and refreshes; anything else is
 // reported, never overwritten. Computed from every version in the harness repo's history.
 const PRIOR_HOOK_HASHES = [
+  // Version 14, before the owned Lavish wait check.
+  "3375cc44cd341354ff91b295c57f8e1f021f4d60c11d1ab4f2aa3f48021b1b90",
+  "cdddae08aded3c71010368b13879bbe40b2c120109e3488b47511fc9ccd5895d",
+  // cloud-guard.mjs as version 11 shipped it, before cloud mode allowed a push to main.
+  "0319b718a4cb50b6a46cd7faebf9c7f0cd962c52a53b58fc85f21b7910d5bd44",
   // context-recovery.mjs as version 13 shipped it, before it injected the memory index.
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff",
   // engine.mjs as version 13 stood before `goal done` and the runtime fallback, in that order.
@@ -1897,6 +1903,7 @@ const SHIPPED_HOOKS = [
   `${HOME}/hooks/engine.mjs`,
   `${HOME}/hooks/claude.mjs`,
   `${HOME}/hooks/codex.mjs`,
+  `${HOME}/hooks/codex-lavish.mjs`,
   ".codex/hooks.json",
   ".opencode/plugins/keep-going.js",
   `${HOME}/hooks/board-commit.mjs`,

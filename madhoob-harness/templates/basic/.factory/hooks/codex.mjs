@@ -7,7 +7,8 @@
 // not fire at all, and a Stop hook that keeps blocking can trap Codex with no host-side cap
 // (openai/codex#37937). The budget below is the only guard against the second.
 import fs from "node:fs";
-import { decide } from "./engine.mjs";
+import { decide, findRoot } from "./engine.mjs";
+import { lavishDecision } from "./codex-lavish.mjs";
 
 // Codex has no cap of its own on continuations, so this budget is load-bearing here, not a
 // politeness before a forced hand-back.
@@ -54,6 +55,7 @@ function tookWork(transcriptPath) {
 }
 
 const decision = decide({
+  ownedWait: await lavishDecision(input, findRoot(input.cwd)),
   inContinuation: Boolean(input.stop_hook_active),
   // Codex raises SubagentStop for a subagent's end, never Stop, so a Stop here is the main
   // thread's and never a child's. Recorded rather than assumed: if that changes, a subagent

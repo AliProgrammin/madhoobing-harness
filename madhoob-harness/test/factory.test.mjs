@@ -1210,7 +1210,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 12, "the template ships twelve hook files");
+  assert.equal(hooks.length, 13, "the template ships thirteen hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });

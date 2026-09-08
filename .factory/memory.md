@@ -88,6 +88,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D083 2026-09-07 - The runner ships Orbit to production from main on the user's ship
 - D084 2026-09-08 - Optional project panels start closed
 - D085 2026-09-08 - Source Control starts closed beside the board
+- D086 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
 
 ## Entries
 
@@ -628,6 +629,10 @@ Source Control and the Try it yourself and credentials box start closed by defau
 Source Control remains a toggleable panel between the board and terminal with changes, diffs, staging, commits, and outgoing commits. The user now wants it closed whenever a project opens, instead of restoring saved visibility. The commit graph remains a later extension.
 
 Supersedes: D078
+
+### D086 - 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
+
+The user approved the Codex feedback repair. Keep the existing Lavish review page, buttons, terminal conversation, and Claude Code behavior. Do not start a second agent against an active conversation or change the user workflow.
 
 # Try it yourself
 

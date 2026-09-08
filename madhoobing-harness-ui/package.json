@@ -21,6 +21,7 @@
     "dist:all": "npm run build && electron-builder -mwl",
     "check:signing": "node scripts/signing-check.mjs",
     "check:packaged": "node scripts/packaged-check.mjs",
+    "check:codex-lavish": "node scripts/codex-lavish-check.mjs",
     "check:source-control": "node scripts/source-control-check.mjs"
   },
   "dependencies": {

@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 
 // How many stops in a row may pass silently on background work before an unmoved board
 // earns one quiet mention.
@@ -57,7 +58,7 @@ export function decide(input) {
   // A session that never took work is not abandoning any. Questions and read-only looks end
   // when they end - another session may hold the same board. Only a session that ran `next`
   // or moved a ticket has a loop to be held to. The adapter answers this from its host.
-  if (!input.tookWork) return ALLOW;
+  if (!input.tookWork && !input.ownedWait) return ALLOW;
 
   const root = findRoot(input.cwd);
   if (!root) return ALLOW;
@@ -68,6 +69,22 @@ export function decide(input) {
   // The user's stop wins over the board, every time. `factory pause` writes this file and the
   // next `factory next` clears it - the loop stays quiet in between.
   if (fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) return ALLOW;
+
+  // A host with no background wake path must collect its owned wait before Stop.
+  // This is independent of board work: a plan review can precede every ticket.
+  if (input.ownedWait) {
+    const key = createHash("sha256").update(String(input.sessionId)).digest("hex");
+    const file = path.join(root, ".factory", "state", `owned-wait-${key}.json`);
+    let saved = {};
+    try { saved = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+    const signature = input.ownedWait.signature;
+    const count = saved.signature === signature ? Number(saved.count) || 0 : 0;
+    // A fresh receipt resets the fuse. An unavailable handle cannot loop forever.
+    if (count >= 3) return ALLOW;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ signature, count: count + 1 }));
+    return { kind: "push", reason: input.ownedWait.reason };
+  }
 
   // Runtime scratch belongs to the harness, not to any host's own directory.
   const stateDir = path.join(root, ".factory", "state");
