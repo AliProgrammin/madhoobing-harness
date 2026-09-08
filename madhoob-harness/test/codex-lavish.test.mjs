@@ -87,6 +87,16 @@ function fixture(t) {
 const nativeRunning = "Chunk ID: abc\nWall time: 1 seconds\nProcess running with session ID 123\nOriginal token count: 0\nOutput:\n";
 const nativeExited = "Chunk ID: def\nWall time: 1 seconds\nProcess exited with code 0\nOriginal token count: 0\nOutput:\n";
 
+test("a bound Code Mode unknown-process error retires the expired handle", async (t) => {
+  const f = fixture(t);
+  f.poll();
+  f.codeReceipt('text(await tools.write_stdin({session_id:77079,chars:"",yield_time_ms:1000}));', [
+    {type:"input_text",text:"Script error:\nwrite_stdin failed: Unknown process id 77079"},
+  ]);
+  assert.equal(await f.owned(), null);
+  assert.deepEqual(await lavishWaits(f.transcript, OWNER), []);
+});
+
 test("opening or reopening without a poll requires a listener, including a custom state directory", async (t) => {
   const f = fixture(t);
   const cmd = `LAVISH_AXI_STATE_DIR='${path.dirname(f.stateFile)}' LAVISH_AXI_PORT=4391 npx -y lavish-axi '${f.file}' --no-open`;

@@ -52,6 +52,12 @@ An intermediate full run failed during template edits. The final full run passed
 
 ## Review and limits
 
+After the first handoff, the real Stop hook retried expired process 12270. Its failed tool call had no normal result envelope.
+The helper now clears a handle only when a bound write_stdin call returns its exact unknown-process error.
+The new regression and all focused checks pass: 59 tests, exit 0.
+A read-only replay of this actual conversation now returns no pending Lavish handles.
+This follow-up received an own review against the failed-handle requirement. The template, local helper, and embedded helper match.
+
 A separate reviewer checked ownership, namespaces, hook cooperation, and Claude preservation.
 The final review found no blocking issue in the trusted new-turn path.
 The missing-marker fallback was corrected after that review and covered by the final focused test run.

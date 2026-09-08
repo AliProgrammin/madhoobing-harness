@@ -160,6 +160,13 @@ async function lavishReviews(transcript, sessionId) {
     for (const block of Array.isArray(blocks) ? blocks : []) {
       if (block.type !== "input_text") continue;
       const meta = calls.get(p.call_id);
+      // A failed tool invocation has no normal process-result envelope. Retire only
+      // the handle named by this bound write_stdin call, never a number in feedback.
+      for (const call of meta.queue.slice(meta.index)) {
+        if (call.handle != null && block.text.trim() === `Script error:\nwrite_stdin failed: Unknown process id ${call.handle}`) {
+          for (const [key, wait] of waits) if (wait.handle === call.handle) waits.delete(key);
+        }
+      }
       const cellPrefix = "Script running with cell ID ";
       if (block.text.startsWith(cellPrefix)) {
         const cell = block.text.slice(cellPrefix.length).split("\n", 1)[0].trim();

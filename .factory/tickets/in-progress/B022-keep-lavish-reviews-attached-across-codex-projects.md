@@ -32,3 +32,13 @@ Contracts setup remains separate. The account alias question is read-only resear
 ## Checks
 
 - 2026-09-08 green: node --test madhoob-harness/test/codex-lavish.test.mjs madhoob-harness/test/codex-lavish-global.test.mjs - 58 passed, env -u CODEX_SESSION_ID -u CODEX_THREAD_ID npm test - 410 passed, LAVISH_TEST_OPEN_FIRST=1 CODEX_TEST_CLI=/Users/alihussain/.hermes/node/bin/codex npm run check:codex-lavish - live two replies and Send & End passed, npm run embed - passed
+- 2026-09-08 green: node --test madhoob-harness/test/codex-lavish.test.mjs madhoob-harness/test/codex-lavish-global.test.mjs - 59 passed after expired-handle fix, read-only replay of this conversation via lavishWaits - no pending handles
+
+## Commits
+
+- d371028 B022: keep personal Codex Lavish reviews attached
+- a24314a B022: record passed acceptance checks
+
+## Evidence
+
+- 2026-09-08 .factory/artifacts/verify-B022.md
