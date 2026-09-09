@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+umask 077
+export CLAUDE_CONFIG_DIR="${HOME:?HOME is required}/.claude-yas"
+mkdir -p "$CLAUDE_CONFIG_DIR"
+chmod 700 "$CLAUDE_CONFIG_DIR"
+unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
+exec claude "$@"
