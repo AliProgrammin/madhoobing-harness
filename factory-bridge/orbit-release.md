@@ -58,7 +58,8 @@ Review the committed source before release.
 
 Docker builds an ARM64 image with the fixed public app and collaboration URLs.
 The helper checks the image architecture and starts a temporary container with `npm run start`.
-The container uses no production environment values and exposes `/login` on loopback only.
+The container uses a random one-use auth secret from a private env file. It uses no production
+environment values and exposes `/login` on loopback only.
 The helper removes that container after the check.
 
 The image gets a unique commit tag in the existing ECR repository.

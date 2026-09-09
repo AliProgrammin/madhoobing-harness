@@ -160,6 +160,8 @@ test("release builds only committed source and changes only the existing app ima
   assert.deepEqual(smoke.slice(-2), ["run", "start"]);
   assert.equal(smoke[smoke.indexOf("--entrypoint") + 1], "npm");
   assert.ok(!smoke.includes("--env"));
+  assert.ok(smoke.includes("--env-file"));
+  assert.match(smoke[smoke.indexOf("--env-file") + 1], /smoke\.env$/);
   assert.ok(result.stdout.includes(prefix + "9"));
   assert.ok(!result.stdout.includes("fake-private-value"));
   assert.ok(!JSON.stringify(s.calls).includes("fake-password-stdin-only"));
