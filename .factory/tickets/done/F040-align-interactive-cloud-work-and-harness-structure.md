@@ -23,3 +23,21 @@ Direct cloud work uses the local interaction flow and the current Harness implem
 ## Notes
 
 The user approved this work in chat on 2026-09-09. Preserve existing project work and accounts. Record only non-secret evidence.
+
+## Checks
+
+- 2026-09-09 green: env without agent session variables npm test --prefix madhoob-harness - exit 0, 357/357, cloud Harness npm run typecheck, npm test, npm run build - exit 0, local signed package checks - exit 0, 14/14
+
+## Evidence
+
+- 2026-09-09 .factory/artifacts/F040-local-cloud-parity.md - The matching structure, modes, source, and installed-app proof
+- 2026-09-09 .factory/artifacts/C019-cloud-ui-result.json - The cloud board and ticket visible through the deployed app
+- 2026-09-09 .factory/artifacts/M9/F040-deploy-final.json
+- 2026-09-09 .factory/artifacts/M9/F040-isolation.json
+- 2026-09-09 .factory/artifacts/M9/F040-local-update-plan.json
+- 2026-09-09 .factory/artifacts/M9/F040-local-update.json
+- 2026-09-09 .factory/artifacts/M9/F040-source-preflight.json
+
+## Commits
+
+- acc3a96 F040 record local and cloud Harness parity

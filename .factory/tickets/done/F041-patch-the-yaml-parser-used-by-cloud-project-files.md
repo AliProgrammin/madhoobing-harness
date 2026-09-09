@@ -22,3 +22,17 @@ Project files cannot use the known empty YAML merge flaw to consume excessive CP
 ## Notes
 
 The final release audit found js-yaml 3.15.1 under gray-matter. The app uses this parser for project tickets and memory. GHSA-2883-xcg3-v3hh fixes this denial of service in 3.15.2. This runtime security finding is within the approved cloud release checks. Update only this dependency family; do not apply unrelated audit fixes.
+
+## Checks
+
+- 2026-09-09 green: npm ci, npm run typecheck, npm test - exit 0, 87/87, npm audit --omit=dev --json - exit 0, zero findings, cloud npm ci, typecheck, tests, build, audit - exit 0
+
+## Evidence
+
+- 2026-09-09 .factory/artifacts/F041-yaml-parser.md - The patched parser, rejection, audit, and cloud proof
+- 2026-09-09 .factory/artifacts/M9/F041-deploy-cloud.sh
+
+## Commits
+
+- fec8da1 F041 patch the YAML parser
+- 0c1f056 F041 record the cloud parser proof

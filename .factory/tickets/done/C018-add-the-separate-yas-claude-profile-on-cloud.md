@@ -22,3 +22,16 @@ The cloud user can launch yas with its own Claude account profile.
 ## Notes
 
 The user approved this work in chat on 2026-09-09. Preserve existing project work and accounts. Record only non-secret evidence.
+
+## Checks
+
+- 2026-09-09 green: node --test factory-bridge/test/yas.test.mjs - exit 0, 3/3, fresh cloud interactive shell launcher and sanitized auth checks - exit 0
+
+## Evidence
+
+- 2026-09-09 .factory/artifacts/C018-yas-cloud-proof.md - The separate launcher and account-state proof
+- 2026-09-09 .factory/artifacts/M9/C018-launcher-proof.sh
+
+## Commits
+
+- a43103a C018 record the yas cloud proof
