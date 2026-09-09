@@ -17,7 +17,7 @@ Project files cannot use the known empty YAML merge flaw to consume excessive CP
 - [x] The runtime YAML parser uses the patched release and rejects the advisory sample within its merge limit.
 - [x] Normal board parsing tests and the build pass.
 - [x] The production dependency audit reports no known vulnerabilities.
-- [ ] The cloud runtime receives the same patched lockfile and passes checks.
+- [x] The cloud runtime receives the same patched lockfile and passes checks.
 
 ## Notes
 
