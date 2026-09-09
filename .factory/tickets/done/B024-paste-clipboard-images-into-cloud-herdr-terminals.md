@@ -34,3 +34,9 @@ The web assets were rebuilt without a service restart, so login and Herdr proces
 ## Evidence
 
 - 2026-09-09 .factory/artifacts/B024-cloud-proof.md - Live cloud failure, deployment, image paste, and text paste proof
+- 2026-09-09 .factory/artifacts/verify-B024.md
+
+## Commits
+
+- cdf6859 B024: capture image paste before xterm stops the event
+- 7000aa8 B024: record live cloud paste verification
