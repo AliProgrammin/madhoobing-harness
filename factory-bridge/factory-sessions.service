@@ -1,0 +1,18 @@
+[Unit]
+Description=Restore the factory runner work sessions
+Wants=network-online.target
+After=network-online.target
+Before=factory-bridge.service factory-ttyd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+KillMode=process
+User=ubuntu
+Group=ubuntu
+Environment=PATH=/home/ubuntu/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/home/ubuntu
+ExecStart=/usr/local/bin/factory-sessions
+
+[Install]
+WantedBy=multi-user.target

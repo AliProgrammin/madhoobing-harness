@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Restore the configured unattended tmux sessions when the runner starts."""
+import json
+from pathlib import Path
+import subprocess
+
+config = Path.home() / '.factory-bridge' / 'config.json'
+for codebase in json.loads(config.read_text())['codebases']:
+    name, checkout = codebase['session'], codebase['checkout']
+    if not (Path(checkout) / '.factory' / 'cli.mjs').is_file():
+        raise SystemExit(f'No harness in {checkout}')
+    subprocess.run(['/usr/local/bin/factory-session', name, checkout], check=True)
+    windows = subprocess.check_output(['tmux', 'list-windows', '-t', name, '-F', '#{window_name}'], text=True).splitlines()
+    if 'shell' not in windows:
+        subprocess.run(['tmux', 'new-window', '-d', '-t', name, '-n', 'shell', '-c', checkout], check=True)
