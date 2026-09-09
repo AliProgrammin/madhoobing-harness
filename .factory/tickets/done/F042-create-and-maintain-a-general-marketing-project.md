@@ -1,7 +1,7 @@
 ---
 id: F042
 title: Create and maintain a general marketing project
-milestone: 
+milestone:
 blocked-by: []
 waiting-on:
 owner: agent
