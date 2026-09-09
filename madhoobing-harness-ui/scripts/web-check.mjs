@@ -309,11 +309,11 @@ check('the terminal echoes a typed command', screen.includes(marker), screen.rep
 await shot('34-web-terminal')
 
 // an image pasted on the terminal lands in the project, and its path lands in the prompt
-await page.locator('.dock .term-host').evaluate((host) => {
+await page.locator('.dock .xterm-helper-textarea').evaluate((target) => {
   const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
   const dt = new DataTransfer()
   dt.items.add(new File([bytes], 'shot.png', { type: 'image/png' }))
-  host.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }))
+  target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }))
 })
 await page.waitForTimeout(3000)
 const pastedDirs = (await fs.readdir(projects)).map((d) => path.join(projects, d, '.factory', 'artifacts', 'pasted'))

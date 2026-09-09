@@ -241,7 +241,9 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
           // An image pasted or dropped here goes to the project as a file, and its path
           // goes into the prompt, which is how Claude Code reads an image from a terminal.
           // xterm takes the text of a paste itself; an image-only paste has none.
-          onPaste={(e) => void pasteImages(project.id, e.clipboardData.files)}
+          // xterm handles paste on its hidden textarea and stops the event before it
+          // bubbles. Capture it here first so a real browser clipboard image reaches us.
+          onPasteCapture={(e) => void pasteImages(project.id, e.clipboardData.files)}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault()

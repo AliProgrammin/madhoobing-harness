@@ -25,14 +25,14 @@ const check = (name, ok, detail = '') => {
 }
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 const send = (kind) =>
-  page.locator('.dock .term-host').evaluate((host, [kind, b64]) => {
+  page.locator(kind === 'paste' ? '.dock .xterm-helper-textarea' : '.dock .term-host').evaluate((target, [kind, b64]) => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
     const dt = new DataTransfer()
     dt.items.add(new File([bytes], 'shot.png', { type: 'image/png' }))
     const ev = kind === 'paste'
       ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })
       : new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })
-    host.dispatchEvent(ev)
+    target.dispatchEvent(ev)
   }, [kind, PNG])
 const pastedDir = path.join(fx.dir, '.factory', 'artifacts', 'pasted')
 const files = () => fs.readdir(pastedDir).catch(() => [])
