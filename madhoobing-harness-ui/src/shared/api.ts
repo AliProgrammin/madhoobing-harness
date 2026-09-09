@@ -39,7 +39,7 @@ export function makeApi(call: Call, on: On, platform: string) {
       add: () => call<Project | null>('projects:add'),
       scan: () => call<Project[]>('projects:scan'),
       remove: (id: string) => call<void>('projects:remove', id),
-      skills: () => call<{ name: string; optional: boolean; default: boolean; summary: string }[]>('projects:skills'),
+      skills: (template?: string) => call<{ name: string; optional: boolean; default: boolean; summary: string }[]>('projects:skills', template),
       uninstallPlan: (id: string) => call<{ remove: string[]; keep: string[] }>('projects:uninstallPlan', id),
       uninstall: (id: string) => call<string[]>('projects:uninstall', id),
       behind: () => call<Record<string, Behind>>('projects:behind'),

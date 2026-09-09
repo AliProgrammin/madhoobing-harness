@@ -274,8 +274,9 @@ export async function readKind(dir: string): Promise<string> {
  *  added there shows up without the app being changed. */
 export async function harnessSkills(
   cli: string,
+  template?: string,
 ): Promise<{ name: string; optional: boolean; summary: string }[]> {
-  const { stdout } = await run(host().node, [cli, 'skills', 'list', '--json'], {
+  const { stdout } = await run(host().node, [cli, 'skills', 'list', ...templateArgs(template), '--json'], {
     env: host().nodeEnv,
     timeout: 15_000,
   }).catch(() => ({ stdout: '{}' }))
@@ -370,7 +371,7 @@ export async function createProject(
 ): Promise<string> {
   const dir = path.join(parent, name)
   if (existsSync(dir)) throw new Error(`${name} already exists in that folder.`)
-  const { stdout } = await run(host().node, [cli, 'create', dir, ...skillArgs(withSkills), '--json'], {
+  const { stdout } = await run(host().node, [cli, 'create', dir, ...templateArgs(templateForKind(kind)), ...skillArgs(withSkills), '--json'], {
     cwd: parent,
     env: host().nodeEnv,
     timeout: 30_000,
@@ -386,7 +387,7 @@ export async function createProject(
   if (kind && kind !== 'develop') {
     const memory = path.join(dir, FACTORY_DIR, 'memory.md')
     const body = await fs.readFile(memory, 'utf8').catch(() => '')
-    await fs.writeFile(memory, `---\nkind: ${kind}\n---\n\n${body}`)
+    await declareKind(memory, body, kind)
   }
   return dir
 }
@@ -424,6 +425,10 @@ function skillArgs(withSkills: string[]): string[] {
   return withSkills.length ? ['--with', withSkills.join(',')] : []
 }
 
+function templateArgs(template?: string): string[] {
+  return template ? ['--template', template] : []
+}
+
 export async function initProject(
   cli: string,
   dir: string,
@@ -434,7 +439,7 @@ export async function initProject(
   if (isProject(dir)) throw new Error('That project already has a harness.')
   let skipped: string[] = []
   try {
-    const { stdout } = await run(host().node, [cli, 'init', dir, ...skillArgs(withSkills), '--json'], {
+    const { stdout } = await run(host().node, [cli, 'init', dir, ...templateArgs(templateForKind(kind)), ...skillArgs(withSkills), '--json'], {
       cwd: dir,
       env: host().nodeEnv,
       timeout: 30_000,
@@ -451,9 +456,22 @@ export async function initProject(
   if (kind && kind !== 'develop') {
     const memory = path.join(dir, FACTORY_DIR, 'memory.md')
     const body = await fs.readFile(memory, 'utf8').catch(() => '')
-    await fs.writeFile(memory, `---\nkind: ${kind}\n---\n\n${body}`)
+    await declareKind(memory, body, kind)
   }
   return skipped
+}
+
+function templateForKind(kind: string): string | undefined {
+  return kind === 'market' ? 'marketing' : undefined
+}
+
+async function declareKind(memory: string, body: string, kind: string): Promise<void> {
+  if (body.trimStart().startsWith('---')) {
+    const parsed = matter(body)
+    await fs.writeFile(memory, matter.stringify(parsed.content, { ...parsed.data, kind }))
+  } else {
+    await fs.writeFile(memory, `---\nkind: ${kind}\n---\n\n${body}`)
+  }
 }
 
 /** Un-adopting runs the embedded harness, not the project's own copy - the mirror of

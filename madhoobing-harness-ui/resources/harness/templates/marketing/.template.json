@@ -1,0 +1,25 @@
+{
+  "name": "marketing",
+  "type": "overlay",
+  "base": "basic",
+  "description": "Company-neutral marketing work with 50 vendored marketing skills.",
+  "agreementSections": [
+    "Instruction priority", "Agent runtimes", "The factory CLI", "Git commits",
+    "Subagents", "Unrelated defects", "Decision tracking"
+  ],
+  "upstream": {
+    "repository": "https://github.com/coreyhaines31/marketingskills.git",
+    "commit": "5b2c0007766c6a1cf1d53fd8fc73e979e0821022",
+    "license": "MIT"
+  },
+  "exclude": [
+    "package.json",
+    "test",
+    ".claude/skills/plan-review",
+    ".claude/skills/design-mock",
+    ".claude/skills/browser",
+    ".claude/skills/browser-qa",
+    ".claude/skills/frontend-design",
+    ".claude/skills/security-check"
+  ]
+}

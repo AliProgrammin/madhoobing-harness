@@ -97,7 +97,7 @@ export function handlers(): Record<string, Handler> {
       factoryApi.update(cli(), (await project(id)).path, dryRun),
     'projects:dirty': async (id: string) => factoryApi.dirtyFiles((await project(id)).path),
     'projects:notNow': (id: string, version: number) => registry.setNotNow(id, version),
-    'projects:skills': () => factoryApi.harnessSkills(cli()),
+    'projects:skills': (template?: string) => factoryApi.harnessSkills(cli(), template),
     // Which optional skills a NEW project starts with is this app's preference, not the
     // harness's - the harness has no idea this window exists, and must not grow a global
     // config to serve it. Per project, the CLI stays the only writer.

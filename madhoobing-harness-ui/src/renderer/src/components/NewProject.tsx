@@ -8,7 +8,7 @@ import { toSlug } from '@shared/slug'
  *  `.factory/memory.md`, so this list grows by shipping a harness, not by branching here. */
 const KINDS: [string, string, string][] = [
   ['develop', 'Develop', 'software, with a board and checks'],
-  ['market', 'Market', 'campaigns, copy and launches'],
+  ['market', 'Market', 'all marketing activities'],
   ['finance', 'Finance', 'models, forecasts and reporting'],
   ['people', 'People', 'hiring, onboarding and process'],
 ]
@@ -35,6 +35,7 @@ export function NewProject(): React.JSX.Element {
   // and the switch to turn it off lives in the project's own Skills dialog.
   const [skills, setSkills] = useState<{ name: string; optional: boolean; default: boolean; summary: string }[]>([])
   const [wanted, setWanted] = useState<string[]>([])
+  const [catalogReady, setCatalogReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [step, setStep] = useState('')
@@ -52,9 +53,27 @@ export function NewProject(): React.JSX.Element {
 
   const short = (p: string): string => p.replace(/^\/Users\/[^/]+/, '~')
   useEffect(() => {
-    void window.harness.projects.skills().then((r) => r.ok && setSkills(r.data.filter((s) => s.optional && !s.default)))
-    // Whatever was chosen for new projects is what this dialog opens with.
-    void window.harness.skills.defaults().then((r) => r.ok && setWanted(r.data))
+    const template = kind === 'market' ? 'marketing' : 'basic'
+    setCatalogReady(false)
+    setSkills([])
+    setWanted([])
+    let current = true
+    void Promise.all([window.harness.projects.skills(template), window.harness.skills.defaults()]).then(([catalog, defaults]) => {
+      if (!current) return
+      const available = catalog.ok ? catalog.data.filter((s) => s.optional && !s.default) : []
+      setSkills(available)
+      if (defaults.ok && catalog.ok) {
+        const names = new Set(catalog.data.map((s) => s.name))
+        setWanted(defaults.data.filter((name) => names.has(name)))
+      }
+      setCatalogReady(true)
+    })
+    return () => {
+      current = false
+    }
+  }, [kind])
+
+  useEffect(() => {
     // The web host answers with its one folder; nothing is asked of the user.
     if (WEB) void window.harness.projects.pickFolder('').then((r) => r.ok && r.data && setParent(r.data))
   }, [])
@@ -89,7 +108,7 @@ export function NewProject(): React.JSX.Element {
       say(
         res.data.skipped.length
           ? `Harness added. ${res.data.skipped.length} file${res.data.skipped.length === 1 ? '' : 's'} already there, left alone`
-          : 'Harness added - ask the agent for the adopt skill next',
+          : `Harness added - ask the agent for the ${kind === 'market' ? 'marketing-setup' : 'adopt'} skill next`,
       )
       await load()
       return void open(res.data.project.id)
@@ -234,8 +253,9 @@ export function NewProject(): React.JSX.Element {
               <code style={{ fontFamily: 'var(--f-mono)' }}>.factory/</code>,{' '}
               <code style={{ fontFamily: 'var(--f-mono)' }}>AGENTS.md</code> and the skills. Any file
               the project already has is left exactly as it is. Afterwards, ask the agent for the{' '}
-              <b style={{ color: 'var(--text-2)' }}>adopt</b> skill to turn its existing plans and
-              todos into tickets.
+              <b style={{ color: 'var(--text-2)' }}>{kind === 'market' ? 'marketing-setup' : 'adopt'}</b> skill to {kind === 'market'
+                ? 'set up the marketing context and plan.'
+                : 'turn its existing plans and todos into tickets.'}
             </div>
           )}
 
@@ -320,7 +340,7 @@ export function NewProject(): React.JSX.Element {
             <button className="btn btn-ghost" onClick={() => set('creating', false)} disabled={busy}>
               Cancel
             </button>
-            <button className="btn btn-primary" onClick={() => void submit()} disabled={!valid || busy}>
+            <button className="btn btn-primary" onClick={() => void submit()} disabled={!valid || busy || !catalogReady}>
               {busy
                 ? mode === 'new'
                   ? 'Creating…'

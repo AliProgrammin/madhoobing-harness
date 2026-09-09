@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { setHost } from '../src/core/host'
+import { createProject, initProject } from '../src/core/factory'
 import { handlers } from '../src/core/handlers'
 import * as registry from '../src/core/registry'
 import { watch, unwatchAll } from '../src/core/watch'
@@ -23,6 +24,27 @@ async function project(): Promise<string> {
 }
 
 describe('the core folder', () => {
+  it('hands market projects to the marketing template for create and init', async () => {
+    const sourceCli = path.resolve(import.meta.dirname, '../../madhoob-harness/bin/factory.mjs')
+    const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'marketing-'))
+    const initDir = path.join(parent, 'existing')
+    await fs.mkdir(initDir)
+    await fs.writeFile(path.join(initDir, 'README.md'), '# Existing\n')
+    const sourceHost = { ...host, harnessCli: sourceCli }
+    setHost(sourceHost)
+
+    const created = await createProject(sourceCli, parent, 'campaigns', 'market')
+    await initProject(sourceCli, initDir, 'market')
+    for (const dir of [created, initDir]) {
+      const memory = await fs.readFile(path.join(dir, '.factory', 'memory.md'), 'utf8')
+      expect(memory.match(/^---$/gm)?.length).toBe(2)
+      expect(memory).toMatch(/^kind: market$/m)
+      expect(await fs.readFile(path.join(dir, '.factory', 'config'), 'utf8')).toMatch(/template:\s*marketing/)
+      await expect(fs.stat(path.join(dir, '.claude', 'skills', 'marketing-setup', 'SKILL.md'))).resolves.toBeTruthy()
+    }
+    setHost(host)
+  })
+
   it('runs under node, not Electron', () => {
     expect(process.versions.electron).toBeUndefined()
   })

@@ -1,0 +1,29 @@
+---
+name: grill
+description: Turn an unclear marketing request into an agreed brief through research and focused questions. Use before planning or execution when choices affect the outcome.
+harness: true
+menu: research the request and agree a marketing brief
+order: 3
+---
+
+# Grill
+
+Read the user request, relevant company context, and memory decisions. List the choices that
+change the work. Separate facts that research can answer from decisions only the user can make.
+Research the first group with available sources. Do not ask the user to repeat known facts.
+
+Cover the objective, audience, deliverables, channel, languages, deadline, budget, owner,
+review needs, measurement, and external actions. Ask only fields relevant to the requested task.
+Check tool availability without spending credits or changing accounts. A draft needs no service login.
+
+Present the useful options and your recommendation. Ask remaining questions in one short batch.
+Resolve conflicting claims before using them. Missing data stays unknown. Keep company facts
+separate from examples and assumptions. Save durable decisions with `factory memory add`.
+
+Agree the brief in chat. Save it in the ticket or campaign folder. For creative work, show a local
+preview or concept when it will help the user choose. No hosted review page or Lavish setup is required.
+
+Write observable Done-when lines with the deliverable and its check. A plan needs supported
+assumptions and valid totals. A live campaign also needs the named account, limits, and execution scope.
+Once agreed, say `Grilling done. Moving to implementing.` and start the factory ticket.
+Do not request the same approval again. Record newly discovered dependencies with `factory ticket wait`.

@@ -12,6 +12,24 @@ import { nodeHost } from './host'
 setHost(nodeHost())
 
 describe('the bridge table', () => {
+  it('carries the marketing catalog selector without changing create or init contracts', async () => {
+    const calls: unknown[][] = []
+    const api = makeApi(async (ch, ...args) => {
+      calls.push([ch, ...args])
+      return { ok: true, data: null as never }
+    }, () => () => {}, 'test')
+
+    await api.projects.skills('marketing')
+    await api.projects.create('/tmp', 'campaigns', 'market', ['copywriting'])
+    await api.projects.init('/tmp/campaigns', 'market', ['copywriting'])
+
+    expect(calls).toEqual([
+      ['projects:skills', 'marketing'],
+      ['projects:create', '/tmp', 'campaigns', 'market', ['copywriting']],
+      ['projects:init', '/tmp/campaigns', 'market', ['copywriting']],
+    ])
+  })
+
   it('names only channels both hosts answer', async () => {
     const called = new Set<string>()
     const api = makeApi(async (ch) => (called.add(ch), { ok: true, data: null as never }), () => () => {}, 'test')

@@ -32,6 +32,7 @@ await page.waitForTimeout(800)
 console.log('after browse, folder row reads:', (await page.locator('[aria-label="New project"] .btn').first().innerText()).replace(/\n/g, ' | '))
 await page.fill('[aria-label="New project"] input[type="text"], [aria-label="New project"] input:not([type])', 'q3-launch')
 await page.click('.btn:has-text("Market")')
+await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Create project' && !b.disabled))
 await page.screenshot({ path: '.factory/artifacts/e2e/13-new-project.png' })
 await page.click('.btn-primary:has-text("Create project")')
 await page.waitForTimeout(12000)
@@ -51,6 +52,13 @@ const gitLog = await (async () => {
     return execFileSync('git', ['log', '--oneline'], { cwd: made, encoding: 'utf8' })
   } catch { return '' }
 })()
+const { spawnSync } = await import('node:child_process')
+const terminal = spawnSync('herdr', ['pane', 'list'], { encoding: 'utf8' })
+const terminalAvailable = terminal.status === 0
+if (!terminalAvailable && terminal.error?.code !== 'ENOENT' && !terminal.stderr?.includes('server_not_running')) {
+  throw new Error(terminal.stderr || terminal.error?.message || 'Could not check the terminal workspace')
+}
+if (!terminalAvailable) console.log('SKIP optional terminal workspace: herdr is not running')
 const results = [
   ['the folder exists', await has('.')],
   ['it has the ticket tree', await has('.factory/tickets/todo')],
@@ -59,15 +67,18 @@ const results = [
   ['it has the skills', await has('.claude/skills/grill')],
   ['it has a CLAUDE.md importing the agreement', (await fs.readFile(path.join(made, 'CLAUDE.md'), 'utf8').catch(() => '')).includes('@AGENTS.md')],
   ['its kind was declared', /kind:\s*market/.test(memory)],
+  ['it selected the marketing template', /^template: marketing$/m.test(await fs.readFile(path.join(made, '.factory/config'), 'utf8'))],
+  ['it has marketing setup and operations', await has('.claude/skills/marketing-setup/SKILL.md') && await has('.claude/skills/marketing-operations/SKILL.md')],
+  ['it carries event and analytics skills', await has('.claude/skills/events/SKILL.md') && await has('.claude/skills/analytics/SKILL.md')],
+  ['it has no company context before setup', !(await has('.agents/product-marketing.md'))],
+  ['it does not require the plan review service', !(await has('.claude/skills/plan-review'))],
   ['the app opened it', (await page.locator('.pj').count()) === 1],
   ['it is a git repository with a first commit', /Scaffold from the harness/.test(gitLog)],
-  // The template ships no dependencies, so the proof that npm ran is the lockfile it
-  // leaves, never a node_modules folder that would have nothing to put in it.
-  ['npm install ran', await has('package-lock.json')],
+  ['marketing does not install software dependencies', !(await has('package.json')) && !(await has('package-lock.json'))],
   // An optional skill is off unless it is ticked, and off has to mean the words go too.
   ['the optional skill is not installed', !(await has('.claude/skills/unslop'))],
   ['nor is it in the agreement', !/## Unslop|`unslop`/.test(await fs.readFile(path.join(made, 'AGENTS.md'), 'utf8'))],
-  ['herdr has a workspace in it', (await import('node:child_process')).execFileSync('herdr', ['pane', 'list'], { encoding: 'utf8' }).includes(await fs.realpath(made))],
+  ...(terminalAvailable ? [['herdr has a workspace in it', terminal.stdout.includes(await fs.realpath(made))]] : []),
 ]
 for (const [name, pass] of results) console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}`)
 
@@ -175,4 +186,3 @@ try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(parent, { recursive: true, force: true })
 process.exit(results.every(([, p]) => p) ? 0 : 1)
-

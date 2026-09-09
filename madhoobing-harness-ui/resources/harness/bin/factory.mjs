@@ -2,11 +2,125 @@
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATES = path.join(PKG_ROOT, "templates");
+
+// Marketing is an overlay on the shared template. Resolve it once per command, so
+// create, init, update and skill switches all compare with the same shipped files.
+let ACTIVE_TEMPLATE = "basic";
+let composedTemplate;
+function templateRoot() {
+  const basic = path.join(TEMPLATES, "basic");
+  if (ACTIVE_TEMPLATE === "basic" || !fs.existsSync(basic)) return basic;
+  if (composedTemplate) return composedTemplate;
+  const overlay = path.join(TEMPLATES, ACTIVE_TEMPLATE);
+  const manifest = path.join(overlay, ".template.json");
+  if (!fs.existsSync(manifest)) fail("no-such-template", `template ${ACTIVE_TEMPLATE} is not installed`);
+  const { exclude = [], agreementSections = [] } = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  composedTemplate = fs.mkdtempSync(path.join(os.tmpdir(), "factory-template-"));
+  const scratch = composedTemplate;
+  process.on("exit", () => fs.rmSync(scratch, { recursive: true, force: true }));
+  fs.cpSync(basic, scratch, { recursive: true });
+  for (const rel of exclude) {
+    if (typeof rel !== "string" || !rel || path.isAbsolute(rel) || rel.split(/[\\/]/).some((p) => p === ".." || p === "." || !p)) {
+      fail("bad-template", "template exclusions must be relative file or folder paths");
+    }
+    fs.rmSync(path.join(scratch, rel), { recursive: true, force: true });
+  }
+  fs.cpSync(overlay, scratch, { recursive: true, filter: (from) => from !== manifest });
+  if (agreementSections.length) {
+    const shared = fs.readFileSync(path.join(basic, "AGENTS.md"), "utf8").split("<!-- factory:skills -->")[0];
+    const sections = shared.split(/^## /m).slice(1);
+    const selected = agreementSections.map((title) => {
+      const section = sections.find((text) => text.split("\n")[0] === title);
+      if (!section) fail("bad-template", `shared agreement section is missing: ${title}`);
+      return "## " + section.trim();
+    });
+    const additions = fs.readFileSync(path.join(overlay, "AGENTS.md"), "utf8");
+    fs.writeFileSync(path.join(scratch, "AGENTS.md"), "# Working Agreement\n\n" + selected.join("\n\n") + "\n\n" + additions);
+  }
+  return scratch;
+}
+
+function selectTemplate(command, positional, flags) {
+  const creating = command === "create" || command === "init";
+  const from = ["update", "uninstall"].includes(command) ? positional[0] : null;
+  const root = creating ? null : findRoot(from || flags.project || process.cwd());
+  const declared = root ? readConfig(root).template || "basic" : "basic";
+  const listing = command === "skills" && (!positional[0] || positional[0] === "list");
+  if (flags.template && !creating && !listing) fail("bad-flag", "--template applies to create, init, and skills list");
+  ACTIVE_TEMPLATE = flags.template || (creating ? "basic" : declared);
+  if (!["basic", "marketing"].includes(ACTIVE_TEMPLATE)) fail("no-such-template", `unknown template ${ACTIVE_TEMPLATE}; use basic or marketing`);
+}
+
+function declareTemplate(dir) {
+  if (ACTIVE_TEMPLATE === "basic") return;
+  const config = path.join(dir, PATHS.config);
+  const body = fs.existsSync(config) ? fs.readFileSync(config, "utf8") : "";
+  const lines = body.split("\n").filter((line) => !/^template:/.test(line));
+  fs.writeFileSync(config, lines.join("\n").trimEnd() + `\ntemplate: ${ACTIVE_TEMPLATE}\n`);
+  const memory = path.join(dir, PATHS.memory);
+  const text = fs.readFileSync(memory, "utf8");
+  const { body: content } = parseFrontmatter(text);
+  const header = text.slice(0, text.length - content.length);
+  const next = header
+    ? header.split("\n").filter((line) => !/^kind:/.test(line)).join("\n").replace(/^---\n/, "---\nkind: market\n") + content
+    : `---\nkind: market\n---\n\n${text}`;
+  fs.writeFileSync(memory, next);
+}
+
+// Upstream tool references travel beside the skills. Track only these shipped files,
+// so update can refresh them without claiming company files or edited integrations.
+function refreshTemplateSupport(root) {
+  if (ACTIVE_TEMPLATE !== "marketing" || !haveTemplates()) return {};
+  const index = path.join(root, HOME, "template-support.json");
+  const before = fs.existsSync(index) ? fs.readFileSync(index, "utf8") : "{}";
+  const previous = JSON.parse(before);
+  const files = new Map();
+  const support = path.join(templateRoot(), ".claude/tools");
+  if (fs.existsSync(support)) for (const [rel, bytes] of dirFiles(support)) files.set(`.claude/tools/${rel}`, bytes);
+  for (const rel of ["VENDOR.md"]) {
+    const source = path.join(templateRoot(), rel);
+    if (fs.existsSync(source)) files.set(rel, fs.readFileSync(source));
+  }
+  const states = {};
+  const next = {};
+  for (const rel of new Set([...files.keys(), ...Object.keys(previous)])) {
+    if (rel !== "VENDOR.md" && (!rel.startsWith(".claude/tools/") || rel.split("/").some((s) => s === ".." || !s))) continue;
+    const file = path.join(root, rel);
+    const bytes = files.get(rel);
+    const digest = bytes ? sha256(bytes) : null;
+    const current = fs.existsSync(file) ? sha256(fs.readFileSync(file)) : null;
+    if (current && current !== digest && current !== previous[rel]) {
+      states[rel] = "kept-yours";
+      if (previous[rel]) next[rel] = previous[rel];
+      continue;
+    }
+    if (bytes) {
+      states[rel] = current === digest ? "already-current" : "refreshed";
+      next[rel] = digest;
+      if (!DRY_RUN && current !== digest) {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, bytes);
+      }
+    } else if (current) {
+      states[rel] = "retired";
+      if (!DRY_RUN) fs.rmSync(file);
+    }
+  }
+  const after = JSON.stringify(next, null, 2) + "\n";
+  if (!DRY_RUN && after !== before) fs.writeFileSync(index, after);
+  return states;
+}
+
+function rememberMarketingAgreement(root) {
+  if (ACTIVE_TEMPLATE !== "marketing" || DRY_RUN) return;
+  fs.writeFileSync(path.join(root, HOME, "template-agreement"), sha256(strippedAgreement(fs.readFileSync(path.join(root, agreementFile(root)), "utf8"))) + "\n");
+}
 
 // The lanes work flows through, in order. This is the flow, and it is what `layout` and
 // `help` mean by "statuses": the path a ticket walks from written down to shipped.
@@ -89,7 +203,7 @@ function parseArgs(argv) {
     const name = a.slice(2);
     if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -269,7 +383,7 @@ function haveTemplates() {
 
 function catalogue(dir) {
   if (!haveTemplates()) return dir ? installedSkills(dir) : [];
-  const from = path.join(TEMPLATES, "basic", ".claude", "skills");
+  const from = path.join(templateRoot(), ".claude", "skills");
   return fs
     .readdirSync(from)
     .map((n) => readSkill(from, n))
@@ -315,9 +429,14 @@ function renderRegion(dir) {
         "",
         ...listed.map((s) => `- \`${s.name}\` - ${s.menu}`),
         "",
-        "The loop runs on `grill`, `plan-review`, `harness-cli` and `verify` - grill it, agree it, work it,",
-        "look at it - whichever of those this list carries. Anything a user will see gets a mock offered",
-        "during grilling, before it gets built.",
+        ...(ACTIVE_TEMPLATE === "marketing" ? [
+          "Start with `marketing-setup`. Use `marketing-work` to select the skill for each activity.",
+          "Use `grill`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
+        ] : [
+          "The loop runs on `grill`, `plan-review`, `harness-cli` and `verify` - grill it, agree it, work it,",
+          "look at it - whichever of those this list carries. Anything a user will see gets a mock offered",
+          "during grilling, before it gets built.",
+        ]),
       ].join("\n")
     : "";
   const learned = projectSkills(dir);
@@ -469,7 +588,7 @@ function sameTree(a, b) {
  *  as kept. Skills the project does not have are not installed either - a refresh is not an
  *  enable. */
 function staleSkills(root) {
-  const from = path.join(TEMPLATES, "basic", ".claude", "skills");
+  const from = path.join(templateRoot(), ".claude", "skills");
   const here = skillsDir(root);
   if (!haveTemplates() || !fs.existsSync(here)) return [];
   const present = new Set(fs.readdirSync(here));
@@ -494,7 +613,7 @@ function staleSkills(root) {
 /** Rewrite each named skill from the template, whole directory at a time, then put the
  *  agreement's skills region back in step with what is now on disk. */
 function refreshSkills(root, names) {
-  const from = path.join(TEMPLATES, "basic", ".claude", "skills");
+  const from = path.join(templateRoot(), ".claude", "skills");
   for (const name of names) {
     const to = path.join(skillsDir(root), name);
     fs.rmSync(to, { recursive: true, force: true });
@@ -695,7 +814,7 @@ function cmdSkills(positional, flags) {
   if (sub === "enable") {
     if (!fs.existsSync(to)) {
       fs.mkdirSync(skillsDir(root), { recursive: true });
-      fs.cpSync(path.join(TEMPLATES, "basic", ".claude", "skills", name), to, { recursive: true });
+      fs.cpSync(path.join(templateRoot(), ".claude", "skills", name), to, { recursive: true });
     }
   } else {
     fs.rmSync(to, { recursive: true, force: true });
@@ -1407,13 +1526,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "17";
+const VERSION = "18";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  18: "the marketing template guides company setup and supports marketing work through shared tickets, memory, and selected skills",
   17: "interactive remote work uses local mode; unattended Orbit work uses a separate cloud-mode checkout",
   16: "Codex tracks opened Lavish pages before polling and preserves custom review state directories",
   15: "the Codex stop hook keeps owned Lavish waits and feedback attached to the same review, with interrupt handling and a finite retry limit; trust the changed hook with /hooks",
@@ -1540,9 +1660,10 @@ function cmdCreate(positional, flags) {
   }
 
   wantedSkills(flags);
-  const template = path.join(TEMPLATES, "basic");
+  const template = path.join(templateRoot());
   fs.cpSync(template, dir, { recursive: true });
   makeTree(dir);
+  declareTemplate(dir);
   dropUnwanted(dir, flags);
 
   // Shipped without the dot so npm cannot rename it to .npmignore on publish.
@@ -1561,6 +1682,8 @@ function cmdCreate(positional, flags) {
   };
 
   linkClaudeToAgents(dir);
+  refreshTemplateSupport(dir);
+  rememberMarketingAgreement(dir);
   walk(dir);
   if (!created.includes("CLAUDE.md")) created.push("CLAUDE.md");
 
@@ -1570,13 +1693,13 @@ function cmdCreate(positional, flags) {
   const gitHooks = enableGitHooks(dir);
 
   out(
-    { status: "ok", command: "create", project: dir, files: created, gitHooks, layout: layout() },
+    { status: "ok", command: "create", template: ACTIVE_TEMPLATE, project: dir, files: created, gitHooks, layout: layout() },
     `created ${dir}\n\n${created.map((f) => "  " + f).join("\n")}\n\n` +
       `the harness lives in ${PATHS.home} - tickets, milestones, and memory.md are all in there\n\n` +
       (gitHooks === "pending"
         ? `the board commits itself once this is a git repo:\n  cd ${target} && ${HOOKS_PATH_HINT}\n\n`
         : "") +
-      `next: cd ${target} && ./factory next`,
+      (ACTIVE_TEMPLATE === "marketing" ? "next: open this folder with your agent and ask it to run marketing-setup" : `next: cd ${target} && ./factory next`),
   );
 }
 
@@ -1622,7 +1745,7 @@ function placeAgreement(dir) {
   const beside = path.join(dir, HOME, "working-agreement.md");
   if (!fs.existsSync(beside)) {
     fs.mkdirSync(path.dirname(beside), { recursive: true });
-    fs.copyFileSync(path.join(TEMPLATES, "basic", "AGENTS.md"), beside);
+    fs.copyFileSync(path.join(templateRoot(), "AGENTS.md"), beside);
   }
   const pointer = `Working with the board and the harness: read \`${HOME}/working-agreement.md\`.`;
   const existing = fs.readFileSync(theirs, "utf8");
@@ -1662,7 +1785,7 @@ function cmdUninstall(positional, flags) {
   // listing. A hook the project wrote itself is not named here and is not touched.
   for (const { rel, keep } of HOOK_DIRS) {
     if (rel.startsWith(HOME + "/")) continue;
-    const from = path.join(TEMPLATES, "basic", ...rel.split("/"));
+    const from = path.join(templateRoot(), ...rel.split("/"));
     for (const name of fs.existsSync(from) ? fs.readdirSync(from).filter(keep) : []) {
       if (!ours.includes(`${rel}/${name}`)) add(`${rel}/${name}`);
     }
@@ -1670,7 +1793,7 @@ function cmdUninstall(positional, flags) {
   // An output style is the harness's the same way a hook is - it is how the agent speaks,
   // and the agreement is what asked for it. A style the project wrote itself is not here:
   // only the names the template ships are removed.
-  const shippedStyles = path.join(TEMPLATES, "basic", ".claude", "output-styles");
+  const shippedStyles = path.join(templateRoot(), ".claude", "output-styles");
   for (const name of fs.existsSync(shippedStyles) ? fs.readdirSync(shippedStyles) : [])
     add(`.claude/output-styles/${name}`);
   // settings.json is the one file here a project plausibly wrote itself, and init leaves
@@ -1678,7 +1801,7 @@ function cmdUninstall(positional, flags) {
   // ours to take back.
   const settings = ".claude/settings.json";
   const same = (rel) => {
-    const mine = path.join(TEMPLATES, "basic", rel);
+    const mine = path.join(templateRoot(), rel);
     const theirs = path.join(dir, rel);
     return (
       fs.existsSync(mine) &&
@@ -1937,7 +2060,7 @@ function shippedHookScripts() {
   const names = RETIRED_HOOKS.map((rel) => path.basename(rel));
   for (const { rel, keep, inSettings } of HOOK_DIRS) {
     if (!inSettings) continue;
-    const from = path.join(TEMPLATES, "basic", ...rel.split("/"));
+    const from = path.join(templateRoot(), ...rel.split("/"));
     if (!fs.existsSync(from)) continue;
     names.push(...fs.readdirSync(from).filter(keep));
   }
@@ -1952,7 +2075,7 @@ function shippedHookScripts() {
 function refreshHooks(root) {
   const report = {};
   for (const { rel: dirRel, keep, mode } of HOOK_DIRS) {
-    const from = path.join(TEMPLATES, "basic", ...dirRel.split("/"));
+    const from = path.join(templateRoot(), ...dirRel.split("/"));
     if (!fs.existsSync(from)) continue;
     for (const name of fs.readdirSync(from).filter(keep)) {
       const shipped = fs.readFileSync(path.join(from, name));
@@ -2053,7 +2176,7 @@ function disableGitHooks(dir) {
  *  it belongs to the harness the way a hook does: what matches a shipped version is brought up
  *  to date, and a style the user rewrote is theirs and stays. */
 function refreshOutputStyles(root) {
-  const from = path.join(TEMPLATES, "basic", ".claude", "output-styles");
+  const from = path.join(templateRoot(), ".claude", "output-styles");
   const report = {};
   if (!fs.existsSync(from)) return report;
   for (const name of fs.readdirSync(from).filter((f) => f.endsWith(".md"))) {
@@ -2088,7 +2211,7 @@ const PRIOR_STYLE_HASHES = [];
  *  an entry naming a factory-shipped hook script is the factory's and is updated or added,
  *  everything else is the user's and stays. An unparseable file is reported and left. */
 function mergeSettings(root) {
-  const shippedFile = path.join(TEMPLATES, "basic", ".claude", "settings.json");
+  const shippedFile = path.join(templateRoot(), ".claude", "settings.json");
   if (!fs.existsSync(shippedFile)) return null;
   const shippedText = fs.readFileSync(shippedFile, "utf8");
   const file = path.join(root, ".claude", "settings.json");
@@ -2141,7 +2264,7 @@ const OPENCODE_CONFIG = ".opencode/opencode.json";
 const OPENCODE_PLUGIN = "./.opencode/plugins/keep-going.js";
 
 function mergeOpenCodeConfig(root) {
-  const shippedFile = path.join(TEMPLATES, "basic", ...OPENCODE_CONFIG.split("/"));
+  const shippedFile = path.join(templateRoot(), ...OPENCODE_CONFIG.split("/"));
   if (!fs.existsSync(shippedFile)) return null;
   const shippedText = fs.readFileSync(shippedFile, "utf8");
   const file = path.join(root, ...OPENCODE_CONFIG.split("/"));
@@ -2210,7 +2333,7 @@ function readOurSettings(root) {
     (entry?.hooks || []).some((h) => scripts.some((s) => String(h?.command || "").includes(s)));
   let shipped = {};
   try {
-    shipped = JSON.parse(fs.readFileSync(path.join(TEMPLATES, "basic", ".claude", "settings.json"), "utf8"));
+    shipped = JSON.parse(fs.readFileSync(path.join(templateRoot(), ".claude", "settings.json"), "utf8"));
   } catch {}
   const hasHook = Object.values(theirs.hooks || {}).some((entries) => (entries || []).some(ours));
   const hasStyle = Boolean(shipped.outputStyle) && theirs.outputStyle === shipped.outputStyle;
@@ -2276,16 +2399,19 @@ function strippedAgreement(text) {
  *  gets rewritten to current (with the skills region re-rendered), an edited body is the
  *  user's and is reported, never overwritten. */
 function refreshAgreement(root) {
-  const shippedFile = path.join(TEMPLATES, "basic", "AGENTS.md");
+  const shippedFile = path.join(templateRoot(), "AGENTS.md");
   const file = path.join(root, agreementFile(root));
   if (!fs.existsSync(shippedFile) || !fs.existsSync(file)) return null;
   const stripped = strippedAgreement(fs.readFileSync(file, "utf8"));
   const shipped = fs.readFileSync(shippedFile, "utf8");
   if (stripped === strippedAgreement(shipped)) return "already-current";
-  if (!PRIOR_AGREEMENT_HASHES.includes(sha256(stripped))) return "kept-yours";
+  const record = path.join(root, HOME, "template-agreement");
+  const prior = ACTIVE_TEMPLATE === "marketing" && fs.existsSync(record) ? fs.readFileSync(record, "utf8").trim() : null;
+  if (sha256(stripped) !== prior && !PRIOR_AGREEMENT_HASHES.includes(sha256(stripped))) return "kept-yours";
   if (DRY_RUN) return "refreshed";
   fs.writeFileSync(file, shipped);
   writeRegion(root);
+  rememberMarketingAgreement(root);
   return "refreshed";
 }
 
@@ -2311,6 +2437,7 @@ function cmdUpdate(positional, flags) {
   const settings = haveTemplates() ? mergeSettings(root) : null;
   const opencode = haveTemplates() ? mergeOpenCodeConfig(root) : null;
   const agreementBody = haveTemplates() ? refreshAgreement(root) : null;
+  const support = refreshTemplateSupport(root);
   // The folder `factory agent start` writes into. Made rather than copied, for the same
   // reason the ticket tree is: an empty directory does not survive a copy.
   if (!DRY_RUN) keepDir(path.join(root, HOME, "agents"));
@@ -2339,7 +2466,7 @@ function cmdUpdate(positional, flags) {
     if (lingering.length) drift.push({ skill: r.name, lingering });
   }
 
-  const written = { ...(hooks || {}), ...(styles || {}) };
+  const written = { ...(hooks || {}), ...(styles || {}), ...support };
   const refreshedHooks = Object.entries(written).filter(([, s]) => s === "refreshed").map(([f]) => f);
   const retiredHooks = Object.entries(written).filter(([, s]) => s === "retired").map(([f]) => f);
   const keptHooks = Object.entries(written).filter(([, s]) => s === "kept-yours").map(([f]) => f);
@@ -2358,6 +2485,7 @@ function cmdUpdate(positional, flags) {
     skills: stale === null ? null : stale.length ? "refreshed" : "already-current",
     hooks,
     outputStyles: styles,
+    ...(ACTIVE_TEMPLATE === "marketing" ? { templateSupport: support } : {}),
     settings,
     opencode,
     gitHooks,
@@ -2488,7 +2616,7 @@ function cmdInit(positional, flags) {
   }
 
   wantedSkills(flags);
-  const template = path.join(TEMPLATES, "basic");
+  const template = path.join(templateRoot());
   const added = [];
   const skipped = [];
 
@@ -2523,7 +2651,8 @@ function cmdInit(positional, flags) {
     for (const entry of fs.readdirSync(from))
       merge(path.join(from, entry), path.join(to, entry), `${rel}/${entry}`);
   };
-  for (const name of ["AGENTS.md", ".claude", ".codex", ".opencode", ".githooks", HOME])
+  for (const name of ["AGENTS.md", ".claude", ".codex", ".opencode", ".githooks", HOME,
+    ...(ACTIVE_TEMPLATE === "marketing" ? [".agents", "brand", "plans", "campaigns", "VENDOR.md"] : [])])
     merge(path.join(template, name), path.join(dir, name), name);
 
   // merge() leaves a file that already exists, which for settings.json meant a repo with
@@ -2544,6 +2673,8 @@ function cmdInit(positional, flags) {
   }
 
   makeTree(dir);
+
+  declareTemplate(dir);
 
   // The shim is the one thing init does overwrite - it has to point at the CLI just
   // installed - so it is reported as written, not as left alone.
@@ -2580,6 +2711,8 @@ function cmdInit(positional, flags) {
   const linked = linkClaudeToAgents(dir);
   if (linked === "written") added.push("CLAUDE.md");
   else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");
+  refreshTemplateSupport(dir);
+  rememberMarketingAgreement(dir);
 
   // The list is read back off the disk before it is printed. Init once named a skill under
   // "left alone" and deleted it in the same run, and the report is the reason nobody
@@ -2600,14 +2733,14 @@ function cmdInit(positional, flags) {
     (gone.length ? `\n\ngone (init must never remove these - please report it): ${gone.join(", ")}` : "");
 
   out(
-    { status: "ok", command: "init", project: dir, added, skipped: left, gitHooks, layout: layout(),
+    { status: "ok", command: "init", template: ACTIVE_TEMPLATE, project: dir, added, skipped: left, gitHooks, layout: layout(),
       gitignore: ignore.state, ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
-      ...(warning ? { warning } : {}), ...(gone.length ? { gone } : {}), next: { kind: "adopt" } },
+      ...(warning ? { warning } : {}), ...(gone.length ? { gone } : {}), next: { kind: ACTIVE_TEMPLATE === "marketing" ? "marketing-setup" : "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
       (gitHooks === "pending" ? `not a git repo yet - for the commit-msg warning run:\n  ${HOOKS_PATH_HINT}\n\n` : "") +
       (gitHooks === "kept-yours" ? "core.hooksPath already points elsewhere - yours, so it stays\n\n" : "") +
       `everything the harness owns is in ${PATHS.home}, including memory.md\n\n` +
-      `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}` +
+      (ACTIVE_TEMPLATE === "marketing" ? "next: use marketing-setup to read existing material and agree the company setup" : `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}`) +
       boardIgnoredLines(ignore.blocked),
   );
 }
@@ -3777,7 +3910,7 @@ function cmdMemoryIndex(root) {
 }
 
 function memoryTemplateTail() {
-  const shipped = path.join(TEMPLATES, "basic", ".factory", "memory.md");
+  const shipped = path.join(templateRoot(), ".factory", "memory.md");
   if (!haveTemplates() || !fs.existsSync(shipped)) return "";
   const text = fs.readFileSync(shipped, "utf8");
   const cut = text.indexOf(MEMORY_TRY);
@@ -3938,7 +4071,9 @@ function cmdNext(root, flags) {
       // The CLI reports the state of the board. Deciding what that means about this
       // particular project is the agent's job, so the instruction says what to weigh
       // rather than encoding a guess about which files matter.
-      const hint = fresh
+      const hint = fresh && ACTIVE_TEMPLATE === "marketing"
+        ? `Use marketing-setup to read existing material and agree the company context. Then use marketing-work to plan only the requested outcome: ${FACTORY} ticket new "<title>". Decisions go in ${PATHS.memory}.`
+        : fresh
         ? `This project may already record work or decisions somewhere other than ${PATHS.tickets}. Look, and if it does, bring it in with the adopt skill before planning anything new. If it does not, agree the work with the user and write it down: ${FACTORY} ticket new "<title>". Product decisions go in ${PATHS.memory}.`
         : `Agree the next batch of work with the user and write it down: ${FACTORY} ticket new "<title>". Product decisions go in ${PATHS.memory}.`;
       return say(
@@ -4080,9 +4215,9 @@ function cmdNext(root, flags) {
 
 const HELP = {
   create: {
-    usage: "factory create <directory>",
-    summary: "Create a new project from the basic template.",
-    detail: "Writes AGENTS.md, memory.md, .claude/skills/, the hooks for every host (Claude Code in .claude/settings.json, Codex in .codex/hooks.json, OpenCode in .opencode/plugins/), tickets/ and milestones/. Refuses a non-empty directory.",
+    usage: "factory create <directory> [--template basic|marketing] [--with <skill,...>]",
+    summary: "Create a new project from the basic or marketing template.",
+    detail: "Defaults to basic. Marketing adds company setup and marketing skills to the shared board, memory, and host adapters. Open the new folder with your agent and use marketing-setup. No service account is required to create it. Refuses a non-empty directory.",
   },
   uninstall: {
     usage: "factory uninstall [directory] [--force]",
@@ -4091,7 +4226,7 @@ const HELP = {
       "Deletes .factory/ (the board, memory.md and artifacts), the ./factory shim, the hook, the settings and the skills that came from the harness. A file the project wrote is left alone: an AGENTS.md or CLAUDE.md with your own content keeps everything except the lines the harness added. Refuses without --force and prints what it would remove. Follow with init to put a current harness back.",
   },
   init: {
-    usage: "factory init [directory]",
+    usage: "factory init [directory] [--template basic|marketing] [--with <skill,...>]",
     summary: "Add the harness to a repository that already exists.",
     detail:
       "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. Follow it with the adopt skill to map existing decisions and todos into tickets.",
@@ -4221,6 +4356,8 @@ function main(argv) {
   const command = positional.shift();
 
   if (!command || flags.help || command === "help") return cmdHelp(positional);
+
+  selectTemplate(command, positional, flags);
 
   switch (command) {
     case "create":

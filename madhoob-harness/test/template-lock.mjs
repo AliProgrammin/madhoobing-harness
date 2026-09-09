@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes test/template.lock: the harness VERSION and the hash of templates/basic. The test
+// Writes test/template.lock: the harness VERSION and the hash of all templates. The test
 // that reads the lock fails when the template changed and VERSION did not, so a project
 // can tell it is behind. Run this after raising VERSION in bin/factory.mjs.
 import fs from "node:fs";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const LOCK = path.join(here, "template.lock");
-export const TEMPLATE = path.join(here, "..", "templates", "basic");
+export const TEMPLATE = path.join(here, "..", "templates");
 export const CLI = path.join(here, "..", "bin", "factory.mjs");
 
 export function templateHash() {
