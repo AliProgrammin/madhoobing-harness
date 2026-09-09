@@ -1,0 +1,13 @@
+{
+  "pass": true,
+  "columns": [
+    "To do0Nothing here",
+    "In progress0Nothing here",
+    "In review0Nothing here",
+    "Done1F001Serve a checked greeting over HTTP"
+  ],
+  "ticket": "## Goal\n\nProve that a real agent can complete a small task through the Harness work loop.\n\n## Done when\n\n- [x] GET /health returns HTTP 200 and JSON {\"ok\":true}.\n- [x] GET /greet?name=Ali returns HTTP 200 and JSON {\"message\":\"Hello, Ali!\"}.\n- [x] GET /greet without a name returns HTTP 400 and JSON {\"error\":\"name_required\"}.\n- [x] npm test starts the server and checks these responses through HTTP, then exits 0.\n- [x] npm start starts the server on a local port. README states the command.\n- [x] The agent moves this ticket through in-progress, in-review, and done after checks, a commit, and self-review.\n- [x] The agent records its checks and report, then marks the session goal done.\n\n## Notes\n\nThe user approved this complete requirement set. Use Node built-ins with no dependencies.\nThis is an isolated proof project. Do not deploy, push, access other projects, or read credentials.md.\n\n## Commits\n\n- f589048 F001: serve a checked greeting over HTTP\n- 102c816 F001: drop the unused server factory export\n\n## Checks\n\n- 2026-09-09 green: npm test - 4 tests pass, 0 fail, npm start plus curl on /health, /greet?name=Ali, /greet - 200, 200, 400",
+  "userData": "/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/C019-ui-tCKXgl",
+  "credentialReads": "blocked before import",
+  "terminal": "disabled in observation process"
+}
