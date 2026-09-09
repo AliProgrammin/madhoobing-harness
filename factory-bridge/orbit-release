@@ -127,6 +127,12 @@ def release(args):
     if len(app) != 1:
         raise RuntimeError("Cannot identify exactly one Orbit app container")
     app = app[0]
+    deployment_config = current.get("deploymentConfiguration", {})
+    automatic_rollback = (deployment_config.get("deploymentCircuitBreaker", {}).get("rollback")
+                          or deployment_config.get("alarms", {}).get("rollback"))
+    if automatic_rollback and (app.get("entryPoint") != ["npm"] or app.get("command") != ["run", "start"]
+                               or not re.fullmatch(re.escape(IMAGE) + r"@sha256:[0-9a-f]{64}", app["image"])):
+        raise RuntimeError("Prepare a stable baseline with a pinned image digest, entryPoint npm, and command run start before automatic rollback")
     task_arns = aws("ecs", "list-tasks", "--cluster", CLUSTER, "--service-name", SERVICE,
                     "--desired-status", "RUNNING").get("taskArns", [])
     if not task_arns:

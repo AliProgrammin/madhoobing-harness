@@ -32,7 +32,7 @@ if command == "aws":
     if op == ["ecs", "describe-services"]:
         s["reads"] = s.get("reads", 0) + 1
         task = prefix + ("99" if s.get("race") and s["reads"] >= 2 else s["current"])
-        finish({"services": [{"serviceName": "orbit-prod-app", "taskDefinition": task, "desiredCount": 1, "runningCount": 1, "pendingCount": 0, "deployments": [{"rolloutState": "COMPLETED"}]}]})
+        finish({"services": [{"serviceName": "orbit-prod-app", "taskDefinition": task, "desiredCount": 1, "runningCount": 1, "pendingCount": 0, "deployments": [{"rolloutState": "COMPLETED"}], "deploymentConfiguration": s.get("deploymentConfiguration", {"deploymentCircuitBreaker": {"enable": True, "rollback": True}})}]})
     if op == ["ecs", "describe-task-definition"]:
         finish({"taskDefinition": s["definition"], "tags": [{"key": "Owner", "value": "existing"}]})
     if op == ["ecs", "list-tasks"]: finish({"taskArns": ["app-task"]})
@@ -106,8 +106,8 @@ function fixture(t, options = {}) {
     runtimePlatform: { cpuArchitecture: "ARM64", operatingSystemFamily: "LINUX" },
     taskRoleArn: "existing-task-role", executionRoleArn: "existing-execution-role",
     networkMode: "awsvpc", cpu: "1024", memory: "2048", requiresCompatibilities: ["FARGATE"],
-    containerDefinitions: [{ name: "app", image: registry + ":" + baseline.slice(0, 7),
-      command: ["npm", "run", "start"],
+    containerDefinitions: [{ name: "app", image: registry + "@sha256:" + "1".repeat(64),
+      entryPoint: ["npm"], command: ["run", "start"],
       environment: [{ name: "SENSITIVE_TEST_VALUE", value: "fake-private-value" }],
       secrets: [{ name: "DATABASE_URL", valueFrom: "existing-secret-reference" }],
       logConfiguration: { logDriver: "awslogs", options: { "awslogs-group": "unchanged" } } }],
@@ -247,8 +247,9 @@ test("a redirect is not a successful smoke check", (t) => {
 });
 
 test("a baseline with a mutable tag gets an immutable rollback and a safe entry point", (t) => {
-  const f = fixture(t);
+  const f = fixture(t, { deploymentConfiguration: {} });
   const definition = structuredClone(f.definition);
+  definition.containerDefinitions[0].image = registry + ":" + f.baseline.slice(0, 7);
   definition.containerDefinitions[0].command = ["sh", "-c", "migrate and seed"];
   f.update({ definition });
   const result = f.run();
@@ -258,6 +259,27 @@ test("a baseline with a mutable tag gets an immutable rollback and a safe entry 
   assert.deepEqual(rollback.entryPoint, ["npm"]);
   assert.deepEqual(rollback.command, ["run", "start"]);
 });
+
+for (const mechanism of ["deploymentCircuitBreaker", "alarms"]) {
+  for (const unsafe of ["startup", "mutable image"]) {
+    test(`automatic ${mechanism} rollback rejects a baseline with ${unsafe}`, (t) => {
+      const f = fixture(t, { deploymentConfiguration: { [mechanism]: { enable: true, rollback: true } } });
+      const definition = structuredClone(f.definition);
+      if (unsafe === "startup") {
+        definition.containerDefinitions[0].entryPoint = ["sh", "-c"];
+        definition.containerDefinitions[0].command = ["migrate and seed"];
+      } else {
+        definition.containerDefinitions[0].image = registry + ":" + f.baseline.slice(0, 7);
+      }
+      f.update({ definition });
+      const result = f.run();
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /Prepare a stable baseline/);
+      assert.equal(mutations(f.state()).length, 0);
+      assert.ok(!f.state().calls.some(c => c[0] === "docker"));
+    });
+  }
+}
 
 test("a committed npm lifecycle hook stops before a cloud write", (t) => {
   const f = fixture(t);

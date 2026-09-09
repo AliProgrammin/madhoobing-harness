@@ -47,6 +47,8 @@ The helper checks the deployed image digest on every active app task.
 ECR must identify that digest with tags for one source commit.
 The candidate must descend from that commit. The checkout must have no tracked edits.
 Both source commits must use `start=next start` without `prestart` or `poststart` scripts.
+If ECS automatic rollback is enabled, the current task must already pin its image digest and use entry point `npm` with arguments `run start`.
+This guard covers circuit breaker and alarm rollback. Prepare that stable baseline before release.
 
 The build uses a Git archive of the selected commit.
 It excludes untracked files, `.env*` files, private account folders, and common credential files.
