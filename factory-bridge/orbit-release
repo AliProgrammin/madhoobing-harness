@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Release the existing Orbit app. No database or infrastructure changes."""
+import argparse
+import copy
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+import uuid
+
+REGION = "us-east-1"
+ACCOUNT = "879381253378"
+REGISTRY = f"{ACCOUNT}.dkr.ecr.{REGION}.amazonaws.com"
+IMAGE = f"{REGISTRY}/orbit-prod"
+CLUSTER = "orbit-prod"
+SERVICE = "orbit-prod-app"
+TASK_PREFIX = f"arn:aws:ecs:{REGION}:{ACCOUNT}:task-definition/{SERVICE}:"
+URL = "https://d34gensxckzcy7.cloudfront.net"
+
+
+def run(*args, data=None, timeout=120, env=None):
+    result = subprocess.run(args, input=data, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, timeout=timeout, env=env)
+    if result.returncode:
+        # AWS output can contain task settings. Do not copy it to a terminal or report.
+        raise RuntimeError(f"{Path(args[0]).name} {args[1]} failed (exit {result.returncode})")
+    return result.stdout
+
+
+def aws(*args, data=None):
+    raw = run("aws", *args, "--region", REGION, "--output", "json", "--no-cli-pager", data=data)
+    return json.loads(raw) if raw.strip() else {}
+
+
+def service():
+    response = aws("ecs", "describe-services", "--cluster", CLUSTER, "--services", SERVICE)
+    rows = response.get("services", [])
+    if response.get("failures") or len(rows) != 1 or rows[0]["serviceName"] != SERVICE:
+        raise RuntimeError("Cannot identify the Orbit app service")
+    return rows[0]
+
+
+def stable(row, task):
+    deployments = row.get("deployments", [])
+    if (row["taskDefinition"] != task or row.get("desiredCount", 0) < 1
+            or row.get("runningCount") != row["desiredCount"] or row.get("pendingCount") != 0
+            or len(deployments) != 1 or deployments[0].get("rolloutState") != "COMPLETED"):
+        raise RuntimeError("The app baseline changed or its rollout is not complete")
+
+
+def git(checkout, *args):
+    return run("git", "-C", str(checkout), *args).decode().strip()
+
+
+def resolve(checkout, value):
+    if not re.fullmatch(r"[0-9a-f]{7,40}", value):
+        raise RuntimeError("Supply a commit hash with 7 to 40 hexadecimal characters")
+    return git(checkout, "rev-parse", "--verify", f"{value}^{{commit}}")
+
+
+def safe_start(checkout, commit):
+    package = json.loads(git(checkout, "show", f"{commit}:package.json"))
+    scripts = package.get("scripts", {})
+    if scripts.get("start") != "next start" or scripts.get("prestart") or scripts.get("poststart"):
+        raise RuntimeError("Release source must use start=next start with no prestart or poststart script")
+
+
+def health(base, local=False):
+    paths = ["/login"] if local else ["/login", "/api/health", "/api/ready"]
+    for endpoint in paths:
+        response = run("curl", "--fail", "--silent", "--show-error", "--max-time", "15",
+                   "--retry", "10", "--retry-delay", "3", "--retry-all-errors",
+                   "--write-out", "\n%{http_code}", f"{base}{endpoint}", timeout=240)
+        body, _, status = response.rstrip(b"\r\n").rpartition(b"\n")
+        if status.strip() != b"200":
+            raise RuntimeError(f"{endpoint} did not return HTTP 200")
+        if endpoint != "/login" and json.loads(body).get("status") != "ok":
+            raise RuntimeError(f"Public {endpoint} did not report status ok")
+
+
+def archive(checkout, commit, destination):
+    raw = run("git", "-C", str(checkout), "archive", "--format=tar", commit)
+    with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+        for entry in tar:
+            path = Path(entry.name)
+            if path.is_absolute() or ".." in path.parts or not (entry.isfile() or entry.isdir()):
+                raise RuntimeError("Source archive contains an unsupported path or link")
+            if (any(part.startswith(".env") or part in {".factory", ".claude", ".aws", ".ssh"}
+                    for part in path.parts)
+                    or path.name in {".npmrc", ".netrc", "credentials.json", ".credentials.json"}
+                    or path.suffix in {".pem", ".key"}):
+                continue
+            target = destination / path
+            if entry.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(tar.extractfile(entry).read())
+                target.chmod(entry.mode & 0o777)
+
+
+def release(args):
+    checkout = Path(args.checkout).resolve()
+    commit = resolve(checkout, args.commit)
+    if git(checkout, "status", "--porcelain", "--untracked-files=no"):
+        raise RuntimeError("Commit or remove tracked source changes before a release")
+    if aws("sts", "get-caller-identity").get("Account") != ACCOUNT:
+        raise RuntimeError("The AWS account is not the approved Orbit account")
+    current = service()
+    previous = current["taskDefinition"]
+    if not previous.startswith(TASK_PREFIX):
+        raise RuntimeError("The baseline is not an Orbit app task")
+    if args.expected_baseline and previous != args.expected_baseline:
+        raise RuntimeError("The expected baseline does not match the live app task")
+    stable(current, previous)
+    response = aws("ecs", "describe-task-definition", "--task-definition", previous, "--include", "TAGS")
+    definition = response["taskDefinition"]
+    if definition["family"] != SERVICE or definition.get("runtimePlatform", {}).get("cpuArchitecture") != "ARM64":
+        raise RuntimeError("The live task must use the Orbit app family and ARM64")
+    containers = definition["containerDefinitions"]
+    app = [item for item in containers if item["image"].startswith((IMAGE + ":", IMAGE + "@"))]
+    if len(app) != 1:
+        raise RuntimeError("Cannot identify exactly one Orbit app container")
+    app = app[0]
+    task_arns = aws("ecs", "list-tasks", "--cluster", CLUSTER, "--service-name", SERVICE,
+                    "--desired-status", "RUNNING").get("taskArns", [])
+    if not task_arns:
+        raise RuntimeError("The app has no running task")
+    tasks = aws("ecs", "describe-tasks", "--cluster", CLUSTER, "--tasks", *task_arns)
+    if tasks.get("failures") or len(tasks.get("tasks", [])) != current["desiredCount"]:
+        raise RuntimeError("Cannot verify every running app task")
+    digests = set()
+    for task in tasks["tasks"]:
+        if task["taskDefinitionArn"] != previous or task.get("lastStatus") != "RUNNING":
+            raise RuntimeError("A running task does not match the baseline")
+        matches = [c for c in task["containers"] if c["name"] == app["name"]]
+        if len(matches) != 1:
+            raise RuntimeError("Cannot identify the running app container")
+        digests.add(matches[0].get("imageDigest"))
+    if len(digests) != 1 or not re.fullmatch(r"sha256:[0-9a-f]{64}", next(iter(digests)) or ""):
+        raise RuntimeError("Running app images do not share one valid digest")
+    digest = next(iter(digests))
+    details = aws("ecr", "describe-images", "--repository-name", "orbit-prod", "--image-ids", f"imageDigest={digest}")["imageDetails"]
+    commits = set()
+    for tag in details[0].get("imageTags", []):
+        match = re.fullmatch(r"([0-9a-f]{7,40})(?:-.*)?", tag)
+        if match:
+            commits.add(resolve(checkout, match[1]))
+    if len(commits) != 1:
+        raise RuntimeError("The deployed digest must have tags for exactly one source commit")
+    baseline_commit = commits.pop()
+    try:
+        git(checkout, "merge-base", "--is-ancestor", baseline_commit, commit)
+    except RuntimeError as error:
+        raise RuntimeError("The candidate does not descend from the deployed source commit") from error
+    safe_start(checkout, baseline_commit)
+    safe_start(checkout, commit)
+    print(json.dumps({"commit": commit, "baselineCommit": baseline_commit,
+                      "baselineTask": previous, "rollbackImage": IMAGE + "@" + digest,
+                      "service": SERVICE, "url": URL}), flush=True)
+    if args.dry_run:
+        return
+    tag = f"{commit}-arm64-{uuid.uuid4().hex[:12]}"
+    candidate = f"{IMAGE}:{tag}"
+    with tempfile.TemporaryDirectory(prefix="orbit-release-") as folder:
+        root = Path(folder)
+        source = root / "source"
+        source.mkdir()
+        archive(checkout, commit, source)
+        docker_config = root / "docker"
+        docker_config.mkdir(mode=0o700)
+        docker_env = {**os.environ, "DOCKER_CONFIG": str(docker_config)}
+        print("Build the ARM64 app image", flush=True)
+        run("docker", "build", "--platform", "linux/arm64", "--label", f"org.opencontainers.image.revision={commit}",
+            "--build-arg", f"NEXT_PUBLIC_APP_URL={URL}", "--build-arg",
+            "NEXT_PUBLIC_COLLAB_URL=wss://d34gensxckzcy7.cloudfront.net/collab", "-t", candidate, str(source),
+            timeout=3600, env=docker_env)
+        if run("docker", "image", "inspect", candidate, "--format", "{{.Architecture}}").decode().strip() != "arm64":
+            raise RuntimeError("The built image is not ARM64")
+        entrypoint = json.loads(run("docker", "image", "inspect", candidate, "--format", "{{json .Config.Entrypoint}}"))
+        if entrypoint is not None and not (isinstance(entrypoint, list) and all(isinstance(part, str) for part in entrypoint)):
+            raise RuntimeError("The built image has an invalid entry point")
+        container = "orbit-release-" + uuid.uuid4().hex[:12]
+        try:
+            try:
+                run("docker", "run", "--detach", "--name", container, "--platform", "linux/arm64",
+                    "--publish", "127.0.0.1::3000", "--entrypoint", "npm", candidate, "run", "start")
+            except RuntimeError as error:
+                raise RuntimeError("ARM64 smoke container failed to start. Check binfmt/QEMU support and app startup") from error
+            port = run("docker", "port", container, "3000/tcp").decode().strip()
+            if not re.fullmatch(r"127\.0\.0\.1:\d+", port):
+                raise RuntimeError("The smoke container must bind to loopback")
+            health("http://" + port, local=True)
+        finally:
+            active_error = sys.exc_info()[0] is not None
+            try:
+                run("docker", "rm", "--force", container)
+            except RuntimeError:
+                if not active_error:
+                    raise
+        print("Push the checked image", flush=True)
+        password = run("aws", "ecr", "get-login-password", "--region", REGION)
+        run("docker", "login", "--username", "AWS", "--password-stdin", REGISTRY, data=password, env=docker_env)
+        del password
+        run("docker", "push", candidate, timeout=1200, env=docker_env)
+        pushed = aws("ecr", "describe-images", "--repository-name", "orbit-prod", "--image-ids", f"imageTag={tag}")
+        new_digest = pushed["imageDetails"][0]["imageDigest"]
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", new_digest):
+            raise RuntimeError("ECR did not return a valid image digest")
+        updated = copy.deepcopy(definition)
+        for key in ["taskDefinitionArn", "revision", "status", "requiresAttributes", "compatibilities",
+                    "registeredAt", "registeredBy", "deregisteredAt"]:
+            updated.pop(key, None)
+        target = next(item for item in updated["containerDefinitions"] if item["name"] == app["name"])
+        target["image"] = IMAGE + "@" + new_digest
+        target["entryPoint"] = ["npm"]
+        target["command"] = ["run", "start"]
+        tags = {tag["key"]: tag["value"] for tag in response.get("tags", [])}
+        tags["Project"] = "orbit"
+        updated["tags"] = [{"key": key, "value": value} for key, value in tags.items()]
+        def register(payload_data):
+            payload = root / "task.json"
+            payload.write_text(json.dumps(payload_data))
+            payload.chmod(0o600)
+            registered = aws("ecs", "register-task-definition", "--cli-input-json", "file://" + str(payload))
+            task_arn = registered["taskDefinition"]["taskDefinitionArn"]
+            if not task_arn.startswith(TASK_PREFIX):
+                raise RuntimeError("AWS returned a task outside the Orbit app family")
+            return task_arn
+
+        stable(service(), previous)
+        rollback_definition = copy.deepcopy(updated)
+        rollback_app = next(item for item in rollback_definition["containerDefinitions"] if item["name"] == app["name"])
+        rollback_app["image"] = IMAGE + "@" + digest
+        rollback = register(rollback_definition)
+        task = register(updated)
+        print(json.dumps({"rollbackTask": rollback, "rollbackImage": rollback_app["image"]}), flush=True)
+        stable(service(), previous)
+        try:
+            aws("ecs", "update-service", "--cluster", CLUSTER, "--service", SERVICE, "--task-definition", task)
+            run("aws", "ecs", "wait", "services-stable", "--cluster", CLUSTER, "--services", SERVICE,
+                "--region", REGION, timeout=900)
+            stable(service(), task)
+            health(URL)
+        except (Exception, KeyboardInterrupt):
+            if service()["taskDefinition"] == task:
+                print(f"Release failed. Restore {rollback}", flush=True)
+                aws("ecs", "update-service", "--cluster", CLUSTER, "--service", SERVICE, "--task-definition", rollback)
+                run("aws", "ecs", "wait", "services-stable", "--cluster", CLUSTER, "--services", SERVICE,
+                    "--region", REGION, timeout=900)
+                stable(service(), rollback)
+                health(URL)
+                print("The previous app task is stable and healthy", flush=True)
+            else:
+                print("The task changed outside this release. No rollback was sent", flush=True)
+            raise
+        print(json.dumps({"releasedTask": task, "image": target["image"], "commit": commit,
+                          "rollbackTask": rollback, "url": URL}), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["deploy"])
+    parser.add_argument("commit")
+    parser.add_argument("--checkout", required=True)
+    parser.add_argument("--expected-baseline", help="Expected current app task definition ARN")
+    parser.add_argument("--dry-run", "--plan", action="store_true", help="Check the baseline without a build or cloud write")
+    try:
+        release(parser.parse_args())
+    except (Exception, KeyboardInterrupt) as error:
+        print(f"orbit-release: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
