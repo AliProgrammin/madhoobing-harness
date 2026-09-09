@@ -1,0 +1,21 @@
+{
+  "viewport": 420,
+  "dialog": {
+    "top": 42,
+    "bottom": 378
+  },
+  "buttons": [
+    {
+      "text": "Not now",
+      "bottom": 361
+    },
+    {
+      "text": "See what changes first",
+      "bottom": 361
+    },
+    {
+      "text": "Update now",
+      "bottom": 361
+    }
+  ]
+}

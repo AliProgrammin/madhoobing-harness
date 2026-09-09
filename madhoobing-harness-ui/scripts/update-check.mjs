@@ -20,7 +20,7 @@ const make = async (name) => {
   execFileSync('node', [CLI, 'create', dir], { stdio: 'ignore' })
   return dir
 }
-// Behind by one version, one hook gone, the board buried by the project's own rule, and
+// Behind from version 1, one hook gone, the board buried by the project's own rule, and
 // one file in flight - every case the dialog has to speak to, in one project.
 const stale = await make('stale-probe')
 await fs.writeFile(path.join(stale, '.factory/version'), '1\n')
@@ -43,8 +43,10 @@ const check = (n, pass, d = '') => { checks.push(pass); console.log(`${pass ? 'o
 const MODAL = '.palette[aria-label="Update harness"]'
 
 let app, page
+const apps = []
 const launch = async () => {
   app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
+  apps.push(app)
   page = await app.firstWindow()
   page.on('pageerror', (e) => console.log('RENDERER ERROR:', e.message))
   app.process().stderr?.on('data', (d) => process.stdout.write('MAIN-ERR: ' + d))
@@ -59,6 +61,17 @@ const openProject = async (name) => {
   await page.waitForSelector('.pj', { timeout: 5000 })
 }
 const modalText = () => page.locator(MODAL).innerText()
+const visibleActions = async (phase) => {
+  const layout = await page.locator(MODAL).evaluate((el) => {
+    const inside = (r) => r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth
+    return {
+      dialog: inside(el.getBoundingClientRect()),
+      buttons: [...el.querySelectorAll('button')].every((b) => inside(b.getBoundingClientRect())),
+    }
+  })
+  check(`${phase}: the dialog and all actions fit the viewport`, layout.dialog && layout.buttons, JSON.stringify(layout))
+}
+
 // Back to the dashboard by the topbar mark: an Escape can land in the terminal, which
 // keeps it, and then the check waits on a dashboard that never comes.
 const goHome = async () => {
@@ -66,6 +79,7 @@ const goHome = async () => {
   await page.waitForSelector('.lane', { timeout: 5000 })
 }
 
+try {
 await launch()
 
 /* ── a behind project asks at the door ────────────────────────────────── */
@@ -87,11 +101,27 @@ check('the session waits for the answer', (await page.locator('.dock').count()) 
 for (const label of ['Update now', 'See what changes first', 'Not now'])
   check(`it offers "${label}"`, (await page.locator(`${MODAL} button:has-text("${label}")`).count()) === 1)
 await page.screenshot({ path: '.factory/artifacts/e2e/30-update-ask.png' })
+const fullViewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+for (const viewport of [{ width: 360, height: 640 }, { width: 480, height: 420 }]) {
+  await page.setViewportSize(viewport)
+  await visibleActions(`ask at ${viewport.width}x${viewport.height}`)
+  const body = page.locator(`${MODAL} .update-body`)
+  const actionsBefore = await page.locator(`${MODAL} .update-actions`).boundingBox()
+  const scroll = await body.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+    return { top: el.scrollTop, overflow: el.scrollHeight > el.clientHeight }
+  })
+  check('long release notes scroll without moving the actions',
+    scroll.overflow && scroll.top > 0 && JSON.stringify(actionsBefore) === JSON.stringify(await page.locator(`${MODAL} .update-actions`).boundingBox()))
+  await body.evaluate((el) => { el.scrollTop = 0 })
+}
+await page.screenshot({ path: '.factory/artifacts/e2e/30-update-small.png' })
 
 /* ── see what changes first: the plan, nothing written ────────────────── */
 await page.locator(`${MODAL} button:has-text("See what changes first")`).click()
 await page.waitForSelector(`${MODAL}:has-text("Update would write")`, { timeout: 15000 })
 const plan = await modalText()
+await visibleActions('plan at 480x420')
 check('the plan names the files update would write', /\.factory\/version/.test(plan) && /board-commit\.mjs/.test(plan))
 check('and carries the buried-board warning', /NOT durable/.test(plan))
 check('nothing was written', (await version(stale)) === '1\n')
@@ -100,6 +130,7 @@ await page.screenshot({ path: '.factory/artifacts/e2e/31-update-plan.png' })
 
 /* ── not now, remembered for this version ─────────────────────────────── */
 await page.locator(`${MODAL} button:has-text("Not now")`).click()
+await page.setViewportSize(fullViewport)
 await page.waitForSelector('.dock', { timeout: 5000 })
 check('not now closes the dialog and opens the session', (await page.locator(MODAL).count()) === 0)
 await page.waitForTimeout(400)
@@ -134,6 +165,8 @@ check('the drawer button opens the same dialog', /older harness/.test(await moda
 await page.locator(`${MODAL} button:has-text("Update now"):not([disabled])`).click()
 await page.waitForSelector(`${MODAL}:has-text("Updated stale-probe")`, { timeout: 20000 })
 const done = await modalText()
+await page.setViewportSize({ width: 480, height: 420 })
+await visibleActions('done at 480x420')
 check('the report lists what was written', /\.factory\/version/.test(done) && /board-commit\.mjs/.test(done))
 check('the buried-board warning reaches the user', /NOT durable/.test(done) && (await page.locator(`${MODAL} [role="alert"]`).count()) === 1)
 check('the version on disk moved', /^\d+\n$/.test(await version(stale)) && (await version(stale)) !== '1\n')
@@ -141,6 +174,7 @@ check('the hook is back', !!(await fs.stat(path.join(stale, '.factory/hooks/boar
 check('the project\'s own ignore rule was left alone', /^\.factory\/$/m.test(await fs.readFile(path.join(stale, '.gitignore'), 'utf8')))
 await page.screenshot({ path: '.factory/artifacts/e2e/32-update-done.png' })
 await page.locator(`${MODAL} button:has-text("Done")`).click()
+await page.setViewportSize(fullViewport)
 await page.waitForSelector('.lane:has-text("stale-probe") .need-pill:has-text("harness behind")', { state: 'detached', timeout: 8000 })
 check('and the pill is gone', (await page.locator('.lane:has-text("stale-probe") .need-pill:has-text("harness behind")').count()) === 0)
 
@@ -150,16 +184,22 @@ await page.waitForSelector(MODAL, { timeout: 8000 })
 await page.locator(`${MODAL} button:has-text("Update now"):not([disabled])`).click()
 await page.waitForSelector(`${MODAL}:has-text("Could not update")`, { timeout: 20000 })
 const failed = await modalText()
+await page.setViewportSize({ width: 480, height: 420 })
+await visibleActions('failed at 480x420')
 check('a failed update says what failed', /Could not update\./.test(failed) && /EACCES|permission denied/i.test(failed), failed.slice(0, 200))
 check('and that the project keeps working', /keeps working/.test(failed))
 check('the version on disk did not move', (await version(broken)) === '1\n')
 await page.screenshot({ path: '.factory/artifacts/e2e/33-update-failed.png' })
 await page.locator(`${MODAL} button:has-text("Close")`).click()
+await page.setViewportSize(fullViewport)
 await page.waitForSelector('.dock', { timeout: 5000 })
 check('closing it opens the session as is', (await page.locator('.tabs').count()) === 1 && (await page.locator(MODAL).count()) === 0)
 
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+} finally {
+for (const opened of apps) {
+  await Promise.race([opened.close().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))])
+  try { opened.process().kill('SIGKILL') } catch {}
+}
 for (const p of [stale, fresh, broken]) {
   try { execFileSync('herdr', ['--session', path.basename(p), 'server', 'stop'], { stdio: 'ignore' }) } catch {}
   await fs.rm(path.join(os.homedir(), '.config/herdr/sessions', path.basename(p)), { recursive: true, force: true })
@@ -167,5 +207,6 @@ for (const p of [stale, fresh, broken]) {
 await fs.chmod(path.join(broken, '.factory/cli.mjs'), 0o644)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(home, { recursive: true, force: true })
+}
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} update checks passed`)
 process.exit(checks.every(Boolean) ? 0 : 1)

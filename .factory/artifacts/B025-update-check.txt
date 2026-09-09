@@ -1,0 +1,50 @@
+ok   opening a behind project shows the dialog unasked — stale-probe is on an older harness
+esc
+This project is on harness version 1. The
+ok   it says which versions
+ok   it names what arrives: the hooks
+ok   the agreement
+ok   the ignore rules
+ok   and the CLI
+ok   it lists what is not on disk here
+ok   it says the tree is dirty
+ok   the session waits for the answer
+ok   it offers "Update now"
+ok   it offers "See what changes first"
+ok   it offers "Not now"
+ok   ask at 360x640: the dialog and all actions fit the viewport — {"dialog":true,"buttons":true}
+ok   long release notes scroll without moving the actions
+ok   ask at 480x420: the dialog and all actions fit the viewport — {"dialog":true,"buttons":true}
+ok   long release notes scroll without moving the actions
+ok   plan at 480x420: the dialog and all actions fit the viewport — {"dialog":true,"buttons":true}
+ok   the plan names the files update would write
+ok   and carries the buried-board warning
+ok   nothing was written
+ok   the dirty warning is still there
+ok   not now closes the dialog and opens the session
+ok   and is remembered for this project and version — {"notNow":{"4eaa95cb07":17}}
+ok   a current project shows nothing
+ok   and its session opens at once
+ok   the dashboard pill marks only the behind projects
+MAIN-ERR: Debugger ending on ws://127.0.0.1:54632/79f39a3f-a43c-4735-8740-fa2888e99614
+For help, see: https://nodejs.org/en/docs/inspector
+ok   next launch does not ask again for the same version
+ok   the drawer button opens the same dialog
+ok   done at 480x420: the dialog and all actions fit the viewport — {"dialog":true,"buttons":true}
+ok   the report lists what was written
+ok   the buried-board warning reaches the user
+ok   the version on disk moved
+ok   the hook is back
+ok   the project's own ignore rule was left alone
+ok   and the pill is gone
+ok   failed at 480x420: the dialog and all actions fit the viewport — {"dialog":true,"buttons":true}
+ok   a failed update says what failed — broken-probe is on an older harness
+esc
+Could not update. EACCES: permission denied, copyfile '/Users/alihussain/Documents/Projects/Madhoobing-harness/madhoobing-harness-ui/resources/harness/bin/facto
+ok   and that the project keeps working
+ok   the version on disk did not move
+ok   closing it opens the session as is
+MAIN-ERR: Debugger ending on ws://127.0.0.1:54688/e91e0481-c7c0-407f-827b-753a1d1c2989
+For help, see: https://nodejs.org/en/docs/inspector
+
+40/40 update checks passed

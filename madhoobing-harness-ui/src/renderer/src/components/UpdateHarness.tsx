@@ -78,8 +78,8 @@ export function UpdateHarness({
 
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && !busy && onClose('later')}>
-      <div className="palette" style={{ width: 'min(640px, 92vw)' }} role="dialog" aria-label="Update harness">
-        <div className="pal-input" style={{ gap: 10 }}>
+      <div className="palette" style={{ width: 'min(640px, 92vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }} role="dialog" aria-label="Update harness">
+        <div className="pal-input" style={{ gap: 10, flexShrink: 0 }}>
           <Icon name="reload" size={15} />
           <b style={{ flex: 1, fontSize: 14.5 }}>
             {phase === 'done' ? `Updated ${project.name}` : `${project.name} is on an older harness`}
@@ -87,7 +87,7 @@ export function UpdateHarness({
           <span className="kbd">esc</span>
         </div>
 
-        <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="scroll update-body" style={{ minHeight: 0, padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {(phase === 'ask' || phase === 'busy') && !plan && (
             <>
               <div style={{ fontSize: 12.5, lineHeight: 1.6 }}>
@@ -183,37 +183,37 @@ export function UpdateHarness({
               sort the diff after.
             </div>
           )}
+        </div>
 
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            {phase === 'failed' ? (
-              <>
-                <button className="btn btn-ghost" onClick={() => onClose('later')}>
-                  Close
-                </button>
-                <button className="btn btn-primary" onClick={() => void update()}>
-                  Try again
-                </button>
-              </>
-            ) : phase === 'done' ? (
-              <button className="btn btn-primary" onClick={() => onClose('updated')}>
-                Done
+        <div className="update-actions" style={{ padding: '0 16px 16px', display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end', flexShrink: 0 }}>
+          {phase === 'failed' ? (
+            <>
+              <button className="btn btn-ghost" onClick={() => onClose('later')}>
+                Close
               </button>
-            ) : (
-              <>
-                <button className="btn btn-ghost" disabled={busy} onClick={notNow}>
-                  Not now
+              <button className="btn btn-primary" onClick={() => void update()}>
+                Try again
+              </button>
+            </>
+          ) : phase === 'done' ? (
+            <button className="btn btn-primary" onClick={() => onClose('updated')}>
+              Done
+            </button>
+          ) : (
+            <>
+              <button className="btn btn-ghost" disabled={busy} onClick={notNow}>
+                Not now
+              </button>
+              {!plan && (
+                <button className="btn" disabled={busy} onClick={() => void preview()}>
+                  See what changes first
                 </button>
-                {!plan && (
-                  <button className="btn" disabled={busy} onClick={() => void preview()}>
-                    See what changes first
-                  </button>
-                )}
-                <button className="btn btn-primary" disabled={busy} onClick={() => void update()}>
-                  {phase === 'busy' ? 'Working…' : 'Update now'}
-                </button>
-              </>
-            )}
-          </div>
+              )}
+              <button className="btn btn-primary" disabled={busy} onClick={() => void update()}>
+                {phase === 'busy' ? 'Working…' : 'Update now'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
