@@ -204,15 +204,29 @@ and any `ticket move` clears the flag so it cannot rot.
 Remove the hook by deleting `.claude/settings.json`. The rest of the harness works without it; the
 hook only makes the AGENTS.md rule mechanical instead of advisory.
 
-## Cloud mode
+## Work modes
 
-`.factory/config` holds `mode: local` or `mode: cloud`; missing means local. In cloud mode nobody
-is at the keyboard, so `ticket wait`, `report` and a move to `in-review` or `done` also append one
-JSON line to `.factory/state/outbox.jsonl` for a bridge to read, and two PreToolUse hooks in
-`.factory/hooks/` refuse what a person would have stopped: `cloud-question.mjs` denies
-`AskUserQuestion` and sends the text to the outbox, `cloud-guard.mjs` denies `git push --force`, a
-push to `main`, `rm -rf` outside the project, `DROP TABLE`, `TRUNCATE`, `terraform destroy` and the
-like, and records the attempt. In local mode both hooks exit without a word.
+`.factory/config` selects the work mode. Missing config means `mode: local`.
+
+- `mode: local` is for direct work with the user. It also applies to the browser-hosted Harness on a remote machine.
+- `mode: cloud` is for unattended work, such as the optional Orbit factory.
+
+Both modes use the same harness folder structure and CLI. Direct work and unattended work must
+use separate checkouts, boards, and agent sessions. The web UI does not need the Orbit bridge.
+The repository must track harness files for a clone to include them. `factory init` adds
+missing harness files. `factory update` refreshes an existing installation and preserves project edits.
+
+In unattended mode, `ticket wait`, `report`, and moves to `in-review` or `done` append JSON lines
+to `.factory/state/outbox.jsonl`. The bridge reads that file. Two Claude Code PreToolUse hooks
+in `.factory/hooks/` also apply:
+
+- `cloud-question.mjs` denies `AskUserQuestion` and sends the question to the outbox.
+- `cloud-guard.mjs` refuses force pushes, destructive database commands, recursive forced deletion
+  outside the project, `terraform destroy`, and `sst remove`. It also refuses commands that name a `prod` or `production` stage.
+
+A normal push to `main` or `master` is not on this hook's refusal list. In local mode both hooks
+exit without a decision. Agent permissions and service access still apply in both modes.
+A user request or ticket must authorize the deployment target. The mode does not grant deployment access.
 
 ## Retiring a skill
 

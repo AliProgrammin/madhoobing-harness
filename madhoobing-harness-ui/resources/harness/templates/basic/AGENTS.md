@@ -84,8 +84,11 @@ the current goal first, and once the answer is the only thing left, ask it and s
 the user is gone. A question then is recorded with `./factory ticket wait <id> "<what>"`, and the
 rest of the goal goes on.
 
-`.factory/config` says which mode this project runs in. In `mode: cloud` the user is not at a
-keyboard at all: every question goes through `./factory ticket wait`, and the report goes out
+`.factory/config` selects the work mode, independent of the machine location. `mode: local`
+means direct work with the user, including the browser-hosted Harness on a remote machine.
+`mode: cloud` means unattended work, such as the optional Orbit factory. These workflows must
+use separate checkouts, boards, and agent sessions. The web UI does not need the Orbit bridge.
+In `mode: cloud` the user is not at a keyboard at all: every question goes through `./factory ticket wait`, and the report goes out
 through the same channel, `.factory/state/outbox.jsonl`. Claude Code hooks refuse direct questions
 and dangerous commands. Other runtimes must follow these rules without those Claude hooks. When `.factory/config` names `deploy: staging`,
 a deploy to this project's staging is allowed there, and a deploy to nothing else. In cloud mode there is no approval step either: nobody is there to give one. Write the plan into the ticket as text, print the handoff line, and build.

@@ -51,6 +51,20 @@ sessions are listed with a way to open or end each one.
 
 `⌘K` jumps anywhere. `Esc` goes back.
 
+## Work on a remote machine
+
+The browser-hosted app uses the same project structure as the desktop app: `./factory`,
+`.factory/`, `AGENTS.md`, skills, and host adapters. The app includes the harness template in
+`resources/harness/`. The project repository must track harness files for a clone to include them.
+Use `factory init` for a clone without the harness, or `factory update` for an existing installation.
+
+Direct work with the user uses `mode: local` in `.factory/config`, on either a Mac or a remote machine.
+Missing config means local mode. The selected agent account, its permissions, and deployment access
+still need setup on the remote machine.
+
+The optional Orbit bridge runs unattended work in `mode: cloud`. It requires a separate checkout,
+board, and agent session. The web UI does not need the bridge or its codebase registration.
+
 ## Building it
 
 The harness is vendored into `resources/harness/` and committed, so this repo builds on its

@@ -88,12 +88,25 @@ Before the handoff, settle the plan with the user. After it, record a new questi
 `./factory ticket wait <id> "<what>"` and carry on with the rest of the goal. Do not wait for a
 second approval for work the user already approved. A running agent or render is not a question.
 
-## Cloud mode
+## Work modes
 
-`.factory/config` holds the harness's own switches, one `key: value` a line. `mode: local` is the
-default and means a person is at the keyboard. `mode: cloud` means nobody is: the harness runs on
-a machine, and what it would have said to the user goes out through `.factory/state/outbox.jsonl`
-instead, one JSON object a line, for a bridge to read.
+`.factory/config` holds the harness switches, one `key: value` per line. The mode describes
+how the user works with the agent. It does not describe the machine location.
+
+- `mode: local` is the default. The user works directly with the agent, including through
+  the browser-hosted Harness on a remote machine.
+- `mode: cloud` means unattended work, such as the optional Orbit factory. Questions and
+  reports go to `.factory/state/outbox.jsonl`, one JSON object per line, for a bridge to read.
+
+Direct work and unattended work must use separate checkouts, boards, and agent sessions.
+Do not connect the Orbit bridge to an interactive checkout. The web UI does not need the
+bridge or its codebase registration.
+
+Both modes use the same `./factory`, `.factory/`, `AGENTS.md`, skills, and host adapters.
+The repository must track these files for a clone to include them. Use `factory init`
+for a clone without them, or `factory update` for an existing harness project.
+
+## Unattended output and guards
 
 - `./factory ticket wait <id> "<what>" [--to requester|admin]` appends
   `{ kind: "question", to, ticket, text, at }`. Without `--to`, a question about access,
@@ -105,10 +118,13 @@ instead, one JSON object a line, for a bridge to read.
 
 Two PreToolUse hooks do the refusing, and both do nothing in local mode. `AskUserQuestion` is
 denied, its text is sent to the outbox, and the answer tells you to record it with `ticket wait`
-and go on. Bash is denied for `git push --force`, a push to `main` or `master`, `rm -rf` outside
+and go on. Bash is denied for `git push --force`, `rm -rf` outside
 the project, `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`, `terraform destroy`, `sst remove`, and any
 command naming a stage called `prod` or `production`. `deploy: staging` in the config names the
-one environment you may deploy to unasked.
+one environment you can deploy to without another approval. A normal push to `main` or `master`
+is not on this hook's refusal list. Agent permissions and service access still apply in both modes.
+A user request or ticket must authorize the deployment target. Changing the mode does not grant
+permission to deploy.
 
 ## Statuses
 

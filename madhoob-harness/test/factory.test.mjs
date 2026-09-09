@@ -4512,6 +4512,6 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   assert.ok(cfg.hooks.PreToolUse[1].hooks[0].command.includes("cloud-guard.mjs"));
   assert.ok(cfg.hooks.Stop.some((e) => e.hooks[0].command === "echo mine"), "their own hook survives");
   assert.equal(r.data.surfaces.agreement, "refreshed", "the prior hash is listed, so the old agreement is recognised as ours");
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` says which mode/);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` selects the work mode, independent of the machine location/);
   assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
 });

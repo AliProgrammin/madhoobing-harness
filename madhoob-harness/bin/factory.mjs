@@ -1407,13 +1407,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "16";
+const VERSION = "17";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  17: "interactive remote work uses local mode; unattended Orbit work uses a separate cloud-mode checkout",
   16: "Codex tracks opened Lavish pages before polling and preserves custom review state directories",
   15: "the Codex stop hook keeps owned Lavish waits and feedback attached to the same review, with interrupt handling and a finite retry limit; trust the changed hook with /hooks",
   14: "memory.md has an index a session reads and entries it opens by id (factory memory add, supersede, show, list, index, migrate; the recovery hook injects the index), and a project's own skills, marked scope: project, are listed in the agreement under Skills this project learned",
@@ -1838,6 +1839,8 @@ const PRIOR_HOOK_HASHES = [
   // project's copy "kept-yours" for ever.
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 16, before work modes were separated from machine location.
+  "639d2eb28ebaf1fe3a7bb13aece0ac0e8809367e70a4bb55f62a9b05a93b1991",
   // Version 14 as rendered before the project-skills paragraph.
   "7e51683c09e11d49ec74d6c0dcaa7d72772c5b421a8434f67a0e37618e6b24d7",
   // Version 13 final, before the memory index commands were written in.

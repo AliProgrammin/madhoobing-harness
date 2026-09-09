@@ -2,6 +2,11 @@
 
 A small service on the runner machine. It carries Orbit tickets in and harness answers out.
 
+This service is optional. Direct work through the browser-hosted Harness does not need it.
+Interactive projects use `mode: local`, including on the runner. The unattended Orbit factory
+uses `mode: cloud` in a separate checkout, with its own board and agent session. Do not register
+an interactive checkout or session with the bridge.
+
 - A new Orbit issue is typed as a prompt into the project's tmux session.
 - Every line the harness writes to `.factory/state/outbox.jsonl` becomes a comment on the right
   Orbit issue.
@@ -80,7 +85,10 @@ ORBIT_TOKEN=orbit_pat_... node factory-bridge/bridge.mjs --once --config ~/.fact
 The token's Orbit user is the bridge's identity. Its comments carry that user's name, and a
 comment by any other name counts as an answer. Give the bridge its own user; ours is Factory.
 
-## Adding a codebase
+## Adding an unattended codebase
+
+This command sets up the unattended Orbit workflow. Use a separate name and checkout from any
+interactive project for the same repository.
 
 One command on the runner, one paste into GitHub.
 
