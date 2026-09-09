@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "columns": [
+    "To do0Nothing here",
+    "In progress0Nothing here",
+    "In review0Nothing here",
+    "Done1F001Serve a checked greeting over HTTP"
+  ],
+  "ticket": "## Goal\n\nProve that a real agent can complete a small task through the Harness work loop.\n\n## Done when\n\n- [x] GET /health returns HTTP 200 and JSON {\"ok\":true}.\n- [x] GET /greet?name=Ali returns HTTP 200 and JSON {\"message\":\"Hello, Ali!\"}.\n- [x] GET /greet without a name returns HTTP 400 and JSON {\"error\":\"name_required\"}.\n- [x] npm test starts the server and checks these responses through HTTP, then exits 0.\n- [x] npm start starts the server on a local port. README states the command.\n- [x] The agent moves this ticket through in-progress, in-review, and done after checks, a commit, and self-review.\n- [x] The agent records its checks and report, then marks the session goal done.\n\n## Notes\n\nThe user approved this complete requirement set. Use Node built-ins with no dependencies.\nThis is an isolated proof project. Do not deploy, push, access other projects, or read credentials.md.\n\n## Checks\n\n- 2026-09-09 green: npm test, curl -s -i http://127.0.0.1:3000/health, curl -s -i 'http://127.0.0.1:3000/greet?name=Ali', curl -s -i http://127.0.0.1:3000/greet\n\n## Commits\n\n- 2ee98b6 F001 serve a checked greeting over HTTP\n- 5edf96d F001 fix two review findings in the greeting server\n\n## Evidence\n\n- 2026-09-09 .factory/artifacts/F001-live-http.md\n- 2026-09-09 .factory/artifacts/F001-review.md",
+  "pageErrors": [],
+  "base": "http://127.0.0.1:8866",
+  "proof": "/home/ubuntu/projects/harness-proof-cloud",
+  "credentialReads": "blocked before server import",
+  "terminal": "disabled in isolated observation",
+  "serverBuild": "/home/ubuntu/projects/madhoobing-harness/madhoobing-harness-ui/out/server/index.mjs"
+}

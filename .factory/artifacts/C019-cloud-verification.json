@@ -1,0 +1,61 @@
+{
+  "test": {
+    "command": "npm test",
+    "code": 0,
+    "stdout": "\n> project@0.1.0 test\n> node --test test/*.test.mjs\n\nTAP version 13\n# Subtest: GET /health returns 200 and {ok:true}\nok 1 - GET /health returns 200 and {ok:true}\n  ---\n  duration_ms: 19.735715\n  type: 'test'\n  ...\n# Subtest: GET /greet?name=Ali returns 200 and a greeting\nok 2 - GET /greet?name=Ali returns 200 and a greeting\n  ---\n  duration_ms: 2.960054\n  type: 'test'\n  ...\n# Subtest: GET /greet without a name returns 400 and name_required\nok 3 - GET /greet without a name returns 400 and name_required\n  ---\n  duration_ms: 3.470596\n  type: 'test'\n  ...\n# Subtest: GET /greet with an empty name returns 400 and name_required\nok 4 - GET /greet with an empty name returns 400 and name_required\n  ---\n  duration_ms: 2.897258\n  type: 'test'\n  ...\n# Subtest: an unknown path returns 404\nok 5 - an unknown path returns 404\n  ---\n  duration_ms: 2.752162\n  type: 'test'\n  ...\n# Subtest: a non-GET method returns 405\nok 6 - a non-GET method returns 405\n  ---\n  duration_ms: 3.695432\n  type: 'test'\n  ...\n# Subtest: the test runner works\nok 7 - the test runner works\n  ---\n  duration_ms: 0.49635\n  type: 'test'\n  ...\n1..7\n# tests 7\n# suites 0\n# pass 7\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 133.996995\n",
+    "stderr": ""
+  },
+  "live": {
+    "command": "PORT=<assigned loopback port> npm start",
+    "base": "http://127.0.0.1:39467",
+    "responses": [
+      {
+        "route": "/health",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      },
+      {
+        "route": "/greet?name=Ali",
+        "status": 200,
+        "body": {
+          "message": "Hello, Ali!"
+        }
+      },
+      {
+        "route": "/greet",
+        "status": 400,
+        "body": {
+          "error": "name_required"
+        }
+      }
+    ],
+    "pass": true
+  },
+  "serverStopped": true,
+  "git": {
+    "code": 0,
+    "stdout": "f97c1f6 board: progress | aliprogrammin <haaamcar@gmail.com>\n9f44cd9 F001 record the board state: ticket done, review notes, report | aliprogrammin <haaamcar@gmail.com>\n5edf96d F001 fix two review findings in the greeting server | aliprogrammin <haaamcar@gmail.com>\n2ee98b6 F001 serve a checked greeting over HTTP | aliprogrammin <haaamcar@gmail.com>\naaea9ad C019 scaffold cloud task proof | aliprogrammin <haaamcar@gmail.com>\n",
+    "stderr": ""
+  },
+  "status": {
+    "code": 0,
+    "stdout": "?? brief.txt\n",
+    "stderr": ""
+  },
+  "ticket": {
+    "code": 0,
+    "stdout": "---\nid: F001\ntitle: Serve a checked greeting over HTTP\nblocked-by: []\nwaiting-on:\nowner: agent\nsession: C019-cloud-proof\n---\n\n## Goal\n\nProve that a real agent can complete a small task through the Harness work loop.\n\n## Done when\n\n- [x] GET /health returns HTTP 200 and JSON {\"ok\":true}.\n- [x] GET /greet?name=Ali returns HTTP 200 and JSON {\"message\":\"Hello, Ali!\"}.\n- [x] GET /greet without a name returns HTTP 400 and JSON {\"error\":\"name_required\"}.\n- [x] npm test starts the server and checks these responses through HTTP, then exits 0.\n- [x] npm start starts the server on a local port. README states the command.\n- [x] The agent moves this ticket through in-progress, in-review, and done after checks, a commit, and self-review.\n- [x] The agent records its checks and report, then marks the session goal done.\n\n## Notes\n\nThe user approved this complete requirement set. Use Node built-ins with no dependencies.\nThis is an isolated proof project. Do not deploy, push, access other projects, or read credentials.md.\n\n## Checks\n\n- 2026-09-09 green: npm test, curl -s -i http://127.0.0.1:3000/health, curl -s -i 'http://127.0.0.1:3000/greet?name=Ali', curl -s -i http://127.0.0.1:3000/greet\n\n## Commits\n\n- 2ee98b6 F001 serve a checked greeting over HTTP\n- 5edf96d F001 fix two review findings in the greeting server\n\n## Evidence\n\n- 2026-09-09 .factory/artifacts/F001-live-http.md\n- 2026-09-09 .factory/artifacts/F001-review.md\n",
+    "stderr": ""
+  },
+  "version": {
+    "code": 0,
+    "stdout": "17\n",
+    "stderr": ""
+  },
+  "goalMarkers": [
+    "goal-done-C019-cloud-proof"
+  ],
+  "source": "448ff8c"
+}

@@ -6,7 +6,7 @@ const run = promisify(execFile);
 const url = 'https://d34gensxckzcy7.cloudfront.net/login';
 const expected = process.env.PROOF_TITLE;
 const destination = process.env.PROOF_DEST;
-if (!['Orbit2', 'Orbit'].includes(expected) || !destination?.startsWith('/tmp/C016-')) throw new Error('Invalid proof target');
+if (!['Orbit2', 'Orbit1', 'Orbit'].includes(expected) || !/^\/tmp\/C0(16|19)-/.test(destination ?? '')) throw new Error('Invalid proof target');
 const profile = await mkdtemp(tmpdir() + '/C016-chrome-');
 let browser, socket, xvfb;
 let seq = 0;
