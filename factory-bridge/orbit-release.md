@@ -43,7 +43,8 @@ The user must authorize the release before an agent runs this command.
 
 ## Release checks
 
-The helper checks the deployed image digest on every active app task.
+The helper requires a stable app service whose task definition pins an immutable image digest.
+It reads that baseline from the task definition. It does not need permission to list tasks.
 ECR must identify that digest with tags for one source commit.
 The candidate must descend from that commit. The checkout must have no tracked edits.
 Both source commits must use `start=next start` without `prestart` or `poststart` scripts.

@@ -163,6 +163,7 @@ test("release builds only committed source and changes only the existing app ima
   assert.ok(result.stdout.includes(prefix + "9"));
   assert.ok(!result.stdout.includes("fake-private-value"));
   assert.ok(!JSON.stringify(s.calls).includes("fake-password-stdin-only"));
+  assert.ok(!s.calls.some(c => c[0] === "aws" && ["list-tasks", "describe-tasks"].includes(c[2])));
 });
 
 test("wrong expected baseline stops before build or cloud changes", (t) => {
@@ -246,18 +247,17 @@ test("a redirect is not a successful smoke check", (t) => {
   assert.equal(mutations(f.state()).length, 0);
 });
 
-test("a baseline with a mutable tag gets an immutable rollback and a safe entry point", (t) => {
+test("a mutable baseline fails without task listing or a cloud write", (t) => {
   const f = fixture(t, { deploymentConfiguration: {} });
   const definition = structuredClone(f.definition);
   definition.containerDefinitions[0].image = registry + ":" + f.baseline.slice(0, 7);
   definition.containerDefinitions[0].command = ["sh", "-c", "migrate and seed"];
   f.update({ definition });
   const result = f.run();
-  assert.equal(result.status, 0, result.stderr);
-  const rollback = f.state().registeredDefinitions[0].containerDefinitions[0];
-  assert.equal(rollback.image, registry + "@sha256:" + "1".repeat(64));
-  assert.deepEqual(rollback.entryPoint, ["npm"]);
-  assert.deepEqual(rollback.command, ["run", "start"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Prepare a stable baseline pinned/);
+  assert.equal(mutations(f.state()).length, 0);
+  assert.ok(!f.state().calls.some(c => c[0] === "aws" && ["list-tasks", "describe-tasks"].includes(c[2])));
 });
 
 for (const mechanism of ["deploymentCircuitBreaker", "alarms"]) {

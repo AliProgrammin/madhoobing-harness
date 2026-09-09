@@ -133,24 +133,11 @@ def release(args):
     if automatic_rollback and (app.get("entryPoint") != ["npm"] or app.get("command") != ["run", "start"]
                                or not re.fullmatch(re.escape(IMAGE) + r"@sha256:[0-9a-f]{64}", app["image"])):
         raise RuntimeError("Prepare a stable baseline with a pinned image digest, entryPoint npm, and command run start before automatic rollback")
-    task_arns = aws("ecs", "list-tasks", "--cluster", CLUSTER, "--service-name", SERVICE,
-                    "--desired-status", "RUNNING").get("taskArns", [])
-    if not task_arns:
-        raise RuntimeError("The app has no running task")
-    tasks = aws("ecs", "describe-tasks", "--cluster", CLUSTER, "--tasks", *task_arns)
-    if tasks.get("failures") or len(tasks.get("tasks", [])) != current["desiredCount"]:
-        raise RuntimeError("Cannot verify every running app task")
-    digests = set()
-    for task in tasks["tasks"]:
-        if task["taskDefinitionArn"] != previous or task.get("lastStatus") != "RUNNING":
-            raise RuntimeError("A running task does not match the baseline")
-        matches = [c for c in task["containers"] if c["name"] == app["name"]]
-        if len(matches) != 1:
-            raise RuntimeError("Cannot identify the running app container")
-        digests.add(matches[0].get("imageDigest"))
-    if len(digests) != 1 or not re.fullmatch(r"sha256:[0-9a-f]{64}", next(iter(digests)) or ""):
-        raise RuntimeError("Running app images do not share one valid digest")
-    digest = next(iter(digests))
+    # A stable service uses this task definition. Its immutable reference identifies
+    # the baseline without ListTasks, which the runner role does not grant.
+    if not re.fullmatch(re.escape(IMAGE) + r"@sha256:[0-9a-f]{64}", app["image"]):
+        raise RuntimeError("Prepare a stable baseline pinned to its running image digest before release")
+    digest = app["image"].split("@", 1)[1]
     details = aws("ecr", "describe-images", "--repository-name", "orbit-prod", "--image-ids", f"imageDigest={digest}")["imageDetails"]
     commits = set()
     for tag in details[0].get("imageTags", []):
