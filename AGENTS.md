@@ -331,5 +331,6 @@ Written by this project's own agents from their experience here, and read like a
 
 - `cloud-release-proof` - compare cloud source with the live release and collect proof before restoring it (learned from C016, B023)
 - `mac-runtime-access` - diagnose access in the affected runtime and verify the Mac package signature (learned from C009)
+- `terminal-clipboard-qa` - test terminal clipboard events at xterm's real input boundary (learned from B024)
 
 <!-- /factory:skills -->
