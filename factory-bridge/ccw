@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+export CLAUDE_CONFIG_DIR="${HOME:?HOME is required}/.claude-work"
+unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
+exec claude --dangerously-skip-permissions "$@"

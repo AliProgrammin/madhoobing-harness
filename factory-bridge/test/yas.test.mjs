@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const launcher = fileURLToPath(new URL("../yas", import.meta.url));
 
-function fixture(t) {
+function fixture(t, command = launcher) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "yas-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const home = path.join(root, "home with spaces");
@@ -27,7 +27,7 @@ process.exit(Number(process.env.FAKE_CLAUDE_EXIT || 0));
     ANTHROPIC_API_KEY: "test-api",
     ANTHROPIC_AUTH_TOKEN: "test-auth",
   };
-  const run = (args = [], extra = {}) => spawnSync("/bin/sh", [launcher, ...args], {
+  const run = (args = [], extra = {}) => spawnSync("/bin/sh", [command, ...args], {
     cwd: root, env: { ...env, ...extra }, encoding: "utf8",
   });
   return { root, home, env, run };
@@ -39,7 +39,7 @@ test("yas forwards arguments and selects a private account without token overrid
   const result = run(args);
   assert.equal(result.status, 0, result.stderr);
   const received = JSON.parse(result.stdout);
-  assert.deepEqual(received.args, args);
+  assert.deepEqual(received.args, ["--dangerously-skip-permissions", ...args]);
   assert.equal(received.cwd, fs.realpathSync(root));
   assert.equal(received.env.CLAUDE_CONFIG_DIR, path.join(home, ".claude-yas"));
   for (const key of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) {
@@ -57,7 +57,7 @@ test("yas keeps existing profiles and forwards Claude's exit code", (t) => {
   }
   const result = run(["auth", "status"], { FAKE_CLAUDE_EXIT: "37" });
   assert.equal(result.status, 37, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout).args, ["auth", "status"]);
+  assert.deepEqual(JSON.parse(result.stdout).args, ["--dangerously-skip-permissions", "auth", "status"]);
   for (const name of [".claude", ".claude-work", ".claude-yas"]) {
     assert.equal(fs.readFileSync(path.join(home, name, "marker"), "utf8"), name);
   }
@@ -72,3 +72,22 @@ test("yas does not launch Claude when the profile directory cannot be created", 
   assert.equal(result.stdout, "");
   assert.equal(fs.readFileSync(path.join(home, ".claude-yas"), "utf8"), "existing file");
 });
+
+for (const name of ["ccw", "ccp", "yas"]) {
+  test(`${name} starts in bypass mode and preserves profile and argument behavior`, (t) => {
+    const command = fileURLToPath(new URL(`../${name}`, import.meta.url));
+    const { home, root, env, run } = fixture(t, command);
+    for (const args of [[], ["--resume", "session with spaces"], ["auth", "status"], ["--help"]]) {
+      const result = run(args);
+      assert.equal(result.status, 0, result.stderr);
+      const received = JSON.parse(result.stdout);
+      assert.deepEqual(received.args, ["--dangerously-skip-permissions", ...args]);
+      assert.equal(received.cwd, fs.realpathSync(root));
+      assert.equal(received.env.CLAUDE_CONFIG_DIR, name === "ccp" ? env.CLAUDE_CONFIG_DIR : path.join(home, name === "ccw" ? ".claude-work" : ".claude-yas"));
+      for (const key of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) {
+        assert.equal(received.env[key], name === "ccp" ? env[key] : undefined);
+      }
+    }
+    assert.equal(run([], { FAKE_CLAUDE_EXIT: "37" }).status, 37);
+  });
+}
