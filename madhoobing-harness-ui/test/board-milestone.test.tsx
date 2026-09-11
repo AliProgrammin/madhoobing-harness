@@ -19,25 +19,34 @@ const container = document.createElement('div')
 document.body.append(container)
 let root: ReturnType<typeof createRoot>
 afterEach(() => { act(() => root.unmount()) })
-const choose = (value: string): void => {
-  act(() => {
-    const select = container.querySelector('select')!
-    select.value = value
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+const choose = (...values: string[]): void => {
+  act(() => container.querySelector<HTMLButtonElement>('.milestone-options button')!.click())
+  for (const value of values.filter(Boolean)) {
+    act(() => container.querySelector<HTMLInputElement>(`input[value="${value}"]`)!.click())
+  }
 }
+const selected = (): string[] => [...container.querySelectorAll<HTMLInputElement>('.milestone-options input:checked')].map((input) => input.value)
 
 describe('milestone board', () => {
   it('filters all columns, preserves history, reads descriptions, and handles missing files', () => {
     useStore.setState({ states: { one: state }, milestoneFilters: {} })
     root = createRoot(container)
     act(() => root.render(<BoardPanel project={project} />))
-    expect([...container.querySelectorAll('option')].map((e) => e.textContent)).toEqual(['All milestones', 'No milestone', 'M2 - Studio', 'M10 - Empty', 'M99'])
+    expect([...container.querySelectorAll('.milestone-options label')].map((e) => e.textContent)).toEqual(['No milestone', 'M2 - Studio', 'M10 - Empty', 'M99'])
     choose('M2')
     expect(container.querySelectorAll('.card')).toHaveLength(2)
     expect([...container.querySelectorAll('.col-count')].map((e) => e.textContent)).toEqual(['1', '0', '0', '1'])
     expect(container.querySelector('.milestone-about h2')?.textContent).toBe('Goal')
     expect(container.querySelector('.milestone-about script')).toBeNull()
+    choose('M2', 'M10')
+    expect(container.querySelectorAll('.card')).toHaveLength(3)
+    expect([...container.querySelectorAll('.col-count')].map((e) => e.textContent)).toEqual(['1', '0', '0', '2'])
+    expect(container.querySelectorAll('.milestone-about')).toHaveLength(2)
+    choose('M2', '__none__')
+    expect(container.querySelectorAll('.card')).toHaveLength(3)
+    expect(container.querySelectorAll('.milestone-about')).toHaveLength(1)
+    act(() => container.querySelector<HTMLInputElement>('input[value="M2"]')!.click())
+    expect(container.querySelectorAll('.card')).toHaveLength(1)
     choose('M10')
     expect(container.textContent).toContain('This milestone has no description yet.')
     choose('M99')
@@ -54,16 +63,16 @@ describe('milestone board', () => {
     useStore.setState({ states: { one: state, two: { ...state, id: 'two', milestones: [], tickets: [ticket('F006', null, 'todo')] } }, milestoneFilters: {} })
     root = createRoot(container)
     act(() => root.render(<BoardPanel project={project} />))
-    choose('M2')
+    choose('M2', 'M10')
     act(() => root.render(<BoardPanel project={{ ...project, id: 'two' }} />))
-    expect(container.querySelector('select')?.value).toBe('')
+    expect(selected()).toEqual([])
     act(() => root.render(<BoardPanel project={project} />))
-    expect(container.querySelector('select')?.value).toBe('M2')
+    expect(selected()).toEqual(['M2', 'M10'])
     act(() => root.render(null))
     act(() => root.render(<BoardPanel project={project} />))
-    expect(container.querySelector('select')?.value).toBe('M2')
-    act(() => useStore.setState({ milestoneFilters: { one: 'M404' } }))
-    expect(container.querySelector('select')?.value).toBe('')
+    expect(selected()).toEqual(['M2', 'M10'])
+    act(() => useStore.setState({ milestoneFilters: { one: ['M404'] } }))
+    expect(selected()).toEqual([])
     expect(container.querySelectorAll('.card')).toHaveLength(5)
   })
 })

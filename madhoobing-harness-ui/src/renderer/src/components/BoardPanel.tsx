@@ -125,12 +125,9 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
     ...milestones.keys(),
     ...state.tickets.flatMap((t) => t.milestone ? [t.milestone] : []),
   ])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-  const saved = milestoneFilters[project.id] ?? ''
-  const selected = saved === '__none__' || milestoneIds.includes(saved) ? saved : ''
-  const milestone = milestones.get(selected)
-  const tickets = state.tickets.filter((t) => !selected ||
-    (selected === '__none__' ? !t.milestone : t.milestone === selected))
-  const selectMilestone = (value: string): void => {
+  const selected = (milestoneFilters[project.id] ?? []).filter((id) => id === '__none__' || milestoneIds.includes(id))
+  const tickets = state.tickets.filter((t) => !selected.length || selected.includes(t.milestone ?? '__none__'))
+  const selectMilestones = (value: string[]): void => {
     set('milestoneFilters', { ...milestoneFilters, [project.id]: value })
   }
 
@@ -138,27 +135,36 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
     <div className="panel scroll">
       <div className="panel-pad">
         <div className="milestone-filter">
-          <label htmlFor="board-milestone">Milestone</label>
-          <select id="board-milestone" value={selected} onChange={(e) => selectMilestone(e.target.value)}>
-            <option value="">All milestones</option>
-            <option value="__none__">No milestone</option>
-            {milestoneIds.map((id) => (
-              <option key={id} value={id}>{id}{milestones.get(id)?.title ? ` - ${milestones.get(id)!.title}` : ''}</option>
-            ))}
-          </select>
-          {selected && <button className="btn btn-sm" onClick={() => selectMilestone('')}>Clear filter</button>}
+          <details className="milestone-picker" key={project.id}>
+            <summary>Milestones <span>{selected.length ? selected.map((id) => id === '__none__' ? 'No milestone' : id).join(', ') : 'All milestones'}</span></summary>
+            <div className="milestone-options" role="group" aria-label="Milestones">
+              <button className="btn btn-sm" onClick={() => selectMilestones([])}>All milestones</button>
+              {['__none__', ...milestoneIds].map((id) => (
+                <label key={id}>
+                  <input type="checkbox" value={id} checked={selected.includes(id)} onChange={(e) =>
+                    selectMilestones(e.target.checked ? [...selected, id] : selected.filter((item) => item !== id))
+                  } />
+                  <span>{id === '__none__' ? 'No milestone' : `${id}${milestones.get(id)?.title ? ` - ${milestones.get(id)!.title}` : ''}`}</span>
+                </label>
+              ))}
+            </div>
+          </details>
+          {selected.length > 0 && <button className="btn btn-sm" onClick={() => selectMilestones([])}>Clear filter</button>}
           <span className="dim3" role="status">{tickets.length} of {state.tickets.length} tickets</span>
         </div>
-        {selected && selected !== '__none__' && (
-          <details className="milestone-about" key={`${project.id}:${selected}`}>
-            <summary>About this milestone <span>{selected}{milestone?.title ? ` - ${milestone.title}` : ''}</span></summary>
+        {selected.filter((id) => id !== '__none__').map((id) => {
+          const milestone = milestones.get(id)
+          return (
+          <details className="milestone-about" key={`${project.id}:${id}`}>
+            <summary>About this milestone <span>{id}{milestone?.title ? ` - ${milestone.title}` : ''}</span></summary>
             {milestone?.body?.trim() ? (
               <div className="doc" dangerouslySetInnerHTML={{ __html: markdown(milestone.body) }} />
             ) : (
               <p className="dim3">{milestone ? 'This milestone has no description yet.' : 'No milestone file was found for this ID.'}</p>
             )}
           </details>
-        )}
+          )
+        })}
         <div className="board">
           {COLS.map(([status, label]) => {
             const cards = tickets.filter((t) => t.status === status)

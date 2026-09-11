@@ -17,7 +17,7 @@ interface State {
   pendingFile: string | null
   view: View
   filter: string | null
-  milestoneFilters: Record<string, string>
+  milestoneFilters: Record<string, string[]>
   openLane: string | null
   palette: boolean
   creating: boolean
