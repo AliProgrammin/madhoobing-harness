@@ -22,3 +22,17 @@ Give cloud Orbit sessions a deployment skill that uses the installed orbit-relea
 ## Notes
 
 User approved the cloud-only skill. Scope is the existing Orbit checkout on factory-runner. Preserve existing files and sessions. A skill guides behavior but does not enforce runtime access.
+
+## Checks
+
+- 2026-09-11 green: Release helper tests: exit 0, 16 passed, Cloud Git ignore and clean checkout checks: exit 0, Fresh cloud ccw discovery check with tools disabled: exit 0, Local active skill absence check: exit 0, Final skill wording lint: exit 0
+
+## Commits
+
+- 3b8f9d9 C021 Record cloud-only Orbit deployment skill
+
+## Evidence
+
+- 2026-09-11 .factory/artifacts/C021-checks.md
+- 2026-09-11 .factory/artifacts/C021-cloud-skill.md
+- 2026-09-11 .factory/artifacts/verify-C021.md
