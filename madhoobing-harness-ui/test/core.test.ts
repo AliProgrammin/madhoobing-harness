@@ -62,6 +62,23 @@ describe('the core folder', () => {
 })
 
 describe('the host', () => {
+  it('keeps removed projects hidden across scans without deleting files, and restores an explicit add', async () => {
+    const dir = await project()
+    const root = path.dirname(dir)
+    const added = await registry.add(dir)
+    await registry.setSkillDefaults(['unslop'])
+    await registry.remove(added.id)
+    expect(await registry.scan(root)).toEqual([])
+    expect(await registry.scan(root)).toEqual([])
+    expect((await registry.list()).some((p) => p.id === added.id)).toBe(false)
+    await expect(fs.stat(path.join(dir, 'AGENTS.md'))).resolves.toBeTruthy()
+    expect(await registry.skillDefaults()).toEqual(['unslop'])
+    await registry.remove('missing-project')
+    const restored = await registry.add(dir)
+    expect(restored.id).toBe(added.id)
+    expect((await registry.scan(root)).map((p) => p.id)).toContain(added.id)
+  })
+
   it('says where user data lives', async () => {
     const dir = await project()
     const added = await registry.add(dir)

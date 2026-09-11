@@ -35,6 +35,8 @@ async function save(projects: Project[]): Promise<void> {
 export async function add(dir: string): Promise<Project> {
   const resolved = path.resolve(dir)
   if (!isProject(resolved)) throw new Error('That folder has no .factory/tickets tree.')
+  const hidden = await hiddenProjects()
+  if (hidden.includes(resolved)) await writePref('hiddenProjects', hidden.filter((p) => p !== resolved))
   const projects = await list()
   const existing = projects.find((p) => p.path === resolved)
   if (existing) return existing
@@ -53,13 +55,22 @@ export async function add(dir: string): Promise<Project> {
 }
 
 export async function remove(id: string): Promise<void> {
-  await save((await list()).filter((p) => p.id !== id))
+  const projects = await list()
+  const removed = projects.find((p) => p.id === id)
+  if (removed) await writePref('hiddenProjects', [...new Set([...(await hiddenProjects()), removed.path])])
+  await save(projects.filter((p) => p.id !== id))
+}
+
+async function hiddenProjects(): Promise<string[]> {
+  const hidden = (await readPrefs()).hiddenProjects
+  return Array.isArray(hidden) ? hidden.filter((p): p is string => typeof p === 'string') : []
 }
 
 /** Everything under a folder that looks like a harness project, one level deep. Adding a
  *  workspace root beats adding fifteen projects by hand. */
 export async function scan(root: string): Promise<Project[]> {
   const found: Project[] = []
+  const hidden = new Set(await hiddenProjects())
   let entries: string[] = []
   try {
     entries = await fs.readdir(root)
@@ -69,6 +80,7 @@ export async function scan(root: string): Promise<Project[]> {
   for (const name of entries) {
     if (name.startsWith('.')) continue
     const dir = path.join(root, name)
+    if (hidden.has(path.resolve(dir))) continue
     try {
       if (!(await fs.stat(dir)).isDirectory()) continue
     } catch {
