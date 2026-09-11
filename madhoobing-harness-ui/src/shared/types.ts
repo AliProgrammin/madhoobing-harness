@@ -32,6 +32,7 @@ export interface Milestone {
   id: string
   title: string
   path: string
+  body?: string
 }
 
 export interface Board {

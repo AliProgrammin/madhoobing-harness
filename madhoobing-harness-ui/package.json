@@ -22,7 +22,8 @@
     "check:signing": "node scripts/signing-check.mjs",
     "check:packaged": "node scripts/packaged-check.mjs",
     "check:codex-lavish": "node scripts/codex-lavish-check.mjs",
-    "check:source-control": "node scripts/source-control-check.mjs"
+    "check:source-control": "node scripts/source-control-check.mjs",
+    "check:milestones": "npm run build:web && node scripts/milestone-check.mjs"
   },
   "dependencies": {
     "chokidar": "^4.0.3",

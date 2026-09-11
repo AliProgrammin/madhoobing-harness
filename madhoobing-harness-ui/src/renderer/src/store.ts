@@ -17,6 +17,7 @@ interface State {
   pendingFile: string | null
   view: View
   filter: string | null
+  milestoneFilters: Record<string, string>
   openLane: string | null
   palette: boolean
   creating: boolean
@@ -56,6 +57,7 @@ export const useStore = create<State>((set, get) => ({
   pendingFile: null,
   view: 'lanes',
   filter: null,
+  milestoneFilters: {},
   openLane: null,
   palette: false,
   creating: false,

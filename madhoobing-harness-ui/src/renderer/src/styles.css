@@ -307,6 +307,14 @@ svg{display:block;flex:none}
 
 /* unified board */
 .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.milestone-filter{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;font-size:12px}
+.milestone-filter label{color:var(--text-2);font-weight:600}
+.milestone-filter select{min-width:0;max-width:100%;flex:0 1 420px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
+.milestone-filter select:focus-visible,.milestone-about summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.milestone-about{margin-bottom:14px;border:1px solid var(--accent-line);border-radius:var(--r-md);background:var(--surface);overflow-wrap:anywhere}
+.milestone-about summary{padding:12px;cursor:pointer;font-size:12px;font-weight:600}
+.milestone-about summary span{color:var(--text-2);font-weight:400;margin-left:8px}
+.milestone-about .doc,.milestone-about>p{padding:0 16px 16px;margin:0;max-height:360px;overflow:auto}
 .col{background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-lg);padding:9px;min-height:120px}
 .col-head{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 9px}
 .col-title{font:600 11px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}

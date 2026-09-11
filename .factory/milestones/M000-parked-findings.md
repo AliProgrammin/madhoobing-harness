@@ -10,6 +10,8 @@ user to promote, so they are neither lost nor allowed to grow the board on their
 
 ## Parked findings
 
+- F043: The isolated web test shows `posix_spawn failed.` from the terminal with the current local dependencies. The milestone board works. Terminal startup is outside this change.
+
 - F042 verification: `node scripts/web-check.mjs` passed 78 of 79 checks. The pasted image was saved, but its path did not appear in the terminal. Output: `FAIL and its path is typed into the terminal`. Terminal paste is outside the marketing template change.
 
 - C016: The shared runner has existing broad ECR image-write and Parameter Store read permissions. Its existing deploy policy covers all Orbit services. The new app-release policy restricts registration and PassRole, but it does not remove these prior grants. Scope a separate access-hardening task across the runner's projects before removing shared permissions. See .factory/artifacts/verify-C016-release-access.md.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { marked } from 'marked'
 import { useStore } from '../store'
 import { Icon } from '../icons'
+import { markdown } from '../sanitize'
 import type { Evidence, Project, Status, Ticket } from '@shared/types'
 
 const COLS: [Status, string][] = [
@@ -34,7 +35,7 @@ function withoutEvidence(body: string): string {
 }
 
 export function BoardPanel({ project }: { project: Project }): React.JSX.Element {
-  const { states, move, say, set } = useStore()
+  const { states, move, say, set, milestoneFilters } = useStore()
   const state = states[project.id]
   const [dragging, setDragging] = useState<Ticket | null>(null)
   const [over, setOver] = useState<Status | null>(null)
@@ -118,12 +119,49 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
     void move(project.id, t.id, to)
   }
 
+  // Include ticket-only IDs: older projects can name a milestone without a file.
+  const milestones = new Map(state.milestones.map((m) => [m.id, m]))
+  const milestoneIds = [...new Set([
+    ...milestones.keys(),
+    ...state.tickets.flatMap((t) => t.milestone ? [t.milestone] : []),
+  ])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  const saved = milestoneFilters[project.id] ?? ''
+  const selected = saved === '__none__' || milestoneIds.includes(saved) ? saved : ''
+  const milestone = milestones.get(selected)
+  const tickets = state.tickets.filter((t) => !selected ||
+    (selected === '__none__' ? !t.milestone : t.milestone === selected))
+  const selectMilestone = (value: string): void => {
+    set('milestoneFilters', { ...milestoneFilters, [project.id]: value })
+  }
+
   return (
     <div className="panel scroll">
       <div className="panel-pad">
+        <div className="milestone-filter">
+          <label htmlFor="board-milestone">Milestone</label>
+          <select id="board-milestone" value={selected} onChange={(e) => selectMilestone(e.target.value)}>
+            <option value="">All milestones</option>
+            <option value="__none__">No milestone</option>
+            {milestoneIds.map((id) => (
+              <option key={id} value={id}>{id}{milestones.get(id)?.title ? ` - ${milestones.get(id)!.title}` : ''}</option>
+            ))}
+          </select>
+          {selected && <button className="btn btn-sm" onClick={() => selectMilestone('')}>Clear filter</button>}
+          <span className="dim3" role="status">{tickets.length} of {state.tickets.length} tickets</span>
+        </div>
+        {selected && selected !== '__none__' && (
+          <details className="milestone-about" key={`${project.id}:${selected}`}>
+            <summary>About this milestone <span>{selected}{milestone?.title ? ` - ${milestone.title}` : ''}</span></summary>
+            {milestone?.body?.trim() ? (
+              <div className="doc" dangerouslySetInnerHTML={{ __html: markdown(milestone.body) }} />
+            ) : (
+              <p className="dim3">{milestone ? 'This milestone has no description yet.' : 'No milestone file was found for this ID.'}</p>
+            )}
+          </details>
+        )}
         <div className="board">
           {COLS.map(([status, label]) => {
-            const cards = state.tickets.filter((t) => t.status === status)
+            const cards = tickets.filter((t) => t.status === status)
             return (
               <div
                 className="col"

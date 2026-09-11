@@ -114,9 +114,10 @@ async function readMilestones(dir: string): Promise<Milestone[]> {
     try {
       const { data, content } = matter(await fs.readFile(full, 'utf8'))
       out.push({
-        id: String(data.id ?? file.replace(/\.md$/, '')),
+        id: String(data.id ?? (/^M\d+(?:-|\.)/.test(file) ? file.split(/[.-]/)[0] : file.replace(/\.md$/, ''))),
         title: String(data.title ?? firstHeadingOrName(content, file)),
         path: full,
+        body: content.trim(),
       })
     } catch {
       /* skip */
