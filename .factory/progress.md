@@ -2,6 +2,25 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-12 09:28 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Implemented and verified M10 audit fixes. No installed app, cloud service, or other project was updated.
+
+## 2026-09-12 09:27 - C023
+You asked for: Speed up the harness without weaker quality
+- Instructions are shorter, and matching web builds can be reused safely.
+
+## 2026-09-12 09:27 - B029
+You asked for: Speed up the harness without weaker quality
+- Connection recovery, current attention and lighter polling are implemented.
+
+## 2026-09-12 09:27 - B028
+You asked for: Speed up the harness without weaker quality
+- Project terminal sessions stay distinct and preserve legacy panes.
+
+## 2026-09-12 09:27 - B027
+You asked for: Speed up the harness without weaker quality
+- Risk-based review and scoped proof are implemented.
+
 ## 2026-09-07 19:46 - goal done
 Session 7cf26407-fe68-4be0-aef0-d66fa79a6cd5 finished its goal: M8: your Orbit setup in the cloud Harness proved end to end (C012), image paste (F039), the menu off the terminal (B018), the service keeps sessions (B019); C011 waits on your push
 

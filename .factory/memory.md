@@ -92,6 +92,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D090 2026-09-08 - Cloud work account and production trial are approved
 - D092 2026-09-08 - Restore Orbit after the cloud deployment trial
 - D093 2026-09-08 - Orbit cloud trial must use the deployed source
+- D104 2026-09-12 - Speed up the harness without weaker proof
 
 ## Entries
 
@@ -648,6 +649,10 @@ The user has signed in with ccw. Test a cloud Claude title change to Orbit2, dep
 ### D093 - 2026-09-08 - Orbit cloud trial must use the deployed source
 
 The runner branch chore-title-orbit1 is older than production image 5fb9ac7. Do not deploy that branch. Build the title-only trial from the exact deployed commit in a separate worktree. Preserve the existing checkout and sessions. Restore the original production image after proof.
+
+### D104 - 2026-09-12 - Speed up the harness without weaker proof
+
+The user approved the audit fixes: risk-based review hints, scoped check proof, fewer duplicate builds and planning steps, reliable project sessions and connection state, and less background work. Keep independent verification at high-risk and integration boundaries. Change this repository and its templates. Do not deploy cloud services or replace the installed Mac app as part of this work.
 
 # Try it yourself
 
