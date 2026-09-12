@@ -29,3 +29,7 @@ Decision D106: the user chose fresh sessions. Follow the mac-runtime-access skil
 - 86ec831 Carry the C026 board durability commands into the source CLI
 - f9b1751 README leads with the diagram and an npx install path; root package.json makes npx work
 - 1db76db The harness runs its own board, and M1 is filed
+
+## Checks
+
+- 2026-09-12 green: npm run dist - exit 0, signing checks and 14/14 packaged checks passed, codesign --verify --deep --strict /Applications/Harness.app - exit 0, shasum -a 256 app.asar - installed 7483ead85adb2e66 matches the build

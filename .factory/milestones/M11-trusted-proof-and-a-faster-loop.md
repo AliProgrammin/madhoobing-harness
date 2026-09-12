@@ -17,3 +17,7 @@ The harness proves a repository-wide check with a receipt the CLI produced by ru
 - [ ] Independent verification at the milestone end confirms these outcomes.
 
 ## Evidence
+
+## Parked findings
+
+- The packaged check leaves its probe herdr session running after it passes. Its cleanup looks for the old session name; the hashed name from B028 escapes it. Seen on 2026-09-12 as h-packaged-pro-1dbdfc417b407c5b63c235e6.
