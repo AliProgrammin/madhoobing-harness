@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M11 - Trusted proof and a faster loop</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :where(.grid, .flex) > * { min-width: 0; }
+  :where(p, h1, h2, h3, li, td, th, .badge) { overflow-wrap: anywhere; }
+  body { background: var(--color-base-100); color: var(--color-base-content); }
+  .num { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-6 lg:p-10 space-y-10">
+
+<header class="space-y-3">
+  <p class="text-sm opacity-70">Milestone M11 - plan for approval</p>
+  <h1 class="text-4xl font-bold">Trusted proof and a faster loop</h1>
+  <p class="text-lg">Three tickets are settled by your answers. The speed tickets below need your choice. Tick the ones you want, then press "Queue my choices" and "Send to Agent".</p>
+</header>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">1. Settled: what gets built first</h2>
+  <div class="grid gap-4 md:grid-cols-3">
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">C024 - verify run</h3>
+      <p><code>./factory verify run "npm test" ...</code> runs each check, records the real exit code, the commit, the worktree hash and the machine, and writes <code>.factory/artifacts/verify-&lt;label&gt;.json</code>.</p>
+      <p class="text-sm opacity-70">Your decision D105. The push reminder anchors only on a passing receipt of this kind.</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">C025 - first receipt</h3>
+      <p>Run the three suites at the current commit, commit the receipt. The push reminder then names only later changes instead of 1289 files.</p>
+      <p class="text-sm opacity-70">Waits on C024.</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">C026 - rebuild the app</h3>
+      <p>Build, sign and package. Quit the running Harness. Stop the old project-name herdr sessions. Install, reopen, and each project gets a fresh hashed session.</p>
+      <p class="text-sm opacity-70">Your decision D106. The idle agents in Agentic-lab and atlas-platform end with their sessions.</p>
+    </div></div>
+  </div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">2. Measured: where the harness spends time and tokens today</h2>
+  <p>Measured on this checkout on 2026-09-12. Tokens are bytes divided by four.</p>
+  <div class="stats stats-vertical lg:stats-horizontal shadow w-full">
+    <div class="stat"><div class="stat-title">Fixed text every turn</div><div class="stat-value num">8,100</div><div class="stat-desc">tokens: AGENTS.md 5,130 + global CLAUDE.md 1,140 + skills list 1,150 + output style 670</div></div>
+    <div class="stat"><div class="stat-title">Skills read per ticket</div><div class="stat-value num">7,400 - 16,400</div><div class="stat-desc">tokens: harness-cli 3,835 + FORMATS 1,023 + help 590 + simple-english 1,438 + verify 1,931, plus grill and plan-review</div></div>
+    <div class="stat"><div class="stat-title">CLI test suite</div><div class="stat-value num">65 s</div><div class="stat-desc">376 tests, about 1,300 child processes, 237 template copies, 1.5 GB of leaked temp dirs</div></div>
+  </div>
+  <div class="overflow-x-auto rounded-box border border-base-content/5 bg-base-100">
+    <table class="table table-zebra">
+      <thead><tr><th>Sink</th><th>Today</th><th>Why it costs</th></tr></thead>
+      <tbody>
+        <tr><td>Same rules stated three times</td><td>STE rules in global CLAUDE.md, AGENTS.md and the output style. Plan-implement-verify in global CLAUDE.md and AGENTS.md, and they disagree on the fast path.</td><td>Paid every turn. The global file says "never skip straight to implementation", so an approved ticket gets planned again.</td></tr>
+        <tr><td>Stop hook push text</td><td class="num">1,239 bytes, up to 6 times per session</td><td>Repeats the whole finish-goal rule each time. One line with the ticket id and the next command is enough.</td></tr>
+        <tr><td>Stale open tickets steer every session</td><td>4 in-progress and 6 in-review tickets from ended sessions. C015 handed out 3 times.</td><td>Every new session is pushed toward old work until it runs goal done.</td></tr>
+        <tr><td>Full suites on every ticket</td><td>8 of the last 10 tickets ran the full UI suite, a build and a browser check</td><td>The agreement says full suites belong at a boundary. Nothing enforces it.</td></tr>
+        <tr><td>Board commits</td><td class="num">140 of 410 commits (34 percent) are board commits</td><td>One per changed stop. Each runs the commit-msg hook and adds history noise.</td></tr>
+        <tr><td>UI git tests</td><td class="num">8.8 s of the 9.7 s suite</td><td>git init and three git config calls per test, 16 tests.</td></tr>
+        <tr><td>verify-reminder on every stop</td><td>One extra node process (50 ms) per stop</td><td>It spawns milestone list on stops where it never speaks.</td></tr>
+        <tr><td>Compaction recovery note</td><td class="num">8 KB</td><td>Injects all 100 memory index lines. Ids and titles are enough.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm opacity-70">Hooks themselves are fast: the three stop hooks take 0.2 to 0.3 s together. The CLI answers in 50 ms. The cost is the text they add, not their time.</p>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">3. Research: what the sources say, with numbers</h2>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">Always-loaded text must be small</h3>
+      <p>Anthropic: for each line ask "would removing this cause a mistake?" If not, cut it. A long file makes rules get lost. OpenAI keeps AGENTS.md at about 100 lines as a table of contents. Huntley sets 60 lines. Matt Pocock's own CLAUDE.md is 25 lines. Ours is 304 lines.</p>
+      <p class="text-sm opacity-70">code.claude.com/docs/en/best-practices, openai.com/index/harness-engineering, github.com/mattpocock/skills</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">Quality drops after about 100K tokens</h3>
+      <p>Pocock tested the 1M window: past 100K tokens "dumber decisions, worse code, worse instruction-following". Chroma's Context Rot study found every one of 18 models degrades as input grows. Each ticket must fit in one fresh session under that line. Our fixed text alone eats 8 percent of it before the first read.</p>
+      <p class="text-sm opacity-70">x.com/mattpocockuk, trychroma.com/research/context-rot</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">A runnable check is the biggest quality lever</h3>
+      <p>Boris Cherny: a way to verify its work "will 2-3x the quality". Anthropic: without a check it can run, "looks done" is the only signal. Simon Willison: tests are no longer optional with agents. The receipt command is exactly this lever, made trustworthy.</p>
+      <p class="text-sm opacity-70">howborisusesclaudecode.com, simonw.substack.com</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">Verifier in a fresh context, evidence not opinions</h3>
+      <p>Anthropic's long-running harness: an agent that grades its own work "praises it confidently". The evaluator sees only the criteria and the diff. But a reviewer told to find gaps "will usually report some, even when the work is sound", so ask for correctness gaps with evidence only.</p>
+      <p class="text-sm opacity-70">anthropic.com/engineering/effective-harnesses-for-long-running-agents</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">Hooks for what must happen, text for what is advisory</h3>
+      <p>Instructions are advisory; hooks are deterministic. Stop hooks share a 1.5 s budget and Claude Code stops honoring a block after 8 in a row. Our push text is the same rulebook 6 times; the sources use one short line and let the file state carry the rest.</p>
+      <p class="text-sm opacity-70">code.claude.com/docs/en/hooks</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">Subagents for reads and reviews, not coupled edits</h3>
+      <p>Anthropic: multi-agent runs use about 15x the tokens of a chat. Theo measured 8 parallel agents at "$100 per 10 minutes" and now delegates only for breadth or adversarial review. Cognition: parallel builders make conflicting assumptions. Our current rule already says this. It stays.</p>
+      <p class="text-sm opacity-70">anthropic.com/engineering/multi-agent-research-system, cognition.com/blog/dont-build-multi-agents</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">Skip the plan when the diff fits one sentence</h3>
+      <p>Anthropic: "If you could describe the diff in one sentence, skip the plan." Boris moved to auto mode with the newer models. Theo now writes prompts of two sentences. M10 added the fast path for approved tickets; the global file still contradicts it.</p>
+      <p class="text-sm opacity-70">code.claude.com/docs/en/best-practices, howborisusesclaudecode.com</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">Red-green TDD, one behavior per cycle</h3>
+      <p>Pocock's tdd skill: one failing test, the minimum code to pass it, refactor only in review, assertions are literals from the spec. Willison: test-first gives "more succinct and reliable code with minimal extra prompting". Pocock also warns that strict enforcement restricts the agent for little gain.</p>
+      <p class="text-sm opacity-70">github.com/mattpocock/skills/.../tdd/SKILL.md</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body space-y-2">
+      <h3 class="card-title">Stable prefix for the cache</h3>
+      <p>Prompt caching needs an identical prefix: tools, then system, then messages. A cache read costs a tenth of a normal input token. Anything that changes each turn must sit at the end, never in the always-loaded text. The measured 8,100 fixed tokens are cache-friendly only if nothing in them changes per turn.</p>
+      <p class="text-sm opacity-70">platform.claude.com/docs/en/build-with-claude/prompt-caching</p>
+    </div></div>
+  </div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">4. Choose the speed tickets</h2>
+  <p>Each row is one ticket. The recommended ones are ticked. Untick what you do not want. Every ticket ships with a measured before and after.</p>
+  <form data-lavish-question="speed-tickets" class="space-y-3" onsubmit="event.preventDefault(); const fd = new FormData(event.currentTarget); const picked = fd.getAll('ticket'); const note = (fd.get('note') || '').toString().trim(); const text = 'Speed tickets to build: ' + (picked.length ? picked.join(', ') : 'none') + (note ? '. Note: ' + note : ''); window.lavish.queuePrompt(text, { tag: 'choice', text, element: event.currentTarget, data: { question: 'speed-tickets', picked, note } }); document.getElementById('queued').textContent = 'Queued: ' + text + '. Press Send to Agent.';">
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S1 cut always-loaded text" class="checkbox checkbox-primary mt-1" checked>
+      <div class="space-y-1">
+        <h3 class="font-semibold">S1 - Cut the always-loaded text <span class="badge badge-soft badge-success">recommended</span></h3>
+        <p>AGENTS.md from 5,130 to at most 2,500 tokens: keep priority, commands, hard rules and the skills map. Move the rest into the skills it already names. Remove the STE and pipeline duplicates from the output style. Propose the same cut for your global CLAUDE.md, which is your file, so you say yes to that edit here.</p>
+        <p class="text-sm opacity-70">Gain: about 3,500 tokens per turn, 70,000 per 20-turn ticket. Risk: a rule that is moved must still be reached. Each removed line is tested by "would removing this cause a mistake".</p>
+      </div>
+    </div></label>
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S2 split harness-cli skill" class="checkbox checkbox-primary mt-1" checked>
+      <div class="space-y-1">
+        <h3 class="font-semibold">S2 - Split the harness-cli skill into a one-page loop and a reference <span class="badge badge-soft badge-success">recommended</span></h3>
+        <p>The loop, statuses and receipt rule stay in SKILL.md at about 1,200 tokens. Ticket writing, milestones, memory, unattended mode and the next result format go to reference files read only when needed.</p>
+        <p class="text-sm opacity-70">Gain: about 3,600 tokens per ticket. Risk: none if the reference is named where the loop needs it.</p>
+      </div>
+    </div></label>
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S3 fast test suites" class="checkbox checkbox-primary mt-1" checked>
+      <div class="space-y-1">
+        <h3 class="font-semibold">S3 - Make the test suites fast and clean <span class="badge badge-soft badge-success">recommended</span></h3>
+        <p>CLI suite: one shared template copy per file instead of 237, in-process calls for pure logic, child processes only for contract tests, temp dirs removed after each run. UI git tests: one repository per file reset per test. Target: CLI suite under 20 s from 65 s, UI suite under 4 s from 9.7 s, zero leaked temp dirs.</p>
+        <p class="text-sm opacity-70">Gain: about 50 s per full run, and the full run happens at every boundary. Risk: in-process tests can hide a CLI startup defect, so the contract tests keep spawning.</p>
+      </div>
+    </div></label>
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S4 short stop hook and dead-session skip" class="checkbox checkbox-primary mt-1" checked>
+      <div class="space-y-1">
+        <h3 class="font-semibold">S4 - A short stop hook that skips dead sessions <span class="badge badge-soft badge-success">recommended</span></h3>
+        <p>The push becomes one line: the ticket id and the next command. The verify reminder reads the board from the next result the engine already fetched, so one process less per stop. next skips in-progress tickets whose session ended, so a fresh session is not pushed toward old work.</p>
+        <p class="text-sm opacity-70">Gain: about 1,800 tokens per session and one fewer push cycle per session. Risk: "session ended" must be proved, not guessed from a timestamp. The CLI checks the recorded session id against the live session list the host gives it.</p>
+      </div>
+    </div></label>
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S5 boundary rule enforced by the CLI" class="checkbox checkbox-primary mt-1" checked>
+      <div class="space-y-1">
+        <h3 class="font-semibold">S5 - The CLI enforces the boundary rule for full suites <span class="badge badge-soft badge-success">recommended</span></h3>
+        <p>ticket move in-review asks for the scoped checks of the changed surface. The full suites run once, through verify run, at milestoneComplete or before a push. The harness-cli and verify skills say the same thing in one place.</p>
+        <p class="text-sm opacity-70">Gain: 8 of 10 tickets stop running a full suite, a build and a browser check each. Risk: a defect outside the scoped checks waits until the boundary. That is the agreed rule already.</p>
+      </div>
+    </div></label>
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S7 smaller compaction note" class="checkbox checkbox-primary mt-1" checked>
+      <div class="space-y-1">
+        <h3 class="font-semibold">S7 - A smaller compaction recovery note <span class="badge badge-soft badge-success">recommended</span></h3>
+        <p>After a compaction the hook injects only the memory ids and titles plus the current ticket, not the 100 full index lines.</p>
+        <p class="text-sm opacity-70">Gain: about 1,000 tokens per compaction. Risk: none, the agent opens an entry by id when a ticket touches it.</p>
+      </div>
+    </div></label>
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S6 one board commit per goal" class="checkbox checkbox-primary mt-1">
+      <div class="space-y-1">
+        <h3 class="font-semibold">S6 - One board commit per goal instead of one per stop <span class="badge badge-soft badge-warning">optional</span></h3>
+        <p>The board commit hook waits for goal done or a ticket commit and folds the board into it.</p>
+        <p class="text-sm opacity-70">Gain: about a third fewer commits. Risk: board changes sit uncommitted longer, so a crash loses more board state. Not recommended for the first round.</p>
+      </div>
+    </div></label>
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S8 TDD rule in the implement step" class="checkbox checkbox-primary mt-1">
+      <div class="space-y-1">
+        <h3 class="font-semibold">S8 - Red-green TDD rule in the implement step <span class="badge badge-soft badge-warning">optional</span></h3>
+        <p>A short rule in the agreement: for a bug or a defined behavior, write the failing test first, then the minimum code, refactor in review, assertions as literals from the ticket.</p>
+        <p class="text-sm opacity-70">Gain: fewer proof-fix rounds. Cost: about 150 tokens per turn of rule text, and a slower first commit on UI work where a test is hard to write first.</p>
+      </div>
+    </div></label>
+
+    <label class="card card-border bg-base-200 cursor-pointer"><div class="card-body flex-row gap-4 items-start">
+      <input type="checkbox" name="ticket" value="S9 done refuses without a recorded check" class="checkbox checkbox-primary mt-1">
+      <div class="space-y-1">
+        <h3 class="font-semibold">S9 - ticket move done refuses without a recorded check <span class="badge badge-soft badge-warning">optional</span></h3>
+        <p>A ticket reaches done only with a dated green line in its Checks section or a receipt. The refusal names the command to run.</p>
+        <p class="text-sm opacity-70">Gain: no ticket closes on "it should pass". Cost: a docs-only ticket needs a check line too, for example a lint or a link check.</p>
+      </div>
+    </div></label>
+
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend">Anything to add or change</legend>
+      <textarea name="note" class="textarea w-full" rows="2" placeholder="Optional note for the agent"></textarea>
+    </fieldset>
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="submit" class="btn btn-primary">Queue my choices</button>
+      <span id="queued" class="text-sm opacity-80"></span>
+    </div>
+  </form>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">5. Order of work and verification</h2>
+  <ul class="steps steps-vertical lg:steps-horizontal w-full">
+    <li class="step step-primary">C024 verify run</li>
+    <li class="step step-primary">C025 first receipt</li>
+    <li class="step step-primary">Speed tickets you picked</li>
+    <li class="step step-primary">C026 rebuild and install</li>
+    <li class="step">Blind verification of M11</li>
+  </ul>
+  <p>The app rebuild goes last so the packaged app carries the speed changes. Verification is one blind agent that gets the milestone's "Ships when" lines and nothing about how they were built. Each speed ticket records its before and after numbers in its Checks section.</p>
+</section>
+
+<section class="space-y-3">
+  <h2 class="text-2xl font-semibold">6. Risks</h2>
+  <ul class="list-disc pl-6 space-y-1">
+    <li>The install quits the running Harness and stops the old sessions. Idle agents in Agentic-lab and atlas-platform end. You chose this.</li>
+    <li>The rebuilt app changes the code signature macOS saved. A privacy prompt for Documents can appear once. Answer it. Nothing resets privacy settings.</li>
+    <li>Cutting instruction text moves rules into skills. A rule that the agent no longer reads is a rule that stops working. Each moved rule is named in the ticket, and blind verification reads the result against the milestone, not the diff.</li>
+    <li>Your global CLAUDE.md is your file. S1 edits it only with your tick.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

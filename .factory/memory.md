@@ -106,6 +106,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D102 2026-09-11 - Milestone filters before named scopes
 - D103 2026-09-11 - The board supports multiple milestone selections
 - D104 2026-09-12 - Speed up the harness without weaker proof
+- D105 2026-09-12 - The verify receipt command runs the checks itself
+- D106 2026-09-12 - Close the old herdr sessions and start fresh ones
 
 ## Entries
 
@@ -726,6 +728,14 @@ The user requires multiple milestone selections. Show tickets from any selected 
 ### D104 - 2026-09-12 - Speed up the harness without weaker proof
 
 The user approved the audit fixes: risk-based review hints, scoped check proof, fewer duplicate builds and planning steps, reliable project sessions and connection state, and less background work. Keep independent verification at high-risk and integration boundaries. Change this repository and its templates. Do not deploy cloud services or replace the installed Mac app as part of this work.
+
+### D105 - 2026-09-12 - The verify receipt command runs the checks itself
+
+The user chose that ./factory verify run executes each named check, records the real exit codes, the full commit, the worktree hash and the environment, and writes the repository-wide receipt. This replaces the rule that the CLI never runs checks: it runs a check only when the agent asks for a receipt. A caller-reported receipt is weaker proof, and M10 showed the reminder needs a trusted anchor.
+
+### D106 - 2026-09-12 - Close the old herdr sessions and start fresh ones
+
+The user chose fresh herdr sessions for the rebuilt app instead of loosening the legacy reuse rule. The old project-name sessions, including the idle agents in Agentic-lab and atlas-platform, are closed before the install. The rebuilt app opens new hashed sessions.
 
 # Try it yourself
 

@@ -1,0 +1,19 @@
+---
+id: M11
+title: Trusted proof and a faster loop
+requires: [C024, C025, C026]
+---
+
+## Goal
+
+The harness proves a repository-wide check with a receipt the CLI produced by running the checks, the installed Harness app runs the current source with fresh terminal sessions, and each agent turn and each ticket costs less time and fewer tokens without weaker proof.
+
+## Ships when
+
+- [ ] `./factory verify run` executes the named checks, writes a repository receipt with real exit codes, and the push reminder anchors on it.
+- [ ] This repository carries a committed passing receipt, and the push reminder names only the changes after it.
+- [ ] The installed Harness app is rebuilt from the current source, the old app is closed, and the projects open in fresh hashed herdr sessions.
+- [ ] The approved speed tickets ship with a measured before and after for tokens per turn and test wall time.
+- [ ] Independent verification at the milestone end confirms these outcomes.
+
+## Evidence

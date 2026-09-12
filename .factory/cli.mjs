@@ -203,7 +203,7 @@ function parseArgs(argv) {
     const name = a.slice(2);
     if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1526,13 +1526,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "19";
+const VERSION = "20";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  20: "verify run executes the checks and writes the repository receipt the push reminder anchors on",
   19: "review follows risk, check receipts preserve scope, and approved work skips repeated planning",
   18: "the marketing template guides company setup and supports marketing work through shared tickets, memory, and selected skills",
   17: "interactive remote work uses local mode; unattended Orbit work uses a separate cloud-mode checkout",
@@ -3786,6 +3787,75 @@ function cmdGoalDone(root, positional) {
 }
 
 
+// ─────────────────────────────────────────── verify: run the checks, write the receipt
+
+// The one receipt the reminder trusts as a repository anchor is one this command wrote by
+// running the checks itself. A caller-reported receipt says what somebody remembers; this
+// says what exited 0, on which commit, in which tree. The user chose this on 2026-09-12
+// (D105) after the M10 reminder found no trusted anchor at all.
+function cmdVerifyRun(root, positional, flags) {
+  const commands = positional.map((c) => String(c).trim()).filter(Boolean);
+  if (!commands.length) {
+    fail("bad-args", `name the checks to run: ${FACTORY} verify run "npm test" "npm run typecheck"`, { command: "factory help verify" });
+  }
+  const label = flags.label || new Date().toISOString().replace(/:\d\d\.\d+Z$/, "").replace(/[T:]/g, "-");
+  if (!/^[A-Za-z0-9._-]+$/.test(label)) fail("bad-args", "--label takes letters, digits, dot, dash and underscore only");
+  const scope = !flags.scope || flags.scope === "repository"
+    ? "repository"
+    : flags.scope.split(",").map((s) => s.trim()).filter(Boolean);
+  if (Array.isArray(scope) && !scope.length) fail("bad-args", "--scope takes repository or a comma-separated list of paths");
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024 });
+  const head = git("rev-parse", "HEAD");
+  if (head.status !== 0 || !/^[a-f0-9]{40,64}$/.test((head.stdout || "").trim())) {
+    fail("not-a-repository", "verify run needs a git repository with at least one commit; the receipt names the commit it tested", { command: "git log -1" });
+  }
+  const revision = head.stdout.trim();
+  // The tree is measured before the checks run, so a build output cannot change the answer.
+  const status = git("status", "--porcelain", "--untracked-files=all").stdout || "";
+  const worktree = status.trim()
+    ? crypto.createHash("sha256").update(status).update(git("diff", "HEAD").stdout || "").digest("hex")
+    : "clean";
+  const environment = `${os.platform()} ${os.release()} ${os.arch()} node ${process.version}`;
+  const startedAt = new Date();
+  const checks = [];
+  for (const command of commands) {
+    const began = Date.now();
+    const r = spawnSync(command, { cwd: root, shell: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const exitCode = r.status === null ? -1 : r.status;
+    const tail = `${r.stdout || ""}${r.stderr || ""}`.slice(-1500).trimEnd();
+    checks.push({ command, exitCode, durationMs: Date.now() - began, tail });
+    if (!JSON_MODE) process.stderr.write(`${exitCode === 0 ? "ok   " : "FAIL "}${command}  (${Date.now() - began} ms)\n`);
+  }
+  const failed = checks.filter((c) => c.exitCode !== 0);
+  const receipt = {
+    scope,
+    result: failed.length ? "fail" : "pass",
+    revision,
+    worktree,
+    environment,
+    startedAt: startedAt.toISOString(),
+    durationMs: Date.now() - startedAt.getTime(),
+    checks,
+    attestation: "executed",
+  };
+  const file = path.join(root, HOME, "artifacts", `verify-${label}.json`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(receipt, null, 2) + "\n");
+  const rel = path.relative(root, file);
+  const lines = checks.map((c) => `  ${c.exitCode === 0 ? "ok  " : "FAIL"} ${c.command}`);
+  const next = failed.length
+    ? `fix ${failed.length === 1 ? "the failing check" : "the failing checks"} and run it again; a failed receipt never moves the verification anchor`
+    : scope === "repository"
+      ? `commit ${rel}; the push reminder anchors on it from then on: git add ${rel} && git commit -m "Record verification receipt"`
+      : `scoped receipt: evidence for ${scope.join(", ")} only, it never moves the repository anchor`;
+  out(
+    { status: failed.length ? "fail" : "ok", command: "verify run", path: rel, receipt, failed: failed.map((c) => c.command), next },
+    `verify run  ${receipt.result}  ${revision.slice(0, 7)}  worktree ${worktree === "clean" ? "clean" : "dirty " + worktree.slice(0, 12)}\n${lines.join("\n")}\n  wrote ${rel}\n  ${next}`,
+  );
+  if (failed.length) process.exit(1);
+}
+
+
 // ─────────────────────────────────────────── memory: an index a session reads
 
 // memory.md is three parts. `## Index` is generated: one line per decision that is still true,
@@ -4281,6 +4351,12 @@ const HELP = {
     detail:
       "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today.",
   },
+  verify: {
+    usage: 'factory verify run [--scope repository|<paths>] [--label <name>] "<command>"...',
+    summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
+    detail:
+      "verify run executes each command in the project root through the shell, in order, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+  },
   pause: {
     usage: "factory pause",
     summary: "Quiet the keep-going nudge until the next `factory next`. Run it when the user says stop, and only then.",
@@ -4414,6 +4490,12 @@ function main(argv) {
       const sub = positional.shift();
       if (sub === "done") return cmdGoalDone(root, positional);
       return fail("bad-args", "goal takes: done", { command: "factory help goal" });
+    }
+    case "verify": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "run") return cmdVerifyRun(root, positional, flags);
+      return fail("bad-args", "verify takes: run", { command: "factory help verify" });
     }
     case "report":
       return cmdReport(requireRoot(flags), positional, flags);
