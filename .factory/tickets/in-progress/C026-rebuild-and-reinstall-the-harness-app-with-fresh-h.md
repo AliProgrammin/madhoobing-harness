@@ -5,6 +5,7 @@ milestone: M11
 blocked-by: []
 waiting-on:
 owner: agent
+session: 74dad94f-fd48-4c7c-99f7-5607d6b84489
 ---
 
 ## Goal
@@ -22,3 +23,9 @@ The installed Harness app runs the current source and every project opens in a f
 ## Notes
 
 Decision D106: the user chose fresh sessions. Follow the mac-runtime-access skill for the install order. Record the PIDs before quitting. Do not reset privacy settings.
+
+## Commits
+
+- 86ec831 Carry the C026 board durability commands into the source CLI
+- f9b1751 README leads with the diagram and an npx install path; root package.json makes npx work
+- 1db76db The harness runs its own board, and M1 is filed
