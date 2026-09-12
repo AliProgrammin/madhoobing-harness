@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-12 11:33 - C026
+You asked for: restart the app and rebuild it
+- The Harness app in Applications now runs the current source. Your projects open in fresh terminal sessions.
+- The old app is backed up in Library Caches. The old sessions and their idle agents are gone, as you chose.
+- Next: your choice of speed tickets on the plan page or in chat.
+
 ## 2026-09-12 10:11 - C025
 You asked for: give the push reminder a real anchor
 - This repository now carries a passing receipt at commit d685747. The push reminder names only changes after it, instead of every file.

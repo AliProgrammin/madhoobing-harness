@@ -30,6 +30,7 @@ Decision D106: the user chose fresh sessions. Follow the mac-runtime-access skil
 - f9b1751 README leads with the diagram and an npx install path; root package.json makes npx work
 - 1db76db The harness runs its own board, and M1 is filed
 - d04aca7 board: C026 to in-progress
+- 421d48b C026 Rebuild and reinstall the Harness app with fresh herdr sessions
 
 ## Checks
 
