@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-12 11:40 - goal done
+Session 74dad94f-fd48-4c7c-99f7-5607d6b84489 finished its goal: C024 verify run, C025 the first repository receipt, and C026 the app rebuild are done and blind-verified. The speed tickets wait for the user's approval on the plan page. C015 belongs to another goal.
+
 ## 2026-09-12 11:33 - C026
 You asked for: restart the app and rebuild it
 - The Harness app in Applications now runs the current source. Your projects open in fresh terminal sessions.
