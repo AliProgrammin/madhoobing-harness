@@ -5,6 +5,7 @@ milestone: M11
 blocked-by: [C024]
 waiting-on:
 owner: agent
+session: 74dad94f-fd48-4c7c-99f7-5607d6b84489
 ---
 
 ## Goal
@@ -19,3 +20,7 @@ This repository carries a real passing repository receipt so the push reminder h
 ## Notes
 
 Blocked by C024. The earlier uncommitted board records (AGENTS.md skills list, memory, progress, ticket moves) are committed with the board before the receipt so the receipt revision is a clean tree.
+
+## Commits
+
+- c2e6fb1 board: memory, C024 new, C025 new

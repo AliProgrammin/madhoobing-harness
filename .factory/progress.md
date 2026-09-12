@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-12 10:09 - C024
+You asked for: make the receipt real so the push reminder has an anchor
+- The CLI now has ./factory verify run. It runs the checks itself and writes a receipt with the real exit codes, the commit and the tree state.
+- Next: the first receipt for this repository, then the speed tickets you pick, then the app rebuild.
+- Nothing needs you for this step.
+
 ## 2026-09-12 09:28 - goal done
 Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Implemented and verified M10 audit fixes. No installed app, cloud service, or other project was updated.
 
