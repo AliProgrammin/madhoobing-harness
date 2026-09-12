@@ -16,7 +16,7 @@ const VERSION = fs.readFileSync(CLI, "utf8").match(/^const VERSION = "(\d+)";/m)
 // the environment. A test's session is the one it names, never the terminal's.
 function cleanEnv(extra = {}) {
   const env = { ...process.env, ...extra };
-  for (const k of ["CLAUDE_CODE_SESSION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
   return env;
 }
 
@@ -496,7 +496,7 @@ test("every next result carries an actionable hint", () => {
 
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   const review = json(["next"], { cwd: dir }).data.hint;
-  assert.match(review, /Verify F001 yourself/);
+  assert.match(review, /Review F001 against its Done when list/);
   assert.match(review, /\.\/factory ticket move F001 done/);
   assert.match(review, /Nothing on this board waits on the user/, "no gates in a fresh project");
 
@@ -1530,7 +1530,7 @@ test("with review gates off, in-review work is pushed, not parked", () => {
 
   const r = hook(dir);
   assert.equal(r.decision, "block");
-  assert.match(r.reason, /Verify F001 yourself/);
+  assert.match(r.reason, /Review F001 against its Done when list/);
   assert.match(r.reason, /Nothing on this board waits on the user/);
 });
 
