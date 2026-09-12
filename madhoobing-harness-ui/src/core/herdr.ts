@@ -9,7 +9,9 @@
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { insideProject, legacySessionName, namedSocket, projectRoot, sessionName, sessionSocket } from './session-identity.js'
 import type { AgentState, Pane } from '../shared/types.js'
 
 const SOCKET =
@@ -17,11 +19,26 @@ const SOCKET =
 
 /** Each project runs its own herdr session, so its state lives on that session's socket.
  *  The default socket is the fallback for anything not opened through the app. */
-export function socketFor(projectName?: string): string {
-  if (!projectName) return SOCKET
-  const slug = projectName.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 40) || 'project'
-  const own = path.join(os.homedir(), '.config', 'herdr', 'sessions', slug, 'herdr.sock')
-  return existsSync(own) ? own : SOCKET
+export async function projectSession(projectPath: string, projectName: string, list = listPanes): Promise<{ name: string; socket: string }> {
+  const name = sessionName(projectPath)
+  const socket = sessionSocket(projectPath)
+  if (existsSync(socket)) return { name, socket }
+  const legacy = legacySessionName(projectName)
+  const oldSocket = namedSocket(legacy)
+  if (existsSync(oldSocket)) {
+    const res = await list(oldSocket).catch(() => null)
+    const panes: any[] = res?.panes || []
+    if (panes.some((p) => typeof p.cwd === 'string' && p.cwd && projectRoot(p.cwd) === projectRoot(projectPath))
+      && panes.every((p) => insideProject(p.cwd, projectPath)
+      && (!p.foreground_cwd || insideProject(p.foreground_cwd, projectPath))))
+      return { name: legacy, socket: oldSocket }
+  }
+  return { name, socket }
+}
+
+export async function socketFor(projectPath: string, projectName = path.basename(projectPath), list = listPanes): Promise<string> {
+  const own = await projectSession(projectPath, projectName, list)
+  return existsSync(own.socket) ? own.socket : SOCKET
 }
 
 export function socketPath(): string {
@@ -37,6 +54,10 @@ export function installed(): boolean {
 const AGENT_ENV: Record<string, string> = { LAVISH_AXI_NO_OPEN: '1', HARNESS_UI: '1' }
 
 let seq = 0
+
+function listPanes(socket: string): Promise<any> {
+  return call('pane.list', {}, socket)
+}
 
 /** One request, one connection. herdr answers in single-digit milliseconds and a pooled
  *  socket would only add a reconnect path to get wrong. */
@@ -89,62 +110,71 @@ function toState(raw: unknown): AgentState {
     : 'unknown'
 }
 
-/** macOS hands out /var paths that are really /private/var, and herdr reports the resolved
- *  one. Comparing the two as strings silently matches nothing. */
-function real(p: string): string {
-  try {
-    return realpathSync(p)
-  } catch {
-    return path.resolve(p)
-  }
+/** Pane IDs are local to a server. Keep a route for each returned handle so an action
+ *  cannot reach a same-numbered pane in another project session. */
+const paneRoutes = new Map<string, { id: string; socket: string }>()
+
+function paneRef(id: string, socket: string): string {
+  const ref = `${createHash('sha256').update(socket).digest('hex').slice(0, 24)}:${id}`
+  paneRoutes.set(ref, { id, socket })
+  return ref
+}
+
+function paneRoute(ref: string): { id: string; socket: string } {
+  const route = paneRoutes.get(ref)
+  if (!route) throw new Error('Unknown pane. Refresh the project panes.')
+  return route
+}
+
+function projectPanes(panes: any[], projectPath: string, socket: string): Pane[] {
+  return panes.filter((p) => insideProject(p.foreground_cwd || p.cwd, projectPath)).map((p) => ({
+    id: paneRef(String(p.pane_id), socket),
+    title: String(p.agent || p.terminal_title_stripped || 'shell').slice(0, 18),
+    state: toState(p.agent_status),
+    agent: p.agent ? String(p.agent) : null,
+    message: p.terminal_title_stripped ? String(p.terminal_title_stripped) : null,
+  }))
 }
 
 /** A pane belongs to a project when it is working inside it. Matching on the directory
  *  rather than a label means a pane counts the moment someone cds into the project,
  *  however the workspace happens to be named. */
 export async function panesFor(projectPath: string, projectName?: string): Promise<Pane[]> {
-  const res = await call('pane.list', {}, socketFor(projectName))
-  const panes: any[] = res?.panes || []
-  const root = real(projectPath)
-  return panes
-    .filter((p) => {
-      const cwd = real(String(p.foreground_cwd || p.cwd || ''))
-      return cwd === root || cwd.startsWith(root + path.sep)
-    })
-    .map((p) => ({
-      id: String(p.pane_id),
-      title: String(p.agent || p.terminal_title_stripped || 'shell').slice(0, 18),
-      state: toState(p.agent_status),
-      agent: p.agent ? String(p.agent) : null,
-      message: p.terminal_title_stripped ? String(p.terminal_title_stripped) : null,
-    }))
+  const socket = await socketFor(projectPath, projectName)
+  const res = await call('pane.list', {}, socket)
+  return projectPanes(res?.panes || [], projectPath, socket)
 }
 
-/** Every project's panes from a single pane.list, so polling costs one call however many
- *  projects are open. */
+/** One pane.list per socket per poll, with at most four requests in flight. */
 export async function panesByProject(
   roots: { id: string; path: string; name: string }[],
 ): Promise<Record<string, Pane[]>> {
   const out: Record<string, Pane[]> = {}
-  for (const r of roots) {
-    // Each project answers on its own session socket, so ask each in turn rather than
-    // assuming one server holds them all.
-    const res = await call('pane.list', {}, socketFor(r.name)).catch(() => null)
-    const panes: any[] = res?.panes || []
-    const root = real(r.path)
-    out[r.id] = panes
-      .filter((p) => {
-        const cwd = real(String(p.foreground_cwd || p.cwd || ''))
-        return cwd === root || cwd.startsWith(root + path.sep)
-      })
-      .map((p) => ({
-        id: String(p.pane_id),
-        title: String(p.agent || p.terminal_title_stripped || 'shell').slice(0, 18),
-        state: toState(p.agent_status),
-        agent: p.agent ? String(p.agent) : null,
-        message: p.terminal_title_stripped ? String(p.terminal_title_stripped) : null,
-      }))
+  const reads = new Map<string, Promise<any>>()
+  const list = (socket: string): Promise<any> => {
+    if (!reads.has(socket)) reads.set(socket, listPanes(socket).catch(() => null))
+    return reads.get(socket)!
   }
+  const groups = new Map<string, typeof roots>()
+  let index = 0
+  await Promise.all(Array.from({ length: Math.min(4, roots.length) }, async () => {
+    while (index < roots.length) {
+      const r = roots[index++]
+      const socket = await socketFor(r.path, r.name, list)
+      const group = groups.get(socket) || []
+      group.push(r)
+      groups.set(socket, group)
+    }
+  }))
+  const entries = [...groups]
+  index = 0
+  await Promise.all(Array.from({ length: Math.min(4, entries.length) }, async () => {
+    while (index < entries.length) {
+      const [socket, projects] = entries[index++]
+      const res = await list(socket)
+      for (const r of projects) out[r.id] = projectPanes(res?.panes || [], r.path, socket)
+    }
+  }))
   return out
 }
 
@@ -152,10 +182,11 @@ export async function panesByProject(
  *  but a pane that has not scrolled yet has none - so a fresh pane reads empty there and
  *  fills in from what is actually on screen. */
 export async function readPane(paneId: string, lines = 160): Promise<string> {
-  const scrollback = await call('pane.read', { pane_id: paneId, source: 'recent', lines })
+  const { id, socket } = paneRoute(paneId)
+  const scrollback = await call('pane.read', { pane_id: id, source: 'recent', lines }, socket)
   const text = String(scrollback?.read?.text ?? '')
   if (text.trim()) return text
-  const visible = await call('pane.read', { pane_id: paneId, source: 'visible', lines })
+  const visible = await call('pane.read', { pane_id: id, source: 'visible', lines }, socket)
   return String(visible?.read?.text ?? '')
 }
 
@@ -163,24 +194,22 @@ export async function readPane(paneId: string, lines = 160): Promise<string> {
  *  characters in, send_keys presses a key by name, and its `keys` is a list. Sending the
  *  text as a key name is what a shell would receive as nothing at all. */
 export async function sendKeys(paneId: string, text: string): Promise<void> {
-  await call('pane.send_text', { pane_id: paneId, text })
-  await call('pane.send_keys', { pane_id: paneId, keys: ['enter'] })
+  const { id, socket } = paneRoute(paneId)
+  await call('pane.send_text', { pane_id: id, text }, socket)
+  await call('pane.send_keys', { pane_id: id, keys: ['enter'] }, socket)
 }
 
 /** The workspace a project's panes live in, if it has one. */
 async function workspaceOf(projectPath: string, socket = SOCKET): Promise<string> {
-  const root = real(projectPath)
   const res = await call('pane.list', {}, socket)
-  const hit = (res?.panes || []).find((p: any) => {
-    const cwd = real(String(p.cwd || p.foreground_cwd || ''))
-    return cwd === root || cwd.startsWith(root + path.sep)
-  })
+  const hit = (res?.panes || []).find((p: any) => insideProject(p.cwd || p.foreground_cwd, projectPath))
   return hit ? String(hit.workspace_id) : ''
 }
 
 /** One workspace per project. Creating one also gives it a first pane in the project
  *  directory, so this returns a workspace you can immediately talk to. */
-export async function ensureWorkspace(projectPath: string, label: string, socket = SOCKET, focus = false): Promise<string> {
+export async function ensureWorkspace(projectPath: string, label: string, socket?: string, focus = false): Promise<string> {
+  socket ??= await socketFor(projectPath, label)
   const found = await workspaceOf(projectPath, socket)
   if (found) {
     if (focus) await call('workspace.focus', { workspace_id: found }, socket)
@@ -193,19 +222,21 @@ export async function ensureWorkspace(projectPath: string, label: string, socket
 /** Put an agent in a pane. herdr knows how to launch the supported ones, so the app
  *  never hardcodes a command line. */
 export async function startAgent(paneId: string, kind = 'claude'): Promise<void> {
-  await call('agent.start', { pane_id: paneId, name: kind, kind })
+  const { id, socket } = paneRoute(paneId)
+  await call('agent.start', { pane_id: id, name: kind, kind }, socket)
 }
 
 /** A pane in the project's workspace, in the project directory. The first one comes free
  *  with the workspace; after that each is a new tab. */
 export async function newPane(projectPath: string, label: string): Promise<string> {
-  const found = await workspaceOf(projectPath)
+  const socket = await socketFor(projectPath, label)
+  const found = await workspaceOf(projectPath, socket)
   if (!found) {
-    const made = await call('workspace.create', { cwd: projectPath, label, env: AGENT_ENV })
-    return String(made?.root_pane?.pane_id ?? '')
+    const made = await call('workspace.create', { cwd: projectPath, label, env: AGENT_ENV }, socket)
+    return paneRef(String(made?.root_pane?.pane_id ?? ''), socket)
   }
-  const res = await call('tab.create', { workspace_id: found, cwd: projectPath, env: AGENT_ENV })
-  return String(res?.root_pane?.pane_id ?? '')
+  const res = await call('tab.create', { workspace_id: found, cwd: projectPath, env: AGENT_ENV }, socket)
+  return paneRef(String(res?.root_pane?.pane_id ?? ''), socket)
 }
 
 /** Roll a project's panes up into one state, because the dashboard asks one question per

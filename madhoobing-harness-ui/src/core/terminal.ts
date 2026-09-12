@@ -5,7 +5,7 @@
 // return, not a line of text. So the dock is a genuine PTY now, and what runs inside it
 // is herdr.
 //
-// Each project gets its own herdr SESSION, named after the project. herdr keeps that
+// Each project gets its own herdr SESSION, identified by its folder. herdr keeps that
 // session's server alive on its own, so closing this window, or the whole app, leaves
 // every agent running - and reopening attaches to exactly what was there.
 import { spawn as ptySpawn, type IPty } from 'node-pty'
@@ -14,7 +14,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { host } from './host.js'
-import { ensureWorkspace } from './herdr.js'
+import { ensureWorkspace, projectSession } from './herdr.js'
+export { sessionName, sessionSocket } from './session-identity.js'
 
 export interface Terminal {
   projectId: string
@@ -65,16 +66,6 @@ export function installed(): boolean {
   return herdrPath() !== null
 }
 
-/** One herdr session per project, named after it. Kept to characters herdr and the
- *  filesystem both accept. */
-export function sessionName(project: string): string {
-  return project.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 40) || 'project'
-}
-
-export function sessionSocket(project: string): string {
-  return path.join(os.homedir(), '.config', 'herdr', 'sessions', sessionName(project), 'herdr.sock')
-}
-
 /** A pty outlives the page that was showing it: closing the app tears the window down
  *  while herdr is still writing. The host's `send` is what checks there is still a page. */
 function send(projectId: string, data: string): void {
@@ -105,7 +96,8 @@ export async function open(
   const herdr = herdrPath()
   if (!herdr) return { herdr: false }
 
-  const pty = ptySpawn(herdr, ['--session', sessionName(projectName)], {
+  const session = await projectSession(projectPath, projectName)
+  const pty = ptySpawn(herdr, ['--session', session.name], {
     name: 'xterm-256color',
     cwd: projectPath,
     cols,
@@ -115,7 +107,7 @@ export async function open(
 
   // The session may have been running since before these settings existed, and it read the
   // config once at startup. Telling it again costs one call and is applied live.
-  if (scrollSettings().configured) setTimeout(() => reloadSession(sessionName(projectName)), 1500)
+  if (scrollSettings().configured) setTimeout(() => reloadSession(session.name), 1500)
 
   const terminal: Terminal = { projectId, pty }
   terminals.set(projectId, terminal)
@@ -133,7 +125,7 @@ export async function open(
 
   // A restored session can be focused on a home workspace. The client's cwd does
   // not move that workspace, so bind the dock to this project's own server explicitly.
-  const socket = sessionSocket(projectName)
+  const socket = session.socket
   for (let i = 0; i < 50 && !existsSync(socket); i++)
     await new Promise((resolve) => setTimeout(resolve, 100))
   if (terminals.get(projectId) === terminal)
