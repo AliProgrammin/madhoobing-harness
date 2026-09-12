@@ -3,7 +3,7 @@ id: B022
 title: Keep Lavish reviews attached across Codex projects
 milestone:
 blocked-by: []
-waiting-on:
+waiting-on: Trust the personal Lavish hooks through /hooks, then start a new turn. Expired process 12270 is cleared in the actual transcript replay. Personal Codex instructions also show full copyable URLs.
 owner: agent
 session: 01a08058-9520-7f61-a7c4-471f7806ae59
 ---
@@ -38,6 +38,7 @@ Contracts setup remains separate. The account alias question is read-only resear
 
 - d371028 B022: keep personal Codex Lavish reviews attached
 - a24314a B022: record passed acceptance checks
+- 483a1ac B022: retire expired Lavish process handles
 
 ## Evidence
 

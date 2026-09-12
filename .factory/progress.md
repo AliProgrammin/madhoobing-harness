@@ -21,6 +21,171 @@ You asked for: Speed up the harness without weaker quality
 You asked for: Speed up the harness without weaker quality
 - Risk-based review and scoped proof are implemented.
 
+## 2026-09-11 17:08 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Built and checked multiple milestone selection. The installed app is unchanged.
+
+## 2026-09-11 17:08 - F044
+You asked for: Select multiple milestones
+- You can select several milestones with checkboxes and read each description.
+- 93 tests, type checks, builds, and the browser check pass. The running app still needs an update.
+
+## 2026-09-11 16:38 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Built and checked milestone filtering and descriptions. No running app or cloud deployment changed.
+
+## 2026-09-11 16:38 - F043
+You asked for: Milestone filtering and a way to see what each milestone is about
+- The board can filter by milestone and show its goal and full notes.
+- Legacy projects work without a migration. All milestones and No milestone remain available.
+- 93 tests, type checks, builds, and the browser check pass. The running app still needs an update.
+
+## 2026-09-11 15:32 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Kept only Orbit visible in cloud Harness and verified persistent removal without deleting files.
+
+## 2026-09-11 15:32 - B026
+You asked for: Remove the other cloud projects and keep only orbit
+- Only orbit remains in the cloud Harness list. Refresh the page to see it.
+- The other six projects were removed from the list only. Their files and agent sessions are intact.
+
+## 2026-09-11 15:09 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Installed and checked the Git-ignored cloud Orbit deployment skill.
+
+## 2026-09-11 15:09 - C021
+You asked for: Create a Git-ignored deployment skill for each cloud project after setup
+- Orbit now has a cloud-only deployment skill that uses orbit-release.
+- The skill is Git-ignored and is not installed in your local setup.
+- Future cloud projects will get their own skill after setup. Nothing was deployed or removed.
+
+## 2026-09-10 18:57 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Installed and verified bypass mode for all three cloud Claude launchers.
+
+## 2026-09-10 18:57 - C020
+You asked for: Run ccw, ccp, and yas in bypass mode for the cloud harness
+- Cloud ccw, ccp, and yas now start in bypass mode, not auto mode.
+- For an existing session, exit when safe and restart with the same launcher plus --continue.
+- The yas profile still needs yas auth login. Tests and independent review passed.
+
+## 2026-09-10 16:22 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Created Desktop/sure marketing with the marketing template and verified its setup entry point.
+
+## 2026-09-10 15:50 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Created Desktop/beyon-money-marketing from the marketing template and verified its setup entry point.
+
+## 2026-09-09 21:21 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Built the general marketing template and created the Desktop marketing project.
+
+## 2026-09-09 21:21 - F042
+You asked for: Build the general marketing template and create a marketing folder on my Desktop
+- Created /Users/alihussain/Desktop/marketing with no company data.
+- Open it in your agent and ask: Read AGENTS.md and run marketing-setup.
+- Marketing checks passed. An unrelated web clipboard check failed and is recorded.
+
+## 2026-09-09 20:48 - goal done
+Session 01a0868f-7c2d-7d13-8aea-19cdb9ff1acf finished its goal: Upgraded and aligned the cloud Harness, added yas, proved local and cloud work, and released Orbit1.
+
+## 2026-09-09 20:45 - C019
+You asked for: Make the cloud Harness as easy as the local Harness, prove both with real tasks, and release Orbit1.
+- Local and cloud tasks both completed the full Harness loop and passed independent review.
+- Orbit1 is live and healthy. The upgraded cloud runner and all saved work remain active.
+- Run yas auth login in a cloud terminal when you want to connect the third Claude account.
+
+## 2026-09-09 20:40 - goal done
+Session 01a0872b-bf21-7ba2-bcbf-43b49f002cd5 finished its goal: Reviewed the marketing skill sources and Batelco example with three Luna agents. Prepared the template structure for discussion. No template implementation.
+
+## 2026-09-09 20:28 - F041
+You asked for: Finish the cloud Harness security checks.
+- The YAML parser is patched on the local and cloud Harness.
+- The production dependency audit now reports zero known findings.
+
+## 2026-09-09 20:28 - F040
+You asked for: Make the cloud Harness work like the local Harness.
+- Direct cloud projects now use the interactive local rules. Unattended work uses separate checkouts.
+- The local and cloud Harness use version 17 and the same project structure.
+
+## 2026-09-09 20:28 - C018
+You asked for: Add yas as a separate Claude account on cloud.
+- yas now uses its own private Claude profile. ccp and ccw still use their existing profiles.
+- Run yas auth login in a cloud terminal to connect the new account.
+
+## 2026-09-09 20:28 - C017
+You asked for: Upgrade the cloud runner and restore its workspaces.
+- The same cloud runner now has 8 CPUs and 32 GB RAM.
+- Five saved Claude sessions, the Harness, terminals, and previews are restored.
+
+## 2026-09-09 20:28 - B025
+You asked for: Keep the Harness update dialog easy to use.
+- The update buttons stay visible on small screens, and the long details scroll.
+- The real update check passed 40 of 40.
+
+## 2026-09-09 09:39 - goal done
+Session 01a08058-9520-7f61-a7c4-471f7806ae59 finished its goal: Fixed and deployed cloud Herdr image paste. A real browser image paste, text paste, local tests, cloud build, and independent review pass.
+
+## 2026-09-09 09:39 - B024
+You asked for: Fix image paste in cloud Herdr
+- Image paste works in the live cloud Harness.
+- The pasted image is saved in the project, and its path appears once in the terminal.
+- Normal text paste and image drop still work. Your agents and login session stayed active.
+- Reload the Harness page once before you try it.
+
+## 2026-09-08 22:32 - goal done
+Session 01a08058-9520-7f61-a7c4-471f7806ae59 finished its goal: Cloud ccw deployed Orbit2, captured browser proof, restored original Orbit source and image, and passed independent final checks. Other board work is outside this completed trial.
+
+## 2026-09-08 22:32 - C016
+You asked for: Test cloud ccw deployment, show browser proof, then restore Orbit
+- Cloud ccw changed and deployed Orbit2 successfully.
+- Orbit is restored. Both health checks pass.
+- Both screenshots show the production URL. Your Mac browser was not controlled.
+- This proves the deployment trial, not every future workflow. Performance work remains separate.
+
+## 2026-09-08 22:26 - B023
+You asked for: Test a cloud ccw change, deploy it, and restore Orbit
+- Cloud ccw deployed the title-only change. The production checks pass.
+- The screenshot shows Orbit2 and the production URL.
+- The restore to Orbit is in progress. No action is needed from you.
+
+## 2026-09-08 21:04 - goal done
+Session 01a08058-9520-7f61-a7c4-471f7806ae59 finished its goal: Fixed the expired Lavish handle path with 59 passing checks and a clean actual transcript replay. Added the user's global preference for visible full URLs and real login steps. Hook activation remains recorded on B022.
+
+## 2026-09-08 21:01 - goal done
+Session 01a08058-9520-7f61-a7c4-471f7806ae59 finished its goal: Implemented and tested the global Mac Codex Lavish repair, with activation recorded as a user trust step on B022. Explained local and cloud Claude account aliases without changing accounts. Contracts setup remains a separate goal.
+
+## 2026-09-08 21:01 - B022
+You asked for: Fix Lavish with Codex globally
+- The global repair is installed on this Mac. Claude and the Lavish interface are unchanged.
+- All 410 tests passed. The live reopened-page test answered two browser replies and finished cleanly.
+- Activation needs you: trust the personal Lavish hooks through /hooks in Codex, then start a new turn.
+
+## 2026-09-08 20:16 - goal done
+Session 01a08058-9520-7f61-a7c4-471f7806ae59 finished its goal: Implemented, reviewed, tested, and reinstalled the Lavish Codex repair without changing the UI or ending terminal sessions. B021 records the remaining user hook-trust and activation step. F003 is outside this request.
+
+## 2026-09-08 19:56 - B021
+You asked for: Fix Lavish with Codex without changing my experience
+- The repair is installed. The Lavish page, buttons, and terminal stay the same. Your running sessions stayed alive.
+- The live two-reply test, 407 harness tests, and package checks passed.
+- One activation step remains: run /hooks in the Agentic-lab Codex terminal and trust the updated Harness hook. Then send: continue the Lavish review.
+
+## 2026-09-08 18:33 - goal done
+Session 01a08058-9520-7f61-a7c4-471f7806ae59 finished its goal: Installed the project terminal folder fix and made Source Control and notes/credentials start closed.
+
+## 2026-09-08 18:33 - C014
+You asked for: Source and credentials toggled off by default
+- Source Control and the notes/credentials box now start closed. Their toggles still work.
+- Installed and verified. Your terminal sessions remain running.
+
+## 2026-09-08 18:28 - B020
+You asked for: Fix new terminals that open at home
+- Fixed and installed. The plus button now opens a terminal in the Agentic-lab project folder.
+- Your existing terminals stayed alive.
+- Terminal, unit, package, and web checks passed. An unrelated update-dialog failure is recorded for later.
+
+## 2026-09-08 12:32 - goal done
+Session 01a08058-9520-7f61-a7c4-471f7806ae59 finished its goal: Rebuilt and reinstalled Harness from the current local source, verified launch, and preserved existing agent servers.
+
+## 2026-09-08 12:32 - C013
+You asked for: Close and reinstall the app with my fixes
+- Rebuilt, reinstalled, and opened Harness. All 14 package checks passed.
+- The rebuilt app code matches the old installed copy. This checkout contains no newer app code.
+- Your agent servers stayed running. The Mac skill guided the backup and signature checks.
+
 ## 2026-09-07 19:46 - goal done
 Session 7cf26407-fe68-4be0-aef0-d66fa79a6cd5 finished its goal: M8: your Orbit setup in the cloud Harness proved end to end (C012), image paste (F039), the menu off the terminal (B018), the service keeps sessions (B019); C011 waits on your push
 

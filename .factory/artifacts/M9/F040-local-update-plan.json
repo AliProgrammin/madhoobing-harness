@@ -1,0 +1,54 @@
+{
+  "status": "ok",
+  "command": "update",
+  "project": "/Users/alihussain/Documents/Projects/Madhoobing-harness",
+  "updated": true,
+  "version": "17",
+  "files": [
+    ".factory/cli.mjs",
+    ".factory/version",
+    "factory",
+    "AGENTS.md"
+  ],
+  "skills": [],
+  "agreement": null,
+  "surfaces": {
+    "cli": "refreshed",
+    "skills": "already-current",
+    "hooks": {
+      ".factory/hooks/board-commit.mjs": "already-current",
+      ".factory/hooks/claude.mjs": "already-current",
+      ".factory/hooks/cloud-guard.mjs": "already-current",
+      ".factory/hooks/cloud-question.mjs": "already-current",
+      ".factory/hooks/codex-lavish.mjs": "already-current",
+      ".factory/hooks/codex.mjs": "already-current",
+      ".factory/hooks/context-recovery.mjs": "already-current",
+      ".factory/hooks/engine.mjs": "already-current",
+      ".factory/hooks/verify-reminder.mjs": "already-current",
+      ".codex/hooks.json": "already-current",
+      ".opencode/plugins/keep-going.js": "already-current",
+      ".githooks/commit-msg": "already-current",
+      ".githooks/pre-push": "already-current"
+    },
+    "outputStyles": {
+      ".claude/output-styles/simple-english.md": "already-current"
+    },
+    "settings": "already-current",
+    "opencode": "already-current",
+    "gitHooks": "kept-yours",
+    "gitignore": "already-current",
+    "drift": [
+      {
+        "skill": "secrets",
+        "lingering": [
+          ".factory/memory.md",
+          "madhoob-harness/test/factory.test.mjs",
+          "madhoobing-harness-ui/.factory/cli.mjs",
+          "madhoobing-harness-ui/scripts/skills-check.mjs"
+        ]
+      }
+    ],
+    "agreement": "refreshed"
+  },
+  "dryRun": true
+}

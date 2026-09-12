@@ -26,3 +26,11 @@ The user requested these defaults after the terminal folder fix. Preserve termin
 ## Checks
 
 - 2026-09-08 green: npm run build - exit 0, npm run typecheck - exit 0, npm test - exit 0, 87/87, node scripts/handy-check.mjs - exit 0, 18/18, node scripts/source-control-check.mjs - exit 0, 16 checks, node scripts/source-control-check.mjs --web - exit 0, 16 checks, npm exec electron-builder -- --mac - exit 0, npm run check:signing - exit 0, npm run check:packaged - exit 0, 14/14, codesign --verify --deep --strict /Applications/Harness.app - exit 0, git diff --check - exit 0
+
+## Commits
+
+- 7acbc02 C014: Start Source Control and project notes closed
+
+## Evidence
+
+- 2026-09-08 .factory/artifacts/verify-C014.md

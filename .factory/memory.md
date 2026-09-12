@@ -89,9 +89,22 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D084 2026-09-08 - Optional project panels start closed
 - D085 2026-09-08 - Source Control starts closed beside the board
 - D086 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
+- D088 2026-09-08 - Global Codex Lavish repair preserves Claude
+- D089 2026-09-08 - Show full URLs in Codex replies
 - D090 2026-09-08 - Cloud work account and production trial are approved
+- D091 2026-09-08 - Contracts production setup is approved
 - D092 2026-09-08 - Restore Orbit after the cloud deployment trial
 - D093 2026-09-08 - Orbit cloud trial must use the deployed source
+- D094 2026-09-09 - Cloud is an interactive workspace with approved deployment
+- D095 2026-09-09 - Marketing template reuses the shared harness
+- D096 2026-09-09 - Marketing template starts general and covers all marketing
+- D097 2026-09-09 - Create a general marketing workspace on the Desktop
+- D098 2026-09-10 - Cloud Claude launchers use bypass mode
+- D099 2026-09-11 - Orbit deployment skill stays on the cloud runner
+- D100 2026-09-11 - Each cloud project gets a Git-ignored deployment skill
+- D101 2026-09-11 - Cloud Harness lists only Orbit
+- D102 2026-09-11 - Milestone filters before named scopes
+- D103 2026-09-11 - The board supports multiple milestone selections
 - D104 2026-09-12 - Speed up the harness without weaker proof
 
 ## Entries
@@ -638,9 +651,29 @@ Supersedes: D078
 
 The user approved the Codex feedback repair. Keep the existing Lavish review page, buttons, terminal conversation, and Claude Code behavior. Do not start a second agent against an active conversation or change the user workflow.
 
+### D087 - 2026-09-08 - Contracts uses its existing production environment
+
+The user chose the existing Beyon Contracts production environment for cloud Harness setup. Configure the existing runner to edit, test, and deploy Beyon-TeamAI/beyon-contracts. Do not create staging. Production deployment requires the user's explicit ship instruction.
+
+Superseded by: D091
+
+### D088 - 2026-09-08 - Global Codex Lavish repair preserves Claude
+
+The user requested a global Codex Lavish repair on this Mac. Apply personal Codex wiring and the shared Harness helper. Preserve Claude Code, existing sessions, and review controls. Do not bypass hook trust or claim that opening a page starts a listener.
+
+### D089 - 2026-09-08 - Show full URLs in Codex replies
+
+The user wants full copyable URLs and actual login steps, not URLs hidden behind Markdown labels. Apply this preference in personal Codex instructions. Distinguish documentation links from real account login URLs.
+
 ### D090 - 2026-09-08 - Cloud work account and production trial are approved
 
 The user authorizes installing ccw on the existing cloud runner, using computer use to sign in as ali.almadhoob@beyon.com with Outlook verification, and asking Claude through the browser to implement and deploy an Orbit2 title change. Diagnose and fix cloud Harness slowness, including an EC2 upgrade if measurements justify it. No further approval gate is required for this scope. Preserve the personal account and existing work.
+
+### D091 - 2026-09-08 - Contracts production setup is approved
+
+The user chose existing Contracts production and approved completing the cloud development setup without further approval gates. Configure scoped deployment access and tests. The explicit production trial in the current request is Orbit2, not a Contracts application release. Do not deploy an unrelated Contracts change.
+
+Supersedes: D087
 
 ### D092 - 2026-09-08 - Restore Orbit after the cloud deployment trial
 
@@ -649,6 +682,46 @@ The user has signed in with ccw. Test a cloud Claude title change to Orbit2, dep
 ### D093 - 2026-09-08 - Orbit cloud trial must use the deployed source
 
 The runner branch chore-title-orbit1 is older than production image 5fb9ac7. Do not deploy that branch. Build the title-only trial from the exact deployed commit in a separate worktree. Preserve the existing checkout and sessions. Restore the original production image after proof.
+
+### D094 - 2026-09-09 - Cloud is an interactive workspace with approved deployment
+
+The user approved the cloud simplification plan on 2026-09-09. Upgrade the existing runner to an 8-vCPU, 32-GiB general-purpose VM. Make direct cloud work behave like local Harness, preserve optional Orbit automation, align harness folders and versions, complete the prepared Orbit deployment, and prove a real task locally and in cloud. Add yas as a separate Claude login profile without changing ccp or ccw. Build and deploy authorizes the agreed project release without another routine approval. Preserve existing project work and account credentials.
+
+### D095 - 2026-09-09 - Marketing template reuses the shared harness
+
+Discuss the marketing template before implementation. Keep the shared factory memory, tickets, grilling, and verification concepts. Reuse existing marketing skills and useful parts of batelco2. Keep company details separate so each company can customize the template. Build only missing parts. The user does not want Lavish as a requirement for this marketing workflow. Use Luna agents to assess the supplied sources.
+
+### D096 - 2026-09-09 - Marketing template starts general and covers all marketing
+
+The user wants a general marketing template with no company setup yet. The template guides each future user through grilling to configure their company, goals, channels, tools, and working rules. Scope covers all marketing activities, not only images or content generation. There is no Batelco plan to request. The batelco2 project is a reference for reusable production methods only. This clarifies D095. Continue discussion before implementation.
+
+### D097 - 2026-09-09 - Create a general marketing workspace on the Desktop
+
+After the marketing template implementation and verification, create /Users/alihussain/Desktop/marketing from that template. Keep it company-neutral and ready for setup through grilling. Do not configure a company or provider account.
+
+### D098 - 2026-09-10 - Cloud Claude launchers use bypass mode
+
+The user requests bypass-permissions mode, not auto mode, for ccw, ccp, and yas on the existing cloud Harness runner. Preserve their separate account profiles, credentials, and running sessions. This changes launcher permissions only, not AWS access or project deployment scope.
+
+### D099 - 2026-09-11 - Orbit deployment skill stays on the cloud runner
+
+The user wants cloud Orbit agents to use orbit-release through a cloud-only skill. Do not install this skill in local agent catalogs or shared templates. Do not remove other cloud projects without resolving the keep list and deletion scope.
+
+### D100 - 2026-09-11 - Each cloud project gets a Git-ignored deployment skill
+
+After a cloud project has its release command and access set up, create a project-specific deployment skill on that runner and ignore it in Git. Keep it out of shared templates and local setups. Apply to Orbit now; do not configure other projects before their setup.
+
+### D101 - 2026-09-11 - Cloud Harness lists only Orbit
+
+The user requests only /home/ubuntu/projects/orbit in the cloud Harness list. Hide factory-todo, harness-proof-cloud, madhoobdev, madhoobing-harness, orbit-C016, and todolist. Preserve all folders and agent services. A later explicit add can restore a hidden project.
+
+### D102 - 2026-09-11 - Milestone filters before named scopes
+
+The user chose milestone filtering only for now. The board must also show what each milestone is about. Keep legacy projects compatible. Named scopes and session filters are outside this change.
+
+### D103 - 2026-09-11 - The board supports multiple milestone selections
+
+The user requires multiple milestone selections. Show tickets from any selected milestone and keep each selected milestone description available. Named scopes remain outside this change.
 
 ### D104 - 2026-09-12 - Speed up the harness without weaker proof
 

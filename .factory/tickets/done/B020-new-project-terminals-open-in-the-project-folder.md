@@ -27,3 +27,11 @@ The terminal client sets cwd but blindly attaches to the server's restored works
 ## Checks
 
 - 2026-09-08 green: npm run build - exit 0, npm run typecheck - exit 0, npm test - exit 0, 87/87, node scripts/dock-check.mjs - exit 0, 20/20 within check, npm exec electron-builder -- --mac - exit 0, npm run check:signing - exit 0, npm run check:packaged - exit 0, 14/14, node scripts/evidence-check.mjs - exit 0, 16/16, node scripts/source-control-check.mjs - exit 0, 15 checks, node scripts/context-menu-check.mjs - exit 0, 2/2, node scripts/paste-check.mjs - exit 0, 3/3, node scripts/web-check.mjs - exit 0, 79/79, codesign --verify --deep --strict /Applications/Harness.app - exit 0, git diff --check - exit 0
+
+## Commits
+
+- ffa788d B020: Open project terminals in their own workspace
+
+## Evidence
+
+- 2026-09-08 .factory/artifacts/verify-B020.md

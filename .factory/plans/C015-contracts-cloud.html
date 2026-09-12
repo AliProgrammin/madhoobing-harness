@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contracts on cloud Harness</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0E1013;color:#E8EBF1;font:16px/1.6 ui-sans-serif,-apple-system,system-ui,sans-serif}main{max-width:880px;margin:auto;padding:40px 24px 70px}h1{font-size:34px;line-height:1.15}h2{font-size:21px}section{background:#15181D;border:1px solid #252A33;border-radius:14px;padding:24px;margin:20px 0}p,li{overflow-wrap:anywhere}li{margin:10px 0}.label,a{color:#8A7DFF}.note{border-left:4px solid #FFB020}code{font-size:.9em}small{color:#A8B0BF}
+</style></head><body><main>
+<p class="label">C015 / Production setup</p><h1>Contracts runs from your cloud Harness</h1>
+<p>Use the existing production app. Keep the same Harness interface. Give Claude a separate Contracts project on the current runner.</p>
+<section><h2>What you chose</h2><p>No staging environment. Production stays at <a href="https://dp96mbyrcrpzo.cloudfront.net">the existing Contracts URL</a>. Deployment runs only after your explicit ship instruction.</p></section>
+<section><h2>Setup work</h2><ol>
+<li>Add a separate checkout and Claude session for <code>Beyon-TeamAI/beyon-contracts</code>. Preserve Orbit and all other sessions.</li>
+<li>Add a repository-specific deploy key. Keep personal credentials off the runner.</li>
+<li>Install dependencies. Run the declared checks and build the Linux container with isolated test data.</li>
+<li>Configure deployment permissions for the Contracts resources in <code>eu-west-1</code>. Do not grant account-wide CDK administrator access.</li>
+<li>Record the production deployment command, source commit checks, health checks, and image rollback procedure in the project.</li>
+</ol></section>
+<section><h2>Proof before handoff</h2><p>Check that the project opens in cloud Harness and that Claude can use its files. Check the build and deployment permissions from the runner. Review permissions independently, including access that must fail.</p><p>Inspect the deployment plan without executing a production change. Report any baseline test failure or missing access by name.</p></section>
+<section class="note"><h2>Production limits</h2><p>This setup does not deploy an image, run a migration, or create test contracts in production. A live deployment proof requires your next explicit ship instruction.</p><p>Containers run migrations at startup. An image rollback does not undo a database migration.</p><p>The latest GitHub deployment failed at AWS authentication. Check that path before enabling pushes to main. Do not create a second automatic deployment route.</p></section>
+<section><h2>Approval</h2><p>Approve this setup to allow the repository key, cloud project, dependencies, and scoped production deployment permissions. Production application changes remain outside this setup.</p><p>Send <strong>go ahead with this setup</strong>, or mark any change in Lavish.</p></section>
+<small>Matches the existing Harness colors and typography. This is a setup plan, not a new interface.</small>
+</main></body></html>

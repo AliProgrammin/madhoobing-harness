@@ -32,3 +32,7 @@ An initial backup command used a duplicate relative folder and failed with "No s
 ## Checks
 
 - 2026-09-08 green: npm run dist - exit 0; signing checks and 14/14 packaged checks passed, npm run typecheck - exit 0, codesign --verify --deep --strict /Applications/Harness.app - exit 0, shasum -a 256 - installed and rebuilt app archives match, Server PID check - all 16 original servers alive
+
+## Commits
+
+- acc2452 C013: Rebuild and reinstall the local Harness app
