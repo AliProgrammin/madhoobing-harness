@@ -24,3 +24,7 @@ The CLI can run the named checks itself and write a repository-wide receipt that
 ## Notes
 
 Decision D105: the user chose that the command runs the checks itself. Reuse the receipt contract the reminder already validates. Optional `--label <id>` names the file; default is the milestone id or the date. `--scope` defaults to repository; a scoped receipt takes an array of paths and never advances the anchor.
+
+## Checks
+
+- 2026-09-12 green: npm test (madhoob-harness) - 382 passed, npm test (madhoobing-harness-ui) - 111 passed, node --check bin/factory.mjs

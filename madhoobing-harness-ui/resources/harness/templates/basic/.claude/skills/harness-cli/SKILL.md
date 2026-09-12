@@ -58,15 +58,20 @@ something a person must supply. Neither command is a substitute for awaiting you
 
 ## Check receipts
 
-`./factory ticket checks <id> --receipt <path>` records caller-reported JSON evidence.
-The CLI does not execute the command or independently verify the report. Include `command`,
-`environment`, `revision` (the full git commit ID), `worktree` (`clean` or a SHA256 digest of
-the tested worktree), `scope` (a nonempty array), `exitCode: 0`, `startedAt` (an ISO timestamp)
-and `durationMs`. Keep secrets out of the command and environment description.
-Use the actual execution result; a remembered green result is not a new run.
-A receipt never grants automatic trust or reuse. Check that source, dependencies, environment
-and acceptance criteria still match before using earlier evidence. A ticket receipt does not
-advance the repository verification anchor; the `verify` skill defines that separate record.
+Two kinds of receipt exist. `./factory verify run "<command>"...` is the one the CLI writes
+itself: it runs each check in the project root, records the real exit code and duration, the
+full commit, the worktree state and the machine, and writes
+`.factory/artifacts/verify-<label>.json`. A failing check makes the result `fail` and the
+command exits 1. Run it at a boundary with the project's full checks, commit the receipt, and
+the push reminder anchors on that revision. Use `--scope <paths>` for a receipt that proves one
+surface only; it never moves the anchor. Use `--label <id>` to name the file after the milestone.
+
+`./factory ticket checks <id> --receipt <path>` records caller-reported JSON evidence on a
+ticket. The CLI does not execute that command. Include `command`, `environment`, `revision`
+(the full git commit ID), `worktree` (`clean` or a SHA256 digest), `scope` (a nonempty array),
+`exitCode: 0`, `startedAt` (an ISO timestamp) and `durationMs`. Keep secrets out of it.
+A ticket receipt never grants reuse and never advances the repository anchor. Check that source,
+dependencies, environment and acceptance criteria still match before using earlier evidence.
 
 ## The progress report
 

@@ -132,10 +132,19 @@ A ticket check receipt or a scoped report is evidence for its named scope, not p
 repository. The reminder accepts a repository anchor only from a committed
 `.factory/artifacts/verify-*.json` file with `scope: "repository"`, `result: "pass"`, the full
 tested commit in `revision`, a nonempty `environment`, and a nonempty `checks` array of
-`command` and `exitCode: 0` entries. Record only checks actually run against that commit.
-Markdown reports and partial checks do not advance this anchor. Do not create a repository-wide
-receipt for a ticket or milestone subset. An anchor records a claim; it does not authorize reuse
-of old proof after code, dependencies, environment or acceptance criteria change.
+`command` and `exitCode: 0` entries. `./factory verify run "<command>"...` writes that file by
+running the project's full checks itself, so use it at the boundary and commit the receipt:
+
+```
+./factory verify run --label M4 "npm test" "npm run typecheck" "npm run build"
+git add .factory/artifacts/verify-M4.json && git commit -m "Record verification receipt"
+```
+
+Do not write that file by hand and do not run it for a ticket or milestone subset with
+`--scope repository`; a subset takes `--scope <paths>` and never moves the anchor. Markdown
+reports and partial checks do not advance it either. An anchor records what passed on one commit;
+it does not authorize reuse of old proof after code, dependencies, environment or acceptance
+criteria change.
 
 Fresh eyes can be wrong. A finding is a claim, not a fact: reproduce it yourself before rewriting
 code around it. What this buys is not certainty, it is a second opinion that has no stake in the

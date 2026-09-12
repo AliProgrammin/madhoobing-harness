@@ -29,8 +29,8 @@ can run. Git hooks run through git when configured.
 Do not claim that a markdown instruction enforces a runtime action.
 
 ## The factory CLI
-`./factory` holds this project's work and tells you what to pick up next. It never runs your checks
-and never decides whether anything passed.
+`./factory` holds this project's work and tells you what to pick up next. It runs a check only
+when you ask for a receipt with `./factory verify run`, and it never decides whether work is finished.
 
 Run `./factory help` before your first call each session: it prints the commands and where every
 path lives, so you look a path up instead of guessing one. The `harness-cli` skill has the loop, the

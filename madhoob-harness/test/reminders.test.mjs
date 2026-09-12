@@ -256,3 +256,36 @@ test("outside a git repository, and with no board, it says nothing and exits 0",
     assert.equal(r, "");
   }
 });
+
+test("a committed receipt from verify run anchors the reminder at its revision", () => {
+  const { dir, git } = project();
+  factory(["ticket", "new", "work"], dir);
+  stop(dir);
+  // Code before the receipt is covered by it; code after is the pile.
+  fs.writeFileSync(path.join(dir, "src/before.js"), "export const before = true;\n");
+  git("add", "-A");
+  git("commit", "-qm", "F001 before");
+  factory(["verify", "run", "--label", "M1", "node -e 0", "--json"], dir);
+  git("add", "-A");
+  git("commit", "-qm", "F001 receipt");
+  fs.writeFileSync(path.join(dir, "src/after.js"), "export const after = true;\n");
+  factory(["ticket", "move", "F001", "done"], dir);
+  const note = stop(dir);
+  assert.match(note, /Since the last verification/);
+  assert.match(note, /src\/after\.js/);
+  assert.ok(!/src\/before\.js/.test(note), "code the receipt covered is not in the pile");
+});
+
+test("a failing receipt from verify run never anchors the reminder", () => {
+  const { dir, git } = project();
+  factory(["ticket", "new", "work"], dir);
+  stop(dir);
+  fs.writeFileSync(path.join(dir, "src/unproved.js"), "export const unproved = true;\n");
+  git("add", "-A");
+  git("commit", "-qm", "F001 code");
+  assert.throws(() => factory(["verify", "run", "--label", "M1", "node -e \"process.exit(2)\"", "--json"], dir), /exit/i, "a failing check exits non-zero");
+  git("add", "-A");
+  git("commit", "-qm", "F001 failed receipt");
+  factory(["ticket", "move", "F001", "done"], dir);
+  assert.match(stop(dir), /No repository-wide verification receipt is recorded/);
+});

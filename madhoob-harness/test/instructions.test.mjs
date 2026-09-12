@@ -33,7 +33,7 @@ test('verification keeps independent boundaries and requires targeted defect ret
   assert.match(verify, /Spawn a subagent/)
   assert.match(verify, /rerun the failing check and affected user journey/)
   assert.match(verify, /at most two proof-fix rounds/)
-  assert.match(verify, /Do not create a repository-wide\nreceipt for a ticket or milestone subset/)
+  assert.match(verify, /Do not write that file by hand and do not run it for a ticket or milestone subset/)
   assert.doesNotMatch(verify, /never themselves\nre-verified/)
 })
 

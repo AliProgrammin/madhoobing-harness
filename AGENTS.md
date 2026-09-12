@@ -29,8 +29,8 @@ can run. Git hooks run through git when configured.
 Do not claim that a markdown instruction enforces a runtime action.
 
 ## The factory CLI
-`./factory` holds this project's work and tells you what to pick up next. It never runs your checks
-and never decides whether anything passed.
+`./factory` holds this project's work and tells you what to pick up next. It runs a check only
+when you ask for a receipt with `./factory verify run`, and it never decides whether work is finished.
 
 Run `./factory help` before your first call each session: it prints the commands and where every
 path lives, so you look a path up instead of guessing one. The `harness-cli` skill has the loop, the
@@ -59,8 +59,11 @@ the current goal first, and once the answer is the only thing left, ask it and s
 the user is gone. A question then is recorded with `./factory ticket wait <id> "<what>"`, and the
 rest of the goal goes on.
 
-`.factory/config` says which mode this project runs in. In `mode: cloud` the user is not at a
-keyboard at all: every question goes through `./factory ticket wait`, and the report goes out
+`.factory/config` selects the work mode, independent of the machine location. `mode: local`
+means direct work with the user, including the browser-hosted Harness on a remote machine.
+`mode: cloud` means unattended work, such as the optional Orbit factory. These workflows must
+use separate checkouts, boards, and agent sessions. The web UI does not need the Orbit bridge.
+In `mode: cloud` the user is not at a keyboard at all: every question goes through `./factory ticket wait`, and the report goes out
 through the same channel, `.factory/state/outbox.jsonl`. Claude Code hooks refuse direct questions
 and dangerous commands. Other runtimes must follow these rules without those Claude hooks. When `.factory/config` names `deploy: staging`,
 a deploy to this project's staging is allowed there, and a deploy to nothing else. In cloud mode there is no approval step either: nobody is there to give one. Write the plan into the ticket as text, print the handoff line, and build.
@@ -292,8 +295,10 @@ during grilling, before it gets built.
 ## Skills this project learned
 Written by this project's own agents from their experience here, and read like any other skill:
 
-- `cloud-release-proof` - compare cloud source with the live release and collect proof before restoring it (learned from C016, B023)
-- `mac-runtime-access` - diagnose access in the affected runtime and verify the Mac package signature (learned from C009)
+- `cloud-release-proof` - compare cloud source with the live release and collect proof before restoring it (learned from C016, B023, C019)
+- `mac-runtime-access` - diagnose access in the affected runtime and verify the Mac package signature (learned from C009, B015, F037, B017, C013, C014)
+- `project-terminal-workspace` - bind a project dock to its named terminal workspace and test restored sessions (learned from B020)
+- `template-overlay-release` - release a template overlay through the CLI and app (learned from F042)
 - `terminal-clipboard-qa` - test terminal clipboard events at xterm's real input boundary (learned from B024)
 
 <!-- /factory:skills -->

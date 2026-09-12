@@ -55,3 +55,66 @@ test('a receipt preserves the tested revision, scope, environment and timing wit
     assert.equal(run(root, 'ticket', 'checks', 'F001', '--receipt', file).error.code, 'bad-receipt');
   }
 });
+
+// verify run is the one place the CLI runs a check. The receipt it writes is what the
+// reminder anchors on, so the fields the reminder validates are the ones asserted here.
+function repo(t) {
+  const root = project(t);
+  const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  git('add', '-A');
+  git('commit', '-qm', 'initial');
+  return { root, git };
+}
+
+test('verify run executes the checks and writes a passing repository receipt', (t) => {
+  const { root, git } = repo(t);
+  const r = run(root, 'verify', 'run', '--label', 'M1', 'node -e 0', 'node -e "console.log(7)"');
+  assert.equal(r.code, 0);
+  assert.equal(r.status, 'ok');
+  assert.equal(r.path, path.join('.factory', 'artifacts', 'verify-M1.json'));
+  const receipt = JSON.parse(fs.readFileSync(path.join(root, r.path), 'utf8'));
+  assert.equal(receipt.scope, 'repository');
+  assert.equal(receipt.result, 'pass');
+  assert.equal(receipt.revision, git('rev-parse', 'HEAD').stdout.trim());
+  assert.equal(receipt.worktree, 'clean');
+  assert.equal(receipt.attestation, 'executed');
+  assert.match(receipt.environment, /node v/);
+  assert.equal(receipt.checks.length, 2);
+  assert.deepEqual(receipt.checks.map((c) => c.exitCode), [0, 0]);
+  assert.match(receipt.checks[1].tail, /7/);
+  assert.ok(Number.isFinite(Date.parse(receipt.startedAt)) && receipt.durationMs >= 0);
+  assert.match(r.next, /git add .factory\/artifacts\/verify-M1.json/);
+});
+
+test('verify run records a failing check, exits 1 and names the command', (t) => {
+  const { root } = repo(t);
+  const r = run(root, 'verify', 'run', '--label', 'bad', 'node -e "process.exit(3)"', 'node -e 0');
+  assert.equal(r.code, 1);
+  assert.equal(r.status, 'fail');
+  assert.deepEqual(r.failed, ['node -e "process.exit(3)"']);
+  const receipt = JSON.parse(fs.readFileSync(path.join(root, '.factory/artifacts/verify-bad.json'), 'utf8'));
+  assert.equal(receipt.result, 'fail');
+  assert.deepEqual(receipt.checks.map((c) => c.exitCode), [3, 0]);
+});
+
+test('verify run hashes a dirty worktree and keeps a scoped receipt scoped', (t) => {
+  const { root } = repo(t);
+  fs.writeFileSync(path.join(root, 'dirty.txt'), 'x\n');
+  const r = run(root, 'verify', 'run', '--label', 'dirty', '--scope', 'src, test', 'node -e 0');
+  assert.equal(r.code, 0);
+  assert.match(r.receipt.worktree, /^[a-f0-9]{64}$/);
+  assert.deepEqual(r.receipt.scope, ['src', 'test']);
+  assert.match(r.next, /never moves the repository anchor/);
+});
+
+test('verify run refuses without a check and outside a repository', (t) => {
+  const { root } = repo(t);
+  assert.equal(run(root, 'verify', 'run').error.code, 'bad-args');
+  assert.equal(run(root, 'verify', 'run', '--label', 'a b', 'node -e 0').error.code, 'bad-args');
+  const bare = project(t);
+  assert.equal(run(bare, 'verify', 'run', 'node -e 0').error.code, 'not-a-repository');
+  assert.equal(fs.existsSync(path.join(bare, '.factory/artifacts')) && fs.readdirSync(path.join(bare, '.factory/artifacts')).some((f) => f.startsWith('verify-')), false);
+});
