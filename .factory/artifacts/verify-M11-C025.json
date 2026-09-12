@@ -1,0 +1,30 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "d685747db096fdfc2842039c75ed88c61c3f5f2d",
+  "worktree": "clean",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-09-12T07:10:03.231Z",
+  "durationMs": 71033,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && npm test",
+      "exitCode": 0,
+      "durationMs": 61724,
+      "tail": "uration_ms: 1627.634041\n  type: 'test'\n  ...\n# Subtest: the tested revision, not the report commit, anchors the diff\nok 351 - the tested revision, not the report commit, anchors the diff\n  ---\n  duration_ms: 706.990667\n  type: 'test'\n  ...\n# Subtest: a blocked required ticket prevents a milestone-close reminder\nok 352 - a blocked required ticket prevents a milestone-close reminder\n  ---\n  duration_ms: 669.741291\n  type: 'test'\n  ...\n# Subtest: it stays silent when there is nothing to say\nok 353 - it stays silent when there is nothing to say\n  ---\n  duration_ms: 842.802084\n  type: 'test'\n  ...\n# Subtest: pre-push warns and lets the push through\nok 354 - pre-push warns and lets the push through\n  ---\n  duration_ms: 936.488125\n  type: 'test'\n  ...\n# Subtest: outside a git repository, and with no board, it says nothing and exits 0\nok 355 - outside a git repository, and with no board, it says nothing and exits 0\n  ---\n  duration_ms: 350.929875\n  type: 'test'\n  ...\n# Subtest: a committed receipt from verify run anchors the reminder at its revision\nok 356 - a committed receipt from verify run anchors the reminder at its revision\n  ---\n  duration_ms: 833.044875\n  type: 'test'\n  ...\n# Subtest: a failing receipt from verify run never anchors the reminder\nok 357 - a failing receipt from verify run never anchors the reminder\n  ---\n  duration_ms: 764.165791\n  type: 'test'\n  ...\n1..357\n# tests 382\n# suites 0\n# pass 382\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 61580.929666"
+    },
+    {
+      "command": "cd madhoobing-harness-ui && npm run typecheck",
+      "exitCode": 0,
+      "durationMs": 1126,
+      "tail": "\n> madhoobing-harness-ui@0.1.0 typecheck\n> tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    },
+    {
+      "command": "cd madhoobing-harness-ui && npm test",
+      "exitCode": 0,
+      "durationMs": 8180,
+      "tail": "072ms\n   ✓ polls board paths only and receives a handoff created after startup 1072ms\n ✓ test/web-state.test.ts (4 tests) 4ms\n ✓ test/web-bridge.test.ts (5 tests) 22ms\n ✓ test/sanitize.test.ts (3 tests) 19ms\n ✓ test/board-milestone.test.tsx (2 tests) 133ms\n ✓ test/behind.test.ts (7 tests) 1219ms\n   ✓ a dry run names what update would write and writes none of it; the real run writes it 404ms\n ✓ test/core.test.ts (9 tests) 2407ms\n   ✓ the core folder > hands market projects to the marketing template for create and init 995ms\n   ✓ the host > gets every push: a handoff url reaches the page and the browser through it 1166ms\n ✓ test/git.test.ts (16 tests) 7529ms\n   ✓ stages, previews, unstages and commits on an unborn branch 1442ms\n   ✓ handles partial staging, deleted files, and stale commit snapshots 814ms\n   ✓ parses renamed paths and unstages both sides 396ms\n   ✓ reports outgoing commits with configured upstream and no-upstream state 404ms\n   ✓ reports conflicts and refuses a commit 337ms\n   ✓ honors hooks and leaves the real index intact when a hook rejects 847ms\n   ✓ keeps concurrent staging out of a reviewed commit 745ms\n   ✓ rejects an unchanged index after HEAD moves 313ms\n   ✓ preserves a repository path ending with \" \" 580ms\n   ✓ preserves a repository path ending with \"\\n\" 580ms\n\n Test Files  21 passed (21)\n      Tests  111 passed (111)\n   Start at  10:11:06\n   Duration  7.87s (transform 650ms, setup 0ms, collect 1.69s, tests 14.13s, environment 2.91s, prepare 1.36s)"
+    }
+  ],
+  "attestation": "executed"
+}
