@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check finished work against what was asked using a subagent that never saw how it was built, then triage what it finds - Done-when breakers become tickets, the rest is parked. Use at a boundary - a milestone end, before a push, or a high-risk ticket on its own - and always before telling the user a milestone is done.
+description: Use at a milestone end, before a push, or for a high-risk ticket involving security, tenant isolation, payments, destructive data work or production. Do not invoke for each low- or normal-risk ticket or start another blind review for each finding.
 menu: a subagent that never saw your work checking it against what was asked
 order: 4
 harness: true
@@ -30,9 +30,10 @@ up to a broken outcome, and that gap is invisible from inside any one of them.
 
 Weigh it up: how much would break if this is wrong, how far the change reaches, how much of it you
 would have to unpick later, and how confident you honestly are. A rename with the project's checks
-green needs nothing from this skill. A payment flow needs it even alone on a ticket. Measured on
-2026-09-02, per-ticket verification and its rework took 59 percent of the agent hours. That is
-what the boundary rule buys back.
+green needs nothing from this skill. A payment flow needs it even alone on a ticket.
+Normal work needs its own checks plus one review against acceptance criteria; that review can be
+a structured self-review. Low-risk work needs its direct check. These routes do not waive a later
+integration check at the milestone or push boundary.
 
 **Done when:** you can say what you are verifying and why you stopped here rather than somewhere
 else.
@@ -103,8 +104,14 @@ in the milestone's own file, for the user to promote. Work with no milestone par
 Tickets filed inside a milestone reference it, so the milestone is not finished while they are
 open.
 
-One blind pass per boundary is the norm. Findings are triaged and filed, never themselves
-re-verified.
+One blind pass per boundary is the norm. Do not start a new full blind review for each finding.
+Reproduce each accepted defect, fix it, then rerun the failing check and affected user journey.
+A targeted retest is required; it is not another full blind review.
+
+A milestone gets at most two proof-fix rounds. Append "Proof rounds: N" to its file after each.
+After the second round, park remaining findings in the milestone and name the incomplete outcomes
+in the report. Continue the next planned milestone only if the session goal needs it.
+Do not call a required outcome complete while its check still fails.
 
 **Done when:** every Done-when breaker is a ticket naming its evidence, and the rest is parked.
 
@@ -120,6 +127,15 @@ re-verified.
 what, and what it found.
 
 ## The limit
+
+A ticket check receipt or a scoped report is evidence for its named scope, not proof of the whole
+repository. The reminder accepts a repository anchor only from a committed
+`.factory/artifacts/verify-*.json` file with `scope: "repository"`, `result: "pass"`, the full
+tested commit in `revision`, a nonempty `environment`, and a nonempty `checks` array of
+`command` and `exitCode: 0` entries. Record only checks actually run against that commit.
+Markdown reports and partial checks do not advance this anchor. Do not create a repository-wide
+receipt for a ticket or milestone subset. An anchor records a claim; it does not authorize reuse
+of old proof after code, dependencies, environment or acceptance criteria change.
 
 Fresh eyes can be wrong. A finding is a claim, not a fact: reproduce it yourself before rewriting
 code around it. What this buys is not certainty, it is a second opinion that has no stake in the

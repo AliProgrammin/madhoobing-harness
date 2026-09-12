@@ -203,7 +203,7 @@ function parseArgs(argv) {
     const name = a.slice(2);
     if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1526,13 +1526,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "18";
+const VERSION = "19";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  19: "review follows risk, check receipts preserve scope, and approved work skips repeated planning",
   18: "the marketing template guides company setup and supports marketing work through shared tickets, memory, and selected skills",
   17: "interactive remote work uses local mode; unattended Orbit work uses a separate cloud-mode checkout",
   16: "Codex tracks opened Lavish pages before polling and preserves custom review state directories",
@@ -2920,7 +2921,26 @@ function cmdTicketChecks(root, positional, flags) {
   if (!id) {
     fail("bad-args", `${FACTORY} ticket checks <id> "<command>"...   # the checks you ran and watched exit 0`);
   }
-  const ran = commands.flatMap((c) => String(c).split(",")).map((c) => c.trim()).filter(Boolean);
+  let receipt = null;
+  if (flags.receipt) {
+    try {
+      receipt = JSON.parse(fs.readFileSync(path.resolve(root, flags.receipt), "utf8"));
+    } catch {
+      fail("bad-receipt", "the check receipt must be a readable JSON file");
+    }
+    const text = (s) => typeof s === "string" && s.trim() && !/[\r\n]/.test(s);
+    if (!receipt || !text(receipt.command) || !text(receipt.environment) ||
+        !/^[a-f0-9]{40,64}$/.test(receipt.revision || "") ||
+        !(receipt.worktree === "clean" || /^[a-f0-9]{64}$/.test(receipt.worktree || "")) ||
+        !Array.isArray(receipt.scope) || !receipt.scope.length || !receipt.scope.every(text) ||
+        receipt.exitCode !== 0 || !Number.isFinite(receipt.durationMs) || receipt.durationMs < 0 ||
+        !text(receipt.startedAt) || !Number.isFinite(Date.parse(receipt.startedAt))) {
+      fail("bad-receipt", "receipt needs command, environment, revision, worktree (clean or SHA-256), scope, exitCode 0, startedAt and durationMs");
+    }
+    // Keep only the contract, not arbitrary fields or secrets from a caller's file.
+    receipt = Object.fromEntries(["command", "environment", "revision", "worktree", "scope", "exitCode", "startedAt", "durationMs"].map((key) => [key, receipt[key]]));
+  }
+  const ran = [...commands, ...(receipt ? [receipt.command] : [])].map((c) => String(c).trim()).filter(Boolean);
   if (!ran.length) {
     fail("bad-args", "name the commands you ran and watched exit 0", {
       command: `${FACTORY} ticket checks ${id} "pnpm lint" "pnpm typecheck" "pnpm test:cov" "pnpm build"`,
@@ -2932,8 +2952,13 @@ function cmdTicketChecks(root, positional, flags) {
     const line = `- ${today()} green: ${ran.join(", ")}`;
     const lines = flags.clear ? [line] : [...readSection(root, ticket, "Checks").filter((l) => l !== line), line];
     setSection(root, ticket, "Checks", lines);
+    if (receipt) {
+      const entry = `- ${JSON.stringify(receipt)}`;
+      const receipts = readSection(root, ticket, "Check receipts");
+      setSection(root, ticket, "Check receipts", [...receipts.filter((line) => line !== entry), entry]);
+    }
     out(
-      { status: "ok", command: "ticket checks", item: ticket.id, date: today(), checks: ran, path: ticket.path },
+      { status: "ok", command: "ticket checks", item: ticket.id, date: today(), checks: ran, receipt, attestation: "caller-reported", path: ticket.path },
       `${ticket.id}  checks recorded: ${ran.join(", ")}`,
     );
   });
@@ -3443,7 +3468,8 @@ function cmdMilestoneList(root) {
         )
         .join("\n")
     : "  no milestones";
-  out({ status: "ok", command: "milestone list", count: milestones.length, milestones }, human);
+  out({ status: "ok", command: "milestone list", count: milestones.length, milestones,
+    open: tickets.filter((t) => OPEN_STATUSES.includes(t.status)).length }, human);
 }
 
 /** Name the tickets a milestone will not ship without.
@@ -4165,7 +4191,7 @@ function cmdNext(root, flags) {
       ? `${FACTORY} ticket move ${pick.id} in-progress`
       : pick.status === "in-progress"
         ? `Finish what ${pick.id} is waiting on, then ${FACTORY} ticket move ${pick.id} in-review.`
-        : `Verify ${pick.id} yourself - the verify skill, browser-qa where there is a UI - then ${FACTORY} ticket move ${pick.id} done.` +
+        : `Review ${pick.id} against its Done when list. Low risk: check it yourself. Normal risk: green checks and one review (your own structured review or a second agent). Use blind verification only at a milestone end, before a push, or for high risk. Use browser-qa for a UI journey. Then ${FACTORY} ticket move ${pick.id} done.` +
           (fs.existsSync(path.join(root, ".claude", "skills", "review-gates"))
             ? " Only at a review gate does it wait: say what you need and stop."
             : parked);
@@ -4268,10 +4294,10 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
     summary: "Create, list, show, move, own, record checks and evidence on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. Moving an in-progress ticket to in-progress again from another session is the deliberate takeover: it re-records the session and says whose it was. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. Moving an in-progress ticket to in-progress again from another session is the deliberate takeover: it re-records the session and says whose it was. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',

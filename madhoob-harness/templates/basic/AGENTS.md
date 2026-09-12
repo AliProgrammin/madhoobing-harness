@@ -40,44 +40,19 @@ Work to a session goal. The goal is what the user asked for: a feature, a bug, o
 whole milestone. Complete the goal and every ticket that goal needs. Do not start an unrelated
 ticket only because it is next on the board.
 
-Take what `next` returns and carry it to `done` yourself. Every result carries a `hint` with the
-exact next command. `plan` means write tickets. `stop` means no board item is ready; it does not
-prove that your running jobs or reviews are finished. Finishing a ticket
-ends the ticket, not the session: while the goal still has work, report the ticket in passing and
-run `next` in the same turn. Agents stop too early, and that is a measured failure, so keep going
-until the goal is done. When the goal is done and what remains belongs to another goal, run
-`./factory goal done "<what you finished>"`, say what you finished, and stop. That command is
-how the stop hook learns this session's goal is over, and it releases this session alone.
+Use the `harness-cli` skill for the work loop, statuses, reports and evidence commands.
+Move a ticket to `in-progress` before building, then `in-review` after green checks and a commit.
+Do not take work owned by a person or a live session. A stale timestamp does not prove a session ended.
+Keep cancelled work as a record with its reason.
 
-When a ticket lands in `done`, tell the user where their request stands: `./factory report`
-with what they asked for in their words, then a few plain bullets - what works now, what comes
-next, what needs them. Less technical than the ticket. The command keeps it at the top of
-`.factory/progress.md`, so a person who was away reads the top and knows. Then put the same
-bullets in your reply, word for word: the command's output is a tool result, and the user never
-sees a tool result.
+At `done`, run `./factory report` with what works, what comes next and what needs the user.
+Repeat those bullets in your reply. Continue only while the session goal needs more work.
+A `next` result of `stop` does not mean your jobs or reviews finished.
+When the goal and its required jobs are complete, run `./factory goal done "<what you finished>"`
+and stop. Do not start unrelated work.
 
-Move the ticket the moment its real state changes: `in-progress` before you build, `in-review`
-when its checks are green and it is committed, before its review. The board and the hook read those folders; work done off the board is work the
-harness cannot see.
-
-Two lanes sit off that flow and `next` returns neither. `blocked` is real work waiting on something
-outside the board. `cancelled` is work nobody wants any more - write why in the ticket, because the
-file is the record of that decision, which is why the work is cancelled and never deleted.
-
-Work the user owns is theirs: `./factory ticket own <id> <who>` hands it over and `next` walks past
-it from then on. A move to `in-progress` records your session on the ticket, so `next` in another
-session walks past it and its stop hook names free work instead. Take a ticket another session
-holds only on purpose, with `./factory ticket move <id> in-progress`, when that session is gone for
-certain - a stale timestamp is not proof.
-
-`milestoneComplete` on a `ticket move` means that milestone is finished, which is one natural place
-to stop and verify. Triage what the verifying finds: a defect that breaks a ticket's "Done when"
-becomes a ticket; everything else goes under a "## Parked findings" heading in the milestone's own
-file, for the user to promote. Work with no milestone parks into
-`.factory/milestones/M000-parked-findings.md`. A milestone gets at most two proof-fix rounds -
-append "Proof rounds: N" to its file after each. After the second, park what remains, name it in
-your report, and take the next planned milestone the goal needs. When the goal needs no more,
-stop and hand back. Report after, not before.
+Use the `verify` skill at a verification boundary. It owns finding triage and the two-round
+proof-fix limit. A required outcome that still fails must be reported as incomplete.
 
 Before the grilling handoff, asking the user a question ends your turn: take the other work in
 the current goal first, and once the answer is the only thing left, ask it and stop. After the handoff,
@@ -93,15 +68,8 @@ through the same channel, `.factory/state/outbox.jsonl`. Claude Code hooks refus
 and dangerous commands. Other runtimes must follow these rules without those Claude hooks. When `.factory/config` names `deploy: staging`,
 a deploy to this project's staging is allowed there, and a deploy to nothing else. In cloud mode there is no approval step either: nobody is there to give one. Write the plan into the ticket as text, print the handoff line, and build.
 
-What a ticket taught you about this project becomes a project skill, and it needs nobody's
-approval. At `done`, ask one question: did this ticket repeat a procedure from another ticket in
-this project, or recover from a dead end? If yes, write `.claude/skills/<name>/SKILL.md` with
-`scope: project`, `learned-from: <the ticket ids>` and a one-line `menu` before the report. A
-skill is a lesson, not a log: the working path, the command that finally worked, the trap to
-avoid - no ticket ids, dates or quoted chat in its body. The move to `done` lists it in this
-agreement under "Skills this project learned", and every later session here reads it. Harness
-skills are the harness's and `update` refreshes them; a project skill is this project's and
-nothing refreshes or removes it.
+At `done`, capture a repeated procedure or a recovered dead end as a project skill before the
+report. No separate approval is needed. The `harness-cli` skill has its format and update rules.
 
 When the user tells you to stop, run `./factory pause`, then stop. The keep-going nudge
 stays quiet until the next `./factory next`. The user's stop outranks the board. The pause is
@@ -129,8 +97,6 @@ One agent builds one ticket that fits in an hour. Delegate only work that truly 
 separate surfaces, separate files, briefs that do not wait on each other. A small, serial or
 tightly coupled change is done inline, or by one implementation agent.
 
-Measured on 2026-09-02 over 35 tickets: a ticket with one agent took 14 minutes at the median.
-A ticket with two or more took 54. Splitting one change across agents costs more than it saves.
 
 The user authorizes delegation when independent work calls for it. Use the subagent tools
 available in the current runtime. If none are available, do the work inline. Do not assume that
@@ -189,10 +155,12 @@ there to answer it. A question that truly could not have been asked then - a cre
 appeared, a decision the build uncovered - goes through `./factory ticket wait`, and the rest
 of the goal goes on.
 
-An approved ticket that is clear is already a plan: build it. Its "Done when" list is the
-requirement set the verification works from. Before the handoff, run the full interview and plan cycle for work that has no ticket yet and
-meets one of the conditions above, and write the result as a ticket. After the handoff, write the
-ticket, record what it needs from the user with `./factory ticket wait`, and go on with the goal.
+An approved ticket that is clear is already a plan: build it. Check its current scope, acceptance
+criteria and access, then start at step 2. Do not repeat settled research, the mock offer or approval.
+This fast path does not waive safety, tests or independent verification at a risk boundary.
+New facts that change scope or authority return to the decision process before the affected action.
+Before the handoff, use `grill` for unclear work. After it, record an unexpected dependency with
+`./factory ticket wait` and continue independent work in the goal.
 
 Write every "Done when" line as something a person can watch pass or fail. "Add validation"
 becomes "invalid input is rejected with a named error, proved by a test". A line like "make it
@@ -213,11 +181,6 @@ its own. It does not run per ticket at low or normal risk. A ticket's proof is i
 several green tickets are checked as one outcome. The harness reminds you at those boundaries; it
 does not force you.
 
-Take the reminder seriously. On 2026-09-01 two tickets read as low and normal. Both passed the
-builder's checks and the orchestrator's own hand-testing. Blind verification failed one of them
-and found five more problems in the other. And measured on 2026-09-02, verification and the
-rework after it took 59 percent of 59 agent hours, most of it per ticket. Both facts are true.
-The boundary is where they meet.
 
 Blind verification is a separate agent that gets the original requirements alone, never the
 implementation plan, and checks the code against them. The orchestrator sends it; a subagent

@@ -8,9 +8,16 @@ order: 3
 
 # Grill
 
+A clear approved brief is already a plan. Check current scope and access, then execute it without
+another research round or approval. New facts that change scope, safety or authority need a decision
+before the affected action. This fast path does not waive checks or external-action limits.
+
 Read the user request, relevant company context, and memory decisions. List the choices that
 change the work. Separate facts that research can answer from decisions only the user can make.
 Research the first group with available sources. Do not ask the user to repeat known facts.
+Use repository evidence and settled decisions first, then current primary sources for unresolved
+external facts. Stop when remaining uncertainty cannot change scope, acceptance, access, safety
+or a costly decision. Put unrelated questions aside.
 
 Cover the objective, audience, deliverables, channel, languages, deadline, budget, owner,
 review needs, measurement, and external actions. Ask only fields relevant to the requested task.

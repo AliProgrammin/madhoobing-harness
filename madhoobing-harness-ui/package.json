@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "npm run embed && electron-vite build && npm run build:web",
-    "build:web": "vite build -c vite.web.config.ts && vite build -c vite.server.config.ts",
+    "build:web": "node scripts/build-proof.mjs start && vite build -c vite.web.config.ts && vite build -c vite.server.config.ts && node scripts/build-proof.mjs finish",
     "web": "npm run build:web && node out/server/index.mjs",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
@@ -23,7 +23,8 @@
     "check:packaged": "node scripts/packaged-check.mjs",
     "check:codex-lavish": "node scripts/codex-lavish-check.mjs",
     "check:source-control": "node scripts/source-control-check.mjs",
-    "check:milestones": "npm run build:web && node scripts/milestone-check.mjs"
+    "check:milestones": "npm run build:web && npm run check:milestones:built",
+    "check:milestones:built": "node scripts/build-proof.mjs check && node scripts/milestone-check.mjs"
   },
   "dependencies": {
     "chokidar": "^4.0.3",

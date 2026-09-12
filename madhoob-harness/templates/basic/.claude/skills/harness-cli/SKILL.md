@@ -56,6 +56,18 @@ tool, then collect and verify its result before ending the task. A timeout or a 
 is not a handoff. Use `ticket block` for a dependency on another ticket and `ticket wait` for
 something a person must supply. Neither command is a substitute for awaiting your own live work.
 
+## Check receipts
+
+`./factory ticket checks <id> --receipt <path>` records caller-reported JSON evidence.
+The CLI does not execute the command or independently verify the report. Include `command`,
+`environment`, `revision` (the full git commit ID), `worktree` (`clean` or a SHA256 digest of
+the tested worktree), `scope` (a nonempty array), `exitCode: 0`, `startedAt` (an ISO timestamp)
+and `durationMs`. Keep secrets out of the command and environment description.
+Use the actual execution result; a remembered green result is not a new run.
+A receipt never grants automatic trust or reuse. Check that source, dependencies, environment
+and acceptance criteria still match before using earlier evidence. A ticket receipt does not
+advance the repository verification anchor; the `verify` skill defines that separate record.
+
 ## The progress report
 
 The user reads `.factory/progress.md`, not the tickets. When a ticket lands in `done`, run
@@ -154,6 +166,7 @@ Claude Code - and a move to `todo` clears it. `next --session <id>` walks past a
 another session holds and returns free work; the stop hook passes its own session id. The ticket
 still counts for its milestone. Moving a held ticket to `in-progress` again from another session is
 the deliberate takeover, and the command says whose it was.
+Take over only when the other session is known to have ended; a stale timestamp is not proof.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket that needs the user - a review gate before the
