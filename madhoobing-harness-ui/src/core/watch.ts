@@ -8,6 +8,7 @@ import chokidar, { type FSWatcher } from 'chokidar'
 import { host } from './host.js'
 
 const watchers = new Map<string, FSWatcher>()
+const timers = new Map<string, NodeJS.Timeout>()
 
 export function watch(id: string, root: string): void {
   if (watchers.has(id)) return
@@ -15,29 +16,32 @@ export function watch(id: string, root: string): void {
   // viewer that happens to be watching opens it. With no viewer the file is just a file,
   // which is why the harness can ship this and still work alone.
   const handoff = path.join(root, '.factory', 'state', 'browser.url')
-  // Watch all of it and decide per event. Excluding state/ through chokidar's `ignored`
-  // meant every file in that directory was skipped at scan time, so the directory was
-  // never watched and a handoff written into it later arrived as nothing at all.
-  // Polling rather than native events: fsevents delivers nothing from inside the desktop app's
-  // main process here, so the board silently stopped updating. A .factory tree is a few
-  // dozen small files, and half a second of staleness costs nothing next to being wrong.
-  const w = chokidar.watch(path.join(root, '.factory'), {
+  // Polling is required in the desktop runtime. Watch its board inputs and the exact
+  // handoff path, including when that file does not exist yet. Artifact and scratch
+  // trees can be large and are not inputs to the board.
+  const factory = path.join(root, '.factory')
+  const inputs = new Set(['tickets', 'milestones', 'memory.md', 'credentials.md', 'config', 'progress.md', 'version', 'cli.mjs', 'state'])
+  const w = chokidar.watch(factory, {
     ignoreInitial: true,
     depth: 4,
+    ignored: (file) => {
+      const relative = path.relative(factory, file)
+      if (!relative || relative.startsWith('..')) return false
+      const [first, second] = relative.split(path.sep)
+      return !inputs.has(first) || (first === 'state' && !!second && second !== 'browser.url')
+    },
     usePolling: true,
     interval: 500,
     binaryInterval: 1000,
   })
   w.on('add', (p) => void takeHandoff(p, handoff, id))
   w.on('change', (p) => void takeHandoff(p, handoff, id))
-  let timer: NodeJS.Timeout | null = null
   const ping = (): void => {
-    if (timer) clearTimeout(timer)
+    clearTimeout(timers.get(id))
     // A ticket move touches several paths at once; one event per burst is enough.
-    timer = setTimeout(() => host().send('project:changed', id), 120)
+    timers.set(id, setTimeout(() => { timers.delete(id); host().send('project:changed', id) }, 120))
   }
-  // Runtime scratch changes constantly and means nothing to the board, so it never
-  // triggers a reload - but it is still watched, which is how the handoff arrives.
+  // A handoff opens the browser; it does not change the board.
   w.on('all', (_event, changed) => {
     if (String(changed).includes(`${path.sep}state${path.sep}`)) return
     ping()
@@ -62,6 +66,8 @@ async function takeHandoff(changed: string, handoff: string, projectId: string):
 }
 
 export function unwatch(id: string): void {
+  clearTimeout(timers.get(id))
+  timers.delete(id)
   const w = watchers.get(id)
   if (!w) return
   void w.close()

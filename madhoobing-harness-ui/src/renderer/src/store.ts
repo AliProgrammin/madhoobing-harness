@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Attention, Behind, LavishSession, Project, ProjectState } from '@shared/types'
+import { attentionOf } from '../../shared/attention'
 
 export type Tab = 'board' | 'artifacts' | 'files' | 'browser'
 export type View = 'lanes' | 'table' | 'board'
@@ -45,6 +46,11 @@ interface State {
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+let pollingPanes = false
+let pollingLavish = false
+let loadVersion = 0
+const refreshing = new Map<string, Promise<void>>()
+const refreshAgain = new Set<string>()
 
 export const useStore = create<State>((set, get) => ({
   projects: [],
@@ -76,55 +82,68 @@ export const useStore = create<State>((set, get) => ({
   },
 
   load: async () => {
+    const version = ++loadVersion
     const [projects, herdr] = await Promise.all([
       window.harness.projects.list(),
       window.harness.herdr.status(),
     ])
-    const list = projects.ok ? projects.data : []
+    if (version !== loadVersion) return
+    if (!projects.ok) {
+      set({ loading: false })
+      return get().say(projects.error)
+    }
+    const list = projects.data
     set({
       projects: list,
+      states: Object.fromEntries(Object.entries(get().states).filter(([id]) => list.some((p) => p.id === id))),
+      attention: attentionOf(list, get().states),
       loading: false,
       herdrRunning: herdr.ok ? herdr.data.running : false,
       herdrInstalled: herdr.ok ? herdr.data.installed : false,
     })
     await Promise.all(list.map((p) => get().refresh(p.id)))
-    const [attn, behind] = await Promise.all([
-      window.harness.project.attention(),
-      window.harness.projects.behind(),
-    ])
-    if (attn.ok) set({ attention: attn.data })
-    if (behind.ok) set({ behind: behind.data })
+    if (version !== loadVersion) return
+    const behind = await window.harness.projects.behind()
+    if (behind.ok && version === loadVersion) set({ behind: behind.data })
   },
 
   // herdr changes without touching the filesystem, so the watcher never hears about it.
   // One pane.list answers for every project, which is cheap enough to ask on a timer.
   pollPanes: async () => {
-    const res = await window.harness.herdr.panes()
-    if (!res.ok) return
-    const byProject = res.data
-    set((s) => {
-      const states = { ...s.states }
-      let changed = false
-      for (const [id, panes] of Object.entries(byProject)) {
-        const before = states[id]
-        if (!before) continue
-        const agent =
-          panes.some((p) => p.state === 'blocked') ? 'blocked'
-          : panes.some((p) => p.state === 'working') ? 'working'
-          : panes.length ? 'idle'
-          : 'unknown'
-        if (JSON.stringify(before.panes) === JSON.stringify(panes) && before.agent === agent) continue
-        states[id] = { ...before, panes, agent }
-        changed = true
-      }
-      return changed ? { states } : {}
-    })
+    if (pollingPanes) return
+    pollingPanes = true
+    try {
+      const res = await window.harness.herdr.panes()
+      if (!res.ok) return
+      const byProject = res.data
+      set((s) => {
+        const states = { ...s.states }
+        let changed = false
+        for (const [id, panes] of Object.entries(byProject)) {
+          const before = states[id]
+          if (!before) continue
+          const agent =
+            panes.some((p) => p.state === 'blocked') ? 'blocked'
+            : panes.some((p) => p.state === 'working') ? 'working'
+            : panes.length ? 'idle'
+            : 'unknown'
+          if (JSON.stringify(before.panes) === JSON.stringify(panes) && before.agent === agent) continue
+          states[id] = { ...before, panes, agent }
+          changed = true
+        }
+        return changed ? { states, attention: attentionOf(s.projects, states) } : {}
+      })
+    } finally { pollingPanes = false }
   },
 
   pollLavish: async () => {
-    const res = await window.harness.lavish.sessions()
-    if (!res.ok) return
-    if (JSON.stringify(get().lavish) !== JSON.stringify(res.data)) set({ lavish: res.data })
+    if (pollingLavish) return
+    pollingLavish = true
+    try {
+      const res = await window.harness.lavish.sessions()
+      if (!res.ok) return
+      if (JSON.stringify(get().lavish) !== JSON.stringify(res.data)) set({ lavish: res.data })
+    } finally { pollingLavish = false }
   },
 
   /** A Lavish page belongs in the app's own browser, not in whichever browser the agent
@@ -146,8 +165,23 @@ export const useStore = create<State>((set, get) => ({
   },
 
   refresh: async (id) => {
-    const res = await window.harness.project.state(id)
-    if (res.ok) set((s) => ({ states: { ...s.states, [id]: res.data } }))
+    if (refreshing.has(id)) {
+      refreshAgain.add(id)
+      return refreshing.get(id)
+    }
+    const task = (async () => {
+      do {
+        refreshAgain.delete(id)
+        const res = await window.harness.project.state(id)
+        if (res.ok) set((s) => {
+          if (!s.projects.some((p) => p.id === id)) return {}
+          const states = { ...s.states, [id]: res.data }
+          return { states, attention: attentionOf(s.projects, states) }
+        })
+      } while (refreshAgain.has(id))
+    })()
+    refreshing.set(id, task)
+    try { await task } finally { refreshing.delete(id); refreshAgain.delete(id) }
   },
 
   open: async (id, tab) => {
@@ -165,8 +199,6 @@ export const useStore = create<State>((set, get) => ({
     if (!res.ok) return get().say(res.error)
     get().say(`${ticket} moved to ${to}`)
     await get().refresh(projectId)
-    const attn = await window.harness.project.attention()
-    if (attn.ok) set({ attention: attn.data })
   },
 
   addProject: async () => {

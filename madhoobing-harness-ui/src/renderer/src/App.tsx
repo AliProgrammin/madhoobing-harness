@@ -36,6 +36,7 @@ export function App(): React.JSX.Element {
   // The agent and the CLI both write .factory while this window is open. The watcher
   // is what keeps the board true without anyone reaching for refresh.
   useEffect(() => window.harness.on('project:changed', (id) => void refresh(id)), [refresh])
+  useEffect(() => window.harness.on('connection:restored', () => void load()), [load])
 
   // An agent handed us a page to show. Open the project it belongs to and put the browser
   // in front, so the user lands on the thing rather than on a notification about it.
@@ -63,12 +64,17 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     const { pollPanes, pollLavish } = useStore.getState()
     const poll = (): void => {
+      if (document.hidden) return
       void pollPanes()
       void pollLavish()
     }
     poll()
     const timer = setInterval(poll, 2500)
-    return () => clearInterval(timer)
+    document.addEventListener('visibilitychange', poll)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', poll)
+    }
   }, [])
 
   useEffect(() => {

@@ -11,6 +11,7 @@ import * as lavish from './lavish.js'
 import { watch, unwatch } from './watch.js'
 import { host } from './host.js'
 import type { Attention, Behind, Project, Status } from '../shared/types.js'
+import { attentionOf } from '../shared/attention.js'
 
 export type Handler = (...args: any[]) => unknown
 
@@ -24,33 +25,9 @@ async function project(id: string): Promise<Project> {
    Three sources, all real: herdr says a pane is blocked, a ticket sits in review
    waiting on a look, or the board is empty and wants a decision. */
 async function attention(): Promise<Attention[]> {
-  const out: Attention[] = []
-  for (const p of await registry.list()) {
-    const state = await projectState(p.id).catch(() => null)
-    if (!state) continue
-    if (state.agent === 'blocked') {
-      const pane = state.panes.find((x) => x.state === 'blocked')
-      out.push({
-        id: `${p.id}:blocked`,
-        projectId: p.id,
-        kind: 'blocked',
-        title: pane?.message || 'An agent is waiting on an answer',
-        meta: `${p.name} · ${pane?.title ?? 'pane'} blocked`,
-        ticket: state.next?.item ?? null,
-      })
-    }
-    for (const t of state.tickets.filter((t) => t.status === 'in-review')) {
-      out.push({
-        id: `${p.id}:${t.id}`,
-        projectId: p.id,
-        kind: 'review',
-        title: t.title,
-        meta: `${p.name} · ${t.id} in review`,
-        ticket: t.id,
-      })
-    }
-  }
-  return out
+  const projects = await registry.list()
+  const states = await Promise.all(projects.map(async (p) => [p.id, await projectState(p.id).catch(() => null)] as const))
+  return attentionOf(projects, Object.fromEntries(states.filter((entry) => entry[1] !== null)) as Record<string, Awaited<ReturnType<typeof projectState>>>)
 }
 
 async function projectState(id: string) {

@@ -4,26 +4,54 @@
 // The wire: a request is {id, channel, args} and its reply {id, ok, data|error}; a push
 // from the server is {event, payload}. Every invoke channel is a request; every push
 // channel is an event.
-import { makeApi, type Call, type On, type PushChannel, type Res } from '@shared/api'
+import { makeApi, type Call, type On, type PushChannel, type Res } from '../../../shared/api'
 
-type Pending = { resolve: (r: Res<any>) => void }
+type Pending = { resolve: (r: Res<any>) => void; timer: ReturnType<typeof setTimeout> }
 
 const pending = new Map<number, Pending>()
 const listeners = new Map<PushChannel, Set<(value: any) => void>>()
 let socket: WebSocket | null = null
-let opened: Promise<void> | null = null
+let opened: Promise<boolean> | null = null
 let nextId = 1
+let disconnected = false
+let retry: ReturnType<typeof setTimeout> | null = null
+const uncertain = 'The connection ended before a reply. The action may have completed. Check its result before you retry.'
 
-function connect(): Promise<void> {
+function connect(): Promise<boolean> {
   if (opened) return opened
+  if (retry) clearTimeout(retry)
   opened = new Promise((resolve) => {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
     const ws = new WebSocket(`${scheme}://${location.host}/ws`)
+    socket = ws
+    let closed = false
+    const fail = (): void => {
+      if (closed) return
+      closed = true
+      clearTimeout(deadline)
+      resolve(false)
+      socket = null
+      opened = null
+      disconnected = true
+      for (const p of pending.values()) {
+        clearTimeout(p.timer)
+        p.resolve({ ok: false, error: uncertain })
+      }
+      pending.clear()
+      retry = setTimeout(() => void connect(), 1000)
+    }
+    const deadline = setTimeout(() => { fail(); ws.close() }, 10_000)
     ws.onopen = () => {
-      socket = ws
-      resolve()
+      if (closed) return
+      clearTimeout(deadline)
+      resolve(true)
+      if (disconnected) {
+        disconnected = false
+        for (const fn of listeners.get('connection:restored') ?? []) fn(undefined)
+      }
     }
     ws.onmessage = (e) => {
+      if (closed) return
       let msg: any
       try {
         msg = JSON.parse(String(e.data))
@@ -34,6 +62,7 @@ function connect(): Promise<void> {
         const p = pending.get(msg.id)
         if (!p) return
         pending.delete(msg.id)
+        clearTimeout(p.timer)
         p.resolve(msg.ok ? { ok: true, data: msg.data } : { ok: false, error: String(msg.error ?? 'Failed') })
       } else if (typeof msg.event === 'string') {
         for (const fn of listeners.get(msg.event as PushChannel) ?? []) fn(msg.payload)
@@ -41,25 +70,30 @@ function connect(): Promise<void> {
     }
     // A dropped socket fails what was in flight and reconnects for what comes next: the
     // server restarting must not leave the page dead until someone reloads it.
-    ws.onclose = () => {
-      socket = null
-      opened = null
-      for (const p of pending.values()) p.resolve({ ok: false, error: 'The server went away.' })
-      pending.clear()
-      setTimeout(() => void connect(), 1000)
-    }
-    ws.onerror = () => ws.close()
+    ws.onclose = fail
+    ws.onerror = () => { fail(); ws.close() }
   })
   return opened
 }
 
 const call: Call = async (channel, ...args) => {
-  await connect()
-  if (!socket) return { ok: false, error: 'The server went away.' }
+  if (!(await connect()) || !socket || socket.readyState !== 1)
+    return { ok: false, error: 'Could not connect to the server. No request was sent.' }
   const id = nextId++
   return new Promise((resolve) => {
-    pending.set(id, { resolve })
-    socket!.send(JSON.stringify({ id, channel, args }))
+    // Project creation installs dependencies and needs a longer, still bounded wait.
+    const timeout = channel === 'projects:create' ? 600_000 : 120_000
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      resolve({ ok: false, error: 'The server did not reply in time. The action may have completed. Check its result before you retry.' })
+    }, timeout)
+    pending.set(id, { resolve, timer })
+    try { socket!.send(JSON.stringify({ id, channel, args })) }
+    catch {
+      clearTimeout(timer)
+      pending.delete(id)
+      resolve({ ok: false, error: uncertain })
+    }
   })
 }
 

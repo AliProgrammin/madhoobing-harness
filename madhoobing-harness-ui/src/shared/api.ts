@@ -24,6 +24,7 @@ export type Call = <T>(channel: string, ...args: unknown[]) => Promise<Res<T>>
 
 /** What a host pushes to the page without being asked. */
 export type PushChannel =
+  | 'connection:restored'
   | 'project:changed'
   | 'preview:console'
   | 'preview:url'
