@@ -57,7 +57,8 @@ function pushNote(dir) {
 }
 
 function verified(dir, git, id = "F001") {
-  fs.writeFileSync(path.join(dir, `.factory/artifacts/verify-${id}.md`), `---\nticket: ${id}\n---\n\nholds\n`);
+  const revision = git("rev-parse", "HEAD").trim();
+  fs.writeFileSync(path.join(dir, `.factory/artifacts/verify-${id}.json`), JSON.stringify({ scope: "repository", revision, result: "pass", environment: "test fixture", checks: [{ command: "fixture check", exitCode: 0 }] }));
   git("add", "-A");
   git("commit", "-qm", `${id} verify report`);
 }
@@ -115,9 +116,7 @@ test("the board running out of open work is a boundary too", () => {
   assert.match(stop(dir, "S2"), /^The board has no open work left\./);
 });
 
-// Two kinds of recorded verification exist and either one moves the anchor: a report under
-// artifacts, and a green check run written into a ticket.
-test("a green check line on a ticket counts as a verification", () => {
+test("a targeted green check cannot hide code from boundary verification", () => {
   const { dir, git } = project();
   verified(dir, git);
   factory(["ticket", "new", "some work", "--json"], dir);
@@ -130,7 +129,75 @@ test("a green check line on a ticket counts as a verification", () => {
   git("add", "-A");
   git("commit", "-qm", "F001 checks");
   for (const to of ["in-progress", "in-review", "done"]) factory(["ticket", "move", "F001", to, "--json"], dir);
-  assert.equal(stop(dir, "S3"), "", "nothing changed since the check ran, so there is nothing to say");
+  assert.match(stop(dir, "S3"), /src\/token\.js/, "the ticket check does not verify the repository");
+});
+
+test("todo and blocked tickets prevent a drained board reminder", () => {
+  for (const lane of ["todo", "blocked"]) {
+    const { dir, git } = project();
+    verified(dir, git);
+    factory(["ticket", "new", "first"], dir);
+    factory(["ticket", "new", "still open"], dir);
+    if (lane === "blocked") factory(["ticket", "move", "F002", lane], dir);
+    factory(["ticket", "move", "F001", "in-progress"], dir);
+    stop(dir);
+    fs.writeFileSync(path.join(dir, "src/pending.js"), "export const pending = 1;\n");
+    factory(["ticket", "move", "F001", "done"], dir);
+    assert.equal(stop(dir), "", lane);
+  }
+});
+
+test("milestone boundaries use required tickets and excuse person-owned work", () => {
+  const { dir, git } = project();
+  verified(dir, git);
+  factory(["milestone", "new", "first"], dir);
+  for (const title of ["required", "optional", "human"]) factory(["ticket", "new", title, "--milestone", "M1"], dir);
+  factory(["ticket", "own", "F003", "Ali"], dir);
+  factory(["milestone", "requires", "M1", "F001", "F003"], dir);
+  stop(dir);
+  fs.writeFileSync(path.join(dir, "src/required.js"), "export const required = true;\n");
+  factory(["ticket", "move", "F001", "done"], dir);
+  assert.match(stop(dir), /^M1 closed\./);
+});
+
+test("a scoped or failed report cannot hide repository changes", () => {
+  for (const fields of [{ scope: "M1", result: "pass" }, { scope: "repository", result: "fail" }]) {
+    const { dir, git } = project();
+    verified(dir, git);
+    factory(["ticket", "new", "work"], dir);
+    stop(dir);
+    fs.writeFileSync(path.join(dir, "src/unverified.js"), "export const unverified = true;\n");
+    git("add", "-A");
+    git("commit", "-qm", "F001 code");
+    fs.writeFileSync(path.join(dir, ".factory/artifacts/verify-M1.json"), JSON.stringify({ ...fields, revision: git("rev-parse", "HEAD").trim(), environment: "test fixture", checks: [{ command: "fixture check", exitCode: 0 }] }));
+    git("add", "-A");
+    git("commit", "-qm", "F001 scoped report");
+    factory(["ticket", "move", "F001", "done"], dir);
+    assert.match(stop(dir), /src\/unverified\.js/);
+  }
+});
+
+test("the tested revision, not the report commit, anchors the diff", () => {
+  const { dir, git } = project();
+  factory(["ticket", "new", "work"], dir);
+  stop(dir);
+  fs.writeFileSync(path.join(dir, "src/after-check.js"), "export const changed = true;\n");
+  // The helper records HEAD but commits the receipt alongside this later source edit.
+  verified(dir, git);
+  factory(["ticket", "move", "F001", "done"], dir);
+  assert.match(stop(dir), /src\/after-check\.js/);
+});
+
+test("a blocked required ticket prevents a milestone-close reminder", () => {
+  const { dir, git } = project();
+  verified(dir, git);
+  factory(["milestone", "new", "first"], dir);
+  for (const title of ["ready", "blocked"]) factory(["ticket", "new", title, "--milestone", "M1"], dir);
+  factory(["ticket", "move", "F002", "blocked"], dir);
+  stop(dir);
+  fs.writeFileSync(path.join(dir, "src/partial.js"), "export const partial = true;\n");
+  factory(["ticket", "move", "F001", "done"], dir);
+  assert.equal(stop(dir), "");
 });
 
 test("it stays silent when there is nothing to say", () => {

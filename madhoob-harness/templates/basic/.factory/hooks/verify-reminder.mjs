@@ -20,8 +20,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-const STATUSES = ["todo", "in-progress", "in-review", "done"];
-
 // Enough named files to picture the pile; past this the count says it better than a list.
 const NAMED = 3;
 
@@ -86,41 +84,17 @@ if (git("rev-parse", "--git-dir").status !== 0) done("");
 
 // ─────────────────────────────────────────── the board
 
-function ticketsIn(status) {
-  try {
-    return fs
-      .readdirSync(path.join(root, ".factory", "tickets", status))
-      .filter((f) => f.endsWith(".md"));
-  } catch {
-    return [];
-  }
-}
-
-// milestone -> {total, open}. The milestone a ticket belongs to is its own frontmatter,
-// which is the only place that fact is written down.
-const milestones = new Map();
-const open = { "in-progress": 0, "in-review": 0 };
-for (const status of STATUSES) {
-  for (const file of ticketsIn(status)) {
-    if (status in open) open[status] += 1;
-    let name = "";
-    try {
-      const text = fs.readFileSync(path.join(root, ".factory", "tickets", status, file), "utf8");
-      name = (text.match(/^milestone:[ \t]*(.*)$/m)?.[1] || "").trim();
-    } catch {
-      continue;
-    }
-    if (!name) continue;
-    const m = milestones.get(name) || { total: 0, open: 0 };
-    m.total += 1;
-    if (status !== "done") m.open += 1;
-    milestones.set(name, m);
-  }
-}
-const closed = [...milestones]
-  .filter(([, m]) => m.total && !m.open)
-  .map(([name]) => name)
-  .sort();
+// Use the CLI's single definition of completion, including required tickets, cancelled
+// work, person ownership, and blocked lanes. This command reads without resuming a goal.
+let board;
+try {
+  const result = spawnSync(process.execPath, [path.join(root, ".factory/cli.mjs"), "milestone", "list", "--json"],
+    { cwd: root, encoding: "utf8", timeout: 10_000, maxBuffer: 4 * 1024 * 1024 });
+  if (result.status !== 0) done("");
+  board = JSON.parse(result.stdout);
+  if (!Number.isInteger(board.open) || !Array.isArray(board.milestones)) done("");
+} catch { done(""); }
+const closed = board.milestones.filter((m) => m.standing?.complete).map((m) => m.id).sort();
 
 // ─────────────────────────────────────────── which boundary, if any
 
@@ -138,7 +112,7 @@ if (push) {
     seen = JSON.parse(fs.readFileSync(store, "utf8"));
   } catch {}
 
-  const drained = !open["in-progress"] && !open["in-review"];
+  const drained = board.open === 0;
   const now = { closed, drained };
 
   // First stop of a session: record where things stand and say nothing. Without this every
@@ -160,29 +134,27 @@ if (push) {
 
 // ─────────────────────────────────────────── what changed since the last verification
 
-// The anchor is the last commit that recorded a verification, and there are two ways to
-// record one: a verify report under artifacts, and a green check run written into a
-// ticket's `## Checks`. Both are tracked text, so git knows when each was last written and
-// no scratch state has to be kept.
-function lastCommit(...args) {
-  const r = git("log", "-1", "--format=%H%x09%h%x09%ad", "--date=short", ...args);
-  const line = r.status === 0 ? (r.stdout || "").trim() : "";
-  return line ? line.split("\t") : null;
-}
-// -G asks git for the last commit whose ticket diff added or removed a green check line, so
-// a ticket that merely moved since is not mistaken for evidence. Basic regex, which is what
-// -G takes without -E.
-const CHECK_LINE = "^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] green:";
-const candidates = [
-  lastCommit("--", ".factory/artifacts/verify-*.md"),
-  lastCommit(`-G${CHECK_LINE}`, "--", ".factory/tickets"),
-].filter(Boolean);
-
-// The newest of them. `--is-ancestor` asks git rather than comparing dates, which lie across
-// branches and rebases.
+// Only an explicit repository-wide passing receipt can cover this repository-wide diff.
+// Ticket checks, scoped reports, failed reports and old unscoped prose never advance it.
+// Read committed receipts and use the tested revision, not the later report commit.
 let anchor = null;
-for (const c of candidates)
-  if (!anchor || git("merge-base", "--is-ancestor", anchor[0], c[0]).status === 0) anchor = c;
+const receipts = (git("ls-tree", "-r", "--name-only", "HEAD", "--", ".factory/artifacts").stdout || "")
+  .split("\n").filter((f) => /^\.factory\/artifacts\/verify-[^/]+\.json$/.test(f));
+for (const file of receipts) {
+  try {
+    const receipt = JSON.parse(git("show", `HEAD:${file}`).stdout);
+    if (receipt.scope !== "repository" || receipt.result !== "pass" ||
+        !/^[a-f0-9]{40,64}$/.test(receipt.revision || "") ||
+        typeof receipt.environment !== "string" || !receipt.environment.trim() ||
+        !Array.isArray(receipt.checks) || !receipt.checks.length ||
+        !receipt.checks.every((c) => typeof c.command === "string" && c.command.trim() && c.exitCode === 0) ||
+        git("merge-base", "--is-ancestor", receipt.revision, "HEAD").status !== 0) continue;
+    if (!anchor || git("merge-base", "--is-ancestor", anchor[0], receipt.revision).status === 0) {
+      const result = git("show", "-s", "--format=%H%x09%h%x09%ad", "--date=short", receipt.revision);
+      if (result.status === 0) anchor = result.stdout.trim().split("\t");
+    }
+  } catch { /* Invalid proof cannot hide code. */ }
+}
 
 const from = anchor ? anchor[0] : EMPTY_TREE;
 
@@ -232,7 +204,7 @@ const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const since = anchor
   ? `Since the last verification (${anchor[2]}, ${anchor[1]})`
-  : "No verification is recorded anywhere in this repository, so this is everything";
+  : "No repository-wide verification receipt is recorded, so this is everything";
 
 // Tickets are the better subject when any rode in the pile - they are how the work is
 // named. With none, the files have to speak for themselves.
