@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-09-12 10:11 - C025
+You asked for: give the push reminder a real anchor
+- This repository now carries a passing receipt at commit d685747. The push reminder names only changes after it, instead of every file.
+- Next: the speed tickets you tick on the plan page, then the app rebuild.
+- Needs you: tick the speed tickets on the plan page and press Send to Agent.
+
 ## 2026-09-12 10:09 - C024
 You asked for: make the receipt real so the push reminder has an anchor
 - The CLI now has ./factory verify run. It runs the checks itself and writes a receipt with the real exit codes, the commit and the tree state.
