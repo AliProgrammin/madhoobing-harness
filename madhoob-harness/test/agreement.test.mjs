@@ -1,0 +1,226 @@
+// The working agreement and the rules around it: one question rule, the credentials file kept
+// out of git, no model named anywhere the harness ships, and root copies equal to the template.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.resolve(HERE, "../bin/factory.mjs");
+const REPO = path.resolve(HERE, "../..");
+const BASIC = path.resolve(HERE, "../templates/basic");
+const MARKETING = path.resolve(HERE, "../templates/marketing");
+const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
+
+// A test's session is the one it names, never the terminal's.
+function env() {
+  const e = { ...process.env };
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID", "FACTORY_SESSION"]) delete e[k];
+  return e;
+}
+
+function factory(args, cwd) {
+  const r = spawnSync(process.execPath, [CLI, ...args, "--json"], { cwd, env: env(), encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  return JSON.parse(r.stdout);
+}
+
+function git(cwd, ...args) {
+  return spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+    cwd,
+    env: env(),
+    encoding: "utf8",
+  });
+}
+
+function tmp(t) {
+  // realpath: git answers with symlinks resolved, and a temp directory on macOS is reached
+  // through one.
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "factory-agreement-")));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+/** A project made by `init` on an existing repository, so core.hooksPath is set. */
+function initProject(t) {
+  const dir = tmp(t);
+  assert.equal(git(dir, "init", "-q").status, 0);
+  fs.writeFileSync(path.join(dir, "README.md"), "An existing project.\n");
+  factory(["init", dir], dir);
+  return dir;
+}
+
+const SKILLS_OPEN = "<!-- factory:skills -->";
+const SKILLS_CLOSE = "<!-- /factory:skills -->";
+function withoutRegion(text) {
+  const open = text.indexOf(SKILLS_OPEN);
+  const close = text.indexOf(SKILLS_CLOSE);
+  const body = open !== -1 && close > open ? text.slice(0, open) + text.slice(close + SKILLS_CLOSE.length) : text;
+  return body.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n");
+}
+
+// ─────────────────────────────────────────── F048: secrets stay out of git
+
+test("F048: create and init both gitignore .factory/credentials.md", (t) => {
+  const created = path.join(tmp(t), "app");
+  factory(["create", created], path.dirname(created));
+  assert.ok(fs.existsSync(path.join(created, ".factory/credentials.md")));
+  assert.equal(git(created, "init", "-q").status, 0);
+  assert.equal(git(created, "check-ignore", "-q", ".factory/credentials.md").status, 0, "create ignores it");
+
+  const adopted = initProject(t);
+  assert.equal(git(adopted, "check-ignore", "-q", ".factory/credentials.md").status, 0, "init ignores it");
+});
+
+test("F048: the pre-commit hook refuses a commit that stages .factory/credentials.md", (t) => {
+  const dir = initProject(t);
+  assert.equal(git(dir, "config", "--get", "core.hooksPath").stdout.trim(), ".githooks");
+  assert.ok(fs.statSync(path.join(dir, ".githooks/pre-commit")).mode & 0o111, "git runs pre-commit itself");
+
+  fs.writeFileSync(path.join(dir, ".factory/credentials.md"), "Staging token: s3cret-value\n");
+  assert.equal(git(dir, "add", "-A").status, 0);
+  assert.equal(git(dir, "commit", "-q", "-m", "F001 First commit").status, 0, "an ignored file stays out of a plain add");
+  const head = git(dir, "rev-parse", "HEAD").stdout;
+
+  assert.equal(git(dir, "add", "-f", ".factory/credentials.md").status, 0);
+  const refused = git(dir, "commit", "-q", "-m", "F001 Add the token");
+  assert.notEqual(refused.status, 0, "the commit is refused");
+  assert.match(refused.stderr, /credentials\.md/);
+  assert.doesNotMatch(refused.stderr + refused.stdout, /s3cret-value/, "the refusal never prints the secret");
+  assert.equal(git(dir, "rev-parse", "HEAD").stdout, head, "nothing was committed");
+
+  assert.equal(git(dir, "rm", "-q", "--cached", ".factory/credentials.md").status, 0);
+  fs.writeFileSync(path.join(dir, "notes.md"), "A normal change.\n");
+  assert.equal(git(dir, "add", "notes.md").status, 0);
+  assert.equal(git(dir, "commit", "-q", "-m", "F001 A normal change").status, 0, "other commits pass");
+  assert.doesNotMatch(git(dir, "log", "--all", "--name-only", "--format=").stdout, /credentials\.md/);
+});
+
+test("F048: the agreement and grill follow D107 on pasted secrets", () => {
+  const agreement = read(BASIC, "AGENTS.md");
+  assert.match(agreement, /When the user tells you to,\nwrite a secret they pasted into this file/);
+  assert.match(agreement, /Never print a value/);
+  assert.match(agreement, /Never commit or push the file/);
+  assert.doesNotMatch(agreement, /do not read it, do not print it, do not write to it/);
+  const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
+  assert.match(grill, /Collect all access before the handoff/);
+  assert.match(grill, /account\nstep, credential and dev test login/);
+  assert.match(grill, /Check that each access can renew itself/);
+});
+
+// ─────────────────────────────────────────── F045, F046, B031, F049: the rules in the agreement
+
+test("F045 C027: the question rule lives in one section and the file is shorter", () => {
+  const agreement = read(BASIC, "AGENTS.md");
+  assert.equal(agreement.match(/^## Questions and defaults$/gm)?.length, 1);
+  assert.equal(agreement.match(/reversible choices/g)?.length, 1, "said once, pointed to elsewhere");
+  assert.match(agreement, /Take a default, record it with\n {2}`\.\/factory memory add`, and continue/);
+  assert.match(agreement, /Record a wait only for a ticket whose "Done when" cannot pass without the answer/);
+  assert.match(agreement, /default: <what you do>/);
+  assert.match(agreement, /"decide yourself", that holds for the rest of the session/);
+  // 17892 bytes before C027. The agreement loads on every turn.
+  assert.ok(Buffer.byteLength(agreement) < 17892, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
+  assert.match(grill, /Order, priority\nand reversible choices are not questions/);
+  assert.match(grill, /smallest useful option first/);
+});
+
+test("D108 F046 B031 C027: continue, job timeouts, heartbeats and live reports", () => {
+  const agreement = read(BASIC, "AGENTS.md");
+  assert.match(agreement, /"cont" or "continue", run `\.\/factory goal continue`/);
+  assert.match(agreement, /The goal is then every active milestone/);
+  assert.match(agreement, /Give each background job a timeout/);
+  assert.match(agreement, /30 minutes, and a subagent gets 60 minutes/);
+  assert.doesNotMatch(agreement, /stale timestamp/);
+  assert.match(agreement, /no heartbeat for 30 minutes is dead/);
+  assert.match(agreement, /"live on <environment>" or "not\nlive yet"/);
+  for (const skill of [".claude/skills/harness-cli/SKILL.md"]) {
+    assert.doesNotMatch(read(BASIC, skill), /stale timestamp/);
+    assert.match(read(BASIC, skill), /no\nheartbeat for 30 minutes holds nothing/);
+  }
+});
+
+test("F049: load defaults, clean-up, model choice and the two-round limit", () => {
+  const agreement = read(BASIC, "AGENTS.md");
+  assert.match(agreement, /Run checks under `nice`/);
+  assert.match(agreement, /Cap the test workers/);
+  assert.match(agreement, /Run one heavy check at a time/);
+  assert.match(agreement, /Run the full suite only at a boundary/);
+  assert.match(agreement, /deletes the build folders and test databases it made/);
+  assert.match(agreement, /The orchestrator picks the model and the effort for each subagent/);
+  assert.match(read(BASIC, ".claude/skills/verify/SKILL.md"), /A ticket or a milestone gets at most two proof-fix rounds\. Do not start a third round/);
+  assert.match(read(MARKETING, ".claude/skills/verify/SKILL.md"), /at most two proof-fix rounds\. Do not start a third/);
+});
+
+test("D109: no model name in the rules, skills or hooks the harness ships", () => {
+  const MODEL = /\b(?:opus|sonnet|haiku|gpt-?\d[\w.-]*|gemini|claude-(?:\d|opus|sonnet|haiku)[\w.-]*)\b/i;
+  const files = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else files.push(full);
+    }
+  };
+  walk(BASIC);
+  files.push(path.join(MARKETING, "AGENTS.md"));
+  // The marketing skills the harness wrote. The 50 vendored upstream skills teach marketing
+  // tools by name, an image model among them, and pick no agent's model.
+  for (const name of fs.readdirSync(path.join(MARKETING, ".claude/skills"))) {
+    const dir = path.join(MARKETING, ".claude/skills", name);
+    if (!read(dir, "SKILL.md").includes("upstream: coreyhaines31/marketingskills@")) walk(dir);
+  }
+  const hits = files.filter((f) => MODEL.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(REPO, f));
+  assert.deepEqual(hits, []);
+});
+
+// ─────────────────────────────────────────── C027: one copy, inside the house rules
+
+test("C027: the root agreement and skills equal the template", () => {
+  assert.equal(withoutRegion(read(REPO, "AGENTS.md")), withoutRegion(read(BASIC, "AGENTS.md")));
+  for (const name of fs.readdirSync(path.join(BASIC, ".claude/skills"))) {
+    const root = path.join(REPO, ".claude/skills", name);
+    if (!fs.existsSync(root)) continue; // an optional skill this repository turned off
+    for (const file of fs.readdirSync(path.join(BASIC, ".claude/skills", name), { recursive: true })) {
+      const from = path.join(BASIC, ".claude/skills", name, file);
+      if (fs.statSync(from).isDirectory()) continue;
+      assert.equal(read(root, file), read(from), `.claude/skills/${name}/${file}`);
+    }
+  }
+  assert.equal(read(REPO, ".githooks/pre-commit"), read(BASIC, ".githooks/pre-commit"));
+});
+
+test("C027: the simple-english linter finds nothing in the template agreement", () => {
+  const lint = path.join(BASIC, ".claude/skills/simple-english/lint.mjs");
+  const r = spawnSync(process.execPath, [lint, path.join(BASIC, "AGENTS.md")], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout);
+});
+
+test("C027: skill fixes from the rules audit", () => {
+  const skill = (name) => read(BASIC, ".claude/skills", name, "SKILL.md");
+  assert.doesNotMatch(skill("harness-cli"), /It does not run your\nchecks/, "R4");
+  assert.match(skill("harness-cli"), /Take it when it belongs to the session goal/, "R8");
+  assert.match(skill("browser-qa"), /playwright-cli screenshot --filename=/, "R5");
+  assert.match(skill("browser-qa"), /playwright-cli click <ref>/, "R5");
+  assert.match(skill("adopt"), /\.\/factory memory add "Keep Postgres, not Mongo"/, "R2");
+  assert.doesNotMatch(skill("adopt"), /- 2026-08-05: Keep Postgres/, "R2");
+  const lavish = read(REPO, ".claude/skills/lavish/SKILL.md");
+  assert.match(lavish, /\.factory\/plans\//, "R3");
+  assert.match(lavish, /--no-open/, "R3");
+  assert.match(lavish, /Never run `share`/, "R3");
+  assert.doesNotMatch(lavish, /default location `\.lavish\//, "R3");
+});
+
+test("C027: the marketing agreement carries the question and credentials rules", (t) => {
+  const dir = path.join(tmp(t), "company");
+  factory(["create", dir, "--template", "marketing"], path.dirname(dir));
+  const agreement = read(dir, "AGENTS.md");
+  assert.match(agreement, /^## Questions and defaults$/m);
+  assert.match(agreement, /When the user tells you to,\nwrite a secret they pasted into this file/);
+  assert.doesNotMatch(agreement, /The user enters secrets directly/);
+  assert.doesNotMatch(agreement, /pipeline\nbelow/, "R1: no pointer to a section marketing does not carry");
+  assert.ok(fs.existsSync(path.join(dir, ".githooks/pre-commit")));
+});

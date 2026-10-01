@@ -44,7 +44,7 @@ with paths.
 Three piles, and the sorting is the work:
 
 - **Live work** - still wanted, not done. Becomes a ticket.
-- **A decision** - a choice that is still true and shapes future work. Becomes a `.factory/memory.md` line.
+- **A decision** - a choice that is still true and shapes future work. Becomes a `./factory memory add` entry.
 - **Dead** - already shipped, abandoned, or about a file that no longer exists. Becomes nothing.
 
 Most of a stale TODO file is dead. Check before you import: a ticket for work that was finished two
@@ -72,17 +72,18 @@ Work, one ticket each, with the source recorded so the trail survives:
 
 In `Notes`: `Adopted from ROADMAP.md line 14.`
 
-Decisions, one dated line each in `.factory/memory.md`, with where it came from:
+Decisions, one entry each through the CLI, with where it came from. The CLI dates the entry and
+rebuilds the Index:
 
 ```
-- 2026-08-05: Keep Postgres, not Mongo - adopted from docs/adr/0003-database.md
+./factory memory add "Keep Postgres, not Mongo" "Adopted from docs/adr/0003-database.md."
 ```
 
 Group tickets that add up to one outcome under a milestone. Leave genuinely standalone work
 without one: a milestone is for related tickets, not paperwork for every item.
 
-**Done when:** every live item is a ticket, every live decision is a `.factory/memory.md` line, and each one
-says where it came from.
+**Done when:** every live item is a ticket, every live decision is a `./factory memory add` entry,
+and each one says where it came from.
 
 ## 5. Close the old doors
 

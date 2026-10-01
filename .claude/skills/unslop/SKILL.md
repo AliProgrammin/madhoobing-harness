@@ -10,7 +10,7 @@ harness: true
 <!-- agreement
 ## Unslop
 Copy an audience will read - pages, docs, posts, product text - gets the `unslop` pass before it
-ships: strip the AI tells, then give it a voice. Your reports and tickets are not copy; they stay
+ships: strip the AI tells, then give it a voice. Your reports and tickets are not copy. They stay
 in Simplified Technical English.
 -->
 
