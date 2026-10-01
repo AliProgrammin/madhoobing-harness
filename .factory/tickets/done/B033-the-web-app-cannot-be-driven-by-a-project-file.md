@@ -27,6 +27,8 @@ Risk: high (security). Blind verification on its own. Files under `madhoobing-ha
 ## Commits
 
 - e57fe45 B033: a project file cannot act as the web app
+- babc224 M12 Park B033 trade-offs
+- 4f6642c board: B033 to in-review, B034 to in-review
 
 ## Evidence
 
@@ -36,3 +38,10 @@ Risk: high (security). Blind verification on its own. Files under `madhoobing-ha
 - 2026-10-01 .factory/artifacts/B033-plan-before.png (local only)
 - 2026-10-01 .factory/artifacts/B033-probe-after.png (local only)
 - 2026-10-01 .factory/artifacts/B033-probe-before.png (local only)
+- 2026-10-01 .factory/artifacts/B033-evidence-md-board.png (local only)
+- 2026-10-01 .factory/artifacts/B033-evil-html-in-app-frame.png (local only)
+- 2026-10-01 .factory/artifacts/B033-evil-html-toplevel.png (local only)
+- 2026-10-01 .factory/artifacts/B033-evil-svg-toplevel.png (local only)
+- 2026-10-01 .factory/artifacts/B033-M12-plan-sandboxed.png (local only)
+- 2026-10-01 .factory/artifacts/B033-relative-assets.png (local only)
+- 2026-10-01 .factory/artifacts/verify-B033-B034.md

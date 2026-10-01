@@ -28,3 +28,9 @@ Risk: high. Files under `factory-bridge/`. The user allowlist stays deferred (D1
 ## Commits
 
 - 570289b B034: the bridge types no control bytes and posts no pane text
+- 4f6642c board: B033 to in-review, B034 to in-review
+
+## Evidence
+
+- 2026-10-01 .factory/artifacts/B034-bridge-drive.log (local only)
+- 2026-10-01 .factory/artifacts/verify-B033-B034.md
