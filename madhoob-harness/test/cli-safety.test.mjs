@@ -524,3 +524,49 @@ test("B040: ticket own refuses an owner with a line break", () => {
   }
   assert.equal(json(["ticket", "show", "F001"], { cwd: dir }).data.owner, "agent");
 });
+
+// ─────────────────────────────────────────── B043: init says when a git hook cannot run
+
+function gitProject() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "factory-safety-hooks-"));
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  return dir;
+}
+
+test("B043: init on a repo with its own .githooks/pre-commit warns that the credentials guard is not active", () => {
+  const dir = gitProject();
+  fs.mkdirSync(path.join(dir, ".githooks"));
+  write(dir, ".githooks/pre-commit", "#!/bin/sh\nexit 0\n");
+  const r = json(["init", dir]);
+  assert.equal(r.code, 0);
+  assert.match(r.data.hookWarnings.join("\n"), /credentials guard is not active.*\.githooks\/pre-commit/);
+  const again = gitProject();
+  fs.mkdirSync(path.join(again, ".githooks"));
+  write(again, ".githooks/pre-commit", "#!/bin/sh\nexit 0\n");
+  assert.match(run(["init", again]).stdout, /warning: the credentials guard is not active/);
+});
+
+test("B043: init on a repo with a foreign core.hooksPath warns that the credentials guard is not active", () => {
+  const dir = gitProject();
+  execFileSync("git", ["config", "core.hooksPath", ".husky"], { cwd: dir });
+  const r = json(["init", dir]);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.gitHooks, "kept-yours");
+  assert.match(r.data.hookWarnings.join("\n"), /credentials guard is not active.*core\.hooksPath points at \.husky/);
+});
+
+test("B043: init that moves core.hooksPath away from user hooks in .git/hooks says so", () => {
+  const dir = gitProject();
+  write(dir, ".git/hooks/pre-commit", "#!/bin/sh\necho mine\n");
+  fs.chmodSync(path.join(dir, ".git/hooks/pre-commit"), 0o755);
+  const r = json(["init", dir]);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.gitHooks, "enabled");
+  assert.match(r.data.hookWarnings.join("\n"), /no longer runs your hooks in \.git\/hooks: pre-commit/);
+});
+
+test("B043: init on a plain repo has no hook warning", () => {
+  const r = json(["init", gitProject()]);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.hookWarnings, undefined);
+});

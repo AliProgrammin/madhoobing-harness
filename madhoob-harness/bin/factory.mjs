@@ -2877,8 +2877,29 @@ function cmdInit(positional, flags) {
   if (ignore.state === "refreshed") added.push(".gitignore (state, logins and images kept out; the board's text tracked)");
   // A git hook only runs when core.hooksPath names the folder it is in. An adopted project
   // is a repository already, so this is the run that can set it.
+  // The hooks in the repository's own hooks folder stop running when core.hooksPath moves,
+  // so they are listed before it moves (B043).
+  const gitDirHooks = (() => {
+    const r = spawnSync("git", ["rev-parse", "--git-path", "hooks"], { cwd: dir, encoding: "utf8", timeout: 10_000 });
+    const folder = r.status === 0 ? path.resolve(dir, r.stdout.trim()) : null;
+    return folder && fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => !f.endsWith(".sample")) : [];
+  })();
   const gitHooks = enableGitHooks(dir);
   if (gitHooks === "enabled") added.push("core.hooksPath -> .githooks");
+  // Said, never refused: a git hook that does not run is a guard the user thinks they have.
+  const hookWarnings = [];
+  const preCommit = path.join(dir, ".githooks/pre-commit");
+  const shippedPreCommit = path.join(template, ".githooks/pre-commit");
+  if (fs.existsSync(preCommit) && fs.existsSync(shippedPreCommit) && !fs.readFileSync(preCommit).equals(fs.readFileSync(shippedPreCommit))) {
+    hookWarnings.push(`the credentials guard is not active: .githooks/pre-commit is yours and stays, so git does not refuse a commit that stages ${PATHS.credentials}. Add the check from ${path.join(TEMPLATES, "basic/.githooks/pre-commit")} to your hook.`);
+  }
+  if (gitHooks === "kept-yours") {
+    const current = spawnSync("git", ["config", "--local", "--get", "core.hooksPath"], { cwd: dir, encoding: "utf8", timeout: 10_000 }).stdout.trim();
+    hookWarnings.push(`the credentials guard is not active: core.hooksPath points at ${current}, so git does not run .githooks/pre-commit, which refuses a commit that stages ${PATHS.credentials}. Call .githooks/pre-commit from your own pre-commit hook.`);
+  }
+  if (gitHooks === "enabled" && gitDirHooks.length) {
+    hookWarnings.push(`core.hooksPath now points at .githooks, so git no longer runs your hooks in .git/hooks: ${gitDirHooks.join(", ")}. Move them to .githooks to keep them. uninstall points git back.`);
+  }
   const linked = linkClaudeToAgents(dir);
   if (linked === "written") added.push("CLAUDE.md");
   else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");
@@ -2906,10 +2927,11 @@ function cmdInit(positional, flags) {
   out(
     { status: "ok", command: "init", template: ACTIVE_TEMPLATE, project: dir, added, skipped: left, gitHooks, layout: layout(),
       gitignore: ignore.state, ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
-      ...(warning ? { warning } : {}), ...(gone.length ? { gone } : {}), next: { kind: ACTIVE_TEMPLATE === "marketing" ? "marketing-setup" : "adopt" } },
+      ...(warning ? { warning } : {}), ...(hookWarnings.length ? { hookWarnings } : {}), ...(gone.length ? { gone } : {}), next: { kind: ACTIVE_TEMPLATE === "marketing" ? "marketing-setup" : "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
       (gitHooks === "pending" ? `not a git repo yet - for the commit-msg warning run:\n  ${HOOKS_PATH_HINT}\n\n` : "") +
       (gitHooks === "kept-yours" ? "core.hooksPath already points elsewhere - yours, so it stays\n\n" : "") +
+      hookWarnings.map((w) => `warning: ${w}\n\n`).join("") +
       `everything the harness owns is in ${PATHS.home}, including memory.md\n\n` +
       (ACTIVE_TEMPLATE === "marketing" ? "next: use marketing-setup to read existing material and agree the company setup" : `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}`) +
       boardIgnoredLines(ignore.blocked),
@@ -4675,7 +4697,7 @@ const HELP = {
     usage: "factory init [directory] [--template basic|marketing] [--with <skill,...>]",
     summary: "Add the harness to a repository that already exists.",
     detail:
-      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. It warns when a git hook cannot run: your own .githooks/pre-commit or a core.hooksPath that points elsewhere leaves the credentials guard off, and the hooks in .git/hooks stop running when core.hooksPath moves to .githooks. Follow it with the adopt skill to map existing decisions and todos into tickets.",
   },
   update: {
     usage: "factory update [directory] [--dry-run]",
