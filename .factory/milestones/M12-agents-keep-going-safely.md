@@ -35,3 +35,7 @@ Proof rounds: B033 and B034 - 1 (fixes in B036, B037). B032 - 1 (fixes in B038-B
 - `update` still rewrites an edited shim, and `mergeSettings` during `update` still replaces a whole harness matcher group, so a user hook inside one is lost on update.
 - verify-B032 F2: text a user writes inside `## Index` of memory.md is dropped. Help calls the Index generated.
 - F047: the OpenCode plugin does not show the one-line status.
+- verify-M12 5-A: Ships-when line 5 holds for `/files` only. `/preview/<port>/` still serves a dev server page on the app's origin with `/ws` access. Deferred as audit S8 by D110: a sandbox there breaks dev servers that need cookies.
+- verify-M12 3-A: after the third stop on one background job, later stops show no status line. 3-B: `status` does not show recorded agents, a pause, or in-review tickets of a live session. 7-B: `verify run` runs at nice 0. `uninstall` without `--force` refuses with exit 0.
+
+Proof rounds: M12 - 1 (fixes in B042-B046).
