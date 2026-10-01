@@ -2,6 +2,17 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-01 19:56
+You asked for: audit the full harness, check my pain points across projects, and fix them without friction
+- Live on this machine: agents stop only when nothing in the active milestones can be built. 'cont' runs ./factory goal continue and covers every active milestone.
+- Live: order, priority and reversible choices get a default and no wait. ticket wait warns on a repeated question or one with no default.
+- Live: ./factory status shows what runs, what is left, an estimate and what needs you. An allowed stop shows you one status line.
+- Live: agents store a secret you paste in .factory/credentials.md. A pre-commit hook refuses to commit it.
+- Live: memory, progress and uninstall lose no text. Hooks refuse unsafe session ids. A dead session's ticket is freed after 30 minutes.
+- Live: a project HTML file under /files cannot reach the web app's terminals. The bridge sends no control bytes, terminal text or command text to Orbit.
+- Rolled out to orlan-claude, Agentic-lab and igrafx-trial (version 21). Codex users must run /hooks once in each project to trust the changed hook.
+- Needs you: the /preview proxy still runs dev server pages on the app's origin (deferred, S8). The harness files removed from madhoobing-harness-ui on 29 Sept wait on your answer.
+
 ## 2026-09-12 11:40 - goal done
 Session 74dad94f-fd48-4c7c-99f7-5607d6b84489 finished its goal: C024 verify run, C025 the first repository receipt, and C026 the app rebuild are done and blind-verified. The speed tickets wait for the user's approval on the plan page. C015 belongs to another goal.
 

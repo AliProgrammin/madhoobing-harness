@@ -318,6 +318,7 @@ Grill it, agree it, work it, look at it. Offer a mock during grilling for each t
 Written by this project's own agents from their experience here, and read like any other skill:
 
 - `cloud-release-proof` - compare cloud source with the live release and collect proof before restoring it (learned from C016, B023, C019)
+- `harness-rollout` - roll a harness version into a project that kept its own agreement or hooks (learned from M12)
 - `mac-runtime-access` - diagnose runtime access and check the Mac package signature (learned from C009, B015, F037, B017, C013, C014)
 - `project-terminal-workspace` - bind a project dock to its named terminal workspace and test restored sessions (learned from B020, B028)
 - `template-overlay-release` - release a template overlay through the CLI and app (learned from F042)
