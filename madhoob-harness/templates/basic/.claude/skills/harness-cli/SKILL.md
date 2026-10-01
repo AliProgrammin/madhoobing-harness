@@ -247,6 +247,7 @@ to look at the board without resuming.
 holds another goal's work: the stop hook lets that session go, and only that session. The CLI
 refuses it while a milestone of the goal still has work this session can build. When the user says
 "cont" or "continue", run `./factory goal continue`: the goal is then every active milestone.
+It also clears this session's `goal done` marker, so the stop hook pushes again.
 `pause` is the user's stop and silences every session, so it is never an answer to a push.
 
 `next` scans the ticket folders, skips anything whose `blocked-by` is not all in `done/`, and

@@ -500,3 +500,21 @@ test("F047: a stop allowed on a ticket wait says what it waits on and that no ac
   json(["ticket", "move", "F001", "done"], { cwd: dir });
   assert.equal(hook(dir), null);
 });
+
+test("B042: goal continue after goal done makes the stop hook push open work in another milestone", () => {
+  const dir = project();
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["milestone", "new", "Second"], { cwd: dir });
+  json(["ticket", "new", "Built", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Later", "--milestone", "M2"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
+  json(["ticket", "move", "F001", "done"], { cwd: dir, ...as("test") });
+  assert.equal(json(["goal", "done", "M1"], { cwd: dir, ...as("test") }).code, 0);
+  assert.equal(hook(dir), null, "the goal is done");
+  assert.equal(json(["goal", "continue"], { cwd: dir, ...as("test") }).code, 0);
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/goal-done-test")), "continue clears the goal-done marker");
+  json(["ticket", "move", "F002", "in-progress"], { cwd: dir, ...as("test") });
+  const r = hook(dir);
+  assert.equal(r?.decision, "block");
+  assert.match(r.reason, /F002/);
+});
