@@ -25,3 +25,11 @@ No CLI command loses a user's text or file.
 ## Notes
 
 Risk: high (data). Blind verification on its own.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 9a597fe B032 The CLI never loses data
