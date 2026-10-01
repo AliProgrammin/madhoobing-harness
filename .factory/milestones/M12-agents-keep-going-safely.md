@@ -39,3 +39,8 @@ Proof rounds: B033 and B034 - 1 (fixes in B036, B037). B032 - 1 (fixes in B038-B
 - verify-M12 3-A: after the third stop on one background job, later stops show no status line. 3-B: `status` does not show recorded agents, a pause, or in-review tickets of a live session. 7-B: `verify run` runs at nice 0. `uninstall` without `--force` refuses with exit 0.
 
 Proof rounds: M12 - 1 (fixes in B042-B046).
+
+## Evidence
+
+- 2026-10-01 .factory/artifacts/verify-M12.md - blind verification of the milestone, round 1 findings fixed in B042-B046
+- 2026-10-01 .factory/artifacts/verify-M12.json - full checks pass at 0762338

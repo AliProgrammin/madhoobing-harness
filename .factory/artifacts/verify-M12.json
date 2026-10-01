@@ -1,0 +1,30 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "07623384b7780359b7d5fe2d71cd104026551aca",
+  "worktree": "b00ce3aad28a532713b92c8aa850ebf132b5b7aa29ed8e21c460dc66372cdc50",
+  "environment": "darwin 24.6.0 arm64 node v25.8.2",
+  "startedAt": "2026-10-01T16:53:31.879Z",
+  "durationMs": 110351,
+  "checks": [
+    {
+      "command": "npm test",
+      "exitCode": 0,
+      "durationMs": 101674,
+      "tail": "y run uses caffeinate -i on macOS and runs the command unchanged elsewhere (451.377084ms)\n✔ verify-reminder ignores markdown, skills, generated and untracked files (1320.467792ms)\n✔ verify-reminder stays silent for a session that took no work (537.694875ms)\n✔ board-commit unstages the board when the commit fails, and has a longer time limit (566.244959ms)\n✔ the Codex Lavish hook stops after the review ended (12.234208ms)\n✔ .codex/hooks.json runs the hook from any subfolder (391.13875ms)\n✔ local mode after the handoff refuses broad pkill and killall, and the guard: patterns in .factory/config (774.966416ms)\n✔ before the handoff line, local mode lets everything through (474.586583ms)\n✔ M5: cloud-guard allows text that only names SQL words, and still refuses real drops (636.529791ms)\n✔ B040: no hook writes outside .factory/state because of a session id (1699.188625ms)\n✔ B041: a Claude Code tool call touches the session's heartbeat, so next elsewhere does not free its ticket (331.62375ms)\n✔ B041: the Codex stop hook touches the session's heartbeat (204.974167ms)\n✔ F047: a stop allowed on a running job says what it waits on and that no action is needed (201.75525ms)\n✔ F047: a stop allowed on a ticket wait says what it waits on and that no action is needed (699.142667ms)\n✔ B042: goal continue after goal done makes the stop hook push open work in another milestone (819.73025ms)\nℹ tests 532\nℹ suites 0\nℹ pass 532\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 101484.612125"
+    },
+    {
+      "command": "npm --prefix madhoobing-harness-ui run typecheck",
+      "exitCode": 0,
+      "durationMs": 1019,
+      "tail": "\n> madhoobing-harness-ui@0.1.0 typecheck\n> tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    },
+    {
+      "command": "cd madhoobing-harness-ui && npx vitest run",
+      "exitCode": 0,
+      "durationMs": 7657,
+      "tail": "at names no file 308ms\n ✓ test/web-state.test.ts (4 tests) 3ms\n ✓ test/web-bridge.test.ts (5 tests) 21ms\n ✓ test/sanitize.test.ts (3 tests) 18ms\n ✓ test/project-markdown.test.tsx (2 tests) 52ms\n ✓ test/board-milestone.test.tsx (2 tests) 110ms\n ✓ test/watch.test.ts (1 test) 1050ms\n   ✓ polls board paths only and receives a handoff created after startup 1049ms\n ✓ test/behind.test.ts (7 tests) 1517ms\n   ✓ a dry run names what update would write and writes none of it; the real run writes it 468ms\n ✓ test/core.test.ts (9 tests) 2598ms\n   ✓ the core folder > hands market projects to the marketing template for create and init 1037ms\n   ✓ the host > gets every push: a handoff url reaches the page and the browser through it 1203ms\n ✓ test/git.test.ts (16 tests) 6796ms\n   ✓ stages, previews, unstages and commits on an unborn branch 1348ms\n   ✓ handles partial staging, deleted files, and stale commit snapshots 736ms\n   ✓ parses renamed paths and unstages both sides 303ms\n   ✓ reports outgoing commits with configured upstream and no-upstream state 334ms\n   ✓ honors hooks and leaves the real index intact when a hook rejects 931ms\n   ✓ keeps concurrent staging out of a reviewed commit 659ms\n   ✓ preserves a repository path ending with \" \" 467ms\n   ✓ preserves a repository path ending with \"\\n\" 564ms\n\n Test Files  23 passed (23)\n      Tests  116 passed (116)\n   Start at  19:55:15\n   Duration  7.11s (transform 758ms, setup 0ms, collect 1.59s, tests 14.49s, environment 3.12s, prepare 1.09s)"
+    }
+  ],
+  "attestation": "executed"
+}
