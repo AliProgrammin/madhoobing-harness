@@ -426,7 +426,7 @@ function renderRegion(dir) {
   const menu = listed.length
     ? [
         "## Skills",
-        "`.claude/skills/` holds the working skills for this project. Read them when they apply:",
+        "`.claude/skills/` holds the working skills for this project. Read a skill when its work starts:",
         "",
         ...listed.map((s) => `- \`${s.name}\` - ${s.menu}`),
         "",
@@ -434,9 +434,8 @@ function renderRegion(dir) {
           "Start with `marketing-setup`. Use `marketing-work` to select the skill for each activity.",
           "Use `grill`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
         ] : [
-          "The loop runs on `grill`, `plan-review`, `harness-cli` and `verify` - grill it, agree it, work it,",
-          "look at it - whichever of those this list carries. Anything a user will see gets a mock offered",
-          "during grilling, before it gets built.",
+          "The loop runs on `grill`, `plan-review`, `harness-cli` and `verify`, when this list carries them.",
+          "Grill it, agree it, work it, look at it. Offer a mock during grilling for each thing a user will see.",
         ]),
       ].join("\n")
     : "";
@@ -931,7 +930,7 @@ const RETIRED = [
     // rather than left orphaned when the region is written.
     heading: "## Secrets",
     instead:
-      "A credential is placed by the user: they run the command themselves, or they put the login in `.factory/credentials.md`, which is gitignored and which no agent reads.",
+      "A credential is placed by the user: they run the command themselves, or they put the login in `.factory/credentials.md`, which is gitignored. On the user's word an agent stores a pasted secret there, never prints it, and never commits it.",
   },
 ];
 
@@ -2080,6 +2079,8 @@ const PRIOR_HOOK_HASHES = [
   "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3",
 ];
 const PRIOR_AGREEMENT_HASHES = [
+  // Version 20, before "Questions and defaults" and the heartbeat rule.
+  "5b0f995f9dfbe5f4fb34e1b2e6b0d5196b027d0152cea95c408b74f7472ac4c8",
   // Version 16, before work modes were separated from machine location.
   "639d2eb28ebaf1fe3a7bb13aece0ac0e8809367e70a4bb55f62a9b05a93b1991",
   // Version 14 as rendered before the project-skills paragraph.
@@ -2160,6 +2161,7 @@ const SHIPPED_HOOKS = [
   `${HOME}/hooks/cloud-guard.mjs`,
   ".githooks/commit-msg",
   ".githooks/pre-push",
+  ".githooks/pre-commit",
 ];
 
 /** Hook files earlier versions shipped and this one does not. A project that still has one
@@ -4525,7 +4527,7 @@ function cmdNext(root, flags) {
         ? `Finish what ${pick.id} is waiting on, then ${FACTORY} ticket move ${pick.id} in-review.`
         : `Review ${pick.id} against its Done when list. Low risk: check it yourself. Normal risk: green checks and one review (your own structured review or a second agent). Use blind verification only at a milestone end, before a push, or for high risk. Use browser-qa for a UI journey. Then ${FACTORY} ticket move ${pick.id} done.` +
           (fs.existsSync(path.join(root, ".claude", "skills", "review-gates"))
-            ? " Only at a review gate does it wait: say what you need and stop."
+            ? " Only at a review gate before the handoff does it wait: ask, then stop. After the handoff, record it with ticket wait and continue."
             : parked);
 
   const entry = record(pick.id, pick.status);

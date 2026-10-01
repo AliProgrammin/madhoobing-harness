@@ -40,7 +40,8 @@ else.
 
 ## 2. Brief the fresh eyes, and starve them
 
-Spawn a subagent. AGENTS.md pre-authorises this, so do not stop to ask permission first. Give it exactly this:
+Spawn a subagent. AGENTS.md pre-authorises this, so do not stop to ask permission first. Pick its
+model and effort by the risk and the size of the boundary. Give it exactly this:
 
 - The **Goal** and **Done when** lines, quoted into the prompt.
 - How to reach the software: for an app with a UI, how to run it and its URL; otherwise the
@@ -108,9 +109,10 @@ One blind pass per boundary is the norm. Do not start a new full blind review fo
 Reproduce each accepted defect, fix it, then rerun the failing check and affected user journey.
 A targeted retest is required; it is not another full blind review.
 
-A milestone gets at most two proof-fix rounds. Append "Proof rounds: N" to its file after each.
-After the second round, park remaining findings in the milestone and name the incomplete outcomes
-in the report. Continue the next planned milestone only if the session goal needs it.
+A ticket or a milestone gets at most two proof-fix rounds. Do not start a third round. Append
+"Proof rounds: N" to the milestone file, or to the ticket for a ticket verified on its own, after
+each round. After the second round, park remaining findings in the milestone and name the
+incomplete outcomes in the report. Continue the next planned milestone only if the session goal needs it.
 Do not call a required outcome complete while its check still fails.
 
 **Done when:** every Done-when breaker is a ticket naming its evidence, and the rest is parked.

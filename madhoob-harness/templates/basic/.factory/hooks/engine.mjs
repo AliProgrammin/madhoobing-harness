@@ -328,20 +328,15 @@ export function decide(input) {
   return {
     kind: "push",
     reason: [
-      `The board still has unblocked work: ${next.item}${next.title ? ` - ${next.title}` : ""}.`,
-      next.reason,
-      "",
-      "AGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval.",
-      "Order, priority and reversible choices are not blockers: pick a default, record it with ./factory memory add, and continue. Wait only on a ticket that cannot pass without the answer.",
+      `The board still has unblocked work: ${next.item}${next.title ? ` - ${next.title}` : ""}. ${next.reason}`,
       `If this item belongs to the current goal: ${next.hint}`,
       "",
       gates
-        ? "The legitimate task stops: the goal is verified, an unapproved plan or review gate needs the user, or every remaining item has a real recorded external blocker. A running child or render still needs its result collected and reviewed."
-        : "The legitimate task stops: the goal is verified, a plan awaits approval, or every remaining item has a real recorded external blocker. A running child or render still needs its result collected and reviewed.",
-      "",
-      `If ${next.item} genuinely needs something only the user can give - a credential, an account, a product decision - that is not a reason to write it in a message and stop. Record it where this hook reads it: ./factory ticket wait ${next.item} "<what you need>". Then next skips that ticket. Finish all other required work and collect owned jobs before ending the task.`,
-      "",
-      `If the current goal is finished and ${next.item} belongs to another goal, say so where this hook reads it: ./factory goal done "<what you finished>". Then report what you finished and stop. ./factory pause is the user's stop, not an answer to this push.`,
+        ? "Stop only when the goal is verified, an unapproved plan or review gate needs the user, or nothing left in the goal can be built. Collect each running child or render first."
+        : "Stop only when the goal is verified, a plan awaits approval, or nothing left in the goal can be built. Collect each running child or render first.",
+      "Order, priority and reversible choices are not blockers: pick a default, record it with ./factory memory add, and continue.",
+      `Wait only on a ticket that cannot pass without the user's answer, with your default: ./factory ticket wait ${next.item} "<question> - default: <what you do>". Then do the other work.`,
+      `If the goal is finished and ${next.item} belongs to another goal: ./factory goal done "<what you finished>". ./factory pause is the user's stop, not an answer to this push.`,
     ].join("\n"),
   };
 }

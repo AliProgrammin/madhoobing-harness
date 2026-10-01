@@ -13,7 +13,7 @@ test('approved work has a fast path without losing authority or checks', () => {
   assert.match(agreement, /does not waive safety, tests or independent verification/)
   assert.match(agreement, /Credentials grant access\. They do not grant scope/)
   assert.match(agreement, /tenant isolation, payments, destructive data work/)
-  assert.match(agreement, /Do not take work owned by a person or a live session/)
+  assert.match(agreement, /Do not take a ticket that a person owns or that a live session holds/)
   assert.match(agreement, /required outcome that still fails must be reported as incomplete/)
 })
 

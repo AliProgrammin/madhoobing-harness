@@ -1210,7 +1210,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 13, "the template ships thirteen hook files");
+  assert.equal(hooks.length, 14, "the template ships fourteen hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
@@ -3496,7 +3496,7 @@ test("version 11 upgrades the owned-work wait rule and preserves edited agreemen
   assert.equal(updated.code, 0);
   assert.equal(updated.data.surfaces.agreement, "refreshed");
   const after = fs.readFileSync(file, "utf8");
-  assert.match(after, /A wait timeout is not\ncompletion/);
+  assert.match(after, /A child agent or a running command is work in progress/);
   assert.doesNotMatch(after, /then end the turn - once/);
   assert.match(fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8"), /@AGENTS.md/);
   assert.equal(json(["update", dir]).data.surfaces.agreement, "already-current");
@@ -4515,6 +4515,6 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   assert.ok(cfg.hooks.PreToolUse[1].hooks[0].command.includes("cloud-guard.mjs"));
   assert.ok(cfg.hooks.Stop.some((e) => e.hooks[0].command === "echo mine"), "their own hook survives");
   assert.equal(r.data.surfaces.agreement, "refreshed", "the prior hash is listed, so the old agreement is recognised as ours");
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` selects the work mode, independent of the machine location/);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` sets the work mode\. The mode is about how the user works, not where the machine/);
   assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
 });

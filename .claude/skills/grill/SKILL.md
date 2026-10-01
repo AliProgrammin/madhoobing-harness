@@ -28,9 +28,13 @@ Start with repository evidence and project decisions. For facts not answered the
 primary dependency documentation, then other relevant sources. Browse when the user asks for it
 or when a current external fact needs verification. Do not research settled choices again.
 
-Check the access needed for the agreed work with read-only checks. Credentials grant access,
-not scope. Do not spend credits, deploy or change external state merely to test access.
-Do not read or print the user's credential file. Put missing access into the user-question list.
+Collect all access before the handoff, because the user is gone after it. List each account
+step, credential and dev test login the work needs. Check each one with read-only checks.
+Credentials grant access, not scope. Do not spend credits, deploy or change external state merely
+to test access. Check that each access can renew itself: find how long a token or session lives
+and how it refreshes. Put missing access, and access that cannot renew without the user, into the
+user-question list. When the user pastes a secret and tells you to keep it, write it to
+`.factory/credentials.md`. Never print it.
 
 Stop research when each material question has evidence or a specific question for the user.
 A new fact earns another pass only if it can change scope, acceptance, access, safety or a costly
@@ -38,8 +42,11 @@ decision. Unrelated questions do not extend the loop.
 
 ## 3. Ask and agree
 
-Ask remaining decisions in one batch. Give useful options, tradeoffs and a recommendation.
-Ask nothing the repository already answers. Asking ends the turn once independent work is done.
+Ask remaining decisions in one batch. Give the smallest useful option first, then larger ones,
+with tradeoffs and a recommendation. Ask nothing the repository already answers. Order, priority
+and reversible choices are not questions: take a default and record it with `factory memory add`.
+Asking ends the turn once independent work is done. AGENTS.md "Questions and defaults" has the
+full rule.
 For a new visible interface, offer a local mock once through `design-mock`; respect the answer.
 Do not repeat an agreed mock or a declined offer.
 
@@ -57,9 +64,10 @@ When approved, print:
 Grilling done. Moving to implementing.
 ```
 
-Move the first ticket to in-progress. After handoff, record an unexpected dependency with
-`factory ticket wait` and continue independent work in the goal. Do not request approval again
-for unchanged work. A new external target or security decision is not covered by an old approval.
+Move the first ticket to in-progress. After handoff, follow "Questions and defaults": a wait only
+for a ticket that cannot pass without the answer, with your default named in it. Do not request
+approval again for unchanged work. A new external target or security decision is not covered by
+an old approval.
 
 ## Pressure checks
 

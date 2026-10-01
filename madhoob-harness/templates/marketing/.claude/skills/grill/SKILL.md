@@ -22,8 +22,12 @@ or a costly decision. Put unrelated questions aside.
 Cover the objective, audience, deliverables, channel, languages, deadline, budget, owner,
 review needs, measurement, and external actions. Ask only fields relevant to the requested task.
 Check tool availability without spending credits or changing accounts. A draft needs no service login.
+Before the handoff, collect each account step, credential and test login the agreed work needs.
+Check that each access can renew itself without the user.
 
-Present the useful options and your recommendation. Ask remaining questions in one short batch.
+Present the smallest useful option first, then larger ones, and your recommendation. Ask
+remaining questions in one short batch. Order, priority and reversible choices get a default,
+recorded with `factory memory add`, not a question.
 Resolve conflicting claims before using them. Missing data stays unknown. Keep company facts
 separate from examples and assumptions. Save durable decisions with `factory memory add`.
 
@@ -33,4 +37,4 @@ preview or concept when it will help the user choose. No hosted review page or L
 Write observable Done-when lines with the deliverable and its check. A plan needs supported
 assumptions and valid totals. A live campaign also needs the named account, limits, and execution scope.
 Once agreed, say `Grilling done. Moving to implementing.` and start the factory ticket.
-Do not request the same approval again. Record newly discovered dependencies with `factory ticket wait`.
+Do not request the same approval again. After the handoff, follow "Questions and defaults" in AGENTS.md.

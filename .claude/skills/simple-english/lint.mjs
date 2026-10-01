@@ -46,10 +46,12 @@ function strip(text) {
     .replace(/https?:\/\/\S+/g, " URL ");
 }
 
+// A list item and a paragraph are units of their own, like a table row: one with no full stop
+// must not run on into the next and read as one long sentence.
 function sentences(text) {
   return text
-    .replace(/^\s*(?:[-*]|\d+\.)\s+/gm, "")
-    .split(/(?<=[.!?:])\s+/)
+    .replace(/^\s*(?:[-*]|\d+\.)\s+/gm, "\u0000")
+    .split(/(?<=[.!?:])\s+|\s*\u0000|\n\s*\n/)
     .map((s) => s.trim())
     .filter((s) => s.split(/\s+/).filter(Boolean).length >= 2);
 }
