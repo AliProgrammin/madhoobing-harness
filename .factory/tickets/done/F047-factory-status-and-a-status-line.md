@@ -22,3 +22,13 @@ The user sees in one command what runs, what is left, and what needs them, and a
 ## Notes
 
 Source: P3. The app panel is deferred until a mock (D110).
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 0510de8 F047 Add factory status
+- 37a6d99 B038 B039 B040 B041 F047 Keep CR files, user hooks and live sessions; say what an allowed stop waits on
+- 39721df B041 F047 Merge main; the agreement names what refreshes a heartbeat and the stop hook's wait line

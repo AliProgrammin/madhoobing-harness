@@ -28,3 +28,4 @@ From the blind verification of B032 (`.factory/artifacts/verify-B032.md`), round
 ## Commits
 
 - 37a6d99 B038 B039 B040 B041 F047 Keep CR files, user hooks and live sessions; say what an allowed stop waits on
+- 93221d3 M12 B038-B040 to review, park update gaps

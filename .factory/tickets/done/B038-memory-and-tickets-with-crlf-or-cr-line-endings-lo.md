@@ -29,3 +29,4 @@ From the blind verification of B032 (`.factory/artifacts/verify-B032.md`), round
 
 - 6a57acb M12 File B038-B041 from the B032 blind verification and the B031 review
 - 37a6d99 B038 B039 B040 B041 F047 Keep CR files, user hooks and live sessions; say what an allowed stop waits on
+- 93221d3 M12 B038-B040 to review, park update gaps

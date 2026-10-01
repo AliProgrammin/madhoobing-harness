@@ -125,3 +125,77 @@ Text on disk is kept. `ticket move F004 in-progress` printed the frontmatter err
 | CRLF ticket keeps title and owner | HOLDS for CRLF and mixed; CR-only reads blank/agent and next hands it out (F8) |
 | init keeps a user's own non-shim ./factory | HOLDS; edited shim is overwritten (F9) |
 | Repo .factory/version matches CLI, no false "behind" | HOLDS |
+
+## Round 2 retest
+Scratch projects in /private/tmp/v32r2 (made by `factory create` / `factory init` from madhoob-harness/bin/factory.mjs). Same repros as above.
+
+### F1 (CRLF/CR memory.md, memory add): fixed
+    ./factory memory add First "f1 BODYONE"; ./factory memory add Second "f2 BODYTWO"; sed -i '' 's/$/\r/' .factory/memory.md
+    ./factory memory add "Third crlf" f3   -> "D003  Third crlf", "index: 3 lines", exit 0
+    grep -c BODY -> 2; headings D001, D002, D003 all present (CRLF kept)
+    CR-only copy: add "Third cr" -> D003, BODYONE and BODYTWO kept. memory show D001 and supersede D001 work on CR-only.
+
+### F1b (memory index on CRLF): fixed
+    ./factory memory index -> "index rebuilt: 2 lines"; grep -c BODY -> 2; memory list -> "2 live of 2 entries"
+
+### F2 (user text inside `## Index`): still fails
+    add "- my own bullet USERBUL" and "Stray note inside index USERNOTE3" under ## Index; ./factory memory add A1 t1 -> exit 0, no warning
+    diff: "6,7d5 < - my own bullet USERBUL < Stray note inside index USERNOTE3"; grep USER -> nothing. Both lines are lost.
+
+### F3 (uninstall deletes files init left alone): fixed
+    p6: own ./factory, .githooks/pre-push, .codex/hooks.json; init -> "left alone (already present): .codex/hooks.json, .githooks/pre-push, factory"
+    node .factory/cli.mjs uninstall (dry run) -> "left alone: factory (yours), .codex/hooks.json (yours or edited), .githooks/pre-push (yours or edited)"
+    uninstall --force -> all three files kept, content unchanged (MYOWNFACTORY, MYPREPUSH, MYCODEX).
+
+### F4 (user hooks deleted with harness hooks): fixed
+    p4 (create) + USERSAMEGROUP in harness PreToolUse Bash group, USERSTOP, USERPOST, permissions, USERCODEX in .codex/hooks.json, line in .githooks/pre-push
+    ./factory uninstall --force -> .claude/settings.json keeps only user hooks (USERSAMEGROUP in a Bash group, USERSTOP, USERPOST) and permissions;
+    .codex/hooks.json keeps USERCODEX, harness codex.mjs entry gone; .githooks/pre-push kept with USERPREPUSH. Same from bin (`uninstall p4b --force`).
+    AGENTS.md/CLAUDE.md user lines, own skill and own plugin kept; core.hooksPath unset.
+
+### F5 (inside uninstall leaves outputStyle): fixed
+    p4 after ./factory uninstall --force: no "outputStyle" key; .claude/output-styles/ gone.
+    Dry run now lists .opencode/opencode.json under "would remove", matching --force.
+    Also: --force now prints the credentials.md line before the removed list.
+
+### F6 (verify-reminder takes ../ from stdin session_id): fixed
+    transcript with a `./factory next` tool_use so the hook reaches the store; session_id goodid -> writes .factory/state/verify-reminder-goodid
+    session_id "../../../memory.md", "../../../../AGENTS.md", "../../../escape", "../evil", "a/b", ".." -> exit 0, no file written
+    cmp memory.md and AGENTS.md with copies -> identical; no .factory/escape.
+
+### F7 (ticket own newline): fixed
+    ./factory ticket own F001 "bob\nx" -> "error: the owner must be one line; it has a line break", exit 2; same for CR. Owner stays "agent".
+    (ticket wait "need\nthing" still folds to a space, exit 0 - out of scope, as before.)
+
+### F8 (CR-only ticket file): fixed
+    ticket new "Cr only title" --owner carol, append USERBODY, perl 's/\n/\r/'
+    ticket list -> "F002 todo Cr only title (carol)"; show --json -> ["Cr only title","carol"]
+    next --peek -> stop, "F002 belongs to carol, not to you"
+    ticket own / wait work, exit 0; ticket move F002 in-progress -> exit 0, show gives in-progress, title and owner kept, USERBODY kept.
+
+### F9 (user-edited shim overwritten by init): fixed
+    ./factory with "# my wrapper USERWRAP" + "export FOO=1" + exec line; init . -> "your ./factory is not a factory shim and stays"; diff -> identical; ./factory help exit 0.
+    Plain old shim still replaced ("your existing shim now points at the new CLI").
+    bin uninstall p9 --force -> USERWRAP shim kept.
+
+### F10 (uninstall deletes user factory/ dir): fixed
+    idir with factory/notes.txt (USERDIR); init -> "left alone (already present): factory"; uninstall idir --force -> factory/notes.txt = USERDIR.
+    Symlink factory -> mytool: link and target both kept.
+
+### New observations
+- No new data loss met.
+- Behavior (not loss): after uninstall, a kept user-edited .githooks/pre-push no longer runs, because core.hooksPath is unset. The kept file still holds the harness lines (guarded by `[ -f "$hook" ]`, so harmless).
+
+| Finding | Round 2 |
+|---|---|
+| F1 CRLF/CR memory add | fixed |
+| F1b memory index CRLF | fixed |
+| F2 text inside ## Index | still fails |
+| F3 uninstall deletes init-left files | fixed |
+| F4 user hooks deleted | fixed |
+| F5 outputStyle residue | fixed |
+| F6 verify-reminder ../ session_id | fixed |
+| F7 ticket own newline | fixed |
+| F8 CR-only ticket | fixed |
+| F9 edited shim overwritten | fixed |
+| F10 factory/ dir deleted | fixed |

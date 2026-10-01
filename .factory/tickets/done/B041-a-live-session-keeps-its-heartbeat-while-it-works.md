@@ -20,3 +20,13 @@ A session that works for more than 30 minutes without a factory command keeps it
 ## Notes
 
 From the review of B031: the heartbeat is written only by factory commands.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 6a57acb M12 File B038-B041 from the B032 blind verification and the B031 review
+- 37a6d99 B038 B039 B040 B041 F047 Keep CR files, user hooks and live sessions; say what an allowed stop waits on
+- 39721df B041 F047 Merge main; the agreement names what refreshes a heartbeat and the stop hook's wait line

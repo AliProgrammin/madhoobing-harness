@@ -33,3 +33,9 @@ Risk: high (data). Blind verification on its own.
 ## Commits
 
 - 9a597fe B032 The CLI never loses data
+- ce6702c board: B032 to in-review
+- 6a57acb M12 File B038-B041 from the B032 blind verification and the B031 review
+
+## Evidence
+
+- 2026-10-01 .factory/artifacts/verify-B032.md
