@@ -1011,10 +1011,11 @@ function reconcilePrompt(name, skill, lingering) {
 // ─────────────────────────────────────────── frontmatter
 
 function parseFrontmatter(text) {
-  const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  // A ticket saved on Windows ends its lines in CRLF, and is the same ticket.
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/);
   if (!m) return { data: {}, body: text };
   const data = {};
-  for (const line of m[1].split("\n")) {
+  for (const line of m[1].split(/\r?\n/)) {
     const kv = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
     if (!kv) continue;
     let value = kv[2].trim();
@@ -1028,6 +1029,13 @@ function parseFrontmatter(text) {
     data[kv[1]] = value;
   }
   return { data, body: text.slice(m[0].length) };
+}
+
+/** A value that becomes one line of a file. A newline in it would write a second line - a
+ *  second `id:` in a ticket's frontmatter, a forged entry - so it is refused (audit C6). */
+function oneLine(value, what) {
+  if (/[\r\n]/.test(String(value ?? ""))) fail("bad-args", `${what} must be one line; it has a line break`);
+  return value;
 }
 
 function asList(value) {
@@ -1053,7 +1061,18 @@ function ownerOf(data) {
 function sessionIdentity() {
   // Codex before Claude: Claude Code's Codex plugin starts Codex inside a Claude session, and
   // the commands Codex runs then carry both ids. The inner host is the one building.
-  return String(process.env.FACTORY_SESSION || process.env.CODEX_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || "").trim();
+  return safeSession(process.env.FACTORY_SESSION || process.env.CODEX_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || "");
+}
+
+/** A session id names files under .factory/state and a line in a ticket, so it is one plain
+ *  word: no path separator, no `..`, no newline. Found by `next --session "x/../../../f"`
+ *  deleting a file outside the state folder. */
+function safeSession(given) {
+  const id = String(given).trim();
+  if (id && (!/^[\w.:-]+$/.test(id) || id.includes(".."))) {
+    fail("bad-session", `session id ${JSON.stringify(id)} may hold only letters, digits, '.', ':', '_' and '-', and no '..'`);
+  }
+  return id;
 }
 
 /** Is this ticket the asking agent's to take? `as` is who is asking - a session that
@@ -1602,7 +1621,7 @@ const SHIM = `#!/bin/sh\nexec node "$(dirname "$0")/${PATHS.cli}" "$@"\n`;
 
 // The CLI travels with the project: nothing is installed globally, so a project is
 // self-contained and works on any machine with node.
-function installCli(dir) {
+function installCli(dir, keepTheirs = false) {
   fs.mkdirSync(path.join(dir, HOME), { recursive: true });
   fs.copyFileSync(fileURLToPath(import.meta.url), path.join(dir, PATHS.cli));
   fs.writeFileSync(path.join(dir, PATHS.version), VERSION + "\n");
@@ -1615,6 +1634,9 @@ function installCli(dir) {
 
   const shim = path.join(dir, "factory");
   const existed = fs.existsSync(shim);
+  // A ./factory that does not run this CLI is the project's own file, and init leaves it
+  // (audit C9). The CLI still runs as `node .factory/cli.mjs`.
+  if (keepTheirs && existed && !(fs.statSync(shim).isFile() && fs.readFileSync(shim, "utf8").includes(PATHS.cli))) return "theirs";
   fs.writeFileSync(shim, SHIM);
   fs.chmodSync(shim, 0o755);
   return existed;
@@ -1787,8 +1809,7 @@ function cmdUninstall(positional, flags) {
   // listing. A hook the project wrote itself is not named here and is not touched.
   for (const { rel, keep } of HOOK_DIRS) {
     if (rel.startsWith(HOME + "/")) continue;
-    const from = path.join(templateRoot(), ...rel.split("/"));
-    for (const name of fs.existsSync(from) ? fs.readdirSync(from).filter(keep) : []) {
+    for (const name of shippedHookNames(rel, keep)) {
       if (!ours.includes(`${rel}/${name}`)) add(`${rel}/${name}`);
     }
   }
@@ -1831,28 +1852,46 @@ function cmdUninstall(positional, flags) {
     else kept.push(`.claude/skills/${skill}`);
   }
 
-  // AGENTS.md and CLAUDE.md are only ours when we wrote every word of them.
+  // AGENTS.md and CLAUDE.md are only ours when we wrote every word of them. An agreement
+  // counts as ours only when its body matches one the harness shipped; an edited one, or one
+  // nothing here can compare, stays whole (audit C5).
   const agents = path.join(dir, "AGENTS.md");
   if (fs.existsSync(agents)) {
-    const text = fs.readFileSync(agents, "utf8");
-    if (text.includes("## The factory CLI") && text.includes("# Working Agreement")) ours.push("AGENTS.md");
-    else kept.push("AGENTS.md (yours - the pointer line is removed, the rest stays)");
+    const body = strippedAgreement(fs.readFileSync(agents, "utf8"));
+    // From inside a project there are no templates here, but the harness it came from is
+    // recorded in state/source, and its template is the one to compare with.
+    const sourceFile = path.join(dir, HOME, ...SOURCE_FILE);
+    const source = fs.existsSync(sourceFile) ? path.dirname(path.dirname(fs.readFileSync(sourceFile, "utf8").trim())) : null;
+    const shippedFiles = [path.join(templateRoot(), "AGENTS.md"), ...(source ? [path.join(source, "templates", "basic", "AGENTS.md")] : [])];
+    const record = path.join(dir, HOME, "template-agreement");
+    const shipped =
+      shippedFiles.some((f) => fs.existsSync(f) && body === strippedAgreement(fs.readFileSync(f, "utf8"))) ||
+      PRIOR_AGREEMENT_HASHES.includes(sha256(body)) ||
+      (fs.existsSync(record) && fs.readFileSync(record, "utf8").trim() === sha256(body));
+    if (shipped) ours.push("AGENTS.md");
+    else kept.push("AGENTS.md (yours or edited - the pointer line is removed, the rest stays)");
   }
   const claude = path.join(dir, "CLAUDE.md");
   if (fs.existsSync(claude)) {
-    const text = fs.readFileSync(claude, "utf8");
-    const lines = text.split("\n").filter((l) => l.trim() && !l.trim().startsWith("<!--") && !l.trim().startsWith("-->"));
-    const onlyImport = lines.every((l) => l.trim().startsWith("@") || l.trim().startsWith("Claude-specific"));
-    if (onlyImport) ours.push("CLAUDE.md");
+    // What linkClaudeToAgents writes: the import and its comment. Anything else is theirs.
+    const rest = fs
+      .readFileSync(claude, "utf8")
+      .replace(/<!-- The working agreement lives in \S+ so every agent reads the same one\.\n\s*Claude-specific notes can go below this line\. -->/, "")
+      .replace(/^@(AGENTS\.md|\.factory\/working-agreement\.md)[ \t]*$/m, "");
+    if (!rest.trim()) ours.push("CLAUDE.md");
     else kept.push("CLAUDE.md (yours - the import line is removed, the rest stays)");
   }
+  // The user's own logins live inside .factory and go with it, so they are named first.
+  const credentials = fs.existsSync(path.join(dir, PATHS.credentials)) ? PATHS.credentials : null;
 
+  const loginsLine = credentials ? `${credentials} holds your logins and goes with ${PATHS.home} - copy it out first if you need it\n\n` : "";
   if (!flags.force) {
     out(
       { status: "refused", command: "uninstall", project: dir, wouldRemove: ours, wouldKeep: kept,
-        hint: `${FACTORY} uninstall --force` },
+        ...(credentials ? { credentials } : {}), hint: `${FACTORY} uninstall --force` },
       `this would remove from ${dir}\n\n${ours.map((f) => "  " + f).join("\n")}\n\n` +
         (kept.length ? `left alone:\n${kept.map((f) => "  " + f).join("\n")}\n\n` : "") +
+        loginsLine +
         "the board, memory.md and any artifacts go with it\n\nrun again with --force to do it",
     );
     return;
@@ -1893,8 +1932,9 @@ function cmdUninstall(positional, flags) {
   }
 
   out(
-    { status: "ok", command: "uninstall", project: dir, removed: ours, kept },
+    { status: "ok", command: "uninstall", project: dir, removed: ours, kept, ...(credentials ? { credentials } : {}) },
     `removed the harness from ${dir}\n\n${ours.map((f) => "  " + f).join("\n")}\n\n` +
+      (credentials ? `${credentials} went with ${PATHS.home}\n\n` : "") +
       "run factory init here to put a current one back",
   );
 }
@@ -2061,12 +2101,18 @@ const RETIRED_HOOKS = [
 function shippedHookScripts() {
   const names = RETIRED_HOOKS.map((rel) => path.basename(rel));
   for (const { rel, keep, inSettings } of HOOK_DIRS) {
-    if (!inSettings) continue;
-    const from = path.join(templateRoot(), ...rel.split("/"));
-    if (!fs.existsSync(from)) continue;
-    names.push(...fs.readdirSync(from).filter(keep));
+    if (inSettings) names.push(...shippedHookNames(rel, keep));
   }
   return names;
+}
+
+/** The hook files the template ships in one folder. A project's own `.factory/cli.mjs` has no
+ *  template folders beside it, so it reads the names from SHIPPED_HOOKS instead - without
+ *  them, uninstall from inside a project left hooks wired to deleted scripts (audit C4). */
+function shippedHookNames(rel, keep) {
+  const from = path.join(templateRoot(), ...rel.split("/"));
+  if (fs.existsSync(from)) return fs.readdirSync(from).filter(keep);
+  return SHIPPED_HOOKS.filter((h) => path.posix.dirname(h) === rel).map((h) => path.posix.basename(h)).filter(keep);
 }
 
 /** Refresh the hooks the template ships, under the same ownership rule as skills: a hook
@@ -2680,8 +2726,12 @@ function cmdInit(positional, flags) {
 
   // The shim is the one thing init does overwrite - it has to point at the CLI just
   // installed - so it is reported as written, not as left alone.
-  const hadShim = installCli(dir);
-  added.push(PATHS.cli, hadShim ? "factory (your existing shim now points at the new CLI)" : "factory");
+  const shimState = installCli(dir, true);
+  const hadShim = shimState === true;
+  if (shimState === "theirs") {
+    added.push(`${PATHS.cli} (your ./factory is not a factory shim and stays - run node ${PATHS.cli})`);
+    skipped.push("factory");
+  } else added.push(PATHS.cli, hadShim ? "factory (your existing shim now points at the new CLI)" : "factory");
 
   // A repository with its own AGENTS.md keeps it and gets the agreement beside it, with one
   // pointer appended. That is an edit, so AGENTS.md moves out of "left alone" and is named
@@ -2750,6 +2800,10 @@ function cmdInit(positional, flags) {
 function cmdTicketNew(root, positional, flags) {
   const title = positional[0];
   if (!title) fail("bad-args", 'factory ticket new needs a title: factory ticket new "Add login"');
+  oneLine(title, "the title");
+  oneLine(flags.owner, "--owner");
+  oneLine(flags.milestone, "--milestone");
+  oneLine(flags["blocked-by"], "--blocked-by");
 
   const typeKey = (flags.type || "feature").toLowerCase();
   const letter = TYPES[typeKey];
@@ -2856,12 +2910,13 @@ One sentence on what has to become true.
 function setField(root, ticket, key, value) {
   const file = path.join(root, ticket.path);
   const text = fs.readFileSync(file, "utf8");
-  const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/);
   if (!m) fail("bad-ticket", `${ticket.id} has no frontmatter`, { command: `${FACTORY} ticket show ${ticket.id}` });
+  const eol = m[0].includes("\r\n") ? "\r\n" : "\n";
   const line = value ? `${key}: ${value}` : `${key}:`;
   const has = new RegExp(`^${key}:.*$`, "m");
-  const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}\n${line}`;
-  fs.writeFileSync(file, `---\n${front}\n---\n` + text.slice(m[0].length));
+  const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}${eol}${line}`;
+  fs.writeFileSync(file, `---${eol}${front}${eol}---${eol}` + text.slice(m[0].length));
 }
 
 function today() {
@@ -2941,7 +2996,7 @@ function cmdTicketChecks(root, positional, flags) {
     // Keep only the contract, not arbitrary fields or secrets from a caller's file.
     receipt = Object.fromEntries(["command", "environment", "revision", "worktree", "scope", "exitCode", "startedAt", "durationMs"].map((key) => [key, receipt[key]]));
   }
-  const ran = [...commands, ...(receipt ? [receipt.command] : [])].map((c) => String(c).trim()).filter(Boolean);
+  const ran = [...commands, ...(receipt ? [receipt.command] : [])].map((c) => oneLine(String(c), "a command").trim()).filter(Boolean);
   if (!ran.length) {
     fail("bad-args", "name the commands you ran and watched exit 0", {
       command: `${FACTORY} ticket checks ${id} "pnpm lint" "pnpm typecheck" "pnpm test:cov" "pnpm build"`,
@@ -3349,8 +3404,13 @@ function progressPrepend(root, lines) {
   const block = lines.join("\n") + "\n";
   const file = path.join(root, PATHS.progress);
   const head = "# Progress\n\nThe latest report is at the top. Each one says what you asked for and where it stands.\n\n";
-  const prior = fs.existsSync(file) ? fs.readFileSync(file, "utf8").slice(head.length) : "";
-  fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+  // Under the board lock, and the head is cut only when it is there: a file a person wrote
+  // keeps every word (audit C3).
+  withBoardLock(root, () => {
+    const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    const prior = text.startsWith(head) ? text.slice(head.length) : text;
+    fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+  });
   return block;
 }
 
@@ -3419,6 +3479,7 @@ function cmdTicketShow(root, positional) {
 function cmdMilestoneNew(root, positional) {
   const title = positional[0];
   if (!title) fail("bad-args", 'factory milestone new needs a title: factory milestone new "First release"');
+  oneLine(title, "the title");
 
   withBoardLock(root, () => {
     const dir = path.join(root, HOME, "milestones");
@@ -3888,7 +3949,12 @@ function memoryRead(root) {
   }
   const entries = [];
   if (/^## Entries\s*$/m.test(head)) {
-    const body = head.split(/^## Entries\s*$/m)[1] || "";
+    const at = head.search(/^## Entries\s*$/m);
+    const body = head.slice(at).replace(/^## Entries[^\n]*\n?/, "");
+    // Text the file holds outside the parts this command writes is a person's, and stays
+    // where it was: around the index, and above the first entry (audit C2).
+    const first = body.search(/^### D\d{3} - /m);
+    const keep = { ...aroundIndex(head.slice(0, at)), lead: first === -1 ? body : body.slice(0, first) };
     let current = null;
     for (const line of body.split("\n")) {
       const m = line.match(ENTRY_RE);
@@ -3902,28 +3968,40 @@ function memoryRead(root) {
       e.supersededBy = (e.text.match(/^Superseded by: (D\d{3})/m) || [])[1] || null;
       delete e.lines;
     }
-    return { shape: "new", entries, tail };
+    return { shape: "new", entries, tail, keep };
   }
   const old = /^- \d{4}-\d{2}-\d{2}:/m.test(head) || /^## \d{4}-\d{2}-\d{2}/m.test(head);
-  return { shape: old ? "old" : "empty", entries, tail, head };
+  return { shape: old ? "old" : "empty", entries, tail, head, ...(old ? {} : { keep: aroundIndex(head) }) };
+}
+
+/** The text before and after the generated `## Index` section. */
+function aroundIndex(text) {
+  const start = text.search(/^## Index\s*$/m);
+  if (start === -1) return { pre: text, post: "" };
+  const body = text.indexOf("\n", start) + 1 || text.length;
+  const after = text.slice(body).search(/^#{1,2} /m);
+  return { pre: text.slice(0, start), post: after === -1 ? "" : text.slice(body + after) };
 }
 
 function memoryIndexLines(entries) {
   return entries.filter((e) => !e.supersededBy).map((e) => `- ${e.id} ${e.date} - ${e.title}`);
 }
 
-function memoryWrite(root, entries, tail) {
+function memoryWrite(root, entries, tail, keep = {}) {
   const index = memoryIndexLines(entries);
+  const kept = (text) => (text?.trim() ? [text.replace(/^\n+|\n+$/g, ""), ""] : []);
   const out = [
-    MEMORY_HEAD,
+    keep.pre?.trim() ? keep.pre.replace(/\n*$/, "\n") : MEMORY_HEAD,
     "## Index",
     "",
     MEMORY_INDEX_NOTE,
     "",
     ...(index.length ? index : ["- (no decisions yet)"]),
     "",
+    ...kept(keep.post),
     "## Entries",
     "",
+    ...kept(keep.lead),
     ...entries.flatMap((e) => [`### ${e.id} - ${e.date} - ${e.title}`, "", e.text, ""]),
   ].join("\n");
   const file = path.join(root, PATHS.memory);
@@ -3951,33 +4029,37 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
   if (!title || !title.trim()) {
     fail("bad-args", `memory ${supersedes ? "supersede <id>" : "add"} needs a title: ${FACTORY} memory add "<title>" ["<text>"]`, { command: "factory help memory" });
   }
-  const mem = memoryRequireNew(root);
-  const live = memoryIndexLines(mem.entries).length;
-  const grows = !supersedes;
-  if (grows && live >= MEMORY_INDEX_CAP) {
-    fail("memory-index-full", `the index has ${live} lines and the cap is ${MEMORY_INDEX_CAP}. Retire what a newer decision replaced first: ${FACTORY} memory supersede <id> "<title>"`, {
-      command: "factory memory list",
-    });
-  }
-  let old = null;
-  if (supersedes) {
-    old = mem.entries.find((e) => e.id === supersedes);
-    if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
-    if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
-  }
-  const id = memoryNextId(mem.entries);
-  const text = [rest.join(" ").trim(), supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
-  mem.entries.push({ id, date: today(), title: title.trim(), text, supersededBy: null });
-  if (old) {
-    old.supersededBy = id;
-    old.text = `${old.text}\n\nSuperseded by: ${id}`.trim();
-  }
-  const count = memoryWrite(root, mem.entries, mem.tail);
-  const warn = count >= MEMORY_INDEX_WARN ? `the index has ${count} lines; the cap is ${MEMORY_INDEX_CAP}. Retire what newer decisions replaced: ${FACTORY} memory supersede <id> "<title>"` : null;
-  out(
-    { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}) },
-    `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : ""),
-  );
+  oneLine(title, "the title");
+  // Read, change and write under the board lock: 8 parallel adds kept 5 without it (audit C1).
+  withBoardLock(root, () => {
+    const mem = memoryRequireNew(root);
+    const live = memoryIndexLines(mem.entries).length;
+    const grows = !supersedes;
+    if (grows && live >= MEMORY_INDEX_CAP) {
+      fail("memory-index-full", `the index has ${live} lines and the cap is ${MEMORY_INDEX_CAP}. Retire what a newer decision replaced first: ${FACTORY} memory supersede <id> "<title>"`, {
+        command: "factory memory list",
+      });
+    }
+    let old = null;
+    if (supersedes) {
+      old = mem.entries.find((e) => e.id === supersedes);
+      if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
+      if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
+    }
+    const id = memoryNextId(mem.entries);
+    const text = [rest.join(" ").trim(), supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
+    mem.entries.push({ id, date: today(), title: title.trim(), text, supersededBy: null });
+    if (old) {
+      old.supersededBy = id;
+      old.text = `${old.text}\n\nSuperseded by: ${id}`.trim();
+    }
+    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    const warn = count >= MEMORY_INDEX_WARN ? `the index has ${count} lines; the cap is ${MEMORY_INDEX_CAP}. Retire what newer decisions replaced: ${FACTORY} memory supersede <id> "<title>"` : null;
+    out(
+      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}) },
+      `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : ""),
+    );
+  });
 }
 
 function cmdMemoryShow(root, positional) {
@@ -3998,11 +4080,13 @@ function cmdMemoryList(root) {
 }
 
 function cmdMemoryIndex(root) {
-  const mem = memoryRequireNew(root);
-  if (mem.shape === "empty") memoryWrite(root, [], mem.tail || memoryTemplateTail());
-  else memoryWrite(root, mem.entries, mem.tail);
-  const count = memoryIndexLines(mem.entries).length;
-  out({ status: "ok", command: "memory index", index: count, path: PATHS.memory }, `index rebuilt: ${count} lines`);
+  withBoardLock(root, () => {
+    const mem = memoryRequireNew(root);
+    if (mem.shape === "empty") memoryWrite(root, [], mem.tail || memoryTemplateTail(), mem.keep);
+    else memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    const count = memoryIndexLines(mem.entries).length;
+    out({ status: "ok", command: "memory index", index: count, path: PATHS.memory }, `index rebuilt: ${count} lines`);
+  });
 }
 
 function memoryTemplateTail() {
@@ -4065,7 +4149,7 @@ function cmdMemoryMigrate(root) {
   const entries = mem.shape === "old" ? memoryMigrateEntries(mem.head) : [];
   const words = (t) => t.split(/\s+/).filter(Boolean).length;
   const before = words(mem.head.replace(/^#.*$/gm, "").replace(/^- YYYY-MM-DD:.*$/gm, ""));
-  const count = memoryWrite(root, entries, mem.tail || memoryTemplateTail());
+  const count = memoryWrite(root, entries, mem.tail || memoryTemplateTail(), mem.keep);
   const after = words(entries.map((e) => `${e.title} ${e.text}`).join(" "));
   out(
     { status: "ok", command: "memory migrate", migrated: true, entries: entries.length, index: count, path: PATHS.memory },
@@ -4084,7 +4168,7 @@ function cmdNext(root, flags) {
   if (resumed) pausedBy = (fs.readFileSync(pauseFile, "utf8").match(/^session: (.+)$/m) || [])[1] || null;
   if (!peek) fs.rmSync(pauseFile, { force: true });
   // Asking for work starts the next goal, so the asking session's goal-done marker goes.
-  const asker = flags?.session ? String(flags.session) : sessionIdentity();
+  const asker = flags?.session ? safeSession(flags.session) : sessionIdentity();
   if (!peek) fs.rmSync(goalDoneFile(root, asker), { force: true });
   // Whatever the board says, a broken install is the more urgent answer, so it rides along
   // with every shape `next` can return rather than only the ones that happen to be quiet.
