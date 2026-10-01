@@ -37,7 +37,7 @@ There are no runtime dependencies and nothing to add to your PATH.
 
 ./factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>]
 ./factory ticket move <id> <todo|in-progress|in-review|done>
-./factory ticket wait <id> "<what you need from the user>" | --clear
+./factory ticket wait <id> "<what you need from the user> - default: <what you do>" | --clear
 ./factory ticket block <id> <blocker-ids...> | --clear
 ./factory ticket list [--status <s>] [--milestone <id>]
 ./factory ticket show <id>

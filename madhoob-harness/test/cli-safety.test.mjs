@@ -340,11 +340,22 @@ test("ticket wait warns when the same text already waits on another ticket", () 
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
   json(["ticket", "new", "Two"], { cwd: dir });
-  assert.equal(json(["ticket", "wait", "F001", "Which order do you want?"], { cwd: dir }).data.warning, undefined);
-  const second = json(["ticket", "wait", "F002", "which  order do you want?"], { cwd: dir });
+  assert.equal(json(["ticket", "wait", "F001", "Which order? - default: by date"], { cwd: dir }).data.warning, undefined);
+  const second = json(["ticket", "wait", "F002", "which  order? - default: by date"], { cwd: dir });
   assert.equal(second.code, 0);
   assert.match(second.data.warning, /F001/);
-  assert.match(run(["ticket", "wait", "F002", "Which order do you want?"], { cwd: dir }).stdout, /warning:.*F001/);
+  assert.match(run(["ticket", "wait", "F002", "Which order? - default: by date"], { cwd: dir }).stdout, /warning:.*F001/);
+});
+
+test("B044: ticket wait warns when the question names no default", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  const bare = json(["ticket", "wait", "F001", "Which color?"], { cwd: dir });
+  assert.equal(bare.code, 0);
+  assert.match(bare.data.warning, /- default: <what you do>/);
+  assert.match(run(["ticket", "wait", "F001", "Which color?"], { cwd: dir }).stdout, /warning:.*- default: <what you do>/);
+  assert.equal(json(["ticket", "wait", "F001", "Which color? - default: blue"], { cwd: dir }).data.warning, undefined);
+  assert.doesNotMatch(run(["ticket", "wait", "F001", "Which color? - Default: blue"], { cwd: dir }).stdout, /warning/);
 });
 
 test("ticket wait help says a wait names the default the agent takes", () => {

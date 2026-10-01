@@ -4315,7 +4315,7 @@ test("create and init write mode: local, and help names the file and the modes",
   assert.equal(help.data.layout.config, ".factory/config");
   assert.deepEqual(help.data.modes.values, ["local", "cloud"]);
   assert.match(run(["help"], { cwd: dir }).stdout, /\.factory\/config holds the mode: `mode: local`.*`mode: cloud`.*Missing means local/);
-  assert.match(json(["help", "ticket"]).data.usage, /ticket wait <id> "<what you need from the user>" \[--to requester\|admin\]/);
+  assert.match(json(["help", "ticket"]).data.usage, /ticket wait <id> "<what you need from the user> - default: <what you do>" \[--to requester\|admin\]/);
 });
 
 test("in local mode wait, report and moves write nothing to the outbox", () => {
