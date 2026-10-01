@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-01 19:56 - goal done
+Session 5392c8a7-4280-4d15-8b8e-6ca2e9982089 finished its goal: M12 agents keep going, safely: built, verified, rolled out to three projects
+
 ## 2026-10-01 19:56
 You asked for: audit the full harness, check my pain points across projects, and fix them without friction
 - Live on this machine: agents stop only when nothing in the active milestones can be built. 'cont' runs ./factory goal continue and covers every active milestone.
