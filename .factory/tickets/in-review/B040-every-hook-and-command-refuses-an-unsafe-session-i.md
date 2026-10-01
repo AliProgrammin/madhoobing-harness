@@ -20,3 +20,11 @@ No hook or command writes outside its folder because of a session id, and no val
 ## Notes
 
 From the blind verification of B032 (`.factory/artifacts/verify-B032.md`), round 1.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 37a6d99 B038 B039 B040 B041 F047 Keep CR files, user hooks and live sessions; say what an allowed stop waits on

@@ -32,3 +32,6 @@ Deferred by D110. Details in `.factory/artifacts/harness-audit-2026-09-28.md`.
 - verify-B033-B034 finding 7: creating a project from the web app starts a session in the user's real herdr.
 
 Proof rounds: B033 and B034 - 1 (fixes in B036, B037). B032 - 1 (fixes in B038-B040).
+- `update` still rewrites an edited shim, and `mergeSettings` during `update` still replaces a whole harness matcher group, so a user hook inside one is lost on update.
+- verify-B032 F2: text a user writes inside `## Index` of memory.md is dropped. Help calls the Index generated.
+- F047: the OpenCode plugin does not show the one-line status.
