@@ -26,3 +26,5 @@ Deferred by D110. Details in `.factory/artifacts/harness-audit-2026-09-28.md`.
 - Preview proxy on a separate origin (S8). Orbit browser debug port (S10). Bridge reliability (S4-S7, S12, S15-S18).
 - Marketing template cleanup (R1, R15). Memory ids after D999 (C13). Order of `next` (C12). `ticket renumber` (C11). Remaining low items (L1, L2, C14, C15, S14, S19, S20, R16-R23).
 - Harness files removed from `madhoobing-harness-ui/` on 2026-09-29, not by this session. Waits on the user before any restore.
+- B033 trade-off: an HTML page opened at its `/files` url in the web app can no longer load relative images, CSS or JS next to it (sandboxed page sends no cookie, server answers 401). Self-contained pages render the same. A fix needs signed file urls, a security design choice.
+- B033 scope: the desktop `harness-file` protocol and the desktop `projects:create` are unchanged. The bridge does not strip 8-bit controls (0x80-0x9f).
