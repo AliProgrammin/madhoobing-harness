@@ -269,3 +269,31 @@ test("next frees an in-progress ticket whose session has no heartbeat for 30 min
   assert.equal(json(["next", "--session", "sess-b"], { cwd: dir }).data.item, "F001");
 });
 
+// ─────────────────────────────────────────── F045: reversible choices are defaults, not waits
+
+test("ticket wait warns when the same text already waits on another ticket", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "new", "Two"], { cwd: dir });
+  assert.equal(json(["ticket", "wait", "F001", "Which order do you want?"], { cwd: dir }).data.warning, undefined);
+  const second = json(["ticket", "wait", "F002", "which  order do you want?"], { cwd: dir });
+  assert.equal(second.code, 0);
+  assert.match(second.data.warning, /F001/);
+  assert.match(run(["ticket", "wait", "F002", "Which order do you want?"], { cwd: dir }).stdout, /warning:.*F001/);
+});
+
+test("ticket wait help says a wait names the default the agent takes", () => {
+  assert.match(run(["help", "ticket"]).stdout, /default/);
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  assert.match(run(["ticket", "wait", "F001"], { cwd: dir }).stderr, /default/);
+});
+
+test("moving a waiting ticket prints the question it clears", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "wait", "F001", "the staging password"], { cwd: dir });
+  const r = run(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /cleared.*the staging password/);
+});
