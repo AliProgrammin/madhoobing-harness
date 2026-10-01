@@ -22,3 +22,11 @@ Hooks stop repeating themselves and stop failing on normal work.
 ## Notes
 
 Sources: P9, P11, audit L3-L5.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 0612ae9 B030 F046 B035 F050: stop only when nothing is buildable, quieter and safer hooks

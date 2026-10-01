@@ -21,3 +21,7 @@ A background job never leaves an agent idle for hours, and a long job is not kil
 ## Notes
 
 Sources: P1 and P12.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs

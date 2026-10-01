@@ -24,3 +24,11 @@ The stop hook lets an agent stop only when nothing in the active milestones can 
 ## Notes
 
 Files: `.factory/hooks/engine.mjs`, `claude.mjs`, `codex.mjs`, `madhoob-harness/bin/factory.mjs` (next held logic). Edit the template copy and keep the root copy byte-identical.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 0612ae9 B030 F046 B035 F050: stop only when nothing is buildable, quieter and safer hooks

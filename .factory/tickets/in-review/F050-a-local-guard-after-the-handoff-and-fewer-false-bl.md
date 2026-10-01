@@ -21,3 +21,11 @@ After the handoff a local agent cannot kill the user's apps by accident, and clo
 ## Notes
 
 Sources: P7, audit M5.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 0612ae9 B030 F046 B035 F050: stop only when nothing is buildable, quieter and safer hooks
