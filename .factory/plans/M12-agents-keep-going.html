@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M12 - Agents keep going, safely</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :where(.grid, .flex) > * { min-width: 0; }
+  :where(p, h1, h2, h3, li, td, th, .badge) { overflow-wrap: anywhere; }
+  body { background: var(--color-base-100); color: var(--color-base-content); }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-6 lg:p-10 space-y-10">
+
+<header class="space-y-3">
+  <p class="text-sm opacity-70">Milestone M12 - plan for approval</p>
+  <h1 class="text-4xl font-bold">Agents keep going, safely</h1>
+  <p class="text-lg">Source: the harness audit (28 Sept) and your sessions in orlan-claude, Agentic-lab and igrafx-trial. Every ticket below adds no new step for you. Mark what you want to change, answer the 4 questions at the end, then send.</p>
+  <div class="flex flex-wrap gap-2">
+    <span class="badge badge-soft badge-success">D107 agents may store secrets in credentials.md, never pushed</span>
+    <span class="badge badge-soft badge-success">D108 "continue" means all active milestones</span>
+    <span class="badge badge-soft badge-success">D109 the main agent picks subagent models, none hard-coded</span>
+  </div>
+</header>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">Goal</h2>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">Today</h3>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>Agents stop while you are away. You typed "cont" or "why did we stop" about 40 times. Worst stalls: 19 h and 11 h.</li>
+        <li>One question parks a whole milestone. 68 waits and 44 questions in Agentic-lab.</li>
+        <li>You ask for status 31 times in one project.</li>
+        <li>Credentials and account steps cost hours (npm token: 3.5 h).</li>
+        <li>The laptop gets hot. igrafx left 24 GB of build folders and 306 test databases.</li>
+        <li>The audit found data-loss bugs in the CLI and a security chain in the web app.</li>
+      </ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">After M12</h3>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>An agent stops only when nothing in the active milestones can be built.</li>
+        <li>Reversible choices get a default. Only true blockers wait, and you get them as one list at the end.</li>
+        <li>One command and one line show what runs, what is left, and what needs you.</li>
+        <li>Grilling collects access once. Agents store secrets you give them, locally.</li>
+        <li>Checks run lighter, and agents clean up after themselves.</li>
+        <li>The CLI never loses memory text. The web app cannot be driven by a project file.</li>
+      </ul>
+    </div></div>
+  </div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">Tickets</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table">
+    <thead><tr><th>#</th><th>Ticket</th><th>Done when</th><th>Source</th><th>Risk</th></tr></thead>
+    <tbody>
+      <tr class="bg-base-200"><td colspan="5" class="font-semibold">A. Agents keep going</td></tr>
+      <tr><td>1</td><td>Reversible choices are defaults, not waits</td><td><code>AGENTS.md</code>, <code>grill</code> and the stop-hook text say: order, priority and reversible choices get a default, recorded with <code>memory add</code>. <code>ticket wait</code> needs a default and warns when the same text goes on a second ticket. A test shows the warning.</td><td>P2, D071, D184</td><td>normal</td></tr>
+      <tr><td>2</td><td>The stop hook allows a stop only when nothing is buildable</td><td>Tests prove each case: a board move in a pushed turn does not allow the stop (H1). A <code>goal done</code> with no session does not release named sessions (H2). Own in-progress work is pushed (M1). Another session's in-review ticket is not pushed (M2). A large transcript does not hide <code>next</code> (M3). "continue" scopes the goal to all active milestones (D108).</td><td>P1, audit</td><td>normal</td></tr>
+      <tr><td>3</td><td>Background jobs have a timeout and the Mac stays awake</td><td>The rules require a timeout on every background job. A running job counts as owned work, and the hook pushes again after the timeout. <code>verify run</code> runs under <code>caffeinate -i</code> on macOS. Tests cover both.</td><td>P1, P12</td><td>normal</td></tr>
+      <tr><td>4</td><td>Tickets of a dead session are freed</td><td>Each session writes a heartbeat. <code>next</code> gives out a ticket whose owner session has no heartbeat for 30 min. Plain <code>next</code> reads <code>FACTORY_SESSION</code> (C10). Tests cover a live and a dead owner.</td><td>P10, C10</td><td>normal</td></tr>
+
+      <tr class="bg-base-200"><td colspan="5" class="font-semibold">B. You see the status</td></tr>
+      <tr><td>5</td><td><code>./factory status</code> and a status line</td><td><code>./factory status</code> prints: what runs now, tickets left in the active milestones, a time estimate from past ticket times, and what needs you. A turn that ends on a wait prints one fixed status line. A test checks the output.</td><td>P3</td><td>normal</td></tr>
+
+      <tr class="bg-base-200"><td colspan="5" class="font-semibold">C. Access once, up front</td></tr>
+      <tr><td>6</td><td>Credentials and access before the handoff</td><td><code>AGENTS.md</code> follows D107: on the user's word, the agent stores a pasted secret in <code>.factory/credentials.md</code>, never prints it, never commits it. <code>grill</code> collects every account step and a dev test login before the handoff line, and checks that access can renew itself. A test proves <code>credentials.md</code> is gitignored in a new project.</td><td>P4, D107</td><td>high</td></tr>
+
+      <tr class="bg-base-200"><td colspan="5" class="font-semibold">D. Lighter load</td></tr>
+      <tr><td>7</td><td>Cooler laptop, fewer tokens</td><td>Rules make the Agentic-lab D197 settings the default: checks under <code>nice</code>, capped test workers, one heavy check at a time, full suite only at a boundary. Each agent deletes its own build folder and test database when it ends. The orchestrator picks subagent models (D109), and no model name stays in the harness. The engine refuses a third verify round on one ticket.</td><td>P5, P6, D109</td><td>normal</td></tr>
+
+      <tr class="bg-base-200"><td colspan="5" class="font-semibold">E. Safety and data</td></tr>
+      <tr><td>8</td><td>CLI never loses data</td><td>Tests prove: 8 parallel <code>memory add</code> keep 8 entries (C1). Unknown text in <code>memory.md</code> and <code>progress.md</code> survives (C2, C3). <code>uninstall</code> keeps edited files and removes all hooks (C4, C5). Newlines in titles and <code>../</code> in session ids are refused (C6, C8). CRLF tickets read correctly (C7). <code>init</code> keeps a user's own <code>./factory</code> (C9). This repo's false "harness behind" warning is gone.</td><td>audit</td><td>high</td></tr>
+      <tr><td>9</td><td>Guard in local mode after the handoff, fewer false blocks</td><td>After the handoff, a broad <code>pkill</code> or <code>killall</code> is refused, plus any pattern the project lists. <code>cloud-guard</code> no longer refuses commit messages with "truncate" or "DROP TABLE" in text (M5). Tests cover both.</td><td>P7, audit M5</td><td>normal</td></tr>
+      <tr><td>10</td><td>Web app cannot be driven by a project file</td><td>HTML and SVG under <code>/files</code> run in a sandbox and cannot open <code>/ws</code> (S1). Evidence markdown is sanitized (S2). <code>projects:create</code> refuses <code>../</code> (S13). Your HTML previews still look the same, shown in screenshots.</td><td>audit S1, S2, S13</td><td>high</td></tr>
+      <tr><td>11</td><td>Bridge hygiene</td><td>Control characters are stripped before text reaches a session. Raw terminal text and refused commands are not posted to Orbit. Tests cover both.</td><td>audit S3, S9</td><td>high</td></tr>
+
+      <tr class="bg-base-200"><td colspan="5" class="font-semibold">F. Less noise, clearer rules</td></tr>
+      <tr><td>12</td><td>Quieter hooks</td><td><code>verify-reminder</code> skips docs, skills, generated and untracked files. <code>board-commit</code> unstages on a failed commit and gets a longer time limit. The Codex Lavish hook stops after a review ends, and Codex picks up an approval. The Codex hook path is absolute.</td><td>P9, P11, L3-L5</td><td>normal</td></tr>
+      <tr><td>13</td><td>One clear agreement</td><td><code>AGENTS.md</code> states each rule once and is shorter. The stop-hook text is cut to the item, the hint and the stop rule. Reports say "live on X" or "not live yet". <code>grill</code> offers the smallest option first. <code>harness-cli</code>, <code>browser-qa</code>, <code>adopt</code> and <code>lavish</code> no longer contradict the agreement, and <code>lavish</code> never shares a page publicly. The linter passes on <code>AGENTS.md</code>.</td><td>P8, P13, audit R2-R13</td><td>low</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="text-sm opacity-70">Proof: each ticket's tests and one review. Blind verification at the milestone end, and on its own for tickets 6, 8, 10 and 11 (high risk). The full suite runs once at the end.</p>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">Deferred, parked in the milestone file</h2>
+  <ul class="list-disc pl-5 space-y-1">
+    <li>An allowlist of Orbit users for the bridge (S3 full fix). Do it before Orbit serves other people.</li>
+    <li>A stricter <code>cloud-guard</code> (M4). Do it with the allowlist.</li>
+    <li>A separate origin for the preview proxy (S8), the Orbit browser debug port (S10), bridge reliability (S4-S7, S12).</li>
+    <li>Marketing template cleanup, ids after 999, the order of <code>next</code>, the remaining low items.</li>
+  </ul>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">Risks</h2>
+  <ul class="list-disc pl-5 space-y-1">
+    <li>A stricter stop hook can push an agent that truly has nothing to do. Ticket 2 tests each allowed stop, so a real end still ends.</li>
+    <li>The sandbox on <code>/files</code> can break an HTML page that calls the app. Ticket 10 checks your current pages in screenshots.</li>
+    <li>Projects on the old harness keep the old behavior until <code>factory update</code> runs there.</li>
+  </ul>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">Questions for you</h2>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">1. The app's harness files</h3>
+      <p>On 29 Sept, 100 harness files in <code>madhoobing-harness-ui/</code> were removed (<code>.claude</code>, <code>.factory</code>, <code>AGENTS.md</code>). Not by this session. Was this on purpose?</p>
+      <p class="text-sm"><b>Suggestion:</b> if not, I restore them from git.</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">2. Status in the app</h3>
+      <p>Ticket 5 builds the CLI status. A status panel in the Harness app is a UI change.</p>
+      <p class="text-sm"><b>Suggestion:</b> CLI and status line now. The app panel later, after a mock.</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">3. Roll out</h3>
+      <p>At the end, run <code>factory update</code> on orlan-claude, Agentic-lab and igrafx-trial so they get M12?</p>
+      <p class="text-sm"><b>Suggestion:</b> yes, one commit in each project, after the blind verification passes.</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">4. Project rules that move into the harness</h3>
+      <p>orlan D071 and Agentic-lab D184 and D197 become harness rules. The project copies then repeat the harness.</p>
+      <p class="text-sm"><b>Suggestion:</b> at roll-out, supersede them in each project with "now a harness rule".</p>
+    </div></div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

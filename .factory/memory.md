@@ -108,6 +108,9 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D104 2026-09-12 - Speed up the harness without weaker proof
 - D105 2026-09-12 - The verify receipt command runs the checks itself
 - D106 2026-09-12 - Close the old herdr sessions and start fresh ones
+- D107 2026-10-01 - Agents may store secrets in credentials.md
+- D108 2026-10-01 - Continue means all active milestones
+- D109 2026-10-01 - The main agent picks subagent models
 
 ## Entries
 
@@ -736,6 +739,18 @@ The user chose that ./factory verify run executes each named check, records the 
 ### D106 - 2026-09-12 - Close the old herdr sessions and start fresh ones
 
 The user chose fresh herdr sessions for the rebuilt app instead of loosening the legacy reuse rule. The old project-name sessions, including the idle agents in Agentic-lab and atlas-platform, are closed before the install. The rebuilt app opens new hashed sessions.
+
+### D107 - 2026-10-01 - Agents may store secrets in credentials.md
+
+When the user tells it to, an agent stores a secret the user pasted in .factory/credentials.md. The file stays gitignored and is never committed or pushed. The agent never prints the value. This replaces the rule that agents never write credentials.md. Why: the old rule cost hours in orlan-claude (npm token) and Agentic-lab, and the user overrode it there (D094, D159).
+
+### D108 - 2026-10-01 - Continue means all active milestones
+
+When the user says cont or continue, the session goal is every active milestone on the board, not only the last ticket. Why: agents read cont too narrowly and stopped with work left (orlan-claude, igrafx-trial).
+
+### D109 - 2026-10-01 - The main agent picks subagent models
+
+The harness hard-codes no model names. The orchestrator picks the model and effort for each subagent by the risk and size of the work, in whatever runtime it runs (Claude Code, Codex, OpenCode). Why: the user runs several runtimes and does not want models fixed in the harness.
 
 # Try it yourself
 
