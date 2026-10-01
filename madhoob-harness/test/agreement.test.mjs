@@ -140,6 +140,13 @@ test("D108 F046 B031 C027: continue, job timeouts, heartbeats and live reports",
   assert.doesNotMatch(agreement, /stale timestamp/);
   assert.match(agreement, /no heartbeat for 30 minutes is dead/);
   assert.match(agreement, /"live on <environment>" or "not\nlive yet"/);
+  // B041: what refreshes a heartbeat on each host, and how a ticket is lost.
+  assert.match(agreement, /Under Claude Code, each Bash call also refreshes it/);
+  assert.match(agreement, /OpenCode\nnever holds a ticket/);
+  assert.match(agreement, /over 30 minutes with no Bash call or factory\ncommand can lose its ticket/);
+  // F047: the one line the stop hook shows on an allowed stop, as the engine writes it.
+  assert.match(agreement, /"Waiting on\n<what>\. No other action is needed\."/);
+  assert.match(read(REPO, ".factory/hooks/engine.mjs"), /`Waiting on \$\{what\}\. No other action is needed\.`/);
   for (const skill of [".claude/skills/harness-cli/SKILL.md"]) {
     assert.doesNotMatch(read(BASIC, skill), /stale timestamp/);
     assert.match(read(BASIC, skill), /no\nheartbeat for 30 minutes holds nothing/);
