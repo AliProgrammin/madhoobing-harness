@@ -23,3 +23,11 @@ session: 5392c8a7-4280-4d15-8b8e-6ca2e9982089
 ## Notes
 
 From the blind verification of B032 (`.factory/artifacts/verify-B032.md`), round 1.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 37a6d99 B038 B039 B040 B041 F047 Keep CR files, user hooks and live sessions; say what an allowed stop waits on

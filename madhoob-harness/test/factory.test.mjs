@@ -1513,7 +1513,7 @@ test("the stop hook lets the turn end while work is in flight", () => {
   // a delegated agent is building it, or a long check is running: the turn ends so
   // that result can wake the agent. The running job is what says so, not the status alone.
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
-  assert.equal(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] }), null, "in-progress work with a job running must not trap the turn");
+  assert.match(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] })?.systemMessage, /^Waiting on background work/, "in-progress work with a job running must not trap the turn");
   assert.equal(hook(dir).decision, "block", "with no job running it is work to finish");
 
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
@@ -2355,7 +2355,7 @@ test("progress resets the continuation budget, so a big build is never capped", 
 test("the hook stays silent while background work runs", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
-  assert.equal(hook(dir, { background_tasks: [{ id: "b1" }] }), null);
+  assert.match(hook(dir, { background_tasks: [{ id: "b1" }] })?.systemMessage, /^Waiting on background work/);
 });
 
 // ─────────────────────────────────────────── session claims
@@ -2449,7 +2449,7 @@ test("the hook pushes a session's own in-progress ticket while no job runs", () 
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("test") });
   assert.match(hook(dir).reason, /F001 is already in in-progress/);
   assert.equal(hook(dir)?.decision, "block", "pushed again, not one nudge and silence");
-  assert.equal(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] }), null, "a running build is a pause");
+  assert.match(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] })?.systemMessage, /^Waiting on background work/, "a running build is a pause");
 });
 
 // B011: the note about background work is said in each host's own terms. Claude Code's
@@ -2461,7 +2461,7 @@ test("the background note is said in Claude's terms on Claude and neutrally else
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
   const bg = { background_tasks: [{ id: "b1" }] };
   let note = null;
-  for (let i = 0; i < 4 && !note; i++) note = hook(dir, bg);
+  for (let i = 0; i < 4 && !note?.hookSpecificOutput; i++) note = hook(dir, bg);
   assert.match(note.hookSpecificOutput.additionalContext, /its report is the wake-up/);
 
   const decide = await engine(dir);

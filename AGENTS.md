@@ -42,9 +42,14 @@ because `next` returns it. When the user says "cont" or "continue", run `./facto
 The goal is then every active milestone.
 
 Move a ticket to `in-progress` before you build it. Move it to `in-review` after green checks and
-a commit. Do not take a ticket that a person owns or that a live session holds. Each factory
-command writes a heartbeat for its session. A session with no heartbeat for 30 minutes is dead,
-and its tickets are free work again. Keep a cancelled ticket as a record, with its reason.
+a commit. Do not take a ticket that a person owns or that a live session holds. Keep a cancelled
+ticket as a record, with its reason.
+
+A session with no heartbeat for 30 minutes is dead, and its tickets are free work again. Each
+factory command refreshes the heartbeat. Under Claude Code, each Bash call also refreshes it.
+Under Codex, each stop also refreshes it. OpenCode commands carry no session id, so OpenCode
+never holds a ticket. A session that works for over 30 minutes with no Bash call or factory
+command can lose its ticket.
 
 At `done`, write a project skill for a repeated procedure or a recovered dead end. This needs no
 approval. The `harness-cli` skill has the format. Then run `./factory report` with what works,
@@ -53,6 +58,8 @@ live yet". Repeat those bullets in your reply.
 
 A `stop` result from `next` does not tell you that your jobs and reviews are finished. When the
 goal and its jobs are complete, run `./factory goal done "<what you finished>"` and stop.
+For a stop on a running job or a wait, the stop hook shows the user one line: "Waiting on
+<what>. No other action is needed." Do not repeat that status in your reply.
 
 When the user tells you to stop, run `./factory pause`, then stop. The stop hook stays quiet until
 the next `./factory next`. The user's stop outranks the board. The pause belongs to the user and

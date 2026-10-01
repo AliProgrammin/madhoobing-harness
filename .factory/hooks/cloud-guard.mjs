@@ -11,7 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { scanLines } from "./engine.mjs";
+import { beat, scanLines } from "./engine.mjs";
 
 let input = {};
 try {
@@ -32,6 +32,10 @@ function findRoot(from) {
 
 const root = findRoot(input.cwd);
 if (!root) process.exit(0);
+
+// This hook runs on every Bash call, so it is where a working Claude Code session keeps its
+// heartbeat - and with it the ticket it builds.
+beat(root, input.session_id);
 
 let config = "";
 try {

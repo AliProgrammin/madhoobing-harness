@@ -178,7 +178,7 @@ the deliberate takeover, and the command says whose it was.
 Each factory command writes a heartbeat for its session under `.factory/state/`. A session with no
 heartbeat for 30 minutes holds nothing: `next` returns its ticket as free work and says whose it
 was. Take over a ticket only from a session that is dead by that rule. `./factory status` shows
-when each session last ran a command.
+when each session last ran a command. AGENTS.md names what else refreshes a heartbeat on each host.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket that needs the user - a review gate before the

@@ -9,7 +9,7 @@
 //
 //   input  { isSubagent, sessionId, cwd, tookWork, backgroundJobs: [{ id, description,
 //            timeoutMs }], sharedGoalMarker, maxContinuations }
-//   output { kind: "allow" }
+//   output { kind: "allow", status? }   // status: one line for the user, wakes no one
 //          | { kind: "say", key, text }   // once per situation, soft
 //          | { kind: "push", reason }     // hard, steers the next turn
 //
@@ -38,6 +38,31 @@ export function jsRuntime(execPath = process.execPath) {
   const name = path.basename(execPath).toLowerCase();
   return /^(node|bun)(\.exe)?$/.test(name) ? execPath : "node";
 }
+
+// A session id names files under .factory/state, so it is one plain word by the CLI's own
+// rule: no path separator, no `..`, no newline. Anything else is no id at all, and a hook
+// given one writes nothing (verify-B032 F6).
+export function safeSession(id) {
+  const s = String(id ?? "");
+  return /^[\w.:-]+$/.test(s) && !s.includes("..") ? s : "";
+}
+
+// A session proves it is alive by its heartbeat: `factory next` frees the ticket of a session
+// with none for 30 minutes. Each factory command touches it, and so does each hook that runs
+// while the session works, so a long build with no factory command keeps its ticket.
+export function beat(root, id) {
+  const session = safeSession(id);
+  if (!root || !session) return;
+  try {
+    const file = path.join(root, ".factory", "state", "heartbeat", session);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, new Date().toISOString() + "\n");
+  } catch {}
+}
+
+// An allowed stop that waits on something says so in one fixed line. It goes to the user
+// only: it wakes no agent, so it may repeat on every such stop.
+const waitLine = (what) => ({ kind: "allow", status: `Waiting on ${what}. No other action is needed.` });
 
 export function findRoot(from) {
   let dir = path.resolve(from || process.cwd());
@@ -87,6 +112,7 @@ export function decide(input) {
   // Never hold a subagent open. A verification subagent finishing its brief must be able to
   // return, or verify deadlocks.
   if (input.isSubagent) return ALLOW;
+  if (input.sessionId && !safeSession(input.sessionId)) return ALLOW;
 
   // A session that never took work is not abandoning any. Questions and read-only looks end
   // when they end - another session may hold the same board. Only a session that ran `next`
@@ -232,7 +258,7 @@ export function decide(input) {
         "Background tasks are still running. This runtime pause is not task completion. Resume the same goal when the result arrives, collect it with the runtime's wait or result tool, verify it, and move its ticket before the final reply.",
       );
     }
-    return ALLOW;
+    return waitLine(`background work: ${jobs.map((job) => job.description || job.id).join(", ")}`);
   }
   // A stop with no background work breaks the run this counter measures.
   fs.rmSync(bgStops, { force: true });
@@ -261,7 +287,8 @@ export function decide(input) {
   if (next.action !== "implement") {
     fs.rmSync(counter, { force: true });
     fs.rmSync(spoken, { force: true });
-    return ALLOW;
+    const waiting = Array.isArray(next.waiting) ? next.waiting : [];
+    return waiting.length ? waitLine(`your answer: ${waiting.map((w) => `${w.item} - ${w.on}`).join("; ")}`) : ALLOW;
   }
 
   // The review gates are a per-project switch (the review-gates skill), and they decide who

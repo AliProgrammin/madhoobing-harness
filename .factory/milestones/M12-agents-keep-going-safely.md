@@ -28,3 +28,10 @@ Deferred by D110. Details in `.factory/artifacts/harness-audit-2026-09-28.md`.
 - Harness files removed from `madhoobing-harness-ui/` on 2026-09-29, not by this session. Waits on the user before any restore.
 - B033 trade-off: an HTML page opened at its `/files` url in the web app can no longer load relative images, CSS or JS next to it (sandboxed page sends no cookie, server answers 401). Self-contained pages render the same. A fix needs signed file urls, a security design choice.
 - B033 scope: the desktop `harness-file` protocol and the desktop `projects:create` are unchanged. The bridge does not strip 8-bit controls (0x80-0x9f).
+- verify-B033-B034 finding 1 (high): `/preview/<port>/` pages run on the app's origin and can open `/ws`. This is audit S8, deferred by D110. Fix before the web app serves dev servers you do not trust.
+- verify-B033-B034 finding 7: creating a project from the web app starts a session in the user's real herdr.
+
+Proof rounds: B033 and B034 - 1 (fixes in B036, B037). B032 - 1 (fixes in B038-B040).
+- `update` still rewrites an edited shim, and `mergeSettings` during `update` still replaces a whole harness matcher group, so a user hook inside one is lost on update.
+- verify-B032 F2: text a user writes inside `## Index` of memory.md is dropped. Help calls the Index generated.
+- F047: the OpenCode plugin does not show the one-line status.

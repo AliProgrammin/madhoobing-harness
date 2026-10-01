@@ -88,5 +88,8 @@ if (decision.kind === "say") {
   );
 } else if (decision.kind === "push") {
   process.stdout.write(JSON.stringify({ decision: "block", reason: decision.reason }) + "\n");
+} else if (decision.status) {
+  // systemMessage is shown to the user and wakes nothing.
+  process.stdout.write(JSON.stringify({ systemMessage: decision.status }) + "\n");
 }
 process.exit(0);
