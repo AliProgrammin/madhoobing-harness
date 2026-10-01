@@ -1577,13 +1577,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "20";
+const VERSION = "21";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  21: "the stop hook lets an agent stop only when nothing in its goal can be built (goal continue covers every active milestone), a background job has a timeout, verify run keeps the Mac awake, the hooks are quieter, and a local session past the handoff cannot kill apps by name; trust the changed Codex hook with /hooks",
   20: "verify run executes the checks and writes the repository receipt the push reminder anchors on",
   19: "review follows risk, check receipts preserve scope, and approved work skips repeated planning",
   18: "the marketing template guides company setup and supports marketing work through shared tickets, memory, and selected skills",
@@ -2030,6 +2031,17 @@ const PRIOR_HOOK_HASHES = [
   // board-commit.mjs before F012 taught its commit message the word "progress" for a change
   // to .factory/progress.md.
   "fda1ac395f0a4133c06c7d877faf47dc7bffc08d9df79fbb87a4ea33450f29d0",
+  // Version 20, before M12: engine, claude, codex, codex-lavish, board-commit, verify-reminder,
+  // cloud-guard, .codex/hooks.json and the OpenCode plugin, in that order.
+  "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b",
+  "e6e8576390fd7884333c850db6b40ec79ae2a12a641db62e04ec28c7d05b5882",
+  "8704cb98748c7b2b72a000cefdda8bbd825ab61fd29936ce09ef6d830f87c902",
+  "f01defe9ab88049b9352e33c6c6a0501ccdf232605c67380d26441a926fb1a1b",
+  "c980ad3c7fab9b71c997d114e6a253f4ffca47fbfdee94d9807af75e0c69e9a8",
+  "5cdcae180fde06162c5e02e1d665c2c787b65e92cf893bc9c8e74484192503c4",
+  "570c5343f4221c21e0d4a32f191a3b30edef7dd7429e1e2213b2f0c810539883",
+  "0352eefac7d8bc4760fe978ecd1645a1b175736f153dab8748a4fd82f575a84e",
+  "30acb139ef80eb51c6fe1ac3149be3c2a72b8b49249da72542f41dfa22bc0c06",
   // context-recovery.mjs has no entry here and needs none yet: nothing shipped a version of
   // it before this one, so the only copy that can exist in a project is one matching the
   // template byte for byte. Add a hash here when it changes, or update will call every
@@ -3869,12 +3881,53 @@ function goalDoneFile(root, session) {
   return path.join(root, HOME, "state", GOAL_DONE_PREFIX + (session || "session"));
 }
 
+// "Continue" from the user means every active milestone, not the last ticket (D108). The
+// session records that here; goal done then looks at every milestone with open work.
+const GOAL_ALL_PREFIX = "goal-all-";
+function goalAllFile(root, session) {
+  return path.join(root, HOME, "state", GOAL_ALL_PREFIX + (session || "session"));
+}
+
+function cmdGoalContinue(root) {
+  const session = sessionIdentity();
+  const marker = goalAllFile(root, session);
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, new Date().toISOString() + "\n");
+  out(
+    { status: "ok", command: "goal continue", session: session || null },
+    `the goal is every active milestone now; ${FACTORY} goal done is refused while any of them has work this session can build`,
+  );
+}
+
 function cmdGoalDone(root, positional) {
   const summary = positional.join(" ").trim();
   if (!summary) {
     fail("bad-args", `goal done needs what was finished: ${FACTORY} goal done "<what you finished>"`, { command: "factory help goal" });
   }
   const session = sessionIdentity();
+  // A goal is not done while its milestones hold work this session can build. Its milestones
+  // are the ones it worked in, or every active one after `goal continue`. Work that waits on
+  // a person, is blocked, belongs to a person or is held by another session does not count.
+  const all = fs.existsSync(goalAllFile(root, session));
+  const tickets = readTickets(root);
+  const doneIds = new Set(tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
+  const scope = new Set(
+    tickets.filter((t) => t.milestone && (all ? OPEN_STATUSES.includes(t.status) : session && t.session === session)).map((t) => t.milestone),
+  );
+  const open = tickets.filter((t) =>
+    scope.has(t.milestone) && ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn &&
+    !(session && t.session && t.session !== session && t.status !== "todo") &&
+    t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
+  );
+  if (open.length) {
+    fail(
+      "goal-open",
+      `goal done is refused: ${open.map((t) => `${t.id} (${t.status})`).join(", ")} in ${[...new Set(open.map((t) => t.milestone))].join(", ")} can still be built. ` +
+        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>".`,
+      { command: `${FACTORY} next` },
+    );
+  }
+  fs.rmSync(goalAllFile(root, session), { force: true });
   const marker = goalDoneFile(root, session);
   fs.mkdirSync(path.dirname(marker), { recursive: true });
   fs.writeFileSync(marker, new Date().toISOString() + "\n" + summary + "\n");
@@ -3923,7 +3976,12 @@ function cmdVerifyRun(root, positional, flags) {
   const checks = [];
   for (const command of commands) {
     const began = Date.now();
-    const r = spawnSync(command, { cwd: root, shell: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    // A Mac that sleeps kills a long check halfway (P12). caffeinate -i keeps it awake for as
+    // long as the check runs, and passes its exit code through.
+    const opts = { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 };
+    const r = process.platform === "darwin"
+      ? spawnSync("caffeinate", ["-i", "/bin/sh", "-c", command], opts)
+      : spawnSync(command, { ...opts, shell: true });
     const exitCode = r.status === null ? -1 : r.status;
     const tail = `${r.stdout || ""}${r.stderr || ""}`.slice(-1500).trimEnd();
     checks.push({ command, exitCode, durationMs: Date.now() - began, tail });
@@ -4227,10 +4285,10 @@ function cmdNext(root, flags) {
   // Who is asking. A session that claimed work under its own name gets it back; every
   // other session, and a plain `next`, walks past it.
   const as = flags?.as ? String(flags.as).trim() : "";
-  // Which session is asking. With it, an in-progress ticket another session is building is
-  // held elsewhere and walked past, not handed out as "finish what is started". Without
-  // --session the asker's own id from the environment counts, so a plain `next` inside a
-  // session respects other sessions too (audit C10). A session with no heartbeat for 30
+  // Which session is asking. With it, an in-progress or in-review ticket another session is
+  // building is held elsewhere and walked past, not handed out as "finish what is started".
+  // Without --session the asker's own id from the environment counts, so a plain `next` inside
+  // a session respects other sessions too (audit C10). A session with no heartbeat for 30
   // minutes holds nothing: its ticket is free work again.
   const session = flags?.session ? safeSession(flags.session) : sessionIdentity();
 
@@ -4264,12 +4322,12 @@ function cmdNext(root, flags) {
   const waiting = [];
   const stalledOutside = []; // status blocked: needs a change nobody here can make
   const theirs = []; // owned by somebody who is not this agent
-  const held = []; // in-progress under another session's id
+  const held = []; // in-progress or in-review under another session's id
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
-    else if (session && t.status === "in-progress" && t.session && t.session !== session && sessionAlive(root, t.session)) held.push(t);
+    else if (session && (t.status === "in-progress" || t.status === "in-review") && t.session && t.session !== session && sessionAlive(root, t.session)) held.push(t);
     else if (t.waitingOn) waiting.push(t);
     else if (missing.length) blocked.push({ ...t, missing, dead: missing.filter((b) => cancelledIds.has(b.toUpperCase())) });
     else unblocked.push(t);
@@ -4339,7 +4397,7 @@ function cmdNext(root, flags) {
     }
     for (const t of stalledOutside) parts.push(`${t.id} is blocked on something outside this board.`);
     for (const t of theirs) parts.push(`${t.id} belongs to ${t.owner}, not to you.`);
-    for (const t of held) parts.push(`${t.id} is in progress under another session, ${t.session}.`);
+    for (const t of held) parts.push(`${t.id} is in ${t.status === "in-review" ? "review" : "progress"} under another session, ${t.session}.`);
     for (const t of waiting) parts.push(`${t.id} waits on you: ${t.waitingOn}`);
     const reason = `Nothing unblocked. ${parts.join(" ")}`;
     return say(
@@ -4547,16 +4605,16 @@ const HELP = {
       ".factory/memory.md is three parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` is append-only: each decision in full under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section and is never touched. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and refuses at 120, because a file every session reads must stay short - retire what a newer decision replaced with supersede, which adds the new entry, marks the old one `Superseded by:`, and drops the old line from the index while its text stays. show prints one entry, list prints the index, index rebuilds it from the entries. migrate converts a file in the shape before version 14 (dated bullets) into entries, every word kept, and is a no-op on a file already in this shape; add refuses on an old-shape file and names migrate.",
   },
   goal: {
-    usage: 'factory goal done "<what you finished>"',
+    usage: 'factory goal done "<what you finished>"\nfactory goal continue',
     summary: "Say this session's goal is finished. The stop hook then lets this session end; other sessions are untouched.",
     detail:
-      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today.",
+      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means (D108): it writes .factory/state/goal-all-<session>, and the next goal done that passes removes it.",
   },
   verify: {
     usage: 'factory verify run [--scope repository|<paths>] [--label <name>] "<command>"...',
     summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
     detail:
-      "verify run executes each command in the project root through the shell, in order, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
   },
   pause: {
     usage: "factory pause",
@@ -4568,7 +4626,7 @@ const HELP = {
     usage: "factory next [--as <owner>] [--session <id>] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
   status: {
     usage: "factory status [--json]",
@@ -4698,7 +4756,8 @@ function main(argv) {
       const root = requireRoot(flags);
       const sub = positional.shift();
       if (sub === "done") return cmdGoalDone(root, positional);
-      return fail("bad-args", "goal takes: done", { command: "factory help goal" });
+      if (sub === "continue") return cmdGoalContinue(root);
+      return fail("bad-args", "goal takes: done, continue", { command: "factory help goal" });
     }
     case "verify": {
       const root = requireRoot(flags);

@@ -251,6 +251,7 @@ export async function lavishDecision(input, root, stateFile = path.join(process.
     let release = 0;
     try { release = Date.parse(fs.readFileSync(path.join(personalState, `release-${key}`), "utf8")) || 0; } catch {}
     const waits = (await lavishReviews(input.transcript_path, input.session_id)).filter((w) => !release || Date.parse(w.receipt) > release);
+    let ended = false;
     const wait = waits.find((w) => {
       try {
         const claimKey = createHash("sha256").update(reviewKey(w)).digest("hex");
@@ -258,13 +259,19 @@ export async function lavishDecision(input, root, stateFile = path.join(process.
         try { claim = JSON.parse(fs.readFileSync(path.join(personalState, `review-${claimKey}.json`), "utf8")); } catch {}
         if (claim.session && claim.session !== input.session_id && Date.parse(claim.receipt) >= Date.parse(w.receipt)) return false;
         const state = JSON.parse(fs.readFileSync(w.stateFile || stateFile, "utf8"));
-        return Object.values(state.sessions ?? {}).some((s) => s.file === w.file && ["open", "feedback", "ended"].includes(s.status));
+        const session = Object.values(state.sessions ?? {}).find((s) => s.file === w.file && ["open", "feedback", "ended"].includes(s.status));
+        ended = session?.status === "ended";
+        return Boolean(session);
       } catch { return false; }
     });
     if (!wait) return null;
+    // A review the user ended with no poll attached has one thing left: one poll for its
+    // final response. So it is pushed once, not three times, and the hook then stops (P11).
+    const once = ended && wait.handle === null && !wait.cell;
     const environment = (wait.stateFile ? ` Use LAVISH_AXI_STATE_DIR=${JSON.stringify(path.dirname(wait.stateFile))} for Lavish commands.` : "") + (wait.port ? ` Use LAVISH_AXI_PORT=${wait.port}.` : "");
     return {
       signature: JSON.stringify(wait),
+      ...(once ? { tries: 1 } : {}),
       reason: environment + (wait.cell
         ? `This conversation owns a Lavish call in Code Mode cell ${wait.cell}. Use functions.wait with cell_id ${JSON.stringify(wait.cell)} and yield_time_ms at most 60000 to collect it. Keep waiting until the cell returns. Then collect any returned process handle and answer the feedback. Do not start another poll while that call is live. A user stop or interrupt takes priority.`
         : wait.handle === null
