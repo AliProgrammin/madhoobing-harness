@@ -269,6 +269,71 @@ test("next frees an in-progress ticket whose session has no heartbeat for 30 min
   assert.equal(json(["next", "--session", "sess-b"], { cwd: dir }).data.item, "F001");
 });
 
+// ─────────────────────────────────────────── F047: factory status
+
+function gitAt(dir, when, message) {
+  const date = new Date(when).toISOString();
+  execFileSync("git", ["add", "-A"], { cwd: dir });
+  execFileSync("git", ["commit", "-q", "-m", message], {
+    cwd: dir,
+    env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date, GIT_AUTHOR_NAME: "T", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.com" },
+  });
+}
+
+test("status prints in-progress tickets and sessions, open count per active milestone, an estimate and every wait", () => {
+  const dir = project();
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
+  execFileSync("git", ["config", "core.hooksPath", "/dev/null"], { cwd: dir });
+  const h = 3600_000;
+  const t0 = Date.parse("2026-09-01T08:00:00Z");
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["milestone", "new", "Second"], { cwd: dir });
+  for (const n of [1, 2, 3]) json(["ticket", "new", `Done ${n}`], { cwd: dir });
+  gitAt(dir, t0, "board");
+  // Done in 2, 4 and 6 hours: the median is 4.
+  for (const [id, hours] of [["F001", 2], ["F002", 4], ["F003", 6]]) {
+    json(["ticket", "move", id, "in-progress"], { cwd: dir });
+    gitAt(dir, t0 + h, `${id} start`);
+    json(["ticket", "move", id, "done"], { cwd: dir });
+    gitAt(dir, t0 + h + hours * h, `${id} done`);
+  }
+  json(["ticket", "new", "Building", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "move", "F004", "in-progress"], { cwd: dir, env: { FACTORY_SESSION: "sess-a" } });
+  json(["ticket", "new", "Waiting", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "wait", "F005", "an API key; without it I use the sandbox"], { cwd: dir });
+  json(["ticket", "new", "Later"], { cwd: dir });
+
+  const s = json(["status"], { cwd: dir });
+  assert.equal(s.code, 0);
+  assert.deepEqual(s.data.inProgress.map((t) => [t.item, t.session]), [["F004", "sess-a"]]);
+  assert.deepEqual(s.data.milestones, [{ id: "M1", title: "First", open: 2 }]);
+  assert.equal(s.data.estimate.medianHours, 4);
+  assert.equal(s.data.estimate.open, 3);
+  assert.equal(s.data.estimate.hours, 12);
+  assert.equal(s.data.estimate.from, 3);
+  assert.deepEqual(s.data.waiting, [{ item: "F005", on: "an API key; without it I use the sandbox" }]);
+
+  const text = run(["status"], { cwd: dir }).stdout;
+  assert.match(text, /F004.*sess-a/);
+  assert.match(text, /M1.*2 open/);
+  assert.match(text, /12 h/);
+  assert.match(text, /F005.*an API key/);
+});
+
+test("status with no done ticket gives no estimate and says so", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  const s = json(["status"], { cwd: dir });
+  assert.equal(s.code, 0);
+  assert.equal(s.data.estimate, null);
+  assert.match(run(["status"], { cwd: dir }).stdout, /no estimate/);
+});
+
+test("help lists status", () => {
+  assert.ok(json(["help"]).data.commands.some((c) => c.name === "status"));
+  assert.match(run(["help", "status"]).stdout, /median/);
+});
+
 // ─────────────────────────────────────────── F045: reversible choices are defaults, not waits
 
 test("ticket wait warns when the same text already waits on another ticket", () => {

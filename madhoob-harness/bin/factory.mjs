@@ -4442,6 +4442,72 @@ function cmdNext(root, flags) {
   );
 }
 
+// ─────────────────────────────────────────── status: what runs, what is left, what needs the user
+
+/** Hours from start to done for each ticket now in done/, read from git history: the first
+ *  commit that has the ticket in in-progress/ (or its first commit) to the first commit that
+ *  has it in done/. A ticket whose whole life is one commit has no duration and is left out. */
+function doneHours(root, tickets) {
+  const r = spawnSync("git", ["log", "--no-renames", "--format=%x00%ct", "--name-status", "--", `${HOME}/tickets`], {
+    cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024,
+  });
+  if (r.status !== 0) return [];
+  const seen = new Map();
+  for (const chunk of r.stdout.split("\0").slice(1)) {
+    const [stamp, ...lines] = chunk.split("\n");
+    const at = Number(stamp) * 1000;
+    for (const line of lines) {
+      const m = line.match(/^[AM]\t(.+)$/);
+      if (!m) continue;
+      const [lane, file] = m[1].split("/").slice(-2);
+      const s = seen.get(file) || {};
+      s.first = Math.min(s.first ?? at, at);
+      if (lane === "in-progress") s.started = Math.min(s.started ?? at, at);
+      if (lane === "done") s.done = Math.min(s.done ?? at, at);
+      seen.set(file, s);
+    }
+  }
+  return tickets
+    .filter((t) => t.status === "done")
+    .map((t) => seen.get(t.file))
+    .filter((s) => s?.done && s.done > (s.started ?? s.first))
+    .map((s) => (s.done - (s.started ?? s.first)) / 3600_000);
+}
+
+function cmdStatus(root) {
+  const tickets = readTickets(root);
+  const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
+  const round = (n) => Math.round(n * 10) / 10;
+  const inProgress = tickets
+    .filter((t) => t.status === "in-progress")
+    .map((t) => {
+      const age = t.session ? heartbeatAge(root, t.session) : null;
+      return { item: t.id, title: t.title, session: t.session || null, lastSeenMinutes: age === null ? null : Math.floor(age / 60_000) };
+    });
+  const milestones = readMilestones(root)
+    .map((m) => ({ id: m.id, title: m.title, open: open.filter((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase()).length }))
+    .filter((m) => m.open > 0);
+  const hours = doneHours(root, tickets).sort((a, b) => a - b);
+  const mid = hours.length >> 1;
+  const median = hours.length ? (hours.length % 2 ? hours[mid] : (hours[mid - 1] + hours[mid]) / 2) : null;
+  // Work an agent can still build: blocked/ waits on the outside world.
+  const left = open.filter((t) => t.status !== "blocked").length;
+  const estimate = median === null ? null : { open: left, medianHours: round(median), hours: round(median * left), from: hours.length };
+  const waiting = open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn }));
+
+  const lines = ["status"];
+  lines.push("  in progress:", ...(inProgress.length
+    ? inProgress.map((t) => `    ${t.item.padEnd(6)} ${t.title}  - ` +
+        (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
+    : ["    nothing"]));
+  lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
+  lines.push(estimate
+    ? `  estimate: about ${estimate.hours} h for ${estimate.open} open ticket${estimate.open === 1 ? "" : "s"} (median ${estimate.medianHours} h per ticket over ${estimate.from} done)`
+    : "  estimate: no estimate yet - no done ticket has a start and an end in git history");
+  lines.push("  waiting on the user:", ...(waiting.length ? waiting.map((w) => `    ${w.item.padEnd(6)} ${w.on}`) : ["    nothing"]));
+  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting }, lines.join("\n"));
+}
+
 // ─────────────────────────────────────────── help
 
 const HELP = {
@@ -4503,6 +4569,12 @@ const HELP = {
     summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
     detail:
       "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
+  },
+  status: {
+    usage: "factory status [--json]",
+    summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
+    detail:
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question. The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. --json returns the same data: inProgress, milestones, estimate (or null) and waiting.",
   },
   ticket: {
     usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
@@ -4609,6 +4681,8 @@ function main(argv) {
       return cmdNext(requireRoot(flags), flags);
     case "pause":
       return cmdPause(requireRoot(flags));
+    case "status":
+      return cmdStatus(requireRoot(flags));
     case "memory": {
       const root = requireRoot(flags);
       const sub = positional.shift();
