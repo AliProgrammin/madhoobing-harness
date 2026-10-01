@@ -20,3 +20,11 @@ Text from Orbit cannot inject control bytes into a session, and the bridge does 
 ## Notes
 
 Risk: high. Files under `factory-bridge/`. The user allowlist stays deferred (D110).
+
+## Checks
+
+- 2026-10-01 green: node --test factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 570289b B034: the bridge types no control bytes and posts no pane text

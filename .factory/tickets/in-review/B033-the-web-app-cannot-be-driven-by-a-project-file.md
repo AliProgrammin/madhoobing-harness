@@ -23,3 +23,16 @@ A project HTML or SVG file cannot act as the Harness web app.
 ## Notes
 
 Risk: high (security). Blind verification on its own. Files under `madhoobing-harness-ui/src`.
+
+## Commits
+
+- e57fe45 B033: a project file cannot act as the web app
+
+## Evidence
+
+- 2026-10-01 .factory/artifacts/B033-artifact-tab-after.png (local only)
+- 2026-10-01 .factory/artifacts/B033-artifact-tab-before.png (local only)
+- 2026-10-01 .factory/artifacts/B033-plan-after.png (local only)
+- 2026-10-01 .factory/artifacts/B033-plan-before.png (local only)
+- 2026-10-01 .factory/artifacts/B033-probe-after.png (local only)
+- 2026-10-01 .factory/artifacts/B033-probe-before.png (local only)
