@@ -1011,12 +1011,14 @@ function reconcilePrompt(name, skill, lingering) {
 
 // ─────────────────────────────────────────── frontmatter
 
+const FRONT_RE = /^---(?:\r\n?|\n)([\s\S]*?)(?:\r\n?|\n)---(?:\r\n?|\n)?/;
+
 function parseFrontmatter(text) {
-  // A ticket saved on Windows ends its lines in CRLF, and is the same ticket.
-  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/);
+  // A ticket saved on Windows ends its lines in CRLF, an old Mac editor in CR alone, and is the same ticket.
+  const m = text.match(FRONT_RE);
   if (!m) return { data: {}, body: text };
   const data = {};
-  for (const line of m[1].split(/\r?\n/)) {
+  for (const line of m[1].split(/\r\n?|\n/)) {
     const kv = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
     if (!kv) continue;
     let value = kv[2].trim();
@@ -1651,6 +1653,17 @@ function harnessBehind(root) {
 }
 
 const SHIM = `#!/bin/sh\nexec node "$(dirname "$0")/${PATHS.cli}" "$@"\n`;
+// Every ./factory the harness ever wrote, byte for byte. Anything else - an edited shim, a
+// script, a folder, a link - is the project's own, and init and uninstall leave it (audit C9).
+const SHIMS = [SHIM, `#!/bin/sh\nexec node ${PATHS.cli} "$@"\n`];
+
+function isShim(file) {
+  try {
+    return fs.lstatSync(file).isFile() && SHIMS.includes(fs.readFileSync(file, "utf8"));
+  } catch {
+    return false;
+  }
+}
 
 // The CLI travels with the project: nothing is installed globally, so a project is
 // self-contained and works on any machine with node.
@@ -1667,9 +1680,9 @@ function installCli(dir, keepTheirs = false) {
 
   const shim = path.join(dir, "factory");
   const existed = fs.existsSync(shim);
-  // A ./factory that does not run this CLI is the project's own file, and init leaves it
-  // (audit C9). The CLI still runs as `node .factory/cli.mjs`.
-  if (keepTheirs && existed && !(fs.statSync(shim).isFile() && fs.readFileSync(shim, "utf8").includes(PATHS.cli))) return "theirs";
+  // A ./factory that is not a shim the harness wrote is the project's own file, and init
+  // leaves it (audit C9). The CLI still runs as `node .factory/cli.mjs`.
+  if (keepTheirs && existed && !isShim(shim)) return "theirs";
   fs.writeFileSync(shim, SHIM);
   fs.chmodSync(shim, 0o755);
   return existed;
@@ -1813,6 +1826,15 @@ function placeAgreement(dir) {
 }
 
 
+/** The templates a project's files can be compared with. From inside a project there are no
+ *  templates beside the CLI, but the harness it came from is recorded in state/source, and
+ *  its template is the one to compare with. */
+function shippedTemplates(dir) {
+  const sourceFile = path.join(dir, HOME, ...SOURCE_FILE);
+  const source = fs.existsSync(sourceFile) ? path.dirname(path.dirname(fs.readFileSync(sourceFile, "utf8").trim())) : null;
+  return [templateRoot(), ...(source ? [path.join(source, "templates", "basic")] : [])].filter((t) => fs.existsSync(t));
+}
+
 // Take the harness back out. The point is a clean re-adopt: remove what the harness put
 // there so `init` can put a current one back, and leave everything the project owns.
 //
@@ -1833,37 +1855,47 @@ function cmdUninstall(positional, flags) {
     if (fs.existsSync(path.join(dir, rel))) ours.push(rel);
   };
   add(HOME);
-  add("factory");
+  // Only a shim the harness wrote: init leaves an edited shim, a script or a folder of the
+  // project's own under this name, so uninstall does too (audit C3, C10).
+  if (isShim(path.join(dir, "factory"))) ours.push("factory");
+  else if (fs.existsSync(path.join(dir, "factory"))) kept.push("factory (yours)");
+  const templates = shippedTemplates(dir);
   // Named outright, so a copy of the CLI with no templates beside it still takes the stop
-  // hook back out rather than leaving one pointed at a deleted board.
-  add(".claude/hooks/keep-going.mjs");
-  // Every other hook the template ships, by name, from each folder hooks live in.
-  // .factory/hooks/ and .factory/agents/ go with HOME above; only the names outside it need
-  // listing. A hook the project wrote itself is not named here and is not touched.
+  // hook back out rather than leaving one pointed at a deleted board. Every other hook the
+  // template ships, by name, from each folder hooks live in. .factory/hooks/ and
+  // .factory/agents/ go with HOME above; only the names outside it need listing. A file
+  // under one of these names is ours only while it holds what the harness shipped: a hook
+  // the user wrote or edited stays (audit C3, C4). Codex's hooks.json is JSON with the
+  // user's hooks beside ours, so our entries come out of it like settings.json below.
+  const hookFiles = [".claude/hooks/keep-going.mjs"];
   for (const { rel, keep } of HOOK_DIRS) {
     if (rel.startsWith(HOME + "/")) continue;
-    for (const name of shippedHookNames(rel, keep)) {
-      if (!ours.includes(`${rel}/${name}`)) add(`${rel}/${name}`);
-    }
+    for (const name of shippedHookNames(rel, keep)) if (!hookFiles.includes(`${rel}/${name}`)) hookFiles.push(`${rel}/${name}`);
+  }
+  let stripCodex = false;
+  for (const rel of hookFiles) {
+    const file = path.join(dir, rel);
+    if (!fs.existsSync(file)) continue;
+    const bytes = fs.readFileSync(file);
+    if (PRIOR_HOOK_HASHES.includes(sha256(bytes)) || templates.some((t) => fs.existsSync(path.join(t, rel)) && bytes.equals(fs.readFileSync(path.join(t, rel))))) ours.push(rel);
+    else if (rel === CODEX_HOOKS && (stripCodex = stripCodexHooks(dir, true) !== null)) kept.push(`${rel} (yours - our hook entries are removed)`);
+    else kept.push(`${rel} (yours or edited)`);
   }
   // An output style is the harness's the same way a hook is - it is how the agent speaks,
   // and the agreement is what asked for it. A style the project wrote itself is not here:
   // only the names the template ships are removed.
-  const shippedStyles = path.join(templateRoot(), ".claude", "output-styles");
-  for (const name of fs.existsSync(shippedStyles) ? fs.readdirSync(shippedStyles) : [])
-    add(`.claude/output-styles/${name}`);
+  for (const t of templates) {
+    const shippedStyles = path.join(t, ".claude", "output-styles");
+    for (const name of fs.existsSync(shippedStyles) ? fs.readdirSync(shippedStyles) : [])
+      if (!ours.includes(`.claude/output-styles/${name}`)) add(`.claude/output-styles/${name}`);
+  }
   // settings.json is the one file here a project plausibly wrote itself, and init leaves
   // theirs alone when it finds one. Matching the template's byte for byte is what makes it
   // ours to take back.
   const settings = ".claude/settings.json";
   const same = (rel) => {
-    const mine = path.join(templateRoot(), rel);
     const theirs = path.join(dir, rel);
-    return (
-      fs.existsSync(mine) &&
-      fs.existsSync(theirs) &&
-      fs.readFileSync(mine, "utf8") === fs.readFileSync(theirs, "utf8")
-    );
+    return fs.existsSync(theirs) && templates.some((t) => fs.existsSync(path.join(t, rel)) && fs.readFileSync(path.join(t, rel), "utf8") === fs.readFileSync(theirs, "utf8"));
   };
   // A settings.json the project wrote is theirs, but init merges the harness's hook and
   // output style into it. Leaving those behind points Claude Code at a hook script this
@@ -1891,11 +1923,7 @@ function cmdUninstall(positional, flags) {
   const agents = path.join(dir, "AGENTS.md");
   if (fs.existsSync(agents)) {
     const body = strippedAgreement(fs.readFileSync(agents, "utf8"));
-    // From inside a project there are no templates here, but the harness it came from is
-    // recorded in state/source, and its template is the one to compare with.
-    const sourceFile = path.join(dir, HOME, ...SOURCE_FILE);
-    const source = fs.existsSync(sourceFile) ? path.dirname(path.dirname(fs.readFileSync(sourceFile, "utf8").trim())) : null;
-    const shippedFiles = [path.join(templateRoot(), "AGENTS.md"), ...(source ? [path.join(source, "templates", "basic", "AGENTS.md")] : [])];
+    const shippedFiles = templates.map((t) => path.join(t, "AGENTS.md"));
     const record = path.join(dir, HOME, "template-agreement");
     const shipped =
       shippedFiles.some((f) => fs.existsSync(f) && body === strippedAgreement(fs.readFileSync(f, "utf8"))) ||
@@ -1930,8 +1958,14 @@ function cmdUninstall(positional, flags) {
     return;
   }
 
-  for (const rel of ours) fs.rmSync(path.join(dir, rel), { recursive: true, force: true });
+  // Said before anything goes, while there is still a file to copy out.
+  if (!JSON_MODE) process.stdout.write(loginsLine);
 
+  // Before .factory goes: its state/source names the template these compare with.
+  if (stripCodex && stripCodexHooks(dir) === "removed") {
+    ours.push(CODEX_HOOKS);
+    kept.splice(kept.findIndex((k) => k.startsWith(CODEX_HOOKS)), 1);
+  }
   if (stripSettings && stripOurSettings(dir) === "removed") {
     ours.push(settings);
     kept.splice(kept.findIndex((k) => k.startsWith(settings)), 1);
@@ -1940,6 +1974,7 @@ function cmdUninstall(positional, flags) {
     ours.push(OPENCODE_CONFIG);
     kept.splice(kept.findIndex((k) => k.startsWith(OPENCODE_CONFIG)), 1);
   }
+  for (const rel of ours) fs.rmSync(path.join(dir, rel), { recursive: true, force: true });
 
   // Strip our lines out of files that are theirs, so nothing dangles.
   for (const [file, pattern] of [
@@ -1967,7 +2002,6 @@ function cmdUninstall(positional, flags) {
   out(
     { status: "ok", command: "uninstall", project: dir, removed: ours, kept, ...(credentials ? { credentials } : {}) },
     `removed the harness from ${dir}\n\n${ours.map((f) => "  " + f).join("\n")}\n\n` +
-      (credentials ? `${credentials} went with ${PATHS.home}\n\n` : "") +
       "run factory init here to put a current one back",
   );
 }
@@ -2042,10 +2076,8 @@ const PRIOR_HOOK_HASHES = [
   "570c5343f4221c21e0d4a32f191a3b30edef7dd7429e1e2213b2f0c810539883",
   "0352eefac7d8bc4760fe978ecd1645a1b175736f153dab8748a4fd82f575a84e",
   "30acb139ef80eb51c6fe1ac3149be3c2a72b8b49249da72542f41dfa22bc0c06",
-  // context-recovery.mjs has no entry here and needs none yet: nothing shipped a version of
-  // it before this one, so the only copy that can exist in a project is one matching the
-  // template byte for byte. Add a hash here when it changes, or update will call every
-  // project's copy "kept-yours" for ever.
+  // context-recovery.mjs from version 14 to version 20, before it read CR-only line endings.
+  "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3",
 ];
 const PRIOR_AGREEMENT_HASHES = [
   // Version 16, before work modes were separated from machine location.
@@ -2424,13 +2456,58 @@ function readOurSettings(root) {
   const ours = (entry) =>
     (entry?.hooks || []).some((h) => scripts.some((s) => String(h?.command || "").includes(s)));
   let shipped = {};
-  try {
-    shipped = JSON.parse(fs.readFileSync(path.join(templateRoot(), ".claude", "settings.json"), "utf8"));
-  } catch {}
+  for (const t of shippedTemplates(root).reverse()) {
+    try {
+      shipped = JSON.parse(fs.readFileSync(path.join(t, ".claude", "settings.json"), "utf8"));
+    } catch {}
+  }
   const hasHook = Object.values(theirs.hooks || {}).some((entries) => (entries || []).some(ours));
   const hasStyle = Boolean(shipped.outputStyle) && theirs.outputStyle === shipped.outputStyle;
   if (!hasHook && !hasStyle) return null;
   return { file, theirs, ours, hasStyle };
+}
+
+/** Take the harness's hook commands out of a hooks map, one command at a time: a command
+ *  the project put in the same matcher group stays, and only a group left empty goes
+ *  (audit C4). Returns whether anything was taken out. */
+function stripOurHooks(hooks) {
+  const scripts = shippedHookScripts();
+  const ours = (h) => scripts.some((s) => String(h?.command || "").includes(s));
+  let changed = false;
+  for (const [event, groups] of Object.entries(hooks || {})) {
+    if (!Array.isArray(groups)) continue;
+    const left = groups
+      .map((g) => (Array.isArray(g?.hooks) && g.hooks.some(ours) ? { ...g, hooks: g.hooks.filter((h) => !ours(h)) } : g))
+      .filter((g) => !Array.isArray(g?.hooks) || g.hooks.length);
+    if (JSON.stringify(left) === JSON.stringify(groups)) continue;
+    changed = true;
+    if (left.length) hooks[event] = left;
+    else delete hooks[event];
+  }
+  return changed;
+}
+
+/** Take our hook entries back out of a .codex/hooks.json that holds the project's own hooks
+ *  too. A file with nothing left but its description was ours, and goes. With dry, only
+ *  says whether there is anything to take out. Returns what happened, or null if nothing. */
+const CODEX_HOOKS = ".codex/hooks.json";
+function stripCodexHooks(root, dry = false) {
+  const file = path.join(root, CODEX_HOOKS);
+  let theirs;
+  try {
+    theirs = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+  if (!stripOurHooks(theirs.hooks)) return null;
+  if (dry) return "stripped";
+  if (theirs.hooks && !Object.keys(theirs.hooks).length) delete theirs.hooks;
+  if (!Object.keys(theirs).filter((k) => k !== "description").length) {
+    fs.rmSync(file, { force: true });
+    return "removed";
+  }
+  fs.writeFileSync(file, JSON.stringify(theirs, null, 2) + "\n");
+  return "stripped";
 }
 
 /** Take the harness's hook entries and output style back out of a settings.json the
@@ -2438,12 +2515,8 @@ function readOurSettings(root) {
 function stripOurSettings(root) {
   const found = readOurSettings(root);
   if (!found) return;
-  const { file, theirs, ours, hasStyle } = found;
-  for (const [event, entries] of Object.entries(theirs.hooks || {})) {
-    const mine = (entries || []).filter((e) => !ours(e));
-    if (mine.length) theirs.hooks[event] = mine;
-    else delete theirs.hooks[event];
-  }
+  const { file, theirs, hasStyle } = found;
+  stripOurHooks(theirs.hooks);
   if (theirs.hooks && !Object.keys(theirs.hooks).length) delete theirs.hooks;
   if (hasStyle) delete theirs.outputStyle;
   // A file with nothing left in it was ours all along - an older template's settings.json,
@@ -2954,9 +3027,9 @@ One sentence on what has to become true.
 function setField(root, ticket, key, value) {
   const file = path.join(root, ticket.path);
   const text = fs.readFileSync(file, "utf8");
-  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/);
+  const m = text.match(FRONT_RE);
   if (!m) fail("bad-ticket", `${ticket.id} has no frontmatter`, { command: `${FACTORY} ticket show ${ticket.id}` });
-  const eol = m[0].includes("\r\n") ? "\r\n" : "\n";
+  const eol = m[0].match(/\r\n?|\n/)[0];
   const line = value ? `${key}: ${value}` : `${key}:`;
   const has = new RegExp(`^${key}:.*$`, "m");
   const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}${eol}${line}`;
@@ -3193,7 +3266,7 @@ function cmdTicketWait(root, positional, flags) {
 function cmdTicketOwn(root, positional, flags) {
   const [id, ...rest] = positional;
   if (!id) fail("bad-args", `${FACTORY} ticket own <id> <owner>   # or --clear to hand it back to the agent`);
-  const given = String(flags.owner || rest.join(" ") || "").replace(/\s+/g, " ").trim();
+  const given = oneLine(String(flags.owner || rest.join(" ") || ""), "the owner").replace(/\s+/g, " ").trim();
   if (!flags.clear && !given) {
     fail("bad-args", "say who owns it, or pass --clear", {
       command: `${FACTORY} ticket own ${id} "Ali"`,
@@ -4036,7 +4109,8 @@ const ENTRY_RE = /^### (D\d{3}) - (\d{4}-\d{2}-\d{2}) - (.+)$/;
  *  or "empty". `tail` is everything from `# Try it yourself` on, verbatim. */
 function memoryRead(root) {
   const file = path.join(root, PATHS.memory);
-  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  // Read with LF endings; memoryWrite writes the file's own ending back (CRLF lost every entry).
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n") : "";
   const cut = text.search(new RegExp(`^${MEMORY_TRY}\\s*$`, "m"));
   let head = cut === -1 ? text : text.slice(0, cut);
   let tail = cut === -1 ? "" : text.slice(cut);
@@ -4105,7 +4179,9 @@ function memoryWrite(root, entries, tail, keep = {}) {
     ...entries.flatMap((e) => [`### ${e.id} - ${e.date} - ${e.title}`, "", e.text, ""]),
   ].join("\n");
   const file = path.join(root, PATHS.memory);
-  fs.writeFileSync(file, out.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n") + (tail ? "\n" + tail.replace(/\n*$/, "\n") : ""));
+  const eol = ((fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").match(/\r\n?|\n/) || ["\n"])[0];
+  const text = out.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n") + (tail ? "\n" + tail.replace(/\n*$/, "\n") : "");
+  fs.writeFileSync(file, text.replace(/\n/g, eol));
   return index.length;
 }
 

@@ -7,7 +7,7 @@
 // not fire at all, and a Stop hook that keeps blocking can trap Codex with no host-side cap
 // (openai/codex#37937). The budget below is the only guard against the second.
 import fs from "node:fs";
-import { decide, findRoot, scanLines } from "./engine.mjs";
+import { beat, decide, findRoot, scanLines } from "./engine.mjs";
 import { lavishDecision } from "./codex-lavish.mjs";
 
 // Codex has no cap of its own on continuations, so this budget is load-bearing here, not a
@@ -45,6 +45,10 @@ function tookWork(transcriptPath) {
   return took;
 }
 
+// Codex runs no hook of ours on a tool call, so a stop is where this session says it is alive.
+// A turn longer than 30 minutes with no factory command in it can still lose its ticket.
+beat(findRoot(input.cwd), input.session_id);
+
 const decision = decide({
   ownedWait: await lavishDecision(input, findRoot(input.cwd)),
   // Codex raises SubagentStop for a subagent's end, never Stop, so a Stop here is the main
@@ -65,5 +69,7 @@ if (decision.kind === "say") {
   process.stdout.write(JSON.stringify({ systemMessage: decision.text }) + "\n");
 } else if (decision.kind === "push") {
   process.stdout.write(JSON.stringify({ decision: "block", reason: decision.reason }) + "\n");
+} else if (decision.status) {
+  process.stdout.write(JSON.stringify({ systemMessage: decision.status }) + "\n");
 }
 process.exit(0);

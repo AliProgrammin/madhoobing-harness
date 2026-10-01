@@ -362,3 +362,142 @@ test("moving a waiting ticket prints the question it clears", () => {
   assert.equal(r.code, 0);
   assert.match(r.stdout, /cleared.*the staging password/);
 });
+
+// ─────────────────────────────────────────── B038: CRLF and CR-only files lose nothing
+
+for (const [name, eol] of [["CRLF", "\r\n"], ["CR-only", "\r"]]) {
+  test(`B038: memory add and memory index on a ${name} memory.md keep every entry`, () => {
+    const dir = project();
+    assert.equal(json(["memory", "add", "First", "BODYONE"], { cwd: dir }).code, 0);
+    assert.equal(json(["memory", "add", "Second", "BODYTWO"], { cwd: dir }).code, 0);
+    write(dir, ".factory/memory.md", read(dir, ".factory/memory.md").replace(/\n/g, eol));
+    const added = json(["memory", "add", "Third", "BODYTHREE"], { cwd: dir });
+    assert.equal(added.code, 0);
+    assert.equal(added.data.id, "D003", "the next free id");
+    assert.equal(added.data.index, 3);
+    assert.equal(json(["memory", "index"], { cwd: dir }).data.index, 3);
+    const text = read(dir, ".factory/memory.md");
+    for (const body of ["BODYONE", "BODYTWO", "BODYTHREE"]) assert.ok(text.includes(body), `kept: ${body}`);
+    assert.ok(!text.split(eol).join("").match(/[\r\n]/), `the file keeps its ${name} endings`);
+    assert.equal(json(["memory", "show", "D001"], { cwd: dir }).data.title, "First");
+  });
+}
+
+test("B038: a CR-only ticket keeps its title and owner, and own, wait, block and next read it", () => {
+  const dir = project();
+  json(["ticket", "new", "Other"], { cwd: dir });
+  write(dir, ".factory/tickets/todo/F002-cr.md",
+    "---\rid: F002\rtitle: Old Mac ticket\rmilestone:\rblocked-by: []\rwaiting-on:\rowner: carol\r---\r\r## Goal\r\rUSERBODY\r");
+  const t = json(["ticket", "show", "F002"], { cwd: dir }).data;
+  assert.equal(t.title, "Old Mac ticket");
+  assert.equal(t.owner, "carol");
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F001", "a person's CR-only ticket is not handed to the agent");
+  assert.equal(json(["ticket", "wait", "F002", "the key"], { cwd: dir }).code, 0);
+  assert.equal(json(["ticket", "block", "F002", "F001"], { cwd: dir }).code, 0);
+  assert.equal(json(["ticket", "own", "F002", "dave"], { cwd: dir }).code, 0);
+  const after = json(["ticket", "show", "F002"], { cwd: dir }).data;
+  assert.equal(after.title, "Old Mac ticket");
+  assert.equal(after.owner, "dave");
+  assert.equal(after.waitingOn, "the key");
+  assert.deepEqual(after.blockedBy, ["F001"]);
+  const text = read(dir, ".factory/tickets/todo/F002-cr.md");
+  assert.ok(text.includes("USERBODY"));
+  assert.ok(!text.includes("\n"), "the file keeps its CR endings");
+});
+
+// ─────────────────────────────────────────── B039: uninstall removes only what the harness put there
+
+test("B039: files init left alone survive uninstall --force", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "factory-safety-own-"));
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  const own = {
+    factory: "#!/bin/sh\necho MYOWNFACTORY\n",
+    ".githooks/pre-push": "#!/bin/sh\necho MYPREPUSH\n",
+    ".codex/hooks.json": JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "echo MYCODEX" }] }] } }, null, 2) + "\n",
+  };
+  for (const [rel, text] of Object.entries(own)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    write(dir, rel, text);
+  }
+  const init = json(["init", dir]);
+  for (const rel of Object.keys(own)) assert.ok(init.data.skipped.includes(rel), `init leaves ${rel}`);
+  assert.equal(json(["uninstall", dir, "--force"]).code, 0);
+  for (const [rel, text] of Object.entries(own)) assert.equal(read(dir, rel), text, `${rel} survives`);
+
+  // A folder of the project's own named factory/.
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "factory-safety-dir-"));
+  fs.mkdirSync(path.join(other, "factory"));
+  write(other, "factory/notes.txt", "USERDIR\n");
+  assert.ok(json(["init", other]).data.skipped.includes("factory"));
+  assert.equal(json(["uninstall", other, "--force"]).code, 0);
+  assert.equal(read(other, "factory/notes.txt"), "USERDIR\n");
+});
+
+test("B039: a user hook beside a harness hook survives uninstall, from the harness and from inside", () => {
+  for (const inside of [false, true]) {
+    const dir = project();
+    execFileSync("git", ["init", "-q"], { cwd: dir });
+    const codex = JSON.parse(read(dir, ".codex/hooks.json"));
+    codex.hooks.Stop.push({ hooks: [{ type: "command", command: "echo USERCODEX" }] });
+    write(dir, ".codex/hooks.json", JSON.stringify(codex, null, 2));
+    const settings = JSON.parse(read(dir, ".claude/settings.json"));
+    settings.hooks.PreToolUse.find((g) => g.matcher === "Bash").hooks.push({ type: "command", command: "echo USERSAMEGROUP" });
+    write(dir, ".claude/settings.json", JSON.stringify(settings, null, 2));
+    write(dir, ".githooks/pre-push", read(dir, ".githooks/pre-push") + "echo USERPUSH\n");
+
+    const r = inside ? json(["uninstall", "--force"], { cwd: dir, cli: path.join(dir, ".factory/cli.mjs") }) : json(["uninstall", dir, "--force"]);
+    assert.equal(r.code, 0);
+    const codexLeft = read(dir, ".codex/hooks.json");
+    assert.ok(codexLeft.includes("USERCODEX") && !codexLeft.includes("codex.mjs"), `codex keeps only the user hook (inside: ${inside})`);
+    const left = read(dir, ".claude/settings.json");
+    assert.ok(left.includes("USERSAMEGROUP") && !left.includes(".factory/hooks"), `settings keep only the user hook (inside: ${inside})`);
+    assert.match(read(dir, ".githooks/pre-push"), /USERPUSH/, `the edited pre-push survives (inside: ${inside})`);
+  }
+});
+
+test("B039: uninstall from inside removes the output style the same as from the harness", () => {
+  for (const inside of [false, true]) {
+    const dir = project();
+    const settings = JSON.parse(read(dir, ".claude/settings.json"));
+    settings.permissions = { allow: ["Bash(ls)"] };
+    write(dir, ".claude/settings.json", JSON.stringify(settings, null, 2));
+    const r = inside ? json(["uninstall", "--force"], { cwd: dir, cli: path.join(dir, ".factory/cli.mjs") }) : json(["uninstall", dir, "--force"]);
+    assert.equal(r.code, 0);
+    assert.deepEqual(JSON.parse(read(dir, ".claude/settings.json")), { permissions: { allow: ["Bash(ls)"] } }, `inside: ${inside}`);
+    assert.ok(!fs.existsSync(path.join(dir, ".claude/output-styles/simple-english.md")), `the style file is gone (inside: ${inside})`);
+  }
+});
+
+test("B039: uninstall --force names credentials.md before it removes .factory", () => {
+  const dir = project();
+  write(dir, ".factory/credentials.md", "Staging login: secret\n");
+  const r = run(["uninstall", "--force"], { cwd: dir, cli: path.join(dir, ".factory/cli.mjs") });
+  assert.equal(r.code, 0);
+  const named = r.stdout.indexOf(".factory/credentials.md");
+  assert.ok(named !== -1 && named < r.stdout.indexOf("removed the harness"), r.stdout);
+});
+
+test("B039: init keeps a shim the user edited", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "factory-safety-init-"));
+  const mine = '#!/bin/sh\n# my wrapper USERWRAP\nexport FOO=1\nexec node "$(dirname "$0")/.factory/cli.mjs" "$@"\n';
+  fs.writeFileSync(path.join(dir, "factory"), mine);
+  const r = json(["init", dir]);
+  assert.equal(r.code, 0);
+  assert.equal(read(dir, "factory"), mine);
+  assert.ok(r.data.skipped.includes("factory"));
+  assert.equal(json(["uninstall", dir, "--force"]).code, 0);
+  assert.equal(read(dir, "factory"), mine, "uninstall keeps it too");
+});
+
+// ─────────────────────────────────────────── B040: no newline in an owner
+
+test("B040: ticket own refuses an owner with a line break", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  for (const owner of ["bob\nx", "bob\rx"]) {
+    const r = json(["ticket", "own", "F001", owner], { cwd: dir });
+    assert.equal(r.code, 2);
+    assert.equal(r.data.error.code, "bad-args");
+  }
+  assert.equal(json(["ticket", "show", "F001"], { cwd: dir }).data.owner, "agent");
+});
