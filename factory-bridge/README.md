@@ -18,7 +18,7 @@ Node 22 and ESM. Browser evidence uploads use Playwright; the basic bridge needs
 | --- | --- |
 | `bridge.mjs` | The daemon. One poll cycle per project, every `pollSeconds`. |
 | `orbit.mjs` | The Orbit client: `POST {orbitUrl}/api/v1/actions/<name>` with a Bearer token. |
-| `session.mjs` | tmux: type a line, read the pane. |
+| `session.mjs` | tmux: type a line without control bytes, read the pane. |
 | `outbox.mjs` | Tail the outbox from a byte offset, and the dedupe key. |
 | `evidence.mjs` | Read selected evidence and persist upload receipts and retry state. |
 | `evidence-browser.mjs` | Upload through Orbit's existing Attach file button. |
@@ -196,7 +196,7 @@ Once for the inbox, then for each codebase, in this order:
    | `report` | Comment "Progress: <asked>" with the bullets. |
    | `status` to `in-review` | Comment "In review. Evidence:" with the ticket's `## Evidence` lines, and `issue.update` to the project's review status. |
    | `status` to `done` | Comment "Done: <n> evidence files, <k> harness tickets." |
-   | `refused` | Comment in the admin inbox. |
+   | `refused` | Comment in the admin inbox with the rule and the command's first word. The rest of the command can hold a secret, so it stays on the runner. |
 
    A line is delivered once: the dedupe key is `(kind, ticket, text)` and survives a restart.
 3. **Read comments.** For every open inbox ticket, `issue.comments` after the stored cursor,
@@ -213,7 +213,8 @@ Once for the inbox, then for each codebase, in this order:
    pane's last non-empty line looks like a prompt (ends with `>`, `❯` or `$`), the bridge types
    "./factory next - take it." - at most once in ten minutes per session.
 5. **Silence.** A session with an open mapped issue and no outbox line for ten minutes gets one
-   admin comment with the pane's last 20 lines. The next outbox line arms it again.
+   admin comment. The comment holds no pane text, because the pane can hold a secret. The next
+   outbox line arms it again.
 
 The admin inbox is every open issue in the project with the admin label. When there is none, the
 bridge creates one issue titled "Factory admin inbox" with that label, once, and comments there.

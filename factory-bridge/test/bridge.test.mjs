@@ -85,6 +85,17 @@ async function pickedUp() {
   return b;
 }
 
+test("control bytes in Orbit text never reach the session", async () => {
+  orbit.create({ projectKey, title: "Esc\x1b[2Jape", description: "stop\x03 now\x7f\x00 please\x1b]0;x\x07", status: "TODO" });
+  await pickedUp();
+  assert.ok(typed()[0].startsWith("Orbit ticket"), typed()[0]);
+  assert.doesNotMatch(typed()[0], /[\x00-\x1f\x7f]/);
+  assert.match(typed()[0], /Esc\[2Jape stop now please\]0;x /);
+  // The session layer keeps a newline and drops every other control byte.
+  createTmux(FAKE_TMUX).type("eng", "a\x1bb\tc\r\nd\x7f");
+  assert.equal(typed().at(-1), "abc\nd");
+});
+
 test("a new issue is typed into the session and gets the pickup comment", async () => {
   const issue = orbit.create({ projectKey, title: "Fix login", description: "Users loop on Safari.\n\n- step one\n- step two", status: "TODO" });
   const from = orbit.calls.length;
@@ -158,7 +169,8 @@ test("each outbox kind becomes its Orbit call", async () => {
       "In review. Evidence:\n- 2026-09-03 .factory/artifacts/verify-F001.md - the verify report\n- 2026-09-03 .factory/artifacts/F001-shot.png - the button",
     ],
     ["issue.comment", issue.key, "Done: 2 evidence files, 1 harness tickets."],
-    ["issue.comment", inbox, "Refused in session eng: git push --force (rule: force push)"],
+    // The command can hold a secret, so only its first word leaves the machine.
+    ["issue.comment", inbox, "Refused in session eng: git (rule: force push)"],
   ]);
   assert.equal(orbit.issues.get(issue.key).status, "In Review");
 });
@@ -312,10 +324,11 @@ test("an idle session with work is nudged at most once in ten minutes", async ()
   assert.equal(typed().length, 2);
 });
 
-test("a session with no outbox line for ten minutes gets one admin comment with the pane", async () => {
+test("a session with no outbox line for ten minutes gets one admin comment without the pane", async () => {
   const issue = orbit.create({ projectKey, title: "Quiet", status: "TODO" });
   const b = await pickedUp();
-  process.env.FAKE_TMUX_PANE = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n") + "\n";
+  // The pane can hold a secret, so none of it goes to Orbit.
+  process.env.FAKE_TMUX_PANE = "export TOKEN=sk-secret\n> \n";
   clock = new Date(clock.getTime() + 11 * MINUTE);
   const from = orbit.calls.length;
   await b.runOnce();
@@ -325,8 +338,7 @@ test("a session with no outbox line for ten minutes gets one admin comment with 
   assert.equal(comments[0].body.key, inbox);
   assert.equal(
     comments[0].body.body,
-    "No report and no question from session eng for 10 minutes. Last lines:\n" +
-      Array.from({ length: 20 }, (_, i) => `line ${i + 11}`).join("\n"),
+    "No report and no question from session eng for 10 minutes. Open the session on the runner to see why.",
   );
 
   clock = new Date(clock.getTime() + 11 * MINUTE);

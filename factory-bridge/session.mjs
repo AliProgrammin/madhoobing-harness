@@ -1,12 +1,14 @@
 // The tmux side. A session is typed into with `send-keys -l` (literal text) and then `Enter`,
 // the same trick the Harness app's terminal uses. The pane is read with `capture-pane -p`.
+// Text from Orbit is input: a control byte other than a newline (Escape, Ctrl-C) would drive the
+// terminal, so it is dropped before it is typed.
 import { execFileSync } from "node:child_process";
 
 export function createTmux(bin = "tmux") {
   const run = (args) => execFileSync(bin, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   return {
     type(session, text) {
-      run(["send-keys", "-t", session, "-l", text]);
+      run(["send-keys", "-t", session, "-l", text.replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "")]);
       run(["send-keys", "-t", session, "Enter"]);
     },
     capture(session) {

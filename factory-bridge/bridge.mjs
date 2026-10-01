@@ -512,7 +512,8 @@ export function createBridge({
         break;
       }
       case "refused":
-        await adminComment(project, `Refused in session ${project.session}: ${line.command} (rule: ${line.rule})`);
+        // The command can hold a secret. Its first word and the rule say enough.
+        await adminComment(project, `Refused in session ${project.session}: ${String(line.command || "").trim().split(/\s+/)[0]} (rule: ${line.rule})`);
         break;
       default:
         log("unknown-kind", { checkout: project.checkout, kind: line.kind });
@@ -577,11 +578,8 @@ export function createBridge({
     const active = mappedIssues(project).some(([, m]) => !m.done);
     if (!active || !cs.lastOutboxAt || cs.silenceReportedAt) return;
     if (now() - new Date(cs.lastOutboxAt) < TEN_MINUTES) return;
-    const tail = paneLines(tmux.capture(project.session)).slice(-20).join("\n");
-    await adminComment(
-      project,
-      `No report and no question from session ${project.session} for 10 minutes. Last lines:\n${tail}`,
-    );
+    // The pane can hold a secret, so none of it goes to Orbit.
+    await adminComment(project, `No report and no question from session ${project.session} for 10 minutes. Open the session on the runner to see why.`);
     cs.silenceReportedAt = now().toISOString();
     save();
     log("silence", { session: project.session });
