@@ -392,6 +392,18 @@ for (const [name, eol] of [["CRLF", "\r\n"], ["CR-only", "\r"]]) {
     assert.ok(!text.split(eol).join("").match(/[\r\n]/), `the file keeps its ${name} endings`);
     assert.equal(json(["memory", "show", "D001"], { cwd: dir }).data.title, "First");
   });
+
+  test(`B046: two reports on a ${name} progress.md keep one Progress header and all text`, () => {
+    const dir = project();
+    assert.equal(json(["report", "First ask", "OLDBULLET"], { cwd: dir }).code, 0);
+    write(dir, ".factory/progress.md", read(dir, ".factory/progress.md").replace(/\n/g, eol));
+    assert.equal(json(["report", "Second ask", "BULLETTWO"], { cwd: dir }).code, 0);
+    assert.equal(json(["goal", "done", "GOALTHREE"], { cwd: dir }).code, 0);
+    const text = read(dir, ".factory/progress.md");
+    assert.equal(text.split("# Progress").length - 1, 1, "one header");
+    for (const s of ["OLDBULLET", "BULLETTWO", "GOALTHREE"]) assert.ok(text.includes(s), `kept: ${s}`);
+    assert.ok(!text.split(eol).join("").match(/[\r\n]/), `the file keeps its ${name} endings`);
+  });
 }
 
 test("B038: a CR-only ticket keeps its title and owner, and own, wait, block and next read it", () => {

@@ -3544,9 +3544,12 @@ function progressPrepend(root, lines) {
   // Under the board lock, and the head is cut only when it is there: a file a person wrote
   // keeps every word (audit C3).
   withBoardLock(root, () => {
-    const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    // A CRLF or CR file is read as LF and written back in its own endings (B046).
+    const raw = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    const eol = (raw.match(/\r\n?|\n/) || ["\n"])[0];
+    const text = raw.replace(/\r\n?/g, "\n");
     const prior = text.startsWith(head) ? text.slice(head.length) : text;
-    fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+    fs.writeFileSync(file, (head + block + (prior ? "\n" + prior : "")).replace(/\n/g, eol));
   });
   return block;
 }
