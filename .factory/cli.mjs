@@ -247,6 +247,7 @@ function requireRoot(flags) {
     });
   }
   setFactoryPrefix(root);
+  beat(root);
   return root;
 }
 
@@ -1073,6 +1074,37 @@ function safeSession(given) {
     fail("bad-session", `session id ${JSON.stringify(id)} may hold only letters, digits, '.', ':', '_' and '-', and no '..'`);
   }
   return id;
+}
+
+// A session proves it is alive by running factory commands: each one touches its heartbeat.
+// An in-progress ticket whose session has no heartbeat for this long is free work again.
+const HEARTBEAT_STALE_MS = 30 * 60_000;
+
+function heartbeatFile(root, session) {
+  return path.join(root, HOME, "state", "heartbeat", session);
+}
+
+function beat(root) {
+  const session = sessionIdentity();
+  if (!session) return;
+  try {
+    fs.mkdirSync(path.dirname(heartbeatFile(root, session)), { recursive: true });
+    fs.writeFileSync(heartbeatFile(root, session), new Date().toISOString() + "\n");
+  } catch {}
+}
+
+/** Milliseconds since the session last ran a command here, or null when it never did. */
+function heartbeatAge(root, session) {
+  try {
+    return Date.now() - fs.statSync(heartbeatFile(root, session)).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+function sessionAlive(root, session) {
+  const age = heartbeatAge(root, session);
+  return age !== null && age < HEARTBEAT_STALE_MS;
 }
 
 /** Is this ticket the asking agent's to take? `as` is who is asking - a session that
@@ -4186,9 +4218,11 @@ function cmdNext(root, flags) {
   // other session, and a plain `next`, walks past it.
   const as = flags?.as ? String(flags.as).trim() : "";
   // Which session is asking. With it, an in-progress ticket another session is building is
-  // held elsewhere and walked past, not handed out as "finish what is started". Without it
-  // nothing changes: a plain `next` still returns unfinished work first.
-  const session = flags?.session ? String(flags.session).trim() : "";
+  // held elsewhere and walked past, not handed out as "finish what is started". Without
+  // --session the asker's own id from the environment counts, so a plain `next` inside a
+  // session respects other sessions too (audit C10). A session with no heartbeat for 30
+  // minutes holds nothing: its ticket is free work again.
+  const session = flags?.session ? safeSession(flags.session) : sessionIdentity();
 
   // The same item in the same place three calls running is a loop, not progress. The
   // record lives in .factory/state/last-next; the stall is reported, never enforced.
@@ -4225,7 +4259,7 @@ function cmdNext(root, flags) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
-    else if (session && t.status === "in-progress" && t.session && t.session !== session) held.push(t);
+    else if (session && t.status === "in-progress" && t.session && t.session !== session && sessionAlive(root, t.session)) held.push(t);
     else if (t.waitingOn) waiting.push(t);
     else if (missing.length) blocked.push({ ...t, missing, dead: missing.filter((b) => cancelledIds.has(b.toUpperCase())) });
     else unblocked.push(t);
@@ -4358,6 +4392,11 @@ function cmdNext(root, flags) {
     hint += ` Handed out ${entry.count} times without moving - the pending move is ${FACTORY} ticket move ${pick.id} ${pending}.`;
   }
 
+  // Free again because the session building it stopped running commands. Said with its id,
+  // so the takeover is on the record before the move claims it.
+  const freedFrom =
+    session && pick.status === "in-progress" && pick.session && pick.session !== session ? pick.session : null;
+
   const ordering = orderingProse(root, pick);
   // The shape of what is being handed out, said at the moment somebody is about to build
   // it. Never a refusal: a hub or a long chain is sometimes exactly right.
@@ -4377,6 +4416,7 @@ function cmdNext(root, flags) {
       hint,
       owner: pick.owner,
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
+      ...(freedFrom ? { freedFrom } : {}),
       // Whether the review-gates skill is installed here. The stop engine reads it from this
       // payload so it never has to know where a host keeps its skills.
       reviewGates: fs.existsSync(path.join(root, ".claude", "skills", "review-gates")),
@@ -4385,6 +4425,7 @@ function cmdNext(root, flags) {
       ...(warnings.length ? { warnings } : {}),
     },
     `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}` +
+      (freedFrom ? `\n  it was held by session ${freedFrom}, which ran no factory command for 30 minutes; ${FACTORY} ticket move ${pick.id} in-progress takes it over` : "") +
       (stalled ? `\n  ${hint}` : "") +
       (ordering ? `\n\n  ${ordering.message}` : "") +
       warningLines(warnings),

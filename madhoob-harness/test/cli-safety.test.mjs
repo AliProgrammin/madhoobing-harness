@@ -222,3 +222,50 @@ test("C16: this repo's .factory/version matches its CLI and no harness-behind li
   assert.ok(!help.stdout.includes("harness behind"), help.stdout);
 });
 
+// ─────────────────────────────────────────── B031: tickets of a dead session are freed
+
+function inProgressUnder(dir, session) {
+  json(["ticket", "new", "Held work"], { cwd: dir });
+  assert.equal(json(["ticket", "move", "F001", "in-progress"], { cwd: dir, env: { FACTORY_SESSION: session } }).code, 0);
+}
+
+test("a session that runs a factory command writes a heartbeat under .factory/state", () => {
+  const dir = project();
+  json(["ticket", "list"], { cwd: dir, env: { FACTORY_SESSION: "sess-a" } });
+  assert.ok(fs.existsSync(path.join(dir, ".factory/state/heartbeat/sess-a")));
+});
+
+test("C10: plain next reads FACTORY_SESSION and does not give out a live session's ticket", () => {
+  const dir = project();
+  inProgressUnder(dir, "sess-a");
+  json(["ticket", "new", "Free work"], { cwd: dir });
+  const b = json(["next"], { cwd: dir, env: { FACTORY_SESSION: "sess-b" } }).data;
+  assert.equal(b.item, "F002");
+  assert.deepEqual(b.heldElsewhere, [{ item: "F001", session: "sess-a" }]);
+  // The host's own id counts the same way.
+  assert.equal(json(["next"], { cwd: dir, env: { CLAUDE_CODE_SESSION_ID: "sess-c" } }).data.item, "F002");
+  // The owner session still gets its own ticket back.
+  assert.equal(json(["next"], { cwd: dir, env: { FACTORY_SESSION: "sess-a" } }).data.item, "F001");
+});
+
+test("next frees an in-progress ticket whose session has no heartbeat for 30 minutes, and says whose it was", () => {
+  const dir = project();
+  inProgressUnder(dir, "sess-a");
+  const beat = path.join(dir, ".factory/state/heartbeat/sess-a");
+  const old = new Date(Date.now() - 31 * 60_000);
+  fs.utimesSync(beat, old, old);
+  const r = json(["next"], { cwd: dir, env: { FACTORY_SESSION: "sess-b" } });
+  assert.equal(r.data.item, "F001");
+  assert.equal(r.data.freedFrom, "sess-a");
+  const human = run(["next", "--peek"], { cwd: dir, env: { FACTORY_SESSION: "sess-b" } }).stdout;
+  assert.match(human, /sess-a/);
+  assert.match(human, /30 minutes/);
+  // A heartbeat that is younger than 30 minutes still holds it.
+  const fresh = new Date(Date.now() - 29 * 60_000);
+  fs.utimesSync(beat, fresh, fresh);
+  assert.equal(json(["next", "--session", "sess-b"], { cwd: dir }).data.action, "stop");
+  // No heartbeat at all is a session that never proved it is alive.
+  fs.rmSync(beat);
+  assert.equal(json(["next", "--session", "sess-b"], { cwd: dir }).data.item, "F001");
+});
+
