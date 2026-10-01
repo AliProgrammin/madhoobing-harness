@@ -1511,11 +1511,10 @@ test("the stop hook lets the turn end while work is in flight", () => {
   assert.equal(hook(dir).decision, "block", "todo work must still block");
 
   // a delegated agent is building it, or a long check is running: the turn ends so
-  // that result can wake the agent. Blocking here demands work it already took.
+  // that result can wake the agent. The running job is what says so, not the status alone.
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
-  const r = hook(dir);
-  assert.notEqual(r?.decision, "block", "in-progress work must not trap the turn");
-  assert.match(r.hookSpecificOutput.additionalContext, /F001/);
+  assert.equal(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] }), null, "in-progress work with a job running must not trap the turn");
+  assert.equal(hook(dir).decision, "block", "with no job running it is work to finish");
 
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   assert.notEqual(hook(dir)?.decision, "block", "with gates on, in-review may be parked for the user");
@@ -1547,7 +1546,7 @@ test("the reminder is said once and then the hook goes quiet", () => {
 
   // a changed situation is worth saying again
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
-  assert.match(hook(dir).hookSpecificOutput.additionalContext, /in-progress/);
+  assert.match(hook(dir).reason, /F001 is already in in-progress/);
 });
 
 test("the spent budget is announced once rather than every turn", () => {
@@ -1565,7 +1564,7 @@ test("waiting on in-flight work does not spend the continuation budget", () => {
   const dir = project();
   json(["ticket", "new", "Delegated"], { cwd: dir });
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
-  for (let i = 0; i < 30; i++) hook(dir);
+  for (let i = 0; i < 30; i++) hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] });
 
   // budget intact: the moment real todo work appears it still blocks
   json(["ticket", "new", "Startable"], { cwd: dir });
@@ -2441,14 +2440,16 @@ test("the hook pushes free work past a ticket another session holds, even with i
   assert.doesNotMatch(r.reason, /F001 is already in in-progress/);
 });
 
-test("the hook still says a session's own in-progress ticket once, then stays quiet", () => {
+// Audit M1: one soft note and then silence let a session stop on its own unfinished ticket.
+// A build in flight is a background job; with none running, the ticket is work to finish.
+test("the hook pushes a session's own in-progress ticket while no job runs", () => {
   const dir = project();
   json(["ticket", "new", "Mine"], { cwd: dir });
   json(["ticket", "new", "Free"], { cwd: dir });
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("test") });
-  const first = hook(dir);
-  assert.match(first.hookSpecificOutput.additionalContext, /F001 is in in-progress/);
-  assert.equal(hook(dir), null, "one nudge, then silence, because its own build is in flight");
+  assert.match(hook(dir).reason, /F001 is already in in-progress/);
+  assert.equal(hook(dir)?.decision, "block", "pushed again, not one nudge and silence");
+  assert.equal(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] }), null, "a running build is a pause");
 });
 
 // B011: the note about background work is said in each host's own terms. Claude Code's
@@ -2466,7 +2467,7 @@ test("the background note is said in Claude's terms on Claude and neutrally else
   const decide = await engine(dir);
   fs.rmSync(path.join(dir, ".factory/state/keep-going-bg-eng"), { force: true });
   let said = null;
-  for (let i = 0; i < 4 && !said?.text; i++) said = decide({ ...ENGINE_INPUT, cwd: dir, backgroundBusy: true });
+  for (let i = 0; i < 4 && !said?.text; i++) said = decide({ ...ENGINE_INPUT, cwd: dir, backgroundJobs: [{ id: "b1" }] });
   assert.equal(said.kind, "say");
   assert.match(said.text, /^Background tasks are still running/);
   assert.doesNotMatch(said.text, /Claude/);
@@ -2511,11 +2512,12 @@ test("the Codex adapter pushes with decision:block and never emits hookSpecificO
 
 test("the Codex adapter says a soft note as systemMessage, once", () => {
   const dir = project();
+  json(["skills", "enable", "review-gates", "--project", dir]);
   json(["ticket", "new", "Mine"], { cwd: dir });
-  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("codex-test") });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir, ...asSession("codex-test") });
   const r = codexHook(dir);
   assert.deepEqual(Object.keys(r), ["systemMessage"]);
-  assert.match(r.systemMessage, /F001 is in in-progress/);
+  assert.match(r.systemMessage, /F001 is in in-review/);
   assert.equal(codexHook(dir), null, "then silence");
 });
 
@@ -2836,7 +2838,7 @@ test("the OpenCode config names the plugin, is merged into a project's own, and 
 async function engine(dir) {
   return (await import(path.join(dir, ".factory/hooks/engine.mjs"))).decide;
 }
-const ENGINE_INPUT = { inContinuation: false, isSubagent: false, sessionId: "eng", tookWork: true, backgroundBusy: false, maxContinuations: 6 };
+const ENGINE_INPUT = { isSubagent: false, sessionId: "eng", tookWork: true, maxContinuations: 6 };
 
 test("the engine allows a stop for a session that took no work or is a subagent", async () => {
   const dir = project();
@@ -2846,7 +2848,7 @@ test("the engine allows a stop for a session that took no work or is a subagent"
   assert.deepEqual(decide({ ...ENGINE_INPUT, cwd: dir, isSubagent: true }), { kind: "allow" });
 });
 
-test("the engine pushes open work, says an in-progress ticket once, and spends its budget", async () => {
+test("the engine pushes open work, in-progress too, and spends its budget", async () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   const decide = await engine(dir);
@@ -2855,10 +2857,7 @@ test("the engine pushes open work, says an in-progress ticket once, and spends i
   assert.match(push.reason, /F001/);
 
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
-  const say = decide({ ...ENGINE_INPUT, cwd: dir });
-  assert.equal(say.kind, "say");
-  assert.equal(say.key, "F001:in-progress");
-  assert.deepEqual(decide({ ...ENGINE_INPUT, cwd: dir }), { kind: "allow" }, "said once, then silence");
+  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir }).kind, "push", "own in-progress work with no job running is pushed");
 
   json(["ticket", "move", "F001", "todo"], { cwd: dir });
   const kinds = [];
@@ -2898,16 +2897,16 @@ test("goal done releases the session that declared it, and only that session", a
   assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "s-me" }).kind, "push");
 });
 
-test("goal done with no session name stands for every unnamed session, and needs a summary", async () => {
+test("goal done with no session name stands for every session of a host with no shell session id, and needs a summary", async () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   const decide = await engine(dir);
   assert.notEqual(run(["goal", "done"], { cwd: dir }).code, 0);
   json(["goal", "done", "finished"], { cwd: dir });
   assert.ok(fs.existsSync(path.join(dir, ".factory/state/goal-done-session")));
-  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "oc-1" }).kind, "allow");
+  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "oc-1", sharedGoalMarker: true }).kind, "allow");
   json(["next"], { cwd: dir });
-  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "oc-1" }).kind, "push");
+  assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "oc-1", sharedGoalMarker: true }).kind, "push");
 });
 
 test("pause records the session that set it, and the resume names it", () => {
@@ -3685,8 +3684,9 @@ test("disable reports drift at the moment the skill goes", () => {
 
 // The push used to be free to ignore once: stop_hook_active let every stop inside a
 // continuation pass, so the pattern "stop, get pushed, do a little, stop again" was never
-// challenged a second time. A stop that moved the board is progress and still passes.
-test("a second stop inside a continuation is refused unless the board moved", () => {
+// challenged a second time. Then a stop that moved the board passed, so one push bought one
+// ticket move (audit H1). Now a stop passes only when next has nothing left to build.
+test("a stop inside a continuation is pushed while work is left, moved board or not", () => {
   const dir = project();
   json(["ticket", "new", "Real work"], { cwd: dir });
   assert.equal(hook(dir).decision, "block", "the first stop is pushed");
@@ -3697,7 +3697,10 @@ test("a second stop inside a continuation is refused unless the board moved", ()
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
   json(["ticket", "new", "More"], { cwd: dir });
   json(["ticket", "move", "F001", "done"], { cwd: dir });
-  assert.notEqual(hook(dir, { stop_hook_active: true })?.decision, "block", "a stop that moved it passes");
+  assert.equal(hook(dir, { stop_hook_active: true })?.decision, "block", "F002 is still buildable");
+
+  json(["ticket", "move", "F002", "done"], { cwd: dir });
+  assert.equal(hook(dir, { stop_hook_active: true }), null, "nothing left to build: the stop passes");
 });
 
 // A hook that spends its whole budget pushing an agent that cannot move is a session the

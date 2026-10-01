@@ -7,8 +7,8 @@
 // about the host that runs the agent: an adapter reads its host's payload into the input
 // below, calls decide(), and writes the decision in its host's output shape.
 //
-//   input  { inContinuation, isSubagent, sessionId, cwd, tookWork, backgroundBusy,
-//            maxContinuations }
+//   input  { isSubagent, sessionId, cwd, tookWork, backgroundJobs: [{ id, description,
+//            timeoutMs }], sharedGoalMarker, maxContinuations }
 //   output { kind: "allow" }
 //          | { kind: "say", key, text }   // once per situation, soft
 //          | { kind: "push", reason }     // hard, steers the next turn
@@ -18,10 +18,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { StringDecoder } from "node:string_decoder";
 
 // How many stops in a row may pass silently on background work before an unmoved board
 // earns one quiet mention.
 const BG_STOPS_BEFORE_NOTE = 3;
+
+// A background job whose start states no timeout gets this one. A job past its timeout may
+// hang, and an agent that waits on it forever is the stall this decision exists to end.
+const JOB_TIMEOUT_MS = 60 * 60_000;
 
 const ALLOW = { kind: "allow" };
 
@@ -44,11 +49,39 @@ export function findRoot(from) {
   }
 }
 
+// Reads a file line by line, all of it, so one large tool output cannot push an earlier line
+// out of view. visit returns true to stop early. A file that cannot be read has no lines.
+export function scanLines(file, visit) {
+  let fd;
+  try {
+    fd = fs.openSync(file, "r");
+  } catch {
+    return;
+  }
+  try {
+    const decoder = new StringDecoder("utf8");
+    const buf = Buffer.alloc(1 << 20);
+    let rest = "";
+    for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0; ) {
+      const parts = decoder.write(buf.subarray(0, n)).split("\n");
+      if (parts.length === 1) {
+        rest += parts[0];
+        continue;
+      }
+      if (visit(rest + parts[0])) return;
+      for (let i = 1; i < parts.length - 1; i++) if (visit(parts[i])) return;
+      rest = parts[parts.length - 1];
+    }
+    visit(rest + decoder.end());
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export function decide(input) {
   // Anything said at all wakes the agent again: a soft note is softer than a push, but it is
   // still a continuation. Saying the same thing every turn therefore loops forever, so
   // anything said once is remembered and the repeat is silence.
-  const inContinuation = Boolean(input.inContinuation);
   const maxContinuations = Number(input.maxContinuations) || 6;
 
   // Never hold a subagent open. A verification subagent finishing its brief must be able to
@@ -77,8 +110,9 @@ export function decide(input) {
     try { saved = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
     const signature = input.ownedWait.signature;
     const count = saved.signature === signature ? Number(saved.count) || 0 : 0;
-    // A fresh receipt resets the fuse. An unavailable handle cannot loop forever.
-    if (count >= 3) return ALLOW;
+    // A fresh receipt resets the fuse. An unavailable handle cannot loop forever. A wait with
+    // one thing left to collect says so with tries.
+    if (count >= (Number(input.ownedWait.tries) || 3)) return ALLOW;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ signature, count: count + 1 }));
     return { kind: "push", reason: input.ownedWait.reason };
@@ -94,9 +128,11 @@ export function decide(input) {
 
   // A session that declared its goal finished (`factory goal done`) may end its turn while
   // the marker stands, and only that session: the board may still hold another goal's work.
-  // A marker with no session name came from a host that gives its shell no session id, so it
-  // stands for every unnamed session. Plain `next` by the session clears it.
-  if (fs.existsSync(path.join(stateDir, `goal-done-${session}`)) || fs.existsSync(path.join(stateDir, "goal-done-session"))) return ALLOW;
+  // A marker with no session name came from a host that gives its shell no session id. Only
+  // such a host reads it, and says so with sharedGoalMarker; a named session never does.
+  // Plain `next` by the session clears its marker.
+  if (fs.existsSync(path.join(stateDir, `goal-done-${session}`))) return ALLOW;
+  if (input.sharedGoalMarker && fs.existsSync(path.join(stateDir, "goal-done-session"))) return ALLOW;
   const counter = path.join(stateDir, `keep-going-${session}`);
   const spoken = path.join(stateDir, `keep-going-said-${session}`);
   const boardSeen = path.join(stateDir, `keep-going-board-${session}`);
@@ -131,10 +167,8 @@ export function decide(input) {
     fs.rmSync(bgStops, { force: true });
   }
 
-  // Inside a continuation this decision asked for, a stop that moved the board is progress
-  // and gets to end its turn. A stop that moved nothing is the same stop again, so the push
-  // stands. Without this the budget below could never be spent on a real stall.
-  if (inContinuation && boardMoved) return ALLOW;
+  // A pushed turn that moved the board is progress, and progress resets the fuse above. It
+  // is not a release: while `next` still returns work, the next stop is pushed again.
 
   // Speak when the situation has changed since the last thing said, and stay quiet while it
   // holds. The store is a small per-session map of keys already said, so situations that
@@ -156,13 +190,40 @@ export function decide(input) {
   // stops pass silently - except when the board has open work and has not moved across several
   // of them in a row, which earns one quiet mention. The board's shape above is a folder
   // listing, so this path never spawns the CLI.
-  if (input.backgroundBusy) {
+  //
+  // A job is owned work with a timeout, though. Each job's clock starts the first time a stop
+  // sees it. A job past its timeout may hang, so the agent is pushed to check it, and the push
+  // restarts that job's clock: a slow job is checked once per timeout, never in a loop.
+  const jobs = Array.isArray(input.backgroundJobs) ? input.backgroundJobs : [];
+  const jobClock = path.join(stateDir, `keep-going-jobs-${session}`);
+  if (jobs.length) {
+    let seen = {};
+    try {
+      seen = JSON.parse(fs.readFileSync(jobClock, "utf8")) || {};
+    } catch {}
+    const now = Date.now();
+    const clock = {};
+    for (const job of jobs) clock[job.id] = Number(seen[job.id]) || now;
+    const limit = (job) => Number(job.timeoutMs) || JOB_TIMEOUT_MS;
+    const late = jobs.filter((job) => now - clock[job.id] >= limit(job));
+    for (const job of late) clock[job.id] = now;
+    fs.mkdirSync(stateDir, { recursive: true });
+    fs.writeFileSync(jobClock, JSON.stringify(clock));
+    if (late.length) {
+      return {
+        kind: "push",
+        reason: late
+          .map((job) => `Background job ${job.description || job.id} has run past its timeout of ${Math.round(limit(job) / 60_000)} min.`)
+          .concat("Check its output now. If it hangs, stop it, fix the cause and run it again. If it is healthy, wait for it with the runtime's wait or result tool.")
+          .join("\n"),
+      };
+    }
+
     let stops = 0;
     try {
       stops = Number(fs.readFileSync(bgStops, "utf8")) || 0;
     } catch {}
     stops += 1;
-    fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(bgStops, String(stops));
     const openWork = boardFiles["in-progress"].length + boardFiles["in-review"].length;
     if (stops >= BG_STOPS_BEFORE_NOTE && openWork) {
@@ -175,6 +236,7 @@ export function decide(input) {
   }
   // A stop with no background work breaks the run this counter measures.
   fs.rmSync(bgStops, { force: true });
+  fs.rmSync(jobClock, { force: true });
 
   // --peek is the read-only look: plain `next` clears a pause, and this decision must never
   // resume a loop the user paused. --session says who is asking, so a ticket another session
@@ -206,14 +268,14 @@ export function decide(input) {
   // in-review waits for. With them on, a ticket may genuinely be parked for the user, so the
   // nudge is said once and then held. With them off, nothing on the board waits on the user:
   // in-review is work this agent finishes - verify it and move it to done - so it is pushed
-  // like any other work. in-progress is different either way: a delegated agent is building
-  // it, and the background check above already covers that wait.
+  // like any other work. in-progress is pushed too: `next --session` already walked past a
+  // ticket another session holds, and a delegated build that runs is a background job above.
   const gates = Boolean(next.reviewGates);
-  if (next.status === "in-progress" || (next.status === "in-review" && gates)) {
+  if (next.status === "in-review" && gates) {
     fs.rmSync(counter, { force: true });
     return sayOnce(
       `${next.item}:${next.status}`,
-      `${next.item} is in ${next.status} and still open. If it belongs to this goal, collect any owned job with the runtime wait or result tool, then finish its checks and review. An in-progress status alone does not prove a background job will resume you.`,
+      `${next.item} is in ${next.status} and still open. If it belongs to this goal, finish its checks and review. If it waits at a review gate, say what you need and stop.`,
     );
   }
 
@@ -243,6 +305,7 @@ export function decide(input) {
       next.reason,
       "",
       "AGENTS.md: finish the current goal and its owned jobs and reviews. Do not take unrelated board work. A milestone boundary does not require another approval.",
+      "Order, priority and reversible choices are not blockers: pick a default, record it with ./factory memory add, and continue. Wait only on a ticket that cannot pass without the answer.",
       `If this item belongs to the current goal: ${next.hint}`,
       "",
       gates

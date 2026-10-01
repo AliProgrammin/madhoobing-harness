@@ -35,12 +35,19 @@ function project() {
   return { dir, git };
 }
 
+/** A transcript of a session that took work: it ran `next`. The reminder speaks to no other. */
+function workTranscript() {
+  const p = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "reminder-transcript-")), "t.jsonl");
+  fs.writeFileSync(p, JSON.stringify({ message: { content: [{ type: "tool_use", input: { command: "./factory next" } }] } }) + "\n");
+  return p;
+}
+
 /** Run the hook the way Claude Code runs a Stop hook, and give back what it said. */
 function stop(dir, session = "S1") {
   const out = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/verify-reminder.mjs")], {
     cwd: dir,
     encoding: "utf8",
-    input: JSON.stringify({ session_id: session, cwd: dir }),
+    input: JSON.stringify({ session_id: session, cwd: dir, transcript_path: workTranscript() }),
   });
   return out.trim() ? JSON.parse(out).hookSpecificOutput.additionalContext : "";
 }
@@ -91,6 +98,7 @@ test("the milestone note names the tickets, the files, and what no test covers",
 
   fs.writeFileSync(path.join(dir, "src/add.js"), "export const add = (a, b) => a + b;\nexport const sub = (a, b) => a - b;\n");
   fs.writeFileSync(path.join(dir, "src/session.js"), "export const now = () => Date.now();\n");
+  git("add", "src"); // an untracked file is no pile; a new file counts once git knows it
   for (const id of ["F001", "F002"])
     for (const to of ["in-progress", "in-review", "done"]) factory(["ticket", "move", id, to, "--json"], dir);
 
@@ -112,6 +120,7 @@ test("the board running out of open work is a boundary too", () => {
   assert.equal(stop(dir, "S2"), "", "seeded while work is open");
 
   fs.writeFileSync(path.join(dir, "src/token.js"), "export const token = () => 't';\n");
+  git("add", "src");
   for (const to of ["in-review", "done"]) factory(["ticket", "move", "F001", to, "--json"], dir);
   assert.match(stop(dir, "S2"), /^The board has no open work left\./);
 });
@@ -156,6 +165,7 @@ test("milestone boundaries use required tickets and excuse person-owned work", (
   factory(["milestone", "requires", "M1", "F001", "F003"], dir);
   stop(dir);
   fs.writeFileSync(path.join(dir, "src/required.js"), "export const required = true;\n");
+  git("add", "src");
   factory(["ticket", "move", "F001", "done"], dir);
   assert.match(stop(dir), /^M1 closed\./);
 });
@@ -269,6 +279,7 @@ test("a committed receipt from verify run anchors the reminder at its revision",
   git("add", "-A");
   git("commit", "-qm", "F001 receipt");
   fs.writeFileSync(path.join(dir, "src/after.js"), "export const after = true;\n");
+  git("add", "src");
   factory(["ticket", "move", "F001", "done"], dir);
   const note = stop(dir);
   assert.match(note, /Since the last verification/);

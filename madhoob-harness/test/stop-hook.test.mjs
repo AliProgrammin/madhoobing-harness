@@ -1,0 +1,392 @@
+// M12: the stop hook lets an agent stop only when nothing in its goal can be built, a
+// background job is owned work with a timeout, the hooks are quieter, and a local session
+// past the handoff cannot kill the user's apps by accident. Each test names the audit or
+// pain-point item it proves (.factory/artifacts/harness-audit-2026-09-28.md, pain-points-2026-10-01.md).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.resolve(here, "../bin/factory.mjs");
+const TEMPLATE = path.resolve(here, "../templates/basic");
+
+function cleanEnv(extra = {}) {
+  const env = { ...process.env, ...extra };
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
+  return env;
+}
+
+function json(args, opts = {}) {
+  const r = spawnSync(process.execPath, [CLI, ...args, "--json"], { cwd: opts.cwd, encoding: "utf8", env: cleanEnv(opts.env) });
+  return { code: r.status, data: JSON.parse(r.stdout) };
+}
+
+const as = (id) => ({ env: { FACTORY_SESSION: id } });
+
+function project() {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "stop-hook-test-")), "app");
+  assert.equal(json(["create", dir]).code, 0);
+  return dir;
+}
+
+function gitRepo(dir) {
+  const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "test@example.com");
+  git("config", "user.name", "Test");
+  git("add", "-A");
+  git("commit", "-qm", "F000 initial");
+  return git;
+}
+
+const WORK_LINE = JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "./factory next --json" } }] } });
+const HANDOFF_LINE = JSON.stringify({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "Grilling done. Moving to implementing." }] } });
+
+function transcriptOf(...lines) {
+  const p = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "stop-hook-transcript-")), "t.jsonl");
+  fs.writeFileSync(p, lines.join("\n") + "\n");
+  return p;
+}
+
+function hook(dir, input = {}) {
+  const transcript_path = input.transcript_path ?? transcriptOf(WORK_LINE);
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/claude.mjs")], {
+    input: JSON.stringify({ session_id: "test", cwd: dir, transcript_path, ...input }),
+    encoding: "utf8",
+    env: cleanEnv(),
+  });
+  return r.trim() ? JSON.parse(r) : null;
+}
+
+async function engine(dir) {
+  return (await import(path.join(dir, ".factory/hooks/engine.mjs"))).decide;
+}
+const INPUT = { isSubagent: false, sessionId: "eng", tookWork: true, maxContinuations: 6 };
+
+// ─────────────────────────────────────────── B030: stop only when nothing can be built
+
+test("H1: in a pushed turn, a board move does not allow the next stop while next returns implement", () => {
+  const dir = project();
+  json(["ticket", "new", "One"], { cwd: dir });
+  json(["ticket", "new", "Two"], { cwd: dir });
+  assert.equal(hook(dir).decision, "block");
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  const r = hook(dir, { stop_hook_active: true });
+  assert.equal(r?.decision, "block", "F002 is still buildable");
+  assert.match(r.reason, /F002/);
+});
+
+test("H2: goal done with no session does not release a named session, and plain next clears that marker", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const decide = await engine(dir);
+  assert.equal(json(["goal", "done", "finished"], { cwd: dir }).code, 0);
+  assert.equal(decide({ ...INPUT, cwd: dir, sessionId: "s-named" }).kind, "push", "an unnamed marker is not this session's");
+  // A host whose shell carries no session id writes the shared marker, and that host says so.
+  assert.equal(decide({ ...INPUT, cwd: dir, sessionId: "oc-1", sharedGoalMarker: true }).kind, "allow");
+  json(["next"], { cwd: dir });
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/goal-done-session")));
+  assert.equal(decide({ ...INPUT, cwd: dir, sessionId: "oc-1", sharedGoalMarker: true }).kind, "push");
+});
+
+test("M1: own in-progress work with no background job is pushed", () => {
+  const dir = project();
+  json(["ticket", "new", "Mine"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
+  for (let i = 0; i < 3; i++) {
+    const r = hook(dir);
+    assert.equal(r?.decision, "block", `stop ${i + 1} is pushed`);
+    assert.match(r.reason, /F001/);
+  }
+});
+
+test("M2: another session's in-review ticket is not pushed", () => {
+  const dir = project();
+  json(["ticket", "new", "Theirs"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("s-other") });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir, ...as("s-other") });
+  assert.equal(hook(dir), null);
+  const next = json(["next", "--session", "test"], { cwd: dir }).data;
+  assert.equal(next.action, "stop");
+  assert.match(next.reason, /F001 is in review under another session, s-other/);
+  assert.equal(json(["next", "--session", "s-other"], { cwd: dir }).data.item, "F001", "the owner still gets it");
+});
+
+test("M3: a next call before 256 KB of tool output still counts as taking work", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const output = JSON.stringify({ message: { content: [{ type: "tool_result", content: "x".repeat(64 * 1024) }] } });
+  const transcript = transcriptOf(WORK_LINE, ...Array(8).fill(output));
+  assert.ok(fs.statSync(transcript).size > 256 * 1024);
+  assert.equal(hook(dir, { transcript_path: transcript })?.decision, "block");
+});
+
+test("D108: after continue the goal covers all active milestones, and goal done is refused while work in them is open", () => {
+  const dir = project();
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["milestone", "new", "Second"], { cwd: dir });
+  json(["ticket", "new", "Built", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Unreviewed", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Later", "--milestone", "M2"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("s-me") });
+  json(["ticket", "move", "F001", "done"], { cwd: dir, ...as("s-me") });
+  json(["ticket", "move", "F002", "in-review"], { cwd: dir });
+
+  // The same milestone: an open in-review ticket refuses goal done, continue or not.
+  const refused = json(["goal", "done", "M1 is built"], { cwd: dir, ...as("s-me") });
+  assert.notEqual(refused.code, 0);
+  assert.equal(refused.data.error.code, "goal-open");
+  assert.match(refused.data.error.message, /F002/);
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/goal-done-s-me")));
+
+  // Without continue, M2 is another goal's work.
+  json(["ticket", "move", "F002", "done"], { cwd: dir });
+  assert.equal(json(["goal", "done", "M1 is built"], { cwd: dir, ...as("s-me") }).code, 0);
+
+  // After continue, it is this goal's work.
+  json(["next"], { cwd: dir, ...as("s-me") });
+  assert.equal(json(["goal", "continue"], { cwd: dir, ...as("s-me") }).code, 0);
+  const all = json(["goal", "done", "M1 is built"], { cwd: dir, ...as("s-me") });
+  assert.equal(all.data.error.code, "goal-open");
+  assert.match(all.data.error.message, /F003/);
+  json(["ticket", "move", "F003", "in-progress"], { cwd: dir, ...as("s-me") });
+  json(["ticket", "move", "F003", "done"], { cwd: dir, ...as("s-me") });
+  assert.equal(json(["goal", "done", "every milestone is built"], { cwd: dir, ...as("s-me") }).code, 0);
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/goal-all-s-me")), "a finished goal ends the continue scope");
+});
+
+test("the push text says order, priority and reversible choices are not blockers", async () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const d = (await engine(dir))({ ...INPUT, cwd: dir });
+  assert.equal(d.kind, "push");
+  assert.match(d.reason, /Order, priority and reversible choices are not blockers/);
+  assert.match(d.reason, /\.\/factory memory add/);
+});
+
+// ─────────────────────────────────────────── F046: background jobs have a timeout
+
+function backdate(dir, session, ms) {
+  const file = path.join(dir, `.factory/state/keep-going-jobs-${session}`);
+  const clock = JSON.parse(fs.readFileSync(file, "utf8"));
+  for (const id of Object.keys(clock)) clock[id] -= ms;
+  fs.writeFileSync(file, JSON.stringify(clock));
+}
+
+test("a running background job is owned work, pushed again once its stated timeout passes", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const started = JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "npm run e2e", run_in_background: true, timeout: 600_000 } }] } });
+  const transcript_path = transcriptOf(WORK_LINE, started);
+  const bg = { transcript_path, background_tasks: [{ id: "b1", type: "shell", status: "running", description: "e2e tests", command: "npm run e2e" }] };
+
+  assert.equal(hook(dir, bg), null, "a running job is a pause");
+  backdate(dir, "test", 5 * 60_000);
+  assert.equal(hook(dir, bg), null, "inside its 10 minute timeout");
+  backdate(dir, "test", 6 * 60_000);
+  const r = hook(dir, bg);
+  assert.equal(r?.decision, "block", "past its stated timeout");
+  assert.match(r.reason, /e2e tests/);
+  assert.match(r.reason, /10 min/);
+  assert.equal(hook(dir, bg), null, "the push restarts the clock, so it is not a loop");
+});
+
+test("a background job with no stated timeout gets the default one", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const bg = { background_tasks: [{ id: "a1", type: "subagent", status: "running", description: "build F001" }] };
+  assert.equal(hook(dir, bg), null);
+  backdate(dir, "test", 59 * 60_000);
+  assert.equal(hook(dir, bg), null);
+  backdate(dir, "test", 2 * 60_000);
+  assert.equal(hook(dir, bg)?.decision, "block");
+});
+
+test("verify run uses caffeinate -i on macOS and runs the command unchanged elsewhere", () => {
+  const dir = project();
+  gitRepo(dir);
+  if (process.platform === "darwin") {
+    // caffeinate runs the command in its own process and holds a sleep assertion on its behalf.
+    const r = json(["verify", "run", "--label", "awake", `pmset -g assertions | grep "caffeinate asserting on behalf of '/bin/sh' (pid $$)"`], { cwd: dir });
+    assert.equal(r.code, 0, "the check shell is kept awake");
+  } else {
+    const r = json(["verify", "run", "--label", "plain", "echo $0"], { cwd: dir });
+    assert.equal(r.code, 0);
+    assert.equal(r.data.receipt.checks[0].tail, "/bin/sh", "the shell runs the command as before");
+  }
+  const failing = json(["verify", "run", "--label", "fails", "exit 3"], { cwd: dir });
+  assert.equal(failing.data.receipt.checks[0].exitCode, 3, "the exit code passes through");
+});
+
+// ─────────────────────────────────────────── B035: quieter hooks
+
+function reminder(dir, transcript_path = transcriptOf(WORK_LINE)) {
+  const out = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/verify-reminder.mjs")], {
+    cwd: dir, encoding: "utf8", input: JSON.stringify({ session_id: "S1", cwd: dir, transcript_path }),
+  });
+  return out.trim() ? JSON.parse(out).hookSpecificOutput.additionalContext : "";
+}
+
+test("verify-reminder ignores markdown, skills, generated and untracked files", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".gitattributes"), "gen/** linguist-generated\n");
+  const git = gitRepo(dir);
+  // A passing repository receipt at HEAD, so the pile is only what changes below.
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/verify-F000.json"), JSON.stringify({
+    scope: "repository", revision: git("rev-parse", "HEAD").trim(), result: "pass", environment: "fixture", checks: [{ command: "fixture", exitCode: 0 }],
+  }));
+  git("add", "-A");
+  git("commit", "-qm", "F000 verify receipt");
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["ticket", "new", "Docs", "--milestone", "M1"], { cwd: dir });
+  assert.equal(reminder(dir), "", "the first stop seeds");
+
+  fs.writeFileSync(path.join(dir, "NOTES.md"), "# notes\n");
+  fs.mkdirSync(path.join(dir, ".claude/skills/deploy"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".claude/skills/deploy/run.mjs"), "export {};\n");
+  fs.mkdirSync(path.join(dir, "gen"));
+  fs.writeFileSync(path.join(dir, "gen/api.js"), "export {};\n");
+  git("add", "-A");
+  git("commit", "-qm", "F001 docs");
+  fs.writeFileSync(path.join(dir, "scratch.js"), "untracked\n");
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.equal(reminder(dir), "", "nothing that needs a test changed");
+
+  json(["ticket", "new", "Code", "--milestone", "M1"], { cwd: dir });
+  assert.equal(reminder(dir), "", "M1 is open again");
+  fs.writeFileSync(path.join(dir, "app.js"), "export const x = 1;\n");
+  git("add", "app.js");
+  json(["ticket", "move", "F002", "done"], { cwd: dir });
+  const note = reminder(dir);
+  assert.match(note, /app\.js/, "real code still gets the note");
+  assert.doesNotMatch(note, /NOTES|skills|gen\/api|scratch/);
+});
+
+test("verify-reminder stays silent for a session that took no work", () => {
+  const dir = project();
+  const git = gitRepo(dir);
+  const prose = transcriptOf(JSON.stringify({ message: { content: [{ type: "text", text: "run ./factory next" }] } }));
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["ticket", "new", "Code", "--milestone", "M1"], { cwd: dir });
+  assert.equal(reminder(dir, prose), "");
+  fs.writeFileSync(path.join(dir, "app.js"), "export const x = 1;\n");
+  git("add", "app.js");
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.equal(reminder(dir, prose), "");
+});
+
+test("board-commit unstages the board when the commit fails, and has a longer time limit", () => {
+  const dir = project();
+  const git = gitRepo(dir);
+  fs.mkdirSync(path.join(dir, "hooks-fail"));
+  fs.writeFileSync(path.join(dir, "hooks-fail/pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  git("config", "core.hooksPath", "hooks-fail");
+  json(["ticket", "new", "Board change"], { cwd: dir });
+  execFileSync(process.execPath, [path.join(dir, ".factory/hooks/board-commit.mjs")], { cwd: dir, encoding: "utf8" });
+  assert.equal(git("log", "--format=%s").trim(), "F000 initial", "the commit failed");
+  assert.equal(git("diff", "--cached", "--name-only").trim(), "", "nothing stays staged");
+
+  const cfg = JSON.parse(fs.readFileSync(path.join(TEMPLATE, ".claude/settings.json"), "utf8"));
+  const entry = cfg.hooks.Stop.flatMap((e) => e.hooks).find((h) => h.command.includes("board-commit.mjs"));
+  assert.ok(entry.timeout >= 60);
+});
+
+test("the Codex Lavish hook stops after the review ended", async (t) => {
+  const { lavishDecision } = await import(path.join(TEMPLATE, ".factory/hooks/codex-lavish.mjs"));
+  const { decide } = await import(path.join(TEMPLATE, ".factory/hooks/engine.mjs"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "lavish-ended-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, "plan.html");
+  const stateFile = path.join(root, "state.json");
+  const transcript = path.join(root, "rollout.jsonl");
+  fs.writeFileSync(transcript, [
+    { type: "session_meta", payload: { id: "owner", cwd: root } },
+    { type: "response_item", payload: { type: "function_call", name: "exec_command", call_id: "open", arguments: JSON.stringify({ cmd: `lavish-axi '${file}' --no-open` }) } },
+    { type: "response_item", timestamp: "2026-10-01T00:00:01Z", payload: { type: "function_call_output", call_id: "open", output: `Process exited with code 0\nOutput:\nsession:\n  file: ${file}\n  status: opened\n` } },
+  ].map((e) => JSON.stringify(e)).join("\n") + "\n");
+  const input = { hook_event_name: "Stop", session_id: "owner", transcript_path: transcript, cwd: root };
+  process.env.HARNESS_LAVISH_STATE_DIR = path.join(root, "personal");
+  t.after(() => delete process.env.HARNESS_LAVISH_STATE_DIR);
+  const stop = async (waitStateDir) => decide({ cwd: root, sessionId: "owner", tookWork: false, waitStateDir, ownedWait: await lavishDecision(input, root, stateFile) }).kind;
+  fs.writeFileSync(stateFile, JSON.stringify({ sessions: { s: { file, status: "open" } } }));
+  const open = path.join(root, "open-state");
+  assert.deepEqual([await stop(open), await stop(open), await stop(open), await stop(open)], ["push", "push", "push", "allow"], "an open review is held");
+  fs.writeFileSync(stateFile, JSON.stringify({ sessions: { s: { file, status: "ended" } } }));
+  const ended = path.join(root, "ended-state");
+  assert.deepEqual([await stop(ended), await stop(ended), await stop(ended)], ["push", "allow", "allow"], "an ended review asks once for its final response, then stops");
+});
+
+test(".codex/hooks.json runs the hook from any subfolder", () => {
+  const dir = project();
+  gitRepo(dir);
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const sub = path.join(dir, "src/deep");
+  fs.mkdirSync(sub, { recursive: true });
+  const { command } = JSON.parse(fs.readFileSync(path.join(dir, ".codex/hooks.json"), "utf8")).hooks.Stop[0].hooks[0];
+  const work = JSON.stringify({ type: "event_msg", payload: { type: "item_completed", item: { type: "CommandExecution", command: ["/bin/zsh", "-lc", "./factory next"] } } });
+  const r = spawnSync("/bin/sh", ["-c", command], {
+    cwd: sub, encoding: "utf8", env: cleanEnv(),
+    input: JSON.stringify({ session_id: "cx", cwd: sub, hook_event_name: "Stop", transcript_path: transcriptOf(work) }),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).decision, "block");
+});
+
+// ─────────────────────────────────────────── F050: a local guard after the handoff
+
+function bash(dir, command, transcript_path) {
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/cloud-guard.mjs")], {
+    cwd: dir, encoding: "utf8",
+    input: JSON.stringify({ session_id: "test", cwd: dir, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command }, ...(transcript_path ? { transcript_path } : {}) }),
+  });
+  return r.trim() ? JSON.parse(r).hookSpecificOutput : null;
+}
+
+const KILLS = ["pkill -f node", "pkill node", "sudo pkill -9 -f 'next dev'", "killall Chrome", "npm test; killall -9 Docker"];
+const GUARDED = "psql -d demo_db -c 'delete from repos'";
+
+test("local mode after the handoff refuses broad pkill and killall, and the guard: patterns in .factory/config", () => {
+  const dir = project();
+  fs.appendFileSync(path.join(dir, ".factory/config"), "guard: psql .*demo_db\n");
+  const after = transcriptOf(WORK_LINE, HANDOFF_LINE);
+  for (const command of [...KILLS, GUARDED]) {
+    const r = bash(dir, command, after);
+    assert.equal(r?.permissionDecision, "deny", `${command} must be refused`);
+  }
+  for (const command of ["kill 4242", "kill -9 $PID", "pkill -P 4242", "pgrep -f node", "npm test", "psql -d app_db -c 'select 1'"]) {
+    assert.equal(bash(dir, command, after), null, `${command} must pass`);
+  }
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/outbox.jsonl")), "local mode writes no outbox");
+});
+
+test("before the handoff line, local mode lets everything through", () => {
+  const dir = project();
+  fs.appendFileSync(path.join(dir, ".factory/config"), "guard: psql .*demo_db\n");
+  const before = transcriptOf(WORK_LINE, JSON.stringify({ type: "user", message: { role: "user", content: "say Grilling done. Moving to implementing." } }));
+  for (const command of [...KILLS, GUARDED]) assert.equal(bash(dir, command, before), null, `${command} must pass`);
+  assert.equal(bash(dir, "pkill -f node"), null, "no transcript, no handoff");
+});
+
+test("M5: cloud-guard allows text that only names SQL words, and still refuses real drops", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".factory/config"), "mode: cloud\n");
+  for (const command of [
+    'git commit -m "Truncate long titles"',
+    "truncate -s 0 log.txt",
+    'grep -rn "DROP TABLE" src/',
+    'git log --grep "drop database" | head -5',
+  ]) assert.equal(bash(dir, command), null, `${command} must pass`);
+  for (const command of [
+    "psql -c 'DROP TABLE users'",
+    "psql -c 'TRUNCATE sessions'",
+    'echo "DROP TABLE users" | psql',
+    'grep "DROP TABLE" schema.sql | psql app',
+    'git commit -m "$(psql -c \'DROP TABLE x\')"',
+    "pkill -f node",
+  ]) assert.equal(bash(dir, command)?.permissionDecision, "deny", `${command} must be refused`);
+});

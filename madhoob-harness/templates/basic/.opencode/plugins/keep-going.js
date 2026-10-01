@@ -18,10 +18,6 @@ const WORK = /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +move)/;
 
 export const KeepGoing = async ({ client, directory }) => {
   const { decide } = await import(pathToFileURL(path.join(directory, ".factory", "hooks", "engine.mjs")).href);
-  // Sessions this plugin has prompted and not yet seen idle again: the next idle of such a
-  // session is the continuation the engine asked for. That idle arrives before the prompt
-  // call itself returns, so nothing here waits on the call - the event is the signal.
-  const pushed = new Set();
 
   return {
     event: async ({ event }) => {
@@ -39,20 +35,19 @@ export const KeepGoing = async ({ client, directory }) => {
         (m.parts || []).some((p) => p.type === "tool" && WORK.test(String(p.state?.input?.command || ""))),
       );
 
-      const inContinuation = pushed.delete(id);
       const decision = decide({
-        inContinuation,
         isSubagent: false,
         sessionId: id,
         cwd: session.data.directory || directory,
         tookWork,
         // OpenCode reports no background jobs to a plugin, so the engine never sees one here.
-        backgroundBusy: false,
+        // Its shell carries no session id, so `factory goal done` there writes the shared
+        // marker, and this host is the one that reads it.
+        sharedGoalMarker: true,
         maxContinuations: MAX_CONTINUATIONS,
       });
       if (decision.kind === "allow") return;
 
-      pushed.add(id);
       await client.session.prompt({
         path: { id },
         body: { parts: [{ type: "text", text: decision.kind === "push" ? decision.reason : decision.text }] },
