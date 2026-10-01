@@ -139,8 +139,9 @@ function webHandlers(core: Record<string, Handler>): Record<string, Handler> {
     },
     'projects:scan': () => registry.scan(ROOT),
     'projects:pickFolder': () => ROOT,
-    // A name is one folder in the projects folder: `../x` or `a/b` is refused.
+    // A name is one folder in the projects folder: any `/`, `\` or `..` in it is refused.
     'projects:create': (_parent: string, name: string, kind: string, withSkills: string[] = []) => {
+      if (/[\\/]|^\.\.?$/.test(name)) throw new Error('A project name is one folder name, with no / or \\.')
       insideRoot(name)
       return core['projects:create'](ROOT, name, kind, withSkills)
     },

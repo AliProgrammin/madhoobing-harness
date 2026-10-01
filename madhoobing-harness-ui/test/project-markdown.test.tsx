@@ -16,7 +16,7 @@ const state: ProjectState = {
 
 // A markdown file is written by an agent, or copied from anywhere. Shown in the app, it must
 // not run there or frame a project page.
-const text = '# Report\n\n<script>alert(1)</script>\n\n<img src=x onerror="alert(1)">\n\n<iframe src="/files/one/x.html"></iframe>'
+const text = '# Report\n\n<script>alert(1)</script>\n\n<img src=x onerror="alert(1)">\n\n<iframe src="/files/one/x.html"></iframe>\n\n<form action="/logout"><button>Go</button></form>'
 
 it('shows evidence markdown through the sanitizer', async () => {
   vi.stubGlobal('harness', {
@@ -32,7 +32,7 @@ it('shows evidence markdown through the sanitizer', async () => {
   await act(async () => container.querySelector<HTMLButtonElement>('.evidence-path')!.click())
   const doc = [...container.querySelectorAll('.doc')].at(-1)!
   expect(doc.querySelector('h1')?.textContent).toBe('Report')
-  expect(doc.innerHTML).not.toMatch(/<script|onerror|<iframe/)
+  expect(doc.innerHTML).not.toMatch(/<script|onerror|<iframe|<form/)
   act(() => root.unmount())
   vi.unstubAllGlobals()
 })
@@ -51,7 +51,7 @@ it('previews a markdown file through the sanitizer', async () => {
   await act(async () => root.render(<FilesPanel project={project} />))
   const doc = container.querySelector('.doc')!
   expect(doc.querySelector('h1')?.textContent).toBe('Report')
-  expect(doc.innerHTML).not.toMatch(/<script|onerror|<iframe/)
+  expect(doc.innerHTML).not.toMatch(/<script|onerror|<iframe|<form/)
   act(() => root.unmount())
   vi.unstubAllGlobals()
 })

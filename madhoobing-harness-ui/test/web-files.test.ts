@@ -100,7 +100,7 @@ describe('the web host and project files', () => {
 
   it('refuses a project name that leaves the projects folder', async () => {
     const ws = await socket(BASE)
-    for (const name of ['../escape', 'a/b', '..']) {
+    for (const name of ['../escape', 'a/b', '..', 'x/../y', 'a\\b', '.']) {
       const r = await call(ws, 'projects:create', '', name, 'develop', [])
       expect(r.ok).toBe(false)
     }

@@ -196,7 +196,7 @@ Once for the inbox, then for each codebase, in this order:
    | `report` | Comment "Progress: <asked>" with the bullets. |
    | `status` to `in-review` | Comment "In review. Evidence:" with the ticket's `## Evidence` lines, and `issue.update` to the project's review status. |
    | `status` to `done` | Comment "Done: <n> evidence files, <k> harness tickets." |
-   | `refused` | Comment in the admin inbox with the rule and the command's first word. The rest of the command can hold a secret, so it stays on the runner. |
+   | `refused` | Comment in the admin inbox with the rule only. Any part of the command can hold a secret, so the command stays on the runner. |
 
    A line is delivered once: the dedupe key is `(kind, ticket, text)` and survives a restart.
 3. **Read comments.** For every open inbox ticket, `issue.comments` after the stored cursor,

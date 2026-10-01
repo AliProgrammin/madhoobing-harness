@@ -169,8 +169,8 @@ test("each outbox kind becomes its Orbit call", async () => {
       "In review. Evidence:\n- 2026-09-03 .factory/artifacts/verify-F001.md - the verify report\n- 2026-09-03 .factory/artifacts/F001-shot.png - the button",
     ],
     ["issue.comment", issue.key, "Done: 2 evidence files, 1 harness tickets."],
-    // The command can hold a secret, so only its first word leaves the machine.
-    ["issue.comment", inbox, "Refused in session eng: git (rule: force push)"],
+    // The command can hold a secret, even in its first word, so only the rule leaves the machine.
+    ["issue.comment", inbox, "Refused in session eng (rule: force push)"],
   ]);
   assert.equal(orbit.issues.get(issue.key).status, "In Review");
 });

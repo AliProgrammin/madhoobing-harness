@@ -512,8 +512,8 @@ export function createBridge({
         break;
       }
       case "refused":
-        // The command can hold a secret. Its first word and the rule say enough.
-        await adminComment(project, `Refused in session ${project.session}: ${String(line.command || "").trim().split(/\s+/)[0]} (rule: ${line.rule})`);
+        // The command can hold a secret, even in its first word (`PGPASSWORD=... psql`). The rule says enough.
+        await adminComment(project, `Refused in session ${project.session} (rule: ${line.rule})`);
         break;
       default:
         log("unknown-kind", { checkout: project.checkout, kind: line.kind });
