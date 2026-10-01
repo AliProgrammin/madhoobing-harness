@@ -19,3 +19,11 @@ The marketing agreement states the same load and proof rules as the basic one.
 ## Notes
 
 From the M12 blind verification (`.factory/artifacts/verify-M12.md`), proof round 1.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 5f02e89 B045 The marketing agreement carries the machine load rules and the two-round proof limit

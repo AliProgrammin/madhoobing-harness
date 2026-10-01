@@ -19,3 +19,12 @@ After `goal done`, `./factory goal continue` makes the stop hook push again whil
 ## Notes
 
 From the M12 blind verification (`.factory/artifacts/verify-M12.md`), proof round 1.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- ca556de M12 File B042-B046 from the milestone blind verification
+- adc8fe4 B042 goal continue clears the goal-done marker, so the stop hook pushes again

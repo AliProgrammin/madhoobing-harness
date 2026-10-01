@@ -19,3 +19,11 @@ session: 5392c8a7-4280-4d15-8b8e-6ca2e9982089
 ## Notes
 
 From the M12 blind verification (`.factory/artifacts/verify-M12.md`), proof round 1.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 0c2cbb1 B044 ticket wait warns when the question names no default

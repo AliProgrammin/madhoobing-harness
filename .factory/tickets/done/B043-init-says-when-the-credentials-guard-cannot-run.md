@@ -20,3 +20,11 @@ A user knows when the credentials pre-commit guard is not active.
 ## Notes
 
 From the M12 blind verification (`.factory/artifacts/verify-M12.md`), proof round 1.
+
+## Checks
+
+- 2026-10-01 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+## Commits
+
+- 2cdba66 B043 init warns when the credentials guard cannot run and when user hooks in .git/hooks stop
