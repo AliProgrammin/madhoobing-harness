@@ -247,6 +247,7 @@ function requireRoot(flags) {
     });
   }
   setFactoryPrefix(root);
+  beat(root);
   return root;
 }
 
@@ -1011,10 +1012,11 @@ function reconcilePrompt(name, skill, lingering) {
 // ─────────────────────────────────────────── frontmatter
 
 function parseFrontmatter(text) {
-  const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  // A ticket saved on Windows ends its lines in CRLF, and is the same ticket.
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/);
   if (!m) return { data: {}, body: text };
   const data = {};
-  for (const line of m[1].split("\n")) {
+  for (const line of m[1].split(/\r?\n/)) {
     const kv = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
     if (!kv) continue;
     let value = kv[2].trim();
@@ -1028,6 +1030,13 @@ function parseFrontmatter(text) {
     data[kv[1]] = value;
   }
   return { data, body: text.slice(m[0].length) };
+}
+
+/** A value that becomes one line of a file. A newline in it would write a second line - a
+ *  second `id:` in a ticket's frontmatter, a forged entry - so it is refused (audit C6). */
+function oneLine(value, what) {
+  if (/[\r\n]/.test(String(value ?? ""))) fail("bad-args", `${what} must be one line; it has a line break`);
+  return value;
 }
 
 function asList(value) {
@@ -1053,7 +1062,49 @@ function ownerOf(data) {
 function sessionIdentity() {
   // Codex before Claude: Claude Code's Codex plugin starts Codex inside a Claude session, and
   // the commands Codex runs then carry both ids. The inner host is the one building.
-  return String(process.env.FACTORY_SESSION || process.env.CODEX_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || "").trim();
+  return safeSession(process.env.FACTORY_SESSION || process.env.CODEX_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || "");
+}
+
+/** A session id names files under .factory/state and a line in a ticket, so it is one plain
+ *  word: no path separator, no `..`, no newline. Found by `next --session "x/../../../f"`
+ *  deleting a file outside the state folder. */
+function safeSession(given) {
+  const id = String(given).trim();
+  if (id && (!/^[\w.:-]+$/.test(id) || id.includes(".."))) {
+    fail("bad-session", `session id ${JSON.stringify(id)} may hold only letters, digits, '.', ':', '_' and '-', and no '..'`);
+  }
+  return id;
+}
+
+// A session proves it is alive by running factory commands: each one touches its heartbeat.
+// An in-progress ticket whose session has no heartbeat for this long is free work again.
+const HEARTBEAT_STALE_MS = 30 * 60_000;
+
+function heartbeatFile(root, session) {
+  return path.join(root, HOME, "state", "heartbeat", session);
+}
+
+function beat(root) {
+  const session = sessionIdentity();
+  if (!session) return;
+  try {
+    fs.mkdirSync(path.dirname(heartbeatFile(root, session)), { recursive: true });
+    fs.writeFileSync(heartbeatFile(root, session), new Date().toISOString() + "\n");
+  } catch {}
+}
+
+/** Milliseconds since the session last ran a command here, or null when it never did. */
+function heartbeatAge(root, session) {
+  try {
+    return Date.now() - fs.statSync(heartbeatFile(root, session)).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+function sessionAlive(root, session) {
+  const age = heartbeatAge(root, session);
+  return age !== null && age < HEARTBEAT_STALE_MS;
 }
 
 /** Is this ticket the asking agent's to take? `as` is who is asking - a session that
@@ -1602,7 +1653,7 @@ const SHIM = `#!/bin/sh\nexec node "$(dirname "$0")/${PATHS.cli}" "$@"\n`;
 
 // The CLI travels with the project: nothing is installed globally, so a project is
 // self-contained and works on any machine with node.
-function installCli(dir) {
+function installCli(dir, keepTheirs = false) {
   fs.mkdirSync(path.join(dir, HOME), { recursive: true });
   fs.copyFileSync(fileURLToPath(import.meta.url), path.join(dir, PATHS.cli));
   fs.writeFileSync(path.join(dir, PATHS.version), VERSION + "\n");
@@ -1615,6 +1666,9 @@ function installCli(dir) {
 
   const shim = path.join(dir, "factory");
   const existed = fs.existsSync(shim);
+  // A ./factory that does not run this CLI is the project's own file, and init leaves it
+  // (audit C9). The CLI still runs as `node .factory/cli.mjs`.
+  if (keepTheirs && existed && !(fs.statSync(shim).isFile() && fs.readFileSync(shim, "utf8").includes(PATHS.cli))) return "theirs";
   fs.writeFileSync(shim, SHIM);
   fs.chmodSync(shim, 0o755);
   return existed;
@@ -1787,8 +1841,7 @@ function cmdUninstall(positional, flags) {
   // listing. A hook the project wrote itself is not named here and is not touched.
   for (const { rel, keep } of HOOK_DIRS) {
     if (rel.startsWith(HOME + "/")) continue;
-    const from = path.join(templateRoot(), ...rel.split("/"));
-    for (const name of fs.existsSync(from) ? fs.readdirSync(from).filter(keep) : []) {
+    for (const name of shippedHookNames(rel, keep)) {
       if (!ours.includes(`${rel}/${name}`)) add(`${rel}/${name}`);
     }
   }
@@ -1831,28 +1884,46 @@ function cmdUninstall(positional, flags) {
     else kept.push(`.claude/skills/${skill}`);
   }
 
-  // AGENTS.md and CLAUDE.md are only ours when we wrote every word of them.
+  // AGENTS.md and CLAUDE.md are only ours when we wrote every word of them. An agreement
+  // counts as ours only when its body matches one the harness shipped; an edited one, or one
+  // nothing here can compare, stays whole (audit C5).
   const agents = path.join(dir, "AGENTS.md");
   if (fs.existsSync(agents)) {
-    const text = fs.readFileSync(agents, "utf8");
-    if (text.includes("## The factory CLI") && text.includes("# Working Agreement")) ours.push("AGENTS.md");
-    else kept.push("AGENTS.md (yours - the pointer line is removed, the rest stays)");
+    const body = strippedAgreement(fs.readFileSync(agents, "utf8"));
+    // From inside a project there are no templates here, but the harness it came from is
+    // recorded in state/source, and its template is the one to compare with.
+    const sourceFile = path.join(dir, HOME, ...SOURCE_FILE);
+    const source = fs.existsSync(sourceFile) ? path.dirname(path.dirname(fs.readFileSync(sourceFile, "utf8").trim())) : null;
+    const shippedFiles = [path.join(templateRoot(), "AGENTS.md"), ...(source ? [path.join(source, "templates", "basic", "AGENTS.md")] : [])];
+    const record = path.join(dir, HOME, "template-agreement");
+    const shipped =
+      shippedFiles.some((f) => fs.existsSync(f) && body === strippedAgreement(fs.readFileSync(f, "utf8"))) ||
+      PRIOR_AGREEMENT_HASHES.includes(sha256(body)) ||
+      (fs.existsSync(record) && fs.readFileSync(record, "utf8").trim() === sha256(body));
+    if (shipped) ours.push("AGENTS.md");
+    else kept.push("AGENTS.md (yours or edited - the pointer line is removed, the rest stays)");
   }
   const claude = path.join(dir, "CLAUDE.md");
   if (fs.existsSync(claude)) {
-    const text = fs.readFileSync(claude, "utf8");
-    const lines = text.split("\n").filter((l) => l.trim() && !l.trim().startsWith("<!--") && !l.trim().startsWith("-->"));
-    const onlyImport = lines.every((l) => l.trim().startsWith("@") || l.trim().startsWith("Claude-specific"));
-    if (onlyImport) ours.push("CLAUDE.md");
+    // What linkClaudeToAgents writes: the import and its comment. Anything else is theirs.
+    const rest = fs
+      .readFileSync(claude, "utf8")
+      .replace(/<!-- The working agreement lives in \S+ so every agent reads the same one\.\n\s*Claude-specific notes can go below this line\. -->/, "")
+      .replace(/^@(AGENTS\.md|\.factory\/working-agreement\.md)[ \t]*$/m, "");
+    if (!rest.trim()) ours.push("CLAUDE.md");
     else kept.push("CLAUDE.md (yours - the import line is removed, the rest stays)");
   }
+  // The user's own logins live inside .factory and go with it, so they are named first.
+  const credentials = fs.existsSync(path.join(dir, PATHS.credentials)) ? PATHS.credentials : null;
 
+  const loginsLine = credentials ? `${credentials} holds your logins and goes with ${PATHS.home} - copy it out first if you need it\n\n` : "";
   if (!flags.force) {
     out(
       { status: "refused", command: "uninstall", project: dir, wouldRemove: ours, wouldKeep: kept,
-        hint: `${FACTORY} uninstall --force` },
+        ...(credentials ? { credentials } : {}), hint: `${FACTORY} uninstall --force` },
       `this would remove from ${dir}\n\n${ours.map((f) => "  " + f).join("\n")}\n\n` +
         (kept.length ? `left alone:\n${kept.map((f) => "  " + f).join("\n")}\n\n` : "") +
+        loginsLine +
         "the board, memory.md and any artifacts go with it\n\nrun again with --force to do it",
     );
     return;
@@ -1893,8 +1964,9 @@ function cmdUninstall(positional, flags) {
   }
 
   out(
-    { status: "ok", command: "uninstall", project: dir, removed: ours, kept },
+    { status: "ok", command: "uninstall", project: dir, removed: ours, kept, ...(credentials ? { credentials } : {}) },
     `removed the harness from ${dir}\n\n${ours.map((f) => "  " + f).join("\n")}\n\n` +
+      (credentials ? `${credentials} went with ${PATHS.home}\n\n` : "") +
       "run factory init here to put a current one back",
   );
 }
@@ -2061,12 +2133,18 @@ const RETIRED_HOOKS = [
 function shippedHookScripts() {
   const names = RETIRED_HOOKS.map((rel) => path.basename(rel));
   for (const { rel, keep, inSettings } of HOOK_DIRS) {
-    if (!inSettings) continue;
-    const from = path.join(templateRoot(), ...rel.split("/"));
-    if (!fs.existsSync(from)) continue;
-    names.push(...fs.readdirSync(from).filter(keep));
+    if (inSettings) names.push(...shippedHookNames(rel, keep));
   }
   return names;
+}
+
+/** The hook files the template ships in one folder. A project's own `.factory/cli.mjs` has no
+ *  template folders beside it, so it reads the names from SHIPPED_HOOKS instead - without
+ *  them, uninstall from inside a project left hooks wired to deleted scripts (audit C4). */
+function shippedHookNames(rel, keep) {
+  const from = path.join(templateRoot(), ...rel.split("/"));
+  if (fs.existsSync(from)) return fs.readdirSync(from).filter(keep);
+  return SHIPPED_HOOKS.filter((h) => path.posix.dirname(h) === rel).map((h) => path.posix.basename(h)).filter(keep);
 }
 
 /** Refresh the hooks the template ships, under the same ownership rule as skills: a hook
@@ -2680,8 +2758,12 @@ function cmdInit(positional, flags) {
 
   // The shim is the one thing init does overwrite - it has to point at the CLI just
   // installed - so it is reported as written, not as left alone.
-  const hadShim = installCli(dir);
-  added.push(PATHS.cli, hadShim ? "factory (your existing shim now points at the new CLI)" : "factory");
+  const shimState = installCli(dir, true);
+  const hadShim = shimState === true;
+  if (shimState === "theirs") {
+    added.push(`${PATHS.cli} (your ./factory is not a factory shim and stays - run node ${PATHS.cli})`);
+    skipped.push("factory");
+  } else added.push(PATHS.cli, hadShim ? "factory (your existing shim now points at the new CLI)" : "factory");
 
   // A repository with its own AGENTS.md keeps it and gets the agreement beside it, with one
   // pointer appended. That is an edit, so AGENTS.md moves out of "left alone" and is named
@@ -2750,6 +2832,10 @@ function cmdInit(positional, flags) {
 function cmdTicketNew(root, positional, flags) {
   const title = positional[0];
   if (!title) fail("bad-args", 'factory ticket new needs a title: factory ticket new "Add login"');
+  oneLine(title, "the title");
+  oneLine(flags.owner, "--owner");
+  oneLine(flags.milestone, "--milestone");
+  oneLine(flags["blocked-by"], "--blocked-by");
 
   const typeKey = (flags.type || "feature").toLowerCase();
   const letter = TYPES[typeKey];
@@ -2856,12 +2942,13 @@ One sentence on what has to become true.
 function setField(root, ticket, key, value) {
   const file = path.join(root, ticket.path);
   const text = fs.readFileSync(file, "utf8");
-  const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/);
   if (!m) fail("bad-ticket", `${ticket.id} has no frontmatter`, { command: `${FACTORY} ticket show ${ticket.id}` });
+  const eol = m[0].includes("\r\n") ? "\r\n" : "\n";
   const line = value ? `${key}: ${value}` : `${key}:`;
   const has = new RegExp(`^${key}:.*$`, "m");
-  const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}\n${line}`;
-  fs.writeFileSync(file, `---\n${front}\n---\n` + text.slice(m[0].length));
+  const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}${eol}${line}`;
+  fs.writeFileSync(file, `---${eol}${front}${eol}---${eol}` + text.slice(m[0].length));
 }
 
 function today() {
@@ -2941,7 +3028,7 @@ function cmdTicketChecks(root, positional, flags) {
     // Keep only the contract, not arbitrary fields or secrets from a caller's file.
     receipt = Object.fromEntries(["command", "environment", "revision", "worktree", "scope", "exitCode", "startedAt", "durationMs"].map((key) => [key, receipt[key]]));
   }
-  const ran = [...commands, ...(receipt ? [receipt.command] : [])].map((c) => String(c).trim()).filter(Boolean);
+  const ran = [...commands, ...(receipt ? [receipt.command] : [])].map((c) => oneLine(String(c), "a command").trim()).filter(Boolean);
   if (!ran.length) {
     fail("bad-args", "name the commands you ran and watched exit 0", {
       command: `${FACTORY} ticket checks ${id} "pnpm lint" "pnpm typecheck" "pnpm test:cov" "pnpm build"`,
@@ -3045,10 +3132,10 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user>" [--to requester|admin]   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" [--to requester|admin]   # or --clear`);
   if (!flags.clear && !what) {
-    fail("bad-args", "say what the ticket waits on, in one line, or pass --clear", {
-      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens"`,
+    fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
+      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens; without it I test against the sandbox"`,
     });
   }
   if (flags.to && !QUESTION_TO.includes(flags.to)) fail("bad-flag", `--to must be one of: ${QUESTION_TO.join(", ")}`);
@@ -3062,6 +3149,15 @@ function cmdTicketWait(root, positional, flags) {
     let human = value
       ? `${ticket.id} waits on the user: ${value}\n  next skips it, and the stop hook counts this as a legitimate stop`
       : `${ticket.id} waits on nobody - it is back in the queue`;
+    // One question asked on two tickets is asked twice. Said, never refused.
+    const same = value.toLowerCase();
+    const twins = value
+      ? readTickets(root).filter((t) => t.id !== ticket.id && t.status !== "done" && t.waitingOn.replace(/\s+/g, " ").trim().toLowerCase() === same)
+      : [];
+    if (twins.length) {
+      body.warning = `${twins.map((t) => t.id).join(", ")} already ${twins.length === 1 ? "waits" : "wait"} on the same question. Ask it once: clear this wait, or block ${ticket.id} on that ticket.`;
+      human += `\n  warning: ${body.warning}`;
+    }
     // In cloud mode the wait is also the question itself, sent to whoever can answer it.
     if (value) {
       const to = flags.to || (ADMIN_WORDS.test(value) ? "admin" : "requester");
@@ -3234,6 +3330,7 @@ function cmdTicketMove(root, positional) {
       body.outbox = PATHS.outbox;
     }
     let human = `${ticket.id}  ${ticket.status} -> ${status}`;
+    if (ticket.waitingOn) human += `\n  wait cleared: ${ticket.waitingOn}`;
     if (commits.length) human += `\n  ${commits.length} commit${commits.length === 1 ? "" : "s"} recorded in the ticket`;
     if (linked.length) human += `\n  evidence linked: ${linked.join(", ")}`;
 
@@ -3349,8 +3446,13 @@ function progressPrepend(root, lines) {
   const block = lines.join("\n") + "\n";
   const file = path.join(root, PATHS.progress);
   const head = "# Progress\n\nThe latest report is at the top. Each one says what you asked for and where it stands.\n\n";
-  const prior = fs.existsSync(file) ? fs.readFileSync(file, "utf8").slice(head.length) : "";
-  fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+  // Under the board lock, and the head is cut only when it is there: a file a person wrote
+  // keeps every word (audit C3).
+  withBoardLock(root, () => {
+    const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    const prior = text.startsWith(head) ? text.slice(head.length) : text;
+    fs.writeFileSync(file, head + block + (prior ? "\n" + prior : ""));
+  });
   return block;
 }
 
@@ -3419,6 +3521,7 @@ function cmdTicketShow(root, positional) {
 function cmdMilestoneNew(root, positional) {
   const title = positional[0];
   if (!title) fail("bad-args", 'factory milestone new needs a title: factory milestone new "First release"');
+  oneLine(title, "the title");
 
   withBoardLock(root, () => {
     const dir = path.join(root, HOME, "milestones");
@@ -3888,7 +3991,12 @@ function memoryRead(root) {
   }
   const entries = [];
   if (/^## Entries\s*$/m.test(head)) {
-    const body = head.split(/^## Entries\s*$/m)[1] || "";
+    const at = head.search(/^## Entries\s*$/m);
+    const body = head.slice(at).replace(/^## Entries[^\n]*\n?/, "");
+    // Text the file holds outside the parts this command writes is a person's, and stays
+    // where it was: around the index, and above the first entry (audit C2).
+    const first = body.search(/^### D\d{3} - /m);
+    const keep = { ...aroundIndex(head.slice(0, at)), lead: first === -1 ? body : body.slice(0, first) };
     let current = null;
     for (const line of body.split("\n")) {
       const m = line.match(ENTRY_RE);
@@ -3902,28 +4010,40 @@ function memoryRead(root) {
       e.supersededBy = (e.text.match(/^Superseded by: (D\d{3})/m) || [])[1] || null;
       delete e.lines;
     }
-    return { shape: "new", entries, tail };
+    return { shape: "new", entries, tail, keep };
   }
   const old = /^- \d{4}-\d{2}-\d{2}:/m.test(head) || /^## \d{4}-\d{2}-\d{2}/m.test(head);
-  return { shape: old ? "old" : "empty", entries, tail, head };
+  return { shape: old ? "old" : "empty", entries, tail, head, ...(old ? {} : { keep: aroundIndex(head) }) };
+}
+
+/** The text before and after the generated `## Index` section. */
+function aroundIndex(text) {
+  const start = text.search(/^## Index\s*$/m);
+  if (start === -1) return { pre: text, post: "" };
+  const body = text.indexOf("\n", start) + 1 || text.length;
+  const after = text.slice(body).search(/^#{1,2} /m);
+  return { pre: text.slice(0, start), post: after === -1 ? "" : text.slice(body + after) };
 }
 
 function memoryIndexLines(entries) {
   return entries.filter((e) => !e.supersededBy).map((e) => `- ${e.id} ${e.date} - ${e.title}`);
 }
 
-function memoryWrite(root, entries, tail) {
+function memoryWrite(root, entries, tail, keep = {}) {
   const index = memoryIndexLines(entries);
+  const kept = (text) => (text?.trim() ? [text.replace(/^\n+|\n+$/g, ""), ""] : []);
   const out = [
-    MEMORY_HEAD,
+    keep.pre?.trim() ? keep.pre.replace(/\n*$/, "\n") : MEMORY_HEAD,
     "## Index",
     "",
     MEMORY_INDEX_NOTE,
     "",
     ...(index.length ? index : ["- (no decisions yet)"]),
     "",
+    ...kept(keep.post),
     "## Entries",
     "",
+    ...kept(keep.lead),
     ...entries.flatMap((e) => [`### ${e.id} - ${e.date} - ${e.title}`, "", e.text, ""]),
   ].join("\n");
   const file = path.join(root, PATHS.memory);
@@ -3951,33 +4071,37 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
   if (!title || !title.trim()) {
     fail("bad-args", `memory ${supersedes ? "supersede <id>" : "add"} needs a title: ${FACTORY} memory add "<title>" ["<text>"]`, { command: "factory help memory" });
   }
-  const mem = memoryRequireNew(root);
-  const live = memoryIndexLines(mem.entries).length;
-  const grows = !supersedes;
-  if (grows && live >= MEMORY_INDEX_CAP) {
-    fail("memory-index-full", `the index has ${live} lines and the cap is ${MEMORY_INDEX_CAP}. Retire what a newer decision replaced first: ${FACTORY} memory supersede <id> "<title>"`, {
-      command: "factory memory list",
-    });
-  }
-  let old = null;
-  if (supersedes) {
-    old = mem.entries.find((e) => e.id === supersedes);
-    if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
-    if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
-  }
-  const id = memoryNextId(mem.entries);
-  const text = [rest.join(" ").trim(), supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
-  mem.entries.push({ id, date: today(), title: title.trim(), text, supersededBy: null });
-  if (old) {
-    old.supersededBy = id;
-    old.text = `${old.text}\n\nSuperseded by: ${id}`.trim();
-  }
-  const count = memoryWrite(root, mem.entries, mem.tail);
-  const warn = count >= MEMORY_INDEX_WARN ? `the index has ${count} lines; the cap is ${MEMORY_INDEX_CAP}. Retire what newer decisions replaced: ${FACTORY} memory supersede <id> "<title>"` : null;
-  out(
-    { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}) },
-    `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : ""),
-  );
+  oneLine(title, "the title");
+  // Read, change and write under the board lock: 8 parallel adds kept 5 without it (audit C1).
+  withBoardLock(root, () => {
+    const mem = memoryRequireNew(root);
+    const live = memoryIndexLines(mem.entries).length;
+    const grows = !supersedes;
+    if (grows && live >= MEMORY_INDEX_CAP) {
+      fail("memory-index-full", `the index has ${live} lines and the cap is ${MEMORY_INDEX_CAP}. Retire what a newer decision replaced first: ${FACTORY} memory supersede <id> "<title>"`, {
+        command: "factory memory list",
+      });
+    }
+    let old = null;
+    if (supersedes) {
+      old = mem.entries.find((e) => e.id === supersedes);
+      if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
+      if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
+    }
+    const id = memoryNextId(mem.entries);
+    const text = [rest.join(" ").trim(), supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
+    mem.entries.push({ id, date: today(), title: title.trim(), text, supersededBy: null });
+    if (old) {
+      old.supersededBy = id;
+      old.text = `${old.text}\n\nSuperseded by: ${id}`.trim();
+    }
+    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    const warn = count >= MEMORY_INDEX_WARN ? `the index has ${count} lines; the cap is ${MEMORY_INDEX_CAP}. Retire what newer decisions replaced: ${FACTORY} memory supersede <id> "<title>"` : null;
+    out(
+      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}) },
+      `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : ""),
+    );
+  });
 }
 
 function cmdMemoryShow(root, positional) {
@@ -3998,11 +4122,13 @@ function cmdMemoryList(root) {
 }
 
 function cmdMemoryIndex(root) {
-  const mem = memoryRequireNew(root);
-  if (mem.shape === "empty") memoryWrite(root, [], mem.tail || memoryTemplateTail());
-  else memoryWrite(root, mem.entries, mem.tail);
-  const count = memoryIndexLines(mem.entries).length;
-  out({ status: "ok", command: "memory index", index: count, path: PATHS.memory }, `index rebuilt: ${count} lines`);
+  withBoardLock(root, () => {
+    const mem = memoryRequireNew(root);
+    if (mem.shape === "empty") memoryWrite(root, [], mem.tail || memoryTemplateTail(), mem.keep);
+    else memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    const count = memoryIndexLines(mem.entries).length;
+    out({ status: "ok", command: "memory index", index: count, path: PATHS.memory }, `index rebuilt: ${count} lines`);
+  });
 }
 
 function memoryTemplateTail() {
@@ -4065,7 +4191,7 @@ function cmdMemoryMigrate(root) {
   const entries = mem.shape === "old" ? memoryMigrateEntries(mem.head) : [];
   const words = (t) => t.split(/\s+/).filter(Boolean).length;
   const before = words(mem.head.replace(/^#.*$/gm, "").replace(/^- YYYY-MM-DD:.*$/gm, ""));
-  const count = memoryWrite(root, entries, mem.tail || memoryTemplateTail());
+  const count = memoryWrite(root, entries, mem.tail || memoryTemplateTail(), mem.keep);
   const after = words(entries.map((e) => `${e.title} ${e.text}`).join(" "));
   out(
     { status: "ok", command: "memory migrate", migrated: true, entries: entries.length, index: count, path: PATHS.memory },
@@ -4084,7 +4210,7 @@ function cmdNext(root, flags) {
   if (resumed) pausedBy = (fs.readFileSync(pauseFile, "utf8").match(/^session: (.+)$/m) || [])[1] || null;
   if (!peek) fs.rmSync(pauseFile, { force: true });
   // Asking for work starts the next goal, so the asking session's goal-done marker goes.
-  const asker = flags?.session ? String(flags.session) : sessionIdentity();
+  const asker = flags?.session ? safeSession(flags.session) : sessionIdentity();
   if (!peek) fs.rmSync(goalDoneFile(root, asker), { force: true });
   // Whatever the board says, a broken install is the more urgent answer, so it rides along
   // with every shape `next` can return rather than only the ones that happen to be quiet.
@@ -4102,9 +4228,11 @@ function cmdNext(root, flags) {
   // other session, and a plain `next`, walks past it.
   const as = flags?.as ? String(flags.as).trim() : "";
   // Which session is asking. With it, an in-progress ticket another session is building is
-  // held elsewhere and walked past, not handed out as "finish what is started". Without it
-  // nothing changes: a plain `next` still returns unfinished work first.
-  const session = flags?.session ? String(flags.session).trim() : "";
+  // held elsewhere and walked past, not handed out as "finish what is started". Without
+  // --session the asker's own id from the environment counts, so a plain `next` inside a
+  // session respects other sessions too (audit C10). A session with no heartbeat for 30
+  // minutes holds nothing: its ticket is free work again.
+  const session = flags?.session ? safeSession(flags.session) : sessionIdentity();
 
   // The same item in the same place three calls running is a loop, not progress. The
   // record lives in .factory/state/last-next; the stall is reported, never enforced.
@@ -4141,7 +4269,7 @@ function cmdNext(root, flags) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
-    else if (session && t.status === "in-progress" && t.session && t.session !== session) held.push(t);
+    else if (session && t.status === "in-progress" && t.session && t.session !== session && sessionAlive(root, t.session)) held.push(t);
     else if (t.waitingOn) waiting.push(t);
     else if (missing.length) blocked.push({ ...t, missing, dead: missing.filter((b) => cancelledIds.has(b.toUpperCase())) });
     else unblocked.push(t);
@@ -4274,6 +4402,11 @@ function cmdNext(root, flags) {
     hint += ` Handed out ${entry.count} times without moving - the pending move is ${FACTORY} ticket move ${pick.id} ${pending}.`;
   }
 
+  // Free again because the session building it stopped running commands. Said with its id,
+  // so the takeover is on the record before the move claims it.
+  const freedFrom =
+    session && pick.status === "in-progress" && pick.session && pick.session !== session ? pick.session : null;
+
   const ordering = orderingProse(root, pick);
   // The shape of what is being handed out, said at the moment somebody is about to build
   // it. Never a refusal: a hub or a long chain is sometimes exactly right.
@@ -4293,6 +4426,7 @@ function cmdNext(root, flags) {
       hint,
       owner: pick.owner,
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
+      ...(freedFrom ? { freedFrom } : {}),
       // Whether the review-gates skill is installed here. The stop engine reads it from this
       // payload so it never has to know where a host keeps its skills.
       reviewGates: fs.existsSync(path.join(root, ".claude", "skills", "review-gates")),
@@ -4301,10 +4435,77 @@ function cmdNext(root, flags) {
       ...(warnings.length ? { warnings } : {}),
     },
     `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}` +
+      (freedFrom ? `\n  it was held by session ${freedFrom}, which ran no factory command for 30 minutes; ${FACTORY} ticket move ${pick.id} in-progress takes it over` : "") +
       (stalled ? `\n  ${hint}` : "") +
       (ordering ? `\n\n  ${ordering.message}` : "") +
       warningLines(warnings),
   );
+}
+
+// ─────────────────────────────────────────── status: what runs, what is left, what needs the user
+
+/** Hours from start to done for each ticket now in done/, read from git history: the first
+ *  commit that has the ticket in in-progress/ (or its first commit) to the first commit that
+ *  has it in done/. A ticket whose whole life is one commit has no duration and is left out. */
+function doneHours(root, tickets) {
+  const r = spawnSync("git", ["log", "--no-renames", "--format=%x00%ct", "--name-status", "--", `${HOME}/tickets`], {
+    cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024,
+  });
+  if (r.status !== 0) return [];
+  const seen = new Map();
+  for (const chunk of r.stdout.split("\0").slice(1)) {
+    const [stamp, ...lines] = chunk.split("\n");
+    const at = Number(stamp) * 1000;
+    for (const line of lines) {
+      const m = line.match(/^[AM]\t(.+)$/);
+      if (!m) continue;
+      const [lane, file] = m[1].split("/").slice(-2);
+      const s = seen.get(file) || {};
+      s.first = Math.min(s.first ?? at, at);
+      if (lane === "in-progress") s.started = Math.min(s.started ?? at, at);
+      if (lane === "done") s.done = Math.min(s.done ?? at, at);
+      seen.set(file, s);
+    }
+  }
+  return tickets
+    .filter((t) => t.status === "done")
+    .map((t) => seen.get(t.file))
+    .filter((s) => s?.done && s.done > (s.started ?? s.first))
+    .map((s) => (s.done - (s.started ?? s.first)) / 3600_000);
+}
+
+function cmdStatus(root) {
+  const tickets = readTickets(root);
+  const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
+  const round = (n) => Math.round(n * 10) / 10;
+  const inProgress = tickets
+    .filter((t) => t.status === "in-progress")
+    .map((t) => {
+      const age = t.session ? heartbeatAge(root, t.session) : null;
+      return { item: t.id, title: t.title, session: t.session || null, lastSeenMinutes: age === null ? null : Math.floor(age / 60_000) };
+    });
+  const milestones = readMilestones(root)
+    .map((m) => ({ id: m.id, title: m.title, open: open.filter((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase()).length }))
+    .filter((m) => m.open > 0);
+  const hours = doneHours(root, tickets).sort((a, b) => a - b);
+  const mid = hours.length >> 1;
+  const median = hours.length ? (hours.length % 2 ? hours[mid] : (hours[mid - 1] + hours[mid]) / 2) : null;
+  // Work an agent can still build: blocked/ waits on the outside world.
+  const left = open.filter((t) => t.status !== "blocked").length;
+  const estimate = median === null ? null : { open: left, medianHours: round(median), hours: round(median * left), from: hours.length };
+  const waiting = open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn }));
+
+  const lines = ["status"];
+  lines.push("  in progress:", ...(inProgress.length
+    ? inProgress.map((t) => `    ${t.item.padEnd(6)} ${t.title}  - ` +
+        (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
+    : ["    nothing"]));
+  lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
+  lines.push(estimate
+    ? `  estimate: about ${estimate.hours} h for ${estimate.open} open ticket${estimate.open === 1 ? "" : "s"} (median ${estimate.medianHours} h per ticket over ${estimate.from} done)`
+    : "  estimate: no estimate yet - no done ticket has a start and an end in git history");
+  lines.push("  waiting on the user:", ...(waiting.length ? waiting.map((w) => `    ${w.item.padEnd(6)} ${w.on}`) : ["    nothing"]));
+  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── help
@@ -4369,11 +4570,17 @@ const HELP = {
     detail:
       "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
   },
+  status: {
+    usage: "factory status [--json]",
+    summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
+    detail:
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question. The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. --json returns the same data: inProgress, milestones, estimate (or null) and waiting.",
+  },
   ticket: {
     usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user>" [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
     summary: "Create, list, show, move, own, record checks and evidence on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. Moving an in-progress ticket to in-progress again from another session is the deliberate takeover: it re-records the session and says whose it was. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. Moving an in-progress ticket to in-progress again from another session is the deliberate takeover: it re-records the session and says whose it was. Recording that is what stops one session's claim from being handed out to another, over and over, with nothing anywhere saying who has it. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. wait warns when the same text already waits on another ticket, and a move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F061.md, F061-rail.png) and says what it linked. show --json returns the section as evidence: [{ date, path, note, local }].",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
@@ -4474,6 +4681,8 @@ function main(argv) {
       return cmdNext(requireRoot(flags), flags);
     case "pause":
       return cmdPause(requireRoot(flags));
+    case "status":
+      return cmdStatus(requireRoot(flags));
     case "memory": {
       const root = requireRoot(flags);
       const sub = positional.shift();
