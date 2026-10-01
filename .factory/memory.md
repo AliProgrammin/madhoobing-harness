@@ -111,6 +111,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D107 2026-10-01 - Agents may store secrets in credentials.md
 - D108 2026-10-01 - Continue means all active milestones
 - D109 2026-10-01 - The main agent picks subagent models
+- D110 2026-10-01 - M12 scope and roll-out
 
 ## Entries
 
@@ -751,6 +752,10 @@ When the user says cont or continue, the session goal is every active milestone 
 ### D109 - 2026-10-01 - The main agent picks subagent models
 
 The harness hard-codes no model names. The orchestrator picks the model and effort for each subagent by the risk and size of the work, in whatever runtime it runs (Claude Code, Codex, OpenCode). Why: the user runs several runtimes and does not want models fixed in the harness.
+
+### D110 - 2026-10-01 - M12 scope and roll-out
+
+The user approved M12 (agents keep going, safely) on 2026-10-01 with all suggestions: CLI status and a status line now, the app status panel later after a mock; after the M12 blind verification, run factory update on orlan-claude, Agentic-lab and igrafx-trial, one commit each; supersede orlan D071 and Agentic-lab D184 and D197 there as now harness rules. Deferred: Orbit allowlist, stricter cloud-guard, preview origin, bridge reliability, marketing template, ids after 999.
 
 # Try it yourself
 
