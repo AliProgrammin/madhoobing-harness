@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { marked } from 'marked'
 import { useStore } from '../store'
 import { Icon } from '../icons'
+import { markdown } from '../sanitize'
 import type { FileNode, Project } from '@shared/types'
 
 const EDITABLE = /\.(md|txt|json|ts|tsx|js|jsx|mjs|css|html|ya?ml|toml|sh|py|rs|go|sql)$/i
@@ -124,7 +124,7 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
   }
 
   const html = useMemo(
-    () => (file && MARKDOWN.test(file) ? (marked.parse(draft, { async: false }) as string) : ''),
+    () => (file && MARKDOWN.test(file) ? markdown(draft) : ''),
     [draft, file],
   )
 

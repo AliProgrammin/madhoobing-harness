@@ -139,8 +139,11 @@ function webHandlers(core: Record<string, Handler>): Record<string, Handler> {
     },
     'projects:scan': () => registry.scan(ROOT),
     'projects:pickFolder': () => ROOT,
-    'projects:create': (_parent: string, name: string, kind: string, withSkills: string[] = []) =>
-      core['projects:create'](ROOT, name, kind, withSkills),
+    // A name is one folder in the projects folder: `../x` or `a/b` is refused.
+    'projects:create': (_parent: string, name: string, kind: string, withSkills: string[] = []) => {
+      insideRoot(name)
+      return core['projects:create'](ROOT, name, kind, withSkills)
+    },
     'projects:init': async (target: string, kind: string, withSkills: string[] = []) => {
       const made = GIT_URL.test(target) ? await clone(target) : insideRoot(target)
       if (!factoryApi.isProject(made)) return core['projects:init'](made, kind, withSkills)
@@ -191,7 +194,12 @@ const table: Record<string, Handler> = { ...handlers(), ...webHandlers(handlers(
 const WEB = path.resolve(dir, '../web')
 
 /** One file to the response, with byte ranges so a video seeks. */
-async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, full: string): Promise<void> {
+async function sendFile(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  full: string,
+  extra: http.OutgoingHttpHeaders = {},
+): Promise<void> {
   let stat: import('node:fs').Stats
   try {
     stat = await fs.stat(full)
@@ -217,13 +225,19 @@ async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, ful
       'Content-Length': end - start + 1,
       'Content-Range': `bytes ${start}-${end}/${stat.size}`,
       'Accept-Ranges': 'bytes',
+      ...extra,
     })
     createReadStream(full, { start, end }).pipe(res)
     return
   }
-  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Accept-Ranges': 'bytes' })
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Accept-Ranges': 'bytes', ...extra })
   createReadStream(full).pipe(res)
 }
+
+/** A project page or SVG runs its own scripts in a sandbox with no origin, so it is never
+ *  this app: it cannot carry the session into a request or open /ws. A PDF stays out of the
+ *  sandbox, where the browser's viewer refuses to run. */
+const SANDBOXED = /\.(html?|svg)$/i
 
 /** `/files/<project id>/<path inside the project>`. A path is input, never a permission:
  *  anything that resolves outside the project is refused. */
@@ -244,7 +258,10 @@ async function serveProjectFile(req: http.IncomingMessage, res: http.ServerRespo
     else res.writeHead(403).end('That path is outside the project.')
     return
   }
-  await sendFile(req, res, full)
+  await sendFile(req, res, full, {
+    'X-Content-Type-Options': 'nosniff',
+    ...(SANDBOXED.test(full) ? { 'Content-Security-Policy': 'sandbox allow-scripts' } : {}),
+  })
 }
 
 /* ── the proxy to a project's own port ─────────────────────────────────── */

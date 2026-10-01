@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { marked } from 'marked'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import { markdown } from '../sanitize'
@@ -350,7 +349,7 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
                 {proof.ext === '.md' ? (
                   <div
                     className="doc"
-                    dangerouslySetInnerHTML={{ __html: marked.parse(proof.text ?? '', { async: false }) as string }}
+                    dangerouslySetInnerHTML={{ __html: markdown(proof.text ?? '') }}
                   />
                 ) : (
                   <pre className="sheet-text">{proof.text}</pre>
