@@ -185,24 +185,24 @@ test("a running background job is owned work, pushed again once its stated timeo
   const transcript_path = transcriptOf(WORK_LINE, started);
   const bg = { transcript_path, background_tasks: [{ id: "b1", type: "shell", status: "running", description: "e2e tests", command: "npm run e2e" }] };
 
-  assert.equal(hook(dir, bg), null, "a running job is a pause");
+  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "a running job is a pause");
   backdate(dir, "test", 5 * 60_000);
-  assert.equal(hook(dir, bg), null, "inside its 10 minute timeout");
+  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "inside its 10 minute timeout");
   backdate(dir, "test", 6 * 60_000);
   const r = hook(dir, bg);
   assert.equal(r?.decision, "block", "past its stated timeout");
   assert.match(r.reason, /e2e tests/);
   assert.match(r.reason, /10 min/);
-  assert.equal(hook(dir, bg), null, "the push restarts the clock, so it is not a loop");
+  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "the push restarts the clock, so it is not a loop");
 });
 
 test("a background job with no stated timeout gets the default one", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   const bg = { background_tasks: [{ id: "a1", type: "subagent", status: "running", description: "build F001" }] };
-  assert.equal(hook(dir, bg), null);
+  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/);
   backdate(dir, "test", 59 * 60_000);
-  assert.equal(hook(dir, bg), null);
+  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/);
   backdate(dir, "test", 2 * 60_000);
   assert.equal(hook(dir, bg)?.decision, "block");
 });
@@ -389,4 +389,114 @@ test("M5: cloud-guard allows text that only names SQL words, and still refuses r
     'git commit -m "$(psql -c \'DROP TABLE x\')"',
     "pkill -f node",
   ]) assert.equal(bash(dir, command)?.permissionDecision, "deny", `${command} must be refused`);
+});
+
+// ─────────────────────────────────────────── B040: a session id never names a path outside state
+
+// Every file outside .factory/state and .git, with its text.
+function snapshot(dir) {
+  const files = {};
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const r = path.join(rel, e.name);
+      if (r === ".git" || r === path.join(".factory", "state")) continue;
+      if (e.isDirectory()) walk(r);
+      else files[r] = fs.readFileSync(path.join(dir, r), "utf8");
+    }
+  };
+  walk("");
+  return files;
+}
+
+const CODEX_WORK = JSON.stringify({ type: "event_msg", payload: { type: "item_completed", item: { type: "CommandExecution", command: ["/bin/zsh", "-lc", "./factory next"] } } });
+
+function codexStop(dir, session_id) {
+  const r = spawnSync(process.execPath, [path.join(dir, ".factory/hooks/codex.mjs")], {
+    cwd: dir, encoding: "utf8", env: cleanEnv(),
+    input: JSON.stringify({ session_id, cwd: dir, hook_event_name: "Stop", transcript_path: transcriptOf(CODEX_WORK) }),
+  });
+  return r.stdout.trim() ? JSON.parse(r.stdout) : null;
+}
+
+test("B040: no hook writes outside .factory/state because of a session id", () => {
+  const dir = project();
+  const git = gitRepo(dir);
+  json(["milestone", "new", "First"], { cwd: dir });
+  json(["ticket", "new", "Code", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Two", "--milestone", "M1"], { cwd: dir });
+  fs.writeFileSync(path.join(dir, "app.js"), "export const x = 1;\n");
+  git("add", "-A");
+  git("commit", "-qm", "F001 code");
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  const hooks = [
+    ["verify-reminder.mjs", transcriptOf(WORK_LINE)],
+    ["claude.mjs", transcriptOf(WORK_LINE)],
+    ["codex.mjs", transcriptOf(CODEX_WORK)],
+    ["cloud-guard.mjs", transcriptOf(WORK_LINE)],
+  ];
+  for (const session_id of ["../../../memory.md", "../../../../AGENTS.md", "../../../escape", "a/b", "x\ny"]) {
+    for (const [name, transcript_path] of hooks) {
+      const before = snapshot(dir);
+      spawnSync(process.execPath, [path.join(dir, ".factory/hooks", name)], {
+        cwd: dir, encoding: "utf8", env: cleanEnv(),
+        input: JSON.stringify({ session_id, cwd: dir, hook_event_name: "Stop", tool_name: "Bash", tool_input: { command: "ls" }, transcript_path }),
+      });
+      assert.deepEqual(snapshot(dir), before, `${name} with session ${JSON.stringify(session_id)}`);
+    }
+  }
+});
+
+// ─────────────────────────────────────────── B041: a live session keeps its heartbeat
+
+test("B041: a Claude Code tool call touches the session's heartbeat, so next elsewhere does not free its ticket", () => {
+  const dir = project();
+  json(["ticket", "new", "Held work"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("sess-a") });
+  const beat = path.join(dir, ".factory/state/heartbeat/sess-a");
+  const old = new Date(Date.now() - 31 * 60_000);
+  fs.utimesSync(beat, old, old);
+  // The wiring: the hook runs on every Bash call the session makes.
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  assert.ok(cfg.hooks.PreToolUse.find((g) => g.matcher === "Bash").hooks.some((h) => h.command.includes("cloud-guard.mjs")));
+  execFileSync(process.execPath, [path.join(dir, ".factory/hooks/cloud-guard.mjs")], {
+    cwd: dir, encoding: "utf8", env: cleanEnv(),
+    input: JSON.stringify({ session_id: "sess-a", cwd: dir, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }),
+  });
+  assert.ok(Date.now() - fs.statSync(beat).mtimeMs < 60_000, "the heartbeat is fresh");
+  const b = json(["next", "--session", "sess-b"], { cwd: dir }).data;
+  assert.equal(b.action, "stop");
+  assert.deepEqual(b.heldElsewhere, [{ item: "F001", session: "sess-a" }]);
+});
+
+test("B041: the Codex stop hook touches the session's heartbeat", () => {
+  const dir = project();
+  codexStop(dir, "cx-1");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/state/heartbeat/cx-1")));
+});
+
+// ─────────────────────────────────────────── F047: an allowed stop on a wait says so in one line
+
+test("F047: a stop allowed on a running job says what it waits on and that no action is needed", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const r = hook(dir, { background_tasks: [{ id: "b1", type: "shell", status: "running", description: "e2e tests" }] });
+  assert.equal(r?.decision, undefined, "the stop is allowed");
+  assert.equal(r?.hookSpecificOutput, undefined, "nothing wakes the agent");
+  assert.equal(r?.systemMessage, "Waiting on background work: e2e tests. No other action is needed.");
+});
+
+test("F047: a stop allowed on a ticket wait says what it waits on and that no action is needed", () => {
+  const dir = project();
+  json(["ticket", "new", "Needs a key"], { cwd: dir });
+  json(["ticket", "wait", "F001", "the staging key"], { cwd: dir });
+  const r = hook(dir);
+  assert.equal(r?.decision, undefined);
+  assert.equal(r?.hookSpecificOutput, undefined);
+  assert.equal(r?.systemMessage, "Waiting on your answer: F001 - the staging key. No other action is needed.");
+  // Codex says the same line in its own shape.
+  assert.equal(codexStop(dir, "cx-2")?.systemMessage, r.systemMessage);
+  // A board with nothing waiting stays silent.
+  json(["ticket", "wait", "F001", "--clear"], { cwd: dir });
+  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  assert.equal(hook(dir), null);
 });

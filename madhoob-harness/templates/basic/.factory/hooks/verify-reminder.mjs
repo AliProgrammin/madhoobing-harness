@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { scanLines } from "./engine.mjs";
+import { safeSession, scanLines } from "./engine.mjs";
 
 // Enough named files to picture the pile; past this the count says it better than a list.
 const NAMED = 3;
@@ -57,6 +57,8 @@ if (!push) {
   // Never speak into a subagent's turn. Its brief is one ticket; the boundaries here are
   // the main thread's.
   if (input.agent_id) done("");
+  // The id names this hook's store file, so an id that is not one plain word is refused.
+  if (input.session_id && !safeSession(input.session_id)) done("");
   // Nor into a session that took no work: another session closed that milestone, and a
   // session that only answered questions has no pile to verify. Work taken is a `next` or a
   // ticket move the session ran, read from its transcript as the stop hook reads it.
