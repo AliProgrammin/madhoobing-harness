@@ -234,3 +234,14 @@ test("C027: the marketing agreement carries the question and credentials rules",
   assert.doesNotMatch(agreement, /pipeline\nbelow/, "R1: no pointer to a section marketing does not carry");
   assert.ok(fs.existsSync(path.join(dir, ".githooks/pre-commit")));
 });
+
+test("B045: the marketing agreement carries the machine load rules and the two-round proof limit", (t) => {
+  const dir = path.join(tmp(t), "company");
+  factory(["create", dir, "--template", "marketing"], path.dirname(dir));
+  const agreement = read(dir, "AGENTS.md");
+  assert.match(agreement, /^## Machine load$/m);
+  assert.match(agreement, /Run checks under `nice`/);
+  assert.match(agreement, /Run one heavy check at a time/);
+  assert.match(agreement, /deletes the build folders and test databases it made/);
+  assert.match(agreement, /limit of\stwo proof-fix rounds/);
+});

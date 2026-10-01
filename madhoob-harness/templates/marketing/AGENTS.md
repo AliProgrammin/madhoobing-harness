@@ -19,8 +19,9 @@ Agree the objective, audience, deliverable, limits, and evidence in chat. Save t
 with the ticket. No review service or account is required. Show local previews for visual work.
 After agreement, say: `Grilling done. Moving to implementing.` Then finish the agreed work.
 
-Use the factory ticket states and `verify`. A check must name the command or review,
-the result, and the evidence. A file export proves delivery, not campaign performance.
+Use the factory ticket states and `verify`. The `verify` skill has the method and the limit of
+two proof-fix rounds. A required outcome that still fails is reported as incomplete.
+A check must name the command or review, the result, and the evidence. A file export proves delivery, not campaign performance.
 Record unavailable results as unknown. Never invent spend, reach, revenue, sources, or approval.
 
 ## Apply skills to this company
