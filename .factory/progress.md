@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-02 10:25 - goal done
+Session 5392c8a7-4280-4d15-8b8e-6ca2e9982089 finished its goal: M13 content origin, app reinstall, projects on version 21
+
 ## 2026-10-02 10:25
 You asked for: pick the best for the four open items, restart and reinstall the Harness app, and reconcile my projects to the newer harness
 - Live on this Mac: project files and dev-server previews come from two separate origins with tokens. A project page cannot reach the terminals, a preview cannot read any project file, and pages load their own images and CSS again.
