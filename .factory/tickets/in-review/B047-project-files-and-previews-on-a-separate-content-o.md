@@ -5,6 +5,7 @@ milestone: M13
 blocked-by: []
 waiting-on:
 owner: agent
+session: 5392c8a7-4280-4d15-8b8e-6ca2e9982089
 ---
 
 ## Goal
@@ -23,3 +24,19 @@ A project page served by the web app cannot drive the app, and it still loads it
 ## Notes
 
 Decision D111. Replaces the sandbox-only fix from B033. Risk: high (security).
+
+## Commits
+
+- 6c3df9d B047 Serve project files and previews from a separate content origin
+
+## Checks
+
+- 2026-10-02 green: npm run typecheck, npx vitest run (24 files, 124 tests)
+
+## Evidence
+
+- 2026-10-02 .factory/artifacts/B047-after-app-browser-tab.png (local only)
+- 2026-10-02 .factory/artifacts/B047-after-files-relative-assets.png (local only)
+- 2026-10-02 .factory/artifacts/B047-after-preview-ws-refused.png (local only)
+- 2026-10-02 .factory/artifacts/B047-before-files-relative-assets.png (local only)
+- 2026-10-02 .factory/artifacts/B047-before-preview-opens-ws.png (local only)
