@@ -16,3 +16,9 @@ Project pages cannot drive the web app and still load their own files, the insta
 - [ ] Every harness project on this machine reports version 21, with the user's own uncommitted work untouched.
 
 ## Parked findings
+- verify-B047 finding 3: cookies do not separate ports, so a dev server opened directly on 127.0.0.1 receives the app's session cookie. A client with no Origin header and that cookie can open `/ws`. Only a local process can do that.
+- verify-B047 finding 6: the app can load inside its own Browser tab frame. No way to drive it was found.
+- verify-B047 finding 8: `e2e.mjs`, `evidence-check.mjs` and `web-check.mjs` leave herdr server processes running.
+- B047 remote setup: the runner behind CloudFront needs a second distribution, a security group rule and `--content-origin` before project pages load there. External state: not changed.
+
+Proof rounds: B047 - 1 (fixes in B050).
