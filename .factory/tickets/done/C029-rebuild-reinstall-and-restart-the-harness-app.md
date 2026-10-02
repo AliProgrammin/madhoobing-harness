@@ -23,3 +23,15 @@ The installed Harness app runs the current source, with version 21 of the harnes
 ## Notes
 
 Follow the `mac-runtime-access` skill and C026. Do not reset privacy settings.
+
+## Checks
+
+- 2026-10-02 green: npm run dist - exit 0, 14/14 packaged checks, codesign --verify --deep --strict /Applications/Harness.app - exit 0, shasum app.asar - installed e1eaa0903e766f7b matches the build, herdr server PIDs 3172 3571 33941 88201 alive before and after
+
+## Commits
+
+- 4be2dcb C029 Bundle harness version 21 into the app
+
+## Evidence
+
+- 2026-10-02 .factory/artifacts/C029-installed-app.png (local only)

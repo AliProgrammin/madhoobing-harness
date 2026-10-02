@@ -22,3 +22,8 @@ Project pages cannot drive the web app and still load their own files, the insta
 - B047 remote setup: the runner behind CloudFront needs a second distribution, a security group rule and `--content-origin` before project pages load there. External state: not changed.
 
 Proof rounds: B047 - 1 (fixes in B050).
+
+## Evidence
+
+- 2026-10-02 .factory/artifacts/verify-M13.json - full checks at the M13 end
+- 2026-10-02 .factory/artifacts/verify-B047.md - blind verification of the content origin, fixed in B050
