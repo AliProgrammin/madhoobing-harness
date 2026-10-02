@@ -2146,6 +2146,19 @@ test("update warns rather than reporting success over a board its own rules bury
   assert.match(run(["update", dir]).stdout, /warning: the board is NOT durable/);
 });
 
+// `git check-ignore -v` also prints the rule that un-ignores a path. A `!` rule keeps the file
+// in git, so it is not a reason to warn (B048, from Agentic-lab .gitignore line 157).
+test("B048: a gitignore negation that keeps board files in git gives no durability warning", () => {
+  const dir = project();
+  fs.mkdirSync(path.join(dir, ".factory/artifacts/design"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/verify-a-report.md"), "x\n");
+  fs.writeFileSync(path.join(dir, ".gitignore"), "/.factory/artifacts/**\n!/.factory/artifacts/**/\n!/.factory/artifacts/**/*.md\n");
+  gitRepo(dir);
+  const r = json(["update", dir]);
+  assert.equal(r.data.warning ?? null, null);
+  assert.ok(!(r.data.surfaces.boardIgnored ?? []).length, "a negation is not a block");
+});
+
 // "See what changes first" is the option that earns trust: the same report, and not one
 // byte on disk moved - not the CLI, not a hook, not .gitignore, not git's own config.
 test("update --dry-run reports what the real run would write and writes none of it", () => {

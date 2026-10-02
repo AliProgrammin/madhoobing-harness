@@ -688,7 +688,9 @@ function ignoredPaths(dir, paths) {
       // "<source>:<line>:<pattern>\t<path>"
       const m = line.match(/^(.+?):(\d+):(.*)\t(.+)$/);
       return m ? { path: m[4], rule: m[3], source: `${m[1]}:${m[2]}` } : { path: line, rule: "", source: "" };
-    });
+    })
+    // -v also prints a `!` rule that un-ignores a path. That path stays in git.
+    .filter((b) => !b.rule.startsWith("!"));
 }
 
 /** Keep a project's .gitignore honest about the board.
