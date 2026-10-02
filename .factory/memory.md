@@ -114,6 +114,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D110 2026-10-01 - M12 scope and roll-out
 - D111 2026-10-02 - Project files and previews live on a separate content origin
 - D112 2026-10-02 - Restore the app's harness files and fix the false durability warning
+- D113 2026-10-02 - No cloud runner to configure
 
 ## Entries
 
@@ -766,6 +767,10 @@ The user approved M12 (agents keep going, safely) on 2026-10-01 with all suggest
 ### D112 - 2026-10-02 - Restore the app's harness files and fix the false durability warning
 
 2026-10-02, agent's pick on the user's word: the madhoobing-harness-ui harness files removed on 2026-09-29 by an unknown process are restored from git and updated to version 21. The 'board is NOT durable' warning that named Agentic-lab .gitignore line 157 is a harness bug: that line is a negation that keeps the files in git. The harness fixes its check; the project's rule stays.
+
+### D113 - 2026-10-02 - No cloud runner to configure
+
+2026-10-02: the user says the CloudFront cloud runner is likely destroyed. The --content-origin and --preview-origin setup for it is dropped, not pending. If a runner comes back, the setup is in factory-bridge/README.md.
 
 # Try it yourself
 
