@@ -570,3 +570,52 @@ test("B043: init on a plain repo has no hook warning", () => {
   assert.equal(r.code, 0);
   assert.equal(r.data.hookWarnings, undefined);
 });
+
+// ─────────────────────────────────────────── B049: update knows each shipped version
+
+const atCommit = (commit, rel) => execFileSync("git", ["show", `${commit}:${rel}`], { cwd: REPO });
+const OLD_HOOK = ".factory/hooks/verify-reminder.mjs";
+const oldHook = () => atCommit("b5c34dd", `madhoob-harness/templates/basic/${OLD_HOOK}`);
+const oldAgreement = () => atCommit("baea914", "madhoob-harness/templates/basic/AGENTS.md").toString("utf8");
+
+test("B049: update replaces a verify-reminder.mjs from b5c34dd", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, OLD_HOOK), oldHook());
+  const r = json(["update", dir]);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.surfaces.hooks[OLD_HOOK], "refreshed");
+  assert.equal(read(dir, OLD_HOOK), read(path.join(REPO, "madhoob-harness/templates/basic"), OLD_HOOK));
+  assert.equal(r.data.kept, undefined);
+});
+
+test("B049: update replaces the AGENTS.md of baea914 and renders its skills region", () => {
+  const dir = project();
+  write(dir, "AGENTS.md", oldAgreement());
+  const r = json(["update", dir]);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.surfaces.agreement, "refreshed");
+  const body = read(dir, "AGENTS.md");
+  const shipped = read(path.join(REPO, "madhoob-harness/templates/basic"), "AGENTS.md");
+  assert.equal(body.split("<!-- factory:skills -->")[0], shipped.split("<!-- factory:skills -->")[0]);
+  const region = body.slice(body.indexOf("<!-- factory:skills -->"), body.indexOf("<!-- /factory:skills -->"));
+  assert.match(region, /`harness-cli`/);
+});
+
+test("B049: update keeps and reports an edited hook and an edited agreement", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, OLD_HOOK), Buffer.concat([oldHook(), Buffer.from("// mine\n")]));
+  write(dir, "AGENTS.md", oldAgreement() + "\n## My rule\n\nMine.\n");
+  const before = { hook: read(dir, OLD_HOOK), agents: read(dir, "AGENTS.md") };
+  const r = json(["update", dir]);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.surfaces.hooks[OLD_HOOK], "kept-yours");
+  assert.equal(r.data.surfaces.agreement, "kept-yours");
+  assert.ok(r.data.kept.includes(OLD_HOOK) && r.data.kept.includes("AGENTS.md"));
+  assert.equal(read(dir, OLD_HOOK), before.hook);
+  assert.equal(read(dir, "AGENTS.md"), before.agents);
+});
+
+test("B049: the shipped-version hashes in the CLI match the template history and the templates on disk", async () => {
+  const { generatedBlock, readBlock } = await import("../scripts/shipped-hashes.mjs");
+  assert.equal(readBlock(fs.readFileSync(CLI, "utf8")), generatedBlock(), "stale - run: node madhoob-harness/scripts/shipped-hashes.mjs");
+});
