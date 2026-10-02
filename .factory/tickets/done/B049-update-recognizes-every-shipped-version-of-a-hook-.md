@@ -23,3 +23,12 @@ session: 5392c8a7-4280-4d15-8b8e-6ca2e9982089
 ## Notes
 
 Found during C030: atlas-platform, factory-todo, marketing-research and madhoobing-harness-ui keep `b5c34dd` verify-reminder copies, atlas-platform keeps a `baea914` agreement. See the `harness-rollout` skill trap.
+
+## Checks
+
+- 2026-10-02 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs (537 pass)
+
+## Commits
+
+- a7bd402 M13 File B049
+- fb9c60c B049 Update knows each shipped version of a hook and the agreement
