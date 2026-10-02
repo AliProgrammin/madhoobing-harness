@@ -24,22 +24,10 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   const at = useRef('')
   const past = useRef<string[]>([])
 
-  /** Where the frame is, as the bar writes it. On this origin the frame's location is
-   *  readable, and a root path a link took it to belongs to the same port; elsewhere the
-   *  frame is a black box, and its src is the best answer. */
-  const where = (): string => {
-    const f = frame.current
-    if (!f) return ''
-    try {
-      const l = f.contentWindow!.location
-      if (l.href === 'about:blank') return ''
-      const port = /^\/preview\/(\d+)/.exec(at.current)?.[1]
-      const pathname = port && !l.pathname.startsWith('/preview/') ? `/preview/${port}${l.pathname}` : l.pathname
-      return l.origin + pathname + l.search + l.hash
-    } catch {
-      return f.src
-    }
-  }
+  /** Where the frame is. Project pages and previews come from the content origin, another
+   *  origin, so the frame's own location is closed to us: this is the url it was sent to,
+   *  or the one the server saw it follow. */
+  const shown = useRef('')
 
   /** The bar and the frame follow a url. The frame's src is set by hand: React setting it
    *  again would reload a page the frame reached by itself. */
@@ -49,7 +37,21 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
     setUrl(u)
     setTyped(u)
     const f = frame.current
-    if (f && where() !== new URL(u, location.href).href) f.src = u
+    const full = new URL(u, location.href).href
+    if (f && shown.current !== full) {
+      f.src = u
+      shown.current = full
+    }
+  }
+
+  /** A link followed inside the frame: the server saw the frame ask for the page, and says
+   *  where it went. */
+  const followed = (): void => {
+    void window.harness.preview.current().then((r) => {
+      if (!r.ok || !r.data || r.data === at.current) return
+      shown.current = new URL(r.data, location.href).href
+      land(r.data)
+    })
   }
 
   useEffect(() => {
@@ -115,15 +117,6 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
       // Another origin: the frame's location is closed to us, so load its url again.
       f.src = at.current
     }
-  }
-
-  /** A link followed inside the frame: the bar and the server keep up. */
-  const followed = (): void => {
-    const here = where()
-    if (!here || here === new URL(at.current, location.href).href) return
-    const u = here.startsWith(location.origin + '/') ? here.slice(location.origin.length) : here
-    land(u)
-    void window.harness.preview.navigate(u)
   }
 
   const errors = lines.filter((l) => l.level === 'error').length

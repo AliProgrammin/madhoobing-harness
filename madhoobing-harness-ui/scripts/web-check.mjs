@@ -17,6 +17,9 @@ const CLI = path.join(ROOT, 'resources', 'harness', 'bin', 'factory.mjs')
 const SHOTS = path.join(ROOT, '.factory', 'artifacts', 'e2e')
 const PORT = 8600 + Math.floor(Math.random() * 300)
 const BASE = `http://127.0.0.1:${PORT}`
+// Project files and previews come from the second port: another origin, with a token in the path.
+const CONTENT_PORT = PORT + 1
+const CONTENT = `http://127.0.0.1:${CONTENT_PORT}`
 
 const checks = []
 const check = (name, pass, detail = '') => {
@@ -58,7 +61,7 @@ await fs.mkdir(SHOTS, { recursive: true })
 
 /* ── the server ────────────────────────────────────────────────────────── */
 execFileSync('npm', ['run', 'build:web'], { cwd: ROOT, stdio: 'ignore' })
-const server = spawn(process.execPath, ['out/server/index.mjs', '--projects', projects, '--port', String(PORT), '--trust-proxy'], {
+const server = spawn(process.execPath, ['out/server/index.mjs', '--projects', projects, '--port', String(PORT), '--content-port', String(CONTENT_PORT), '--trust-proxy'], {
   cwd: ROOT,
   env: { ...process.env, HARNESS_USER_DATA: userData },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -113,9 +116,9 @@ const post = (url, form, headers = {}) =>
     body: new URLSearchParams(form).toString(),
   })
 /** The status the upgrade gets: 101 when a socket opens, else what the server refused with. */
-const upgrade = (headers = {}) =>
+const upgrade = (headers = {}, url = `${BASE}/ws`) =>
   new Promise((resolve, reject) => {
-    const r = http.request(`${BASE}/ws`, {
+    const r = http.request(url, {
       headers: {
         Connection: 'Upgrade',
         Upgrade: 'websocket',
@@ -154,8 +157,8 @@ const first = await get(`${BASE}/`)
 check('with no password the page redirects to /setup', first.status === 302 && location(first) === '/setup', `${first.status} ${location(first)}`)
 const firstLogin = await get(`${BASE}/login`)
 check('with no password /login redirects to /setup', firstLogin.status === 302 && location(firstLogin) === '/setup', `${firstLogin.status} ${location(firstLogin)}`)
-const firstFiles = await get(`${BASE}/files/x/AGENTS.md`)
-check('with no password /files answers 401', firstFiles.status === 401, `${firstFiles.status}`)
+const firstFiles = await get(`${CONTENT}/files/x/AGENTS.md`)
+check('with no password the content origin answers 403 to a path with no token', firstFiles.status === 403, `${firstFiles.status}`)
 const firstWs = await upgrade()
 check('with no password the socket upgrade is refused with 401', firstWs === 401, `${firstWs}`)
 const setupPage = await get(`${BASE}/setup`)
@@ -179,7 +182,7 @@ check('setup is closed once the password is set', setupAgain.status === 302 && l
 const noSession = await get(`${BASE}/`)
 check('the page redirects to /login without a session', noSession.status === 302 && location(noSession) === '/login', `${noSession.status} ${location(noSession)}`)
 const noSessionFiles = await get(`${BASE}/files/x/AGENTS.md`)
-check('/files answers 401 without a session', noSessionFiles.status === 401, `${noSessionFiles.status}`)
+check('the app origin serves no /files: without a session it redirects to /login', noSessionFiles.status === 302 && location(noSessionFiles) === '/login', `${noSessionFiles.status}`)
 const noSessionWs = await upgrade()
 check('the socket upgrade is refused with 401 without a session', noSessionWs === 401, `${noSessionWs}`)
 const fakeCookie = { cookie: 'harness_session=' + 'ab'.repeat(32) }
@@ -206,9 +209,13 @@ const overHttps = await post(`${BASE}/login`, { password: PASSWORD }, { 'x-forwa
 check('behind https the cookie is Secure', overHttps.status === 302 && /; Secure$/.test(setCookie(overHttps)), setCookie(overHttps).replace(/=[0-9a-f]{64}/, '=<id>'))
 const page1 = await get(`${BASE}/`, auth)
 check('with the session it serves the page', page1.status === 200 && page1.body.includes('<div id="root">'), `${page1.status}`)
+const pagePolicy = String(page1.headers['content-security-policy'] ?? '')
+check('only the app may frame the page, and its media comes from the content origin', pagePolicy.includes("frame-ancestors 'self'") && pagePolicy.includes(`img-src 'self' data: ${CONTENT}`), pagePolicy)
 check('the page names no file:// url', !page1.body.includes('file:'))
 check('with the session the socket upgrade opens', (await upgrade(auth)) === 101)
 check('a socket opened by a page on another origin is refused', (await upgrade({ ...auth, origin: 'https://evil.example' })) === 403 && (await upgrade({ ...auth, origin: BASE })) === 101)
+check('a socket opened by a page on the content origin is refused', (await upgrade({ ...auth, origin: CONTENT })) === 403)
+check('the content origin has no /ws', (await upgrade(auth, `${CONTENT}/ws`)) === 403)
 const loginAgain = await get(`${BASE}/login`, auth)
 check('a signed-in visitor at /login goes to the app', loginAgain.status === 302 && location(loginAgain) === '/', `${loginAgain.status}`)
 const spare = { cookie: cookieOf(overHttps) }
@@ -259,7 +266,7 @@ await page.waitForSelector('.ed-body .doc h1, .ed-body .doc h2', { timeout: 5000
 check('a file opens', (await page.locator('.ed-head .chip').innerText()).includes('AGENTS.md'))
 await shot('32-web-file')
 
-// artifacts, through /files on the same origin
+// artifacts, through the content origin
 await page.click('.tab:has-text("Artifacts")')
 const rows = '.arts-split .tnode:not(.agroup)'
 await page.waitForSelector(rows, { timeout: 5000 })
@@ -272,25 +279,31 @@ const img = await page.evaluate(() => {
   const el = document.querySelector('.editor img')
   return { src: el.getAttribute('src'), width: el.naturalWidth }
 })
-check('an artifact shows through /files on this origin', img.src.startsWith('/files/') && img.width === 2, `${img.src} ${img.width}px`)
+const [, contentToken, filesRoute] = new URL(img.src).pathname.split('/')
+check('an artifact shows through the content origin, under a token', img.src.startsWith(`${CONTENT}/`) && contentToken.length >= 32 && filesRoute === 'files' && img.width === 2, `${img.width}px`)
 await shot('33-web-artifact')
 
 // the files route refuses what is outside the project
-const id = img.src.split('/')[2]
+const id = new URL(img.src).pathname.split('/')[3]
+const FILES = `${CONTENT}/${contentToken}/files`
 // A dot-dot the URL parser would fold away never reaches the route, so the attempts that
 // do are an encoded slash and an absolute path.
-const outside = await get(`${BASE}/files/${id}/..%2F..%2Fetc%2Fpasswd`, auth)
+const outside = await get(`${FILES}/${id}/..%2F..%2Fetc%2Fpasswd`)
 check('/files refuses a path outside the project', outside.status === 403, `${outside.status}`)
-const absolute = await get(`${BASE}/files/${id}//etc/passwd`, auth)
+const absolute = await get(`${FILES}/${id}//etc/passwd`)
 check('/files refuses an absolute path', absolute.status === 403, `${absolute.status}`)
-const linkedFile = await get(`${BASE}/files/${id}/leak.txt`, auth)
+const linkedFile = await get(`${FILES}/${id}/leak.txt`)
 check('/files refuses a symlink to a file outside the project', linkedFile.status === 403, `${linkedFile.status}`)
-const linkedDir = await get(`${BASE}/files/${id}/outside/web-gamma/AGENTS.md`, auth)
+const linkedDir = await get(`${FILES}/${id}/outside/web-gamma/AGENTS.md`)
 check('/files refuses a path through a symlinked folder outside the project', linkedDir.status === 403, `${linkedDir.status}`)
-const unknown = await get(`${BASE}/files/nope/AGENTS.md`, auth)
+const unknown = await get(`${FILES}/nope/AGENTS.md`)
 check('/files refuses an unknown project', unknown.status === 404, `${unknown.status}`)
-const mock = await get(`${BASE}/files/${id}/.factory/artifacts/mock.html`, auth)
-check('/files serves a page as html', mock.status === 200 && mock.type.startsWith('text/html') && mock.body.includes('A mock'), `${mock.status} ${mock.type}`)
+const mock = await get(`${FILES}/${id}/.factory/artifacts/mock.html`)
+check('/files serves a page as html, with no cookie', mock.status === 200 && mock.type.startsWith('text/html') && mock.body.includes('A mock'), `${mock.status} ${mock.type}`)
+const wrongFilesToken = await get(`${CONTENT}/${contentToken.slice(1)}x/files/${id}/.factory/artifacts/mock.html`)
+check('/files refuses a wrong token', wrongFilesToken.status === 403, `${wrongFilesToken.status}`)
+const appFiles = await get(`${BASE}/files/${id}/.factory/artifacts/mock.html`, auth)
+check('the app origin serves no project file, even with the session', !appFiles.body.includes('A mock'), `${appFiles.status}`)
 
 // the terminal: node-pty on the server, xterm on the page, one socket between them
 await page.waitForSelector('.dock .xterm', { timeout: 10_000 })
@@ -431,7 +444,8 @@ await page.waitForSelector('iframe[title="Preview"]', { timeout: 10_000 })
 const preview = page.frameLocator('iframe[title="Preview"]')
 await preview.locator('#hello').waitFor({ timeout: 10_000 })
 const barShows = () => page.locator('.br-bar .url input').inputValue()
-check('a handed-over localhost url opens the project on the browser tab, rewritten to /preview', (await barShows()) === `/preview/${port}/` && (await page.locator('.topbar').innerText()).includes('web-alpha'), await barShows())
+const PREVIEW = `${CONTENT}/${contentToken}/preview/${port}`
+check('a handed-over localhost url opens the project on the browser tab, on the content origin', (await barShows()) === `${PREVIEW}/` && (await page.locator('.topbar').innerText()).includes('web-alpha'), await barShows())
 check('the frame shows the page from the port', (await preview.locator('#hello').innerText()) === 'Hello from the port')
 await preview.locator('html[data-asset="loaded"]').waitFor({ timeout: 5000 })
 const asset = await preview.locator('#pic').evaluate((el) => ({ width: el.naturalWidth, src: el.src }))
@@ -442,13 +456,13 @@ await shot('37-web-preview')
 await page.fill('.br-bar .url input', `localhost:${port}/second`)
 await page.press('.br-bar .url input', 'Enter')
 await preview.locator('#hello', { hasText: 'second page' }).waitFor({ timeout: 5000 })
-check('a url typed in the bar opens through the proxy, and the port sees localhost', (await barShows()) === `/preview/${port}/second` && (await preview.locator('#hello').innerText()) === `The second page from localhost:${port}`, await barShows())
+check('a url typed in the bar opens through the proxy, and the port sees localhost', (await barShows()) === `${PREVIEW}/second` && (await preview.locator('#hello').innerText()) === `The second page from localhost:${port}`, await barShows())
 await preview.locator('#home').click()
 await preview.locator('#hello', { hasText: 'Hello from' }).waitFor({ timeout: 5000 })
-check('a link followed inside the frame moves the bar', (await barShows()) === `/preview/${port}/`, await barShows())
+check('a link followed inside the frame moves the bar', (await barShows()) === `${PREVIEW}/`, await barShows())
 await page.click('.br-bar [title="Back"]')
 await preview.locator('#hello', { hasText: 'second page' }).waitFor({ timeout: 5000 })
-check('back returns to the page before', (await barShows()) === `/preview/${port}/second`, await barShows())
+check('back returns to the page before', (await barShows()) === `${PREVIEW}/second`, await barShows())
 const before = served.length
 await page.click('.br-bar [title="Reload"]')
 for (let i = 0; i < 20 && served.length === before; i++) await page.waitForTimeout(100)
@@ -456,7 +470,7 @@ check('reload asks the port again', served.length > before && served[served.leng
 const echo = await page.evaluate(
   (p) =>
     new Promise((resolve) => {
-      const ws = new WebSocket(`ws://${location.host}/preview/${p}/echo`)
+      const ws = new WebSocket(`${p.replace('http:', 'ws:')}/echo`)
       ws.onopen = () => ws.send('ping')
       ws.onmessage = (e) => {
         resolve(String(e.data))
@@ -465,36 +479,39 @@ const echo = await page.evaluate(
       ws.onerror = () => resolve('error')
       setTimeout(() => resolve('timeout'), 5000)
     }),
-  port,
+  PREVIEW,
 )
 check('a websocket to the port goes through the proxy', echo === 'echo ping', echo)
 
 // the rules, at the door
-const forbidden = await get(`${BASE}/preview/${other}/`, auth)
+const forbidden = await get(`${CONTENT}/${contentToken}/preview/${other}/`)
 check('/preview refuses a port the app was not told about', forbidden.status === 403, `${forbidden.status}`)
-const noSessionPreview = await get(`${BASE}/preview/${port}/`)
-check('/preview answers 401 without a session', noSessionPreview.status === 401, `${noSessionPreview.status}`)
-check('the socket upgrade to /preview is refused without a session', (await request('GET', `${BASE}/preview/${port}/echo`, { headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==' } })).status === 401)
-const direct = await get(`${BASE}/preview/${port}/`, auth)
+const noTokenPreview = await get(`${CONTENT}/preview/${port}/`)
+check('/preview answers 403 without the token', noTokenPreview.status === 403, `${noTokenPreview.status}`)
+check('the socket upgrade to /preview is refused without the token', (await upgrade({}, `${CONTENT}/preview/${port}/echo`)) === 403)
+const appPreview = await get(`${BASE}/preview/${port}/`, auth)
+check('the app origin proxies no port, even with the session', !appPreview.body.includes('Hello from the port'), `${appPreview.status}`)
+const direct = await get(`${PREVIEW}/`)
 const previewCookie = String(direct.headers['set-cookie'] ?? '')
-check('/preview with the session serves the page and remembers the port in a cookie', direct.status === 200 && direct.body.includes('Hello from the port') && previewCookie.includes(`harness_preview=${port}; Path=/; HttpOnly`), previewCookie)
-const rootAsset = await get(`${BASE}/app.js`, { cookie: `${cookie}; harness_preview=${port}` })
+check('/preview with the token serves the page and remembers the port and token in a cookie', direct.status === 200 && direct.body.includes('Hello from the port') && previewCookie.includes(`harness_preview=${port}.${contentToken}; Path=/; HttpOnly`), previewCookie.replace(contentToken, '<token>'))
+const portCookie = { cookie: `harness_preview=${port}.${contentToken}` }
+const rootAsset = await get(`${CONTENT}/app.js`, portCookie)
 check('a root path with the port cookie goes to the port', rootAsset.status === 200 && rootAsset.body.includes('dataset.asset'), `${rootAsset.status} ${rootAsset.type}`)
-const rootNoCookie = await get(`${BASE}/app.js`, auth)
-check('a root path without the port cookie is the app', rootNoCookie.status === 200 && rootNoCookie.type.startsWith('text/html'), `${rootNoCookie.status} ${rootNoCookie.type}`)
-const rootPage = await get(`${BASE}/`, { cookie: `${cookie}; harness_preview=${port}` })
-check('the page at / stays the app with the port cookie', rootPage.status === 200 && rootPage.body.includes('<div id="root">'), `${rootPage.status}`)
-const framedRoot = await get(`${BASE}/`, { cookie: `${cookie}; harness_preview=${port}`, 'sec-fetch-dest': 'iframe' })
-check('a frame asking for / gets the port\'s home', framedRoot.status === 200 && framedRoot.body.includes('Hello from the port'), `${framedRoot.status}`)
-const staleCookie = await get(`${BASE}/app.js`, { cookie: `${cookie}; harness_preview=${other}` })
-check('a port cookie the app was not told about is ignored', staleCookie.status === 200 && staleCookie.type.startsWith('text/html'), `${staleCookie.status} ${staleCookie.type}`)
-const redirected = await get(`${BASE}/preview/${port}/go`, auth)
-check('a redirect from the port stays under /preview', redirected.status === 302 && location(redirected) === `/preview/${port}/second`, location(redirected))
-const upstreamCookies = await get(`${BASE}/preview/${port}/cookies`, { cookie: `${cookie}; harness_preview=${port}; theirs=1` })
+const rootNoCookie = await get(`${CONTENT}/app.js`)
+check('a root path without the port cookie is refused', rootNoCookie.status === 403, `${rootNoCookie.status}`)
+const portOnly = await get(`${CONTENT}/app.js`, { cookie: `harness_preview=${port}` })
+check('a port cookie without the token is refused', portOnly.status === 403, `${portOnly.status}`)
+const rootPage = await get(`${BASE}/`, { cookie: `${cookie}; harness_preview=${port}.${contentToken}`, 'sec-fetch-dest': 'iframe' })
+check('the page at / stays the app, even for a frame with the port cookie', rootPage.status === 200 && rootPage.body.includes('<div id="root">'), `${rootPage.status}`)
+const staleCookie = await get(`${CONTENT}/app.js`, { cookie: `harness_preview=${other}.${contentToken}` })
+check('a port cookie the app was not told about is refused', staleCookie.status === 403, `${staleCookie.status}`)
+const redirected = await get(`${PREVIEW}/go`)
+check('a redirect from the port stays under /preview', redirected.status === 302 && location(redirected) === `/${contentToken}/preview/${port}/second`, location(redirected).replace(contentToken, '<token>'))
+const upstreamCookies = await get(`${PREVIEW}/cookies`, { cookie: `${cookie}; harness_preview=${port}.${contentToken}; theirs=1` })
 check('the session and port cookies never reach the port', upstreamCookies.body === 'theirs=1', upstreamCookies.body)
 tiny.closeAllConnections()
 await new Promise((r) => tiny.close(r))
-const gone = await get(`${BASE}/preview/${port}/`, auth)
+const gone = await get(`${PREVIEW}/`)
 check('a port with nothing listening answers 502', gone.status === 502, `${gone.status}`)
 
 // sign out from the page, and the door is shut again

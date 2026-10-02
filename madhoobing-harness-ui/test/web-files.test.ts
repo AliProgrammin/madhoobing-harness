@@ -81,13 +81,15 @@ afterAll(async () => {
 
 describe('the web host and project files', () => {
   it('serves html and svg in a sandbox with no origin of their own', async () => {
+    const ws = await socket(BASE)
     for (const name of ['page.html', 'pic.svg']) {
-      const res = await fetch(`${BASE}/files/${id}/${name}`, { headers: { cookie } })
+      const res = await fetch((await call(ws, 'files:frame', id, name)).data)
       expect(res.status).toBe(200)
       const csp = res.headers.get('content-security-policy') ?? ''
       expect(csp).toMatch(/(^|;)\s*sandbox allow-scripts\s*(;|$)/)
       expect(csp).not.toContain('allow-same-origin')
     }
+    ws.close()
   })
 
   it('refuses the socket to a page in that sandbox, even with the session cookie', async () => {
