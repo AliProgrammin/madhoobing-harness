@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-02 10:25
+You asked for: pick the best for the four open items, restart and reinstall the Harness app, and reconcile my projects to the newer harness
+- Live on this Mac: project files and dev-server previews come from two separate origins with tokens. A project page cannot reach the terminals, a preview cannot read any project file, and pages load their own images and CSS again.
+- Live: /Applications/Harness.app is the new build with harness version 21. The old app is in ~/Applications-backup. The 4 herdr servers kept running.
+- Live: every harness project on this Mac runs version 21, except the release checkouts Agentic-lab-release-m38 and Agentic-lab-hotfix-f195. Only harness paths were committed.
+- Live: the app's harness files are restored, update knows every shipped version, and the false durability warning for Agentic-lab is gone.
+- Needs you: the CloudFront runner needs two new distributions (ports 8081 and 8082), security group rules and the --content-origin and --preview-origin flags before files and previews load there. Not changed: external state.
+
 ## 2026-10-01 19:56 - goal done
 Session 5392c8a7-4280-4d15-8b8e-6ca2e9982089 finished its goal: M12 agents keep going, safely: built, verified, rolled out to three projects
 
