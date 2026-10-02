@@ -2,7 +2,7 @@
 id: C030
 title: Every harness project on this machine runs version 21
 milestone: M13
-blocked-by: [B048, C028]
+blocked-by: [B049]
 waiting-on:
 owner: agent
 ---
