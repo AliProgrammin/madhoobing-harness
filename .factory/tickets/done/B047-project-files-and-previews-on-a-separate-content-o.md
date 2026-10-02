@@ -28,6 +28,8 @@ Decision D111. Replaces the sandbox-only fix from B033. Risk: high (security).
 ## Commits
 
 - 6c3df9d B047 Serve project files and previews from a separate content origin
+- d2ebd45 board: B047 to in-review
+- 616aa43 M13 File B050 from the B047 blind verification
 
 ## Checks
 
@@ -40,3 +42,10 @@ Decision D111. Replaces the sandbox-only fix from B033. Risk: high (security).
 - 2026-10-02 .factory/artifacts/B047-after-preview-ws-refused.png (local only)
 - 2026-10-02 .factory/artifacts/B047-before-files-relative-assets.png (local only)
 - 2026-10-02 .factory/artifacts/B047-before-preview-opens-ws.png (local only)
+- 2026-10-02 .factory/artifacts/B047-verify-artifacts-tab.png (local only)
+- 2026-10-02 .factory/artifacts/B047-verify-board-evidence.png (local only)
+- 2026-10-02 .factory/artifacts/B047-verify-browser-tab.png (local only)
+- 2026-10-02 .factory/artifacts/B047-verify-direct-page.png (local only)
+- 2026-10-02 .factory/artifacts/B047-verify-files-tab.png (local only)
+- 2026-10-02 .factory/artifacts/B047-verify-preview-reads-credentials.png (local only)
+- 2026-10-02 .factory/artifacts/verify-B047.md

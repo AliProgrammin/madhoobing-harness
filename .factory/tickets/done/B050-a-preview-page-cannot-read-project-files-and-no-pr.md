@@ -25,3 +25,12 @@ A dev-server page in the preview cannot read any project file, a project page ca
 ## Notes
 
 From the blind verification of B047 (`.factory/artifacts/verify-B047.md`), proof round 1. Findings 3, 6 and 8 are parked in the M13 file.
+
+## Checks
+
+- 2026-10-02 green: npm run typecheck, npx vitest run (24 files, 132 tests), node scripts/web-check.mjs (87/87)
+
+## Commits
+
+- 616aa43 M13 File B050 from the B047 blind verification
+- 6d32334 B050 Serve previews from their own origin and scope file tokens to one project
