@@ -32,7 +32,9 @@ Mark unavailable performance data as unavailable and distinguish forecasts from 
 
 Fix defects within the ticket before closing it. Record unrelated findings for later work.
 Rerun the failed check and affected journey after each fix. Do not start a full independent review
-for each finding. A receipt describes its named scope; it does not prove campaign effectiveness,
-human approval or repository-wide verification, and does not permit automatic reuse.
+for each finding. A ticket or a milestone gets at most two proof-fix rounds. Do not start a third.
+After the second round, report the outcomes that still fail as incomplete.
+A receipt describes its named scope; it does not prove campaign effectiveness, human approval
+or repository-wide verification, and does not permit automatic reuse.
 Attach evidence with `factory ticket evidence`, record checks that actually passed, and report
 the result. A missing login does not make a live action pass. Report the draft and the blocked action.

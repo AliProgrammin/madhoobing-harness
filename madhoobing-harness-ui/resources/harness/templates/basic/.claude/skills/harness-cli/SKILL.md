@@ -8,8 +8,8 @@ harness: true
 
 # The factory CLI
 
-`factory` holds this project's work: tickets, milestones, and what comes next. It does not run your
-checks, and it does not gate you. It answers one question well: what should I be doing right now.
+`factory` holds this project's work: tickets, milestones, and what comes next. It runs checks only
+for `./factory verify run`, and it does not gate you. It answers one question: what to do now.
 
 ## Learn the surface first
 
@@ -77,7 +77,8 @@ dependencies, environment and acceptance criteria still match before using earli
 
 The user reads `.factory/progress.md`, not the tickets. When a ticket lands in `done`, run
 `./factory report --ticket <id> "<what they asked for, in their words>" "<bullet>" "<bullet>"`.
-Bullets say what works now, what comes next, and what needs them, in plain words. The command
+Bullets say what works now, what comes next, and what needs them, in plain words. Say where each
+result runs: "live on <environment>" or "not live yet". The command
 keeps the report at the top of the file, newest first, and the Stop hook commits it with the rest
 of the board. Then put the same bullets in your reply to the user, word for word. The command's
 output is a tool result, and the user does not see tool results.
@@ -92,18 +93,21 @@ written as `undefined`.
 `./factory milestone show <id>` is how a fresh session orients: it prints the milestone and its
 tickets grouped by status, so you can see what it is and where it stands in one command.
 
-A returned item is not a moment to check in: take it. Every result carries a `hint` with the exact
-command to run next, so there is never a guess about the next move. The reason `next` exists is so
-the work continues without a human in the loop for every step.
+A returned item that belongs to the session goal is not a moment to check in: take it. Every
+result carries a `hint` with the exact command to run next, so there is never a guess about the
+next move. The reason `next` exists is so the work continues without a human in the loop for
+every step.
 
 **Done when:** the session goal and its required jobs and reviews are complete, or every remaining
 item has a real recorded blocker. Before the handoff, an unapproved plan can also be a stop.
 
 ## Where you genuinely stop and ask
 
-Before the handoff, settle the plan with the user. After it, record a new question through
-`./factory ticket wait <id> "<what>"` and carry on with the rest of the goal. Do not wait for a
-second approval for work the user already approved. A running agent or render is not a question.
+AGENTS.md "Questions and defaults" is the rule. Before the handoff, settle the plan with the user.
+After it, an order, a priority or a reversible choice gets a default and `./factory memory add`.
+Only a ticket that cannot pass without the answer gets `./factory ticket wait <id> "<question> -
+default: <what you do>"`. Do not wait for a second approval for work the user already approved.
+A running agent or render is not a question.
 
 ## Work modes
 
@@ -171,7 +175,10 @@ Claude Code - and a move to `todo` clears it. `next --session <id>` walks past a
 another session holds and returns free work; the stop hook passes its own session id. The ticket
 still counts for its milestone. Moving a held ticket to `in-progress` again from another session is
 the deliberate takeover, and the command says whose it was.
-Take over only when the other session is known to have ended; a stale timestamp is not proof.
+Each factory command writes a heartbeat for its session under `.factory/state/`. A session with no
+heartbeat for 30 minutes holds nothing: `next` returns its ticket as free work and says whose it
+was. Take over a ticket only from a session that is dead by that rule. `./factory status` shows
+when each session last ran a command. AGENTS.md names what else refreshes a heartbeat on each host.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket that needs the user - a review gate before the
@@ -237,8 +244,11 @@ marker, because asking for work starts the next goal. `next --peek` is the read-
 to look at the board without resuming.
 
 `./factory goal done "<what you finished>"` is how a session ends a goal while the board still
-holds another goal's work: the stop hook lets that session go, and only that session. `pause` is
-the user's stop and silences every session, so it is never an answer to a push.
+holds another goal's work: the stop hook lets that session go, and only that session. The CLI
+refuses it while a milestone of the goal still has work this session can build. When the user says
+"cont" or "continue", run `./factory goal continue`: the goal is then every active milestone.
+It also clears this session's `goal done` marker, so the stop hook pushes again.
+`pause` is the user's stop and silences every session, so it is never an answer to a push.
 
 `next` scans the ticket folders, skips anything whose `blocked-by` is not all in `done/`, and
 returns the first item that is left. Order is status rank, then id:
@@ -266,7 +276,7 @@ times with nothing moving on the board - finish it, or say what blocks it.
 
 `action` is one of three:
 
-- **`implement`** - work to do. Take it.
+- **`implement`** - work to do. Take it when it belongs to the session goal.
 - **`plan`** - there is no open work. This is not a reason to stop. Read the `hint`: on an empty
   board it tells you to check whether this project already records work or decisions somewhere
   other than `.factory/tickets/`, because an empty board in an existing project usually means the backlog is

@@ -121,7 +121,7 @@ for (const status of [...STATUSES, "done"]) {
     }
     const section = text.split(/^## Checks[ \t]*$/m)[1];
     if (!section) continue;
-    for (const line of section.split(/^## /m)[0].split("\n")) {
+    for (const line of section.split(/^## /m)[0].split(/\r\n?|\n/)) {
       const m = line.match(/^-\s*(\d{4}-\d{2}-\d{2})\s+green:\s*(.+)$/);
       if (!m) continue;
       if (!lastChecks || m[1] >= lastChecks.date) {
@@ -139,7 +139,7 @@ try {
   const text = fs.readFileSync(path.join(root, ".factory", "memory.md"), "utf8");
   const section = text.split(/^## Index\s*$/m)[1];
   if (section) {
-    for (const line of section.split(/^## /m)[0].split("\n")) {
+    for (const line of section.split(/^## /m)[0].split(/\r\n?|\n/)) {
       if (/^- D\d{3} /.test(line)) memoryIndex.push("  " + line.slice(2));
     }
   }

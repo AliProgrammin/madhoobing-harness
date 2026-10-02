@@ -4,8 +4,8 @@
   "base": "basic",
   "description": "Company-neutral marketing work with 50 vendored marketing skills.",
   "agreementSections": [
-    "Instruction priority", "Agent runtimes", "The factory CLI", "Git commits",
-    "Subagents", "Unrelated defects", "Decision tracking"
+    "Instruction priority", "Agent runtimes", "The factory CLI", "Questions and defaults", "Git commits",
+    "Subagents", "Machine load", "Unrelated defects", "Decision tracking"
   ],
   "upstream": {
     "repository": "https://github.com/coreyhaines31/marketingskills.git",

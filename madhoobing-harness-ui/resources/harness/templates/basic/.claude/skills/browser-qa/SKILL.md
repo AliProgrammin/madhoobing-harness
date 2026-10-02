@@ -31,11 +31,17 @@ Start the project's own dev command and wait until the URL answers.
 ## 2. Walk the journey a real user takes
 
 ```
-playwright-cli goto <url>
-playwright-cli click "<visible text>"
-playwright-cli fill "<field>" "<value>"
-playwright-cli screenshot .factory/artifacts/<ticket-id>-<step>.png
+playwright-cli open <url>
+playwright-cli snapshot
+playwright-cli click <ref>
+playwright-cli fill <ref> "<value>"
+playwright-cli screenshot --filename=.factory/artifacts/<ticket-id>-<step>.png
+playwright-cli close
 ```
+
+`snapshot` prints the page with a ref for each element, for example `e21`. Pass that ref to
+`click`, `fill` and the other element commands. Take a new snapshot after the page changes,
+because an old ref can point at nothing.
 
 Name every screenshot, trace and log with the ticket or milestone id, under `.factory/artifacts/`
 (`F003-reset-form.png`). A file named that way attaches itself to the ticket's `## Evidence`
@@ -60,6 +66,7 @@ Write down anything that looks off, including things unrelated to your change.
 
 ```
 playwright-cli tracing-start
+playwright-cli tracing-stop
 playwright-cli console
 playwright-cli requests
 ```

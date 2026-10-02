@@ -19,8 +19,9 @@ Agree the objective, audience, deliverable, limits, and evidence in chat. Save t
 with the ticket. No review service or account is required. Show local previews for visual work.
 After agreement, say: `Grilling done. Moving to implementing.` Then finish the agreed work.
 
-Use the factory ticket states and `verify`. A check must name the command or review,
-the result, and the evidence. A file export proves delivery, not campaign performance.
+Use the factory ticket states and `verify`. The `verify` skill has the method and the limit of
+two proof-fix rounds. A required outcome that still fails is reported as incomplete.
+A check must name the command or review, the result, and the evidence. A file export proves delivery, not campaign performance.
 Record unavailable results as unknown. Never invent spend, reach, revenue, sources, or approval.
 
 ## Apply skills to this company
@@ -50,11 +51,13 @@ before promising connected execution. A missing connection blocks only the tasks
 The brief must name external actions and limits: account, audience, channel, dates,
 approved spend, and stop conditions. An account connection does not authorize publishing,
 messages, purchases, supplier commitments, or changes to a live campaign. Existing explicit
-authorization remains valid within those limits. Record a new dependency with `factory ticket wait`.
+authorization remains valid within those limits. "Questions and defaults" says when a new
+dependency is a `factory ticket wait`.
 
 Keep API keys, tokens, cookies, and customer records out of instructions, tickets, and reports.
-Use the provider's login flow or runtime secret mechanism. The user enters secrets directly.
-Record the provider, connection method, access result, and cost units without secret values.
+Use the provider's login flow or runtime secret mechanism. A secret the user pastes goes only to
+`.factory/credentials.md`, on the user's word, as "Decision tracking" says. Record the provider,
+connection method, access result, and cost units without secret values.
 
 ## Marketing evidence
 

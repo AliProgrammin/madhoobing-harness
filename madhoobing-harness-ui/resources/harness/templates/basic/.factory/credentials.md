@@ -1,8 +1,9 @@
 # Credentials
 
-Yours, and never committed - this file is gitignored, and the agents working here are told
-not to read it. The app shows it beside the "Try it yourself" notes in `memory.md`, so a test
-login is one click away when you want to check something yourself.
+Yours, and never committed. This file is gitignored, and the pre-commit hook in `.githooks/`
+refuses a commit that stages it. An agent writes a secret here only when you tell it to, reads a
+value only to use it, and never prints one. The app shows this file beside the "Try it yourself"
+notes in `memory.md`, so a test login is one click away.
 
 Write whatever helps. One line each, label first:
 

@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { safeSession, scanLines } from "./engine.mjs";
 
 // Enough named files to picture the pile; past this the count says it better than a list.
 const NAMED = 3;
@@ -56,6 +57,21 @@ if (!push) {
   // Never speak into a subagent's turn. Its brief is one ticket; the boundaries here are
   // the main thread's.
   if (input.agent_id) done("");
+  // The id names this hook's store file, so an id that is not one plain word is refused.
+  if (input.session_id && !safeSession(input.session_id)) done("");
+  // Nor into a session that took no work: another session closed that milestone, and a
+  // session that only answered questions has no pile to verify. Work taken is a `next` or a
+  // ticket move the session ran, read from its transcript as the stop hook reads it.
+  let tookWork = false;
+  scanLines(input.transcript_path, (line) => {
+    if (!line.includes('"tool_use"') || !line.includes("factory")) return false;
+    try {
+      tookWork = JSON.parse(line)?.message?.content?.some?.((b) =>
+        b?.type === "tool_use" && /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +move)/.test(String(b.input?.command || "")));
+    } catch {}
+    return tookWork;
+  });
+  if (!tookWork) done("");
 }
 
 function findRoot(from) {
@@ -159,22 +175,34 @@ for (const file of receipts) {
 const from = anchor ? anchor[0] : EMPTY_TREE;
 
 // The working tree, not HEAD: at a Stop the code that closed the milestone is often still
-// uncommitted, and a note that cannot see it is a note about the wrong pile.
+// uncommitted, and a note that cannot see it is a note about the wrong pile. Untracked files
+// are left out: scratch output and build products are untracked too, and they are no pile.
+// A new ticket file still names a ticket that rode in the pile, so the board's own are read.
 const changed = new Set();
-for (const r of [git("diff", "--name-only", from), git("ls-files", "--others", "--exclude-standard")])
+for (const r of [git("diff", "--name-only", from), git("ls-files", "--others", "--exclude-standard", "--", ".factory/tickets")])
   if (r.status === 0) for (const f of (r.stdout || "").split("\n")) if (f.trim()) changed.add(f.trim());
 
 const isTest = (f) => /(^|\/)(tests?|spec|__tests__)\//.test(f) || /\.(test|spec)\.[a-z]+$/.test(f);
+// Prose and agent skills have no test to name them, and a note about them repeats forever.
+const isProse = (f) => /\.(md|mdx|markdown)$/i.test(f) || /(^|\/)\.[^/]+\/skills\//.test(f);
 
 const tickets = new Set();
 const code = [];
 for (const f of [...changed].sort()) {
   const t = f.match(/^\.factory\/tickets\/[a-z-]+\/([A-Z]\d{3})/);
   if (t) tickets.add(t[1]);
-  if (f.startsWith(".factory/")) continue;
+  if (f.startsWith(".factory/") || isProse(f)) continue;
   code.push(f);
 }
-const touched = code.filter((f) => !isTest(f));
+// A file .gitattributes marks linguist-generated is written by a tool, not by the work.
+const generated = new Set();
+if (code.length) {
+  // Paths on stdin: a diff against the empty tree can name more files than one argv holds.
+  const attrs = (spawnSync("git", ["check-attr", "-z", "--stdin", "linguist-generated"],
+    { cwd: root, input: code.join("\0"), encoding: "utf8", timeout: 10_000, maxBuffer: 32 * 1024 * 1024 }).stdout || "").split("\0");
+  for (let i = 0; i + 2 < attrs.length; i += 3) if (["set", "true"].includes(attrs[i + 2])) generated.add(attrs[i]);
+}
+const touched = code.filter((f) => !isTest(f) && !generated.has(f));
 
 // A changed file no test names. Not proof it is untested - a test can exercise a module it
 // never spells - but it is the honest cheap signal, and it is the one worth looking at.
