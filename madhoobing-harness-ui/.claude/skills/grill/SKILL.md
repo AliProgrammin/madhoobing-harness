@@ -1,6 +1,6 @@
 ---
 name: grill
-description: Turn a vague requirement into something buildable by alternating grilling with research, so most open questions get answered without asking the user. Use before writing tickets, when a request is underspecified, at the start of a milestone, when a plan still has open questions, or when a feature has a UI that should be mocked before it is built.
+description: Use when a request has unresolved product behavior, conflicting requirements, uncertain scope or access, costly design choices, security or data-integrity decisions, or an unplanned UI. Do not reopen a clear approved ticket unless new facts change its scope or authority.
 menu: turning a vague requirement into buildable tickets, by research before asking
 order: 1
 harness: true
@@ -8,113 +8,71 @@ harness: true
 
 # Grill
 
-A requirement arrives underspecified. **Grilling** is the interrogation that turns it into something
-you can build without guessing.
+Settle the choices that change the outcome. An approved ticket with clear acceptance criteria is
+already a plan. Check it against the current request and access, then build without another
+research round, mock offer or approval. This does not waive safety or verification.
 
-The loop is grill -> research -> grill -> research. You alternate because every answer changes what
-is worth asking next, and a question you could answer yourself is one the user should never see.
+## 1. Inspect the known work
 
-Run it until the requirement is settled, then write tickets.
+Read the request, active ticket, relevant source, tests, README and CI. Read the memory Index,
+then use `factory memory show` for relevant decisions; do not read the whole memory file.
+Use existing behavior and settled decisions before proposing new choices.
 
-## 1. Grill the requirement
+List only unresolved questions that can change scope, acceptance criteria, access, safety or a
+costly-to-reverse decision. Include relevant edge cases: empty, large, concurrent, offline,
+unauthorized and already-existing inputs. Separate facts from decisions only the user can make.
 
-List every question whose different answers would change what you build. Push on:
+## 2. Research the unresolved facts
 
-- **Scope** - what is explicitly not included?
-- **Behaviour at the edges** - empty, huge, concurrent, offline, unauthorised, already exists.
-- **Contradictions** - two parts of the request that cannot both be true.
-- **Silent assumptions** - what is being taken for granted that might not hold here?
-- **Done** - what observable thing proves this worked?
+Start with repository evidence and project decisions. For facts not answered there, use current
+primary dependency documentation, then other relevant sources. Browse when the user asks for it
+or when a current external fact needs verification. Do not research settled choices again.
 
-Then split the list in two: questions **research can answer**, and questions **only the user can
-answer** because they are product decisions.
+Collect all access before the handoff, because the user is gone after it. List each account
+step, credential and dev test login the work needs. Check each one with read-only checks.
+Credentials grant access, not scope. Do not spend credits, deploy or change external state merely
+to test access. Check that each access can renew itself: find how long a token or session lives
+and how it refreshes. Put missing access, and access that cannot renew without the user, into the
+user-question list. When the user pastes a secret and tells you to keep it, write it to
+`.factory/credentials.md`. Never print it.
 
-**Done when:** every question is in one of those two piles. A question you cannot place is a
-question you have not made specific enough.
+Stop research when each material question has evidence or a specific question for the user.
+A new fact earns another pass only if it can change scope, acceptance, access, safety or a costly
+decision. Unrelated questions do not extend the loop.
 
-## 2. Research
+## 3. Ask and agree
 
-Answer the first pile yourself. In order, stopping when you have it:
+Ask remaining decisions in one batch. Give the smallest useful option first, then larger ones,
+with tradeoffs and a recommendation. Ask nothing the repository already answers. Order, priority
+and reversible choices are not questions: take a default and record it with `factory memory add`.
+Asking ends the turn once independent work is done. AGENTS.md "Questions and defaults" has the
+full rule.
+For a new visible interface, offer a local mock once through `design-mock`; respect the answer.
+Do not repeat an agreed mock or a declined offer.
 
-- **The internet.** How similar things are built, and what the best practice is.
-- **The codebase.** How does it already solve this shape of problem? Existing conventions beat your
-  defaults.
-- **The project's own docs**, README, CI config, and `.factory/memory.md` for decisions already made.
-- **Dependency docs**, for what the libraries in use actually support.
-- **The web**, for anything still open.
+Write observable Done-when lines. Use end-to-end slices that a person can see or run; the
+`harness-cli` skill owns ticket and milestone formats. Record durable user decisions through
+`factory memory add` or `supersede`.
 
-Then check the access the work will need: the accounts, services, repositories, API keys and
-permissions. Try each one now. A missing one is a question for the user pile, asked in the same
-batch as the product decisions. Met mid-build instead, it stops the work with nobody there to
-answer.
+Use `plan-review` to show the plan locally and get one approval. Keep pages on this machine.
+In unattended cloud mode, write the plan into the ticket, record questions with `ticket wait`,
+and follow the approved scope; there is no person present to approve.
 
-**Done when:** every research question is answered with a source you can point at, or proven
-unanswerable and moved to the user pile, and every access the work needs is tried or asked for.
-
-## 3. Grill again
-
-Research always creates new questions. An answer that closes one branch opens two more, and the
-second round is usually where the real ambiguity surfaces.
-
-Go back to step 1 with what you now know.
-
-**Done when:** a full round produces no new research questions. Not when you are bored of the loop.
-
-## 4. Ask the user once
-
-Batch every remaining product decision into a single message. Do not trickle them out one at a
-time.
-
-For each: state the question, the options you found, what each costs, and your recommendation.
-A question with no recommendation attached is more work for the user than it should be.
-
-**Done when:** you have asked once and got answers, or the pile was empty and you asked nothing.
-
-## 5. Design it, if a user will see it
-
-A settled requirement is not a settled interface: two people can agree on every line of "Done when"
-and still picture different screens.
-
-Ask once and offer: *"This has a UI. Want a mock before I build it?"* A mock costs one round trip
-and buys back the far more expensive one where the feature is built and looks wrong. Take their
-answer either way, and use the `design-mock` skill if they want one.
-
-**Done when:** they have walked an agreed mock, or said they did not want one.
-
-## 6. Write it down
-
-Turn the settled requirement into tickets. Each "Done when" line comes from the grilling: it is
-the observable answer to "what proves this worked".
-
-Cut the tickets as vertical slices, never as layers. A slice crosses every layer the feature needs -
-data, service, UI - and ends in something a person can see or run. The first slice is the thinnest
-path through all of them, a tracer bullet, and the later slices widen it. A ticket named after a
-layer ("the API returns the list", "the schema", "the frontend") is the smell: an agent builds it
-layer by layer, gets no feedback until the last one, and the person reviews nothing real until the
-end. A slice a day beats a layer a week.
-
-Record any product decision the user made in `.factory/memory.md` as you go.
-
-**Done when:** the tickets cover the whole requirement, and someone who was not in the conversation
-could build from them.
-
-## 7. Show the plan, get the one go, say so
-
-Put the plan in front of the user as a page they can annotate: the `plan-review` skill has the
-how. This is the one approval, and it comes at the end of grilling, not as a second stop later.
-Apply what they mark, and when they say go, print exactly this line:
+When approved, print:
 
 ```
 Grilling done. Moving to implementing.
 ```
 
-That line is the handoff. From it on, the user can leave: you do not stop for a question grilling
-could have asked. A question that truly could not have been asked goes through
-`./factory ticket wait`, and the rest of the goal goes on.
+Move the first ticket to in-progress. After handoff, follow "Questions and defaults": a wait only
+for a ticket that cannot pass without the answer, with your default named in it. Do not request
+approval again for unchanged work. A new external target or security decision is not covered by
+an old approval.
 
-**Done when:** the user said go, the line is printed, and the first ticket is in progress.
+## Pressure checks
 
-## The point
-
-Every question you answer by research is a round trip the user did not have to make. Grill the
-user for the details only they can give.
+- "It is urgent and approved." Start the clear ticket; still reproduce defects, run checks and
+  apply the risk-based review rule.
+- "The lead said ship, but the tenant boundary is unclear." Settle that boundary before the
+  affected action; urgency does not define access or authorize a new target.
+- "We already built it." Existing effort does not replace acceptance evidence or permission.

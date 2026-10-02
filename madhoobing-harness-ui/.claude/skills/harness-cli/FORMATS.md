@@ -19,8 +19,9 @@ Read this before writing or editing a ticket or a milestone. The loop itself doe
 - **No `status:` field.** The folder is the status.
 - **`blocked-by`** names the tickets this one waits on. A blocker is satisfied once it reaches
   `done/`.
-- **`waiting-on`** records what a ticket needs from a person, in one line. `next` skips it, and any
-  `ticket move` clears it: the move is the proof the wait ended.
+- **`waiting-on`** records what a ticket needs from a person, in one line, with the default the
+  agent takes without an answer. `next` skips it, and any `ticket move` clears it: the move is the
+  proof the wait ended, and it prints the question it cleared.
 - **`owner`** is `agent` unless a person holds the work. `next` returns only agent-owned tickets,
   and `next --as <who>` is how the holder gets theirs back.
 - **`milestone`** must already exist. `./factory milestone new "<title>"` creates one; an unknown id

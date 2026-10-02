@@ -16,7 +16,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/board-commit.mjs\"",
-            "timeout": 20,
+            "timeout": 60,
             "statusMessage": "Committing the board"
           }
         ]

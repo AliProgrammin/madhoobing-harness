@@ -8,8 +8,8 @@ harness: true
 
 # The factory CLI
 
-`factory` holds this project's work: tickets, milestones, and what comes next. It does not run your
-checks, and it does not gate you. It answers one question well: what should I be doing right now.
+`factory` holds this project's work: tickets, milestones, and what comes next. It runs checks only
+for `./factory verify run`, and it does not gate you. It answers one question: what to do now.
 
 ## Learn the surface first
 
@@ -56,11 +56,29 @@ tool, then collect and verify its result before ending the task. A timeout or a 
 is not a handoff. Use `ticket block` for a dependency on another ticket and `ticket wait` for
 something a person must supply. Neither command is a substitute for awaiting your own live work.
 
+## Check receipts
+
+Two kinds of receipt exist. `./factory verify run "<command>"...` is the one the CLI writes
+itself: it runs each check in the project root, records the real exit code and duration, the
+full commit, the worktree state and the machine, and writes
+`.factory/artifacts/verify-<label>.json`. A failing check makes the result `fail` and the
+command exits 1. Run it at a boundary with the project's full checks, commit the receipt, and
+the push reminder anchors on that revision. Use `--scope <paths>` for a receipt that proves one
+surface only; it never moves the anchor. Use `--label <id>` to name the file after the milestone.
+
+`./factory ticket checks <id> --receipt <path>` records caller-reported JSON evidence on a
+ticket. The CLI does not execute that command. Include `command`, `environment`, `revision`
+(the full git commit ID), `worktree` (`clean` or a SHA256 digest), `scope` (a nonempty array),
+`exitCode: 0`, `startedAt` (an ISO timestamp) and `durationMs`. Keep secrets out of it.
+A ticket receipt never grants reuse and never advances the repository anchor. Check that source,
+dependencies, environment and acceptance criteria still match before using earlier evidence.
+
 ## The progress report
 
 The user reads `.factory/progress.md`, not the tickets. When a ticket lands in `done`, run
 `./factory report --ticket <id> "<what they asked for, in their words>" "<bullet>" "<bullet>"`.
-Bullets say what works now, what comes next, and what needs them, in plain words. The command
+Bullets say what works now, what comes next, and what needs them, in plain words. Say where each
+result runs: "live on <environment>" or "not live yet". The command
 keeps the report at the top of the file, newest first, and the Stop hook commits it with the rest
 of the board. Then put the same bullets in your reply to the user, word for word. The command's
 output is a tool result, and the user does not see tool results.
@@ -75,25 +93,41 @@ written as `undefined`.
 `./factory milestone show <id>` is how a fresh session orients: it prints the milestone and its
 tickets grouped by status, so you can see what it is and where it stands in one command.
 
-A returned item is not a moment to check in: take it. Every result carries a `hint` with the exact
-command to run next, so there is never a guess about the next move. The reason `next` exists is so
-the work continues without a human in the loop for every step.
+A returned item that belongs to the session goal is not a moment to check in: take it. Every
+result carries a `hint` with the exact command to run next, so there is never a guess about the
+next move. The reason `next` exists is so the work continues without a human in the loop for
+every step.
 
 **Done when:** the session goal and its required jobs and reviews are complete, or every remaining
 item has a real recorded blocker. Before the handoff, an unapproved plan can also be a stop.
 
 ## Where you genuinely stop and ask
 
-Before the handoff, settle the plan with the user. After it, record a new question through
-`./factory ticket wait <id> "<what>"` and carry on with the rest of the goal. Do not wait for a
-second approval for work the user already approved. A running agent or render is not a question.
+AGENTS.md "Questions and defaults" is the rule. Before the handoff, settle the plan with the user.
+After it, an order, a priority or a reversible choice gets a default and `./factory memory add`.
+Only a ticket that cannot pass without the answer gets `./factory ticket wait <id> "<question> -
+default: <what you do>"`. Do not wait for a second approval for work the user already approved.
+A running agent or render is not a question.
 
-## Cloud mode
+## Work modes
 
-`.factory/config` holds the harness's own switches, one `key: value` a line. `mode: local` is the
-default and means a person is at the keyboard. `mode: cloud` means nobody is: the harness runs on
-a machine, and what it would have said to the user goes out through `.factory/state/outbox.jsonl`
-instead, one JSON object a line, for a bridge to read.
+`.factory/config` holds the harness switches, one `key: value` per line. The mode describes
+how the user works with the agent. It does not describe the machine location.
+
+- `mode: local` is the default. The user works directly with the agent, including through
+  the browser-hosted Harness on a remote machine.
+- `mode: cloud` means unattended work, such as the optional Orbit factory. Questions and
+  reports go to `.factory/state/outbox.jsonl`, one JSON object per line, for a bridge to read.
+
+Direct work and unattended work must use separate checkouts, boards, and agent sessions.
+Do not connect the Orbit bridge to an interactive checkout. The web UI does not need the
+bridge or its codebase registration.
+
+Both modes use the same `./factory`, `.factory/`, `AGENTS.md`, skills, and host adapters.
+The repository must track these files for a clone to include them. Use `factory init`
+for a clone without them, or `factory update` for an existing harness project.
+
+## Unattended output and guards
 
 - `./factory ticket wait <id> "<what>" [--to requester|admin]` appends
   `{ kind: "question", to, ticket, text, at }`. Without `--to`, a question about access,
@@ -105,10 +139,13 @@ instead, one JSON object a line, for a bridge to read.
 
 Two PreToolUse hooks do the refusing, and both do nothing in local mode. `AskUserQuestion` is
 denied, its text is sent to the outbox, and the answer tells you to record it with `ticket wait`
-and go on. Bash is denied for `git push --force`, a push to `main` or `master`, `rm -rf` outside
+and go on. Bash is denied for `git push --force`, `rm -rf` outside
 the project, `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`, `terraform destroy`, `sst remove`, and any
 command naming a stage called `prod` or `production`. `deploy: staging` in the config names the
-one environment you may deploy to unasked.
+one environment you can deploy to without another approval. A normal push to `main` or `master`
+is not on this hook's refusal list. Agent permissions and service access still apply in both modes.
+A user request or ticket must authorize the deployment target. Changing the mode does not grant
+permission to deploy.
 
 ## Statuses
 
@@ -138,6 +175,10 @@ Claude Code - and a move to `todo` clears it. `next --session <id>` walks past a
 another session holds and returns free work; the stop hook passes its own session id. The ticket
 still counts for its milestone. Moving a held ticket to `in-progress` again from another session is
 the deliberate takeover, and the command says whose it was.
+Each factory command writes a heartbeat for its session under `.factory/state/`. A session with no
+heartbeat for 30 minutes holds nothing: `next` returns its ticket as free work and says whose it
+was. Take over a ticket only from a session that is dead by that rule. `./factory status` shows
+when each session last ran a command. AGENTS.md names what else refreshes a heartbeat on each host.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket that needs the user - a review gate before the
@@ -203,8 +244,11 @@ marker, because asking for work starts the next goal. `next --peek` is the read-
 to look at the board without resuming.
 
 `./factory goal done "<what you finished>"` is how a session ends a goal while the board still
-holds another goal's work: the stop hook lets that session go, and only that session. `pause` is
-the user's stop and silences every session, so it is never an answer to a push.
+holds another goal's work: the stop hook lets that session go, and only that session. The CLI
+refuses it while a milestone of the goal still has work this session can build. When the user says
+"cont" or "continue", run `./factory goal continue`: the goal is then every active milestone.
+It also clears this session's `goal done` marker, so the stop hook pushes again.
+`pause` is the user's stop and silences every session, so it is never an answer to a push.
 
 `next` scans the ticket folders, skips anything whose `blocked-by` is not all in `done/`, and
 returns the first item that is left. Order is status rank, then id:
@@ -232,7 +276,7 @@ times with nothing moving on the board - finish it, or say what blocks it.
 
 `action` is one of three:
 
-- **`implement`** - work to do. Take it.
+- **`implement`** - work to do. Take it when it belongs to the session goal.
 - **`plan`** - there is no open work. This is not a reason to stop. Read the `hint`: on an empty
   board it tells you to check whether this project already records work or decisions somewhere
   other than `.factory/tickets/`, because an empty board in an existing project usually means the backlog is

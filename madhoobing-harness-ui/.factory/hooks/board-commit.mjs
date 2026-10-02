@@ -63,7 +63,9 @@ try {
   // A pathspec commit takes these paths' state and leaves anything the user
   // staged elsewhere staged and uncommitted. No author flags: the commit is
   // under the user's own git identity, like every other commit here.
-  git("commit", "-q", "-m", msg, "--", ...PATHS);
+  // A commit can still fail - a pre-commit hook, a signing prompt. Then the board files this
+  // hook staged go back to unstaged, so they never ride into the user's next commit.
+  if (git("commit", "-q", "-m", msg, "--", ...PATHS).status !== 0) git("reset", "-q", "--", ...PATHS);
 } catch {
   // Never break the Stop flow.
 }

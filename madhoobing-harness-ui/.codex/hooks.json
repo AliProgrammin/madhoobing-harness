@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node .factory/hooks/codex.mjs",
+            "command": "node \"$(git rev-parse --show-toplevel)/.factory/hooks/codex.mjs\"",
             "timeout": 20,
             "statusMessage": "Checking the board"
           }

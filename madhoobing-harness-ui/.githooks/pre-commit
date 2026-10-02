@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Refuses a commit that stages .factory/credentials.md. That file holds the user's test logins
+# and the secrets an agent stored there on the user's word. .gitignore keeps it out of a plain
+# `git add`, but `git add -f` and an old tracked copy get past an ignore rule. This hook does
+# not let them through. Unlike commit-msg and pre-push beside it, it blocks: a secret in git
+# history is a leak that a later commit cannot undo.
+#
+# Reached through core.hooksPath - `git config core.hooksPath .githooks`, which
+# `factory init` and `factory update` set for you.
+#
+# Only the project's own file at the root is guarded. A copy in a subfolder, such as a template
+# placeholder, passes.
+#
+# A deletion passes, because `git rm --cached .factory/credentials.md` is the repair.
+set -u
+staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^\.factory/credentials\.md$')
+if [ -n "$staged" ]; then
+  printf 'pre-commit: refused. %s holds secrets and never goes into git.\n' "$staged" >&2
+  printf 'Unstage it: git rm --cached %s\n' "$staged" >&2
+  exit 1
+fi
+exit 0
