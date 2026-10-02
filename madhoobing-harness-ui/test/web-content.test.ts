@@ -1,6 +1,7 @@
-// Project files and dev-server previews come from a second port of the web host: a separate
-// origin, reached by an unguessable token in the path, with no login cookie. A page there
-// loads its own images, CSS and scripts, and it cannot open the app's socket or act as the app.
+// Project files come from a second port of the web host and dev-server previews from a third:
+// two separate origins, each reached by an unguessable token in the path, with no login cookie.
+// A files token opens one project. A page there loads its own images, CSS and scripts, and it
+// cannot open the app's socket, act as the app, or read project files from the preview.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { spawn, type ChildProcess } from 'node:child_process'
 import http from 'node:http'
@@ -12,16 +13,19 @@ import WebSocket from 'ws'
 import { chromium, type Browser } from 'playwright'
 
 const APP = path.resolve(import.meta.dirname, '..')
-const PORT = 8800 + Math.floor(Math.random() * 45) * 2
+const PORT = 8800 + Math.floor(Math.random() * 30) * 3
 const CONTENT = PORT + 1
+const PREVIEW = PORT + 2
 const BASE = `http://127.0.0.1:${PORT}`
 const CONTENT_BASE = `http://127.0.0.1:${CONTENT}`
+const PREVIEW_BASE = `http://127.0.0.1:${PREVIEW}`
 let base = ''
 let server: ChildProcess
 let dev: http.Server
 let devPort = 0
 let cookie = ''
 let id = ''
+let betaId = ''
 let browser: Browser
 
 // A page that shows whether its relative assets loaded and whether it reached the app's /ws.
@@ -36,6 +40,22 @@ try {
 } catch (e) { show('REFUSED') }
 </script></body></html>`
 const CSS = '.styled{color:rgb(0, 170, 0)}'
+// A page that tries to read each url in its query and shows what came back.
+const THIEF = `<!doctype html><html><body><pre id="out">trying</pre><script>
+const urls = JSON.parse(new URLSearchParams(location.search).get('u'))
+;(async () => {
+  const out = []
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { credentials: 'include' })
+      out.push(r.status + ' ' + (await r.text()))
+    } catch (e) {
+      out.push('ERR')
+    }
+  }
+  document.getElementById('out').textContent = JSON.stringify(out)
+})()
+</script></body></html>`
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
@@ -76,6 +96,12 @@ beforeAll(async () => {
   await fs.writeFile(path.join(report, 'page.html'), PROBE)
   await fs.writeFile(path.join(report, 'style.css'), CSS)
   await fs.writeFile(path.join(report, 'pic.png'), PNG)
+  await fs.writeFile(path.join(projects, 'alpha', 'secret.txt'), 'ALPHA-PRIVATE')
+  await fs.writeFile(path.join(projects, 'alpha', '.factory', 'credentials.md'), 'SECRET-CREDS-ALPHA')
+  await fs.mkdir(path.join(projects, 'alpha', '.git'))
+  await fs.writeFile(path.join(projects, 'alpha', '.git', 'config'), 'GIT-CONFIG-ALPHA')
+  await fs.mkdir(path.join(projects, 'beta', '.factory', 'tickets', 'todo'), { recursive: true })
+  await fs.writeFile(path.join(projects, 'beta', 'secret.txt'), 'BETA-PRIVATE')
   await fs.mkdir(path.join(base, 'user'))
 
   // A project's dev server: the probe at any page path, and an asset at a root path.
@@ -84,6 +110,15 @@ beforeAll(async () => {
     if (url.endsWith('style.css')) return res.writeHead(200, { 'content-type': 'text/css' }).end(CSS)
     if (url.endsWith('pic.png')) return res.writeHead(200, { 'content-type': 'image/png' }).end(PNG)
     if (url === '/root-asset.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end('// root asset')
+    if (url.startsWith('/thief')) return res.writeHead(200, { 'content-type': 'text/html' }).end(THIEF)
+    if (url === '/setc')
+      return res
+        .writeHead(200, {
+          'content-type': 'text/plain',
+          'cache-control': 'max-age=3600',
+          'set-cookie': ['harness_session=evil; Path=/', 'harness_preview=1.evil; Path=/', 'theirs=1; Path=/'],
+        })
+        .end('cookies set')
     res.writeHead(200, { 'content-type': 'text/html' }).end(PROBE)
   })
   await new Promise<void>((resolve) => dev.listen(0, '127.0.0.1', resolve))
@@ -91,14 +126,14 @@ beforeAll(async () => {
 
   server = spawn(
     path.join(APP, 'node_modules', '.bin', 'vite-node'),
-    ['src/server/index.ts', '--', '--projects', projects, '--port', String(PORT), '--content-port', String(CONTENT)],
+    ['src/server/index.ts', '--', '--projects', projects, '--port', String(PORT), '--content-port', String(CONTENT), '--preview-port', String(PREVIEW)],
     { cwd: APP, env: { ...process.env, HARNESS_USER_DATA: path.join(base, 'user') }, stdio: ['ignore', 'pipe', 'pipe'] },
   )
   await new Promise<void>((resolve, reject) => {
     let log = ''
     const read = (d: Buffer): void => {
       log += d
-      if (log.includes(`127.0.0.1:${PORT}`) && log.includes(`127.0.0.1:${CONTENT}`)) resolve()
+      if (log.includes(`127.0.0.1:${PORT}`) && log.includes(`127.0.0.1:${CONTENT}`) && log.includes(`127.0.0.1:${PREVIEW}`)) resolve()
     }
     server.stdout!.on('data', read)
     server.stderr!.on('data', read)
@@ -112,7 +147,9 @@ beforeAll(async () => {
     body: new URLSearchParams({ token, password: 'a long password' }),
   })
   cookie = setup.headers.getSetCookie()[0].split(';')[0]
-  id = (await call('projects:list')).data.find((p: { name: string }) => p.name === 'alpha').id
+  const list = (await call('projects:list')).data as { name: string; id: string }[]
+  id = list.find((p) => p.name === 'alpha')!.id
+  betaId = list.find((p) => p.name === 'beta')!.id
   browser = await chromium.launch()
 }, 60_000)
 
@@ -157,7 +194,7 @@ describe('the content origin', () => {
     expect((await fetch(`${CONTENT_BASE}/files/${id}/report/page.html`)).status).toBe(403)
     expect((await fetch(url.replace(token, wrong))).status).toBe(403)
     expect((await fetch(`${CONTENT_BASE}/`)).status).toBe(403)
-    expect((await fetch(`${CONTENT_BASE}/${wrong}/preview/${devPort}/`)).status).toBe(403)
+    expect((await fetch(`${PREVIEW_BASE}/${wrong}/preview/${devPort}/`)).status).toBe(403)
   })
 
   it('serves no project file and no preview on the app origin', async () => {
@@ -180,28 +217,130 @@ describe('the content origin', () => {
     await call('preview:navigate', `http://localhost:${devPort}/page.html`)
     const url = (await call('preview:current')).data as string
     const token = new URL(url).pathname.split('/')[1]
-    expect(url).toBe(`${CONTENT_BASE}/${token}/preview/${devPort}/page.html`)
+    expect(url).toBe(`${PREVIEW_BASE}/${token}/preview/${devPort}/page.html`)
     const res = await fetch(url)
     expect(res.status).toBe(200)
     expect(await res.text()).toContain('id="ws"')
     const remembered = res.headers.getSetCookie().find((c) => c.startsWith('harness_preview='))!
     expect(remembered).toBeTruthy()
     const jar = remembered.split(';')[0]
-    const root = await fetch(`${CONTENT_BASE}/root-asset.js`, { headers: { cookie: jar } })
+    const root = await fetch(`${PREVIEW_BASE}/root-asset.js`, { headers: { cookie: jar } })
     expect(await root.text()).toBe('// root asset')
-    expect((await fetch(`${CONTENT_BASE}/root-asset.js`)).status).toBe(403)
-    expect((await fetch(`${CONTENT_BASE}/root-asset.js`, { headers: { cookie: `harness_preview=${devPort}` } })).status).toBe(403)
+    expect((await fetch(`${PREVIEW_BASE}/root-asset.js`)).status).toBe(403)
+    expect((await fetch(`${PREVIEW_BASE}/root-asset.js`, { headers: { cookie: `harness_preview=${devPort}` } })).status).toBe(403)
+    // The files origin proxies nothing, even with the cookie.
+    expect((await fetch(`${CONTENT_BASE}/root-asset.js`, { headers: { cookie: jar } })).status).toBe(403)
     // A port the app was never told about stays closed.
-    expect((await fetch(`${CONTENT_BASE}/${token}/preview/1/`)).status).toBe(403)
+    expect((await fetch(`${PREVIEW_BASE}/${token}/preview/1/`)).status).toBe(403)
   })
 
-  it('never proxies the app or the content origin itself', async () => {
-    for (const port of [PORT, CONTENT]) {
+  it('never proxies the app or its own two other origins', async () => {
+    for (const port of [PORT, CONTENT, PREVIEW]) {
       await call('preview:navigate', `http://localhost:${port}/`)
       const url = (await call('preview:current')).data as string
       const token = new URL(url).pathname.split('/')[1]
-      expect((await fetch(`${CONTENT_BASE}/${token}/preview/${port}/`, { headers: { cookie } })).status).toBe(403)
+      expect((await fetch(`${PREVIEW_BASE}/${token}/preview/${port}/`, { headers: { cookie } })).status).toBe(403)
     }
+  })
+
+  it('serves no preview on the files origin and no file on the preview origin', async () => {
+    const file = await pageUrl()
+    const fileToken = new URL(file).pathname.split('/')[1]
+    await call('preview:navigate', `http://localhost:${devPort}/page.html`)
+    const preview = (await call('preview:current')).data as string
+    const previewToken = new URL(preview).pathname.split('/')[1]
+    expect(previewToken).not.toBe(fileToken)
+    expect((await fetch(`${CONTENT_BASE}/${fileToken}/preview/${devPort}/page.html`)).status).toBe(403)
+    expect((await fetch(`${CONTENT_BASE}/${previewToken}/preview/${devPort}/page.html`)).status).toBe(403)
+    expect((await fetch(`${PREVIEW_BASE}/${previewToken}/files/${id}/secret.txt`)).status).toBe(404)
+    expect((await fetch(`${PREVIEW_BASE}/${fileToken}/files/${id}/secret.txt`)).status).toBe(403)
+  })
+
+  it('a files token opens its own project and no other', async () => {
+    const alphaUrl = (await call('files:frame', id, 'secret.txt')).data as string
+    const betaUrl = (await call('files:frame', betaId, 'secret.txt')).data as string
+    const alphaToken = new URL(alphaUrl).pathname.split('/')[1]
+    const betaToken = new URL(betaUrl).pathname.split('/')[1]
+    expect(alphaToken).not.toBe(betaToken)
+    expect(await (await fetch(alphaUrl)).text()).toBe('ALPHA-PRIVATE')
+    expect(await (await fetch(betaUrl)).text()).toBe('BETA-PRIVATE')
+    const crossed = await fetch(`${CONTENT_BASE}/${alphaToken}/files/${betaId}/secret.txt`)
+    expect(crossed.status).toBe(403)
+    expect(await crossed.text()).not.toContain('BETA-PRIVATE')
+  })
+
+  it('never serves the credentials file or anything under .git', async () => {
+    const own = (await call('files:frame', id, 'secret.txt')).data as string
+    const prefix = own.slice(0, own.indexOf('/secret.txt'))
+    for (const rel of ['.factory/credentials.md', '.git/config', '.git/../.git/config', '.factory/./credentials.md', '.GIT/config', '.factory/CREDENTIALS.md']) {
+      const res = await fetch(`${prefix}/${rel.split('/').map(encodeURIComponent).join('/')}`)
+      expect([403, 404], rel).toContain(res.status)
+      expect(await res.text()).not.toMatch(/SECRET-CREDS|GIT-CONFIG/)
+    }
+    // An encoded slash reaches the route as one path, and is refused the same way.
+    expect(await (await fetch(`${prefix}/.git%2Fconfig`)).text()).not.toContain('GIT-CONFIG')
+    expect(await (await fetch(`${prefix}/.factory%2Fcredentials.md`)).text()).not.toContain('SECRET-CREDS')
+    // The app still hands out no url for them that works.
+    expect((await call('files:frame', id, '.factory/credentials.md')).ok).toBe(false)
+  })
+
+  it('drops a cookie from the dev server that names the session or the preview cookie', async () => {
+    await call('preview:navigate', `http://localhost:${devPort}/setc`)
+    const url = (await call('preview:current')).data as string
+    const res = await fetch(url)
+    expect(await res.text()).toBe('cookies set')
+    const set = res.headers.getSetCookie()
+    expect(set.some((c) => c.startsWith('harness_session='))).toBe(false)
+    expect(set.some((c) => c.includes('evil'))).toBe(false)
+    expect(set.some((c) => c.startsWith('theirs=1'))).toBe(true)
+    // The cookie the proxy sets itself stays.
+    expect(set.some((c) => /^harness_preview=\d+\./.test(c))).toBe(true)
+    // A root path that goes through the preview cookie drops them too.
+    const jar = set.find((c) => c.startsWith('harness_preview='))!.split(';')[0]
+    const root = await fetch(`${PREVIEW_BASE}/setc`, { headers: { cookie: jar } })
+    expect(root.headers.getSetCookie().map((c) => c.split('=')[0])).toEqual(['theirs'])
+  })
+
+  it('sends Cache-Control: no-store on file and preview responses', async () => {
+    expect((await fetch(await pageUrl())).headers.get('cache-control')).toBe('no-store')
+    await call('preview:navigate', `http://localhost:${devPort}/setc`)
+    const url = (await call('preview:current')).data as string
+    const res = await fetch(url)
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    const jar = res.headers.getSetCookie().find((c) => c.startsWith('harness_preview='))!.split(';')[0]
+    expect((await fetch(`${PREVIEW_BASE}/setc`, { headers: { cookie: jar } })).headers.get('cache-control')).toBe('no-store')
+    expect((await fetch(`${CONTENT_BASE}/nothing`)).headers.get('cache-control')).toBe('no-store')
+    expect((await fetch(`${PREVIEW_BASE}/nothing`)).headers.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('sign out', () => {
+  async function session(): Promise<string> {
+    const res = await fetch(`${BASE}/login`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ password: 'a long password' }),
+    })
+    return res.headers.getSetCookie()[0].split(';')[0]
+  }
+  const signedIn = async (c: string): Promise<boolean> =>
+    (await fetch(`${BASE}/login`, { headers: { cookie: c }, redirect: 'manual' })).status === 302
+
+  it('refuses /logout from a page on another origin, and the session stays', async () => {
+    const c = await session()
+    for (const origin of [CONTENT_BASE, PREVIEW_BASE, 'null', 'https://evil.example']) {
+      const res = await fetch(`${BASE}/logout`, { method: 'POST', redirect: 'manual', headers: { cookie: c, origin } })
+      expect(res.status, origin).toBe(403)
+      expect(await signedIn(c)).toBe(true)
+    }
+  })
+
+  it('signs out from the app origin', async () => {
+    const c = await session()
+    const res = await fetch(`${BASE}/logout`, { method: 'POST', redirect: 'manual', headers: { cookie: c, origin: BASE } })
+    expect(res.status).toBe(302)
+    expect(await signedIn(c)).toBe(false)
   })
 })
 
@@ -231,5 +370,40 @@ describe('a page on the content origin, in a real browser that holds the session
     await call('preview:navigate', `http://localhost:${devPort}/page.html`)
     const url = (await call('preview:current')).data as string
     expect(await probe(url)).toEqual({ ws: 'REFUSED', pic: 1, color: 'rgb(0, 170, 0)' })
+  }, 30_000)
+
+  // verify-B047 finding 1: a dev-server page held the token and read every project's files.
+  it('a dev-server page through the preview reads no project file, its own or another', async () => {
+    const own = (await call('files:frame', id, 'secret.txt')).data as string
+    const fileToken = new URL(own).pathname.split('/')[1]
+    await call('preview:navigate', `http://localhost:${devPort}/thief`)
+    const url = (await call('preview:current')).data as string
+    const previewToken = new URL(url).pathname.split('/')[1]
+    // What a page there could try: its own origin under its own token, a root path that the
+    // preview cookie sends on, and the files origin - even with a files token it got somehow.
+    const tries = [
+      `/${previewToken}/files/${id}/secret.txt`,
+      `/${previewToken}/files/${betaId}/secret.txt`,
+      `/${previewToken}/files/${id}/.factory/credentials.md`,
+      `/files/${id}/secret.txt`,
+      `/${fileToken}/files/${id}/secret.txt`,
+      `${CONTENT_BASE}/${previewToken}/files/${id}/secret.txt`,
+      `${CONTENT_BASE}/${fileToken}/files/${id}/secret.txt`,
+      `${CONTENT_BASE}/${fileToken}/files/${id}/.factory/credentials.md`,
+      `${CONTENT_BASE}/${fileToken}/files/${betaId}/secret.txt`,
+      // The control: a url the page may read, so a fetch that fails is the rule, not the page.
+      `/${previewToken}/preview/${devPort}/root-asset.js`,
+    ]
+    const context = await browser.newContext()
+    const [name, value] = cookie.split('=')
+    await context.addCookies([{ name, value, domain: '127.0.0.1', path: '/' }])
+    const page = await context.newPage()
+    await page.goto(`${url}?u=${encodeURIComponent(JSON.stringify(tries))}`)
+    await page.waitForFunction(() => document.getElementById('out')?.textContent !== 'trying', null, { timeout: 15_000 })
+    const out = JSON.parse((await page.locator('#out').textContent()) ?? '[]') as string[]
+    await context.close()
+    expect(out.pop()).toBe('200 // root asset')
+    expect(out).toHaveLength(tries.length - 1)
+    for (const got of out) expect(got).not.toMatch(/PRIVATE|SECRET-CREDS/)
   }, 30_000)
 })

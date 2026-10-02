@@ -97,24 +97,29 @@ token the server wrote to `~/.harness-ui/setup-token`, then the password. After 
 browser signs in once, and `Sign out` in the top bar ends that session. Behind an https
 proxy the cookie is marked Secure; pass `--secure-cookies` to force it.
 
-Project files and dev-server previews come from a second port, the content origin
-(`--content-port`, default the app port + 1, on the same `--host`). That is another origin, so
-a project page cannot open the app's `/ws` or act as the app. The content origin asks for no
-cookie: each path starts with a token that the server makes new at each start and gives only to
-signed-in pages, as `/<token>/files/<project>/<path>` and `/<token>/preview/<port>/<path>`. A
-request with no token or a wrong one gets 403. A page there loads its relative images, CSS and
-scripts. Project HTML and SVG files also run in a sandbox, so they cannot read other project
-files with `fetch` or open `localStorage`.
+Project files come from a second port, the content origin (`--content-port`, default the app
+port + 1). Dev-server previews come from a third port, the preview origin (`--preview-port`,
+default the app port + 2). Both listen on the same `--host`. Each is another origin, so a page
+there cannot open the app's `/ws` or act as the app, and a dev-server page cannot read project
+files. Neither origin asks for a cookie: each path starts with a token that only signed-in pages
+get. Files are `/<token>/files/<project>/<path>`, and that token opens that one project. Previews
+are `/<token>/preview/<port>/<path>`, under a token of their own. The server makes the tokens new
+at each start. A request with no token or a wrong one gets 403. A page there loads its relative
+images, CSS and scripts. Project HTML and SVG files also run in a sandbox, so they cannot read
+other files with `fetch` or open `localStorage`. The content origin never serves
+`.factory/credentials.md` or anything under `.git/`. No response from either origin goes into a
+cache (`Cache-Control: no-store`).
 
 On the web the Browser tab is a frame: a `http://localhost:<port>` url handed over or typed
-opens as `/<token>/preview/<port>/` on the content origin, proxied to that port, so a project's
+opens as `/<token>/preview/<port>/` on the preview origin, proxied to that port, so a project's
 dev server works from a phone. Only ports the app was told about are proxied, and never the
-server's own two ports.
+server's own three ports. The proxy drops a cookie from the dev server that names the app's
+session or preview cookie. `/logout` refuses a request from a page on another origin.
 
-The page finds the content origin from the address the browser used: the same host on the
-content port. Behind a proxy that gives the content port its own public url, pass it:
-`--content-origin https://files.example.com`. The proxy must forward that url to the content
-port with all headers, cookies, query strings and WebSockets.
+The page finds both origins from the address the browser used: the same host on their ports.
+Behind a proxy that gives each port its own public url, pass them:
+`--content-origin https://files.example.com --preview-origin https://preview.example.com`. The
+proxy must forward each url to its port with all headers, cookies, query strings and WebSockets.
 
 `npm run check` drives the real app through Playwright's Electron runner with the window
 rendered offscreen, so it can run while you work. It covers the dashboard and panels, the
@@ -131,6 +136,6 @@ src/main/       the only process that touches disk, herdr, or the CLI
   lavish.ts     reads Lavish's own state to list review sessions
   files.ts      the tree and viewers, refused outside the project
 src/renderer/   React, and no filesystem access at all
-src/server/     the web host: one WebSocket for the calls, and a second port for project files and previews
+src/server/     the web host: one WebSocket for the calls, a second port for project files, a third for previews
 resources/harness/  the harness the app creates projects with
 ```

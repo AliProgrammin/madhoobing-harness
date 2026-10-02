@@ -362,13 +362,17 @@ The runner serves the Harness app itself at `https://d2s1isbdxjbrjf.cloudfront.n
 terminal is a herdr session on the runner (`herdr-session@<project>.service`); the todo project's
 session has a tab that attaches the bridge's tmux session `todo`.
 
-The app serves project files and dev-server previews from a second port, the content origin
-(8081 next to `--port 8080`). Through CloudFront that port needs its own public url, or project
-pages and the Browser tab do not load on the runner. The runner needs three changes for it:
+The app serves project files from a second port, the content origin (8081 next to
+`--port 8080`), and dev-server previews from a third, the preview origin (8082). Through
+CloudFront each port needs its own public url, or project pages and the Browser tab do not load
+on the runner. The runner needs these changes for it:
 
 - a second CloudFront distribution with the same settings as the first, with origin port 8081;
-- a security group rule for tcp 8081 from the CloudFront origin-facing prefix list alone;
-- `--content-origin https://<the second distribution>.cloudfront.net` on the `harness-ui.service`
+- a third CloudFront distribution with the same settings, with origin port 8082;
+- security group rules for tcp 8081 and tcp 8082 from the CloudFront origin-facing prefix list
+  alone;
+- `--content-origin https://<the second distribution>.cloudfront.net` and
+  `--preview-origin https://<the third distribution>.cloudfront.net` on the `harness-ui.service`
   command line.
 
 `harness-ui.service` carries `KillMode=process`. The app starts a herdr server for a project that

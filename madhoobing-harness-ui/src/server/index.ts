@@ -6,7 +6,7 @@
 // from here is {event, payload}. Every channel in the core table is a request; the
 // desktop-only channels get their web answers below.
 import http from 'node:http'
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createReadStream, promises as fs } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -35,10 +35,13 @@ function arg(name: string, fallback = ''): string {
 const ROOT = path.resolve(arg('projects'))
 const PORT = Number(arg('port', '8080'))
 const HOST = arg('host', '127.0.0.1')
-// Project files and dev-server pages come from a second port: another origin, so a page there
-// is never this app. Behind a proxy that gives that port its own public url, name the url.
+// Project files come from a second port and dev-server pages from a third: two more origins,
+// so a page there is never this app, and a dev-server page is never the files. Behind a proxy
+// that gives each port its own public url, name the urls.
 const CONTENT_PORT = Number(arg('content-port', String(PORT + 1)))
 const CONTENT_ORIGIN = arg('content-origin').replace(/\/+$/, '')
+const PREVIEW_PORT = Number(arg('preview-port', String(PORT + 2)))
+const PREVIEW_ORIGIN = arg('preview-origin').replace(/\/+$/, '')
 const SECURE_COOKIES = process.argv.includes('--secure-cookies')
 // Behind a proxy that appends the visitor's address to x-forwarded-for (CloudFront does), the
 // last entry is the honest one. Anywhere else the header is the visitor's own claim.
@@ -46,74 +49,94 @@ const TRUST_PROXY = process.argv.includes('--trust-proxy')
 const USER_DATA = process.env.HARNESS_USER_DATA || path.join(os.homedir(), '.harness-ui')
 if (!arg('projects')) {
   console.error(
-    'usage: node out/server/index.mjs --projects <dir> [--port 8080] [--host 127.0.0.1] [--content-port <port + 1>] [--content-origin <url>] [--secure-cookies] [--trust-proxy]',
+    'usage: node out/server/index.mjs --projects <dir> [--port 8080] [--host 127.0.0.1] [--content-port <port + 1>] [--content-origin <url>] [--preview-port <port + 2>] [--preview-origin <url>] [--secure-cookies] [--trust-proxy]',
   )
   process.exit(2)
 }
 await fs.mkdir(ROOT, { recursive: true })
 await fs.mkdir(USER_DATA, { recursive: true, mode: 0o700 })
 
-/* ── the content origin's address ──────────────────────────────────────── */
-// The content origin asks for no login: the path carries a token, made new at each start and
-// known only to signed-in pages. `/<token>/files/...` and `/<token>/preview/<port>/...`.
-const TOKEN = randomBytes(32).toString('base64url')
-const CONTENT_PREFIX = `/${TOKEN}`
+/* ── the addresses of the files and the previews ───────────────────────── */
+// Neither origin asks for a login: the path carries a token, known only to signed-in pages.
+// Files are `/<token>/files/<project>/...`, and the token opens that one project: an HMAC of
+// the project id under a secret made new at each start. Previews are
+// `/<token>/preview/<port>/...`, under a token of their own, made new at each start.
+const SECRET = randomBytes(32)
+const PREVIEW_TOKEN = randomBytes(32).toString('base64url')
+const PREVIEW_PREFIX = `/${PREVIEW_TOKEN}`
 
-function tokenOk(given: string): boolean {
+function filesToken(id: string): string {
+  return createHmac('sha256', SECRET).update(id).digest('base64url')
+}
+
+function same(given: string, expected: string): boolean {
   const a = Buffer.from(given)
-  const b = Buffer.from(TOKEN)
+  const b = Buffer.from(expected)
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-/** The content origin as the browser behind this request reaches it: the named url, or the
- *  same host on the content port. */
-function contentBase(req: http.IncomingMessage): string {
-  if (CONTENT_ORIGIN) return CONTENT_ORIGIN
-  const u = new URL(`${overHttps(req) ? 'https' : 'http'}://${req.headers.host || `${HOST}:${PORT}`}`)
-  u.port = String(CONTENT_PORT)
-  return u.origin
+/** `/<token>/files/<id>/...` whose token is that project's. */
+const FILES_PATH = /^\/([^/?#]+)\/files\/([^/?#]+)\//
+function filesPathOk(pathname: string): boolean {
+  const m = FILES_PATH.exec(pathname)
+  return !!m && same(m[1], filesToken(m[2]))
 }
 
-/** A path on the content origin, made a full url for one browser. */
-function absolute(base: string, url: string): string {
-  return url.startsWith(CONTENT_PREFIX + '/') ? base + url : url
+/** The files and the preview origins as the browser behind this request reaches them: the
+ *  named urls, or the same host on their ports. */
+type Bases = { files: string; preview: string }
+function originOn(req: http.IncomingMessage, port: number, named: string): string {
+  if (named) return named
+  const u = new URL(`${overHttps(req) ? 'https' : 'http'}://${req.headers.host || `${HOST}:${PORT}`}`)
+  u.port = String(port)
+  return u.origin
+}
+function basesOf(req: http.IncomingMessage): Bases {
+  return { files: originOn(req, CONTENT_PORT, CONTENT_ORIGIN), preview: originOn(req, PREVIEW_PORT, PREVIEW_ORIGIN) }
+}
+
+/** A path on the files or the preview origin, made a full url for one browser. */
+function absolute(bases: Bases, url: string): string {
+  if (url.startsWith(PREVIEW_PREFIX + '/')) return bases.preview + url
+  if (filesPathOk(url)) return bases.files + url
+  return url
 }
 
 /* ── the host ──────────────────────────────────────────────────────────── */
-// Each socket keeps the content origin its browser reaches.
-const sockets = new Map<WebSocket, string>()
+// Each socket keeps the files and preview origins its browser reaches.
+const sockets = new Map<WebSocket, Bases>()
 function broadcast(event: string, payload?: unknown): void {
-  for (const [s, base] of sockets) {
-    const value = typeof payload === 'string' ? absolute(base, payload) : payload
+  for (const [s, bases] of sockets) {
+    const value = typeof payload === 'string' ? absolute(bases, payload) : payload
     if (s.readyState === s.OPEN) s.send(JSON.stringify({ event, payload: value }))
   }
 }
 
 /** Where the browser tab is meant to be: the page keeps a frame on it. A project's own
  *  dev server lives on the VM, so `http://localhost:<port>/x` is rewritten to
- *  `/<token>/preview/<port>/x` on the content origin and proxied, which is how a phone
+ *  `/<token>/preview/<port>/x` on the preview origin and proxied, which is how a phone
  *  reaches it. `told` is every port the app was told about this way - by a handoff from a
  *  project in the folder, or by the signed-in user in the address bar - and the only ports
  *  the proxy serves. A port that appears only in a request url is refused, and so are this
- *  server's own two ports. */
+ *  server's own three ports. */
 let previewUrl = ''
 const told = new Set<number>()
 const LOCAL_URL = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::(\d+))?(\/.*)?$/i
 
-/** A url as the preview keeps it: a content url handed back keeps its path, whatever origin
- *  the browser reached it on, and a local port becomes a path on the content origin. */
+/** A url as the preview keeps it: a files or preview url handed back keeps its path, whatever
+ *  origin the browser reached it on, and a local port becomes a path on the preview origin. */
 function contentPath(url: string): string {
   try {
     const u = new URL(url)
-    if (u.pathname.startsWith(CONTENT_PREFIX + '/')) return u.pathname + u.search + u.hash
+    if (u.pathname.startsWith(PREVIEW_PREFIX + '/') || filesPathOk(u.pathname)) return u.pathname + u.search + u.hash
   } catch {
     // Not a full url: it stays as it is.
   }
   const local = LOCAL_URL.exec(url)
   if (!local) return url
   const port = Number(local[1] ?? 80)
-  if (port !== PORT && port !== CONTENT_PORT) told.add(port)
-  return `${CONTENT_PREFIX}/preview/${port}${local[2] || '/'}`
+  if (port !== PORT && port !== CONTENT_PORT && port !== PREVIEW_PORT) told.add(port)
+  return `${PREVIEW_PREFIX}/preview/${port}${local[2] || '/'}`
 }
 
 function openInPreview(url: string): void {
@@ -164,7 +187,7 @@ async function project(id: string) {
 }
 
 function fileUrl(base: string, id: string, rel: string): string {
-  return `${base}${CONTENT_PREFIX}/files/${id}/${rel.split(path.sep).map(encodeURIComponent).join('/')}`
+  return `${base}/${filesToken(id)}/files/${id}/${rel.split(path.sep).map(encodeURIComponent).join('/')}`
 }
 
 /** `files.inside` refuses a path that resolves outside the project; this also refuses one
@@ -177,8 +200,19 @@ async function realInside(root: string, rel: string): Promise<string> {
   return realFull
 }
 
-/** `base` is the content origin of the browser that calls. */
-function webHandlers(core: Record<string, Handler>, base: string): Record<string, Handler> {
+/** A file the files origin may serve: inside the project, and never the user's own logins or
+ *  git's internals, with their remotes and hooks. */
+async function servable(root: string, rel: string): Promise<string> {
+  const full = await realInside(root, rel)
+  const parts = path.relative(await fs.realpath(root), full).toLowerCase().split(path.sep)
+  if (parts.includes('.git') || (parts[0] === '.factory' && parts[1] === 'credentials.md'))
+    throw new Error('That file is not served.')
+  return full
+}
+
+/** `bases` are the files and preview origins of the browser that calls. */
+function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string, Handler> {
+  const base = bases.files
   return {
     // The list is the folder: every project in it, whether the app or an agent made it.
     'projects:list': () => registry.scan(ROOT),
@@ -207,16 +241,16 @@ function webHandlers(core: Record<string, Handler>, base: string): Record<string
       return { ...r, url: fileUrl(base, id, rel) }
     },
     'files:open': async (id: string, rel: string) => {
-      await realInside((await project(id)).path, rel)
+      await servable((await project(id)).path, rel)
       return fileUrl(base, id, rel)
     },
     'files:frame': async (id: string, rel: string) => {
-      await realInside((await project(id)).path, rel)
+      await servable((await project(id)).path, rel)
       return fileUrl(base, id, rel)
     },
     // No nativeImage here: the browser is handed the file and scales it itself.
     'files:thumb': async (id: string, rel: string) => {
-      await realInside((await project(id)).path, rel)
+      await servable((await project(id)).path, rel)
       return fileUrl(base, id, rel)
     },
     'preview:show': (_bounds: unknown, url: string) => {
@@ -231,7 +265,7 @@ function webHandlers(core: Record<string, Handler>, base: string): Record<string
     'preview:reload': () => true,
     'preview:back': () => true,
     'preview:console': () => [],
-    'preview:current': () => absolute(base, previewUrl),
+    'preview:current': () => absolute(bases, previewUrl),
     'preview:clear': () => true,
     'preview:devtools': () => true,
     'theme:set': (mode: string) => mode === 'dark',
@@ -284,18 +318,27 @@ async function sendFile(
   createReadStream(full).pipe(res)
 }
 
-/** A project page or SVG runs its own scripts in a sandbox with no origin. The content
- *  origin already keeps it from the app; the sandbox also keeps it from reading another
- *  project's files over the token it holds. Its images, CSS and scripts still load: the
- *  token in the path needs no cookie. A PDF stays out of the sandbox, where the browser's
- *  viewer refuses to run. */
+/** A project page or SVG runs its own scripts in a sandbox with no origin. The files
+ *  origin already keeps it from the app, and its token opens its own project alone; the
+ *  sandbox also keeps it from reading that project's other files. Its images, CSS and
+ *  scripts still load: the token in the path needs no cookie. A PDF stays out of the
+ *  sandbox, where the browser's viewer refuses to run. */
 const SANDBOXED = /\.(html?|svg)$/i
 
-/** `/files/<project id>/<path inside the project>`. A path is input, never a permission:
- *  anything that resolves outside the project is refused. */
-async function serveProjectFile(req: http.IncomingMessage, res: http.ServerResponse, rest: string): Promise<void> {
+/** `/files/<project id>/<path inside the project>` after the token. The token must be that
+ *  project's. A path is input, never a permission: anything that resolves outside the
+ *  project is refused, and so is a file `servable` keeps back. */
+async function serveProjectFile(req: http.IncomingMessage, res: http.ServerResponse, token: string, rest: string): Promise<void> {
   const slash = rest.indexOf('/')
   const id = slash > -1 ? rest.slice(0, slash) : rest
+  if (!same(token, filesToken(id))) {
+    res.writeHead(403).end('Forbidden')
+    return
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405).end()
+    return
+  }
   const rel = slash > -1 ? decodeURIComponent(rest.slice(slash + 1)) : ''
   const p = await registry.get(id)
   if (!p || !rel) {
@@ -304,13 +347,14 @@ async function serveProjectFile(req: http.IncomingMessage, res: http.ServerRespo
   }
   let full: string
   try {
-    full = await realInside(p.path, rel)
+    full = await servable(p.path, rel)
   } catch (err: any) {
     if (err?.code === 'ENOENT') res.writeHead(404).end('Not found')
-    else res.writeHead(403).end('That path is outside the project.')
+    else res.writeHead(403).end('That path is not served.')
     return
   }
   await sendFile(req, res, full, {
+    'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     ...(SANDBOXED.test(full) ? { 'Content-Security-Policy': 'sandbox allow-scripts' } : {}),
@@ -320,7 +364,7 @@ async function serveProjectFile(req: http.IncomingMessage, res: http.ServerRespo
 /* ── the proxy to a project's own port ─────────────────────────────────── */
 // A page under /<token>/preview/<port>/ asks for its assets by root path (/_next/x,
 // /static/x), which no prefix can catch. So every response from the preview sets a cookie
-// on the content origin that names the port and carries the token, and a request outside
+// on the preview origin that names the port and carries the token, and a request outside
 // the token goes to the port the cookie names, while that port is still one the app was
 // told about. One port at a time per browser, which is one Browser tab.
 const PREVIEW_COOKIE = 'harness_preview'
@@ -343,22 +387,32 @@ function upstreamHeaders(req: http.IncomingMessage, port: number): http.Outgoing
 /** A redirect to the dev server's own root, or to localhost, stays under the prefix. */
 function rewriteLocation(location: string, port: number): string {
   const local = LOCAL_URL.exec(location)
-  if (local) return `${CONTENT_PREFIX}/preview/${Number(local[1] ?? 80)}${local[2] || '/'}`
-  if (location.startsWith('/') && !location.startsWith('//')) return `${CONTENT_PREFIX}/preview/${port}${location}`
+  if (local) return `${PREVIEW_PREFIX}/preview/${Number(local[1] ?? 80)}${local[2] || '/'}`
+  if (location.startsWith('/') && !location.startsWith('//')) return `${PREVIEW_PREFIX}/preview/${port}${location}`
   return location
+}
+
+/** A cookie the dev server sets, unless it names this server's own: the session or the port.
+ *  Cookies ignore ports, so one of those would reach the app and sign the user out. */
+function theirCookie(setCookie: string): boolean {
+  const name = setCookie.slice(0, setCookie.indexOf('=')).trim()
+  return name !== SESSION_COOKIE && name !== PREVIEW_COOKIE
 }
 
 function proxy(req: http.IncomingMessage, res: http.ServerResponse, port: number, target: string, remember: boolean): void {
   const up = http.request({ host: '127.0.0.1', port, method: req.method, path: target, headers: upstreamHeaders(req, port) }, (r) => {
-    const headers: http.OutgoingHttpHeaders = { ...r.headers, 'referrer-policy': 'no-referrer' }
+    // The urls hold the token: no response is kept in a cache.
+    const headers: http.OutgoingHttpHeaders = { ...r.headers, 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' }
     if (typeof headers.location === 'string') headers.location = rewriteLocation(headers.location, port)
+    const set = (r.headers['set-cookie'] ?? []).filter(theirCookie)
     if (remember) {
-      // Over https the content origin is another site, framed by the app: only a partitioned
+      // Over https the preview origin is another site, framed by the app: only a partitioned
       // SameSite=None cookie reaches it there.
       const site = overHttps(req) ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax'
-      const set = r.headers['set-cookie'] ?? []
-      headers['set-cookie'] = [...set, `${PREVIEW_COOKIE}=${port}.${TOKEN}; Path=/; HttpOnly; ${site}`]
+      set.push(`${PREVIEW_COOKIE}=${port}.${PREVIEW_TOKEN}; Path=/; HttpOnly; ${site}`)
     }
+    if (set.length) headers['set-cookie'] = set
+    else delete headers['set-cookie']
     res.writeHead(r.statusCode ?? 502, headers)
     r.pipe(res)
   })
@@ -389,8 +443,8 @@ function servePreview(req: http.IncomingMessage, res: http.ServerResponse, rest:
     return
   }
   // Without the slash, a relative link in the page would resolve above the prefix.
-  if (!m[2].startsWith('/')) return redirect(res, `${CONTENT_PREFIX}/preview/${port}/${m[2]}`)
-  followed(req, `${CONTENT_PREFIX}${rest}`)
+  if (!m[2].startsWith('/')) return redirect(res, `${PREVIEW_PREFIX}/preview/${port}/${m[2]}`)
+  followed(req, `${PREVIEW_PREFIX}${rest}`)
   proxy(req, res, port, m[2], true)
 }
 
@@ -398,7 +452,7 @@ function servePreview(req: http.IncomingMessage, res: http.ServerResponse, rest:
  *  token, while the app was told about it. */
 function framedPort(req: http.IncomingMessage): number {
   const [port, token] = (cookies(req)[PREVIEW_COOKIE] ?? '').split('.')
-  return tokenOk(token ?? '') && told.has(Number(port)) ? Number(port) : 0
+  return same(token ?? '', PREVIEW_TOKEN) && told.has(Number(port)) ? Number(port) : 0
 }
 
 /** The upgrade to a project port, answered by hand so the status the dev server gives
@@ -407,7 +461,10 @@ function proxyUpgrade(req: http.IncomingMessage, socket: import('node:stream').D
   const up = http.request({ host: '127.0.0.1', port, method: 'GET', path: target, headers: upstreamHeaders(req, port) })
   up.on('upgrade', (r, upSocket, upHead) => {
     const lines = [`HTTP/1.1 ${r.statusCode} ${r.statusMessage}`]
-    for (let i = 0; i < r.rawHeaders.length; i += 2) lines.push(`${r.rawHeaders[i]}: ${r.rawHeaders[i + 1]}`)
+    for (let i = 0; i < r.rawHeaders.length; i += 2) {
+      const [name, value] = [r.rawHeaders[i], r.rawHeaders[i + 1]]
+      if (name.toLowerCase() !== 'set-cookie' || theirCookie(value)) lines.push(`${name}: ${value}`)
+    }
     socket.write(lines.join('\r\n') + '\r\n\r\n')
     if (upHead.length) socket.write(upHead)
     if (head.length) upSocket.write(head)
@@ -557,6 +614,9 @@ async function serveAuth(req: http.IncomingMessage, res: http.ServerResponse, ro
 
   if (route === '/logout') {
     if (method !== 'POST') return res.writeHead(405).end(), true
+    // The files and preview origins share this host, so the browser sends them the session
+    // cookie too: a page there could sign the user out. The browser names the page's origin.
+    if (req.headers.origin && !sameOrigin(req.headers.origin, req.headers.host)) return res.writeHead(403).end('Forbidden'), true
     sessions.delete(cookies(req)[SESSION_COOKIE])
     return redirect(res, '/login', { 'Set-Cookie': sessionCookie(req, '', 0) }), true
   }
@@ -586,44 +646,50 @@ async function serve(req: http.IncomingMessage, res: http.ServerResponse): Promi
   const built = url.pathname !== '/' && (await fs.stat(full).then((st) => st.isFile(), () => false))
   if (built) return sendFile(req, res, full)
   // The page. Anything not built is the page: the app owns its own routes. Only this origin
-  // may frame it, and its project images and videos come from the content origin alone.
-  const media = contentBase(req)
+  // may frame it, and its project images and videos come from the files origin alone.
+  const media = basesOf(req).files
   await sendFile(req, res, path.join(WEB, 'web.html'), {
     'Content-Security-Policy': `frame-ancestors 'self'; img-src 'self' data: ${media}; media-src 'self' ${media}`,
   })
 }
 
-/* ── the content origin ────────────────────────────────────────────────── */
-// Project files and dev-server pages, on their own port. No login cookie: a request names
-// the token, or carries the preview cookie that holds it. Nothing here opens the app's /ws.
+/* ── the files origin and the preview origin ───────────────────────────── */
+// Project files on one port, dev-server pages on another, so a dev-server page cannot read
+// project files. No login cookie: a request names the token, or, for a preview, carries the
+// preview cookie that holds it. Nothing here opens the app's /ws. The urls hold the token:
+// no response is kept in a cache.
 function tokenOf(raw: string): string {
   return raw.slice(1).split(/[/?]/)[0]
 }
 
-async function serveContent(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+async function serveFiles(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store')
   const raw = req.url ?? '/'
   const token = tokenOf(raw)
-  if (!tokenOk(token)) {
+  const pathname = new URL(raw.slice(1 + token.length) || '/', 'http://x').pathname
+  if (!token || !pathname.startsWith('/files/')) {
+    res.writeHead(403).end('Forbidden')
+    return
+  }
+  await serveProjectFile(req, res, token, pathname.slice('/files/'.length))
+}
+
+async function servePreviewOrigin(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store')
+  const raw = req.url ?? '/'
+  const token = tokenOf(raw)
+  if (!same(token, PREVIEW_TOKEN)) {
     const port = framedPort(req)
     if (port) {
-      followed(req, `${CONTENT_PREFIX}/preview/${port}${raw}`)
+      followed(req, `${PREVIEW_PREFIX}/preview/${port}${raw}`)
       return proxy(req, res, port, raw, false)
     }
-    res.writeHead(403, { 'Cache-Control': 'no-store' }).end('Forbidden')
+    res.writeHead(403).end('Forbidden')
     return
   }
   const rest = raw.slice(1 + token.length)
   if (rest.startsWith('/preview/')) return servePreview(req, res, rest)
-  const pathname = new URL(rest, 'http://x').pathname
-  if (!pathname.startsWith('/files/')) {
-    res.writeHead(404).end('Not found')
-    return
-  }
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405).end()
-    return
-  }
-  await serveProjectFile(req, res, pathname.slice('/files/'.length))
+  res.writeHead(404).end('Not found')
 }
 
 function failed(res: http.ServerResponse): (err: any) => void {
@@ -634,7 +700,8 @@ function failed(res: http.ServerResponse): (err: any) => void {
   }
 }
 const server = http.createServer((req, res) => void serve(req, res).catch(failed(res)))
-const content = http.createServer((req, res) => void serveContent(req, res).catch(failed(res)))
+const filesServer = http.createServer((req, res) => void serveFiles(req, res).catch(failed(res)))
+const previewServer = http.createServer((req, res) => void servePreviewOrigin(req, res).catch(failed(res)))
 
 function sameOrigin(origin: string, host: string | undefined): boolean {
   try {
@@ -654,18 +721,20 @@ function refuse(socket: import('node:stream').Duplex, status: string): void {
 server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url ?? '/', 'http://x')
   if (!signedIn(req)) return refuse(socket, '401 Unauthorized')
-  // A page on another origin - the content origin too - can carry the cookie into an
+  // A page on another origin - the files and preview origins too - can carry the cookie into an
   // upgrade; the browser names that origin, and it must be this one.
   if (req.headers.origin && !sameOrigin(req.headers.origin, req.headers.host)) return refuse(socket, '403 Forbidden')
   if (url.pathname === '/ws') return wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
   refuse(socket, '404 Not Found')
 })
-// A dev server's own socket - hot reload - on the content origin, through the same rules as
+// The files origin has no socket.
+filesServer.on('upgrade', (_req, socket) => refuse(socket, '403 Forbidden'))
+// A dev server's own socket - hot reload - on the preview origin, through the same rules as
 // its pages.
-content.on('upgrade', (req, socket, head) => {
+previewServer.on('upgrade', (req, socket, head) => {
   const raw = req.url ?? '/'
   const token = tokenOf(raw)
-  if (tokenOk(token)) {
+  if (same(token, PREVIEW_TOKEN)) {
     const m = PREVIEW_PATH.exec(raw.slice(1 + token.length))
     if (!m || !told.has(Number(m[1]))) return refuse(socket, '404 Not Found')
     return proxyUpgrade(req, socket, head, Number(m[1]), m[2] || '/')
@@ -675,9 +744,9 @@ content.on('upgrade', (req, socket, head) => {
   proxyUpgrade(req, socket, head, port, raw)
 })
 wss.on('connection', (socket, req: http.IncomingMessage) => {
-  const base = contentBase(req)
-  const table: Record<string, Handler> = { ...core, ...webHandlers(core, base) }
-  sockets.set(socket, base)
+  const bases = basesOf(req)
+  const table: Record<string, Handler> = { ...core, ...webHandlers(core, bases) }
+  sockets.set(socket, bases)
   socket.on('close', () => sockets.delete(socket))
   socket.on('error', () => sockets.delete(socket))
   socket.on('message', (raw) => {
@@ -709,7 +778,8 @@ function stop(): void {
   terminal.detachAll()
   wss.close()
   server.close()
-  content.close()
+  filesServer.close()
+  previewServer.close()
   process.exit(0)
 }
 process.on('SIGINT', stop)
@@ -720,7 +790,11 @@ server.listen(PORT, HOST, () => {
   console.log(`harness web: http://${HOST}:${PORT}  projects in ${ROOT}`)
   if (token) console.log(`harness web: no password yet. Open /setup with the token in ${auth.tokenFile}`)
 })
-content.listen(CONTENT_PORT, HOST, () => {
+filesServer.listen(CONTENT_PORT, HOST, () => {
   const pub = CONTENT_ORIGIN ? `, public at ${CONTENT_ORIGIN}` : ''
-  console.log(`harness web: project files and previews on http://${HOST}:${CONTENT_PORT}${pub}`)
+  console.log(`harness web: project files on http://${HOST}:${CONTENT_PORT}${pub}`)
+})
+previewServer.listen(PREVIEW_PORT, HOST, () => {
+  const pub = PREVIEW_ORIGIN ? `, public at ${PREVIEW_ORIGIN}` : ''
+  console.log(`harness web: previews on http://${HOST}:${PREVIEW_PORT}${pub}`)
 })
