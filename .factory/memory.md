@@ -112,6 +112,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D108 2026-10-01 - Continue means all active milestones
 - D109 2026-10-01 - The main agent picks subagent models
 - D110 2026-10-01 - M12 scope and roll-out
+- D111 2026-10-02 - Project files and previews live on a separate content origin
+- D112 2026-10-02 - Restore the app's harness files and fix the false durability warning
 
 ## Entries
 
@@ -756,6 +758,14 @@ The harness hard-codes no model names. The orchestrator picks the model and effo
 ### D110 - 2026-10-01 - M12 scope and roll-out
 
 The user approved M12 (agents keep going, safely) on 2026-10-01 with all suggestions: CLI status and a status line now, the app status panel later after a mock; after the M12 blind verification, run factory update on orlan-claude, Agentic-lab and igrafx-trial, one commit each; supersede orlan D071 and Agentic-lab D184 and D197 there as now harness rules. Deferred: Orbit allowlist, stricter cloud-guard, preview origin, bridge reliability, marketing template, ids after 999.
+
+### D111 - 2026-10-02 - Project files and previews live on a separate content origin
+
+2026-10-02, the user asked the agent to pick the best fix for the /preview risk and the /files relative-asset trade-off. The web app serves /files and /preview from a second port (a separate origin) with an unguessable token in the path instead of the login cookie. That origin cannot open /ws, and pages there load their relative images and CSS. This replaces the sandbox-only fix of B033 and closes audit S8.
+
+### D112 - 2026-10-02 - Restore the app's harness files and fix the false durability warning
+
+2026-10-02, agent's pick on the user's word: the madhoobing-harness-ui harness files removed on 2026-09-29 by an unknown process are restored from git and updated to version 21. The 'board is NOT durable' warning that named Agentic-lab .gitignore line 157 is a harness bug: that line is a negation that keeps the files in git. The harness fixes its check; the project's rule stays.
 
 # Try it yourself
 
