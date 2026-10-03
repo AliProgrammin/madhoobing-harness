@@ -23,3 +23,20 @@ The user zooms the page in the Browser tab without zooming the rest of the app.
 ## Notes
 
 Use the preview view's own `webContents.setZoomFactor`. The web app (browser-hosted Harness) uses the browser's own zoom; say in the report what it does there. User request 2026-10-03: zoom with the mouse and with gestures too. Electron sends `zoom-changed` for Ctrl/Cmd + wheel, and `setVisualZoomLevelLimits` controls pinch.
+
+## Checks
+
+- 2026-10-03 green: npx vitest run (25 files, 146 tests), node scripts/browser-zoom-check.mjs 36/36, node scripts/e2e.mjs 25/25
+
+## Commits
+
+- 6f40724 F051 Add mouse and trackpad zoom
+- 96e6306 F051 Zoom the Browser tab page in and out
+
+## Evidence
+
+- 2026-10-03 .factory/artifacts/F051-app-zoomed-by-menu.png (local only)
+- 2026-10-03 .factory/artifacts/F051-buttons-125.png (local only)
+- 2026-10-03 .factory/artifacts/F051-kept-after-reload.png (local only)
+- 2026-10-03 .factory/artifacts/F051-pinched.png (local only)
+- 2026-10-03 .factory/artifacts/F051-web-125.png (local only)

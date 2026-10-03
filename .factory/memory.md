@@ -115,6 +115,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D111 2026-10-02 - Project files and previews live on a separate content origin
 - D112 2026-10-02 - Restore the app's harness files and fix the false durability warning
 - D113 2026-10-02 - No cloud runner to configure
+- D114 2026-10-03 - Do not close or reinstall the app without the user's go
 
 ## Entries
 
@@ -771,6 +772,10 @@ The user approved M12 (agents keep going, safely) on 2026-10-01 with all suggest
 ### D113 - 2026-10-02 - No cloud runner to configure
 
 2026-10-02: the user says the CloudFront cloud runner is likely destroyed. The --content-origin and --preview-origin setup for it is dropped, not pending. If a runner comes back, the setup is in factory-bridge/README.md.
+
+### D114 - 2026-10-03 - Do not close or reinstall the app without the user's go
+
+2026-10-03: the user is working in the open Harness app. Do not quit, restart or reinstall it until the user says go. The M14 build waits in madhoobing-harness-ui/dist/mac-arm64/Harness.app (C031).
 
 # Try it yourself
 

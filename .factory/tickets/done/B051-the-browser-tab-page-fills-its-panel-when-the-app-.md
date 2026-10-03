@@ -21,3 +21,21 @@ The page in the Browser tab fills its panel at every app zoom level.
 ## Notes
 
 Cause: `BrowserPanel.tsx` sends `getBoundingClientRect()` in CSS pixels, and `preview:show` in `src/main/index.ts` uses them as window pixels. Scale by the window's zoom factor.
+
+## Checks
+
+- 2026-10-03 green: npx vitest run (25 files, 146 tests), node scripts/browser-zoom-check.mjs 36/36, node scripts/e2e.mjs 25/25
+
+## Commits
+
+- 1e12ced B051 Fit the Browser tab page to its panel at every app zoom
+- 96e6306 F051 Zoom the Browser tab page in and out
+
+## Evidence
+
+- 2026-10-03 .factory/artifacts/B051-after-100.png (local only)
+- 2026-10-03 .factory/artifacts/B051-after-110.png (local only)
+- 2026-10-03 .factory/artifacts/B051-after-125-console-hidden.png (local only)
+- 2026-10-03 .factory/artifacts/B051-after-125.png (local only)
+- 2026-10-03 .factory/artifacts/B051-after-80.png (local only)
+- 2026-10-03 .factory/artifacts/B051-before.png (local only)
