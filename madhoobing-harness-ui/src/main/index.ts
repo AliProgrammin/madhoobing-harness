@@ -12,6 +12,7 @@ import * as registry from '../core/registry.js'
 import * as files from '../core/files.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
+import { toWindowRect } from '../shared/zoom.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
 const DEV = !!process.env.ELECTRON_RENDERER_URL
@@ -268,12 +269,9 @@ function electronHandlers(): Record<string, Handler> {
     },
     'preview:show': (bounds: { x: number; y: number; width: number; height: number }, url: string) => {
       const view = ensurePreview()
-      view.setBounds({
-        x: Math.round(bounds.x),
-        y: Math.round(bounds.y),
-        width: Math.round(bounds.width),
-        height: Math.round(bounds.height),
-      })
+      // The renderer measures in CSS pixels; with the app zoomed, one of those is more or less
+      // than one window pixel.
+      view.setBounds(toWindowRect(bounds, win?.webContents.getZoomFactor() ?? 1))
       if (url && view.webContents.getURL() !== url) void view.webContents.loadURL(url)
       return true
     },
