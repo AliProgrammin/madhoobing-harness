@@ -540,6 +540,12 @@ svg{display:block;flex:none}
   flex:1;height:26px;border-radius:var(--r-full);background:var(--bg);border:1px solid var(--line);
   display:flex;align-items:center;gap:7px;padding:0 11px;font:12px var(--f-mono);color:var(--text-2);
 }
+.br-zoom{flex:none;display:flex;align-items:center;gap:1px}
+.br-zoom-pct{
+  height:24px;min-width:42px;padding:0 4px;border-radius:var(--r-md);font:12px var(--f-mono);color:var(--text-2);
+  transition:background var(--dur) var(--ease),color var(--dur) var(--ease);
+}
+.br-zoom-pct:hover{background:var(--track);color:var(--text)}
 .br-view{flex:1;min-height:0;background:#fff;position:relative;overflow:hidden}
 .br-paused{position:absolute;inset:0;display:grid;place-items:center;background:var(--sunken)}
 .br-console{

@@ -20,6 +20,9 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   const [typed, setTyped] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [showConsole, setShowConsole] = useState(true)
+  /** The page's own zoom. The host holds it, so the keys, the wheel and a pinch on the page
+   *  move this percent as well as the buttons do. */
+  const [zoom, setZoom] = useState(1)
   const frame = useRef<HTMLIFrameElement>(null)
   const at = useRef('')
   const past = useRef<string[]>([])
@@ -83,6 +86,11 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   }, [])
 
   useEffect(() => window.harness.on('preview:url', (u: string) => land(u)), [])
+
+  useEffect(() => {
+    void window.harness.preview.zoom().then((r) => r.ok && setZoom(r.data))
+    return window.harness.on('preview:zoom', (z: number) => setZoom(z))
+  }, [])
 
   // The page can already be loaded before this panel exists - an agent handing a url over
   // opens it, then this mounts. Ask what is showing rather than assuming a default.
@@ -155,6 +163,17 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
             }}
           />
         </form>
+        <div className="br-zoom">
+          <button className="iconbtn" title="Zoom out" onClick={() => void window.harness.preview.zoom('out')}>
+            <Icon name="minus" size={14} />
+          </button>
+          <button className="br-zoom-pct" title="Reset to 100%" onClick={() => void window.harness.preview.zoom('reset')}>
+            {Math.round(zoom * 100)}%
+          </button>
+          <button className="iconbtn" title="Zoom in" onClick={() => void window.harness.preview.zoom('in')}>
+            <Icon name="plus" size={14} />
+          </button>
+        </div>
         <button
           className="btn btn-sm"
           title="Hand the console to the agent"
@@ -176,8 +195,22 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
       </div>
 
       <div className="br-view" ref={slot}>
+        {/* The frame is laid out at the size the page sees and scaled to fill the slot, which
+            is what a zoom is. The browser's own zoom (Cmd +, Ctrl + wheel) covers the whole app. */}
         {web && (
-          <iframe ref={frame} title="Preview" onLoad={followed} style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
+          <iframe
+            ref={frame}
+            title="Preview"
+            onLoad={followed}
+            style={{
+              width: `${100 / zoom}%`,
+              height: `${100 / zoom}%`,
+              transform: `scale(${zoom})`,
+              transformOrigin: '0 0',
+              border: 0,
+              background: '#fff',
+            }}
+          />
         )}
         {!web && covered && (
           <div className="br-paused">

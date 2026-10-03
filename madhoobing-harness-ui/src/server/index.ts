@@ -21,6 +21,7 @@ import * as files from '../core/files.js'
 import * as factoryApi from '../core/factory.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
+import { stepZoom, type ZoomMove } from '../shared/zoom.js'
 import { AuthStore, RateLimit, Sessions } from './auth.js'
 import { loginPage, setupPage } from './pages.js'
 
@@ -121,6 +122,9 @@ function broadcast(event: string, payload?: unknown): void {
  *  server's own three ports. */
 let previewUrl = ''
 const told = new Set<number>()
+/** The zoom of the page in the Browser tab. The page scales its frame by it; the browser's
+ *  own zoom still covers the whole app. */
+let previewZoom = 1
 const LOCAL_URL = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::(\d+))?(\/.*)?$/i
 
 /** A url as the preview keeps it: a files or preview url handed back keeps its path, whatever
@@ -267,6 +271,12 @@ function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string
     'preview:console': () => [],
     'preview:current': () => absolute(bases, previewUrl),
     'preview:clear': () => true,
+    'preview:zoom': (move?: ZoomMove) => {
+      if (!move) return previewZoom
+      previewZoom = stepZoom(previewZoom, move)
+      broadcast('preview:zoom', previewZoom)
+      return previewZoom
+    },
     'preview:devtools': () => true,
     'theme:set': (mode: string) => mode === 'dark',
   }

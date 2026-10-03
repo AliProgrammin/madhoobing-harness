@@ -472,6 +472,18 @@ const before = served.length
 await page.click('.br-bar [title="Reload"]')
 for (let i = 0; i < 20 && served.length === before; i++) await page.waitForTimeout(100)
 check('reload asks the port again', served.length > before && served[served.length - 1] === '/second', `${served.length - before} requests`)
+// the page's own zoom: the frame lays the page out smaller and scales it up to fill the slot
+const frameWidth = () => preview.locator('html').evaluate(() => window.innerWidth)
+const slotWidth = await page.locator('.br-view').evaluate((el) => el.clientWidth)
+await page.click('.br-bar [title="Zoom in"]')
+await page.click('.br-bar [title="Zoom in"]')
+await page.locator('.br-zoom-pct', { hasText: '125%' }).waitFor({ timeout: 5000 })
+const zoomedBox = await page.locator('iframe[title="Preview"]').boundingBox()
+check('zoom in scales the page in the frame and the frame still fills the slot', Math.abs((await frameWidth()) - slotWidth / 1.25) <= 1 && Math.abs(zoomedBox.width - slotWidth) <= 1, `${await frameWidth()} css px in a ${slotWidth} px slot`)
+await shot('37b-web-preview-zoomed')
+await page.click('.br-zoom-pct')
+await page.locator('.br-zoom-pct', { hasText: '100%' }).waitFor({ timeout: 5000 })
+check('the percent resets the frame to 100%', Math.abs((await frameWidth()) - slotWidth) <= 1, `${await frameWidth()} css px`)
 const echo = await page.evaluate(
   (p) =>
     new Promise((resolve) => {

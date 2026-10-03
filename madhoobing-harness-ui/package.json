@@ -17,7 +17,7 @@
     "dist": "npm run build && electron-builder --mac && node scripts/signing-check.mjs && node scripts/packaged-check.mjs",
     "e2e": "npm run build && node scripts/e2e.mjs",
     "embed": "node scripts/embed-harness.mjs",
-    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs && node scripts/overlay-check.mjs && node scripts/handy-check.mjs && node scripts/skills-check.mjs && node scripts/review-check.mjs && node scripts/update-check.mjs && node scripts/evidence-check.mjs && node scripts/source-control-check.mjs && node scripts/context-menu-check.mjs && node scripts/paste-check.mjs && node scripts/web-check.mjs",
+    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs && node scripts/overlay-check.mjs && node scripts/browser-zoom-check.mjs && node scripts/handy-check.mjs && node scripts/skills-check.mjs && node scripts/review-check.mjs && node scripts/update-check.mjs && node scripts/evidence-check.mjs && node scripts/source-control-check.mjs && node scripts/context-menu-check.mjs && node scripts/paste-check.mjs && node scripts/web-check.mjs",
     "dist:all": "npm run build && electron-builder -mwl",
     "check:signing": "node scripts/signing-check.mjs",
     "check:packaged": "node scripts/packaged-check.mjs",

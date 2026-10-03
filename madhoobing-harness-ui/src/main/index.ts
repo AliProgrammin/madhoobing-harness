@@ -12,7 +12,7 @@ import * as registry from '../core/registry.js'
 import * as files from '../core/files.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
-import { toWindowRect } from '../shared/zoom.js'
+import { stepZoom, toWindowRect, wheelStep, zoomKey, type ZoomMove } from '../shared/zoom.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
 const DEV = !!process.env.ELECTRON_RENDERER_URL
@@ -75,7 +75,7 @@ function createWindow(): void {
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0E1013' : '#F6F7F9',
     icon: path.join(dir, '../../resources/icon.png'),
-    webPreferences: { preload: path.join(dir, '../preload/index.mjs'), sandbox: false },
+    webPreferences: { preload: path.join(dir, '../preload/index.cjs'), sandbox: false },
   })
 
   win.on('ready-to-show', () => {
@@ -126,11 +126,31 @@ const consoleLog: { level: string; text: string; source: string; line: number }[
  *  showing right after a navigation still answers about:blank - and the panel that just
  *  mounted would believe it. */
 let previewUrl = ''
+/** The page's own zoom, apart from the app's. Chromium keeps a zoom per site, so the view is
+ *  set to this again on each navigation: the level stays as the user moves between sites. */
+let previewZoom = 1
+/** How far a pinch or a slow wheel has gone toward the next step, and when it last moved. */
+let wheelPending = 0
+let wheelAt = 0
+
+function zoomPreview(move: ZoomMove): number {
+  previewZoom = stepZoom(previewZoom, move)
+  preview?.webContents.setZoomFactor(previewZoom)
+  toRenderer('preview:zoom', previewZoom)
+  return previewZoom
+}
 
 function ensurePreview(): WebContentsView {
   if (preview) return preview
   preview = new WebContentsView({
-    webPreferences: { partition: 'persist:harness-preview', sandbox: true, devTools: true },
+    webPreferences: {
+      partition: 'persist:harness-preview',
+      sandbox: true,
+      devTools: true,
+      // Cmd or Ctrl with the wheel, and a pinch, reach the page as wheel events. This stops
+      // them there and hands them to the zoom below; the page itself never sees this script.
+      preload: path.join(dir, '../preload/preview.cjs'),
+    },
   })
   preview.webContents.on('console-message', (_e, level, message, line, sourceId) => {
     // Chromium's levels are 0 verbose, 1 info, 2 warning, 3 error. Getting this order
@@ -154,6 +174,18 @@ function ensurePreview(): WebContentsView {
     if (!url || url === 'about:blank') return
     previewUrl = url
     toRenderer('preview:url', url)
+    preview?.webContents.setZoomFactor(previewZoom)
+  })
+  // Cmd +, Cmd - and Cmd 0 (Ctrl elsewhere) zoom the page while it has focus. Stopping the key
+  // here also keeps it from the app menu, so the app keeps its zoom; with the app focused the
+  // menu's own zoom applies as before.
+  preview.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.alt) return
+    if (!(process.platform === 'darwin' ? input.meta : input.control)) return
+    const move = zoomKey(input.key)
+    if (!move) return
+    event.preventDefault()
+    zoomPreview(move)
   })
   preview.setBackgroundColor('#ffffff')
   // The browser tab's menu: history and reload first, then the edit items, and the two link
@@ -299,6 +331,7 @@ function electronHandlers(): Record<string, Handler> {
       consoleLog.length = 0
       return true
     },
+    'preview:zoom': (move?: ZoomMove) => (move ? zoomPreview(move) : previewZoom),
     'preview:devtools': () => {
       ensurePreview().webContents.openDevTools({ mode: 'detach' })
       return true
@@ -324,6 +357,15 @@ function register(): void {
   })
   const table = { ...handlers(), ...electronHandlers() }
   for (const [channel, fn] of Object.entries(table)) handle(channel, fn)
+  // The page's preload reports each Cmd or Ctrl wheel event; a pause starts a new gesture.
+  ipcMain.on('preview:wheel', (e, deltaY: number) => {
+    if (e.sender !== preview?.webContents || !Number.isFinite(deltaY)) return
+    const now = Date.now()
+    const r = wheelStep(now - wheelAt > 300 ? 0 : wheelPending, deltaY)
+    wheelPending = r.pending
+    wheelAt = now
+    if (r.step) zoomPreview(r.step)
+  })
   // A path is input, never a permission: the file must sit inside the project the url
   // names, symlinks followed, or the frame gets a refusal.
   protocol.handle('harness-file', async (req) => {

@@ -18,6 +18,7 @@ import type {
 } from './types.js'
 
 import type { GitStatus, GitDiff } from './git.js'
+import type { ZoomMove } from './zoom.js'
 
 export type Res<T> = { ok: true; data: T } | { ok: false; error: string }
 export type Call = <T>(channel: string, ...args: unknown[]) => Promise<Res<T>>
@@ -29,6 +30,7 @@ export type PushChannel =
   | 'preview:console'
   | 'preview:url'
   | 'preview:open'
+  | 'preview:zoom'
   | 'project:openUrl'
   | 'terminal:data'
 export type On = (channel: PushChannel, fn: (value: any) => void) => () => void
@@ -116,6 +118,8 @@ export function makeApi(call: Call, on: On, platform: string) {
       console: () => call<{ level: string; text: string; source: string; line: number }[]>('preview:console'),
       current: () => call<string>('preview:current'),
       clear: () => call<boolean>('preview:clear'),
+      /** The page's own zoom factor after the move, or now when no move is given. */
+      zoom: (move?: ZoomMove) => call<number>('preview:zoom', move),
     },
     platform,
     terminal: {
