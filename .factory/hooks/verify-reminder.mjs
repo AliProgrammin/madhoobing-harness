@@ -48,6 +48,12 @@ function done(text) {
 }
 
 let input = {};
+// What this session did, read from its transcript: the tickets it moved, the files it edited and
+// the shell commands it ran. In a project with several sessions the board and the working tree
+// hold the work of the others too, and the note names only the work of this session.
+const moved = new Set();
+const edited = [];
+const commands = [];
 if (!push) {
   try {
     input = JSON.parse(fs.readFileSync(0, "utf8")) || {};
@@ -59,19 +65,29 @@ if (!push) {
   if (input.agent_id) done("");
   // The id names this hook's store file, so an id that is not one plain word is refused.
   if (input.session_id && !safeSession(input.session_id)) done("");
-  // Nor into a session that took no work: another session closed that milestone, and a
-  // session that only answered questions has no pile to verify. Work taken is a `next` or a
-  // ticket move the session ran, read from its transcript as the stop hook reads it.
-  let tookWork = false;
+  // A `next` alone is no work: a research session runs it too, and has no pile to verify.
+  // A ticket move is work, and its id tells which milestone the work belongs to.
   scanLines(input.transcript_path, (line) => {
-    if (!line.includes('"tool_use"') || !line.includes("factory")) return false;
+    if (!line.includes('"tool_use"')) return false;
+    let blocks;
     try {
-      tookWork = JSON.parse(line)?.message?.content?.some?.((b) =>
-        b?.type === "tool_use" && /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +move)/.test(String(b.input?.command || "")));
-    } catch {}
-    return tookWork;
+      blocks = JSON.parse(line)?.message?.content;
+    } catch {
+      return false;
+    }
+    if (!Array.isArray(blocks)) return false;
+    for (const b of blocks) {
+      if (b?.type !== "tool_use") continue;
+      const command = b.input?.command;
+      if (typeof command === "string") {
+        commands.push(command);
+        for (const m of command.matchAll(/(?:factory|cli)(?:\.mjs)?["']? +ticket +move +["']?([A-Z]\d{3,})\b/g)) moved.add(m[1]);
+      }
+      const file = b.input?.file_path ?? b.input?.notebook_path;
+      if (["Edit", "Write", "MultiEdit", "NotebookEdit"].includes(b.name) && typeof file === "string") edited.push(file);
+    }
+    return false;
   });
-  if (!tookWork) done("");
 }
 
 function findRoot(from) {
@@ -145,7 +161,24 @@ if (push) {
 
   fs.mkdirSync(stateDir, { recursive: true });
   fs.writeFileSync(store, JSON.stringify(now));
-  if (!headline) done("");
+  // The store is kept for every session, so a session that moves its first ticket late still
+  // knows what was already true. The note goes only to a session that moved a ticket.
+  if (!headline || !moved.size) done("");
+
+  // A milestone that another session closed is news for that session, not for this one.
+  if (fresh.length) {
+    let tickets = [];
+    try {
+      const result = spawnSync(process.execPath, [path.join(root, ".factory/cli.mjs"), "ticket", "list", "--json"],
+        { cwd: root, encoding: "utf8", timeout: 10_000, maxBuffer: 4 * 1024 * 1024 });
+      if (result.status === 0) tickets = JSON.parse(result.stdout).tickets || [];
+    } catch {}
+    const mine = new Set(tickets.filter((t) => moved.has(t.id)).map((t) => t.milestone));
+    const ours = fresh.filter((name) => mine.has(name));
+    if (ours.length) headline = `${ours.join(" and ")} closed.`;
+    else if (drained && !seen.drained) headline = "The board has no open work left.";
+    else done("");
+  }
 }
 
 // ─────────────────────────────────────────── what changed since the last verification
@@ -178,9 +211,34 @@ const from = anchor ? anchor[0] : EMPTY_TREE;
 // uncommitted, and a note that cannot see it is a note about the wrong pile. Untracked files
 // are left out: scratch output and build products are untracked too, and they are no pile.
 // A new ticket file still names a ticket that rode in the pile, so the board's own are read.
+const lines = (r) => (r.status === 0 ? (r.stdout || "").split("\n").map((f) => f.trim()).filter(Boolean) : []);
+const newTickets = () => lines(git("ls-files", "--others", "--exclude-standard", "--", ".factory/tickets"));
 const changed = new Set();
-for (const r of [git("diff", "--name-only", from), git("ls-files", "--others", "--exclude-standard", "--", ".factory/tickets")])
-  if (r.status === 0) for (const f of (r.stdout || "").split("\n")) if (f.trim()) changed.add(f.trim());
+if (push) {
+  for (const f of [...lines(git("diff", "--name-only", from)), ...newTickets()]) changed.add(f);
+} else {
+  // Committed work is in the pile, whoever made it. Uncommitted work can be the work of another
+  // session, so a file counts only when this session edited it or named it in a command, and a
+  // ticket file only when this session moved that ticket.
+  for (const f of lines(git("diff", "--name-only", from, "HEAD"))) changed.add(f);
+  const real = (p) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      try {
+        return path.join(fs.realpathSync(path.dirname(p)), path.basename(p));
+      } catch {
+        return p;
+      }
+    }
+  };
+  const top = real(root);
+  const mine = new Set(edited.map((f) => path.relative(top, real(path.resolve(input.cwd || root, f))).split(path.sep).join("/")));
+  for (const f of [...lines(git("diff", "--name-only", "HEAD")), ...newTickets()]) {
+    const t = f.match(/^\.factory\/tickets\/[a-z-]+\/([A-Z]\d{3,})/);
+    if (t ? moved.has(t[1]) : mine.has(f) || commands.some((c) => c.includes(f))) changed.add(f);
+  }
+}
 
 const isTest = (f) => /(^|\/)(tests?|spec|__tests__)\//.test(f) || /\.(test|spec)\.[a-z]+$/.test(f);
 // Prose and agent skills have no test to name them, and a note about them repeats forever.
@@ -194,8 +252,22 @@ for (const f of [...changed].sort()) {
   if (f.startsWith(".factory/") || isProse(f)) continue;
   code.push(f);
 }
-// A file .gitattributes marks linguist-generated is written by a tool, not by the work.
+// A file that .gitattributes marks linguist-generated, or whose first lines say that a tool
+// wrote it, is written by a tool, not by the work.
 const generated = new Set();
+for (const f of code) {
+  let head = "";
+  try {
+    const fd = fs.openSync(path.join(root, f), "r");
+    try {
+      const buf = Buffer.alloc(4096);
+      head = buf.toString("utf8", 0, fs.readSync(fd, buf, 0, buf.length, 0));
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {}
+  if (/@generated|\bDO NOT EDIT\b|\bauto-?generated\b|\bgenerated by\b/i.test(head.split("\n").slice(0, 5).join("\n"))) generated.add(f);
+}
 if (code.length) {
   // Paths on stdin: a diff against the empty tree can name more files than one argv holds.
   const attrs = (spawnSync("git", ["check-attr", "-z", "--stdin", "linguist-generated"],

@@ -588,6 +588,15 @@ test("B049: update replaces a verify-reminder.mjs from b5c34dd", () => {
   assert.equal(r.data.kept, undefined);
 });
 
+test("B052: update replaces the version 21 verify-reminder.mjs", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, OLD_HOOK), atCommit("2d9be45", `madhoob-harness/templates/basic/${OLD_HOOK}`));
+  const r = json(["update", dir]);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.surfaces.hooks[OLD_HOOK], "refreshed");
+  assert.equal(read(dir, OLD_HOOK), read(path.join(REPO, "madhoob-harness/templates/basic"), OLD_HOOK));
+});
+
 test("B049: update replaces the AGENTS.md of baea914 and renders its skills region", () => {
   const dir = project();
   write(dir, "AGENTS.md", oldAgreement());

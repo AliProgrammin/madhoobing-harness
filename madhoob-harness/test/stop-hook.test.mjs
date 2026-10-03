@@ -255,14 +255,14 @@ test("verify-reminder ignores markdown, skills, generated and untracked files", 
   git("commit", "-qm", "F001 docs");
   fs.writeFileSync(path.join(dir, "scratch.js"), "untracked\n");
   json(["ticket", "move", "F001", "done"], { cwd: dir });
-  assert.equal(reminder(dir), "", "nothing that needs a test changed");
+  assert.equal(reminder(dir, transcriptOf(WORK_LINE, JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "./factory ticket move F001 done" } }] } }))), "", "nothing that needs a test changed");
 
   json(["ticket", "new", "Code", "--milestone", "M1"], { cwd: dir });
   assert.equal(reminder(dir), "", "M1 is open again");
   fs.writeFileSync(path.join(dir, "app.js"), "export const x = 1;\n");
   git("add", "app.js");
   json(["ticket", "move", "F002", "done"], { cwd: dir });
-  const note = reminder(dir);
+  const note = reminder(dir, transcriptOf(WORK_LINE, JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "./factory ticket move F002 done" } }, { type: "tool_use", name: "Write", input: { file_path: path.join(dir, "app.js") } }] } })));
   assert.match(note, /app\.js/, "real code still gets the note");
   assert.doesNotMatch(note, /NOTES|skills|gen\/api|scratch/);
 });

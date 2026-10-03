@@ -1580,13 +1580,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "21";
+const VERSION = "22";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  22: "the verify reminder speaks only to a session that moved a ticket, names only the milestones and uncommitted files of that session, and treats a file whose first lines say it is generated as generated",
   21: "the stop hook lets an agent stop only when nothing in its goal can be built (goal continue covers every active milestone), a background job has a timeout, verify run keeps the Mac awake, the hooks are quieter, and a local session past the handoff cannot kill apps by name; trust the changed Codex hook with /hooks",
   20: "verify run executes the checks and writes the repository receipt the push reminder anchors on",
   19: "review follows risk, check receipts preserve scope, and approved work skips repeated planning",
@@ -2074,6 +2075,7 @@ const SHIPPED_HOOK_HASHES = [
   "33dfd3c12360e1887c6472de8e621add221720ac78eb57daea64667c87809905", // .factory/hooks/verify-reminder.mjs
   "5cdcae180fde06162c5e02e1d665c2c787b65e92cf893bc9c8e74484192503c4", // .factory/hooks/verify-reminder.mjs
   "8a6f7c1990e05df92188a4103f07e7ab7b25d45442ce6f16c1a3a33ac5a9c86a", // .factory/hooks/verify-reminder.mjs
+  "b398b198bbad885135837dc47e31cef143587b6ab5ad6cd0b3a119d00476d390", // .factory/hooks/verify-reminder.mjs
   "b00eff970751c43a958812775bea0e394e90ea726d510b98c5c459743fd86988", // .githooks/commit-msg
   "ea19697ce4fc6831dee7a0f7f1ee2666534a8bb335639ac4a483861c8f724294", // .githooks/commit-msg
   "6330cae927ef5ac8bdbc063f87728cc34970ca3e1638bfc535cd5c57b897dfa8", // .githooks/pre-commit
