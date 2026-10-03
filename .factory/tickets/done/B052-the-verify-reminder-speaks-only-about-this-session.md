@@ -24,3 +24,12 @@ When several sessions work in one project, the verify reminder speaks only to th
 ## Notes
 
 User report 2026-10-03 from Agentic-lab: a research-only session got "M30 closed ... 2 files changed with no ticket: sst-env.d.ts" after another session closed M30. Cause in `.factory/hooks/verify-reminder.mjs`: tookWork matches any `factory next`, the milestone check is board-wide, and the changed-file set is the whole working tree.
+
+## Checks
+
+- 2026-10-03 green: node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs (542 pass, node 26.10.0)
+
+## Commits
+
+- 2d9be45 M14 File B052 from the multi-session reminder report
+- 03d9133 B052 Speak the verify reminder only about the work of this session
