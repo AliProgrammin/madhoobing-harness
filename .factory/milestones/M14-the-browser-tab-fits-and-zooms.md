@@ -15,3 +15,7 @@ The page in the app's Browser tab always fills its panel, and the user can zoom 
 - [ ] /Applications/Harness.app runs the build with both fixes.
 
 ## Parked findings
+
+## Evidence
+
+- 2026-10-06 .factory/artifacts/verify-M14.json - full checks at the M14 end
