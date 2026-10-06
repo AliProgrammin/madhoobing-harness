@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-06 09:00 - goal done
+Session 5392c8a7-4280-4d15-8b8e-6ca2e9982089 finished its goal: M14 the Browser tab fits and zooms, installed
+
 ## 2026-10-06 09:00
 You asked for: install the new Harness app with the Browser fixes
 - Live on this Mac: /Applications/Harness.app runs the build with the Browser tab fit and zoom, and harness version 22.
