@@ -1580,13 +1580,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "22";
+const VERSION = "23";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  23: "an allowed stop on many waits shows one short line with the count and the first ticket ids, not every question; trust the changed Codex hook with /hooks",
   22: "the verify reminder speaks only to a session that moved a ticket, names only the milestones and uncommitted files of that session, and treats a file whose first lines say it is generated as generated",
   21: "the stop hook lets an agent stop only when nothing in its goal can be built (goal continue covers every active milestone), a background job has a timeout, verify run keeps the Mac awake, the hooks are quieter, and a local session past the handoff cannot kill apps by name; trust the changed Codex hook with /hooks",
   20: "verify run executes the checks and writes the repository receipt the push reminder anchors on",
@@ -2067,6 +2068,7 @@ const SHIPPED_HOOK_HASHES = [
   "4fc18069ebcc736f2f5b3a7767b1e2f632a70fc0da9e36d70aeda5bf2a435a8f", // .factory/hooks/engine.mjs
   "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508", // .factory/hooks/engine.mjs
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
+  "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
   "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b", // .factory/hooks/engine.mjs
   "cdddae08aded3c71010368b13879bbe40b2c120109e3488b47511fc9ccd5895d", // .factory/hooks/engine.mjs
   "d32395c657e8730f5ff60bad12d3550dce42dfccfc23a334f112d37a2bf5ad48", // .factory/hooks/engine.mjs

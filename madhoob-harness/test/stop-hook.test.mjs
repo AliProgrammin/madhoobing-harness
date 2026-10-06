@@ -485,6 +485,26 @@ test("F047: a stop allowed on a running job says what it waits on and that no ac
   assert.equal(r?.systemMessage, "Waiting on background work: e2e tests. No other action is needed.");
 });
 
+test("F047: many waits make one short status line, not every question", () => {
+  const dir = project();
+  const long = "a long question that goes on and on about tenants, tokens and regions ".repeat(4);
+  for (let i = 1; i <= 13; i++) {
+    json(["ticket", "new", `Needs thing ${i}`], { cwd: dir });
+    json(["ticket", "wait", `F${String(i).padStart(3, "0")}`, `${long} ${i} - default: wait`], { cwd: dir });
+  }
+  const line = hook(dir)?.systemMessage;
+  assert.equal(line, "Waiting on your answers to 13 tickets: F001, F002, F003 and 10 more. ./factory status lists them. No other action is needed.");
+});
+
+test("F047: one long wait is cut to a short line", () => {
+  const dir = project();
+  json(["ticket", "new", "Needs a key"], { cwd: dir });
+  json(["ticket", "wait", "F001", "x".repeat(300)], { cwd: dir });
+  const line = hook(dir)?.systemMessage;
+  assert.ok(line.length < 160, line);
+  assert.match(line, /^Waiting on your answer: F001 - x+\u2026\. No other action is needed\.$/);
+});
+
 test("F047: a stop allowed on a ticket wait says what it waits on and that no action is needed", () => {
   const dir = project();
   json(["ticket", "new", "Needs a key"], { cwd: dir });

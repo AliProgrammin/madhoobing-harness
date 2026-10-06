@@ -288,7 +288,15 @@ export function decide(input) {
     fs.rmSync(counter, { force: true });
     fs.rmSync(spoken, { force: true });
     const waiting = Array.isArray(next.waiting) ? next.waiting : [];
-    return waiting.length ? waitLine(`your answer: ${waiting.map((w) => `${w.item} - ${w.on}`).join("; ")}`) : ALLOW;
+    if (!waiting.length) return ALLOW;
+    // One line the user reads at a glance. The questions live on the tickets.
+    if (waiting.length === 1) {
+      const on = String(waiting[0].on);
+      return waitLine(`your answer: ${waiting[0].item} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
+    }
+    const ids = waiting.slice(0, 3).map((w) => w.item).join(", ");
+    const more = waiting.length > 3 ? ` and ${waiting.length - 3} more` : "";
+    return waitLine(`your answers to ${waiting.length} tickets: ${ids}${more}. ./factory status lists them`);
   }
 
   // The review gates are a per-project switch (the review-gates skill), and they decide who
