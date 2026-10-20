@@ -25,3 +25,9 @@ When an agent session hits its usage limit, its tickets are free at once for ano
 ## Commits
 
 - c9ab465 board: memory, F054 new, F053 new
+- 4766cfe board: memory, F053 new, F055 to todo
+- 91cdea8 F053 A usage limit frees the session's tickets at once; harness version 24
+
+## Checks
+
+- 2026-10-20 green: nice npm test - 550/550 pass (3 runs: 2 green, 1 run with 1 failure during a parallel Lambda render; not reproduced), node --test --test-name-pattern F053 - 6/6 pass

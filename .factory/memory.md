@@ -121,6 +121,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D126 2026-10-20 - A usage limit never stalls the work
 - D127 2026-10-20 - Board and terminal split collapses
 - D128 2026-10-20 - Usage-limit hand-off plan approved
+- D129 2026-10-20 - A freed ticket returns to its own session
 
 ## Entries
 
@@ -857,6 +858,10 @@ Supersedes: D116
 ### D128 - 2026-10-20 - Usage-limit hand-off plan approved
 
 2026-10-20: user approved the F053 plan and asked to keep it simple. Phase 1 (F053): factory session limited frees the session's tickets at once with a Hand-off note; Claude Code StopFailure, Codex log and OpenCode session.error adapters; a woken limited session does not take the ticket back. Phase 2 (F055): an ordered backup-agents list in the app, same agent on another account first; nudge a live backup or start one; if all are limited, wait and resume at the earliest reset. Plan page: .factory/plans/F053-usage-limit-handoff.html
+
+### D129 - 2026-10-20 - A freed ticket returns to its own session
+
+2026-10-20 default for F053: when a limited session wakes and no other session took its freed ticket, next gives the ticket back to it. The no-take-back rule holds only after a takeover. This suits a user who runs one agent.
 
 # Try it yourself
 
