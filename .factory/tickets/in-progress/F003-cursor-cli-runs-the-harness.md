@@ -4,6 +4,7 @@ title: Cursor CLI runs the harness
 milestone: M1
 blocked-by: [F001]
 waiting-on:
+session: 7c459554-574b-46dd-9145-02b98c7fba38
 ---
 
 ## Goal

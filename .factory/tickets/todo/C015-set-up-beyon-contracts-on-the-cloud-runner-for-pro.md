@@ -3,7 +3,7 @@ id: C015
 title: Set up Beyon Contracts on the cloud runner for production deployment
 milestone: 
 blocked-by: []
-waiting-on:
+waiting-on: C015 changes IAM permissions and adds a deploy key on production account 879381253378. Say go to start it in a session for that goal - default: not started; no cloud change is made
 owner: agent
 ---
 

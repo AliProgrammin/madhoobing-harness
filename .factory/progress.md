@@ -2,6 +2,16 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-20 20:23 - F054
+You asked for: Collapse and expand the board and the terminal
+- The board or the terminal folds into a rail and opens with one click, remembered per project. Not live yet in the installed desktop app.
+- Build and install the desktop app.
+
+## 2026-10-20 20:23 - F053
+You asked for: If an agent hits its limit, another agent or account picks up the work
+- A limited Claude Code or Codex session frees its tickets at once with a hand-off note; another session continues. Not live yet in the installed desktop app.
+- Trust the Codex hook with /hooks; build and install the desktop app.
+
 ## 2026-10-20 20:23 - F052
 You asked for: Octa Harness showcase film
 - Final film: marketing-video/harness-factory-film/renders/16x9.mp4, 50 s, 60 fps, your voice; not live yet (local file).
