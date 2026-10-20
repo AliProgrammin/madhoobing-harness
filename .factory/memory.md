@@ -116,6 +116,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D112 2026-10-02 - Restore the app's harness files and fix the false durability warning
 - D113 2026-10-02 - No cloud runner to configure
 - D114 2026-10-03 - Do not close or reinstall the app without the user's go
+- D115 2026-10-20 - Harness motion film brief
+- D116 2026-10-20 - Harness film story
 
 ## Entries
 
@@ -776,6 +778,14 @@ The user approved M12 (agents keep going, safely) on 2026-10-01 with all suggest
 ### D114 - 2026-10-03 - Do not close or reinstall the app without the user's go
 
 2026-10-03: the user is working in the open Harness app. Do not quit, restart or reinstall it until the user says go. The M14 build waits in madhoobing-harness-ui/dist/mac-arm64/Harness.app (C031).
+
+### D115 - 2026-10-20 - Harness motion film brief
+
+Narrated film, 60-75 s, warm light canvas, rebuilt UI. Audience: LinkedIn and X, a personal story: a software factory built in free time. Render on AWS Lambda.
+
+### D116 - 2026-10-20 - Harness film story
+
+Hero moment: the full loop, one ticket from to-do to commit. First-person voice (I built...). End on a tagline only, no link. Use the proven film grammar, no reference picker.
 
 # Try it yourself
 
