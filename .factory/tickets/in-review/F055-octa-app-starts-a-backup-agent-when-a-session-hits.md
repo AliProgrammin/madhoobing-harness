@@ -23,3 +23,15 @@ When an agent session in a project hits its usage limit, the Octa app puts a bac
 ## Commits
 
 - 4766cfe board: memory, F053 new, F055 to todo
+- 837ffdf board: memory, F055 new, F053 to in-review
+- 5cf9a6f F055 The app puts a backup agent on work freed by a usage limit
+
+## Checks
+
+- 2026-10-20 green: nice npm run typecheck (madhoobing-harness-ui) - exit 0, nice npx vitest run (madhoobing-harness-ui) - 158/158 pass
+
+## Evidence
+
+- 2026-10-20 .factory/artifacts/F055-backup-agents.png - web build: backup-agents (local only)
+- 2026-10-20 .factory/artifacts/F055-limit-badge.png - web build: limit-badge (local only)
+- 2026-10-20 .factory/artifacts/F055-limit-badge-taken.png - web build: limit-badge-taken (local only)
