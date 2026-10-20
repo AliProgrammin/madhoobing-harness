@@ -118,6 +118,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D114 2026-10-03 - Do not close or reinstall the app without the user's go
 - D115 2026-10-20 - Harness motion film brief
 - D116 2026-10-20 - Harness film story
+- D117 2026-10-20 - Harness film script approved
 
 ## Entries
 
@@ -786,6 +787,10 @@ Narrated film, 60-75 s, warm light canvas, rebuilt UI. Audience: LinkedIn and X,
 ### D116 - 2026-10-20 - Harness film story
 
 Hero moment: the full loop, one ticket from to-do to commit. First-person voice (I built...). End on a tagline only, no link. Use the proven film grammar, no reference picker.
+
+### D117 - 2026-10-20 - Harness film script approved
+
+User approved the 8-line script on 2026-10-20. End card shows the real name. Numbers freeze at 2026-10-20 values: 494 commits, 123 tickets done, 544 tests.
 
 # Try it yourself
 
