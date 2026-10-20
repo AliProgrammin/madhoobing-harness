@@ -10,6 +10,10 @@ import { Dock } from './Dock'
 import { UpdateHarness } from './UpdateHarness'
 import { SourceControl } from './SourceControl'
 import type { Project } from '@shared/types'
+import { storedFold, storeFold, type Fold } from '../fold'
+
+/** The width under which a project is one column (styles.css, "the phone"). */
+const NARROW = '(max-width:719px)'
 
 const TABS: [Tab, string, string][] = [
   ['board', 'Board', 'board'],
@@ -34,6 +38,20 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   // On a phone the terminal and the panel take turns; on the desktop this is never read.
   const [dock, setDock] = useState(false)
   const [source, setSource] = useState(false)
+  const [folds, setFolds] = useState<Record<string, Fold>>({})
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
+  useEffect(() => {
+    const media = window.matchMedia(NARROW)
+    const change = (): void => setNarrow(media.matches)
+    media.addEventListener('change', change)
+    return () => media.removeEventListener('change', change)
+  }, [])
+  // One column has no side to fold into, so a narrow window ignores the saved fold.
+  const fold = narrow ? null : project.id in folds ? folds[project.id] : storedFold(project.id)
+  const setFold = (next: Fold): void => {
+    storeFold(project.id, next)
+    setFolds((f) => ({ ...f, [project.id]: next }))
+  }
   useEffect(() => {
     setNotes(false)
     setSource(false)
@@ -53,6 +71,12 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
 
   return (
     <div className="pj" data-show={dock ? 'dock' : 'panel'} data-source={source || undefined}>
+      {fold === 'board' ? (
+        <button className="fold-rail" title="Show the board" onClick={() => setFold(null)}>
+          <Icon name="board" size={14} />
+          <span>Board</span>
+        </button>
+      ) : (
       <div className="pj-main">
         <div className="tabs" role="tablist">
           <div className="tabs-in">
@@ -118,6 +142,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             <Icon name="folder" size={14} />
           </button>
           </div>
+          <button className="iconbtn fold-btn" title="Fold the board" onClick={() => setFold('board')}>
+            <Icon name="foldl" size={14} />
+          </button>
           <button className="tab source-toggle" aria-label="Toggle Source Control" title="Source Control" aria-pressed={source} onClick={() => setSource(!source)}>
             <Icon name="branch" size={14} /><span>Source</span>
           </button>
@@ -139,11 +166,12 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           {tab === 'browser' && <BrowserPanel project={project} />}
         </div>
       </div>
+      )}
       {source && <SourceControl key={project.id} project={project} onClose={() => setSource(false)} />}
       {/* The dock waits for the answer: mounting it starts the session, and an update that
           lands after the agent read its files is an update the session never sees. */}
       <BehindGate project={project}>
-        <Dock project={project} />
+        <Dock project={project} fold={fold} setFold={setFold} />
       </BehindGate>
     </div>
   )

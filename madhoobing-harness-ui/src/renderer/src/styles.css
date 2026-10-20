@@ -820,3 +820,20 @@ svg{display:block;flex:none}
 @media(max-width:1000px){.source-control{position:absolute;inset:38px 0 0 auto;width:min(410px,100%);z-index:6;box-shadow:var(--shadow)}.pj[data-source]>.dock{max-width:none}}
 @media(max-width:719px){.source-control{inset:38px 0 0;width:100%;border-left:0}.source-toggle{padding:0 7px}.pj[data-source] .pj-body{visibility:hidden}}
 .sc-review{display:flex;flex-direction:column;gap:6px;color:var(--text-2);font-size:11px;padding:7px;border:1px solid var(--accent-line);border-radius:var(--r-sm);background:var(--accent-bg)}
+
+/* Folding: the board side or the dock becomes a thin rail, and the other side takes the
+   width. The folded dock only hides its parts, so its terminal and herdr session live on. */
+.fold-rail{
+  width:30px;flex:none;display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px 0;
+  background:var(--surface);color:var(--text-3);font-size:12px;font-weight:550;
+  transition:background var(--dur) var(--ease),color var(--dur) var(--ease);
+}
+.fold-rail:hover{background:var(--track);color:var(--text)}
+.fold-rail span{writing-mode:vertical-rl}
+.fold-btn{flex:none;width:26px;height:26px;color:var(--text-3)}
+.dock[data-fold="dock"]{width:30px}
+.dock[data-fold="dock"]>:not(.fold-rail){display:none}
+.dock[data-fold="dock"]>.fold-rail{flex:1;background:var(--sunken)}
+.dock[data-fold="board"]{flex:1;width:auto;min-width:0}
+.pj[data-source]>.dock[data-fold="board"]{max-width:none}
+@media (max-width:719px){.fold-btn{display:none}}

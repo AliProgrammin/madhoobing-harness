@@ -6,6 +6,7 @@ import '@xterm/xterm/css/xterm.css'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import type { AgentState, Project } from '@shared/types'
+import type { Fold } from '../fold'
 
 const DOT: Record<AgentState, string> = {
   working: 'dot-work',
@@ -87,7 +88,15 @@ async function pasteImages(projectId: string, files: FileList): Promise<void> {
   }
 }
 
-export function Dock({ project }: { project: Project }): React.JSX.Element {
+export function Dock({
+  project,
+  fold,
+  setFold,
+}: {
+  project: Project
+  fold: Fold
+  setFold: (fold: Fold) => void
+}): React.JSX.Element {
   const { states, herdrInstalled, say } = useStore()
   const [width, setWidth] = useState(storedWidth)
   const state = states[project.id]
@@ -156,6 +165,9 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
     const resize = (): void => {
       clearTimeout(settle)
       settle = setTimeout(() => {
+        // A folded dock measures zero. Fitting to that would shrink every herdr pane to
+        // two columns; the panes keep their size until the dock opens again.
+        if (!host.current?.offsetWidth) return
         try {
           fit.fit()
           void window.harness.terminal.resize(project.id, terminal.cols, terminal.rows)
@@ -202,7 +214,6 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
     const up = (): void => {
       window.removeEventListener('mousemove', move)
       window.removeEventListener('mouseup', up)
-      localStorage.setItem('dockWidth', String(width))
     }
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', up)
@@ -213,8 +224,16 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
   }, [width])
 
   return (
-    <aside className="dock" style={{ width }}>
-      <div className="dock-grip" onMouseDown={startDrag} title="Drag to resize" />
+    // A folded dock stays mounted and only hides: unmounting it would close the terminal,
+    // and the herdr session must keep running behind the rail.
+    <aside className="dock" data-fold={fold ?? undefined} style={fold ? undefined : { width }}>
+      {fold === 'dock' && (
+        <button className="fold-rail" title="Show the terminal" onClick={() => setFold(null)}>
+          <Icon name="term" size={14} />
+          <span>Terminal</span>
+        </button>
+      )}
+      {!fold && <div className="dock-grip" onMouseDown={startDrag} title="Drag to resize" />}
       <div className="dock-head">
         <span className="dock-label">herdr</span>
         <span className="mono dim3" style={{ fontSize: 11 }}>
@@ -227,6 +246,9 @@ export function Dock({ project }: { project: Project }): React.JSX.Element {
             {p.title}
           </span>
         ))}
+        <button className="iconbtn fold-btn" title="Fold the terminal" onClick={() => setFold('dock')}>
+          <Icon name="foldr" size={14} />
+        </button>
       </div>
 
       {herdrInstalled && !missing ? (
