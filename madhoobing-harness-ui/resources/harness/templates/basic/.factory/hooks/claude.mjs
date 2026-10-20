@@ -24,6 +24,11 @@ try {
   process.exit(0);
 }
 
+// cursor-agent also runs the hooks in .claude/settings.json, and it adds cursor_version to each
+// payload. Cursor's own adapter, cursor.mjs, answers its stop. A second answer from here would
+// spend the same budget twice.
+if (input.cursor_version) process.exit(0);
+
 // StopFailure with the matcher rate_limit: the session hit its usage limit. The transcript ends
 // in Claude Code's limit line, which carries the reset time as quotaLimits.resetsAt. The note
 // is the last text the agent wrote before it, so the next session knows where this one stopped.
