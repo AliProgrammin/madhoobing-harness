@@ -117,13 +117,9 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D113 2026-10-02 - No cloud runner to configure
 - D114 2026-10-03 - Do not close or reinstall the app without the user's go
 - D115 2026-10-20 - Harness motion film brief
-- D116 2026-10-20 - Harness film story
-- D117 2026-10-20 - Harness film script approved
-- D118 2026-10-20 - Harness film voice
-- D119 2026-10-20 - Harness film end card name
-- D120 2026-10-20 - Harness film is a showcase
-- D121 2026-10-20 - Harness film hides the mechanism
-- D122 2026-10-20 - Harness showcase script approved
+- D125 2026-10-20 - Octa Harness showcase film
+- D126 2026-10-20 - A usage limit never stalls the work
+- D127 2026-10-20 - Board and terminal split collapses
 
 ## Entries
 
@@ -793,29 +789,69 @@ Narrated film, 60-75 s, warm light canvas, rebuilt UI. Audience: LinkedIn and X,
 
 Hero moment: the full loop, one ticket from to-do to commit. First-person voice (I built...). End on a tagline only, no link. Use the proven film grammar, no reference picker.
 
+Superseded by: D125
+
 ### D117 - 2026-10-20 - Harness film script approved
 
 User approved the 8-line script on 2026-10-20. End card shows the real name. Numbers freeze at 2026-10-20 values: 494 commits, 123 tickets done, 544 tests.
+
+Superseded by: D125
 
 ### D118 - 2026-10-20 - Harness film voice
 
 Narration uses the user's cloned Higgsfield voice Ali-voice-v2 (51413b01-0cb9-4307-997b-2aa263762925).
 
+Superseded by: D125
+
 ### D119 - 2026-10-20 - Harness film end card name
 
 The end card of the Harness film shows the user's real name: Ali Almadhoob.
+
+Superseded by: D125
 
 ### D120 - 2026-10-20 - Harness film is a showcase
 
 2026-10-20 user change: the film is a feature showcase that makes people say wow, not an explanation. Name it Madhoob Harness. Remove every 'built in my free time' line. More agentic. Do not say it hosts only 3 agents (it can host more). Do not explain how the stop hook keeps the agent going. Replaces the earlier script, end card name line and stats card.
 
+Superseded by: D125
+
 ### D121 - 2026-10-20 - Harness film hides the mechanism
 
 2026-10-20: the showcase film contrasts native Claude Code or Codex with Madhoob Harness and shows outcomes only. No file paths, no CLI commands, no hook text, no skill file format, no word on how verification or memory works, so people cannot copy it. Lead features: walk away and it keeps going, proven done, never forgets and works with any agent, learns a new skill from each lesson (real: B020 produced a skill).
 
+Superseded by: D125
+
 ### D122 - 2026-10-20 - Harness showcase script approved
 
 2026-10-20: user approved the 9-line contrast script (native agent in grey, then Madhoob Harness in color). Replaces the 8-line script of D117.
+
+Superseded by: D125
+
+### D123 - 2026-10-20 - Product name in the film is Octa Harness
+
+2026-10-20: the user renamed the film's product to Octa Harness (was Madhoob Harness). Use the real logos of the agent hosts (Claude Code, Codex, OpenCode, Cursor, Pi and others).
+
+Superseded by: D125
+
+### D124 - 2026-10-20 - Film shows six agent logos as supported
+
+2026-10-20: the user chose to show Claude Code, Codex, OpenCode, Cursor, Pi and Gemini CLI logos as supported in the Octa Harness film, after being told that only Claude Code, Codex and OpenCode work today (Cursor is F003, Pi has no support).
+
+Superseded by: D125
+
+### D125 - 2026-10-20 - Octa Harness showcase film
+
+2026-10-20, all film decisions in one place. A 50 s narrated showcase of Octa Harness for LinkedIn and X, in the user's cloned Higgsfield voice Ali-voice-v2. Contrast: a native agent in grey, then Octa Harness in colour. Show outcomes only, never the mechanism: no file paths, CLI commands, hook text or skill file format. No 'built in my free time', no personal name, no host count. Real logos of Claude Code, Codex, OpenCode, Cursor, Pi and Gemini CLI show as supported, by the user's choice, after being told only the first three work today. The usage-limit hand-off merges into the switch-agents beat. End card: 'You direct. Agents build. Octa Harness.' with the six logos. Replaces D116-D124.
+
+Supersedes: D116
+
+### D126 - 2026-10-20 - A usage limit never stalls the work
+
+2026-10-20 user decision: when an agent session hits its usage or session limit, Octa Harness knows which ticket that session holds, and another agent host or account the user has picks the work up where it stopped. The work must not wait for the limit to reset when another agent is free.
+
+### D127 - 2026-10-20 - Board and terminal split collapses
+
+2026-10-20 user decision: in the app, the board and terminal split collapses either way: collapse the board to give the terminal the full width, or the terminal to give the board the full width, and expand it again.
 
 # Try it yourself
 
