@@ -1,0 +1,753 @@
+
+> madhoobing-harness@0.1.0 test
+> node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs
+
+{"at":"2026-10-20T17:43:41.094Z","event":"pickup","key":"TA-1","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:41.198Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ control bytes in Orbit text never reach the session (531.095042ms)
+{"at":"2026-10-20T17:43:41.521Z","event":"pickup","key":"TB-2","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:41.575Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:41.625Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a new issue is typed into the session and gets the pickup comment (247.579292ms)
+{"at":"2026-10-20T17:43:41.680Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a done issue, the admin inbox, and another project's ticket are never picked up (54.286583ms)
+{"at":"2026-10-20T17:43:41.803Z","event":"pickup","key":"TD-6","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:41.870Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:41.875Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-wSWby7/checkout","kind":"question","ticket":"F001","key":"TD-6"}
+{"at":"2026-10-20T17:43:41.877Z","event":"inbox-created","project":"TD","key":"TD-7"}
+{"at":"2026-10-20T17:43:41.878Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-wSWby7/checkout","kind":"question","ticket":"F001","key":"TD-6"}
+{"at":"2026-10-20T17:43:41.879Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-wSWby7/checkout","kind":"report","ticket":"F001","key":"TD-6"}
+{"at":"2026-10-20T17:43:41.894Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-wSWby7/checkout","kind":"status","ticket":"F001","key":"TD-6"}
+{"at":"2026-10-20T17:43:41.895Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-wSWby7/checkout","kind":"status","ticket":"F001","key":"TD-6"}
+{"at":"2026-10-20T17:43:41.896Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-wSWby7/checkout","kind":"refused","key":null}
+{"at":"2026-10-20T17:43:41.949Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ each outbox kind becomes its Orbit call (269.785875ms)
+{"at":"2026-10-20T17:43:42.014Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ an issue in review or done, by name or by the old code, is never picked up (63.924875ms)
+{"at":"2026-10-20T17:43:42.122Z","event":"pickup","key":"TF-10","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:42.169Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:42.173Z","event":"gave-up","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-KWusyB/checkout","kind":"status","ticket":"F005","message":"orbit issue.update: 422 refused refused issue.update"}
+{"at":"2026-10-20T17:43:42.174Z","event":"inbox-created","project":"TF","key":"TF-11"}
+{"at":"2026-10-20T17:43:42.222Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:42.275Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:42.278Z","event":"error","codebase":"eng","step":"tailOutbox","message":"orbit issue.update: 503 refused refused issue.update"}
+{"at":"2026-10-20T17:43:42.332Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:42.347Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-KWusyB/checkout","kind":"status","ticket":"F007","key":"TF-10"}
+{"at":"2026-10-20T17:43:42.401Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a delivery Orbit refuses is given up after one admin note; an outage is retried (387.40225ms)
+{"at":"2026-10-20T17:43:42.515Z","event":"pickup","key":"TG-12","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:42.567Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:42.571Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-BFrSZi/checkout","kind":"report","ticket":"F006","key":"TG-12"}
+{"at":"2026-10-20T17:43:42.622Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:42.672Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:42.677Z","event":"inbox-created","project":"TG","key":"TG-13"}
+{"at":"2026-10-20T17:43:42.679Z","event":"silence","session":"eng"}
+{"at":"2026-10-20T17:43:42.749Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a re-read of an old outbox line does not reset the silence report (347.6505ms)
+{"at":"2026-10-20T17:43:42.933Z","event":"pickup","key":"TH-14","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:42.983Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:42.988Z","event":"inbox-created","project":"TH","key":"TH-15"}
+{"at":"2026-10-20T17:43:42.989Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-1iTQll/checkout","kind":"refused","key":null}
+{"at":"2026-10-20T17:43:43.052Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:43.056Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-1iTQll/checkout","kind":"refused","key":null}
+{"at":"2026-10-20T17:43:43.107Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ the admin inbox is created once (357.60675ms)
+{"at":"2026-10-20T17:43:43.237Z","event":"pickup","key":"TI-16","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:43.306Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:43.309Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-RHBJ7r/checkout","kind":"report","ticket":"F003","key":"TI-16"}
+{"at":"2026-10-20T17:43:43.370Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:43.373Z","event":"duplicate","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-RHBJ7r/checkout","kind":"report","ticket":"F003"}
+{"at":"2026-10-20T17:43:43.374Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-RHBJ7r/checkout","kind":"report","ticket":"F003","key":"TI-16"}
+{"at":"2026-10-20T17:43:43.450Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:43.458Z","event":"duplicate","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-RHBJ7r/checkout","kind":"report","ticket":"F003"}
+{"at":"2026-10-20T17:43:43.516Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ the same outbox line is delivered once (409.652125ms)
+{"at":"2026-10-20T17:43:43.645Z","event":"pickup","key":"TJ-17","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:43.705Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:43.713Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-Gm5ecS/checkout","kind":"question","ticket":"F004","key":"TJ-17"}
+{"at":"2026-10-20T17:43:43.781Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:43.832Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:43.946Z","event":"answer","key":"TJ-17","session":"eng","comment":"c25"}
+{"at":"2026-10-20T17:43:44.026Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:44.110Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a reply on a waiting issue is typed into the session and the label comes off (593.979625ms)
+{"at":"2026-10-20T17:43:44.350Z","event":"nudge","session":"eng"}
+{"at":"2026-10-20T17:43:44.574Z","event":"nudge","session":"eng"}
+✔ an idle session with work is nudged at most once in ten minutes (580.452541ms)
+{"at":"2026-10-20T17:43:44.796Z","event":"pickup","key":"TL-18","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:44.849Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:44.914Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:44.915Z","event":"inbox-created","project":"TL","key":"TL-19"}
+{"at":"2026-10-20T17:43:44.916Z","event":"silence","session":"eng"}
+{"at":"2026-10-20T17:43:44.965Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a session with no outbox line for ten minutes gets one admin comment without the pane (274.529542ms)
+✔ --once runs one cycle and exits 0 (195.227292ms)
+✔ the old per-project config is refused with the new shape named (8.163042ms)
+{"at":"2026-10-20T17:43:45.274Z","event":"pickup","key":"TO-20","codebase":"web","session":"web"}
+{"at":"2026-10-20T17:43:45.322Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:45.323Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+✔ a confident route posts where it went and types the brief into that codebase's session (154.515208ms)
+{"at":"2026-10-20T17:43:45.327Z","event":"route-asked","key":"TP-21","reason":"It could be either."}
+{"at":"2026-10-20T17:43:45.375Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:45.375Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:45.429Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:45.430Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:45.544Z","event":"pickup","key":"TP-21","codebase":"web","session":"web"}
+{"at":"2026-10-20T17:43:45.593Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:45.594Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:45.643Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:45.644Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+✔ an unsure route asks on the ticket and starts when a person names the codebase (320.378041ms)
+{"at":"2026-10-20T17:43:45.747Z","event":"pickup","key":"TQ-22","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:45.800Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:45.800Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:45.803Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-wqwymL/checkout","kind":"question","ticket":"F009","key":"TQ-22"}
+{"at":"2026-10-20T17:43:45.849Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:45.849Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:45.973Z","event":"reroute","key":"TQ-22","from":"eng","to":"web","by":"Admin"}
+{"at":"2026-10-20T17:43:46.080Z","event":"pickup","key":"TQ-22","codebase":"web","session":"web"}
+{"at":"2026-10-20T17:43:46.128Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.129Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:46.186Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.186Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:46.244Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.245Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+✔ route to <name> from a person moves an open ticket, before or after work started (601.194417ms)
+{"at":"2026-10-20T17:43:46.359Z","event":"pickup","key":"TR-23","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:46.406Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.482Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-pcAukk/checkout","kind":"status","ticket":"F010","key":"TR-23"}
+{"at":"2026-10-20T17:43:46.528Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ the review comment names the checkout's branch and whether it is pushed (283.079792ms)
+{"at":"2026-10-20T17:43:46.623Z","event":"pickup","key":"TS-24","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:46.671Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.685Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-msNhUV/checkout","kind":"status","ticket":"F050","key":"TS-24"}
+{"at":"2026-10-20T17:43:46.735Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.782Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.832Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.833Z","event":"inbox-created","project":"TS","key":"TS-25"}
+{"at":"2026-10-20T17:43:46.834Z","event":"silence","session":"eng"}
+{"at":"2026-10-20T17:43:46.886Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:46.933Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ selected evidence uploads on review, retries independently, and survives a bridge restart (405.010041ms)
+{"at":"2026-10-20T17:43:46.938Z","event":"inbox-files","key":"TT-26","files":[".factory/inbox/TT-26/shot.png"]}
+{"at":"2026-10-20T17:43:47.031Z","event":"pickup","key":"TT-26","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:47.078Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:47.122Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ an attached file is downloaded into the checkout and named in the typed prompt (189.181292ms)
+{"at":"2026-10-20T17:43:47.126Z","event":"inbox-files","key":"TU-27","files":[".factory/inbox/TU-27/shot.png",".factory/inbox/TU-27/shot-2.png"]}
+{"at":"2026-10-20T17:43:47.222Z","event":"pickup","key":"TU-27","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:47.268Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ two files are both downloaded, and a duplicate name never overwrites the first (145.3855ms)
+{"at":"2026-10-20T17:43:47.367Z","event":"pickup","key":"TV-28","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:47.411Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a file that is not READY is left alone (143.534625ms)
+{"at":"2026-10-20T17:43:47.415Z","event":"inbox-files","key":"TW-29","files":[".factory/inbox/TW-29/escaped.png"]}
+{"at":"2026-10-20T17:43:47.510Z","event":"pickup","key":"TW-29","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:47.557Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a filename cannot write outside the ticket's folder (145.960334ms)
+{"at":"2026-10-20T17:43:47.562Z","event":"error","key":"TX-30","step":"syncInbox","attachment":"bad.png","message":"orbit attachment att7: download 500"}
+{"at":"2026-10-20T17:43:47.562Z","event":"inbox-files","key":"TX-30","files":[".factory/inbox/TX-30/good.png"]}
+{"at":"2026-10-20T17:43:47.657Z","event":"pickup","key":"TX-30","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:47.702Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ one failed download is reported on the ticket and the ticket still starts (144.267042ms)
+{"at":"2026-10-20T17:43:47.705Z","event":"inbox-files","key":"TY-31","files":[".factory/inbox/TY-31/shot.png"]}
+{"at":"2026-10-20T17:43:47.803Z","event":"pickup","key":"TY-31","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:47.848Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ the presigned url never reaches the state file or a comment (146.68275ms)
+{"at":"2026-10-20T17:43:47.946Z","event":"pickup","key":"TZ-32","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:47.997Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:47.999Z","event":"delivered","checkout":"/var/folders/ly/qznmwxnn0sq3m_zzm3ffd3w80000gn/T/bridge-via9sy/checkout","kind":"question","ticket":"F040","key":"TZ-32"}
+{"at":"2026-10-20T17:43:48.060Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:48.067Z","event":"inbox-files","key":"TZ-32","files":[".factory/inbox/TZ-32/palette.png"]}
+{"at":"2026-10-20T17:43:48.170Z","event":"answer","key":"TZ-32","session":"eng","comment":"c58"}
+{"at":"2026-10-20T17:43:48.218Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a file attached with a reply reaches the waiting session (369.613083ms)
+{"at":"2026-10-20T17:43:48.224Z","event":"inbox-files","key":"T[-33","files":[".factory/inbox/T[-33/shot.png"]}
+{"at":"2026-10-20T17:43:48.321Z","event":"pickup","key":"T[-33","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:48.377Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:48.377Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:48.482Z","event":"reroute","key":"T[-33","from":"eng","to":"web","by":"Admin"}
+{"at":"2026-10-20T17:43:48.484Z","event":"inbox-files","key":"T[-33","files":[".factory/inbox/T[-33/shot.png"]}
+{"at":"2026-10-20T17:43:48.602Z","event":"pickup","key":"T[-33","codebase":"web","session":"web"}
+{"at":"2026-10-20T17:43:48.677Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:48.729Z","event":"error","codebase":"web","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a re-route downloads the files again into the new checkout (510.919208ms)
+✔ safeName keeps a filename inside one folder (0.75ms)
+{"at":"2026-10-20T17:43:48.735Z","event":"inbox-files","key":"T]-34","files":[".factory/inbox/T]-34/shot.png"]}
+{"at":"2026-10-20T17:43:48.801Z","event":"error","project":"T]","step":"pickUp","message":"Command failed: /Users/alihussain/Documents/Projects/Madhoobing-harness/factory-bridge/test/fake-tmux.mjs send-keys -t eng -l Orbit ticket T]-34: Typing fails x The requester attached a file, already downloaded into this checkout: .factory/inbox/T]-34/shot.png (image/png). Read every one of them before you plan. This is an Orbit ticket. Grill it against this codebase, write the harness tickets it needs with ./factory ticket new, then build them to done. Put the Orbit key in each ticket's title. Work on a branch, never main, and push the branch when a ticket reaches in-review. Questions go through ./factory ticket wait.\ncan't find session: eng\n"}
+{"at":"2026-10-20T17:43:48.858Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:48.862Z","event":"inbox-files","key":"T]-34","files":[".factory/inbox/T]-34/shot.png"]}
+{"at":"2026-10-20T17:43:49.009Z","event":"pickup","key":"T]-34","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:49.069Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a session that cannot be typed into leaves the ticket to be picked up again (339.725458ms)
+{"at":"2026-10-20T17:43:49.072Z","event":"error","key":"T^-35","step":"syncInbox","message":"orbit attachment.list: 403 refused refused attachment.list"}
+{"at":"2026-10-20T17:43:49.175Z","event":"pickup","key":"T^-35","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:49.225Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a refused attachment.list still starts the ticket and says so (155.159625ms)
+{"at":"2026-10-20T17:43:49.227Z","event":"skipped","key":"T_-36","step":"syncInbox","attachment":"huge.png","size":27262976}
+{"at":"2026-10-20T17:43:49.229Z","event":"inbox-files","key":"T_-36","files":[".factory/inbox/T_-36/small.png"]}
+{"at":"2026-10-20T17:43:49.334Z","event":"pickup","key":"T_-36","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:49.386Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a file over the Orbit cap is skipped and reported, and never downloaded (161.607125ms)
+{"at":"2026-10-20T17:43:49.394Z","event":"inbox-files","key":"T`-37","files":[".factory/inbox/T`-37/shot.png"]}
+{"at":"2026-10-20T17:43:49.497Z","event":"pickup","key":"T`-37","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:49.551Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:49.552Z","event":"error","codebase":"web","step":"keepGoing","message":"spawnSync /opt/homebrew/Cellar/node/26.10.0_1/bin/node ENOENT"}
+{"at":"2026-10-20T17:43:49.680Z","event":"reroute","key":"T`-37","from":"eng","to":"web","by":"Admin"}
+{"at":"2026-10-20T17:43:49.686Z","event":"inbox-files","key":"T`-37","files":[".factory/inbox/T`-37/shot.png"]}
+{"at":"2026-10-20T17:43:49.821Z","event":"pickup","key":"T`-37","codebase":"web","session":"web"}
+{"at":"2026-10-20T17:43:49.877Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:49.925Z","event":"error","codebase":"web","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:50.032Z","event":"reroute","key":"T`-37","from":"web","to":"eng","by":"Admin"}
+{"at":"2026-10-20T17:43:50.033Z","event":"inbox-files","key":"T`-37","files":[".factory/inbox/T`-37/shot.png"]}
+{"at":"2026-10-20T17:43:50.159Z","event":"pickup","key":"T`-37","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:50.218Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:50.277Z","event":"error","codebase":"web","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a re-route there and back does not make a second copy (890.974292ms)
+{"at":"2026-10-20T17:43:50.283Z","event":"inbox-files","key":"Ta-38","files":[".factory/inbox/Ta-38/shot.png"]}
+{"at":"2026-10-20T17:43:50.423Z","event":"pickup","key":"Ta-38","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:50.481Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+{"at":"2026-10-20T17:43:50.484Z","event":"inbox-files","key":"Ta-38","files":[".factory/inbox/Ta-38/shot.png"]}
+{"at":"2026-10-20T17:43:50.631Z","event":"pickup","key":"Ta-38","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:50.688Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a lost state file does not make a second copy either (410.585166ms)
+✔ a download that never answers gives up instead of holding the bridge (304.334666ms)
+{"at":"2026-10-20T17:43:50.998Z","event":"inbox-files","key":"Tc-40","files":[".factory/inbox/Tc-40/mystery.bin"]}
+{"at":"2026-10-20T17:43:51.112Z","event":"pickup","key":"Tc-40","codebase":"eng","session":"eng"}
+{"at":"2026-10-20T17:43:51.183Z","event":"error","codebase":"eng","step":"keepGoing","message":"Unexpected end of JSON input"}
+✔ a missing contentType is named as unknown, not as undefined (190.704541ms)
+✔ safeName keeps the letters of every script and the extension (1.049667ms)
+✔ only selected artifact files are read; traversal, symlink escape, directories and huge files fail (4.840708ms)
+✔ an artifact root symlink is rejected (1.952666ms)
+✔ a parent directory swapped to an outside symlink is rejected before reading (2.764458ms)
+✔ the installed CLI supplies the evidence including its local-only marker (76.095833ms)
+✔ failed error comments do not stop later selected files (2.828916ms)
+✔ receipts survive restarts, changed bytes upload again, and projects and issues stay separate (8.213208ms)
+✔ a failed comment retries without uploading again (3.996084ms)
+✔ missing files and failed uploads are reported once and retry after backoff (3.809583ms)
+✔ unsupported files do not reach the uploader (3.303875ms)
+✔ browser recovery recognizes a ready attachment before opening another upload (3.982084ms)
+✔ browser rejects a remote control endpoint and refuses the wrong signed-in account (0.591708ms)
+✔ release builds only committed source and changes only the existing app image and command (3454.795917ms)
+✔ wrong expected baseline stops before build or cloud changes (601.985333ms)
+✔ dry run checks deployed ancestry without Docker or cloud writes (820.937666ms)
+✔ a changed baseline stops before task registration or service update (1925.631625ms)
+✔ failed public readiness restores only the prior app task (3421.989208ms)
+✔ an AMD64 result image stops before a cloud write (1193.787625ms)
+✔ missing ARM64 emulation produces a named error and no cloud write (1336.5385ms)
+✔ source behind production fails the ancestry check (733.012792ms)
+✔ tracked source edits prevent a release before cloud access (251.068583ms)
+✔ a redirect is not a successful smoke check (1709.453708ms)
+✔ a mutable baseline fails without task listing or a cloud write (747.286958ms)
+✔ automatic deploymentCircuitBreaker rollback rejects a baseline with startup (943.712833ms)
+✔ automatic deploymentCircuitBreaker rollback rejects a baseline with mutable image (696.729541ms)
+✔ automatic alarms rollback rejects a baseline with startup (1019.11475ms)
+✔ automatic alarms rollback rejects a baseline with mutable image (728.790958ms)
+✔ a committed npm lifecycle hook stops before a cloud write (797.164834ms)
+✔ readOutbox takes whole lines from the stored offset and skips a broken one (2.306125ms)
+✔ dedupeKey is kind, ticket and text (0.090708ms)
+✔ the session helpers (0.2055ms)
+✔ the prompt names every codebase and the ticket (0.414209ms)
+✔ the answer is read from the json wrapper or bare (0.97625ms)
+✔ one codebase needs no call (0.09975ms)
+✔ a confident known codebase routes; everything else is unsure (315.725792ms)
+✔ a failed or slow router is unsure, never a route (372.674416ms)
+✔ yas forwards arguments and selects a private account without token overrides (297.693583ms)
+✔ yas keeps existing profiles and forwards Claude's exit code (218.341625ms)
+✔ yas does not launch Claude when the profile directory cannot be created (13.231166ms)
+✔ ccw starts in bypass mode and preserves profile and argument behavior (696.351084ms)
+✔ ccp starts in bypass mode and preserves profile and argument behavior (912.722292ms)
+✔ yas starts in bypass mode and preserves profile and argument behavior (694.881416ms)
+✔ F048: create and init both gitignore .factory/credentials.md (621.218833ms)
+✔ F048: the pre-commit hook refuses a commit that stages .factory/credentials.md (1321.09875ms)
+✔ F048: the agreement and grill follow D107 on pasted secrets (0.265375ms)
+✔ F045 C027: the question rule lives in one section and the file is shorter (0.256875ms)
+✔ D108 F046 B031 C027: continue, job timeouts, heartbeats and live reports (0.23175ms)
+✔ F049: load defaults, clean-up, model choice and the two-round limit (0.17725ms)
+✔ D109: no model name in the rules, skills or hooks the harness ships (9.463875ms)
+✔ C027: the root agreement and skills equal the template (5.64575ms)
+✔ C027: the simple-english linter finds nothing in the template agreement (80.503291ms)
+✔ C027: skill fixes from the rules audit (0.682542ms)
+✔ C027: the marketing agreement carries the question and credentials rules (609.781292ms)
+✔ B045: the marketing agreement carries the machine load rules and the two-round proof limit (615.963292ms)
+✔ C1: 8 parallel memory add keep 8 entries (317.548875ms)
+✔ C2: text memory add does not know survives it (428.103875ms)
+✔ C3: text progress.md holds survives report and goal done (229.536958ms)
+✔ C3: 6 parallel reports keep 6 reports (221.862459ms)
+✔ C4, C5: uninstall --force from inside a project removes every hook entry and keeps edited agreements (292.812417ms)
+✔ C5: uninstall, from the harness or from inside, still removes an agreement nobody edited (398.761791ms)
+✔ C6: a newline in a title, an owner or a command is refused (567.707042ms)
+✔ C8: a ../ in a session id is refused and nothing outside state is deleted (335.829583ms)
+✔ C7: a CRLF ticket keeps its title and owner (407.186542ms)
+✔ C9: init keeps a user's own ./factory file that is not a shim (170.38425ms)
+✔ C9: init still repoints an older factory shim (129.215917ms)
+✔ C16: this repo's .factory/version matches its CLI and no harness-behind line shows (57.791625ms)
+✔ a session that runs a factory command writes a heartbeat under .factory/state (169.456791ms)
+✔ C10: plain next reads FACTORY_SESSION and does not give out a live session's ticket (487.076084ms)
+✔ next frees an in-progress ticket whose session has no heartbeat for 30 minutes, and says whose it was (515.871125ms)
+✔ status prints in-progress tickets and sessions, open count per active milestone, an estimate and every wait (1583.589834ms)
+✔ status with no done ticket gives no estimate and says so (259.142292ms)
+✔ help lists status (105.222042ms)
+✔ ticket wait warns when the same text already waits on another ticket (352.152416ms)
+✔ B044: ticket wait warns when the question names no default (374.987833ms)
+✔ ticket wait help says a wait names the default the agent takes (252.128542ms)
+✔ moving a waiting ticket prints the question it clears (324.769542ms)
+✔ B038: memory add and memory index on a CRLF memory.md keep every entry (467.777833ms)
+✔ B046: two reports on a CRLF progress.md keep one Progress header and all text (277.740959ms)
+✔ B038: memory add and memory index on a CR-only memory.md keep every entry (445.187084ms)
+✔ B046: two reports on a CR-only progress.md keep one Progress header and all text (304.112125ms)
+✔ B038: a CR-only ticket keeps its title and owner, and own, wait, block and next read it (577.493084ms)
+✔ B039: files init left alone survive uninstall --force (534.9185ms)
+✔ B039: a user hook beside a harness hook survives uninstall, from the harness and from inside (395.753625ms)
+✔ B039: uninstall from inside removes the output style the same as from the harness (367.809458ms)
+✔ B039: uninstall --force names credentials.md before it removes .factory (179.184084ms)
+✔ B039: init keeps a shim the user edited (181.97275ms)
+✔ B040: ticket own refuses an owner with a line break (299.290084ms)
+✔ B043: init on a repo with its own .githooks/pre-commit warns that the credentials guard is not active (295.137792ms)
+✔ B043: init on a repo with a foreign core.hooksPath warns that the credentials guard is not active (180.149333ms)
+✔ B043: init that moves core.hooksPath away from user hooks in .git/hooks says so (145.532916ms)
+✔ B043: init on a plain repo has no hook warning (148.970875ms)
+✔ B049: update replaces a verify-reminder.mjs from b5c34dd (201.618125ms)
+✔ B052: update replaces the version 21 verify-reminder.mjs (196.121958ms)
+✔ B049: update replaces the AGENTS.md of baea914 and renders its skills region (198.624792ms)
+✔ B049: update keeps and reports an edited hook and an edited agreement (205.691458ms)
+✔ B049: the shipped-version hashes in the CLI match the template history and the templates on disk (547.411042ms)
+✔ personal hooks handle open, prompt replacement, interrupts, and newer ownership without a project board (967.591875ms)
+✔ a bound Code Mode unknown-process error retires the expired handle (16.045834ms)
+✔ opening or reopening without a poll requires a listener, including a custom state directory (9.551625ms)
+✔ a personal adapter can hold an owned review outside a Harness project without board calls (5.4815ms)
+✔ a native poll with empty output holds the wait until its handle exits (275.369958ms)
+▶ native polls support quoted paths, npx -y, and relative artifacts with a workdir
+  ✔ literal command 1 (12.395459ms)
+  ✔ literal command 2 (5.785709ms)
+  ✔ literal command 3 (7.198ms)
+  ✔ literal command 4 (4.048709ms)
+✔ native polls support quoted paths, npx -y, and relative artifacts with a workdir (30.034167ms)
+▶ native polls reject shell operators and substitutions
+  ✔ "; echo ignored" (11.285333ms)
+  ✔ " && echo ignored" (7.718375ms)
+  ✔ " || echo ignored" (11.143167ms)
+  ✔ " | cat" (5.45175ms)
+  ✔ " &" (8.469166ms)
+  ✔ " > result" (5.562334ms)
+  ✔ " < input" (6.696209ms)
+  ✔ "\necho ignored" (6.182208ms)
+  ✔ " $(pwd)" (11.927375ms)
+  ✔ " `pwd`" (16.348666ms)
+  ✔ " $ARTIFACT" (9.395125ms)
+  ✔ " \"$(pwd)\"" (5.108791ms)
+  ✔ " \"$ARTIFACT\"" (8.141125ms)
+  ✔ " \"`pwd`\"" (9.4125ms)
+✔ native polls reject shell operators and substitutions (124.963208ms)
+▶ native receipts need a literal poll, a valid wrapper, and a running process
+  ✔ invalid receipt 1 (5.260209ms)
+  ✔ invalid receipt 2 (3.607ms)
+  ✔ invalid receipt 3 (4.485042ms)
+  ✔ invalid receipt 4 (5.769833ms)
+  ✔ invalid receipt 5 (3.893708ms)
+✔ native receipts need a literal poll, a valid wrapper, and a running process (23.571291ms)
+✔ a relative native poll uses the recorded thread cwd when workdir is omitted (4.704584ms)
+✔ Codex continues the same wait without board work or terminal input (68.175292ms)
+✔ each new poll receipt resets a finite fuse, even with the same handle (8.682917ms)
+✔ Code Mode tracks an empty initial result and clears its failed handle (4.610667ms)
+✔ immediate feedback keeps the review active, and the final feedback releases it (7.39975ms)
+✔ Code Mode does not evaluate expressions (6.428ms)
+✔ an old handle cannot clear a newer poll for the same file (9.979875ms)
+✔ echoing a marker cannot claim a poll (7.705625ms)
+✔ an interrupt clears outstanding calls and ignores their late output (4.9625ms)
+✔ unbound text before a literal poll cannot supply its handle (70.15625ms)
+✔ a pending Code Mode write_stdin uses its cell until the final response returns (124.428ms)
+✔ a yielded Code Mode cell stays owned until wait returns its process result (71.859167ms)
+▶ cell completion clears ownership and interrupt prevents a late cell result
+  ✔ complete (4.533417ms)
+  ✔ interrupt (6.159625ms)
+✔ cell completion clears ownership and interrupt prevents a late cell result (10.937917ms)
+✔ an ended review between polls waits for final SendEnd TOON feedback (152.221375ms)
+✔ sequential view_image, write_stdin, and exec results map to their calls in order (3.094166ms)
+✔ Send & End waits for the final TOON receipt before release (145.616709ms)
+✔ Send & End waits for the final JSON receipt before release (135.006792ms)
+✔ markers in messages and receipts without a matching tool call are ignored (60.208167ms)
+✔ another session and another review file cannot claim the wait (61.456292ms)
+✔ a completed poll marker does not create a pending wait (73.669041ms)
+✔ a negative handle does not create a pending wait (68.926ms)
+✔ invalid handles do not create waits (2.965958ms)
+✔ missing or unreadable state and transcript data release the stop (61.626291ms)
+✔ a turn interrupt clears the wait and a later poll can start a new wait (118.927125ms)
+✔ pause releases both the helper and an engine with a saved wait (65.293542ms)
+✔ non-Stop events do not claim a review and Claude keeps its own stop behavior (216.702916ms)
+✔ help --json is valid JSON on stdout (70.824083ms)
+✔ bare factory prints help, exit 0 (110.13175ms)
+✔ every command has help detail (365.217958ms)
+✔ unknown flag exits 2 (69.17675ms)
+✔ unknown command exits 2 (66.391709ms)
+✔ not a factory project exits 3 (53.684167ms)
+✔ human errors go to stderr, not stdout (52.641541ms)
+✔ create writes the whole template (110.996ms)
+✔ the CLI travels with the project, nothing installed globally (540.334916ms)
+✔ the copied CLI is byte-identical to the source (122.438791ms)
+✔ create restores the dot on gitignore (101.558667ms)
+✔ create refuses a non-empty directory (54.494709ms)
+✔ a created project passes its own checks (318.16025ms)
+✔ ticket new lands in todo with a unique padded id (231.88425ms)
+✔ ids are allocated per type letter (350.721042ms)
+✔ ids keep climbing after a ticket moves out of todo (345.022625ms)
+✔ bad --type exits 2 (232.354667ms)
+✔ blocked-by must reference a real ticket (199.823417ms)
+✔ move is a pure file move, contents untouched (233.351083ms)
+✔ move walks the whole path to done (425.84675ms)
+✔ move resolves by id even when the slug is renamed (274.645125ms)
+✔ bad status exits 2 (205.850416ms)
+✔ unknown id exits 2 (158.584125ms)
+✔ list filters by status and milestone (586.310667ms)
+✔ show returns the file contents (232.417792ms)
+✔ closing the last ticket of a milestone reports it, once (392.138375ms)
+✔ a milestone-less ticket never reports a milestone (214.657333ms)
+✔ a done move with open work left carries a keep-going hint (268.434625ms)
+✔ a done move that empties the board says so and points at next (211.308209ms)
+✔ a move recreates a status folder git dropped (226.72975ms)
+✔ a non-done move stays hintless (198.192125ms)
+✔ another milestone still open does not suppress the signal (386.32375ms)
+✔ milestone new and list (265.695458ms)
+✔ milestone new hands back the file to write the goal in (263.629583ms)
+✔ milestone list counts tickets and marks an unwritten goal undefined (676.786583ms)
+✔ milestone show groups the tickets by status (742.775459ms)
+✔ milestone show refuses an id that does not exist (179.502416ms)
+✔ next tells an empty project to plan, never leaving the agent idle (188.997ms)
+✔ next asks for a new batch once everything is done (328.4545ms)
+✔ every next result carries an actionable hint (699.224125ms)
+✔ unknown milestone is refused with the command that fixes it (157.980042ms)
+✔ a milestone that exists is accepted (202.867834ms)
+✔ next returns the only unblocked item (210.755833ms)
+✔ next skips a blocked item and returns it once the blocker is done (466.320917ms)
+✔ next stops when everything left is blocked (585.118792ms)
+✔ next resumes unfinished work before starting new work (332.533042ms)
+✔ next orders by id, so a milestone does not jump the queue (362.327209ms)
+✔ an ad-hoc ticket is not parked behind milestone work (493.681084ms)
+✔ a ticket needs no milestone at all (193.210083ms)
+✔ an empty board hands back an instruction, not a verdict about the project (160.323709ms)
+✔ the CLI tells the agent where everything lives (50.096958ms)
+✔ create and init both report the layout (188.764125ms)
+✔ the project root stays the project's own (102.42825ms)
+✔ a board with work never mentions adopting (209.592792ms)
+✔ a finished board asks for the next batch, not for adopting (299.914542ms)
+✔ init adds the harness to an existing repository (102.048709ms)
+✔ init never overwrites a file the project already has (106.0495ms)
+✔ init leaves an optional skill the repository already had (163.086292ms)
+✔ init still leaves out an optional skill the repository never had (108.163334ms)
+✔ init's report names only files that are still there (104.681333ms)
+✔ a file init appends to is not reported as left alone (108.862583ms)
+✔ init refuses a project that already has the harness (143.278458ms)
+✔ the loop works in an initialised repository (216.918542ms)
+✔ action is one of implement, plan, stop (245.433542ms)
+✔ a duplicate id is refused rather than silently resolved (371.918167ms)
+✔ the stop hook lets the turn end when the board is ambiguous (290.875458ms)
+✔ a new project is readable by Claude Code, not only by Codex (88.103916ms)
+✔ init links an existing repository's CLAUDE.md instead of replacing it (111.986375ms)
+✔ a repository with its own AGENTS.md keeps it and gets the agreement beside the board (117.679542ms)
+✔ linking twice leaves one import and one pointer (262.940917ms)
+✔ uninstall refuses without --force and says what it would take (151.034084ms)
+✔ uninstall leaves a greenfield project with only its own files (202.033375ms)
+✔ uninstall takes the durability hooks and the hooksPath back out (431.25625ms)
+✔ uninstall leaves a hooksPath the project set for itself (714.608042ms)
+✔ uninstall never deletes a file the project wrote (197.127792ms)
+✔ a project can be uninstalled and adopted again (352.445ms)
+✔ update gives a project adopted before a command the command (319.521292ms)
+✔ update restores a deleted shim (549.67125ms)
+✔ update on a current project writes nothing (192.847125ms)
+✔ update outside a project refuses and says so (53.178459ms)
+✔ update rewrites a skill that has drifted from the template (193.639542ms)
+✔ update rewrites the other files a skill carries (214.754334ms)
+✔ update leaves a skill the project wrote itself byte-identical (198.638209ms)
+✔ update leaves the project's own skill alone when it shares a harness name (273.447958ms)
+✔ update keeps a same-named skill with no stamp, even a required one (214.81725ms)
+✔ uninstall leaves the project's own same-named skill on disk (215.750458ms)
+✔ skills list says yours for the project's own same-named skill, and the agreement agrees (310.426709ms)
+✔ skills enable and disable refuse to touch the project's own same-named skill (216.120292ms)
+✔ init does not walk into the project's own same-named skill folder (189.74975ms)
+✔ init keeps the project's own same-named skill by its stamp, not by a keep-list (103.653ms)
+✔ update does not install a skill the project turned off (194.987625ms)
+✔ update from a project's own copy says the skills were left alone (207.069917ms)
+✔ update from a project's own copy names every hook it could not put back (411.109416ms)
+✔ update from a project's own copy does not say updated alone while hooks are missing (500.257875ms)
+✔ settings.json matches the hook schema Claude Code requires (103.431375ms)
+✔ a fresh project has the durability hooks and their wiring (84.140542ms)
+✔ the board-commit hook commits the board and only the board (438.459208ms)
+✔ the board-commit hook is silent and exits 0 on a clean board (311.747417ms)
+✔ the board-commit hook stays out of a merge in flight (635.368667ms)
+✔ the board-commit hook exits 0 where there is no repository (142.0055ms)
+✔ the recovery hook reads the board and the briefs back after a compaction (424.082333ms)
+✔ the recovery hook says nothing when the session did not come from a compaction (128.882042ms)
+✔ the commit-msg hook warns on a message with no ticket id, and never blocks (279.324333ms)
+✔ the stop hook lets the turn end when there is no work (188.152083ms)
+✔ the hook only names the review gates while they are on (406.10925ms)
+✔ the stop hook blocks the turn ending while work is unblocked (234.498125ms)
+✔ the stop hook lets the turn end while work is in flight (700.317125ms)
+✔ with review gates off, in-review work is pushed, not parked (307.738167ms)
+✔ the reminder is said once and then the hook goes quiet (2497.975834ms)
+✔ the spent budget is announced once rather than every turn (1876.651916ms)
+✔ waiting on in-flight work does not spend the continuation budget (1909.60225ms)
+✔ the stop hook never holds a subagent open (186.054625ms)
+✔ the stop hook ignores directories that are not factory projects (136.461292ms)
+✔ the stop hook gives control back after its continuation budget (3341.207417ms)
+✔ draining the board resets the continuation budget (1326.604792ms)
+✔ next writes only under .factory/state, and the read paths write nothing (472.787ms)
+✔ factory works from a subdirectory of the project (200.4585ms)
+✔ next reports skills the agreement names but the project lacks (142.767875ms)
+✔ help reports it too, since that is the call the agreement asks for first (140.638583ms)
+✔ a complete install says nothing about staleness (191.267ms)
+✔ report prints the bullets and keeps them at the top of progress.md (246.356333ms)
+✔ report refuses with nothing to say (139.905083ms)
+✔ a move to done names the report in its hint (336.426291ms)
+✔ next and help say when the project's harness is behind, and what is behind (427.028084ms)
+✔ a project with no version file is told it predates version 1 (146.549333ms)
+✔ a current project says nothing about being behind (245.902541ms)
+✔ a vendored copy with no record of its harness stays silent rather than guessing (140.597291ms)
+✔ VERSION rises whenever the template changes (53.288959ms)
+✔ init installs the skills even when the project already has a .claude (164.378291ms)
+✔ uninstall takes our entries out of a settings.json the project wrote (182.718958ms)
+✔ uninstall keeps a hook the project registered itself (183.167ms)
+✔ a new project has no optional skill unless it asks for one (92.520375ms)
+✔ --with installs an optional skill and the words that go with it (85.061459ms)
+✔ --with said twice is one list, and agrees with the comma form (173.926542ms)
+✔ --with a skill the harness does not ship is refused before anything is written (115.901958ms)
+✔ enable and disable rewrite the agreement both ways (332.052458ms)
+✔ a new project has no review gates (240.49075ms)
+✔ disabling review-gates takes the stop-and-ask words out of the agreement (327.40375ms)
+✔ drift names what a project still teaches after a skill is retired (215.48525ms)
+✔ drift is quiet on a project that teaches nothing retired (161.567917ms)
+✔ update names a retired tool the project still teaches (192.158375ms)
+✔ drift refuses a skill this project has installed (209.388333ms)
+✔ a skill the agreement depends on cannot be turned off (148.31825ms)
+✔ the generated region leaves the rest of the agreement alone (152.360167ms)
+✔ taking over a repo never writes the region into their AGENTS.md (117.164667ms)
+✔ a new project ignores its credentials file (87.258958ms)
+✔ taking over a repo adds the ignore rule to the one they have (108.157375ms)
+✔ a repo with no .gitignore gets one (109.747916ms)
+✔ update frees a board a previous template's gitignore hid (984.735458ms)
+✔ update frees a board the first template's gitignore hid (437.291833ms)
+✔ update warns rather than reporting success over a board its own rules bury (530.378666ms)
+✔ B048: a gitignore negation that keeps board files in git gives no durability warning (350.20775ms)
+✔ update --dry-run reports what the real run would write and writes none of it (610.87175ms)
+✔ init keeps an adopted repo's scratch state and screenshots out of git (355.313667ms)
+✔ create builds the tree even from a template with no directories in it (261.067417ms)
+✔ turning a skill off on a pre-marker project takes its old words too (277.807959ms)
+✔ the region lands where the old sections were, not tacked on the end (154.998375ms)
+✔ a project's own agreement is never rewritten (178.698416ms)
+✔ skills with no stamp are the project's, and every command says so (337.076542ms)
+✔ the hook stays silent for a session that only answered questions (203.159167ms)
+✔ the hook speaks for a session that took work and left the board full (267.5095ms)
+✔ factory pause quiets the hook and next lifts the pause (431.287583ms)
+✔ progress resets the continuation budget, so a big build is never capped (2080.967667ms)
+✔ the hook stays silent while background work runs (216.77825ms)
+✔ a move to in-progress records the session, a move to todo clears it (406.038125ms)
+✔ next --session walks past a ticket another session is building and hands out free work (616.518458ms)
+✔ a session claim never changes what a milestone requires (456.5595ms)
+✔ taking a held ticket over is a same-place move that says whose it was (514.413542ms)
+✔ the hook pushes free work past a ticket another session holds, even with its nudge spent (451.126458ms)
+✔ the hook pushes a session's own in-progress ticket while no job runs (544.824042ms)
+✔ the background note is said in Claude's terms on Claude and neutrally elsewhere (370.154125ms)
+✔ the Codex adapter pushes with decision:block and never emits hookSpecificOutput (323.388709ms)
+✔ the Codex adapter says a soft note as systemMessage, once (506.869791ms)
+✔ the Codex adapter stays silent for a session whose transcript only talks about the board (222.906ms)
+✔ a command run under Codex records CODEX_SESSION_ID as the session (272.12ms)
+✔ .codex/hooks.json wires Stop to the adapter and update puts it back (453.211916ms)
+✔ a command run under cursor-agent records CURSOR_CONVERSATION_ID as the session (231.977958ms)
+✔ .cursor/hooks.json wires stop to the adapter below Cursor's loop limit, and update puts it back (275.6655ms)
+✔ a project skill is listed in the agreement under its own block, by sync and by a move to done (412.403333ms)
+✔ update and uninstall leave a project skill exactly as it is (333.71ms)
+✔ memory add writes an entry with the next id and rebuilds the index (363.748542ms)
+✔ memory supersede retires the old line from the index and keeps its text (354.148083ms)
+✔ the memory index warns at 100 lines and refuses at 120, and supersede still works there (6787.559917ms)
+✔ memory migrate turns dated bullets and dated sections into entries, keeps every word, and is a no-op after (306.822416ms)
+✔ the recovery hook injects the memory index and never the entries (325.252875ms)
+✔ the OpenCode plugin answers session.idle with the engine's push as a new prompt (183.11725ms)
+✔ the OpenCode plugin leaves a subagent session and a read-only session alone (134.571292ms)
+✔ the OpenCode plugin handles the idle that ends a pushed turn while the prompt call is still open (237.106875ms)
+✔ the OpenCode plugin stops after the engine's budget, because the host caps nothing (797.477542ms)
+✔ F053: the OpenCode plugin pushes no prompt into a session that hit its usage limit (621.007292ms)
+✔ the OpenCode config names the plugin, is merged into a project's own, and comes out on uninstall (471.597375ms)
+✔ the engine allows a stop for a session that took no work or is a subagent (133.909708ms)
+✔ the engine pushes open work, in-progress too, and spends its budget (882.140292ms)
+✔ the engine runs the CLI with node when the host runtime is not node or bun (122.129417ms)
+✔ goal done releases the session that declared it, and only that session (364.117417ms)
+✔ goal done with no session name stands for every session of a host with no shell session id, and needs a summary (360.143083ms)
+✔ pause records the session that set it, and the resume names it (388.075166ms)
+✔ the push text names goal done and says pause is the user's stop (210.825334ms)
+✔ the engine names no host (0.223792ms)
+✔ 8 parallel ticket new produce 8 distinct sequential ids (316.350792ms)
+✔ a stale board lock is taken over (140.931875ms)
+✔ a filename collision errors loudly instead of overwriting (144.420167ms)
+✔ a same-folder duplicate names both paths and the renumber repair (201.943333ms)
+✔ ticket renumber reallocates the id and heals the board (280.006041ms)
+✔ the cross-folder duplicate keeps the wrong-folder repair (196.702417ms)
+✔ a reader skips a file that vanishes mid-scan (245.933416ms)
+✔ next flags the third identical answer as stalled (422.134333ms)
+✔ next --peek mutates nothing; plain next reports the resume (349.941125ms)
+✔ next carries its command name and keeps status as the ticket's board status (306.913208ms)
+✔ ticket new and next carry open and done counts (322.246292ms)
+✔ ticket new hints when the board grows while done stands still (523.338583ms)
+✔ hints run from a subdirectory of the project (249.84275ms)
+✔ milestone ids are case-insensitive end to end (482.509125ms)
+✔ closing a milestone points at triage, not an endless file-and-loop (263.554625ms)
+✔ an unexpected fs error emits the JSON error shape, not a stack (237.719958ms)
+✔ the agreement names the loop skills instead of a positional claim (85.027708ms)
+✔ create lists CLAUDE.md once (84.420666ms)
+✔ update refreshes a hook that matches a prior shipped version (367.868083ms)
+✔ update carries the durability hooks into a project that has none (198.03525ms)
+✔ update gives the agent home the .gitkeep that makes a clone keep it (532.073167ms)
+✔ update points git at the hooks, and leaves a hooksPath the project chose (743.510708ms)
+✔ create ships the git hooks and says how to reach them (173.519458ms)
+✔ init points an adopted repository at the git hooks (193.058292ms)
+✔ the shipped gitignore tracks the board's text and excludes only state, credentials and images (313.201ms)
+✔ update keeps an edited hook and reports it (194.261459ms)
+✔ update moves a project on the old stop hook to the engine and retires the old file (571.986167ms)
+✔ update keeps an edited old stop hook and says so (193.608792ms)
+✔ uninstall takes the retired stop hook out too (159.748833ms)
+✔ update merges settings additively (190.760666ms)
+✔ update reports an unparseable settings.json and leaves it (190.902417ms)
+✔ update refreshes an agreement that matches a prior shipped version (302.21025ms)
+✔ update keeps an edited agreement and reports the divergence (187.442875ms)
+✔ version 11 upgrades the owned-work wait rule and preserves edited agreements (496.885791ms)
+✔ update re-chmods a shim that lost its exec bit (188.375292ms)
+✔ update on a current project calls every surface already-current (202.990916ms)
+✔ a ticket can wait on the user, and next stops instead of handing it out (303.7ms)
+✔ moving a waiting ticket clears what it waited on (420.034209ms)
+✔ the stop hook lets the turn end once the wait is on the ticket (402.320667ms)
+✔ next never claims nothing waits on the user while something does (426.311542ms)
+✔ next reports a body that claims an order the field does not (424.490166ms)
+✔ an ordinary body is not reported as an order (203.758625ms)
+✔ a new project ships the output style and asks Claude Code for it (91.127708ms)
+✔ the output style is refreshed like a hook, and an edited one is kept (293.136833ms)
+✔ a project that chose its own output style keeps it (112.505083ms)
+✔ the scan reads the project's own files, not just the board (223.484709ms)
+✔ disable reports drift at the moment the skill goes (152.288875ms)
+✔ a stop inside a continuation is pushed while work is left, moved board or not (849.60475ms)
+✔ the continuation budget still runs out inside a continuation (1112.50975ms)
+✔ update installs a required skill the project never had, and leaves an optional one off (248.460166ms)
+✔ drift never reports a copy of the CLI as drift (219.080541ms)
+✔ parallel writers never share an id, however many there are (410.188542ms)
+✔ a cancelled ticket leaves the queue and stays on the board (421.546833ms)
+✔ blocked is open work next never hands out (420.973625ms)
+✔ a cancelled ticket is in neither the open count nor the done count (315.862542ms)
+✔ move names every status it will take (194.876417ms)
+✔ cancelling names the tickets it strands (424.296458ms)
+✔ help says which folders are the flow and which are off it (101.398542ms)
+✔ a ticket owned by a person leaves the agent's queue (429.7505ms)
+✔ --clear hands a ticket back to the agent (353.82175ms)
+✔ a session that claims a ticket still gets it back, and only it (413.612541ms)
+✔ a ticket can be filed for somebody else at birth, and found again by owner (423.036958ms)
+✔ next carries the owner of what it hands out (200.078791ms)
+✔ cancelled and person-owned tickets do not hold a milestone open (548.423167ms)
+✔ a milestone names the tickets it will not ship without (474.124667ms)
+✔ milestone requires refuses a ticket that is not in it, and --clear puts it back (519.360292ms)
+✔ milestone show says what is still outstanding (430.125583ms)
+✔ a named requirement that is cancelled or handed to a person still does not strand the milestone (663.819375ms)
+✔ a milestone completed with excused work never claims every ticket is in done/ (396.601917ms)
+✔ a milestone held open only by a ghost requirement prints no empty outstanding list (431.148333ms)
+✔ a required ticket that sits in another milestone is reported as elsewhere, not as absent (402.782084ms)
+✔ a ticket four others wait on is called a hub, and still created (405.600541ms)
+✔ more than seven acceptance checks on one ticket is warned about when it is handed out (196.13125ms)
+✔ a milestone that is one long serial chain is named as one (429.089458ms)
+✔ a healthy board is handed out without a word of warning (439.676584ms)
+✔ a cycle in blocked-by does not hang the shape check (356.877708ms)
+✔ a cycle in blocked-by is called a cycle, and next names the way out (809.917083ms)
+✔ ticket evidence writes a dated line into the ticket's Evidence section (259.457583ms)
+✔ ticket evidence refuses a path that does not exist (190.182042ms)
+✔ ticket evidence never lists the same path twice (261.537292ms)
+✔ a move to in-review or done links the artifacts named with the ticket id, and never a near miss (632.058167ms)
+✔ a move to in-progress links nothing (264.062708ms)
+✔ evidence the repository ignores is marked local only (373.844958ms)
+✔ ticket show --json returns evidence as date, path, note and local (258.643791ms)
+✔ a milestone carries its evidence the same way (364.409834ms)
+✔ help ticket and help milestone mention evidence (101.414167ms)
+✔ update carries the evidence skills into an existing project and leaves the agreement alone (185.120542ms)
+✔ create and init write mode: local, and help names the file and the modes (349.031709ms)
+✔ in local mode wait, report and moves write nothing to the outbox (387.327667ms)
+✔ in cloud mode ticket wait sends the question, to the admin for access words (574.882666ms)
+✔ in cloud mode report and the moves to in-review and done go to the outbox (475.597958ms)
+✔ the question hook does nothing in local mode and refuses the tool in cloud mode (334.60075ms)
+✔ the guard hook lets everything through in local mode and refuses the dangerous list in cloud mode (1720.933125ms)
+✔ a git push is allowed on any branch in cloud mode, and a force push is still refused (656.576041ms)
+✔ the stop hooks behave the same in cloud mode (515.769416ms)
+✔ update brings the cloud hooks, their registration and the agreement paragraph to an older project (200.375459ms)
+✔ approved work has a fast path without losing authority or checks (0.507959ms)
+✔ grill starts from project evidence and has a material-uncertainty stop condition (0.782959ms)
+✔ verification keeps independent boundaries and requires targeted defect retests (0.168291ms)
+✔ existing root skill mirrors match the basic template (0.459875ms)
+✔ marketing retains scoped approval and does not infer outcomes from receipts (0.216375ms)
+✔ measurement protocol requires matched scope and does not claim measured improvement (0.105583ms)
+✔ marketing creation carries a portable board, setup, and marketing skills (1014.846292ms)
+✔ marketing adoption preserves company files and selects the same template (539.008792ms)
+✔ marketing update and skill switches keep company context and disabled skills (2201.362083ms)
+✔ catalog selection is explicit and unknown templates do not write a project (360.7395ms)
+✔ a new marketing release refreshes shared support and agreement but keeps edited files (1284.5935ms)
+✔ review hint keeps normal review separate from blind boundaries (521.757458ms)
+✔ legacy checks remain readable and a comma stays inside its command (324.273042ms)
+✔ a receipt preserves the tested revision, scope, environment and timing without running it (617.603208ms)
+✔ verify run executes the checks and writes a passing repository receipt (649.258125ms)
+✔ verify run records a failing check, exits 1 and names the command (659.665792ms)
+✔ verify run hashes a dirty worktree and keeps a scoped receipt scoped (645.845542ms)
+✔ verify run refuses without a check and outside a repository (750.505209ms)
+✔ a fresh project ships the reminder and the push hook that runs it (1080.06275ms)
+✔ the milestone note names the tickets, the files, and what no test covers (2791.534042ms)
+✔ the board running out of open work is a boundary too (1555.006417ms)
+✔ a targeted green check cannot hide code from boundary verification (1434.09925ms)
+✔ todo and blocked tickets prevent a drained board reminder (2730.132625ms)
+✔ milestone boundaries use required tickets and excuse person-owned work (1657.628292ms)
+✔ a scoped or failed report cannot hide repository changes (2928.260458ms)
+✔ the tested revision, not the report commit, anchors the diff (1280.1945ms)
+✔ a blocked required ticket prevents a milestone-close reminder (1711.141166ms)
+✔ it stays silent when there is nothing to say (2075.390959ms)
+✔ pre-push warns and lets the push through (1473.861208ms)
+✔ outside a git repository, and with no board, it says nothing and exits 0 (853.360834ms)
+✔ a committed receipt from verify run anchors the reminder at its revision (1363.436958ms)
+✔ a failing receipt from verify run never anchors the reminder (1191.24975ms)
+✔ B052: a session that moved no ticket gets no reminder when another session closes a milestone (1507.777333ms)
+✔ B052: only a session that moved a ticket of a milestone hears that the milestone closed (1804.359292ms)
+✔ B052: an uncommitted file counts only when this session edited it; committed changes always count (1277.861708ms)
+✔ B052: a file whose first lines say it is generated counts as generated (1302.48375ms)
+✔ H1: in a pushed turn, a board move does not allow the next stop while next returns implement (770.378ms)
+✔ H2: goal done with no session does not release a named session, and plain next clears that marker (416.15275ms)
+✔ M1: own in-progress work with no background job is pushed (637.394625ms)
+✔ M2: another session's in-review ticket is not pushed (633.06225ms)
+✔ M3: a next call before 256 KB of tool output still counts as taking work (323.8195ms)
+✔ D108: after continue the goal covers all active milestones, and goal done is refused while work in them is open (1380.576708ms)
+✔ the push text says order, priority and reversible choices are not blockers (209.78725ms)
+✔ a running background job is owned work, pushed again once its stated timeout passes (364.797042ms)
+✔ a background job with no stated timeout gets the default one (346.685458ms)
+✔ verify run uses caffeinate -i on macOS and runs the command unchanged elsewhere (463.4915ms)
+✔ verify-reminder ignores markdown, skills, generated and untracked files (1402.214666ms)
+✔ verify-reminder stays silent for a session that took no work (696.723917ms)
+✔ board-commit unstages the board when the commit fails, and has a longer time limit (861.214417ms)
+✔ the Codex Lavish hook stops after the review ended (15.062208ms)
+✔ .codex/hooks.json runs the hook from any subfolder (507.072833ms)
+✔ local mode after the handoff refuses broad pkill and killall, and the guard: patterns in .factory/config (875.186209ms)
+✔ before the handoff line, local mode lets everything through (503.575458ms)
+✔ M5: cloud-guard allows text that only names SQL words, and still refuses real drops (649.608416ms)
+✔ B040: no hook writes outside .factory/state because of a session id (1613.529167ms)
+✔ B041: a Claude Code tool call touches the session's heartbeat, so next elsewhere does not free its ticket (300.07375ms)
+✔ B041: the Codex stop hook touches the session's heartbeat (190.960209ms)
+✔ F047: a stop allowed on a running job says what it waits on and that no action is needed (192.821125ms)
+✔ F047: many waits make one short status line, not every question (1614.246375ms)
+✔ F047: one long wait is cut to a short line (297.629125ms)
+✔ F047: a stop allowed on a ticket wait says what it waits on and that no action is needed (653.685917ms)
+✔ B042: goal continue after goal done makes the stop hook push open work in another milestone (794.437917ms)
+✔ F053: session limited frees the session's tickets at once and writes a hand-off (854.771792ms)
+✔ F053: next from another session returns the freed ticket first, with its hand-off note (1141.110333ms)
+✔ F053: a limited session that wakes after the reset takes other work, and the takeover stands (694.253458ms)
+✔ F053: Claude Code's StopFailure on rate_limit frees the ticket with the reset time from the transcript (594.505208ms)
+✔ F053: the Codex Stop hook reads the limit from the session log and frees the ticket (742.072292ms)
+✔ F003: the Cursor stop hook pushes open work as a followup_message (250.620208ms)
+✔ F003: the Cursor hook stays quiet for a session that took no work, an aborted turn and an empty board (523.053083ms)
+✔ F003: the Cursor budget hands back before Cursor's loop_limit cuts the hook off (1044.586541ms)
+✔ F003: soft notes are dropped under Cursor, since each one costs a turn (300.315584ms)
+✔ F003: claude.mjs leaves a stop raised by Cursor to cursor.mjs (434.922792ms)
+✔ F003: an error stop frees the session's tickets with a hand-off (581.209416ms)
+ℹ tests 558
+ℹ suites 0
+ℹ pass 558
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 107570.354209
