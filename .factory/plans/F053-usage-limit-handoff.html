@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F053 Usage-limit hand-off</title>
+<style>
+  :root { --bg:#F6F7F9; --surface:#FFFFFF; --sunken:#EDEFF3; --line:#E1E5EC; --text:#12151A; --text-2:#525B6B; --text-3:#7C8494;
+    --accent:#5546E8; --accent-bg:#6B5CFF14; --work:#17C4A0; --wait:#FFB020; --fail:#FF5C5C; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0E1013; --surface:#15181D; --sunken:#0A0C0F; --line:#252A33; --text:#E8EBF1; --text-2:#A8B0BF; --text-3:#727B8B; --accent:#8A7DFF; --accent-bg:#6B5CFF1F; } }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font: 15px/1.55 -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 36px 20px 80px; }
+  h1 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 34px 0 10px; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  p, li { color: var(--text-2); overflow-wrap:anywhere; }
+  .lead { font-size: 16px; color: var(--text); }
+  .card { background: var(--surface); border:1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 12px 0; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .grid > * { min-width:0; }
+  .tag { display:inline-block; font: 600 11px/1 ui-monospace, Menlo, monospace; padding: 4px 7px; border-radius: 6px; background: var(--sunken); color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; }
+  .rec { background: var(--accent-bg); color: var(--accent); }
+  code { font: 13px ui-monospace, Menlo, monospace; background: var(--sunken); padding: 1px 5px; border-radius: 5px; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align:left; padding: 8px 10px; border-bottom:1px solid var(--line); vertical-align: top; overflow-wrap:anywhere; }
+  th { color: var(--text-3); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  svg { width:100%; height:auto; display:block; }
+  .opt { border:1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .opt.best { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">Plan - F053</span>
+  <h1>A usage limit never stalls the work</h1>
+  <p class="lead">When an agent session hits its usage limit, Octa Harness frees that session's ticket at once, writes a hand-off note, and starts or nudges another agent or account you have. That agent continues the same ticket from where the first one stopped.</p>
+
+  <h2>Today</h2>
+  <div class="grid">
+    <div class="card"><h3>Nothing sees the limit</h3><p>No hook reads a limit error. The Claude Code, Codex and OpenCode adapters read only the normal stop (<code>engine.mjs</code>, <code>claude.mjs</code>, <code>codex.mjs</code>, <code>keep-going.js</code>).</p></div>
+    <div class="card"><h3>The ticket waits 30 minutes</h3><p>A ticket stays held until its session has no heartbeat for 30 minutes (<code>HEARTBEAT_STALE_MS</code>, factory.mjs:1084). Only then does <code>next</code> hand it to another session.</p></div>
+    <div class="card"><h3>No one starts a backup</h3><p>The app can start an agent in a pane (<code>startAgent</code>, herdr.ts:224), but never by itself, and it cannot pick an account. A pane does not know its session id.</p></div>
+  </div>
+
+  <h2>The flow</h2>
+  <div class="card">
+    <svg viewBox="0 0 940 250" role="img" aria-label="Limit hand-off flow">
+      <title>Usage-limit hand-off flow</title>
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.6" style="color:var(--text-3)">
+        <rect id="n1" x="10" y="80" width="160" height="80" rx="12"/><rect id="n2" x="205" y="80" width="160" height="80" rx="12"/>
+        <rect id="n3" x="400" y="80" width="160" height="80" rx="12"/><rect id="n4" x="595" y="80" width="160" height="80" rx="12"/>
+        <rect id="n5" x="790" y="80" width="140" height="80" rx="12"/>
+        <path d="M170 120H203" marker-end="url(#ar)"/><path d="M365 120H398" marker-end="url(#ar)"/><path d="M560 120H593" marker-end="url(#ar)"/><path d="M755 120H788" marker-end="url(#ar)"/>
+      </g>
+      <g font-family="-apple-system, Inter, sans-serif" font-size="14" fill="var(--text)" text-anchor="middle">
+        <text x="90" y="113" font-weight="700">1. Limit hit</text><text x="90" y="134" fill="var(--text-2)">host signal</text>
+        <text x="285" y="113" font-weight="700">2. Mark limited</text><text x="285" y="134" fill="var(--text-2)">until reset time</text>
+        <text x="480" y="113" font-weight="700">3. Hand-off note</text><text x="480" y="134" fill="var(--text-2)">ticket freed now</text>
+        <text x="675" y="113" font-weight="700">4. Backup agent</text><text x="675" y="134" fill="var(--text-2)">nudged or started</text>
+        <text x="860" y="113" font-weight="700">5. Continues</text><text x="860" y="134" fill="var(--text-2)">same ticket</text>
+      </g>
+      <g font-family="-apple-system, Inter, sans-serif" font-size="12" fill="var(--text-3)" text-anchor="middle">
+        <text x="90" y="190">StopFailure / log / event</text><text x="285" y="190">factory session limited</text>
+        <text x="480" y="190">## Hand-off in the ticket</text><text x="675" y="190">fallback list, by order</text><text x="860" y="190">reads the note first</text>
+      </g>
+    </svg>
+  </div>
+
+  <h2>How each host reports a limit</h2>
+  <div class="card">
+    <table>
+      <tr><th>Host</th><th>Signal we use</th><th>Reset time</th><th>Second account</th><th>Phase</th></tr>
+      <tr><td>Claude Code</td><td><code>StopFailure</code> hook, matcher <code>rate_limit</code>; <code>quotaLimits.resetsAt</code> in the transcript (seen 14 times on this Mac)</td><td>exact</td><td><code>CLAUDE_CONFIG_DIR</code></td><td>1</td></tr>
+      <tr><td>Codex</td><td>Stop hook reads <code>rate_limits.rate_limit_reached_type</code> from the session log</td><td>exact (<code>resets_at</code>)</td><td><code>CODEX_HOME</code></td><td>1</td></tr>
+      <tr><td>OpenCode</td><td>plugin event <code>session.error</code> with <code>provider.rate-limit</code> or <code>provider.quota</code></td><td>no</td><td>XDG folders</td><td>1 (no ticket today: OpenCode has no session id)</td></tr>
+      <tr><td>Pi, Gemini CLI, Cursor</td><td>the app watches the pane for the error text; low confidence</td><td>text only</td><td>per-host config folder</td><td>2</td></tr>
+    </table>
+  </div>
+
+  <h2>What we build</h2>
+  <div class="grid">
+    <div class="card"><span class="tag">Phase 1 - harness</span>
+      <ul>
+        <li><code>factory session limited [--until &lt;time&gt;] [--note]</code>: marks the session limited, frees its tickets now (no 30-minute wait), and writes <code>## Hand-off</code> into each ticket: last agent message, changed files, the next step.</li>
+        <li><code>next</code> returns a freed ticket first, with its hand-off note, to any other live session.</li>
+        <li>Adapters: Claude Code <code>StopFailure</code>, Codex Stop hook log read, OpenCode <code>session.error</code>.</li>
+        <li>When the limited session wakes after the reset, it does not take the ticket back. It takes the next free work.</li>
+        <li>Tests in <code>cli-safety</code>, <code>factory</code> and <code>stop-hook</code>; template copies; harness version bump.</li>
+      </ul></div>
+    <div class="card"><span class="tag">Phase 2 - Octa app</span>
+      <ul>
+        <li>A "Backup agents" list in the project settings, in order: for example Claude Code (personal account), Codex, OpenCode.</li>
+        <li>On a limit, the app nudges an idle backup pane, or starts the first backup in a new pane with "continue", with the right account folder.</li>
+        <li>Each pane knows its session id and account, so a card shows who works on it, and a "limit" badge shows on the card and pane.</li>
+        <li>Pane-text detection for Pi, Gemini CLI and Cursor.</li>
+      </ul></div>
+  </div>
+
+  <h2>Decisions - recommendation first</h2>
+  <div class="card">
+    <h3>1. Who picks up the work?</h3>
+    <div class="opt best"><b>Nudge a live backup, else start one from the list</b> <span class="tag rec">recommended</span><p>The work moves within seconds even when no other agent runs.</p></div>
+    <div class="opt"><b>Only sessions that already run</b><p>Simpler. If nothing else runs, the ticket waits for the reset.</p></div>
+  </div>
+  <div class="card">
+    <h3>2. Default backup order</h3>
+    <div class="opt best"><b>Same agent on another account first, then another agent</b> <span class="tag rec">recommended</span><p>Same tools and habits, so the hand-off is smoothest. You set the list once.</p></div>
+    <div class="opt"><b>Another agent first</b><p>Spreads load across vendors.</p></div>
+  </div>
+  <div class="card">
+    <h3>3. If every backup is also limited</h3>
+    <div class="opt best"><b>Wait, and resume by itself at the earliest reset time</b> <span class="tag rec">recommended</span><p>The board shows "waiting for limit reset, 8:30pm" on the ticket.</p></div>
+  </div>
+  <div class="card">
+    <h3>4. Build order</h3>
+    <div class="opt best"><b>Phase 1, then Phase 2, as two tickets (F053, F055)</b> <span class="tag rec">recommended</span><p>Phase 1 already makes every running agent pick up a limited ticket at once. Phase 2 adds auto-start and the badges.</p></div>
+  </div>
+
+  <h2>Risks</h2>
+  <div class="card"><ul>
+    <li>Two sessions edit the same files: the limited session is stopped by its host, and on wake it sees the takeover and moves on.</li>
+    <li>A false limit match from pane text: Phase 2 confirms that the pane makes no progress before it hands off.</li>
+    <li>Host formats change: each adapter has a test with a recorded payload, so a change shows as a red test.</li>
+  </ul></div>
+</main>
+</body>
+</html>
