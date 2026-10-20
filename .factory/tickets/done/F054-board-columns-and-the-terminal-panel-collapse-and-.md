@@ -44,3 +44,4 @@ Decision D127 (board and terminal split collapses). Code: Workspace.tsx (pj, pj-
 
 - c9ab465 board: memory, F054 new, F053 new
 - 3ab9d34 F054 Fold the board or the terminal into a rail, remembered per project
+- 88c248e F054 board: in review

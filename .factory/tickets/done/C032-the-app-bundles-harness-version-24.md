@@ -26,3 +26,4 @@ One sentence on what has to become true.
 ## Commits
 
 - c8ebbab C032 Bundle harness version 24 into the app build
+- 9486c81 board: C032 new, F055 to in-review

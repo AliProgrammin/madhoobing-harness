@@ -25,6 +25,7 @@ When an agent session in a project hits its usage limit, the Octa app puts a bac
 - 4766cfe board: memory, F053 new, F055 to todo
 - 837ffdf board: memory, F055 new, F053 to in-review
 - 5cf9a6f F055 The app puts a backup agent on work freed by a usage limit
+- 9486c81 board: C032 new, F055 to in-review
 
 ## Checks
 

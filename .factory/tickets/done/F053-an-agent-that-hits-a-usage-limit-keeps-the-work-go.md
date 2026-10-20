@@ -27,6 +27,7 @@ When an agent session hits its usage limit, its tickets are free at once for ano
 - c9ab465 board: memory, F054 new, F053 new
 - 4766cfe board: memory, F053 new, F055 to todo
 - 91cdea8 F053 A usage limit frees the session's tickets at once; harness version 24
+- 837ffdf board: memory, F055 new, F053 to in-review
 
 ## Checks
 
