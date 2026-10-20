@@ -64,6 +64,21 @@ export function beat(root, id) {
 // only: it wakes no agent, so it may repeat on every such stop.
 const waitLine = (what) => ({ kind: "allow", status: `Waiting on ${what}. No other action is needed.` });
 
+// A session at its usage limit hands its tickets on at once: `factory session limited` frees
+// them with a hand-off note. until is the reset time in epoch seconds, when the host says it.
+// The note is the last thing the agent said, cut to one line.
+export function markLimited(cwd, sessionId, { until, note } = {}) {
+  const root = findRoot(cwd);
+  const session = safeSession(sessionId);
+  const cli = root && path.join(root, ".factory", "cli.mjs");
+  if (!session || !cli || !fs.existsSync(cli)) return;
+  const args = [cli, "session", "limited", "--session", session, "--json"];
+  if (Number(until) > 0) args.push("--until", String(Math.floor(Number(until))));
+  const said = String(note || "").replace(/\s+/g, " ").replace(/^[\s-]+/, "").slice(0, 300).trim();
+  if (said) args.push("--note", said);
+  spawnSync(jsRuntime(), args, { cwd: root, encoding: "utf8", timeout: 10_000 });
+}
+
 export function findRoot(from) {
   let dir = path.resolve(from || process.cwd());
   for (;;) {

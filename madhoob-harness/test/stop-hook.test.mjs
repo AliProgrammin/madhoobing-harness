@@ -538,3 +538,118 @@ test("B042: goal continue after goal done makes the stop hook push open work in 
   assert.equal(r?.decision, "block");
   assert.match(r.reason, /F002/);
 });
+
+// ─────────────────────────────────────────── F053: a usage limit hands the work on at once
+
+const FIXTURES = path.join(here, "fixtures");
+// Recorded 2026-09-17: a Claude Code transcript ends in this line when the account hits its limit.
+const CLAUDE_LIMIT = fs.readFileSync(path.join(FIXTURES, "claude-rate-limit.jsonl"), "utf8").trim().split("\n");
+// The token_count lines of a Codex session log: one before the limit, one at it.
+const CODEX_LIMIT = fs.readFileSync(path.join(FIXTURES, "codex-rate-limit.jsonl"), "utf8").trim().split("\n");
+const RESET = new Date(1789707600 * 1000).toISOString();
+
+function handoffBoard() {
+  const dir = project();
+  const git = gitRepo(dir);
+  json(["ticket", "new", "Parser"], { cwd: dir });
+  json(["ticket", "new", "Later"], { cwd: dir });
+  json(["ticket", "new", "Last"], { cwd: dir });
+  git("add", "-A");
+  git("commit", "-qm", "F001 board");
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("sess-a") });
+  fs.writeFileSync(path.join(dir, "parse.mjs"), "export const parse = () => 1;\n");
+  return dir;
+}
+
+const ticketText = (dir, id) => {
+  for (const s of ["todo", "in-progress", "in-review", "done"]) {
+    const d = path.join(dir, ".factory/tickets", s);
+    const f = fs.existsSync(d) && fs.readdirSync(d).find((n) => n.startsWith(id));
+    if (f) return fs.readFileSync(path.join(d, f), "utf8");
+  }
+  return null;
+};
+
+test("F053: session limited frees the session's tickets at once and writes a hand-off", () => {
+  const dir = handoffBoard();
+  const r = json(["session", "limited", "--until", "1789707600", "--note", "Next: the body tests"], { cwd: dir, ...as("sess-a") });
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.data.freed, ["F001"]);
+  assert.equal(r.data.until, RESET);
+  const text = ticketText(dir, "F001");
+  assert.match(text, /^session:\s*$/m, "the session field is clear");
+  assert.match(text, /## Hand-off/);
+  assert.match(text, /sess-a hit its usage limit/);
+  assert.ok(text.includes(RESET), "the reset time");
+  assert.match(text, /Next: the body tests/);
+  assert.match(text, /\?\? parse\.mjs/, "the changed files from git status");
+  // The heartbeat is fresh, so only the limit frees the ticket - not the 30-minute rule.
+  assert.ok(fs.existsSync(path.join(dir, ".factory/state/limited/sess-a")));
+  assert.equal(json(["status"], { cwd: dir }).data.limited[0].session, "sess-a");
+  // Without a session there is nothing to free, and a bad time is a refusal.
+  assert.equal(json(["session", "limited"], { cwd: dir }).code, 2);
+  assert.equal(json(["session", "limited", "--until", "soon"], { cwd: dir, ...as("sess-a") }).code, 2);
+});
+
+test("F053: next from another session returns the freed ticket first, with its hand-off note", () => {
+  const dir = handoffBoard();
+  json(["session", "limited", "--note", "Next: the body tests"], { cwd: dir, ...as("sess-a") });
+  const b = json(["next", "--session", "sess-b"], { cwd: dir }).data;
+  assert.equal(b.action, "implement");
+  assert.equal(b.item, "F001");
+  assert.match(b.handoff, /Next: the body tests/);
+  assert.match(b.hint, /Hand-off/);
+  assert.doesNotMatch(json(["session", "limited", "--note", "x"], { cwd: dir, ...as("sess-a") }).data.freed.join(), /F001/, "a second call frees nothing new");
+});
+
+test("F053: a limited session that wakes after the reset takes other work, and the takeover stands", () => {
+  const dir = handoffBoard();
+  json(["session", "limited", "--until", "1789707600"], { cwd: dir, ...as("sess-a") });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("sess-b") });
+  const a = json(["next", "--session", "sess-a"], { cwd: dir }).data;
+  assert.equal(a.item, "F002", "free work, not the ticket it lost");
+  assert.deepEqual(a.heldElsewhere, [{ item: "F001", session: "sess-b" }]);
+  assert.match(ticketText(dir, "F001"), /^session: sess-b$/m);
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/state/limited/sess-a")), "running again ends the limited mark");
+});
+
+test("F053: Claude Code's StopFailure on rate_limit frees the ticket with the reset time from the transcript", () => {
+  const dir = handoffBoard();
+  for (const cfg of [path.join(dir, ".claude/settings.json"), path.join(TEMPLATE, ".claude/settings.json")]) {
+    const group = JSON.parse(fs.readFileSync(cfg, "utf8")).hooks.StopFailure?.find((g) => g.matcher === "rate_limit");
+    assert.ok(group?.hooks.some((h) => h.command.includes("claude.mjs")), `${cfg} wires StopFailure`);
+  }
+  const out = hook(dir, {
+    session_id: "sess-a",
+    hook_event_name: "StopFailure",
+    error: "rate_limit",
+    error_details: "429",
+    last_assistant_message: "You've hit your weekly limit · resets 8am (Asia/Bahrain)",
+    transcript_path: transcriptOf(WORK_LINE, ...CLAUDE_LIMIT),
+  });
+  assert.equal(out, null, "the hook pushes nothing into a limited session");
+  const text = ticketText(dir, "F001");
+  assert.match(text, /^session:\s*$/m);
+  assert.ok(text.includes(RESET), "quotaLimits.resetsAt");
+  assert.match(text, /Next: the body tests in parse\.test\.mjs/, "the last message the agent wrote");
+});
+
+test("F053: the Codex Stop hook reads the limit from the session log and frees the ticket", () => {
+  const dir = handoffBoard();
+  const stop = (transcript) => {
+    const r = spawnSync(process.execPath, [path.join(dir, ".factory/hooks/codex.mjs")], {
+      cwd: dir, encoding: "utf8", env: cleanEnv(),
+      input: JSON.stringify({ session_id: "sess-a", cwd: dir, hook_event_name: "Stop", transcript_path: transcript, last_assistant_message: "Next: the body tests" }),
+    });
+    return r.stdout.trim() ? JSON.parse(r.stdout) : null;
+  };
+  // Below the limit: the normal stop decision runs and pushes the open work.
+  assert.equal(stop(transcriptOf(CODEX_WORK, CODEX_LIMIT[0]))?.decision, "block");
+  assert.match(ticketText(dir, "F001"), /^session: sess-a$/m);
+  // At the limit: the ticket goes free with the reset time, and the session is not pushed.
+  assert.equal(stop(transcriptOf(CODEX_WORK, ...CODEX_LIMIT)), null);
+  const text = ticketText(dir, "F001");
+  assert.match(text, /^session:\s*$/m);
+  assert.ok(text.includes(RESET), "resets_at of the window at its limit");
+  assert.match(text, /Next: the body tests/);
+});

@@ -7,7 +7,7 @@
 // not fire at all, and a Stop hook that keeps blocking can trap Codex with no host-side cap
 // (openai/codex#37937). The budget below is the only guard against the second.
 import fs from "node:fs";
-import { beat, decide, findRoot, scanLines } from "./engine.mjs";
+import { beat, decide, findRoot, markLimited, scanLines } from "./engine.mjs";
 import { lavishDecision } from "./codex-lavish.mjs";
 
 // Codex has no cap of its own on continuations, so this budget is load-bearing here, not a
@@ -48,6 +48,25 @@ function tookWork(transcriptPath) {
 // Codex runs no hook of ours on a tool call, so a stop is where this session says it is alive.
 // A turn longer than 30 minutes with no factory command in it can still lose its ticket.
 beat(findRoot(input.cwd), input.session_id);
+
+// The session log records the account's limits on each token_count line. When the latest one
+// says a limit was reached, this session cannot work until the reset: its tickets go free at
+// once, and the stop is allowed, because a push into a limited session only fails again. The
+// reset time is the latest resets_at of a window that is full.
+let limits = null;
+scanLines(input.transcript_path, (line) => {
+  if (!line.includes('"token_count"')) return;
+  try {
+    const rl = JSON.parse(line)?.payload?.rate_limits;
+    if (rl) limits = rl;
+  } catch {}
+});
+if (limits?.rate_limit_reached_type) {
+  const full = [limits.primary, limits.secondary].filter((w) => w && Number(w.used_percent) >= 100 && w.resets_at);
+  const until = full.length ? Math.max(...full.map((w) => Number(w.resets_at))) : undefined;
+  markLimited(input.cwd, input.session_id, { until, note: input.last_assistant_message });
+  process.exit(0);
+}
 
 const decision = decide({
   ownedWait: await lavishDecision(input, findRoot(input.cwd)),

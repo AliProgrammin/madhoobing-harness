@@ -2818,6 +2818,30 @@ test("the OpenCode plugin stops after the engine's budget, because the host caps
   assert.match(fake.prompts[6], /6 automatic continuations are spent/);
 });
 
+// F053: a limited session cannot work, so a prompt pushed into it only burns a turn. OpenCode
+// says so with session.error: newer versions name the error provider.rate-limit or
+// provider.quota, and 1.18 sends an APIError with status 429.
+test("F053: the OpenCode plugin pushes no prompt into a session that hit its usage limit", async () => {
+  const errors = [
+    { type: "provider.rate-limit", message: "Rate limit reached" },
+    { type: "provider.quota", message: "Quota exceeded" },
+    { name: "APIError", data: { message: "Too Many Requests", statusCode: 429, isRetryable: true } },
+  ];
+  for (const error of errors) {
+    const dir = project();
+    json(["ticket", "new", "Open work"], { cwd: dir });
+    const fake = fakeOpenCode({ parts: OC_WORK });
+    const mod = await import(path.join(dir, ".opencode/plugins/keep-going.js"));
+    const hooks = await mod.KeepGoing({ client: fake.client, directory: dir });
+    await hooks.event({ event: { type: "session.error", properties: { sessionID: "oc-1", error } } });
+    await hooks.event({ event: { type: "session.idle", properties: { sessionID: "oc-1" } } });
+    assert.deepEqual(fake.prompts, [], JSON.stringify(error));
+    // The user wakes the session after the reset: its next idle is pushed as usual.
+    await hooks.event({ event: { type: "session.idle", properties: { sessionID: "oc-1" } } });
+    assert.equal(fake.prompts.length, 1);
+  }
+});
+
 // OpenCode reads a project plugin only when .opencode/opencode.json names it, so the config
 // ships with the plugin and follows the settings.json rule: merged into a project's own file,
 // added back by update, taken out by uninstall.

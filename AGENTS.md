@@ -51,6 +51,12 @@ Under Codex, each stop also refreshes it. OpenCode commands carry no session id,
 never holds a ticket. A session that works for over 30 minutes with no Bash call or factory
 command can lose its ticket.
 
+A session that hits its usage limit frees its tickets at once. The hooks of Claude Code and Codex
+run `./factory session limited`, which writes a `## Hand-off` note into each ticket. `next` gives
+the ticket to another live session with that note. Read the note, then take the ticket with
+`ticket move <id> in-progress`. When the limited session runs again, it does not take the ticket
+back. It takes other free work.
+
 At `done`, write a project skill for a repeated procedure or a recovered dead end. This needs no
 approval. The `harness-cli` skill has the format. Then run `./factory report` with what works,
 what comes next and what needs the user. Write each result as "live on <environment>" or "not

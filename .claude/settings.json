@@ -69,6 +69,19 @@
           }
         ]
       }
+    ],
+    "StopFailure": [
+      {
+        "matcher": "rate_limit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/claude.mjs\"",
+            "timeout": 20,
+            "statusMessage": "Handing the ticket on"
+          }
+        ]
+      }
     ]
   }
 }

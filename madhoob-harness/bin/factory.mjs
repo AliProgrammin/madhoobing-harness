@@ -203,7 +203,7 @@ function parseArgs(argv) {
     const name = a.slice(2);
     if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1580,13 +1580,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "23";
+const VERSION = "24";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
   23: "an allowed stop on many waits shows one short line with the count and the first ticket ids, not every question; trust the changed Codex hook with /hooks",
   22: "the verify reminder speaks only to a session that moved a ticket, names only the milestones and uncommitted files of that session, and treats a file whose first lines say it is generated as generated",
   21: "the stop hook lets an agent stop only when nothing in its goal can be built (goal continue covers every active milestone), a background job has a timeout, verify run keeps the Mac awake, the hooks are quieter, and a local session past the handoff cannot kill apps by name; trust the changed Codex hook with /hooks",
@@ -2042,6 +2043,7 @@ const SHIPPED_HOOK_HASHES = [
   "bb7e814e5d31214c73ebdece06d481157e85d6be61fa96e4b17d9c3ccbd06f33", // .factory/hooks/board-commit.mjs
   "c980ad3c7fab9b71c997d114e6a253f4ffca47fbfdee94d9807af75e0c69e9a8", // .factory/hooks/board-commit.mjs
   "fda1ac395f0a4133c06c7d877faf47dc7bffc08d9df79fbb87a4ea33450f29d0", // .factory/hooks/board-commit.mjs
+  "0556b3469bf4efd08c0416ad9bf75845fefe0be352528b3716be8762c84efd13", // .factory/hooks/claude.mjs
   "94a2d7918fc072a56641910cdc799569676eda6936b48f2ed25247ae67fbc705", // .factory/hooks/claude.mjs
   "962f9431c34a5b268bbbfd7ad448ee1ec41a9f6264180e3f9759e30c9712eff6", // .factory/hooks/claude.mjs
   "9ca4557ba27e5406696c8f7bcbe5af950e89753fafb9707aa6927b7f83a89fc5", // .factory/hooks/claude.mjs
@@ -2059,6 +2061,7 @@ const SHIPPED_HOOK_HASHES = [
   "3e836db11279369210aa96e32bd6bbfa0f3d8a1046954da61eccf495a4bd18e5", // .factory/hooks/codex.mjs
   "8704cb98748c7b2b72a000cefdda8bbd825ab61fd29936ce09ef6d830f87c902", // .factory/hooks/codex.mjs
   "b6670050e62f5d6aac56192185bb0f87e4bef587ac7c4cbbb24038c4303da308", // .factory/hooks/codex.mjs
+  "d1bb6ac1f11e4e53d0ce0fc1ec77e91305d6a6845b8e541300d4c91c44a3f95d", // .factory/hooks/codex.mjs
   "08a525c4ef6ac66e73883ed4c747c62e43827110457263cf5f2bd389d36bc760", // .factory/hooks/context-recovery.mjs
   "5848d72459f0c628fa926bea8883921a5e77d04e4efa9f0a23354f82e5d708ed", // .factory/hooks/context-recovery.mjs
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff", // .factory/hooks/context-recovery.mjs
@@ -2069,6 +2072,7 @@ const SHIPPED_HOOK_HASHES = [
   "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508", // .factory/hooks/engine.mjs
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
   "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
+  "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
   "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b", // .factory/hooks/engine.mjs
   "cdddae08aded3c71010368b13879bbe40b2c120109e3488b47511fc9ccd5895d", // .factory/hooks/engine.mjs
   "d32395c657e8730f5ff60bad12d3550dce42dfccfc23a334f112d37a2bf5ad48", // .factory/hooks/engine.mjs
@@ -2083,6 +2087,7 @@ const SHIPPED_HOOK_HASHES = [
   "6330cae927ef5ac8bdbc063f87728cc34970ca3e1638bfc535cd5c57b897dfa8", // .githooks/pre-commit
   "cf90ec67b85843e65fa9a08421fdd95abbb3fbd23de90517b9cfa6b6495e1ada", // .githooks/pre-commit
   "73e93e7829dfc57b16baec0b7cc19bb0d09975dd0e97b3d35421cd34687ca568", // .githooks/pre-push
+  "2b188d828b7b5fa717e16622ee2d29a14131b8f56f177cb9353c7b8576abd396", // .opencode/plugins/keep-going.js
   "30acb139ef80eb51c6fe1ac3149be3c2a72b8b49249da72542f41dfa22bc0c06", // .opencode/plugins/keep-going.js
   "726eecf474ccfd32d4058cc596a784a8339c7c2c374f2f2c0feaa6284a3e9198", // .opencode/plugins/keep-going.js
 ];
@@ -2126,6 +2131,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "ba1d72b759e3c0cec7a1499739a9c206bce5ac48254890c69f2cf10ec89f5a9a", // basic
   "c3e8bf7966fcbced40eb2745d3481fd741e6b88f36fda344afac52b5ba591309", // basic
   "c599f044fe873ecf9722785350e0bd30950c0f94c0017085d661f442784c6e67", // basic
+  "c8c2b488fa6d3062f4efdae6fd72aa8e3d8b9780c4aea9743748259e1865a8ea", // basic
   "cd1f26c946d7c3c4fe517f75503bcc61e0151f3bd724c0823fe084135ad48187", // basic
   "ce5b2f9fbddda9d5f2dff3e6229d5585ec622f399fe42224c7c81ab7fd1013ab", // basic
   "10dfceed2fdebaa6725a7c65a7e7177827c9206aaa239e9f5fc1522546e86e50", // marketing
@@ -2133,6 +2139,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "5a10b25b50da3e96934af6f0678a98beb0e1c6a698b933da41846bcff5c9258f", // marketing
   "67718a72d146b9873e5af39e7fa39ceae2543748fe61a1c699b85ac78b7cc3b3", // marketing
   "9944765aec68f14873870afd32b4c44379ec72883838f44f18d9f34ea84842b9", // marketing
+  "c863daf70b9ed36e52234a479a149b68a51004174ee553de4d900789aee777d9", // marketing
   "d82dfb3a310c06720336acf5690763415dd87cd13a0ad9815d9cfb305a17dcab", // marketing
 ];
 // </generated>
@@ -4491,6 +4498,58 @@ function cmdMemoryMigrate(root) {
   );
 }
 
+// A session that hit its usage limit cannot work until the limit resets, so its tickets are
+// free at once rather than after the 30-minute heartbeat rule. Each one gets a hand-off note,
+// so the next session starts where this one stopped. The mark under state/limited/ ends when
+// the session asks for work again.
+function limitedFile(root, session) {
+  return path.join(root, HOME, "state", "limited", session);
+}
+
+function cmdSessionLimited(root, flags) {
+  const session = flags.session ? safeSession(flags.session) : sessionIdentity();
+  if (!session) fail("no-session", "no session id: pass --session <id> or set FACTORY_SESSION");
+  let until = null;
+  if (flags.until) {
+    const at = /^\d+$/.test(flags.until) ? new Date(Number(flags.until) * 1000) : new Date(flags.until);
+    if (isNaN(at)) fail("bad-args", `--until ${JSON.stringify(flags.until)} is not a time: give an ISO time or epoch seconds`);
+    until = at.toISOString();
+  }
+  const note = flags.note ? oneLine(String(flags.note), "--note").trim() : "";
+  const at = new Date().toISOString();
+  const git = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8", timeout: 10_000 });
+  const changed = git.status === 0 ? git.stdout.split("\n").filter(Boolean) : [];
+  const lines = [
+    `- ${at}: session ${session} hit its usage limit. The ticket is free for another session.`,
+    ...(until ? [`- The limit resets at ${until}.`] : []),
+    ...(note ? [`- Note: ${note}`] : []),
+    ...(changed.length ? ["- Changed files (git status):", ...changed.map((l) => `  - ${l}`)] : ["- Changed files (git status): none."]),
+  ];
+  const freed = withBoardLock(root, () => {
+    const mine = readTickets(root).filter((t) => (t.status === "in-progress" || t.status === "in-review") && t.session === session);
+    for (const t of mine) {
+      setField(root, t, "session", "");
+      setSection(root, t, "Hand-off", lines);
+    }
+    return mine.map((t) => t.id);
+  });
+  const file = limitedFile(root, session);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ session, at, until, note, freed }) + "\n");
+  out(
+    { status: "ok", command: "session limited", session, until, freed, hint: `${FACTORY} next from another session takes the work over` },
+    `session ${session} is limited` + (until ? ` until ${until}` : "") +
+      (freed.length ? `\n  freed ${freed.join(", ")} with a hand-off note; another session takes it with ${FACTORY} next` : "\n  it held no ticket"),
+  );
+}
+
+/** The `## Hand-off` text of a ticket, or "" when it has none. */
+function handoffOf(root, ticket) {
+  const text = fs.readFileSync(path.join(root, ticket.path), "utf8");
+  const at = sectionRange(text, "Hand-off");
+  return at ? text.slice(at.start, at.end).replace(/^## Hand-off[ \t]*\n/, "").trim() : "";
+}
+
 function cmdNext(root, flags) {
   // --peek mutates nothing at all: the pause file stays, and nothing is recorded. Plain
   // `next` lifting the pause is the documented resume, and it says when it did.
@@ -4503,6 +4562,8 @@ function cmdNext(root, flags) {
   // Asking for work starts the next goal, so the asking session's goal-done marker goes.
   const asker = flags?.session ? safeSession(flags.session) : sessionIdentity();
   if (!peek) fs.rmSync(goalDoneFile(root, asker), { force: true });
+  // A limited session that asks for work again is past its limit.
+  if (!peek && asker) fs.rmSync(limitedFile(root, asker), { force: true });
   // Whatever the board says, a broken install is the more urgent answer, so it rides along
   // with every shape `next` can return rather than only the ones that happen to be quiet.
   const stale = staleInstall(root);
@@ -4693,6 +4754,12 @@ function cmdNext(root, flags) {
     hint += ` Handed out ${entry.count} times without moving - the pending move is ${FACTORY} ticket move ${pick.id} ${pending}.`;
   }
 
+  // Freed by a usage limit: the session that stopped left a note on where it stopped.
+  const handoff = pick.status !== "todo" && (!pick.session || pick.session !== session) ? handoffOf(root, pick) : "";
+  if (handoff) {
+    hint = `Read the Hand-off section of ${pick.path} first: the last session stopped at its usage limit. Then ${FACTORY} ticket move ${pick.id} in-progress takes the ticket, and you continue from the note.`;
+  }
+
   // Free again because the session building it stopped running commands. Said with its id,
   // so the takeover is on the record before the move claims it.
   const freedFrom =
@@ -4718,6 +4785,7 @@ function cmdNext(root, flags) {
       owner: pick.owner,
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
       ...(freedFrom ? { freedFrom } : {}),
+      ...(handoff ? { handoff } : {}),
       // Whether the review-gates skill is installed here. The stop engine reads it from this
       // payload so it never has to know where a host keeps its skills.
       reviewGates: fs.existsSync(path.join(root, ".claude", "skills", "review-gates")),
@@ -4727,6 +4795,7 @@ function cmdNext(root, flags) {
     },
     `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}` +
       (freedFrom ? `\n  it was held by session ${freedFrom}, which ran no factory command for 30 minutes; ${FACTORY} ticket move ${pick.id} in-progress takes it over` : "") +
+      (handoff ? `\n  ${hint}\n\n  Hand-off:\n  ${handoff.replace(/\n/g, "\n  ")}` : "") +
       (stalled ? `\n  ${hint}` : "") +
       (ordering ? `\n\n  ${ordering.message}` : "") +
       warningLines(warnings),
@@ -4785,6 +4854,15 @@ function cmdStatus(root) {
   const left = open.filter((t) => t.status !== "blocked").length;
   const estimate = median === null ? null : { open: left, medianHours: round(median), hours: round(median * left), from: hours.length };
   const waiting = open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn }));
+  const limitedDir = path.join(root, HOME, "state", "limited");
+  const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
+    try {
+      const m = JSON.parse(fs.readFileSync(path.join(limitedDir, f), "utf8"));
+      return [{ session: m.session, until: m.until || null }];
+    } catch {
+      return [];
+    }
+  });
 
   const lines = ["status"];
   lines.push("  in progress:", ...(inProgress.length
@@ -4796,7 +4874,8 @@ function cmdStatus(root) {
     ? `  estimate: about ${estimate.hours} h for ${estimate.open} open ticket${estimate.open === 1 ? "" : "s"} (median ${estimate.medianHours} h per ticket over ${estimate.from} done)`
     : "  estimate: no estimate yet - no done ticket has a start and an end in git history");
   lines.push("  waiting on the user:", ...(waiting.length ? waiting.map((w) => `    ${w.item.padEnd(6)} ${w.on}`) : ["    nothing"]));
-  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting }, lines.join("\n"));
+  if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
+  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── help
@@ -4859,13 +4938,19 @@ const HELP = {
     usage: "factory next [--as <owner>] [--session <id>] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. Every result carries a hint with the exact next command.",
   },
   status: {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question. The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. --json returns the same data: inProgress, milestones, estimate (or null) and waiting.",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question. The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. --json returns the same data: inProgress, milestones, estimate (or null), waiting and limited.",
+  },
+  session: {
+    usage: 'factory session limited [--session <id>] [--until <time>] [--note "<text>"]',
+    summary: "Hand on the work of a session that hit its usage limit.",
+    detail:
+      "limited frees each in-progress and in-review ticket of the session at once - no 30-minute wait - and writes a `## Hand-off` section into each: the time, the reset time, the note and the changed files from git status. The session is the one running the command, or --session. --until is the reset time, as an ISO time or epoch seconds. next gives a freed ticket to another session with its hand-off note, and that session takes it with ticket move <id> in-progress. When the limited session asks for work again, a ticket another session took is held there, so it gets other free work. The host hooks run this command: Claude Code's StopFailure hook on rate_limit and the Codex Stop hook. status lists the sessions at a usage limit.",
   },
   ticket: {
     usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '>\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
@@ -4974,6 +5059,12 @@ function main(argv) {
       return cmdPause(requireRoot(flags));
     case "status":
       return cmdStatus(requireRoot(flags));
+    case "session": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "limited") return cmdSessionLimited(root, flags);
+      return fail("bad-args", "session takes: limited", { command: "factory help session" });
+    }
     case "memory": {
       const root = requireRoot(flags);
       const sub = positional.shift();
