@@ -223,19 +223,21 @@ export async function ensureWorkspace(projectPath: string, label: string, socket
  *  never hardcodes a command line. */
 export async function startAgent(paneId: string, kind = 'claude'): Promise<void> {
   const { id, socket } = paneRoute(paneId)
-  await call('agent.start', { pane_id: id, name: kind, kind }, socket)
+  // herdr answers when the agent is ready for input, which takes longer than a plain call.
+  await call('agent.start', { pane_id: id, name: kind, kind, timeout_ms: 30_000 }, socket, 35_000)
 }
 
 /** A pane in the project's workspace, in the project directory. The first one comes free
- *  with the workspace; after that each is a new tab. */
-export async function newPane(projectPath: string, label: string): Promise<string> {
+ *  with the workspace; after that each is a new tab. `env` adds to the pane's surroundings,
+ *  for example the account folder a backup agent runs on. */
+export async function newPane(projectPath: string, label: string, env: Record<string, string> = {}): Promise<string> {
   const socket = await socketFor(projectPath, label)
   const found = await workspaceOf(projectPath, socket)
   if (!found) {
-    const made = await call('workspace.create', { cwd: projectPath, label, env: AGENT_ENV }, socket)
+    const made = await call('workspace.create', { cwd: projectPath, label, env: { ...AGENT_ENV, ...env } }, socket)
     return paneRef(String(made?.root_pane?.pane_id ?? ''), socket)
   }
-  const res = await call('tab.create', { workspace_id: found, cwd: projectPath, env: AGENT_ENV }, socket)
+  const res = await call('tab.create', { workspace_id: found, cwd: projectPath, env: { ...AGENT_ENV, ...env } }, socket)
   return paneRef(String(res?.root_pane?.pane_id ?? ''), socket)
 }
 

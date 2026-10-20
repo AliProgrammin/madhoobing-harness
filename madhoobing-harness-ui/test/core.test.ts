@@ -123,6 +123,7 @@ describe('the handler table', () => {
         'projects:behind', 'projects:update', 'projects:dirty', 'projects:notNow',
         'projects:skills', 'projects:init', 'projects:create',
         'skills:defaults', 'skills:setDefaults', 'skills:of', 'skills:drift', 'skills:set',
+        'backups:get', 'backups:set',
         'project:state', 'project:attention',
         'git:status', 'git:diff', 'git:stage', 'git:unstage', 'git:commit',
         'ticket:move', 'ticket:new', 'ticket:evidence',
@@ -134,7 +135,7 @@ describe('the handler table', () => {
         'terminal:configureScrolling',
       ].sort(),
     )
-    expect(channels.length).toBe(47)
+    expect(channels.length).toBe(49)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

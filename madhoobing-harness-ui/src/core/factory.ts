@@ -70,7 +70,7 @@ function firstHeadingOrName(raw: string, file: string): string {
   return file.replace(/^[A-Z]\d+-/, '').replace(/\.md$/, '').replace(/-/g, ' ')
 }
 
-async function readTickets(dir: string): Promise<Ticket[]> {
+export async function readTickets(dir: string): Promise<Ticket[]> {
   const out: Ticket[] = []
   for (const status of STATUSES) {
     const folder = path.join(dir, FACTORY_DIR, 'tickets', status)
@@ -88,6 +88,9 @@ async function readTickets(dir: string): Promise<Ticket[]> {
           blockedBy: Array.isArray(blocked) ? blocked.map(String) : blocked ? [String(blocked)] : [],
           path: full,
           body: content.trim(),
+          // `factory session limited` writes the Hand-off section and empties the session;
+          // the next session to take the ticket fills the session again.
+          limited: (status === 'in-progress' || status === 'in-review') && !data.session && /^## Hand-off[ \t]*$/m.test(content),
         })
       } catch {
         // A ticket we cannot parse is still a ticket. Show it rather than hide it.

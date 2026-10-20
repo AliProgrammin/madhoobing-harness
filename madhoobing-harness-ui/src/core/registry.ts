@@ -4,8 +4,8 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import type { Project } from '../shared/types.js'
-import { KIND_COLORS } from '../shared/types.js'
+import type { BackupAgent, Project } from '../shared/types.js'
+import { BACKUP_AGENTS, KIND_COLORS } from '../shared/types.js'
 import { isProject, readKind } from './factory.js'
 import { host } from './host.js'
 
@@ -140,4 +140,24 @@ export async function notNow(): Promise<Record<string, number>> {
 
 export async function setNotNow(id: string, version: number): Promise<void> {
   await writePref('notNow', { ...(await notNow()), [id]: version })
+}
+
+/** Each project's ordered backup agents: who takes the work when a session hits its usage
+ *  limit. A preference of this app, like the skill defaults - the harness works without it. */
+async function allBackups(): Promise<Record<string, BackupAgent[]>> {
+  const raw = (await readPrefs()).backups
+  return raw && typeof raw === 'object' ? (raw as Record<string, BackupAgent[]>) : {}
+}
+
+export async function backups(id: string): Promise<BackupAgent[]> {
+  return (await allBackups())[id] ?? []
+}
+
+export async function setBackups(id: string, list: BackupAgent[]): Promise<BackupAgent[]> {
+  const clean = list.map((b) => {
+    if (!BACKUP_AGENTS.includes(b?.agent)) throw new Error(`Unknown backup agent ${JSON.stringify(b?.agent)}.`)
+    return { agent: b.agent, account: String(b.account ?? '').trim() }
+  })
+  await writePref('backups', { ...(await allBackups()), [id]: clean })
+  return clean
 }

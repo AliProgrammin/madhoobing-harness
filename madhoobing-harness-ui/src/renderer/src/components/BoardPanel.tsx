@@ -213,8 +213,20 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
                             blocked
                           </span>
                         )}
+                        {t.limited && (
+                          <span className="chip chip-limit" title="A session hit its usage limit. The ticket waits for another session.">
+                            limit
+                          </span>
+                        )}
                       </div>
                       <div className="card-title">{t.title}</div>
+                      {t.limited && state.limitWait && (
+                        <div className="card-wait">
+                          waiting for limit reset, {state.limitWait.until
+                            ? new Date(state.limitWait.until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+                            : 'time not known'}
+                        </div>
+                      )}
                       {/* Approving is the whole point of this column, so it happens here
                           rather than only from the dashboard. No Look - you are already in
                           the project. */}

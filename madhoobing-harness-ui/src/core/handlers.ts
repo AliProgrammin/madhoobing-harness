@@ -8,9 +8,10 @@ import * as files from './files.js'
 import * as git from './git.js'
 import * as terminal from './terminal.js'
 import * as lavish from './lavish.js'
+import * as backup from './backup.js'
 import { watch, unwatch } from './watch.js'
 import { host } from './host.js'
-import type { Attention, Behind, Project, Status } from '../shared/types.js'
+import type { Attention, BackupAgent, Behind, Project, Status } from '../shared/types.js'
 import { attentionOf } from '../shared/attention.js'
 
 export type Handler = (...args: any[]) => unknown
@@ -33,7 +34,7 @@ async function attention(): Promise<Attention[]> {
 async function projectState(id: string) {
   const p = await project(id)
   watch(p.id, p.path)
-  const state = await factoryApi.readProject(p.id, p.path)
+  const state = { ...(await factoryApi.readProject(p.id, p.path)), limitWait: backup.limitWait(p.id) }
   try {
     const panes = await herdr.panesFor(p.path, p.name)
     return { ...state, panes, agent: herdr.rollup(panes) }
@@ -80,6 +81,8 @@ export function handlers(): Record<string, Handler> {
     // config to serve it. Per project, the CLI stays the only writer.
     'skills:defaults': () => registry.skillDefaults(),
     'skills:setDefaults': (names: string[]) => registry.setSkillDefaults(names),
+    'backups:get': async (id: string) => registry.backups((await project(id)).id),
+    'backups:set': async (id: string, list: BackupAgent[]) => registry.setBackups((await project(id)).id, list),
     'skills:of': async (id: string) => factoryApi.projectSkills(cli(), (await project(id)).path),
     'skills:drift': async (id: string) => factoryApi.skillDrift(cli(), (await project(id)).path),
     'skills:set': async (id: string, name: string, on: boolean) =>

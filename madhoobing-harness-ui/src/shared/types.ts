@@ -16,6 +16,17 @@ export interface Ticket {
   blockedBy: string[]
   path: string
   body: string
+  /** A usage limit freed it (a `## Hand-off` section and no session), and no other session
+   *  took it yet. */
+  limited?: boolean
+}
+
+/** One entry of a project's ordered backup list: an agent and the account folder it runs
+ *  on. An empty account is the agent's default folder. */
+export const BACKUP_AGENTS = ['claude', 'codex', 'opencode'] as const
+export interface BackupAgent {
+  agent: (typeof BACKUP_AGENTS)[number]
+  account: string
 }
 
 /** One line of a ticket's `## Evidence` section, as `ticket show --json` returns it: a file
@@ -93,6 +104,9 @@ export interface ProjectState {
   agent: AgentState
   handy: Handy
   error: string | null
+  /** Every agent that could take the freed work is at its limit: the app waits for the
+   *  earliest reset, null when no reset time is known. */
+  limitWait?: { until: string | null } | null
 }
 
 export type AttentionKind = 'blocked' | 'review' | 'question'

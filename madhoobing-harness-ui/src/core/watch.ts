@@ -6,6 +6,7 @@ import path from 'node:path'
 import { promises as fsp } from 'node:fs'
 import chokidar, { type FSWatcher } from 'chokidar'
 import { host } from './host.js'
+import { limitSeen } from './backup.js'
 
 const watchers = new Map<string, FSWatcher>()
 const timers = new Map<string, NodeJS.Timeout>()
@@ -28,14 +29,20 @@ export function watch(id: string, root: string): void {
       const relative = path.relative(factory, file)
       if (!relative || relative.startsWith('..')) return false
       const [first, second] = relative.split(path.sep)
-      return !inputs.has(first) || (first === 'state' && !!second && second !== 'browser.url')
+      return !inputs.has(first) || (first === 'state' && !!second && second !== 'browser.url' && second !== 'limited')
     },
     usePolling: true,
     interval: 500,
     binaryInterval: 1000,
   })
-  w.on('add', (p) => void takeHandoff(p, handoff, id))
-  w.on('change', (p) => void takeHandoff(p, handoff, id))
+  // A session at its usage limit: put a backup agent on the work it freed.
+  const limited = path.join(factory, 'state', 'limited')
+  const onFile = (p: string): void => {
+    if (path.dirname(path.resolve(p)) === limited) limitSeen(id, root, p)
+    else void takeHandoff(p, handoff, id)
+  }
+  w.on('add', onFile)
+  w.on('change', onFile)
   const ping = (): void => {
     clearTimeout(timers.get(id))
     // A ticket move touches several paths at once; one event per burst is enough.

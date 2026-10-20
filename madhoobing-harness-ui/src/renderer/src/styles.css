@@ -713,6 +713,15 @@ svg{display:block;flex:none}
 .pick b{font-size:12.5px;font-weight:600;font-family:var(--f-mono)}
 .pick small{display:block;color:var(--text-3);font-size:11.5px;margin-top:2px}
 
+/* Backup agents: an ordered list, so each row carries its place and a move-up arrow. */
+.backups{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.backups .up svg{transform:rotate(-90deg)}
+.backups .iconbtn:disabled{opacity:.35;cursor:default}
+
+/* A ticket a usage limit freed, until another session takes it. */
+.chip-limit{background:#FFB0201F;color:var(--wait)}
+.card-wait{padding:5px 0 0 7px;font-size:11.5px;line-height:1.4;color:var(--text-3)}
+
 /* A live review session, in the project's own header. Clickable, unlike the next-ticket
    chip beside it, so it reads as something to press. */
 .chip-live{

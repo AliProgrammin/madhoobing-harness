@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import { Skills } from './Skills'
+import { Backups } from './Backups'
 import { UpdateHarness } from './UpdateHarness'
 import type { AgentState, Board, Project, ProjectState } from '@shared/types'
 
@@ -180,6 +181,7 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
   const { openLane, set, open, behind, load } = useStore()
   const [removing, setRemoving] = useState(false)
   const [skills, setSkills] = useState(false)
+  const [backups, setBackups] = useState(false)
   const [updating, setUpdating] = useState(false)
   const isOpen = openLane === project.id
   // The app never writes .factory, so an old harness is reported here and mended by the CLI.
@@ -311,6 +313,10 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
               <Icon name="bolt" size={12} />
               Skills
             </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setBackups(true)}>
+              <Icon name="reload" size={12} />
+              Backup agents
+            </button>
             {stale && (
               <button className="btn btn-sm btn-ghost" onClick={() => setUpdating(true)}>
                 <Icon name="reload" size={12} />
@@ -325,6 +331,7 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
           </div>
           {removing && <RemoveDialog project={project} onClose={() => setRemoving(false)} />}
           {skills && <Skills projectId={project.id} onClose={() => setSkills(false)} />}
+          {backups && <Backups projectId={project.id} onClose={() => setBackups(false)} />}
           {updating && stale && (
             <UpdateHarness
               project={project}

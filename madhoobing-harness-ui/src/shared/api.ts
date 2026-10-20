@@ -5,6 +5,7 @@
 import type {
   Artifact,
   Attention,
+  BackupAgent,
   Behind,
   Evidence,
   FileNode,
@@ -137,6 +138,10 @@ export function makeApi(call: Call, on: On, platform: string) {
       drift: (id: string) => call<{ skill: string; lingering: string[]; reconcile: string }[]>('skills:drift', id),
       set: (id: string, name: string, on: boolean) =>
         call<{ agreement: string; lingering?: string[]; reconcile?: string }>('skills:set', id, name, on),
+    },
+    backups: {
+      get: (id: string) => call<BackupAgent[]>('backups:get', id),
+      set: (id: string, list: BackupAgent[]) => call<BackupAgent[]>('backups:set', id, list),
     },
     theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
     on,
