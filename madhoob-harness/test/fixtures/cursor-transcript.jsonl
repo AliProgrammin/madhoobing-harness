@@ -1,0 +1,2 @@
+{"role":"user","message":{"content":[{"type":"text","text":"<timestamp>Tuesday, Oct 20, 2026, 8:32 PM</timestamp>\n<user_query>\nRun ./factory next once and read its output. Then end your turn at once. Do not build anything in this turn.\n</user_query>"}]}}
+{"role":"assistant","message":{"content":[{"type":"text","text":"Running `./factory next` once, then stopping."},{"type":"tool_use","name":"Shell","input":{"command":"./factory next","description":"Run factory next once"}}]}}

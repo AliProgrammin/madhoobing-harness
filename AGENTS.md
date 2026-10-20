@@ -14,19 +14,20 @@ decision in memory, update the ticket and memory first. Then continue. The board
 must say what the user wants now.
 
 ## Agent runtimes
-Codex and OpenCode read `AGENTS.md`. Claude Code reads it through the import in `CLAUDE.md`.
-Keep one copy of the project rules for all agents. When the runtime does not list a skill, read
-its `SKILL.md` file.
+Codex, OpenCode and Cursor read `AGENTS.md`. Claude Code reads it through the import in
+`CLAUDE.md`. Keep one copy of the project rules for all agents. When the runtime does not list a
+skill, read its `SKILL.md` file.
 
 The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host.
 `.claude/settings.json` connects it to Claude Code, and `.codex/hooks.json` connects it to Codex.
 Codex runs a hook only after a person trusts it. Run `/hooks` in the Codex CLI once, and again
-after each edit to the script. An untrusted hook does not run and gives no message. OpenCode has
-no stop hook. `.opencode/plugins/keep-going.js` answers `session.idle` with the engine's decision
-as a new prompt. That needs a live OpenCode process: the TUI or `opencode serve`. A one-shot
-`opencode run` exits before the pushed turn can start. Git runs the hooks in `.githooks/` after
-`core.hooksPath` names that folder. A markdown rule does not enforce a runtime action. Do not say
-that it does.
+after each edit to the script. An untrusted hook does not run and gives no message. OpenCode has no
+stop hook. `.opencode/plugins/keep-going.js` answers `session.idle` with the engine's decision as a
+new prompt. That needs a live OpenCode process: the TUI or `opencode serve`. A one-shot
+`opencode run` exits before the pushed turn can start. `.cursor/hooks.json` connects
+`cursor-agent`, with at most 5 pushes in a row. A `cursor-agent -p` run fires no stop hook. Git
+runs the hooks in `.githooks/` after `core.hooksPath` names that folder. A markdown rule does not
+enforce a runtime action. Do not say that it does.
 
 ## The factory CLI
 `./factory` holds the work of this project and tells you what to do next. It runs checks only for

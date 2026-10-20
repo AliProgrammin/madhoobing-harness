@@ -16,7 +16,7 @@ const TEMPLATE = path.resolve(here, "../templates/basic");
 
 function cleanEnv(extra = {}) {
   const env = { ...process.env, ...extra };
-  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
   return env;
 }
 
@@ -652,4 +652,76 @@ test("F053: the Codex Stop hook reads the limit from the session log and frees t
   assert.match(text, /^session:\s*$/m);
   assert.ok(text.includes(RESET), "resets_at of the window at its limit");
   assert.match(text, /Next: the body tests/);
+});
+
+// ─────────────────────────────────────────── F003: cursor-agent runs the harness
+
+// Recorded 2026-10-20 from cursor-agent 2026.09.26 in a scratch project: the stop payload, and
+// the transcript up to the Shell call that ran ./factory next.
+const CURSOR_STOP = JSON.parse(fs.readFileSync(path.join(FIXTURES, "cursor-stop.json"), "utf8"));
+const CURSOR_TRANSCRIPT = fs.readFileSync(path.join(FIXTURES, "cursor-transcript.jsonl"), "utf8").trim().split("\n");
+
+function cursorStop(dir, extra = {}, transcript = transcriptOf(...CURSOR_TRANSCRIPT)) {
+  const r = spawnSync(process.execPath, [path.join(dir, ".factory/hooks/cursor.mjs")], {
+    cwd: dir, encoding: "utf8", env: cleanEnv(),
+    input: JSON.stringify({ ...CURSOR_STOP, workspace_roots: [dir], transcript_path: transcript, ...extra }),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim() ? JSON.parse(r.stdout) : null;
+}
+
+test("F003: the Cursor stop hook pushes open work as a followup_message", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  const r = cursorStop(dir);
+  assert.deepEqual(Object.keys(r), ["followup_message"]);
+  assert.match(r.followup_message, /^The board still has unblocked work: F001 - Open work\./);
+});
+
+test("F003: the Cursor hook stays quiet for a session that took no work, an aborted turn and an empty board", () => {
+  const dir = project();
+  assert.equal(cursorStop(dir), null, "an empty board");
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  assert.equal(cursorStop(dir, {}, transcriptOf(CURSOR_TRANSCRIPT[0])), null, "the prompt names ./factory next, but no command ran it");
+  assert.equal(cursorStop(dir, { status: "aborted" }), null, "the user's stop");
+});
+
+test("F003: the Cursor budget hands back before Cursor's loop_limit cuts the hook off", () => {
+  const dir = project();
+  json(["ticket", "new", "Stuck"], { cwd: dir });
+  const said = [0, 1, 2, 3, 4, 5].map((loop_count) => cursorStop(dir, { loop_count })?.followup_message ?? null);
+  // Four pushes, then the hand-back as the fifth and last followup Cursor lets through.
+  assert.ok(said.slice(0, 4).every((t) => /^The board still has unblocked work/.test(t)));
+  assert.match(said[4], /automatic continuations are spent/);
+  assert.equal(said[5], null, "said once");
+  // Progress resets the engine's budget, but not Cursor's count: the last followup is the hand-back.
+  const other = project();
+  json(["ticket", "new", "Moving"], { cwd: other });
+  const last = cursorStop(other, { loop_count: 4 }).followup_message;
+  assert.match(last, /F001/);
+  assert.match(last, /last automatic turn Cursor allows/);
+});
+
+test("F003: soft notes are dropped under Cursor, since each one costs a turn", () => {
+  const dir = project();
+  json(["ticket", "new", "Asks"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which colour? - default: blue"], { cwd: dir });
+  assert.equal(cursorStop(dir), null, "a waiting line has no user-only channel here");
+});
+
+test("F003: claude.mjs leaves a stop raised by Cursor to cursor.mjs", () => {
+  const dir = project();
+  json(["ticket", "new", "Open work"], { cwd: dir });
+  assert.equal(hook(dir)?.decision, "block", "under Claude Code it pushes");
+  const other = project();
+  json(["ticket", "new", "Open work"], { cwd: other });
+  assert.equal(hook(other, { cursor_version: CURSOR_STOP.cursor_version }), null, "under Cursor it is silent");
+});
+
+test("F003: an error stop frees the session's tickets with a hand-off", () => {
+  const dir = handoffBoard();
+  assert.equal(cursorStop(dir, { session_id: "sess-a", status: "error" }), null);
+  const text = ticketText(dir, "F001");
+  assert.match(text, /^session:\s*$/m);
+  assert.match(text, /sess-a hit its usage limit/);
 });

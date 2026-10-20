@@ -18,7 +18,7 @@ const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
 // A test's session is the one it names, never the terminal's.
 function env() {
   const e = { ...process.env };
-  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID", "FACTORY_SESSION"]) delete e[k];
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "CODEX_THREAD_ID", "FACTORY_SESSION"]) delete e[k];
   return e;
 }
 

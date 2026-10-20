@@ -1059,13 +1059,14 @@ function ownerOf(data) {
 /** Which agent session is running this command. `owner` says which person holds a ticket;
  *  this says which session is building it, and `next --session` reads it back so a ticket one
  *  session is building is not the ticket another session's stop hook is told to finish.
- *  FACTORY_SESSION is for any host; Claude Code sets CLAUDE_CODE_SESSION_ID and Codex sets
- *  CODEX_SESSION_ID for every command a session runs, and each host's Stop hook receives the
- *  same id. Empty when none is set. */
+ *  FACTORY_SESSION is for any host; Claude Code sets CLAUDE_CODE_SESSION_ID, Codex sets
+ *  CODEX_SESSION_ID and cursor-agent sets CURSOR_CONVERSATION_ID for every command a session
+ *  runs, and each host's stop hook receives the same id. Empty when none is set. */
 function sessionIdentity() {
-  // Codex before Claude: Claude Code's Codex plugin starts Codex inside a Claude session, and
-  // the commands Codex runs then carry both ids. The inner host is the one building.
-  return safeSession(process.env.FACTORY_SESSION || process.env.CODEX_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || "");
+  // Codex and Cursor before Claude: Claude Code's Codex plugin starts Codex inside a Claude
+  // session, and the commands Codex runs then carry both ids. The inner host is the one building.
+  const env = process.env;
+  return safeSession(env.FACTORY_SESSION || env.CODEX_SESSION_ID || env.CURSOR_CONVERSATION_ID || env.CLAUDE_CODE_SESSION_ID || "");
 }
 
 /** A session id names files under .factory/state and a line in a ticket, so it is one plain
@@ -1580,13 +1581,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "24";
+const VERSION = "25";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
   23: "an allowed stop on many waits shows one short line with the count and the first ticket ids, not every question; trust the changed Codex hook with /hooks",
   22: "the verify reminder speaks only to a session that moved a ticket, names only the milestones and uncommitted files of that session, and treats a file whose first lines say it is generated as generated",
@@ -1876,13 +1878,16 @@ function cmdUninstall(positional, flags) {
     if (rel.startsWith(HOME + "/")) continue;
     for (const name of shippedHookNames(rel, keep)) if (!hookFiles.includes(`${rel}/${name}`)) hookFiles.push(`${rel}/${name}`);
   }
-  let stripCodex = false;
+  const stripHost = [];
   for (const rel of hookFiles) {
     const file = path.join(dir, rel);
     if (!fs.existsSync(file)) continue;
     const bytes = fs.readFileSync(file);
     if (PRIOR_HOOK_HASHES.includes(sha256(bytes)) || templates.some((t) => fs.existsSync(path.join(t, rel)) && bytes.equals(fs.readFileSync(path.join(t, rel))))) ours.push(rel);
-    else if (rel === CODEX_HOOKS && (stripCodex = stripCodexHooks(dir, true) !== null)) kept.push(`${rel} (yours - our hook entries are removed)`);
+    else if (HOST_HOOK_FILES.includes(rel) && stripHostHooks(dir, rel, true) !== null) {
+      stripHost.push(rel);
+      kept.push(`${rel} (yours - our hook entries are removed)`);
+    }
     else kept.push(`${rel} (yours or edited)`);
   }
   // An output style is the harness's the same way a hook is - it is how the agent speaks,
@@ -1966,9 +1971,10 @@ function cmdUninstall(positional, flags) {
   if (!JSON_MODE) process.stdout.write(loginsLine);
 
   // Before .factory goes: its state/source names the template these compare with.
-  if (stripCodex && stripCodexHooks(dir) === "removed") {
-    ours.push(CODEX_HOOKS);
-    kept.splice(kept.findIndex((k) => k.startsWith(CODEX_HOOKS)), 1);
+  for (const rel of stripHost) {
+    if (stripHostHooks(dir, rel) !== "removed") continue;
+    ours.push(rel);
+    kept.splice(kept.findIndex((k) => k.startsWith(rel)), 1);
   }
   if (stripSettings && stripOurSettings(dir) === "removed") {
     ours.push(settings);
@@ -1995,7 +2001,7 @@ function cmdUninstall(positional, flags) {
   // nothing. Only ours is unset: a hooksPath naming any other folder was never ours to set.
   disableGitHooks(dir);
 
-  const emptied = [".githooks", ".codex", ".opencode/plugins", ".opencode", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
+  const emptied = [".githooks", ".codex", ".cursor", ".opencode/plugins", ".opencode", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
   for (const rel of emptied) {
     const full = path.join(dir, rel);
     try {
@@ -2038,6 +2044,7 @@ const SHIPPED_HOOK_HASHES = [
   "f5821ede866905afc095e3841daa6fc9f594bee84015b24204d014ff525fbac5", // .claude/hooks/keep-going.mjs
   "0352eefac7d8bc4760fe978ecd1645a1b175736f153dab8748a4fd82f575a84e", // .codex/hooks.json
   "2d8267cb1a551b4c338283913584efd4fe6b6cc623ef0822b90c433acea72c05", // .codex/hooks.json
+  "e6f2090893f9b4356d468933188c60361aee723c0b810aa64fb33ecd5710c654", // .cursor/hooks.json
   "0b45029f4a0997b08a4dc8052e6d7327fa73afbb762b616f00b2ec9e32638ce8", // .factory/hooks/board-commit.mjs
   "83915bbd6a9a251fb9a5dc47e67b398691c3336ea4372d81263b9de381c46a54", // .factory/hooks/board-commit.mjs
   "bb7e814e5d31214c73ebdece06d481157e85d6be61fa96e4b17d9c3ccbd06f33", // .factory/hooks/board-commit.mjs
@@ -2048,6 +2055,7 @@ const SHIPPED_HOOK_HASHES = [
   "962f9431c34a5b268bbbfd7ad448ee1ec41a9f6264180e3f9759e30c9712eff6", // .factory/hooks/claude.mjs
   "9ca4557ba27e5406696c8f7bcbe5af950e89753fafb9707aa6927b7f83a89fc5", // .factory/hooks/claude.mjs
   "e6e8576390fd7884333c850db6b40ec79ae2a12a641db62e04ec28c7d05b5882", // .factory/hooks/claude.mjs
+  "ea113c22cbe7c6f913d0e462b72e3a6bba160c1a0d52cb321e5e158129510946", // .factory/hooks/claude.mjs
   "0319b718a4cb50b6a46cd7faebf9c7f0cd962c52a53b58fc85f21b7910d5bd44", // .factory/hooks/cloud-guard.mjs
   "1d9d6bfc343d7ca925bb3ea83e9a8471e6c21a93befa58728ddca1884d0940f5", // .factory/hooks/cloud-guard.mjs
   "570c5343f4221c21e0d4a32f191a3b30edef7dd7429e1e2213b2f0c810539883", // .factory/hooks/cloud-guard.mjs
@@ -2066,6 +2074,7 @@ const SHIPPED_HOOK_HASHES = [
   "5848d72459f0c628fa926bea8883921a5e77d04e4efa9f0a23354f82e5d708ed", // .factory/hooks/context-recovery.mjs
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff", // .factory/hooks/context-recovery.mjs
   "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3", // .factory/hooks/context-recovery.mjs
+  "44e6df9b34c8d1c6ba38c4ea9e64f2e2cf9974d3f423394aae966fba8fa0222b", // .factory/hooks/cursor.mjs
   "1e0d8302a6fb8cddf83f2532f2bf23c1a164de32ddacf7ef0690726d8cce91e5", // .factory/hooks/engine.mjs
   "289bb4097e10ee7631f9864ed819752b3be67bb108a264236502d3bb99218c5c", // .factory/hooks/engine.mjs
   "4fc18069ebcc736f2f5b3a7767b1e2f632a70fc0da9e36d70aeda5bf2a435a8f", // .factory/hooks/engine.mjs
@@ -2134,8 +2143,10 @@ const SHIPPED_AGREEMENT_HASHES = [
   "c8c2b488fa6d3062f4efdae6fd72aa8e3d8b9780c4aea9743748259e1865a8ea", // basic
   "cd1f26c946d7c3c4fe517f75503bcc61e0151f3bd724c0823fe084135ad48187", // basic
   "ce5b2f9fbddda9d5f2dff3e6229d5585ec622f399fe42224c7c81ab7fd1013ab", // basic
+  "ef99456f26c4c96b35a399c149236cd8dfa1845fc6328acf003f5d6e1e4f3661", // basic
   "10dfceed2fdebaa6725a7c65a7e7177827c9206aaa239e9f5fc1522546e86e50", // marketing
   "2ec5615f56745685b6de59bcfda331c2175af7853b0ed419fdee815ff1a786dd", // marketing
+  "4d66f7c85e9f2e6c9074e515d9c3153ad33d0ecc30dbf69645c89adcb7d2070d", // marketing
   "5a10b25b50da3e96934af6f0678a98beb0e1c6a698b933da41846bcff5c9258f", // marketing
   "67718a72d146b9873e5af39e7fa39ceae2543748fe61a1c699b85ac78b7cc3b3", // marketing
   "9944765aec68f14873870afd32b4c44379ec72883838f44f18d9f34ea84842b9", // marketing
@@ -2265,6 +2276,8 @@ const HOOK_DIRS = [
   { rel: `${HOME}/hooks`, keep: (f) => f.endsWith(".mjs"), mode: 0o644, inSettings: true },
   // Codex's wiring. One file, refreshed under the same ownership rule as a hook script.
   { rel: ".codex", keep: (f) => f === "hooks.json", mode: 0o644, inSettings: false },
+  // Cursor's wiring, the same way: cursor-agent reads the project's .cursor/hooks.json.
+  { rel: ".cursor", keep: (f) => f === "hooks.json", mode: 0o644, inSettings: false },
   // OpenCode's wiring: the plugin file itself, loaded by OpenCode from this folder.
   { rel: ".opencode/plugins", keep: (f) => f === "keep-going.js", mode: 0o644, inSettings: false },
   { rel: ".githooks", keep: (f) => !f.startsWith("."), mode: 0o755, inSettings: false },
@@ -2279,7 +2292,9 @@ const SHIPPED_HOOKS = [
   `${HOME}/hooks/claude.mjs`,
   `${HOME}/hooks/codex.mjs`,
   `${HOME}/hooks/codex-lavish.mjs`,
+  `${HOME}/hooks/cursor.mjs`,
   ".codex/hooks.json",
+  ".cursor/hooks.json",
   ".opencode/plugins/keep-going.js",
   `${HOME}/hooks/board-commit.mjs`,
   `${HOME}/hooks/context-recovery.mjs`,
@@ -2597,7 +2612,8 @@ function readOurSettings(root) {
 }
 
 /** Take the harness's hook commands out of a hooks map, one command at a time: a command
- *  the project put in the same matcher group stays, and only a group left empty goes
+ *  the project put in the same matcher group stays, and only a group left empty goes. Cursor's
+ *  hooks.json has no groups: each entry is one command, and ours goes whole
  *  (audit C4). Returns whether anything was taken out. */
 function stripOurHooks(hooks) {
   const scripts = shippedHookScripts();
@@ -2606,6 +2622,7 @@ function stripOurHooks(hooks) {
   for (const [event, groups] of Object.entries(hooks || {})) {
     if (!Array.isArray(groups)) continue;
     const left = groups
+      .filter((g) => !ours(g))
       .map((g) => (Array.isArray(g?.hooks) && g.hooks.some(ours) ? { ...g, hooks: g.hooks.filter((h) => !ours(h)) } : g))
       .filter((g) => !Array.isArray(g?.hooks) || g.hooks.length);
     if (JSON.stringify(left) === JSON.stringify(groups)) continue;
@@ -2616,12 +2633,15 @@ function stripOurHooks(hooks) {
   return changed;
 }
 
-/** Take our hook entries back out of a .codex/hooks.json that holds the project's own hooks
- *  too. A file with nothing left but its description was ours, and goes. With dry, only
- *  says whether there is anything to take out. Returns what happened, or null if nothing. */
+/** Take our hook entries back out of a .codex/hooks.json or .cursor/hooks.json that holds the
+ *  project's own hooks too. A file with nothing left but its description or version was ours,
+ *  and goes. With dry, only says whether there is anything to take out. Returns what happened,
+ *  or null if nothing. */
 const CODEX_HOOKS = ".codex/hooks.json";
-function stripCodexHooks(root, dry = false) {
-  const file = path.join(root, CODEX_HOOKS);
+const CURSOR_HOOKS = ".cursor/hooks.json";
+const HOST_HOOK_FILES = [CODEX_HOOKS, CURSOR_HOOKS];
+function stripHostHooks(root, rel, dry = false) {
+  const file = path.join(root, rel);
   let theirs;
   try {
     theirs = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -2631,7 +2651,7 @@ function stripCodexHooks(root, dry = false) {
   if (!stripOurHooks(theirs.hooks)) return null;
   if (dry) return "stripped";
   if (theirs.hooks && !Object.keys(theirs.hooks).length) delete theirs.hooks;
-  if (!Object.keys(theirs).filter((k) => k !== "description").length) {
+  if (!Object.keys(theirs).filter((k) => k !== "description" && k !== "version").length) {
     fs.rmSync(file, { force: true });
     return "removed";
   }
@@ -2945,7 +2965,7 @@ function cmdInit(positional, flags) {
     for (const entry of fs.readdirSync(from))
       merge(path.join(from, entry), path.join(to, entry), `${rel}/${entry}`);
   };
-  for (const name of ["AGENTS.md", ".claude", ".codex", ".opencode", ".githooks", HOME,
+  for (const name of ["AGENTS.md", ".claude", ".codex", ".cursor", ".opencode", ".githooks", HOME,
     ...(ACTIVE_TEMPLATE === "marketing" ? [".agents", "brand", "plans", "campaigns", "VENDOR.md"] : [])])
     merge(path.join(template, name), path.join(dir, name), name);
 
@@ -4920,7 +4940,7 @@ const HELP = {
     usage: 'factory goal done "<what you finished>"\nfactory goal continue',
     summary: "Say this session's goal is finished. The stop hook then lets this session end; other sessions are untouched.",
     detail:
-      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means (D108): it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
+      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means (D108): it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
   },
   verify: {
     usage: 'factory verify run [--scope repository|<paths>] [--label <name>] "<command>"...',

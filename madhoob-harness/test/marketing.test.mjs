@@ -14,7 +14,7 @@ function workspace(t) {
 }
 function run(cwd, args, cli = CLI) {
   const env = { ...process.env };
-  for (const key of ["FACTORY_SESSION", "CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID"]) delete env[key];
+  for (const key of ["FACTORY_SESSION", "CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "CODEX_THREAD_ID"]) delete env[key];
   const result = spawnSync(process.execPath, [cli, ...args, "--json"], { cwd, env, encoding: "utf8" });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   return JSON.parse(result.stdout);

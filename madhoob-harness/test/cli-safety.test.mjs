@@ -14,7 +14,7 @@ const VERSION = fs.readFileSync(CLI, "utf8").match(/^const VERSION = "(\d+)";/m)
 // A test's session is the one it names, never the terminal's.
 function cleanEnv(extra = {}) {
   const env = { ...process.env, ...extra };
-  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
   return env;
 }
 
@@ -133,7 +133,7 @@ test("C4, C5: uninstall --force from inside a project removes every hook entry a
   const left = read(dir, ".claude/settings.json");
   assert.ok(!left.includes(".factory/hooks"), `no hook entry names a removed script:\n${left}`);
   assert.ok(left.includes("my-own-hook.mjs") && left.includes("Bash(ls)"), "the project's own entries stay");
-  for (const rel of [".codex/hooks.json", ".opencode/plugins/keep-going.js", ".githooks/commit-msg", ".githooks/pre-push"]) {
+  for (const rel of [".codex/hooks.json", ".cursor/hooks.json", ".opencode/plugins/keep-going.js", ".githooks/commit-msg", ".githooks/pre-push"]) {
     assert.ok(!fs.existsSync(path.join(dir, rel)), `${rel} is gone`);
   }
   assert.ok(!fs.existsSync(path.join(dir, ".opencode/opencode.json")) || !read(dir, ".opencode/opencode.json").includes("keep-going"));
@@ -463,6 +463,9 @@ test("B039: a user hook beside a harness hook survives uninstall, from the harne
     const codex = JSON.parse(read(dir, ".codex/hooks.json"));
     codex.hooks.Stop.push({ hooks: [{ type: "command", command: "echo USERCODEX" }] });
     write(dir, ".codex/hooks.json", JSON.stringify(codex, null, 2));
+    const cursor = JSON.parse(read(dir, ".cursor/hooks.json"));
+    cursor.hooks.stop.push({ command: "echo USERCURSOR" });
+    write(dir, ".cursor/hooks.json", JSON.stringify(cursor, null, 2));
     const settings = JSON.parse(read(dir, ".claude/settings.json"));
     settings.hooks.PreToolUse.find((g) => g.matcher === "Bash").hooks.push({ type: "command", command: "echo USERSAMEGROUP" });
     write(dir, ".claude/settings.json", JSON.stringify(settings, null, 2));
@@ -472,6 +475,8 @@ test("B039: a user hook beside a harness hook survives uninstall, from the harne
     assert.equal(r.code, 0);
     const codexLeft = read(dir, ".codex/hooks.json");
     assert.ok(codexLeft.includes("USERCODEX") && !codexLeft.includes("codex.mjs"), `codex keeps only the user hook (inside: ${inside})`);
+    const cursorLeft = read(dir, ".cursor/hooks.json");
+    assert.ok(cursorLeft.includes("USERCURSOR") && !cursorLeft.includes("cursor.mjs"), `cursor keeps only the user hook (inside: ${inside})`);
     const left = read(dir, ".claude/settings.json");
     assert.ok(left.includes("USERSAMEGROUP") && !left.includes(".factory/hooks"), `settings keep only the user hook (inside: ${inside})`);
     assert.match(read(dir, ".githooks/pre-push"), /USERPUSH/, `the edited pre-push survives (inside: ${inside})`);

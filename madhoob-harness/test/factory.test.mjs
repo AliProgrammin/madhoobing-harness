@@ -16,7 +16,7 @@ const VERSION = fs.readFileSync(CLI, "utf8").match(/^const VERSION = "(\d+)";/m)
 // the environment. A test's session is the one it names, never the terminal's.
 function cleanEnv(extra = {}) {
   const env = { ...process.env, ...extra };
-  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
   return env;
 }
 
@@ -131,6 +131,8 @@ test("create writes the whole template", () => {
     ".factory/hooks/claude.mjs",
     ".factory/hooks/codex.mjs",
     ".codex/hooks.json",
+    ".factory/hooks/cursor.mjs",
+    ".cursor/hooks.json",
     ".opencode/plugins/keep-going.js",
     ".opencode/opencode.json",
     ".claude/settings.json",
@@ -639,7 +641,7 @@ test("the project root stays the project's own", () => {
   // own wiring folder, the git hooks git will not read from anywhere else, and the
   // project's own files
   assert.deepEqual(atRoot, [
-    ".claude", ".codex", ".factory", ".githooks", ".gitignore", ".opencode", "AGENTS.md", "CLAUDE.md", "README.md",
+    ".claude", ".codex", ".cursor", ".factory", ".githooks", ".gitignore", ".opencode", "AGENTS.md", "CLAUDE.md", "README.md",
     "factory", "package.json", "test",
   ]);
 });
@@ -1192,6 +1194,7 @@ function templateHooks() {
   const dirs = [
     [".factory/hooks", (f) => f.endsWith(".mjs")],
     [".codex", (f) => f === "hooks.json"],
+    [".cursor", (f) => f === "hooks.json"],
     [".opencode/plugins", (f) => f === "keep-going.js"],
     [".githooks", (f) => !f.startsWith(".")],
   ];
@@ -1210,7 +1213,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 14, "the template ships fourteen hook files");
+  assert.equal(hooks.length, 16, "the template ships sixteen hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
@@ -2557,6 +2560,27 @@ test(".codex/hooks.json wires Stop to the adapter and update puts it back", () =
   assert.ok(fs.existsSync(path.join(dir, ".codex/hooks.json")));
   json(["uninstall", dir, "--force"]);
   assert.ok(!fs.existsSync(path.join(dir, ".codex")), "and uninstall takes the folder away");
+});
+
+test("a command run under cursor-agent records CURSOR_CONVERSATION_ID as the session", () => {
+  const dir = project();
+  json(["ticket", "new", "Held"], { cwd: dir });
+  const r = json(["ticket", "move", "F001", "in-progress"], { cwd: dir, env: { CURSOR_CONVERSATION_ID: "cur-1", CLAUDE_CODE_SESSION_ID: "outer" } });
+  assert.equal(r.data.session, "cur-1", "the inner host wins over the Claude session that started it");
+});
+
+test(".cursor/hooks.json wires stop to the adapter below Cursor's loop limit, and update puts it back", () => {
+  const dir = project();
+  const [entry] = JSON.parse(fs.readFileSync(path.join(dir, ".cursor/hooks.json"), "utf8")).hooks.stop;
+  assert.equal(entry.command, "node .factory/hooks/cursor.mjs");
+  assert.equal(entry.loop_limit, 5);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/hooks/cursor.mjs"), "utf8"), /const LOOP_LIMIT = 5;/, "the adapter knows the same limit");
+  fs.rmSync(path.join(dir, ".cursor"), { recursive: true });
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.hooks[".cursor/hooks.json"], "refreshed");
+  assert.ok(fs.existsSync(path.join(dir, ".cursor/hooks.json")));
+  json(["uninstall", dir, "--force"]);
+  assert.ok(!fs.existsSync(path.join(dir, ".cursor")), "and uninstall takes the folder away");
 });
 
 // ─────────────────────────────────────────── project skills: what a project taught its agent
