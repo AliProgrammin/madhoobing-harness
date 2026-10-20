@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-20 20:23 - F052
+You asked for: Octa Harness showcase film
+- Final film: marketing-video/harness-factory-film/renders/16x9.mp4, 50 s, 60 fps, your voice; not live yet (local file).
+- F053 limit hand-off, F054 split fold, F055 backup agents, C032 bundle v24: built, tested, in review; not live yet in the installed desktop app.
+- Needs you: watch the film; trust the Codex hook again with /hooks; say go to build and install the desktop app with version 24.
+
 ## 2026-10-20 18:15 - goal done
 Session 7c459554-574b-46dd-9145-02b98c7fba38 finished its goal: Harness film: rounds 1-4 rendered on Lambda; showcase script for Madhoob Harness drafted; F052 waits on the user's script approval
 

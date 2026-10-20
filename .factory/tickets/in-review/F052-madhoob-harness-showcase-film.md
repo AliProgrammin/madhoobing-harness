@@ -22,3 +22,11 @@ A 50-60 s narrated showcase film of Madhoob Harness for LinkedIn and X, in the u
 ## Notes
 
 Project: marketing-video/harness-factory-film (gitignored). Decisions: D116-D119 and the showcase decision of 2026-10-20.
+
+## Checks
+
+- 2026-10-20 green: final renders/16x9.mp4: 50.0 s, 1920x1080, 60 fps, -14.0 LUFS integrated, peak -1.4 dBFS (mix true peak -1.5 dBTP), no near-blank frames, critic round 11: SHIP, all eight scores 8
+
+## Commits
+
+- 5e2de60 board: F052 new
