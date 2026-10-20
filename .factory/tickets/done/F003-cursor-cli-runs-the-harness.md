@@ -107,3 +107,4 @@ and read its output. Then end your turn at once. Do not build anything in this t
 - a2a07ed board: progress, F003 to in-progress
 - c1f9aeb F003 Cursor CLI runs the harness; harness version 25
 - 52c4985 F003 Bundle harness version 25 into the app build
+- eea2392 F003 board: in review

@@ -1,0 +1,17 @@
+user TEXT: "The goal of this session is ticket F001. First run ./factory next and reply with one line saying what it returned. That one line is all I need for this message."
+assistant TOOL: ./factory next -> implement F001  Create hello.txt /   .factory/tickets/todo/F001-create-hello-txt.m
+assistant TEXT: implement F001 "Create hello.txt" (.factory/tickets/todo/F001-create-hello-txt.md) is the next unblocked item.
+user TEXT: The board still has unblocked work: F001 - Create hello.txt. F001 is the next unblocked item. / If this item belongs to the current goal: ./factory ticket move F001 in-progress /  / Stop only when the goal 
+assistant TOOL: ./factory ticket move F001 in-progress && cat .factory/tickets/todo/F001-create-hello-txt.md -> F001  todo -> in-progress / cat: .factory/tickets/todo/F001-create-hello-txt.md: N
+assistant TOOL: find .factory -name 'F001*' -print -> .factory/tickets/in-progress/F001-create-hello-txt.md / 
+assistant TOOL: cat .factory/tickets/in-progress/F001-create-hello-txt.md -> --- / id: F001 / title: Create hello.txt / milestone:  / blocked-by: [] / waiting-on: / owne
+assistant TOOL: echo -n hello > hello.txt && cat hello.txt -> hello
+assistant TOOL: ./factory ticket move F001 in-review && ./factory next -> F001  in-progress -> in-review /   no checks recorded - ./factory ticket checks F0
+assistant TEXT: implement F001  Create hello.txt /   .factory/tickets/in-review/F001-create-hello-txt.md /   F001 is already in in-review; finish it before starting anything new.
+user TEXT: The board still has unblocked work: F001 - Create hello.txt. F001 is already in in-review; finish it before starting anything new. / If this item belongs to the current goal: Review F001 against its Don
+assistant TOOL: cat hello.txt && echo "---" && echo -n hello | wc -c -> hello--- /        5 / 
+assistant TOOL: ./factory ticket move F001 done && ./factory next -> F001  in-review -> done /   no checks recorded - ./factory ticket checks F001 "<th
+assistant TEXT: - Create hello.txt / - hello.txt exists at the project root with content `hello` / - Board is empty - agree next batch of work with the user via `./factory ticket new`
+hello  F001   done         Create hello.txt
+
+[exited with code 0]

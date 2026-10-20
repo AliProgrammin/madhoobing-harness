@@ -10,14 +10,14 @@ and OpenCode, from one set of decision rules that no host owns.
 
 ## Ships when
 
-- [ ] One engine holds the stop decision. It reads a normalized input, returns a normalized
+- [x] One engine holds the stop decision. It reads a normalized input, returns a normalized
       decision, and names no host.
-- [ ] Four adapters map that decision onto their host's payload and output shape. Each is thin
+- [x] Four adapters map that decision onto their host's payload and output shape. Each is thin
       enough to read in one screen.
-- [ ] A real agent on each host gets pushed back into work, watched live, not inferred from code.
-- [ ] A project built from the old template receives all of it through `factory update`, and
+- [x] A real agent on each host gets pushed back into work, watched live, not inferred from code.
+- [x] A project built from the old template receives all of it through `factory update`, and
       `factory uninstall --force` removes all of it.
-- [ ] `npm test` is green, with engine tests that pass no host payload at all.
+- [x] `npm test` is green, with engine tests that pass no host payload at all.
 
 ## Notes
 
@@ -39,8 +39,16 @@ Proof rounds: 0
 ## Evidence
 
 - 2026-09-05 .factory/artifacts/verify-M1-loop-repair.md - Blind verification of the loop repair, 2026-09-05: every Done-when holds, two live-watch lines partial, ten findings
+- 2026-10-20 .factory/artifacts/verify-M1-hosts.md - Blind verification 2026-10-20: all five Ships-when lines pass; live push watched on Claude Code, Codex, Cursor and OpenCode
 
 ## Parked findings
+
+From the blind verification on 2026-10-20 (`.factory/artifacts/verify-M1-hosts.md`). The receipt defect became B054.
+
+- Cursor CLI print mode (`-p`) runs no stop hook, so a headless Cursor run gets no keep-going. Only interactive Cursor sessions are pushed.
+- The Cursor agent added a `Co-authored-by: Cursor` trailer to its commits, which the agreement forbids. No git hook refuses it. Candidate: a commit-msg hook in `.githooks/` that refuses co-author trailers.
+- When `CLAUDE_CODE_SESSION_ID` is in the environment, the CLI uses it in place of `CURSOR_CONVERSATION_ID`. Seen only when Cursor ran inside Claude Code.
+- `/opt/homebrew/bin/codex` 0.138.0 cannot run models on this account ("requires a newer version of Codex"); `~/.local/bin/codex` 0.163.0 works. Machine setup, not the harness.
 
 From the blind verification on 2026-09-05 (`.factory/artifacts/verify-M1-loop-repair.md`). Finding 1, the pause escape, became B012.
 
@@ -56,4 +64,3 @@ From the blind verification on 2026-09-05 (`.factory/artifacts/verify-M1-loop-re
 - Live-watch lines for F002 and F004 were partial in the verifier's runs: stop, block and continue were seen, but the agent declined the pushed ticket because the verifier's prompt scoped it out. The builder's own runs (`F002-codex-live-continues.txt`, `F004-opencode-live.txt`) show the agent doing the named work when the ticket is in the goal.
 
 Proof rounds: 1
-
