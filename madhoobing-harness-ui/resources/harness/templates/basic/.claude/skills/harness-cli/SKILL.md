@@ -179,6 +179,11 @@ Each factory command writes a heartbeat for its session under `.factory/state/`.
 heartbeat for 30 minutes holds nothing: `next` returns its ticket as free work and says whose it
 was. Take over a ticket only from a session that is dead by that rule. `./factory status` shows
 when each session last ran a command. AGENTS.md names what else refreshes a heartbeat on each host.
+A session that hits its usage limit does not wait 30 minutes. `./factory session limited` frees its
+tickets at once and writes a `## Hand-off` section into each: the time, the reset time, a note and the
+changed files. The Claude Code and Codex hooks run it for you. `next` returns a freed ticket to another
+session with the note as `handoff`. Read the note, then take the ticket with `ticket move <id>
+in-progress`. When the limited session runs again, it finds the ticket held and takes other work.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket that needs the user - a review gate before the

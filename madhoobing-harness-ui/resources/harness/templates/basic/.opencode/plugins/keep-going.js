@@ -19,11 +19,25 @@ const WORK = /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +move)/;
 export const KeepGoing = async ({ client, directory }) => {
   const { decide } = await import(pathToFileURL(path.join(directory, ".factory", "hooks", "engine.mjs")).href);
 
+  // Sessions that hit a usage limit. A push into one fails again, so the idle that follows the
+  // limit error gets no prompt. The next idle comes after the user wakes the session, and is
+  // pushed as usual. OpenCode's shell has no session id, so no ticket is freed here.
+  const limited = new Set();
+
   return {
     event: async ({ event }) => {
+      if (event.type === "session.error") {
+        const e = event.properties?.error || {};
+        const kind = e.type || e.name;
+        if (kind === "provider.rate-limit" || kind === "provider.quota" || (kind === "APIError" && e.data?.statusCode === 429)) {
+          limited.add(event.properties?.sessionID);
+        }
+        return;
+      }
       if (event.type !== "session.idle") return;
       const id = event.properties?.sessionID;
       if (!id) return;
+      if (limited.delete(id)) return;
 
       // Never hold a subagent open: a child session has a parent, and its parent is the one
       // that answers for the board.

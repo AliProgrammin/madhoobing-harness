@@ -3,7 +3,7 @@
 // decision. It reads the Stop payload, answers the engine's questions from it, and writes
 // the decision in the shape Claude Code reads. Everything about the board lives in engine.mjs.
 import fs from "node:fs";
-import { decide, scanLines } from "./engine.mjs";
+import { decide, markLimited, scanLines } from "./engine.mjs";
 
 // Hard ceiling on continuations per session. Without it a Stop hook can hold a session open
 // indefinitely and the user never gets a turn back. Claude Code force-overrides any Stop hook
@@ -21,6 +21,31 @@ let input;
 try {
   input = JSON.parse(fs.readFileSync(0, "utf8"));
 } catch {
+  process.exit(0);
+}
+
+// StopFailure with the matcher rate_limit: the session hit its usage limit. The transcript ends
+// in Claude Code's limit line, which carries the reset time as quotaLimits.resetsAt. The note
+// is the last text the agent wrote before it, so the next session knows where this one stopped.
+if (input.hook_event_name === "StopFailure") {
+  let resetsAt;
+  let said = "";
+  scanLines(input.transcript_path, (line) => {
+    if (!line.includes('"assistant"')) return;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (entry.isApiErrorMessage) {
+      if (entry.quotaLimits?.resetsAt) resetsAt = entry.quotaLimits.resetsAt;
+      return;
+    }
+    const text = (Array.isArray(entry?.message?.content) ? entry.message.content : []).filter((b) => b?.type === "text").map((b) => b.text).join(" ");
+    if (entry.type === "assistant" && text.trim()) said = text;
+  });
+  markLimited(input.cwd, input.session_id, { until: resetsAt, note: said });
   process.exit(0);
 }
 

@@ -64,6 +64,21 @@ export function beat(root, id) {
 // only: it wakes no agent, so it may repeat on every such stop.
 const waitLine = (what) => ({ kind: "allow", status: `Waiting on ${what}. No other action is needed.` });
 
+// A session at its usage limit hands its tickets on at once: `factory session limited` frees
+// them with a hand-off note. until is the reset time in epoch seconds, when the host says it.
+// The note is the last thing the agent said, cut to one line.
+export function markLimited(cwd, sessionId, { until, note } = {}) {
+  const root = findRoot(cwd);
+  const session = safeSession(sessionId);
+  const cli = root && path.join(root, ".factory", "cli.mjs");
+  if (!session || !cli || !fs.existsSync(cli)) return;
+  const args = [cli, "session", "limited", "--session", session, "--json"];
+  if (Number(until) > 0) args.push("--until", String(Math.floor(Number(until))));
+  const said = String(note || "").replace(/\s+/g, " ").replace(/^[\s-]+/, "").slice(0, 300).trim();
+  if (said) args.push("--note", said);
+  spawnSync(jsRuntime(), args, { cwd: root, encoding: "utf8", timeout: 10_000 });
+}
+
 export function findRoot(from) {
   let dir = path.resolve(from || process.cwd());
   for (;;) {
@@ -288,7 +303,15 @@ export function decide(input) {
     fs.rmSync(counter, { force: true });
     fs.rmSync(spoken, { force: true });
     const waiting = Array.isArray(next.waiting) ? next.waiting : [];
-    return waiting.length ? waitLine(`your answer: ${waiting.map((w) => `${w.item} - ${w.on}`).join("; ")}`) : ALLOW;
+    if (!waiting.length) return ALLOW;
+    // One line the user reads at a glance. The questions live on the tickets.
+    if (waiting.length === 1) {
+      const on = String(waiting[0].on);
+      return waitLine(`your answer: ${waiting[0].item} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
+    }
+    const ids = waiting.slice(0, 3).map((w) => w.item).join(", ");
+    const more = waiting.length > 3 ? ` and ${waiting.length - 3} more` : "";
+    return waitLine(`your answers to ${waiting.length} tickets: ${ids}${more}. ./factory status lists them`);
   }
 
   // The review gates are a per-project switch (the review-gates skill), and they decide who
