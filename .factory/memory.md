@@ -122,6 +122,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D118 2026-10-20 - Harness film voice
 - D119 2026-10-20 - Harness film end card name
 - D120 2026-10-20 - Harness film is a showcase
+- D121 2026-10-20 - Harness film hides the mechanism
 
 ## Entries
 
@@ -806,6 +807,10 @@ The end card of the Harness film shows the user's real name: Ali Almadhoob.
 ### D120 - 2026-10-20 - Harness film is a showcase
 
 2026-10-20 user change: the film is a feature showcase that makes people say wow, not an explanation. Name it Madhoob Harness. Remove every 'built in my free time' line. More agentic. Do not say it hosts only 3 agents (it can host more). Do not explain how the stop hook keeps the agent going. Replaces the earlier script, end card name line and stats card.
+
+### D121 - 2026-10-20 - Harness film hides the mechanism
+
+2026-10-20: the showcase film contrasts native Claude Code or Codex with Madhoob Harness and shows outcomes only. No file paths, no CLI commands, no hook text, no skill file format, no word on how verification or memory works, so people cannot copy it. Lead features: walk away and it keeps going, proven done, never forgets and works with any agent, learns a new skill from each lesson (real: B020 produced a skill).
 
 # Try it yourself
 
