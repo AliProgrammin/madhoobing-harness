@@ -100,6 +100,22 @@ test('verify run records a failing check, exits 1 and names the command', (t) =>
   assert.deepEqual(receipt.checks.map((c) => c.exitCode), [3, 0]);
 });
 
+test('B054: ticket checks accepts the receipt that verify run writes, and refuses a failed one', (t) => {
+  const { root } = repo(t);
+  for (const scope of [['--scope', 'x'], []]) {
+    const v = run(root, 'verify', 'run', ...scope, '--label', 'F001', 'node -e 0', 'node -e 1');
+    assert.equal(v.code, 0);
+    const r = run(root, 'ticket', 'checks', 'F001', '--receipt', v.path);
+    assert.equal(r.code, 0, JSON.stringify(r));
+    assert.deepEqual(r.checks, ['node -e 0', 'node -e 1']);
+    assert.equal(r.receipt.exitCode, 0);
+    assert.ok(Array.isArray(r.receipt.scope) && r.receipt.scope.length);
+  }
+  const bad = run(root, 'verify', 'run', '--label', 'F001', 'node -e "process.exit(2)"');
+  assert.equal(bad.code, 1);
+  assert.equal(run(root, 'ticket', 'checks', 'F001', '--receipt', '.factory/artifacts/verify-F001.json').error.code, 'bad-receipt');
+});
+
 test('verify run hashes a dirty worktree and keeps a scoped receipt scoped', (t) => {
   const { root } = repo(t);
   fs.writeFileSync(path.join(root, 'dirty.txt'), 'x\n');

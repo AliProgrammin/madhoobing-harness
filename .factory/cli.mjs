@@ -3266,6 +3266,7 @@ function cmdTicketChecks(root, positional, flags) {
     fail("bad-args", `${FACTORY} ticket checks <id> "<command>"...   # the checks you ran and watched exit 0`);
   }
   let receipt = null;
+  let receiptCommands = [];
   if (flags.receipt) {
     try {
       receipt = JSON.parse(fs.readFileSync(path.resolve(root, flags.receipt), "utf8"));
@@ -3273,6 +3274,14 @@ function cmdTicketChecks(root, positional, flags) {
       fail("bad-receipt", "the check receipt must be a readable JSON file");
     }
     const text = (s) => typeof s === "string" && s.trim() && !/[\r\n]/.test(s);
+    // The receipt verify run writes keeps each command and exit code in checks[], and a
+    // repository scope as a word. Read it as one passing command, or refuse it below.
+    if (receipt && Array.isArray(receipt.checks) && receipt.command === undefined) {
+      const pass = receipt.result === "pass" && receipt.checks.length && receipt.checks.every((c) => text(c?.command) && c.exitCode === 0);
+      if (pass) receiptCommands = receipt.checks.map((c) => c.command);
+      receipt = { ...receipt, command: pass ? receiptCommands.join(" && ") : undefined,
+        exitCode: pass ? 0 : 1, scope: typeof receipt.scope === "string" ? [receipt.scope] : receipt.scope };
+    }
     if (!receipt || !text(receipt.command) || !text(receipt.environment) ||
         !/^[a-f0-9]{40,64}$/.test(receipt.revision || "") ||
         !(receipt.worktree === "clean" || /^[a-f0-9]{64}$/.test(receipt.worktree || "")) ||
@@ -3284,7 +3293,7 @@ function cmdTicketChecks(root, positional, flags) {
     // Keep only the contract, not arbitrary fields or secrets from a caller's file.
     receipt = Object.fromEntries(["command", "environment", "revision", "worktree", "scope", "exitCode", "startedAt", "durationMs"].map((key) => [key, receipt[key]]));
   }
-  const ran = [...commands, ...(receipt ? [receipt.command] : [])].map((c) => oneLine(String(c), "a command").trim()).filter(Boolean);
+  const ran = [...commands, ...(receiptCommands.length ? receiptCommands : receipt ? [receipt.command] : [])].map((c) => oneLine(String(c), "a command").trim()).filter(Boolean);
   if (!ran.length) {
     fail("bad-args", "name the commands you ran and watched exit 0", {
       command: `${FACTORY} ticket checks ${id} "pnpm lint" "pnpm typecheck" "pnpm test:cov" "pnpm build"`,
