@@ -123,6 +123,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D119 2026-10-20 - Harness film end card name
 - D120 2026-10-20 - Harness film is a showcase
 - D121 2026-10-20 - Harness film hides the mechanism
+- D122 2026-10-20 - Harness showcase script approved
 
 ## Entries
 
@@ -811,6 +812,10 @@ The end card of the Harness film shows the user's real name: Ali Almadhoob.
 ### D121 - 2026-10-20 - Harness film hides the mechanism
 
 2026-10-20: the showcase film contrasts native Claude Code or Codex with Madhoob Harness and shows outcomes only. No file paths, no CLI commands, no hook text, no skill file format, no word on how verification or memory works, so people cannot copy it. Lead features: walk away and it keeps going, proven done, never forgets and works with any agent, learns a new skill from each lesson (real: B020 produced a skill).
+
+### D122 - 2026-10-20 - Harness showcase script approved
+
+2026-10-20: user approved the 9-line contrast script (native agent in grey, then Madhoob Harness in color). Replaces the 8-line script of D117.
 
 # Try it yourself
 

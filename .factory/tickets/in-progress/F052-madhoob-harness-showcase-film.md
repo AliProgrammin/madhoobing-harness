@@ -3,7 +3,7 @@ id: F052
 title: Madhoob Harness showcase film
 milestone: 
 blocked-by: []
-waiting-on: Approve the showcase script (8 lines) - default: none, the script needs your OK before new voice lines cost credits
+waiting-on:
 owner: agent
 session: 7c459554-574b-46dd-9145-02b98c7fba38
 ---
