@@ -2,6 +2,19 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-20 21:03 - goal done
+Session 7c459554-574b-46dd-9145-02b98c7fba38 finished its goal: Octa Harness film (F052); usage-limit hand-off (F053, F055); board and terminal fold (F054); Cursor CLI host and M1 verified (F003); receipt fix (B054); app bundle v25 (C032)
+
+## 2026-10-20 21:03 - B054
+You asked for: Fix the receipt check found by the M1 verification
+- ticket checks --receipt accepts the receipt that verify run writes. Not live yet in the installed desktop app.
+- Nothing is buildable; the open tickets wait on you.
+
+## 2026-10-20 20:58 - F003
+You asked for: Show Cursor as a supported agent, and make it true
+- Cursor CLI runs the harness: an interactive cursor-agent session is pushed back into board work. Not live yet in the installed desktop app.
+- B054: fix the receipt check found by the M1 verification.
+
 ## 2026-10-20 20:23 - F054
 You asked for: Collapse and expand the board and the terminal
 - The board or the terminal folds into a rail and opens with one click, remembered per project. Not live yet in the installed desktop app.
