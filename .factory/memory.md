@@ -119,6 +119,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D115 2026-10-20 - Harness motion film brief
 - D116 2026-10-20 - Harness film story
 - D117 2026-10-20 - Harness film script approved
+- D118 2026-10-20 - Harness film voice
+- D119 2026-10-20 - Harness film end card name
 
 ## Entries
 
@@ -791,6 +793,14 @@ Hero moment: the full loop, one ticket from to-do to commit. First-person voice 
 ### D117 - 2026-10-20 - Harness film script approved
 
 User approved the 8-line script on 2026-10-20. End card shows the real name. Numbers freeze at 2026-10-20 values: 494 commits, 123 tickets done, 544 tests.
+
+### D118 - 2026-10-20 - Harness film voice
+
+Narration uses the user's cloned Higgsfield voice Ali-voice-v2 (51413b01-0cb9-4307-997b-2aa263762925).
+
+### D119 - 2026-10-20 - Harness film end card name
+
+The end card of the Harness film shows the user's real name: Ali Almadhoob.
 
 # Try it yourself
 
