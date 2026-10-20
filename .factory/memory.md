@@ -121,6 +121,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D117 2026-10-20 - Harness film script approved
 - D118 2026-10-20 - Harness film voice
 - D119 2026-10-20 - Harness film end card name
+- D120 2026-10-20 - Harness film is a showcase
 
 ## Entries
 
@@ -801,6 +802,10 @@ Narration uses the user's cloned Higgsfield voice Ali-voice-v2 (51413b01-0cb9-43
 ### D119 - 2026-10-20 - Harness film end card name
 
 The end card of the Harness film shows the user's real name: Ali Almadhoob.
+
+### D120 - 2026-10-20 - Harness film is a showcase
+
+2026-10-20 user change: the film is a feature showcase that makes people say wow, not an explanation. Name it Madhoob Harness. Remove every 'built in my free time' line. More agentic. Do not say it hosts only 3 agents (it can host more). Do not explain how the stop hook keeps the agent going. Replaces the earlier script, end card name line and stats card.
 
 # Try it yourself
 
