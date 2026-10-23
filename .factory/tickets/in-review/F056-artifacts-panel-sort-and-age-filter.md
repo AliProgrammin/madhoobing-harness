@@ -27,3 +27,11 @@ You can order the artifacts panel by date, name or size, each way, and narrow it
 
 - The user's screenshot shows an artifact named `unsafe` that fails with "That path is outside the project". The likely cause is a symlink in `.factory/artifacts` that points outside the project. Not reproduced.
 - Home page, projects list: the "649 tickets" text overlaps the "harness behind" badge on the Agentic-lab rows.
+
+## Commits
+
+- fbc23e8 F056 Artifacts panel: sort by date, name or size, and filter by age
+
+## Checks
+
+- 2026-10-23 green: nice npx vitest run --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=1 (madhoobing-harness-ui) 162/162, nice npm run typecheck (madhoobing-harness-ui)
