@@ -12,12 +12,42 @@ export function groupOf(file: string): string {
 export interface Group {
   id: string
   items: Artifact[]
-  /** The newest file in the group: what orders the groups. */
+  /** The newest file in the group. */
   mtime: number
 }
 
-/** Files by group, newest file first in each group and newest group first. */
-export function groupArtifacts(items: Artifact[]): Group[] {
+/** The orders the list can take. */
+export const SORTS = {
+  new: ['Newest first', (a: Artifact, b: Artifact) => b.mtime - a.mtime],
+  old: ['Oldest first', (a: Artifact, b: Artifact) => a.mtime - b.mtime],
+  az: ['Name A-Z', (a: Artifact, b: Artifact) => a.name.localeCompare(b.name, undefined, { numeric: true })],
+  za: ['Name Z-A', (a: Artifact, b: Artifact) => b.name.localeCompare(a.name, undefined, { numeric: true })],
+  big: ['Largest first', (a: Artifact, b: Artifact) => b.size - a.size],
+  small: ['Smallest first', (a: Artifact, b: Artifact) => a.size - b.size],
+} as const
+export type Sort = keyof typeof SORTS
+
+const DAY = 86_400_000
+/** How old a file is, against `now`. Today starts at local midnight. */
+export const AGES = {
+  all: ['Any time', () => true],
+  today: ['Today', (a: Artifact, now: number) => a.mtime >= new Date(now).setHours(0, 0, 0, 0)],
+  week: ['7 days', (a: Artifact, now: number) => a.mtime >= now - 7 * DAY],
+  month: ['30 days', (a: Artifact, now: number) => a.mtime >= now - 30 * DAY],
+  older: ['Older', (a: Artifact, now: number) => a.mtime < now - 30 * DAY],
+} as const
+export type Age = keyof typeof AGES
+
+/** The files in the chosen order. A tie keeps the newest first. */
+export function sortArtifacts(items: Artifact[], sort: Sort = 'new'): Artifact[] {
+  const by = SORTS[sort][1]
+  return [...items].sort((a, b) => by(a, b) || b.mtime - a.mtime)
+}
+
+/** Files by group, in the chosen order inside each group. The groups follow their first file,
+ *  so newest first puts the group with the newest file on top. */
+export function groupArtifacts(items: Artifact[], sort: Sort = 'new'): Group[] {
+  const cmp = SORTS[sort][1]
   const by = new Map<string, Artifact[]>()
   for (const a of items) {
     const id = groupOf(a.path)
@@ -27,10 +57,10 @@ export function groupArtifacts(items: Artifact[]): Group[] {
   }
   return [...by]
     .map(([id, list]) => {
-      list.sort((a, b) => b.mtime - a.mtime)
-      return { id, items: list, mtime: list[0].mtime }
+      list.sort((a, b) => cmp(a, b) || b.mtime - a.mtime)
+      return { id, items: list, mtime: Math.max(...list.map((a) => a.mtime)) }
     })
-    .sort((a, b) => b.mtime - a.mtime)
+    .sort((a, b) => cmp(a.items[0], b.items[0]) || b.mtime - a.mtime)
 }
 
 /** One row of the grouped list: a group's heading, or a file under an open group. */

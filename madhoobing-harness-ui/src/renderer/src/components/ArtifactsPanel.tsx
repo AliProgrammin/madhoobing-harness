@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Icon } from '../icons'
-import { groupArtifacts, rowsOf, sameArtifacts, type Group } from '../artifacts'
+import { AGES, SORTS, groupArtifacts, rowsOf, sameArtifacts, sortArtifacts, type Age, type Group, type Sort } from '../artifacts'
 import { useWindow } from '../window'
 import { ArtifactViewer } from './ArtifactViewer'
 import type { Artifact, Project } from '@shared/types'
@@ -34,6 +34,13 @@ const ICONS: Record<Artifact['kind'], 'globe' | 'art' | 'eye' | 'file'> = {
 type Layout = 'grid' | 'list'
 /** The layout you last chose on the toggle, kept on this machine. */
 const LAYOUT = 'harness.artifacts.layout'
+/** The order and the age you last chose, kept per project on this machine. */
+const ORDER = (id: string): string => `harness.artifacts.sort:${id}`
+const AGE = (id: string): string => `harness.artifacts.age:${id}`
+const stored = <T extends string>(key: string, all: Record<string, unknown>, fallback: T): T => {
+  const v = localStorage.getItem(key)
+  return v && v in all ? (v as T) : fallback
+}
 /** The list refreshes at most this often while agents write. */
 const REFRESH = 2000
 /** Row heights the list is windowed by: `.tnode` is 24px, a group heading has 6px above it. */
@@ -53,6 +60,12 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
   const say = useStore((s) => s.say)
   const [items, setItems] = useState<Artifact[] | null>(null)
   const [kind, setKind] = useState('all')
+  const [sort, setSort] = useState<Sort>(() => stored(ORDER(project.id), SORTS, 'new'))
+  const [age, setAge] = useState<Age>(() => stored(AGE(project.id), AGES, 'all'))
+  useEffect(() => {
+    setSort(stored(ORDER(project.id), SORTS, 'new'))
+    setAge(stored(AGE(project.id), AGES, 'all'))
+  }, [project.id])
   const [query, setQuery] = useState('')
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem(LAYOUT) === 'grid' ? 'grid' : 'list'))
   const [selected, setSelected] = useState<string | null>(null)
@@ -91,9 +104,22 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
   const match = FILTERS.find((f) => f[0] === kind)?.[2] ?? (() => true)
   const q = query.trim().toLowerCase()
   const searched = useMemo(() => (items ?? []).filter((a) => !q || a.name.toLowerCase().includes(q)), [items, q])
-  const shown = useMemo(() => searched.filter(match), [searched, match])
-  const groups = useMemo(() => groupArtifacts(shown), [shown])
+  // The ages count against the kind you picked, and the kinds against the age you picked.
+  const now = useMemo(() => Date.now(), [items])
+  const aged = useMemo(() => searched.filter((a) => AGES[age][1](a, now)), [searched, age, now])
+  const ofKind = useMemo(() => searched.filter(match), [searched, match])
+  const shown = useMemo(() => sortArtifacts(aged.filter(match), sort), [aged, match, sort])
+  const groups = useMemo(() => groupArtifacts(shown, sort), [shown, sort])
   const current = shown.find((a) => a.path === selected) ?? null
+
+  const order = (s: Sort): void => {
+    setSort(s)
+    localStorage.setItem(ORDER(project.id), s)
+  }
+  const within = (a: Age): void => {
+    setAge(a)
+    localStorage.setItem(AGE(project.id), a)
+  }
 
   const choose = (l: Layout): void => {
     setLayout(l)
@@ -128,7 +154,7 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
       </div>
       <h3>{items.length ? 'Nothing matches' : 'No artifacts yet'}</h3>
       {items.length ? (
-        <p>No file of that kind has that in its name.</p>
+        <p>No file of that kind and age has that in its name.</p>
       ) : (
         <p>
           Mocks, screenshots and recordings land in <code>.factory/artifacts/</code> the moment the
@@ -153,25 +179,13 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
           onChange={(e) => setQuery(e.target.value)}
         />
         <div className="spacer" />
-        <div className="filters">
-          {FILTERS.map(([id, label, test]) => {
-            const n = searched.filter(test).length
-            return (
-              <button
-                key={id}
-                className="fbtn"
-                aria-pressed={kind === id}
-                disabled={n === 0 && id !== 'all'}
-                onClick={() => setKind(id)}
-              >
-                {label}
-                <span className="mono dim3" style={{ fontSize: 10.5 }}>
-                  {n}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <select className="find" style={{ width: 'auto' }} aria-label="Sort" value={sort} onChange={(e) => order(e.target.value as Sort)}>
+          {(Object.keys(SORTS) as Sort[]).map((id) => (
+            <option key={id} value={id}>
+              {SORTS[id][0]}
+            </option>
+          ))}
+        </select>
         <div className="seg" aria-label="Layout">
           <button aria-pressed={layout === 'list'} aria-label="List" title="List" onClick={() => choose('list')}>
             <Icon name="rows" size={13} />
@@ -179,6 +193,46 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
           <button aria-pressed={layout === 'grid'} aria-label="Grid" title="Grid" onClick={() => choose('grid')}>
             <Icon name="grid" size={13} />
           </button>
+        </div>
+        <div className="arts-filters">
+          <div className="filters">
+            {FILTERS.map(([id, label, test]) => {
+              const n = aged.filter(test).length
+              return (
+                <button
+                  key={id}
+                  className="fbtn"
+                  aria-pressed={kind === id}
+                  disabled={n === 0 && id !== 'all'}
+                  onClick={() => setKind(id)}
+                >
+                  {label}
+                  <span className="mono dim3" style={{ fontSize: 10.5 }}>
+                    {n}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="filters" aria-label="Age">
+            {(Object.keys(AGES) as Age[]).map((id) => {
+              const n = ofKind.filter((a) => AGES[id][1](a, now)).length
+              return (
+                <button
+                  key={id}
+                  className="fbtn"
+                  aria-pressed={age === id}
+                  disabled={n === 0 && id !== 'all' && age !== id}
+                  onClick={() => within(id)}
+                >
+                  {AGES[id][0]}
+                  <span className="mono dim3" style={{ fontSize: 10.5 }}>
+                    {n}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       </div>
 

@@ -122,6 +122,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D127 2026-10-20 - Board and terminal split collapses
 - D128 2026-10-20 - Usage-limit hand-off plan approved
 - D129 2026-10-20 - A freed ticket returns to its own session
+- D130 2026-10-23 - Artifacts sort and age filter
 
 ## Entries
 
@@ -862,6 +863,10 @@ Supersedes: D116
 ### D129 - 2026-10-20 - A freed ticket returns to its own session
 
 2026-10-20 default for F053: when a limited session wakes and no other session took its freed ticket, next gives the ticket back to it. The no-take-back rule holds only after a takeover. This suits a user who runs one agent.
+
+### D130 - 2026-10-23 - Artifacts sort and age filter
+
+The artifacts panel gets a sort menu (newest, oldest, name A-Z and Z-A, size large and small) and age chips (today, 7 days, 30 days, older). Kind grouping goes away from the sort. The choice is remembered per project. The desktop app is not rebuilt until the user says go. Why: the user wants to find old artifacts and order them.
 
 # Try it yourself
 
