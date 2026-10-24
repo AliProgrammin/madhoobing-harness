@@ -183,29 +183,47 @@ export async function savePastedImage(root: string, dataUrl: string): Promise<st
   return full
 }
 
+/** Outside `.factory/artifacts`, a file shows only when a person can look at it: source
+ *  and notes are not artifacts. */
+const VIEWABLE = new Set([...DESIGN, ...IMAGE, ...VIDEO, '.pdf', '.docx', '.xlsx'])
+/** Tool output and caches, on top of SKIP, that the whole-project walk does not read. */
+const OUTPUT = new Set([...SKIP, 'coverage', 'cdk.out', 'target', 'test-results', 'playwright-report', '__pycache__', 'venv', 'Pods'])
+
 /** Artifacts are what the agent made for you to look at. Design mocks first: they are
- *  the ones that carry a decision. */
+ *  the ones that carry a decision. Everything in `.factory/artifacts` counts, and so does a
+ *  viewable file anywhere else in the project, git-ignored or not: agents save videos and
+ *  exports in folders of their own. */
 export async function artifacts(root: string): Promise<Artifact[]> {
   const base = path.join('.factory', 'artifacts')
   const out: Artifact[] = []
 
-  async function walk(rel: string, depth: number): Promise<void> {
+  async function walk(rel: string, depth: number, whole: boolean): Promise<void> {
     let entries: import('node:fs').Dirent[]
     try {
       entries = await fs.readdir(inside(root, rel), { withFileTypes: true })
     } catch {
       return
     }
-    const plain = entries.filter((e) => !e.name.startsWith('.'))
+    // Hidden folders are tools' own, and `.factory/artifacts` has its own walk. A link can
+    // point out of the project, where the viewer refuses to follow it.
+    const plain = entries.filter(
+      (e) =>
+        !e.name.startsWith('.') &&
+        (!whole || (!e.isSymbolicLink() && (e.isDirectory() ? !OUTPUT.has(e.name) : VIEWABLE.has(path.extname(e.name).toLowerCase())))),
+    )
     // One stat per file, a whole folder's at once, and its folders walked at the same time:
     // thousands in a row is what made the list slow to appear.
-    const stats = await Promise.all(plain.map((e) => (e.isDirectory() ? null : fs.stat(inside(root, path.join(rel, e.name))))))
+    // A file gone between the read and the stat, or a broken link, is no file.
+    const stats = await Promise.all(
+      plain.map((e) => (e.isDirectory() ? null : fs.stat(inside(root, path.join(rel, e.name))).catch(() => undefined))),
+    )
     const below: Promise<void>[] = []
     for (const [i, e] of plain.entries()) {
       const childRel = path.join(rel, e.name)
       const st = stats[i]
+      if (st === undefined) continue
       if (!st) {
-        if (depth > 0) below.push(walk(childRel, depth - 1))
+        if (depth > 0) below.push(walk(childRel, depth - 1, whole))
         continue
       }
       out.push({
@@ -220,7 +238,7 @@ export async function artifacts(root: string): Promise<Artifact[]> {
     await Promise.all(below)
   }
 
-  await walk(base, 3)
+  await Promise.all([walk(base, 3, false), walk('', 8, true)])
   const rank = { design: 0, image: 1, video: 2, other: 3 }
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.mtime - a.mtime)
 }

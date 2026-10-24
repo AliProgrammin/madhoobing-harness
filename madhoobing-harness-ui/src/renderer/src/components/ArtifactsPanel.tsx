@@ -43,6 +43,9 @@ const stored = <T extends string>(key: string, all: Record<string, unknown>, fal
 }
 /** The list refreshes at most this often while agents write. */
 const REFRESH = 2000
+/** The watcher sees only `.factory`. A file saved anywhere else shows within this long while
+ *  the window is in view. */
+const SWEEP = 15_000
 /** Row heights the list is windowed by: `.tnode` is 24px, a group heading has 6px above it. */
 const ROW = 24
 const HEADING = 30
@@ -54,7 +57,8 @@ const MIN_TILE = 200
 const cols = (width: number): number => Math.max(1, Math.floor((width + GAP) / (MIN_TILE + GAP)))
 
 /** The board's pushes change the store, not this list: the panel reads only what it needs
- *  and refreshes its own list from the watcher, at most once every two seconds. */
+ *  and refreshes its own list from the watcher and a slow sweep, at most once every two
+ *  seconds. */
 export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { project: Project }): React.JSX.Element {
   const set = useStore((s) => s.set)
   const say = useStore((s) => s.say)
@@ -86,17 +90,24 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
         setSelected((s) => s ?? (list.length ? list.reduce((m, a) => (a.mtime > m.mtime ? a : m)).path : null))
       })
     }
-    load()
-    const off = window.harness.on('project:changed', (id: string) => {
-      if (id !== project.id || timer) return
+    const soon = (): void => {
+      if (timer) return
       timer = setTimeout(() => {
         timer = null
         load()
       }, Math.max(0, last + REFRESH - Date.now()))
+    }
+    load()
+    const off = window.harness.on('project:changed', (id: string) => {
+      if (id === project.id) soon()
     })
+    const sweep = setInterval(() => {
+      if (document.visibilityState === 'visible') soon()
+    }, SWEEP)
     return () => {
       live = false
       off()
+      clearInterval(sweep)
       if (timer) clearTimeout(timer)
     }
   }, [project.id])
@@ -157,8 +168,9 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
         <p>No file of that kind and age has that in its name.</p>
       ) : (
         <p>
-          Mocks, screenshots and recordings land in <code>.factory/artifacts/</code> the moment the
-          agent writes one.
+          Mocks, screenshots and recordings show here the moment the agent writes one: everything
+          in <code>.factory/artifacts/</code>, and pages, images, videos and documents anywhere else
+          in the project.
         </p>
       )}
     </div>

@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { MAX_PASTE, PASTE_DIR, realInside, savePastedImage, write, read } from '../src/core/files'
-import { MAX_TEXT } from '../src/core/files'
+import { MAX_TEXT, artifacts } from '../src/core/files'
 
 // A symlink inside the project is a path that says one thing and points at another. Every
 // reader and writer must refuse it the way it refuses `..`.
@@ -83,5 +83,47 @@ describe('an image pasted on the terminal', () => {
     await fs.symlink(outside, path.join(root, PASTE_DIR))
     await expect(savePastedImage(root, url(png))).rejects.toThrow('outside')
     await fs.unlink(path.join(root, PASTE_DIR))
+  })
+})
+
+describe('F058 artifacts come from the whole project', () => {
+  it('finds a viewable file anywhere, also in an ignored folder, and nothing that is not one', async () => {
+    const proj = await fs.mkdtemp(path.join(os.tmpdir(), 'harness-arts-'))
+    const put = async (rel: string): Promise<void> => {
+      await fs.mkdir(path.dirname(path.join(proj, rel)), { recursive: true })
+      await fs.writeFile(path.join(proj, rel), 'x')
+    }
+    for (const rel of [
+      '.factory/artifacts/F001-notes.md',
+      '.factory/artifacts/C031-walkthrough.mp4',
+      '.factory/plans/plan.html',
+      'videos/iProcess-30s.mp4',
+      'docs/guide/deep/er/shot.png',
+      'exports/report.pdf',
+      'src/app/page.tsx',
+      'README.md',
+      'node_modules/pkg/demo.mp4',
+      'dist/index.html',
+      'coverage/index.html',
+      '.git/thumb.png',
+      '.cache/clip.webm',
+    ])
+      await put(rel)
+    await fs.writeFile(path.join(proj, '.gitignore'), '/videos/\n')
+    await fs.symlink(path.join(outside, 'secret.md'), path.join(proj, 'linked.png'))
+    await fs.symlink(path.join(outside, 'gone.mp4'), path.join(proj, 'dangling.mp4'))
+
+    const found = (await artifacts(proj)).map((a) => a.path).sort()
+    expect(found).toEqual(
+      [
+        '.factory/artifacts/C031-walkthrough.mp4',
+        '.factory/artifacts/F001-notes.md',
+        'docs/guide/deep/er/shot.png',
+        'exports/report.pdf',
+        'videos/iProcess-30s.mp4',
+      ].sort(),
+    )
+    const video = (await artifacts(proj)).find((a) => a.path === 'videos/iProcess-30s.mp4')
+    expect(video?.kind).toBe('video')
   })
 })

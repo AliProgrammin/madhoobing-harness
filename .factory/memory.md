@@ -124,6 +124,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D129 2026-10-20 - A freed ticket returns to its own session
 - D130 2026-10-23 - Artifacts sort and age filter
 - D131 2026-10-24 - Pages open in the app browser, enforced
+- D132 2026-10-24 - Artifacts read the whole project
 
 ## Entries
 
@@ -872,6 +873,10 @@ The artifacts panel gets a sort menu (newest, oldest, name A-Z and Z-A, size lar
 ### D131 - 2026-10-24 - Pages open in the app browser, enforced
 
 Each terminal and herdr pane the app starts gets an open wrapper first on PATH and BROWSER set to it. A URL or a local html, htm, svg or pdf file goes to .factory/state/browser.url and opens in the app browser. All else goes to /usr/bin/open. Why: agents ran open <url> and pages went to the default browser (Brave).
+
+### D132 - 2026-10-24 - Artifacts read the whole project
+
+The Artifacts panel walks the whole project from the root, also git-ignored folders. Outside .factory/artifacts it lists only files a person can view: pages, images, videos, PDF and Office files. It skips node_modules, .git, hidden folders and build output. Why: agents save deliverables in other folders (igrafx-trial videos/), and the panel missed them.
 
 # Try it yourself
 
