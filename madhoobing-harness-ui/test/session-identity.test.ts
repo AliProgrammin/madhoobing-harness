@@ -3,6 +3,8 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
+import { setHost } from '../src/core/host.js'
+import { nodeHost } from './host.js'
 import { insideProject, legacySessionName, namedSocket, sessionName, sessionSocket } from '../src/core/session-identity.js'
 
 vi.mock('node-pty', () => ({ spawn: vi.fn(() => ({ kill: vi.fn(), onData: vi.fn(), onExit: vi.fn() })) }))
@@ -39,6 +41,7 @@ async function serve(socket: string, panes: any[], delay = 0): Promise<void> {
 }
 
 beforeAll(async () => {
+  setHost(nodeHost())
   vi.spyOn(os, 'homedir').mockReturnValue(root)
   process.env.HERDR_SOCKET_PATH = path.join(root, 'default.sock')
   herdr = await import('../src/core/herdr.js')
@@ -100,6 +103,12 @@ describe('project session identity', () => {
       .every((r) => r.socket === sessionSocket(b) && r.params.pane_id === 'same')).toBe(true)
     await herdr.newPane(a, 'app')
     expect(requests.at(-1)?.socket).toBe(sessionSocket(a))
+    // F057: a new pane keeps this project's pages in the app, and keeps its server's PATH.
+    const env = requests.at(-1)?.params.env
+    expect(env).toMatchObject({ HARNESS_PROJECT_ROOT: a, LAVISH_AXI_NO_OPEN: '1' })
+    expect(env.ZDOTDIR).toMatch(/shell\/zsh$/)
+    expect(env.BROWSER).toMatch(/shell\/bin\/open$/)
+    expect(env.PATH).toBeUndefined()
     await expect(herdr.sendKeys('unrecognized', 'no')).rejects.toThrow('Unknown pane')
   })
 
@@ -108,6 +117,9 @@ describe('project session identity', () => {
     const terminal = await import('../src/core/terminal.js')
     await terminal.open('a', '/client-a/app', 'app')
     expect(spawn).toHaveBeenLastCalledWith(expect.any(String), ['--session', sessionName('/client-a/app')], expect.anything())
+    const { env } = vi.mocked(spawn).mock.lastCall![2] as { env: Record<string, string> }
+    expect(env.HARNESS_PROJECT_ROOT).toBe('/client-a/app')
+    expect(env.PATH.split(':')[0]).toBe(env.HARNESS_BIN)
     await terminal.open('owned', '/legacy/owned', 'owned')
     expect(spawn).toHaveBeenLastCalledWith(expect.any(String), ['--session', 'owned'], expect.anything())
     terminal.detachAll()

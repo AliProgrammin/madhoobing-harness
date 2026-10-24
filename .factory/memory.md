@@ -123,6 +123,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D128 2026-10-20 - Usage-limit hand-off plan approved
 - D129 2026-10-20 - A freed ticket returns to its own session
 - D130 2026-10-23 - Artifacts sort and age filter
+- D131 2026-10-24 - Pages open in the app browser, enforced
 
 ## Entries
 
@@ -867,6 +868,10 @@ Supersedes: D116
 ### D130 - 2026-10-23 - Artifacts sort and age filter
 
 The artifacts panel gets a sort menu (newest, oldest, name A-Z and Z-A, size large and small) and age chips (today, 7 days, 30 days, older). Kind grouping goes away from the sort. The choice is remembered per project. The desktop app is not rebuilt until the user says go. Why: the user wants to find old artifacts and order them.
+
+### D131 - 2026-10-24 - Pages open in the app browser, enforced
+
+Each terminal and herdr pane the app starts gets an open wrapper first on PATH and BROWSER set to it. A URL or a local html, htm, svg or pdf file goes to .factory/state/browser.url and opens in the app browser. All else goes to /usr/bin/open. Why: agents ran open <url> and pages went to the default browser (Brave).
 
 # Try it yourself
 

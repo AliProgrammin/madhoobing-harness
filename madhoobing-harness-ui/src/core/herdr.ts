@@ -12,6 +12,7 @@ import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { insideProject, legacySessionName, namedSocket, projectRoot, sessionName, sessionSocket } from './session-identity.js'
+import { openerEnv } from './opener.js'
 import type { AgentState, Pane } from '../shared/types.js'
 
 const SOCKET =
@@ -52,6 +53,12 @@ export function installed(): boolean {
 /** Panes this app creates carry the same surroundings as its terminals: see terminal.ts.
  *  herdr takes env as an object, and passing a list makes it refuse the whole call. */
 const AGENT_ENV: Record<string, string> = { LAVISH_AXI_NO_OPEN: '1', HARNESS_UI: '1' }
+/** Those, and the `open` that keeps this project's pages in the app. The PATH stays the
+ *  session server's own. */
+function paneEnv(projectPath: string, extra: Record<string, string> = {}): Record<string, string> {
+  const { PATH: _, ...opener } = openerEnv(projectPath)
+  return { ...AGENT_ENV, ...opener, ...extra }
+}
 
 let seq = 0
 
@@ -215,7 +222,7 @@ export async function ensureWorkspace(projectPath: string, label: string, socket
     if (focus) await call('workspace.focus', { workspace_id: found }, socket)
     return found
   }
-  const made = await call('workspace.create', { cwd: projectPath, label, env: AGENT_ENV, focus }, socket)
+  const made = await call('workspace.create', { cwd: projectPath, label, env: paneEnv(projectPath), focus }, socket)
   return String(made?.workspace?.workspace_id ?? '')
 }
 
@@ -234,10 +241,10 @@ export async function newPane(projectPath: string, label: string, env: Record<st
   const socket = await socketFor(projectPath, label)
   const found = await workspaceOf(projectPath, socket)
   if (!found) {
-    const made = await call('workspace.create', { cwd: projectPath, label, env: { ...AGENT_ENV, ...env } }, socket)
+    const made = await call('workspace.create', { cwd: projectPath, label, env: paneEnv(projectPath, env) }, socket)
     return paneRef(String(made?.root_pane?.pane_id ?? ''), socket)
   }
-  const res = await call('tab.create', { workspace_id: found, cwd: projectPath, env: { ...AGENT_ENV, ...env } }, socket)
+  const res = await call('tab.create', { workspace_id: found, cwd: projectPath, env: paneEnv(projectPath, env) }, socket)
   return paneRef(String(res?.root_pane?.pane_id ?? ''), socket)
 }
 

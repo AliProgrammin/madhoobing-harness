@@ -15,6 +15,7 @@ import path from 'node:path'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { host } from './host.js'
 import { ensureWorkspace, projectSession } from './herdr.js'
+import { openerEnv } from './opener.js'
 export { sessionName, sessionSocket } from './session-identity.js'
 
 export interface Terminal {
@@ -40,13 +41,14 @@ const AGENT_ENV: Record<string, string> = {
  *  every pane, where `CLAUDE_CODE_CHILD_SESSION` switches transcript saving off - so the
  *  one session you would most want to read afterwards is the one that keeps no record.
  *  The app's own environment is nobody else's business either way. */
-function agentEnv(): Record<string, string> {
+function agentEnv(projectPath: string): Record<string, string> {
   const clean: Record<string, string> = {}
   for (const [k, v] of Object.entries(process.env))
     if (v !== undefined && !k.startsWith('CLAUDE_')) clean[k] = v
   // Automation can disable colors for its logs. This is an interactive terminal.
   delete clean.NO_COLOR
-  return { ...clean, TERM: 'xterm-256color', ...AGENT_ENV }
+  // The session server started from here hands these on to every pane it opens.
+  return { ...clean, TERM: 'xterm-256color', ...AGENT_ENV, ...openerEnv(projectPath, clean.PATH) }
 }
 
 /** herdr's own binary, wherever it was installed. `which` is the honest answer: the app
@@ -102,7 +104,7 @@ export async function open(
     cwd: projectPath,
     cols,
     rows,
-    env: agentEnv(),
+    env: agentEnv(projectPath),
   })
 
   // The session may have been running since before these settings existed, and it read the
