@@ -30,3 +30,11 @@ Limits: a herdr session or agent that is already running keeps its old env. The 
 The browser skill is unchanged: the hand-off file stays the rule, and outside the app `open` still goes to the default browser.
 
 Checks: `nice npx vitest run --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=1` (madhoobing-harness-ui) 167/167, `nice npm run typecheck` exit 0.
+
+## Checks
+
+- 2026-10-24 green: nice npx vitest run --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=1 (madhoobing-harness-ui) 167/167, nice npm run typecheck (madhoobing-harness-ui)
+
+## Commits
+
+- 85b74e6 F057 Pages an agent opens from a Harness terminal land in the app browser
