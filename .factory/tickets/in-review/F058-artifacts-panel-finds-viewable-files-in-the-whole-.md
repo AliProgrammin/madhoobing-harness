@@ -37,3 +37,15 @@ The Artifacts panel shows the files an agent made, wherever the agent saved them
 The walk takes 277 ms on igrafx-trial (6,379 files) and 27 ms on this repo. The file watcher still reads only `.factory`, so the panel also refreshes every 15 s while the window is in view.
 
 Outside `.factory/artifacts/`, igrafx-trial now also shows 953 files from `uploads/source-content` and 14 from `docs/user-guide`. This follows D132.
+
+## Checks
+
+- 2026-10-24 green: nice npx vitest run (madhoobing-harness-ui) 168/168, nice npm run typecheck
+
+## Commits
+
+- 823c6c1 F058 Artifacts panel finds viewable files in the whole project
+
+## Evidence
+
+- 2026-10-24 .factory/artifacts/F058-igrafx-videos.png (local only)
