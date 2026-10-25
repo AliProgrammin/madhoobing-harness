@@ -30,7 +30,7 @@ The Artifacts panel shows the files an agent made, wherever the agent saved them
 - [x] `node_modules`, `.git`, hidden folders, build output and links are not read. Proved by test/files.test.ts.
 - [x] In the web build on igrafx-trial, the Video filter shows 3 videos, and `iProcess-30s.mp4` plays (currentTime 1.97 of 30 s, no error).
 - [x] A new file outside `.factory` shows without a restart of the app. A png at the project root showed after 12 s in the web build (sweep every 15 s while the window is in view).
-- [ ] Live in the installed desktop app. Not live yet: needs an app build and install.
+- [x] Live in the installed desktop app (C033, 2026-10-25).
 
 ## Notes
 

@@ -17,7 +17,7 @@ A page that an agent opens from a Harness terminal shows in the app browser, als
 - [x] A tool that reads `BROWSER` (Python `webbrowser`) does the same. Proved in the same herdr pane.
 - [x] Every other `open` call (`open -a Finder .`, folders, other files), and `open` outside a project, goes to `/usr/bin/open` unchanged. Proved by test/opener.test.ts.
 - [x] The wrapper stays first on PATH after macOS `path_helper` and a user `.zshrc` that puts `/usr/bin` first, for an interactive login shell and for `zsh -lc` (the way Codex runs commands). The user's own zsh files still run, and the history file stays in the user's home. Proved by test/opener.test.ts.
-- [ ] Live in the installed desktop app. Not live yet: needs an app build and install, and the user said not to install now.
+- [x] Live in the installed desktop app (C033, 2026-10-25). A herdr session gets it after it starts again.
 
 ## Notes
 

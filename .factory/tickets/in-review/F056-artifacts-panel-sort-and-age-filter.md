@@ -16,7 +16,7 @@ You can order the artifacts panel by date, name or size, each way, and narrow it
 - [x] A sort menu orders the list and the grid: newest, oldest, name A-Z, name Z-A, largest, smallest. Proved by test/artifacts.test.ts and seen in the web build.
 - [x] Age chips (any time, today, 7 days, 30 days, older) narrow the list, and each chip shows its count. Proved by a test of the age bounds and seen in the web build.
 - [x] The sort and the age stay per project after the page loads again. Seen in the web build.
-- [ ] Live in the installed desktop app. Not live yet: the user said not to build the app now.
+- [x] Live in the installed desktop app (C033, 2026-10-25).
 
 ## Notes
 
