@@ -2,6 +2,12 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-25 11:10 - C033
+You asked for: lets deploy the changes we made
+- Live on the installed Harness app: the board and terminal fold into a rail (F054), artifact sort and age filter (F056), pages from agents open in the app browser (F057), and artifacts from the whole project, with the igrafx videos (F058).
+- Your herdr sessions kept running. F057 reaches a session only after it starts again.
+- The old app is kept as /Applications/Harness-backup-2026-10-03.app.
+
 ## 2026-10-20 21:03 - goal done
 Session 7c459554-574b-46dd-9145-02b98c7fba38 finished its goal: Octa Harness film (F052); usage-limit hand-off (F053, F055); board and terminal fold (F054); Cursor CLI host and M1 verified (F003); receipt fix (B054); app bundle v25 (C032)
 
