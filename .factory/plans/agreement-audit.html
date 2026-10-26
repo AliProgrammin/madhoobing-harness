@@ -1,0 +1,281 @@
+<!doctype html>
+<html data-theme="luxury" lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGENTS.md audit</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :where(p, li, td, th, blockquote) { overflow-wrap: anywhere; }
+  .quote { white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.55; padding: 12px 14px; border-radius: 8px; }
+  .now { background: color-mix(in oklab, var(--color-error) 10%, var(--color-base-200)); border-left: 3px solid var(--color-error); }
+  .new { background: color-mix(in oklab, var(--color-success) 10%, var(--color-base-200)); border-left: 3px solid var(--color-success); }
+  .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 4px; }
+</style>
+</head>
+<body class="bg-base-100 text-base-content">
+<main class="max-w-5xl mx-auto px-4 py-10 space-y-8">
+
+<header class="space-y-3">
+  <h1 class="text-3xl font-semibold">Audit of AGENTS.md and CLAUDE.md</h1>
+  <p class="opacity-80">I found 15 changes to suggest. Each card shows the current text (red) and the text I propose (green). Pick a choice for each card, then press "Send my choices" at the bottom.</p>
+  <div class="alert alert-info text-sm">
+    <span>Root <code>AGENTS.md</code> lines 1-289 are the same as <code>madhoob-harness/templates/basic/AGENTS.md</code>. The CLI writes the skills list at the end. So I change the template, and <code>./factory update</code> takes the change to each project. The app gets it with its next build.</span>
+  </div>
+  <div class="stats stats-vertical sm:stats-horizontal bg-base-200 w-full">
+    <div class="stat"><div class="stat-title">Word problems</div><div class="stat-value text-2xl">4</div><div class="stat-desc">A1-A3, A13</div></div>
+    <div class="stat"><div class="stat-title">Gaps found this week</div><div class="stat-value text-2xl">5</div><div class="stat-desc">A4, A6-A9</div></div>
+    <div class="stat"><div class="stat-title">Unclear or conflicting</div><div class="stat-value text-2xl">3</div><div class="stat-desc">A5, A12, A14</div></div>
+    <div class="stat"><div class="stat-title">Size and placement</div><div class="stat-value text-2xl">3</div><div class="stat-desc">A10, A11, A15</div></div>
+  </div>
+</header>
+
+<form id="audit" data-lavish-question="agreement-audit" class="space-y-6">
+
+<!-- A1 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A1 - "Handoff" has three meanings</h2>
+  <p class="text-sm opacity-80">The rules require one word for one meaning. "Handoff line" is the line after grilling. "Hand-off note" is the note a session leaves at its usage limit. The browser skill calls <code>browser.url</code> the "hand-off file". An agent can mix them up.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 89-91)</div><div class="quote now">- Before the handoff line, the user is at the keyboard. ...
+- After the handoff line, the user is gone. Do not stop to ask.</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">- Before the go line, the user is at the keyboard. ...
+- After the go line, the user is gone. Do not stop to ask.
+
+(Same change at lines 82 and 168. "Hand-off note" stays for the usage limit.)</div></div>
+  </div>
+  <select name="A1" class="select select-sm w-60" data-label="Rename handoff line to go line"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A2 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A2 - "Push" has two meanings</h2>
+  <p class="text-sm opacity-80">"Push" means a git push (line 199, 254, 288). It also means the stop hook that sends the agent back to work (lines 27, 28, 73, 133). The CLI help already calls the second one a "nudge".</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 73, 133)</div><div class="quote now">Never run it to end a push.
+...
+Under Claude Code, the stop hook pushes again for a job past its timeout.</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">Never run it to end a nudge from the stop hook.
+...
+Under Claude Code, the stop hook nudges you again for a job past its timeout.
+
+("Push" then means only a git push.)</div></div>
+  </div>
+  <select name="A2" class="select select-sm w-60" data-label="Push means git push only"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A3 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A3 - Work without grilling must print "Grilling done"</h2>
+  <p class="text-sm opacity-80">A small task skips grilling. The rule still tells the agent to print "Grilling done", which is false for that task.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 168-169, 174)</div><div class="quote now">All other work starts at step 2. It still opens with the handoff line, so the user knows the moment they can leave.
+...
+go, print this line: `Grilling done. Moving to implementing.`</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">All other work starts at step 2. Print the go line first, so the user knows that they can leave.
+...
+go, print the go line: `Plan agreed. Moving to implementing.`</div></div>
+  </div>
+  <p class="text-xs opacity-70">The cloud guard hook (cloud-guard.mjs) and the grill skill look for the old line. I change them in the same pass.</p>
+  <select name="A3" class="select select-sm w-60" data-label="Go line: Plan agreed. Moving to implementing."><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A4 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A4 - Nothing says who moves a ticket to done</h2>
+  <p class="text-sm opacity-80">AGENTS.md stops at <code>in-review</code>. The <code>harness-cli</code> skill says "You move a ticket the whole way, done included", but an agent reads that skill only sometimes. This board has 9 tickets in review. Some of them have waited there since 2026-09-04. I also left F056, F057 and F058 there.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 45-46)</div><div class="quote now">Move a ticket to `in-progress` before you build it. Move it to `in-review` after green checks and a commit.</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">Move a ticket to `in-progress` before you build it. Move it to `in-review` after green checks and a commit. Move it to `done` after the review that "How much verification" asks for. A ticket stays in `in-review` only while it waits on the user, through `./factory ticket wait`.</div></div>
+  </div>
+  <select name="A4" class="select select-sm w-60" data-label="Agent moves ticket to done after review"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A5 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A5 - "Full suite only at a boundary" is unclear</h2>
+  <p class="text-sm opacity-80">"A finished feature" is a boundary, and each feature ticket finishes. So the rule permits a full run for each ticket, which it tries to prevent.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (line 254)</div><div class="quote now">- Run the full suite only at a boundary: a push, a milestone end or a finished feature.</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">- While you work, run only the tests of the surface you changed.
+- Run the full suite once for each ticket, before its commit, and again before a push or at a milestone end.</div></div>
+  </div>
+  <select name="A5" class="select select-sm w-60" data-label="Full suite once per ticket before commit"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A6 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A6 - "Review gates" is named but not defined</h2>
+  <p class="text-sm opacity-80">Line 216 names "the review gates". No section defines them. Decision D114 (do not close or reinstall the app without the user's go) is only in memory. In C033 I had to decide alone if a herdr restart needed your go.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 214-216)</div><div class="quote now">Do not publish a page to a host: ... This rule holds with or without the review gates.</div></div>
+    <div><div class="tag">Proposed: a new section</div><div class="quote new">## Ask first
+Get the user's go before you do one of these:
+
+- Delete or overwrite data that the user made.
+- Close, restart or reinstall an app or a terminal session that the user has open.
+- Send project content out of this machine.
+- Change external state outside the current ticket.
+
+After the go line, record the question with `./factory ticket wait` and continue other work.
+
+(Line 216 then ends: "This rule always holds.")</div></div>
+  </div>
+  <select name="A6" class="select select-sm w-60" data-label="Add Ask first section"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A7 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A7 - No rule on how to stop a process</h2>
+  <p class="text-sm opacity-80">Your hook blocks <code>pkill</code> and <code>killall</code>, but AGENTS.md does not say why. So an agent tries them first, and Codex, OpenCode and Cursor do not have the hook.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (Machine load, lines 251-255)</div><div class="quote now">(no rule)</div></div>
+    <div><div class="tag">Proposed: one new bullet</div><div class="quote new">- Stop only a process that you started, by its PID. Do not use `pkill` or `killall`. A name can match a process of the user.</div></div>
+  </div>
+  <select name="A7" class="select select-sm w-60" data-label="Stop processes by PID only"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A8 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A8 - No rule on where to save files for the user</h2>
+  <p class="text-sm opacity-80">This caused the missing igrafx videos. The template git-ignores <code>.png</code>, <code>.jpg</code> and <code>.pptx</code> in <code>.factory</code>, but not videos. So the agent made its own <code>videos/</code> folder. F058 now finds the files anyway, but the ticket links and the git rules still depend on <code>.factory/artifacts/</code>.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (line 210)</div><div class="quote now">Mocks are files under `.factory/artifacts/`.</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">Save each file the user must look at - mocks, screenshots, videos, exports - under `.factory/artifacts/`, with the ticket id in its name. Git ignores images, videos and decks there.
+
+(Template gitignore also gets `.factory/**/*.mp4`, `*.mov`, `*.webm`.)</div></div>
+  </div>
+  <select name="A8" class="select select-sm w-60" data-label="Save user files under .factory/artifacts, ignore videos"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A9 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A9 - Pages: the rule does not forbid <code>open</code></h2>
+  <p class="text-sm opacity-80">This caused the Brave pages (F057). The agent ran <code>open &lt;url&gt;</code>. Nothing in AGENTS.md told it not to. The app now catches <code>open</code> in its own terminals, but not in other terminals.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 210-211)</div><div class="quote now">The `browser` skill hands over the url.</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">Hand each url to the user with the `browser` skill. Do not run `open` or start a browser yourself. Outside a Harness terminal, `open` sends the page to the default browser of the user.</div></div>
+  </div>
+  <select name="A9" class="select select-sm w-60" data-label="Forbid open, use browser skill"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A10 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A10 - Hook wiring details cost tokens in each session</h2>
+  <p class="text-sm opacity-80">Each agent reads all 335 lines at the start of each session. Lines 21-30 and 49-53 explain how the hooks connect to each runtime. An agent needs them only to repair a hook. I move them into the <code>harness-cli</code> skill and keep the rules that change behavior. This saves about 12 lines.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 21-30, shortened)</div><div class="quote now">The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host. `.claude/settings.json` connects it to Claude Code, and `.codex/hooks.json` connects it to Codex. Codex runs a hook only after a person trusts it. ... OpenCode has no stop hook. `.opencode/plugins/keep-going.js` answers `session.idle` ... `.cursor/hooks.json` connects `cursor-agent`, with at most 5 pushes in a row. ... Git runs the hooks in `.githooks/` after `core.hooksPath` names that folder. A markdown rule does not enforce a runtime action. Do not say that it does.
+
+A session with no heartbeat for 30 minutes is dead ... Under Claude Code, each Bash call also refreshes it. Under Codex, each stop also refreshes it. OpenCode commands carry no session id ...</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">One engine, `.factory/hooks/engine.mjs`, makes the stop decision for each runtime. The `harness-cli` skill lists the wiring and the limits of each runtime. Codex runs a hook only after a person trusts it with `/hooks`. A markdown rule does not enforce a runtime action. Do not say that it does.
+
+A session with no heartbeat for 30 minutes is dead, and its tickets are free work again. Run a factory command at least each 30 minutes while you hold a ticket.</div></div>
+  </div>
+  <select name="A10" class="select select-sm w-60" data-label="Move hook wiring into harness-cli skill"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A11 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A11 - Work mode sits inside "The factory CLI"</h2>
+  <p class="text-sm opacity-80">Lines 76-84 explain local and cloud mode. That is not about the CLI. An agent that looks for the cloud rules does not find them under that heading.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current</div><div class="quote now">## The factory CLI
+...
+`.factory/config` sets the work mode. ...
+## Questions and defaults</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">## The factory CLI
+...
+## Work modes
+`.factory/config` sets the work mode. ... (same text)
+## Questions and defaults</div></div>
+  </div>
+  <select name="A11" class="select select-sm w-60" data-label="Own section for work modes"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A12 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A12 - "Think before coding" conflicts with "Questions and defaults"</h2>
+  <p class="text-sm opacity-80">One rule says to show all meanings and let you choose. The other says that a reversible choice is not a question. An agent can follow either one and ask too much or too little.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 108-110)</div><div class="quote now">State your assumptions. When a request has several meanings, show all of them and let the user choose. When a simpler approach exists, say so. When something is unclear, name it, and follow "Questions and defaults".</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">State your assumptions. When a request has several meanings and the choice is hard to reverse, show them and let the user choose under "Questions and defaults". For a reversible choice, take a default and say which one you took. When a simpler approach exists, say so.</div></div>
+  </div>
+  <select name="A12" class="select select-sm w-60" data-label="Ask only for hard-to-reverse meanings"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A13 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A13 - "Orchestrator" is used but not defined</h2>
+  <p class="text-sm opacity-80">The word appears 5 times. The file never says which agent it is.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (line 113)</div><div class="quote now">A spawned subagent does not follow the orchestrator rules.</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">The orchestrator is the agent that talks to the user. A subagent is an agent that the orchestrator starts. A subagent does not follow the orchestrator rules.</div></div>
+  </div>
+  <select name="A13" class="select select-sm w-60" data-label="Define orchestrator and subagent"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A14 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A14 - Two lines that an agent cannot check</h2>
+  <p class="text-sm opacity-80">The file says "Nobody can test make it work". These two lines have the same problem.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current (lines 244-245, 322)</div><div class="quote now">Hold the surface you changed to pixel perfection.
+...
+Grill it, agree it, work it, look at it.</div></div>
+    <div><div class="tag">Proposed</div><div class="quote new">Take a screenshot of each screen you changed and look at it. Fix each element that is cut off, out of line or on top of another.
+
+(Delete "Grill it, agree it, work it, look at it." The pipeline section already says it.)</div></div>
+  </div>
+  <select name="A14" class="select select-sm w-60" data-label="Make UI check concrete, drop slogan"><option>Accept</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<!-- A15 -->
+<section class="card bg-base-200"><div class="card-body space-y-3">
+  <h2 class="card-title">A15 - CLAUDE.md, and your global file conflicts with AGENTS.md</h2>
+  <p class="text-sm opacity-80">CLAUDE.md is correct: it imports AGENTS.md, so all agents read one copy. But Claude Code also reads your <code>~/.claude/CLAUDE.md</code>, and two of its rules conflict with AGENTS.md. "Instruction priority" does not say which one wins.</p>
+  <div class="grid md:grid-cols-2 gap-3">
+    <div><div class="tag">Current: ~/.claude/CLAUDE.md</div><div class="quote now">Every non-trivial task:
+1. Interview ...
+2. Plan - enter plan mode, present, wait for explicit approval.
+...
+4. Blind verification - separate agent ...
+Never skip straight to implementation.</div></div>
+    <div><div class="tag">Current: AGENTS.md (lines 168, 199)</div><div class="quote now">All other work starts at step 2.
+...
+Blind verification runs at a boundary ... It does not run for each low or normal ticket.</div></div>
+  </div>
+  <div class="tag">Proposed: add to "Instruction priority" (pick one below)</div>
+  <div class="quote new">Option 1 - project wins: "Your global agent file sets defaults for all projects. Where it conflicts with this file, this file wins."
+Option 2 - global wins: "Your global agent file counts as an instruction from the user. Where it is stricter than this file, follow it."
+
+Also in CLAUDE.md: move the Claude-only lines from AGENTS.md (Bash refreshes the heartbeat, the 30 and 60 minute job limits) below the import, so Codex, OpenCode and Cursor do not read them.</div>
+  <select name="A15" class="select select-sm w-72" data-label="Global vs project priority"><option>Option 1 - project wins</option><option>Option 2 - global wins</option><option>Reject</option><option>Discuss</option></select>
+</div></section>
+
+<section class="card bg-base-300"><div class="card-body space-y-3">
+  <h2 class="card-title">Send my choices</h2>
+  <textarea name="notes" class="textarea w-full" rows="3" placeholder="Other notes (optional)"></textarea>
+  <div><button type="submit" class="btn btn-primary">Send my choices</button> <span id="sent" class="text-sm opacity-70 ml-2"></span></div>
+</div></section>
+
+</form>
+</main>
+<script>
+document.getElementById('audit').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const form = event.currentTarget
+  const items = [...form.querySelectorAll('select')].map((s) => ({ id: s.name, label: s.dataset.label, disposition: s.value }))
+  const notes = form.querySelector('textarea').value.trim()
+  window.lavish?.queuePrompt(
+    'Apply the AGENTS.md audit choices. Account for every ID (A1-A15) before you report.' + (notes ? ' Notes: ' + notes : ''),
+    { tag: 'tracked-batch', text: 'Audit choices for ' + items.length + ' items', element: form, data: { items, notes } },
+  )
+  window.lavish?.sendQueuedPrompts?.()
+  document.getElementById('sent').textContent = 'Sent.'
+})
+</script>
+</body>
+</html>
