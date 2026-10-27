@@ -5,7 +5,7 @@ milestone:
 blocked-by: []
 waiting-on:
 owner: agent
-session: 7c459554-574b-46dd-9145-02b98c7fba38
+session:
 ---
 
 ## Goal
@@ -49,3 +49,10 @@ Outside `.factory/artifacts/`, igrafx-trial now also shows 953 files from `uploa
 ## Evidence
 
 - 2026-10-24 .factory/artifacts/F058-igrafx-videos.png (local only)
+
+## Hand-off
+
+- 2026-10-27T16:58:40.816Z: session 7c459554-574b-46dd-9145-02b98c7fba38 hit its usage limit. The ticket is free for another session.
+- The limit resets at 2026-10-30T05:00:00.000Z.
+- Note: I found the cause. In igrafx-trial, the key is in `.factory/credentials.md` under the heading "Batelco iGrafx API". But nothing shows that heading to an agent when its session starts: - **A new session** gets no list of the access on file. The agent learns about the key only if it opens `credentials
+- Changed files (git status): none.
