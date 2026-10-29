@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-29 12:11 - goal done
+Session 63b89d87-b743-43c7-8707-a00f9d99062b finished its goal: B055 terminal fits the visible dock area
+
 ## 2026-10-29 12:11 - B055
 You asked for: Fix the terminal text that is cut off at the right edge and the bottom
 - The dock terminal fits the visible dock area, with no cut columns or rows - not live yet: you must rebuild or reinstall the app
