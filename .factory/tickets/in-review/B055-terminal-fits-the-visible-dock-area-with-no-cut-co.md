@@ -30,3 +30,7 @@ Fix: put the padding on `.term-host .xterm`. `FitAddon` removes that padding.
 ## Checks
 
 - 2026-10-29 green: npx electron-vite build, node scripts/dock-check.mjs (fit check green; 5 herdr folder and scroll checks also red on the old CSS), npm run typecheck
+
+## Commits
+
+- efb55ac B055 Terminal fits the visible dock with no cut columns or rows
