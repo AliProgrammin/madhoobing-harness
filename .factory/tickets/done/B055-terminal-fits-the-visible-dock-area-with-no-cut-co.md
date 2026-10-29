@@ -14,9 +14,9 @@ The dock terminal shows every column and every row that the shell writes.
 
 ## Done when
 
-- [ ] In the app, the right edge of the terminal shows the last column of each wrapped line, with no cut characters.
-- [ ] In the app, the bottom row of the terminal shows in full.
-- [ ] The terminal grid width plus the padding is not more than the width of `.term-host`, measured in the running app.
+- [x] In the app, the right edge of the terminal shows the last column of each wrapped line, with no cut characters.
+- [x] In the app, the bottom row of the terminal shows in full.
+- [x] The terminal grid width plus the padding is not more than the width of `.term-host`, measured in the running app.
 
 ## Notes
 
@@ -34,3 +34,4 @@ Fix: put the padding on `.term-host .xterm`. `FitAddon` removes that padding.
 ## Commits
 
 - efb55ac B055 Terminal fits the visible dock with no cut columns or rows
+- 26eb933 B055 board: in review

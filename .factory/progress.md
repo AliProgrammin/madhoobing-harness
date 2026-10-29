@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-10-29 12:11 - B055
+You asked for: Fix the terminal text that is cut off at the right edge and the bottom
+- The dock terminal fits the visible dock area, with no cut columns or rows - not live yet: you must rebuild or reinstall the app
+- Five dock checks for herdr folders and scrolling fail with or without this fix - I can make a ticket for them if you want
+
 ## 2026-10-25 11:10 - C033
 You asked for: lets deploy the changes we made
 - Live on the installed Harness app: the board and terminal fold into a rail (F054), artifact sort and age filter (F056), pages from agents open in the app browser (F057), and artifacts from the whole project, with the igrafx videos (F058).
