@@ -66,6 +66,15 @@ const shown = () => page.locator('.dock .xterm-screen').innerText()
 check("herdr's own interface is on screen", /herdr|workspace|\$|%/i.test(await shown()), (await shown()).replace(/\s+/g, ' ').slice(0, 70))
 await page.screenshot({ path: '.factory/artifacts/e2e/15-dock-terminal.png' })
 
+// The host clips what does not fit, so a grid wider or taller than the host loses its last
+// column or row with nothing to say so.
+const fit = await page.evaluate(() => {
+  const host = document.querySelector('.dock .term-host').getBoundingClientRect()
+  const grid = document.querySelector('.dock .xterm-screen').getBoundingClientRect()
+  return { right: grid.right - host.right, bottom: grid.bottom - host.bottom }
+})
+check('the terminal grid fits inside the visible dock', fit.right <= 0 && fit.bottom <= 0, `overflow right ${fit.right}px, bottom ${fit.bottom}px`)
+
 // It is a terminal, so type into it the way a person would.
 const marker = 'realterm' + Math.floor(Date.now() / 1000)
 // herdr opens with a shell pane focused, so typing lands there without any setup.

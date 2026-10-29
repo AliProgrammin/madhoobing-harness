@@ -389,8 +389,10 @@ svg{display:block;flex:none}
 .term .m{color:var(--text-3)}
 .caret{display:inline-block;width:7px;height:14px;background:var(--work);vertical-align:-2px;animation:blink 1.15s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-.term-host{flex:1;min-height:0;padding:6px 4px 4px 8px;background:var(--sunken);overflow:hidden}
-.term-host .xterm{height:100%}
+/* The padding sits on .xterm, not on .term-host: FitAddon subtracts only the .xterm padding,
+   and under border-box the host's width already includes its own. */
+.term-host{flex:1;min-height:0;background:var(--sunken);overflow:hidden}
+.term-host .xterm{height:100%;padding:6px 4px 4px 8px}
 .term-host .xterm-viewport{background:transparent!important;scrollbar-width:thin}
 .dock-say{
   flex:none;display:flex;align-items:center;gap:6px;padding:7px 8px;
