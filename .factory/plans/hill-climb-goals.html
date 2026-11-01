@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan - Hill-climb goals, from Theo's "unlimited usage" video</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :where(.grid, .flex) > * { min-width: 0; }
+  :where(p, h1, h2, h3, li, td, th, .badge) { overflow-wrap: anywhere; }
+  body { background: var(--color-base-100); color: var(--color-base-content); }
+  svg text { fill: currentColor; font: 13px ui-sans-serif, system-ui, sans-serif; }
+  svg .box { fill: var(--color-base-200); stroke: currentColor; stroke-opacity: .35; }
+  svg .hot { fill: var(--color-primary); fill-opacity: .18; stroke: var(--color-primary); }
+  svg .edge { stroke: currentColor; stroke-opacity: .55; fill: none; marker-end: url(#arrow); }
+  code { font-size: .9em; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl p-6 lg:p-10 space-y-12">
+
+<header class="space-y-3">
+  <p class="text-sm opacity-70">Plan for approval - proposed new milestone</p>
+  <h1 class="text-4xl font-bold">Hill-climb goals: let an agent chase a measured target for days</h1>
+  <p class="text-lg">Source: Theo (t3.gg), "How To Give Claude Unlimited Usage", 28 Oct 2026, 39 min. The Skate 3 prompt in your screenshot comes from 14:21 in that video. Mark what you want to change, answer the 5 questions at the end, then send.</p>
+  <div role="alert" class="alert alert-info alert-soft">
+    <span><b>Decision:</b> The harness is good at tickets with a yes-or-no "Done when". It has no shape for an open goal like "make it feel like Skate". The video shows that such a goal works only when the agent has a <b>number to climb</b>, a <b>judge it cannot argue with</b>, and <b>someone who asks what blocks it</b>. This plan adds those three things, inside the rules the harness already has.</span>
+  </div>
+</header>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">1. What the video says</h2>
+  <p>Theo ran three projects for weeks with almost no input: Skate 3 Bench (4 days, about 12 billion tokens, 25 prompts, most of them "continue"), TS Rust (TypeScript compiler in Rust) and Lust (a fast Rust compiler). His method has five steps, and steps 3 and 4 repeat as a loop.</p>
+  <ul class="steps steps-vertical lg:steps-horizontal w-full">
+    <li class="step step-primary">0. Usage to spend</li>
+    <li class="step step-primary">1. A goal you want, the more tedious the better</li>
+    <li class="step step-primary">2. A way to verify it with no human</li>
+    <li class="step step-primary">3. Give the agent the tools it needs</li>
+    <li class="step step-primary">4. Ask the agent what blocks it</li>
+  </ul>
+  <div class="grid gap-4 md:grid-cols-3">
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">The target makes it work</h3>
+      <p>TS Rust: "same output as the official compiler on these real projects". Then "do not stop until it is 2x faster, with all tests green". The agent knows how to check both, so it keeps going. 7,884 commits.</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">A judge for what has no test</h3>
+      <p>Skate: the agent takes screenshots of fixed moments, takes the same moments from real Skate footage, and gives both to a panel of other models. The panel says which is better and why. The agent fixes and repeats.</p>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">Compute was the real wall</h3>
+      <p>Too many builds at once killed the machine, so the agent built a queue. Then agents waited up to 12 hours for a build slot. Gate time went from 70 min to 6 min after he gave agents on-demand VMs (boat.dev).</p>
+    </div></div>
+  </div>
+  <h3 class="text-xl font-semibold pt-2">What went wrong in the Skate run</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+    <table class="table">
+      <thead><tr><th>What happened</th><th>Why</th><th>What it teaches</th></tr></thead>
+      <tbody>
+        <tr><td>About $800 of tokens on the skybox alone</td><td>The judge score did not move, and nothing stopped the agent</td><td>Stop and ask when the score stops to improve</td></tr>
+        <tr><td>The game got brighter and brighter</td><td>The reference was Skate 3. Theo wanted Skate 1. He had to reset the goal</td><td>The reference is a user decision. Fix it before the loop starts</td></tr>
+        <tr><td>"Some recent change screwed up the inward heelflip animation"</td><td>Nothing kept an old win from breaking</td><td>A case that passed once must keep to pass</td></tr>
+        <tr><td>Progress slowed and Theo did not see why</td><td>He found the cause only when he asked a second thread "what bottlenecks the work?"</td><td>Make the blockers visible as numbers</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">2. The harness today, against each lesson</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+    <table class="table table-zebra">
+      <thead><tr><th>Lesson</th><th>Harness today</th><th>Gap</th></tr></thead>
+      <tbody>
+        <tr><td>Run for days, "continue" after a reboot</td><td><span class="badge badge-soft badge-success">has it</span> <code>goal continue</code> (D108), heartbeat, context-recovery hook, stop hook push</td><td>None</td></tr>
+        <tr><td>Many subscriptions, usage limits</td><td><span class="badge badge-soft badge-success">has it</span> <code>session limited</code> hand-off to another session (D126, D129)</td><td>None</td></tr>
+        <tr><td>A goal with a measured target</td><td><span class="badge badge-soft badge-error">missing</span> A "Done when" line is yes or no. The stop hook pushes only on unstarted tickets (D017). An open goal with no ticket left gets no push</td><td>No place for a score, a threshold or a score history</td></tr>
+        <tr><td>Stop when the score stops to improve</td><td><span class="badge badge-soft badge-error">missing</span></td><td>Nothing catches the $800 skybox</td></tr>
+        <tr><td>Keep old wins</td><td><span class="badge badge-soft badge-warning">part</span> <code>verify run</code> writes a pass or fail receipt, but it has no memory of earlier results per case</td><td>No regression signal per case</td></tr>
+        <tr><td>A judge for looks and feel</td><td><span class="badge badge-soft badge-warning">part</span> <code>verify</code> skill is a blind agent with a yes-or-no verdict. <code>browser-qa</code> takes screenshots</td><td>No reference set, no panel, no score</td></tr>
+        <tr><td>One heavy build at a time</td><td><span class="badge badge-soft badge-warning">part</span> AGENTS.md "Machine load" says so. Nothing enforces it. <code>factory.mjs</code> has no lock (checked)</td><td>Parallel sessions can still overload the Mac</td></tr>
+        <tr><td>Ask what blocks the agent</td><td><span class="badge badge-soft badge-warning">part</span> <code>status</code> shows tickets, waits and limits. Receipts hold check durations, but nothing adds them up</td><td>No blocker numbers</td></tr>
+        <tr><td>Tools: GPU, Blender, a browser</td><td><span class="badge badge-soft badge-success">has it</span> <code>grill</code> collects the access the work needs</td><td>Grill does not ask for a target, a reference or a spend cap</td></tr>
+        <tr><td>Remote VMs on demand</td><td><span class="badge badge-soft badge-neutral">out of scope</span> "External state" rule: only a service the user names</td><td>Your decision, question 5</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">3. The proposed loop</h2>
+  <p>The agent still does all the judgement (D012). The CLI only runs the command the user agreed on, stores the number, and compares it with the threshold the user set.</p>
+  <svg viewBox="0 0 960 300" width="100%" role="img" aria-labelledby="loop-title">
+    <title id="loop-title">Hill-climb loop</title>
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" fill-opacity=".55"/></marker></defs>
+    <g id="n-change"><title>Agent makes one change</title><rect class="box" x="20" y="40" width="170" height="60" rx="10"/><text x="105" y="76" text-anchor="middle">Agent makes a change</text></g>
+    <g id="n-run"><title>factory target run</title><rect class="hot" x="250" y="40" width="190" height="60" rx="10"/><text x="345" y="66" text-anchor="middle">factory target run</text><text x="345" y="86" text-anchor="middle" opacity=".7">waits for the heavy lock</text></g>
+    <g id="n-judge"><title>Score command</title><rect class="box" x="250" y="190" width="190" height="60" rx="10"/><text x="345" y="216" text-anchor="middle">Score command</text><text x="345" y="236" text-anchor="middle" opacity=".7">tests, timings or judges</text></g>
+    <g id="n-ledger"><title>Score ledger</title><rect class="hot" x="500" y="40" width="170" height="60" rx="10"/><text x="585" y="66" text-anchor="middle">Score ledger</text><text x="585" y="86" text-anchor="middle" opacity=".7">score per case + revision</text></g>
+    <g id="n-met"><title>Target met</title><rect class="box" x="740" y="10" width="200" height="44" rx="10"/><text x="840" y="37" text-anchor="middle">Met: goal done</text></g>
+    <g id="n-reg"><title>Regression</title><rect class="box" x="740" y="76" width="200" height="44" rx="10"/><text x="840" y="103" text-anchor="middle">Old case broke: fix first</text></g>
+    <g id="n-plateau"><title>Plateau</title><rect class="box" x="740" y="142" width="200" height="44" rx="10"/><text x="840" y="169" text-anchor="middle">No gain in N runs: ask user</text></g>
+    <g id="n-keep"><title>Keep climbing</title><rect class="box" x="740" y="208" width="200" height="44" rx="10"/><text x="840" y="235" text-anchor="middle">Better: keep going</text></g>
+    <path class="edge" d="M190,70 L248,70"/>
+    <path class="edge" d="M345,100 L345,188"/>
+    <path class="edge" d="M440,220 C480,220 520,140 575,102"/>
+    <path class="edge" d="M670,62 L738,34"/>
+    <path class="edge" d="M670,72 L738,96"/>
+    <path class="edge" d="M670,82 L738,160"/>
+    <path class="edge" d="M670,92 L738,226"/>
+    <path class="edge" d="M740,250 C500,300 120,290 105,102"/>
+  </svg>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">4. Tickets (one milestone, 6 tickets)</h2>
+  <p>Each ticket changes <code>madhoob-harness/</code> (CLI, templates, skills) and the vendored copy here in the same commit (D037). Tests go in <code>madhoob-harness/test/</code>.</p>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">T1 - A milestone can carry a target <span class="badge badge-primary">core</span></h3>
+      <p>The milestone file gets a <code>target:</code> block: the score command, the threshold, up or down, and a run cap. <code>factory target run</code> runs the command, reads one JSON line <code>{"score": n, "cases": {...}}</code>, and appends it with the revision to <code>.factory/targets/&lt;milestone&gt;.jsonl</code>. <code>target show</code> prints the history as a table.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>A test target with a script that prints 0.4, then 0.7, gives 2 ledger lines and "not met" against 0.9.</li><li>The stop hook pushes "target not met, best 0.7 of 0.9" while the goal has no open ticket.</li><li>At 0.9 or more, <code>goal done</code> passes and the push stops.</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">T2 - Plateau stop and regression catch <span class="badge badge-primary">core</span></h3>
+      <p>After N runs with no new best score, <code>target run</code> writes a <code>ticket wait</code> with the score history and a default. The push stops. A case that passed in an earlier run and fails now makes the run fail and names the case.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>A test with 5 flat scores records a wait, and the stop hook goes quiet.</li><li>A test where case "inward-heelflip" passes, then fails, exits 1 and names "inward-heelflip".</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">T3 - A <code>judge</code> skill for looks and feel <span class="badge badge-primary">core</span></h3>
+      <p>For a goal with no plain test. The user puts reference images in <code>.factory/references/</code>. The agent captures the same fixed states from the build (with <code>browser-qa</code>). A panel of fresh subagents, which never see the plan, scores each pair against a written rubric. The skill prints the median as the score line that T1 reads.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>On a fixture with 3 reference images and 3 captures, the skill prints one valid score line with 3 cases.</li><li>Each judge brief holds the rubric and the images only. A test checks that no plan text gets in.</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">T4 - One heavy check at a time, for real</h3>
+      <p><code>verify run --heavy</code> and <code>target run</code> take one lock per machine, so two sessions never build at the same time. The receipt records how long the run waited for the lock.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>Two parallel <code>verify run --heavy "sleep 2"</code> calls take about 4 s, not 2 s, and the second receipt shows a wait of about 2 s.</li><li>A lock from a killed process is freed (same rule as D036).</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">T5 - Blocker numbers in <code>status</code></h3>
+      <p>Theo's step 4 as data. <code>status</code> adds: time spent waiting for the lock, total check time, the slowest check, how often the same check went red, waits on the user, usage-limit stops, and the plateau state. Numbers only, no advice (D012).</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>On a fixture with 3 receipts, <code>status --json</code> returns the right sums and the slowest check.</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">T6 - Grill asks for the target</h3>
+      <p>When a request is open-ended ("until it feels like Skate"), <code>grill</code> must agree on: the score command or the judge rubric, the reference (Skate 1, not Skate 3), the tools and access (GPU, Blender), the plateau limit and a run cap. AGENTS.md gets one short section on hill-climb goals.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>The grill skill and AGENTS.md carry the rule, and the agreement test passes.</li><li>Your Skate prompt, read by a fresh agent with the new grill, gives a milestone with a target block.</li></ul>
+    </div></div>
+  </div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">5. Risks</h2>
+  <ul class="list-disc pl-5 space-y-1">
+    <li><b>The agent games the judge.</b> A score can go up while the game gets worse. Fixed references, a fixed rubric, judges that never see the plan, and the regression cases limit this. They do not remove it. You still look at the result.</li>
+    <li><b>Cost.</b> A judge panel on every run spends a lot of tokens. The run cap and the plateau stop limit the spend.</li>
+    <li><b>A false plateau.</b> Real progress can be flat for some runs. The limit is your choice (question 3), and the wait names a default, so work does not stall.</li>
+    <li><b>Stop hook noise.</b> The push for a target follows D022: it says a thing once, then stays quiet until the score changes.</li>
+    <li><b>Hosts.</b> The engine is shared, so Claude Code, Codex, Cursor and OpenCode all get the push. Codex needs <code>/hooks</code> trust again after the hook changes.</li>
+  </ul>
+</section>
+
+<section class="space-y-6">
+  <h2 class="text-2xl font-semibold">6. Questions</h2>
+
+  <form data-lavish-question="scope" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('scope'); if (v) window.lavish.queuePrompt('Scope: ' + v, { tag: 'choice', text: 'Scope: ' + v, element: event.currentTarget, data: { question: 'scope', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">1. Which tickets do we build?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="scope" value="All 6 tickets" checked> All 6 tickets (recommended). T4 and T5 cost little, and compute was Theo's biggest wall.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="scope" value="Core only: T1, T2, T3, T6"> Core only: T1, T2, T3, T6</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="scope" value="T1 and T2 first, then decide"> T1 and T2 first, then decide</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="push" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('push'); if (v) window.lavish.queuePrompt('Stop hook on a target: ' + v, { tag: 'choice', text: 'Push: ' + v, element: event.currentTarget, data: { question: 'push', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">2. What does the stop hook do while a target is not met?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="push" value="Push until met, plateau or run cap" checked> Push until the target is met, a plateau, or the run cap (recommended). This is the /goal behavior from the video.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="push" value="Remind once, do not push"> Remind once, do not push</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="plateau" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('plateau'); if (v) window.lavish.queuePrompt('Default plateau limit: ' + v, { tag: 'choice', text: 'Plateau: ' + v, element: event.currentTarget, data: { question: 'plateau', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">3. Default plateau limit (each target can change it)</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="plateau" value="5 runs with no new best" checked> 5 runs with no new best (recommended)</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="plateau" value="3 runs with no new best"> 3 runs</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="plateau" value="10 runs with no new best"> 10 runs</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="judges" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('judges'); if (v) window.lavish.queuePrompt('Judge panel: ' + v, { tag: 'choice', text: 'Judges: ' + v, element: event.currentTarget, data: { question: 'judges', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">4. Who sits on the judge panel?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="judges" value="Subagents of the current runtime, plus Codex when it is installed" checked> Subagents of the current runtime, plus Codex when it is installed (recommended). Two model families catch more than one. Theo used "a set of LLMs".</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="judges" value="Subagents of the current runtime only"> Subagents of the current runtime only</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="compute" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('compute'); if (v) window.lavish.queuePrompt('Remote compute: ' + v, { tag: 'choice', text: 'Compute: ' + v, element: event.currentTarget, data: { question: 'compute', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">5. Remote VMs on demand (boat.dev or similar)?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="compute" value="Park it; T4 and T5 first show if it is needed" checked> Park it (recommended). T4 and T5 show first if local compute is the wall. A remote service is external state and costs money.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="compute" value="Add a ticket for a remote VM service I will name"> Add a ticket for a service that I will name</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+</section>
+
+</main>
+</body>
+</html>
