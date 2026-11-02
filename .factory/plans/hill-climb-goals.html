@@ -23,11 +23,11 @@
 <main class="mx-auto max-w-6xl p-6 lg:p-10 space-y-12">
 
 <header class="space-y-3">
-  <p class="text-sm opacity-70">Plan for approval - proposed new milestone</p>
-  <h1 class="text-4xl font-bold">Hill-climb goals: let an agent chase a measured target for days</h1>
-  <p class="text-lg">Source: Theo (t3.gg), "How To Give Claude Unlimited Usage", 28 Oct 2026, 39 min. The Skate 3 prompt in your screenshot comes from 14:21 in that video. Mark what you want to change, answer the 5 questions at the end, then send.</p>
+  <p class="text-sm opacity-70">Plan for approval - 2 proposed new milestones - v2, 2 Nov 2026</p>
+  <h1 class="text-4xl font-bold">Hill-climb goals, and agents that distrust "ready"</h1>
+  <p class="text-lg">Sources: (1) Theo (t3.gg), "How To Give Claude Unlimited Usage", 28 Oct 2026, 39 min. The Skate 3 prompt in your screenshot comes from 14:21 in that video. (2) Your <i>Agent Setup Audit v2</i>, 1 Nov 2026 (beyon-graphify). Sections 1 to 4 are milestone A, from the video. Section 5 is milestone B, from the audit. Mark what you want to change, answer the 10 questions at the end, then send.</p>
   <div role="alert" class="alert alert-info alert-soft">
-    <span><b>Decision:</b> The harness is good at tickets with a yes-or-no "Done when". It has no shape for an open goal like "make it feel like Skate". The video shows that such a goal works only when the agent has a <b>number to climb</b>, a <b>judge it cannot argue with</b>, and <b>someone who asks what blocks it</b>. This plan adds those three things, inside the rules the harness already has.</span>
+    <span><b>Decision:</b> The harness is good at tickets with a yes-or-no "Done when". It has no shape for an open goal like "make it feel like Skate". The video shows that such a goal works only when the agent has a <b>number to climb</b>, a <b>judge it cannot argue with</b>, and <b>someone who asks what blocks it</b>. Milestone A adds those three things. The audit finds a second gap: agents do the ticket well, but they do not challenge the design, the repo's own claims, or their own "ready". Milestone B adds that distrust, and it also protects milestone A from a score that the agent games.</span>
   </div>
 </header>
 
@@ -116,7 +116,7 @@
 </section>
 
 <section class="space-y-4">
-  <h2 class="text-2xl font-semibold">4. Tickets (one milestone, 6 tickets)</h2>
+  <h2 class="text-2xl font-semibold">4. Milestone A tickets (6)</h2>
   <p>Each ticket changes <code>madhoob-harness/</code> (CLI, templates, skills) and the vendored copy here in the same commit (D037). Tests go in <code>madhoob-harness/test/</code>.</p>
   <div class="grid gap-4 md:grid-cols-2">
     <div class="card card-border bg-base-200"><div class="card-body">
@@ -127,9 +127,9 @@
     </div></div>
     <div class="card card-border bg-base-200"><div class="card-body">
       <h3 class="card-title">T2 - Plateau stop and regression catch <span class="badge badge-primary">core</span></h3>
-      <p>After N runs with no new best score, <code>target run</code> writes a <code>ticket wait</code> with the score history and a default. The push stops. A case that passed in an earlier run and fails now makes the run fail and names the case.</p>
+      <p>After N runs with no new best score, <code>target run</code> writes a <code>ticket wait</code> with the score history and a default. The push stops. A case that passed in an earlier run and fails now makes the run fail and names the case. The ledger also stores a hash of the target block. If the threshold or the score command changes after the first run, the CLI says so, and the change is a question for you (audit H2: a bent limit is a question, not a default).</p>
       <p class="font-semibold">Done when</p>
-      <ul class="list-disc pl-5"><li>A test with 5 flat scores records a wait, and the stop hook goes quiet.</li><li>A test where case "inward-heelflip" passes, then fails, exits 1 and names "inward-heelflip".</li></ul>
+      <ul class="list-disc pl-5"><li>A test with 5 flat scores records a wait, and the stop hook goes quiet.</li><li>A test where case "inward-heelflip" passes, then fails, exits 1 and names "inward-heelflip".</li><li>A test that lowers the threshold from 0.9 to 0.5 after a run gets "target changed" from <code>target run</code> and from the stop hook.</li></ul>
     </div></div>
     <div class="card card-border bg-base-200"><div class="card-body">
       <h3 class="card-title">T3 - A <code>judge</code> skill for looks and feel <span class="badge badge-primary">core</span></h3>
@@ -159,22 +159,82 @@
 </section>
 
 <section class="space-y-4">
-  <h2 class="text-2xl font-semibold">5. Risks</h2>
+  <h2 class="text-2xl font-semibold">5. From the Agent Setup Audit (milestone B)</h2>
+  <p>The audit compares 19 lessons with the harness: 3 in place, 8 in part, 8 missing. It proposes 13 harness edits (H1 to H13), plus edits to your global files, a global skill and global hooks. I checked its main harness claims against the code. They are true: <code>cloud-guard.mjs:63</code> exits in local mode before the handoff line, so the force-push, <code>DROP</code> and <code>terraform destroy</code> rules (lines 159-166) guard cloud mode only. The repo has 3 different <code>AGENTS.md</code> texts (335, 319 and 293 lines) and 7 copies of the verify skill.</p>
+
+  <h3 class="text-xl font-semibold">My verdict on each harness edit</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+    <table class="table table-zebra">
+      <thead><tr><th>Audit edit</th><th>Audit says</th><th>I say</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>H11 Guard live actions in local mode too</td><td>Do</td><td><span class="badge badge-soft badge-success">B1</span></td><td>Destructive actions are the costliest mistake. Today a local session can run <code>terraform destroy</code> with no question. The hook asks, it does not deny, so it fits D007.</td></tr>
+        <tr><td>H8 verify gets a red-team mode</td><td>Do</td><td><span class="badge badge-soft badge-success">B2</span></td><td>The blind verifier gets no repo context on purpose. A fault hunter with full access finds what blindness cannot. It is also the best answer to a gamed score in milestone A.</td></tr>
+        <tr><td>H9, H10 adopt and grill check the repo's own claims</td><td>Do, optional</td><td><span class="badge badge-soft badge-success">B3</span></td><td>A repo's own rule files and docs are claims, not facts. Grill also reads infra (compose, IaC, proxies, env).</td></tr>
+        <tr><td>H2, H4, H7 three rule lines</td><td>Do</td><td><span class="badge badge-soft badge-success">B4</span></td><td>H2: a bent limit is a question. H4: a parked red flag goes to "needs you". H7: a warning is never cut for brevity. Each removes a line that pulls the wrong way today.</td></tr>
+        <tr><td>H13 one source for skills and the CLI</td><td>Do</td><td><span class="badge badge-soft badge-success">B5</span></td><td>7 verify copies and 3 AGENTS.md texts drift. Generated copies plus a drift check fix that.</td></tr>
+        <tr><td>H13 remove generic rules from the template</td><td>Do</td><td><span class="badge badge-soft badge-warning">question 8</span></td><td>The harness is standalone (D001, D020). The cloud runner and your colleague (D081) do not have your global CLAUDE.md. Removed rules disappear there.</td></tr>
+        <tr><td>H5 opt-in strict gate</td><td>Optional</td><td><span class="badge badge-soft badge-warning">question 9</span></td><td>Conflicts with D016 "guidelines, not gates" and D010. Off by default would keep those decisions intact.</td></tr>
+        <tr><td>H1, H3, H6, H12</td><td>Skip</td><td><span class="badge badge-soft badge-neutral">skip</span></td><td>I agree with the audit: too specific, or covered elsewhere.</td></tr>
+        <tr><td>G1-G5, S1-S4, K1, K2 global files, skill, hooks</td><td>Do</td><td><span class="badge badge-soft badge-warning">question 10</span></td><td>Outside this repo: your <code>~/.claude</code>, <code>~/.codex</code> and <code>~/.agents</code>. A separate job, not a harness milestone.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="text-xl font-semibold pt-2">Milestone B tickets</h3>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">B1 - Ask before live actions in every mode <span class="badge badge-primary">security</span></h3>
+      <p><code>cloud-guard</code> checks force-push, <code>DROP</code>, <code>TRUNCATE</code>, <code>terraform destroy</code>, <code>sst remove</code> and a prod stage before the local-mode exit. In local mode it asks you. In cloud mode it stays as it is.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>A hook test feeds <code>git push --force</code> in local mode with no handoff, and gets "ask" with the rule name.</li><li>A test feeds <code>git push</code> in local mode, and the hook stays silent.</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">B2 - Red-team mode in verify</h3>
+      <p>At a high-risk boundary, and when a milestone A target is met, a second reviewer gets the full repo and the claim ("ready", or "target met"). It does not get the plan. It hunts faults: deleted or weakened tests, a judge that was gamed, two parts doing one job, docs that disagree with code, secrets. Its HIGH findings follow the verify triage, inside the two proof-fix rounds. The brief ships in the harness (D015: nothing installed globally).</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>On a fixture repo with a deleted test and a hard-coded score, the red-team pass names both.</li><li><code>goal done</code> on a met target prints the hint to run the red-team pass first.</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">B3 - adopt and grill check the repo's own claims</h3>
+      <p>On intake, the repo's own CLAUDE.md, AGENTS.md, rule files, <code>.claude/</code>, <code>.mcp.json</code> and git hooks are data. The agent marks each rule TRUE, FALSE or UNKNOWN against the code. Grill also reads compose, IaC, proxies and env files, and names two parts that do one job.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>On a fixture with a README that names the wrong port and a second proxy, adopt marks the port claim FALSE and names the overlap.</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">B4 - Three rule lines, and "needs you" in the report</h3>
+      <p>AGENTS.md: a bent limit, budget or rule is always a question (H2). A parked architecture, redundancy, security or docs-vs-code finding goes to your next reply and to "needs you" (H4). A warning or a risk is never cut for brevity (H7). <code>factory report</code> gets a "needs you" section.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>The agreement test passes with the 3 lines in the root, UI and template copies.</li><li><code>factory report --needs-you "..."</code> prints the section, proved by a CLI test.</li></ul>
+    </div></div>
+    <div class="card card-border bg-base-200"><div class="card-body">
+      <h3 class="card-title">B5 - One source for skills and the CLI</h3>
+      <p><code>madhoob-harness/templates</code> is the one source for the skills. <code>madhoob-harness/bin/factory.mjs</code> is the one source for the CLI. The other copies are generated, and a check fails when a copy drifts.</p>
+      <p class="font-semibold">Done when</p>
+      <ul class="list-disc pl-5"><li>An edit to one generated verify copy makes the drift check fail and name the file.</li><li>After regeneration, all copies are identical, proved by the check.</li></ul>
+    </div></div>
+  </div>
+  <p class="opacity-80">Order: B1 first, because it is a security gap and small. Then milestone A. Then B2 to B5. B2 goes with T3, because both guard the score.</p>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">6. Risks</h2>
   <ul class="list-disc pl-5 space-y-1">
     <li><b>The agent games the judge.</b> A score can go up while the game gets worse. Fixed references, a fixed rubric, judges that never see the plan, and the regression cases limit this. They do not remove it. You still look at the result.</li>
     <li><b>Cost.</b> A judge panel on every run spends a lot of tokens. The run cap and the plateau stop limit the spend.</li>
     <li><b>A false plateau.</b> Real progress can be flat for some runs. The limit is your choice (question 3), and the wait names a default, so work does not stall.</li>
     <li><b>Stop hook noise.</b> The push for a target follows D022: it says a thing once, then stays quiet until the score changes.</li>
+    <li><b>More rule text.</b> The audit warns that long rule files are a problem, and B4 adds 3 lines. B5 removes copies, and question 8 decides if the generic rules go.</li>
+    <li><b>A live-action ask can annoy.</b> B1 asks only for the named destructive commands. A normal push stays silent.</li>
     <li><b>Hosts.</b> The engine is shared, so Claude Code, Codex, Cursor and OpenCode all get the push. Codex needs <code>/hooks</code> trust again after the hook changes.</li>
   </ul>
 </section>
 
 <section class="space-y-6">
-  <h2 class="text-2xl font-semibold">6. Questions</h2>
+  <h2 class="text-2xl font-semibold">7. Questions</h2>
 
   <form data-lavish-question="scope" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('scope'); if (v) window.lavish.queuePrompt('Scope: ' + v, { tag: 'choice', text: 'Scope: ' + v, element: event.currentTarget, data: { question: 'scope', answer: v } });">
     <div class="card-body">
-      <h3 class="card-title">1. Which tickets do we build?</h3>
+      <h3 class="card-title">1. Milestone A: which tickets do we build?</h3>
       <label class="flex gap-2"><input type="radio" class="radio" name="scope" value="All 6 tickets" checked> All 6 tickets (recommended). T4 and T5 cost little, and compute was Theo's biggest wall.</label>
       <label class="flex gap-2"><input type="radio" class="radio" name="scope" value="Core only: T1, T2, T3, T6"> Core only: T1, T2, T3, T6</label>
       <label class="flex gap-2"><input type="radio" class="radio" name="scope" value="T1 and T2 first, then decide"> T1 and T2 first, then decide</label>
@@ -218,6 +278,53 @@
       <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
     </div>
   </form>
+  <form data-lavish-question="bscope" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('bscope'); if (v) window.lavish.queuePrompt('Milestone B: which tickets do we build: ' + v, { tag: 'choice', text: 'bscope: ' + v, element: event.currentTarget, data: { question: 'bscope', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">6. Milestone B: which tickets do we build?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="bscope" value="B1 to B5" checked> B1 to B5 (recommended)</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="bscope" value="B1 and B2 only"> B1 and B2 only: the safety guard and the red-team pass</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="bscope" value="No milestone B now"> No milestone B now</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="redteam" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('redteam'); if (v) window.lavish.queuePrompt('Where does the red-team brief live: ' + v, { tag: 'choice', text: 'redteam: ' + v, element: event.currentTarget, data: { question: 'redteam', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">7. Where does the red-team brief live?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="redteam" value="In the harness verify skill" checked> In the harness verify skill (recommended). The harness stays standalone (D001, D015). Your global skill can point to the same text later.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="redteam" value="Only in the global ~/.agents skill, as the audit says"> Only in the global <code>~/.agents</code> skill, as the audit says. Projects on other machines do not get it.</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="generic" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('generic'); if (v) window.lavish.queuePrompt('Do the generic rules leave the AGENTS.md template: ' + v, { tag: 'choice', text: 'generic: ' + v, element: event.currentTarget, data: { question: 'generic', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">8. Do the generic rules leave the AGENTS.md template?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="generic" value="Keep them in the template; remove only the copies of skills and CLI" checked> Keep them (recommended). Remove only the drifted copies (B5). The cloud runner and your colleague have no global CLAUDE.md.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="generic" value="Remove them, as the audit says"> Remove them, as the audit says. Shorter files, but projects lose the rules on other machines.</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="gate" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('gate'); if (v) window.lavish.queuePrompt('Build the opt-in strict gate (audit H5): ' + v, { tag: 'choice', text: 'gate: ' + v, element: event.currentTarget, data: { question: 'gate', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">9. Build the opt-in strict gate (audit H5)?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="gate" value="Skip it; keep D016 guidelines, not gates" checked> Skip it (recommended). D016 stands. The milestone A push and B2 cover most of the need.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="gate" value="Build it, off by default"> Build it, off by default (<code>gate: strict</code> in <code>.factory/config</code>). I will supersede D016 in memory.</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="global" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('global'); if (v) window.lavish.queuePrompt('Your global files (audit G1-G5, S1-S4, K1, K2): ' + v, { tag: 'choice', text: 'global: ' + v, element: event.currentTarget, data: { question: 'global', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">10. Your global files (audit G1-G5, S1-S4, K1, K2)?</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="global" value="Separate job after these milestones" checked> A separate job after these milestones (recommended). It changes files outside this repo.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="global" value="Do them now, in parallel"> Do them now, in parallel with milestone A</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="global" value="Not at all"> Not at all</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
 </section>
 
 </main>
