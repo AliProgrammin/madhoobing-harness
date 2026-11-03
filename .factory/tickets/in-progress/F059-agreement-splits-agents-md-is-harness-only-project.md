@@ -5,6 +5,7 @@ milestone: M15
 blocked-by: []
 waiting-on:
 owner: agent
+session: 63b89d87-b743-43c7-8707-a00f9d99062b
 ---
 
 ## Goal
@@ -25,3 +26,6 @@ Each harness project keeps its own rules in `.factory/project.md`, so `factory u
 Decision D135 (memory). Code today: `refreshAgreement` and `strippedAgreement` in `madhoob-harness/bin/factory.mjs` (about line 2700), `placeAgreement` (about 1818), `SHIPPED_AGREEMENT_HASHES` and `PRIOR_AGREEMENT_HASHES`, `writeRegion`.
 On 3 Nov: Agentic-lab and igrafx-trial are "kept as yours"; workvivo, atlas-platform, cg-dev and rota hold an old shipped text; orlan-claude and beyonway-surf are current.
 
+## Commits
+
+- 4e57b11 M15 board: milestone and tickets F059-F063
