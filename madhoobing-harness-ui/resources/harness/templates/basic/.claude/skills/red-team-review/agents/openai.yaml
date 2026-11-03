@@ -1,0 +1,5 @@
+interface:
+  display_name: "Red-team review"
+  short_description: "Adversarial review of a repo. Only the user starts it."
+policy:
+  allow_implicit_invocation: false

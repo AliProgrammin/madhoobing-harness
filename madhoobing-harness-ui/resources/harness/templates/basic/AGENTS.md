@@ -1,5 +1,10 @@
 # Working Agreement
 
+`factory update` replaces this file. Read the project rules in `.factory/project.md`, and add
+new ones there.
+
+@.factory/project.md
+
 ## Instruction priority
 When two instructions disagree, follow this order:
 
@@ -7,7 +12,8 @@ When two instructions disagree, follow this order:
 2. The current session goal.
 3. The active ticket.
 4. Product decisions in `.factory/memory.md`.
-5. These general harness rules.
+5. The project rules in `.factory/project.md`.
+6. These general harness rules.
 
 A newer instruction from the user beats an older one. When it conflicts with a ticket or a
 decision in memory, update the ticket and memory first. Then continue. The board and the record
@@ -15,8 +21,7 @@ must say what the user wants now.
 
 ## Agent runtimes
 Codex, OpenCode and Cursor read `AGENTS.md`. Claude Code reads it through the import in
-`CLAUDE.md`. Keep one copy of the project rules for all agents. When the runtime does not list a
-skill, read its `SKILL.md` file.
+`CLAUDE.md`. When the runtime does not list a skill, read its `SKILL.md` file.
 
 The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host.
 `.claude/settings.json` connects it to Claude Code, and `.codex/hooks.json` connects it to Codex.
@@ -91,6 +96,7 @@ This section is the one rule for questions. Other sections point here.
 - After the handoff line, the user is gone. Do not stop to ask.
 - Order, priority and reversible choices are not questions. Take a default, record it with
   `./factory memory add`, and continue.
+- Bending a stated limit, budget or rule is always a question, never a default.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer. Name your
   default in it: `./factory ticket wait <id> "<question> - default: <what you do>"`. Then continue
   the other work in the goal.
@@ -239,6 +245,8 @@ unfinished work, not a caveat. Name a check that was red before you started. Fix
 
 Name each command and its result in your report. Quote the real output of each failure. Move a
 ticket to `done` only on checks that you ran and saw.
+Before "ready", "done" or "ship", list each command, its exit code, where it ran and what you did
+not check. Never cut a warning or a risk to keep a reply short.
 
 Start a bug fix with a reproduction of the bug, end to end, as a user meets it. A fix built on a
 guess solves a bug that nobody had. In an end-to-end test, look hard at the UI. Hold the surface
