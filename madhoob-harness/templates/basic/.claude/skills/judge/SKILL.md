@@ -4,7 +4,7 @@ description: Score a build against reference images with a panel of fresh judges
 menu: a score from a panel of fresh judges, for a target with reference images
 order: 14
 optional: true
-keywords: judge, rubric, references
+keywords: judge panel, judge rubric, reference images
 harness: true
 ---
 
@@ -56,7 +56,7 @@ Do not give a judge your plan, your diff, the code, the ticket or your reasoning
   cannot judge your own work.
 
 Save the last JSON object of each judge answer, without changes, as
-`.factory/references/scores/<judge>.json`, for example `scores/claude-1.json`.
+`.factory/references/scores/<judge>.json`, for example `scores/judge-1.json`.
 
 ## 4. Print the score line
 
