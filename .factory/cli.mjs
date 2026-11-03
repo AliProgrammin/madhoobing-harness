@@ -1311,12 +1311,21 @@ function withBoardLock(root, fn) {
 }
 
 // One heavy check at a time on one machine (F067): parallel sessions that each start a full
-// build make the Mac too hot and slow for all of them. The lock is a file in the system temp
-// folder, so every project on the machine shares it. It names the pid of its holder, because a
-// heavy check can run for an hour and an age says nothing about a dead holder. Returns the
-// milliseconds this process waited; the lock goes when the process exits.
+// build make the Mac too hot and slow for all of them. The lock is one fixed file for the user,
+// so every project and every session shares it. It is not in os.tmpdir(): that follows TMPDIR,
+// and an agent sandbox can set its own (B058). Windows has no /tmp; its temp folder is per user
+// already. FACTORY_HEAVY_LOCK_FILE names another file, so a test gets a lock of its own.
+function heavyLockPath() {
+  if (process.env.FACTORY_HEAVY_LOCK_FILE) return path.resolve(process.env.FACTORY_HEAVY_LOCK_FILE);
+  if (process.platform === "win32") return path.join(os.tmpdir(), "factory-heavy.lock");
+  return `/tmp/factory-heavy-${process.getuid()}.lock`;
+}
+
+// The lock names the pid of its holder, because a heavy check can run for an hour and an age
+// says nothing about a dead holder. Returns the milliseconds this process waited; the lock goes
+// when the process exits.
 function takeHeavyLock(root, what) {
-  const lock = path.join(os.tmpdir(), "factory-heavy.lock");
+  const lock = heavyLockPath();
   // A heavy check that a heavy check started (the test suite runs target run and verify run
   // --heavy) already holds the lock through its parent. Waiting for it would never end.
   const inherited = process.env.FACTORY_HEAVY_LOCK;
@@ -1334,6 +1343,10 @@ function takeHeavyLock(root, what) {
       fs.writeFileSync(lock, mine, { flag: "wx" });
       break;
     } catch (e) {
+      // A sandbox that denies the write would make every heavy check run unguarded.
+      if (["EACCES", "EPERM", "EROFS"].includes(e.code)) {
+        fail("heavy-lock", `cannot write the heavy lock ${lock} (${e.code}). Allow this process to write it, then run again.`, { command: "factory help verify" });
+      }
       if (e.code !== "EEXIST") throw e;
     }
     let text = "";
@@ -1670,7 +1683,7 @@ const VERSION = "27";
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
-  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait, and factory status shows what slows the work as numbers; a regression stops the climb and asks the user, also after the target was met, and a run that broke a case never becomes the best run; factory status lists and counts each target that waits on the user, the stop hook names such a wait a milestone, and next puts each wait on its own line",
+  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait, and factory status shows what slows the work as numbers; a regression stops the climb and asks the user, also after the target was met, and a run that broke a case never becomes the best run; the heavy lock is /tmp/factory-heavy-<uid>.lock whatever TMPDIR says, and FACTORY_HEAVY_LOCK_FILE names another one for tests; factory status lists and counts each target that waits on the user, the stop hook names such a wait a milestone, and next puts each wait on its own line",
   26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; update brings the subagents in .claude/agents/ like a hook, and init, create and update link .agents/skills to .claude/skills so Codex lists the harness skills; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
@@ -5724,7 +5737,7 @@ const HELP = {
     usage: 'factory verify run [--heavy] [--scope repository|<paths>] [--label <name>] "<command>"...',
     summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
     detail:
-      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes the heavy lock first, so one heavy check runs at a time on this machine. The lock is the file factory-heavy.lock in the system temp folder, shared by every project on the machine. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes the heavy lock first, so one heavy check runs at a time on this machine. The lock is the file /tmp/factory-heavy-<uid>.lock (on Windows, factory-heavy.lock in the temp folder of the user), shared by every project and every session of the user on the machine, whatever TMPDIR says. The environment variable FACTORY_HEAVY_LOCK_FILE names another lock file; tests use it to get a lock of their own. A process that cannot write the lock stops with error heavy-lock. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
   },
   target: {
     usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',

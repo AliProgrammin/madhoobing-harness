@@ -12,8 +12,12 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(here, "../bin/factory.mjs");
 
+// target run takes the heavy lock. This file has a lock of its own, so a real session on this
+// machine never waits on these tests and they never wait on it (B058).
+const LOCK = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "target-lock-")), "factory-heavy.lock");
+
 function cleanEnv(extra = {}) {
-  const env = { ...process.env, ...extra };
+  const env = { ...process.env, FACTORY_HEAVY_LOCK_FILE: LOCK, ...extra };
   for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
   return env;
 }

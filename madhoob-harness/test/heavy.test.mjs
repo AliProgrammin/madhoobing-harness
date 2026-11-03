@@ -11,10 +11,10 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(here, "../bin/factory.mjs");
 
-// Each test gets its own system temp folder, so its heavy lock is its own and a real session
-// on this machine never waits on a test.
+// Each test gets its own system temp folder and its own heavy lock through the documented
+// override, so a real session on this machine never waits on a test (B058).
 function env(tmp, extra = {}) {
-  const e = { ...process.env, TMPDIR: tmp, ...extra };
+  const e = { ...process.env, TMPDIR: tmp, FACTORY_HEAVY_LOCK_FILE: path.join(tmp, "factory-heavy.lock"), ...extra };
   for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION", "FACTORY_HEAVY_LOCK"]) if (!(k in extra)) delete e[k];
   return e;
 }
@@ -50,9 +50,9 @@ function project(target = null) {
 }
 
 // Runs the CLI without blocking the test, so two calls can overlap.
-function start(p, args) {
+function start(p, args, extra) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [CLI, ...args, "--json"], { cwd: p.dir, env: env(p.tmp) });
+    const child = spawn(process.execPath, [CLI, ...args, "--json"], { cwd: p.dir, env: env(p.tmp, extra) });
     let stdout = "";
     child.stdout.on("data", (d) => (stdout += d));
     child.on("close", (code) => resolve({ code, data: JSON.parse(stdout) }));
@@ -145,6 +145,52 @@ test("F067: target run takes the same lock and its ledger line records the wait"
   assert.equal((await heavy).code, 0);
   const line = JSON.parse(fs.readFileSync(path.join(p.dir, ".factory/targets/M1.jsonl"), "utf8").trim());
   assert.ok(line.lockWaitMs >= 1000, `the target run waited for the heavy check: ${line.lockWaitMs} ms`);
+});
+
+// ─────────────────────────────────────────── B058: one lock per machine, whatever TMPDIR says
+
+test("B058: two verify run --heavy calls with different TMPDIR values run one after the other", async () => {
+  const p = project();
+  const other = path.join(path.dirname(p.tmp), "other-tmp");
+  fs.mkdirSync(other);
+  const began = Date.now();
+  const [a, b] = await Promise.all([
+    start(p, ["verify", "run", "--heavy", "--label", "ta", "sleep 2"]),
+    start(p, ["verify", "run", "--heavy", "--label", "tb", "sleep 2"], { TMPDIR: other }),
+  ]);
+  const took = Date.now() - began;
+  assert.equal(a.code, 0);
+  assert.equal(b.code, 0);
+  assert.ok(took >= 3800, `two heavy checks of 2 s with two TMPDIR values took ${took} ms, so they overlapped`);
+  const waits = [receipt(p, "ta"), receipt(p, "tb")].map((r) => r.lockWaitMs).sort((x, y) => x - y);
+  assert.ok(waits[1] >= 1500, `the second caller waited: ${waits[1]} ms`);
+  assert.ok(!fs.existsSync(path.join(other, "factory-heavy.lock")), "no lock in the second TMPDIR");
+});
+
+test("B058: without the override the lock is one file for the user, outside TMPDIR", (t) => {
+  if (process.platform === "win32") return t.skip("the fixed path is for macOS and Linux");
+  const fixed = `/tmp/factory-heavy-${process.getuid()}.lock`;
+  // The suite can run inside a heavy check that holds the real lock: the child then sees its
+  // parent's lock through FACTORY_HEAVY_LOCK. A real session that holds it is not waited for.
+  let holder = null;
+  try {
+    holder = JSON.parse(fs.readFileSync(fixed, "utf8"));
+  } catch {}
+  if (holder && holder.nonce !== process.env.FACTORY_HEAVY_LOCK) return t.skip(`a real heavy check holds ${fixed}`);
+  const p = project();
+  const e = env(p.tmp, { FACTORY_HEAVY_LOCK: process.env.FACTORY_HEAVY_LOCK || "" });
+  delete e.FACTORY_HEAVY_LOCK_FILE;
+  if (!e.FACTORY_HEAVY_LOCK) delete e.FACTORY_HEAVY_LOCK;
+  const check = `test -f ${fixed} && test ! -e "$TMPDIR/factory-heavy.lock"`;
+  const r = spawnSync(process.execPath, [CLI, "verify", "run", "--heavy", "--label", "fixed", "--json", check], { cwd: p.dir, encoding: "utf8", env: e, timeout: 60_000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(receipt(p, "fixed").result, "pass");
+});
+
+test("B058: help names the lock location and the override", () => {
+  const r = spawnSync(process.execPath, [CLI, "help", "verify"], { encoding: "utf8" });
+  assert.match(r.stdout, /\/tmp\/factory-heavy-<uid>\.lock/);
+  assert.match(r.stdout, /FACTORY_HEAVY_LOCK_FILE/);
 });
 
 // ─────────────────────────────────────────── F068: blocker numbers in status
