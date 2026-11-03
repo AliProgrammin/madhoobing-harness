@@ -245,3 +245,110 @@ test("B045: the marketing agreement carries the machine load rules and the two-r
   assert.match(agreement, /deletes the build folders and test databases it made/);
   assert.match(agreement, /limit of\stwo proof-fix rounds/);
 });
+
+// ─────────────────────────────────────────── F059: AGENTS.md is harness-only
+
+const V11 = read(HERE, "fixtures", "agreement-v11.md");
+const NEXTJS = "<!-- BEGIN:nextjs-agent-rules -->\n\n# This is NOT the Next.js you know\n\nRead the guide in `node_modules/next/dist/docs/`.\n\n<!-- END:nextjs-agent-rules -->\n";
+const OWN = ["## Our secrets", "", "Keep the SST state in the vault. Never print it."];
+
+function newProject(t) {
+  const dir = path.join(tmp(t), "app");
+  factory(["create", dir], path.dirname(dir));
+  return dir;
+}
+
+test("F059: create and init write .factory/project.md, and AGENTS.md imports it near the top", (t) => {
+  const created = newProject(t);
+  const adopted = initProject(t);
+  for (const dir of [created, adopted]) {
+    assert.match(read(dir, ".factory/project.md"), /^# Project rules/m);
+    const head = read(dir, "AGENTS.md").split("\n").slice(0, 12).join("\n");
+    assert.match(head, /^@\.factory\/project\.md$/m, "the import Claude Code follows");
+    assert.match(head, /`\.factory\/project\.md`/, "and the pointer the other runtimes read");
+  }
+  assert.match(read(created, "CLAUDE.md"), /^@AGENTS\.md$/m, "Claude Code reaches AGENTS.md, and through it project.md");
+});
+
+test("F059: update brings a shipped AGENTS.md to the current version and leaves project.md alone", (t) => {
+  const dir = newProject(t);
+  const rules = "# Project rules\n\nUse pnpm here.\n";
+  fs.writeFileSync(path.join(dir, ".factory/project.md"), rules);
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), V11);
+  const r = factory(["update", dir], dir);
+  assert.equal(r.surfaces.agreement, "refreshed");
+  assert.equal(withoutRegion(read(dir, "AGENTS.md")), withoutRegion(read(BASIC, "AGENTS.md")));
+  assert.equal(read(dir, ".factory/project.md"), rules, "project.md is never touched");
+});
+
+test("F059: update gives a project with no project.md the scaffold", (t) => {
+  const dir = newProject(t);
+  fs.rmSync(path.join(dir, ".factory/project.md"));
+  const r = factory(["update", dir], dir);
+  assert.ok(r.files.includes(".factory/project.md"));
+  assert.equal(read(dir, ".factory/project.md"), read(BASIC, ".factory/project.md"));
+});
+
+test("F059: update keeps an AGENTS.md with extra lines, names them, and refreshes it after they move", (t) => {
+  const dir = newProject(t);
+  const file = path.join(dir, "AGENTS.md");
+  // An old shipped base: the lines it changed since are harness lines, not extra lines.
+  const edited = V11.replace("## The factory CLI", OWN.join("\n") + "\n\n## The factory CLI").replace("# Working Agreement\n", "# Working Agreement\n\nWe deploy with make ship.\n");
+  assert.notEqual(edited, V11);
+  fs.writeFileSync(file, edited);
+  const r = factory(["update", dir], dir);
+  assert.equal(r.surfaces.agreement, "kept-yours");
+  assert.deepEqual(r.extraLines, ["We deploy with make ship.", ...OWN.filter(Boolean)]);
+  assert.match(r.divergence, /\.factory\/project\.md/);
+  assert.equal(read(dir, "AGENTS.md"), edited, "never overwritten");
+
+  const text = spawnSync(process.execPath, [CLI, "update", dir], { cwd: dir, env: env(), encoding: "utf8" }).stdout;
+  assert.match(text, /move these lines to \.factory\/project\.md/i);
+  assert.match(text, /We deploy with make ship\./);
+
+  // The person moves the lines. The next update refreshes the file.
+  fs.appendFileSync(path.join(dir, ".factory/project.md"), "\nWe deploy with make ship.\n\n" + OWN.join("\n") + "\n");
+  // A harness line taken out is not an extra line either.
+  fs.writeFileSync(file, V11.replace("1. The user's latest instruction.\n", ""));
+  const again = factory(["update", dir], dir);
+  assert.equal(again.surfaces.agreement, "refreshed");
+  assert.match(read(dir, ".factory/project.md"), /Keep the SST state in the vault/);
+});
+
+test("F059: the Next.js block and the skills region survive an update and are not extra lines", (t) => {
+  const dir = newProject(t);
+  const file = path.join(dir, "AGENTS.md");
+  fs.writeFileSync(file, V11.trimEnd() + "\n\n" + NEXTJS);
+  const r = factory(["update", dir], dir);
+  assert.equal(r.surfaces.agreement, "refreshed");
+  assert.equal(r.extraLines, undefined);
+  const after = read(dir, "AGENTS.md");
+  assert.ok(after.includes(NEXTJS.trimEnd()), "the Next.js block is kept whole");
+  assert.match(after, /<!-- factory:skills -->[\s\S]*- `grill` - [\s\S]*<!-- \/factory:skills -->/, "the skills region is rendered");
+  assert.equal(after.split("BEGIN:nextjs-agent-rules").length - 1, 1);
+  const again = factory(["update", dir], dir);
+  assert.equal(again.surfaces.agreement, "already-current", "the block is not an edit");
+});
+
+test("F059: an adopted repository keeps its AGENTS.md, and project.md is made once", (t) => {
+  const dir = tmp(t);
+  fs.writeFileSync(path.join(dir, "AGENTS.md"), "# Their agreement\n\nTheir rules.\n");
+  factory(["init", dir], dir);
+  const beside = read(dir, ".factory/working-agreement.md");
+  // Claude Code resolves an import from the file that holds it.
+  assert.match(beside, /^@project\.md$/m);
+  assert.doesNotMatch(beside, /^@\.factory\/project\.md$/m);
+  fs.writeFileSync(path.join(dir, ".factory/project.md"), "# Project rules\n\nMine.\n");
+  const r = factory(["update", dir], dir);
+  assert.equal(r.surfaces.agreement, "already-current");
+  assert.equal(read(dir, ".factory/project.md"), "# Project rules\n\nMine.\n");
+  assert.match(read(dir, "AGENTS.md"), /Their rules/);
+  assert.equal(fs.readdirSync(path.join(dir, ".factory")).filter((f) => f === "project.md").length, 1);
+});
+
+test("F059: the marketing agreement imports project.md too", (t) => {
+  const dir = path.join(tmp(t), "company");
+  factory(["create", dir, "--template", "marketing"], path.dirname(dir));
+  assert.match(read(dir, "AGENTS.md").split("\n").slice(0, 12).join("\n"), /^@\.factory\/project\.md$/m);
+  assert.ok(fs.existsSync(path.join(dir, ".factory/project.md")));
+});

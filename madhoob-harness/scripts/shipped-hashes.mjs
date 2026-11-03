@@ -46,10 +46,10 @@ function stripped(text) {
 function marketingAgreement(basic, overlay, manifest) {
   const { agreementSections = [] } = manifest ? JSON.parse(manifest) : {};
   if (!agreementSections.length) return overlay;
-  const sections = basic.split(SKILLS_OPEN)[0].split(/^## /m).slice(1);
+  const [preamble, ...sections] = basic.split(SKILLS_OPEN)[0].split(/^## /m);
   const selected = agreementSections.map((title) => sections.find((text) => text.split("\n")[0] === title));
   if (selected.includes(undefined)) return null;
-  return "# Working Agreement\n\n" + selected.map((s) => "## " + s.trim()).join("\n\n") + "\n\n" + overlay;
+  return preamble.trimEnd() + "\n\n" + selected.map((s) => "## " + s.trim()).join("\n\n") + "\n\n" + overlay;
 }
 
 /** Read many `<rev>:<path>` objects in one git call. A missing object reads as null. */
@@ -76,10 +76,18 @@ function readObjects(specs) {
 const commitsTouching = (paths) =>
   [...new Set(git(["log", "--full-history", "-m", "--format=%H", "HEAD", "--", ...paths]).toString().split("\n").filter(Boolean))];
 
-/** Path to the sorted, unique hashes of each version it shipped, keyed by "hooks" or "agreement". */
+/** The key the CLI gives one agreement line: the first 12 hex digits of its sha256. */
+const lineKey = (line) => sha256(line.trimEnd()).slice(0, 12);
+
+/** Path to the sorted, unique hashes of each version it shipped, keyed by "hooks" or "agreement",
+ *  and the key of each non-blank line any agreement version shipped. */
 export function shippedHashes() {
   const hooks = new Map();
   const agreements = new Map();
+  const lines = new Set();
+  const addLines = (text) => {
+    for (const line of text.split("\n")) if (line.trim()) lines.add(lineKey(line));
+  };
   const add = (map, label, hash) => map.set(hash, map.get(hash) || label);
   const hookRels = hookPaths(fs.readFileSync(CLI, "utf8"));
 
@@ -95,6 +103,7 @@ export function shippedHashes() {
   for (let i = 0; i < files.length; i += 3) {
     const [basic, overlay, manifest] = files.slice(i, i + 3);
     if (basic) add(agreements, "basic", sha256(stripped(basic)));
+    for (const text of [basic, overlay]) if (text) addLines(text);
     const marketing = basic && overlay ? marketingAgreement(basic, overlay, manifest) : null;
     if (marketing) add(agreements, "marketing", sha256(stripped(marketing)));
   }
@@ -107,15 +116,20 @@ export function shippedHashes() {
   for (const rel of hookRels) if (disk(`basic/${rel}`)) add(hooks, rel, sha256(disk(`basic/${rel}`)));
   const basic = disk("basic/AGENTS.md").toString("utf8");
   add(agreements, "basic", sha256(stripped(basic)));
+  addLines(basic);
+  addLines(disk("marketing/AGENTS.md").toString("utf8"));
   const marketing = marketingAgreement(basic, disk("marketing/AGENTS.md").toString("utf8"), disk("marketing/.template.json")?.toString("utf8"));
   if (marketing) add(agreements, "marketing", sha256(stripped(marketing)));
 
-  return { hooks, agreements };
+  return { hooks, agreements, lines };
 }
 
 /** The block as the CLI carries it. Lines sort by label, then by hash, so a rerun is stable. */
 export function generatedBlock() {
-  const { hooks, agreements } = shippedHashes();
+  const { hooks, agreements, lines: agreementLines } = shippedHashes();
+  const keys = [...agreementLines].sort();
+  const rows = [];
+  for (let i = 0; i < keys.length; i += 6) rows.push("  " + keys.slice(i, i + 6).map((k) => `"${k}",`).join(" "));
   const lines = (map) =>
     [...map].sort(([ha, la], [hb, lb]) => la.localeCompare(lb) || ha.localeCompare(hb)).map(([h, label]) => `  "${h}", // ${label}`);
   return [
@@ -127,6 +141,10 @@ export function generatedBlock() {
     "];",
     "const SHIPPED_AGREEMENT_HASHES = [",
     ...lines(agreements),
+    "];",
+    "// Each non-blank line of each agreement version, as lineKey writes it.",
+    "const SHIPPED_AGREEMENT_LINES = [",
+    ...rows,
     "];",
     CLOSE,
   ].join("\n");

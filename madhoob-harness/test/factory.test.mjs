@@ -2319,10 +2319,10 @@ test("skills with no stamp are the project's, and every command says so", () => 
   }
   const listed = json(["skills", "list", "--project", dir]).data.skills;
   assert.equal(listed.filter((s) => s.installed).length, 0);
-  assert.equal(listed.filter((s) => s.yours).length, 11);
+  assert.equal(listed.filter((s) => s.yours).length, 12);
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, [], "nothing rewritten");
-  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 11, "and every one named");
+  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 12, "and every one named");
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined, "the folders are there, so nothing is missing");
 });
 

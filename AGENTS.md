@@ -1,5 +1,10 @@
 # Working Agreement
 
+`factory update` replaces this file. Read the project rules in `.factory/project.md`, and add
+new ones there.
+
+@.factory/project.md
+
 ## Instruction priority
 When two instructions disagree, follow this order:
 
@@ -15,8 +20,7 @@ must say what the user wants now.
 
 ## Agent runtimes
 Codex, OpenCode and Cursor read `AGENTS.md`. Claude Code reads it through the import in
-`CLAUDE.md`. Keep one copy of the project rules for all agents. When the runtime does not list a
-skill, read its `SKILL.md` file.
+`CLAUDE.md`. When the runtime does not list a skill, read its `SKILL.md` file.
 
 The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host.
 `.claude/settings.json` connects it to Claude Code, and `.codex/hooks.json` connects it to Codex.

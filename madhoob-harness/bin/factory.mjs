@@ -34,14 +34,15 @@ function templateRoot() {
   fs.cpSync(overlay, scratch, { recursive: true, filter: (from) => from !== manifest });
   if (agreementSections.length) {
     const shared = fs.readFileSync(path.join(basic, "AGENTS.md"), "utf8").split("<!-- factory:skills -->")[0];
-    const sections = shared.split(/^## /m).slice(1);
+    const [preamble, ...sections] = shared.split(/^## /m);
     const selected = agreementSections.map((title) => {
       const section = sections.find((text) => text.split("\n")[0] === title);
       if (!section) fail("bad-template", `shared agreement section is missing: ${title}`);
       return "## " + section.trim();
     });
     const additions = fs.readFileSync(path.join(overlay, "AGENTS.md"), "utf8");
-    fs.writeFileSync(path.join(scratch, "AGENTS.md"), "# Working Agreement\n\n" + selected.join("\n\n") + "\n\n" + additions);
+    // The preamble carries the title and the import of the project's own rules.
+    fs.writeFileSync(path.join(scratch, "AGENTS.md"), preamble.trimEnd() + "\n\n" + selected.join("\n\n") + "\n\n" + additions);
   }
   return scratch;
 }
@@ -119,7 +120,7 @@ function refreshTemplateSupport(root) {
 
 function rememberMarketingAgreement(root) {
   if (ACTIVE_TEMPLATE !== "marketing" || DRY_RUN) return;
-  fs.writeFileSync(path.join(root, HOME, "template-agreement"), sha256(strippedAgreement(fs.readFileSync(path.join(root, agreementFile(root)), "utf8"))) + "\n");
+  fs.writeFileSync(path.join(root, HOME, "template-agreement"), sha256(agreementBody(fs.readFileSync(path.join(root, agreementFile(root)), "utf8"))) + "\n");
 }
 
 // The lanes work flows through, in order. This is the flow, and it is what `layout` and
@@ -1581,13 +1582,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "25";
+const VERSION = "26";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
   23: "an allowed stop on many waits shows one short line with the count and the first ticket ids, not every question; trust the changed Codex hook with /hooks",
@@ -1821,7 +1823,7 @@ function placeAgreement(dir) {
   const beside = path.join(dir, HOME, "working-agreement.md");
   if (!fs.existsSync(beside)) {
     fs.mkdirSync(path.dirname(beside), { recursive: true });
-    fs.copyFileSync(path.join(templateRoot(), "AGENTS.md"), beside);
+    fs.writeFileSync(beside, besideImport(fs.readFileSync(path.join(templateRoot(), "AGENTS.md"), "utf8")));
   }
   const pointer = `Working with the board and the harness: read \`${HOME}/working-agreement.md\`.`;
   const existing = fs.readFileSync(theirs, "utf8");
@@ -1910,6 +1912,13 @@ function cmdUninstall(positional, flags) {
   // output style into it. Leaving those behind points Claude Code at a hook script this
   // command is about to delete, so the entries come out and the rest stays.
   let stripSettings = false;
+  // A subagent the template ships is ours while it holds the shipped words. An edited one, or
+  // one the project wrote under its own name, stays.
+  for (const name of new Set(templates.flatMap((t) => fs.existsSync(path.join(t, ".claude", "agents")) ? fs.readdirSync(path.join(t, ".claude", "agents")) : []))) {
+    const rel = `.claude/agents/${name}`;
+    if (same(rel)) ours.push(rel);
+    else if (fs.existsSync(path.join(dir, rel))) kept.push(`${rel} (yours or edited)`);
+  }
   if (same(OPENCODE_CONFIG)) ours.push(OPENCODE_CONFIG);
   else if (fs.existsSync(path.join(dir, OPENCODE_CONFIG))) kept.push(`${OPENCODE_CONFIG} (yours - our plugin entry is removed)`);
   if (same(settings)) ours.push(settings);
@@ -2001,7 +2010,7 @@ function cmdUninstall(positional, flags) {
   // nothing. Only ours is unset: a hooksPath naming any other folder was never ours to set.
   disableGitHooks(dir);
 
-  const emptied = [".githooks", ".codex", ".cursor", ".opencode/plugins", ".opencode", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude"];
+  const emptied = [".githooks", ".codex", ".cursor", ".opencode/plugins", ".opencode", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude/agents", ".claude"];
   for (const rel of emptied) {
     const full = path.join(dir, rel);
     try {
@@ -2109,6 +2118,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "122b561feeea87bf71725706df338260d8dda82e9fea78e268b1a2f46737b630", // basic
   "2248490b1c8bdbfe859deb2f125bfdede067f7e078a90f986e0a27daf05d574f", // basic
   "24f2de6e0d09a0e7af2d98e7729aac6d68fedbd5afbd84e61abbf32a413eecc1", // basic
+  "291c91b112b8b8051fdf718e67adb8955ed42ded764d5ceaba4a4626c4386107", // basic
   "2c65437ac039787282ed195f9e2bfbf462f5f5a81f0fe0b827811ddc34c8a965", // basic
   "339ffc942af04e256115ef92431f0a6216024d47089733930cdcbe19ced12b7d", // basic
   "375f0143188d662c3c530d04402cf8896879c8bd100e47305c6179fb79709cf9", // basic
@@ -2152,6 +2162,138 @@ const SHIPPED_AGREEMENT_HASHES = [
   "9944765aec68f14873870afd32b4c44379ec72883838f44f18d9f34ea84842b9", // marketing
   "c863daf70b9ed36e52234a479a149b68a51004174ee553de4d900789aee777d9", // marketing
   "d82dfb3a310c06720336acf5690763415dd87cd13a0ad9815d9cfb305a17dcab", // marketing
+  "ea8faa753b77775f72da564ff00b0826f6c6b5cbb429b1b534e140d74e1c378a", // marketing
+];
+// Each non-blank line of each agreement version, as lineKey writes it.
+const SHIPPED_AGREEMENT_LINES = [
+  "010d4111368d", "016398c67852", "017378da834c", "017571b90d67", "017ce1a87459", "018a37cfa0c8",
+  "0219d79fc956", "022adb205c7c", "023380a4dc6a", "02b1e3edf14b", "04a8989a57ac", "0516d1aa6de4",
+  "052f1046f2ea", "053f161722cf", "05fd1a38b84d", "06604f6958c4", "066b425963c7", "069e701d246c",
+  "06cd57ae58ea", "06ed8fc3f1bc", "07a5c4d42eac", "07f445af7a65", "086909a7c65e", "08717c849c34",
+  "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b", "09127585bdc0", "0a0635195048", "0a0c9cd73ddb",
+  "0a458c7a222f", "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0", "0c47d1096eb6", "0cfb94b42c78",
+  "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd", "0e8ff1a68979", "0f79bec49551",
+  "0f8cad1af12b", "0fd05b85433e", "100012fc9a45", "102f27a7750b", "10308bf9117e", "103bdfabf175",
+  "103be7378994", "104bd0bc1bc2", "10573df624f8", "10cded5550ab", "111bd265e1f3", "119cc4ae7652",
+  "11cbe17d7f6f", "1252fc1bc4cd", "129f43ef6508", "12e0eecad06e", "1308d33b1bb0", "13f16bc0e713",
+  "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d", "1567745c91fc", "158a08841571", "1618da78d5ac",
+  "1630915b3857", "1688396d8b7d", "16d5cf78f49f", "16de9763907d", "178e96a4e02a", "17a6856d1e2e",
+  "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282",
+  "1a1728c801f5", "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b8976b77bc7", "1c435645d462",
+  "1c4b4c57d430", "1c70d0d766e2", "1ca50efaf5a8", "1d322968da5d", "1d626b621818", "1e5d60663879",
+  "1f723ca6fec6", "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af",
+  "203ba213de43", "20b2d6f08ca2", "20c4d9650176", "214f460d7e96", "2270e122092d", "22c499257757",
+  "22c8a009b6b3", "231739e95a46", "250787050e48", "25247689b427", "263ab8494ac0", "26412017d54b",
+  "26ceca0bcfd0", "2705ed21cf20", "27110d95d274", "273592289d94", "274eb8ce6221", "276d7dccb414",
+  "27d2fc081b4b", "27f4302b00de", "286d0b0d9c6a", "28b1d2bd6d05", "290e73eef969", "2996964bfd91",
+  "299ce2092012", "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334",
+  "2b1b1570e82f", "2b5cea34c656", "2b70652b15c3", "2c75637e23e7", "2d40da3289bf", "2dbcd512e341",
+  "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f791d48fa5e", "2fa950609d6e",
+  "2fb773ec693c", "2fc36904441d", "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b",
+  "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce", "314a283090a3", "31a54244b090", "32025ce1897a",
+  "320cfb26a66b", "32461c51167d", "3262f71bd3cb", "32a8e4105a3d", "3312ae4018b5", "33c23e68c076",
+  "33f7512d26ed", "3540a2e1d3af", "35afa0867c83", "35bf276abd22", "35e3c83bbebd", "35eb4a7e17e7",
+  "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5", "37c2efa2fc8b", "37f450494a8e", "3863391941b2",
+  "387615c72f8f", "38dc870f533c", "396e02937487", "398310461c69", "3a1004523950", "3b6ad996d469",
+  "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a", "3d9f492eb45e", "3da21d1116cc",
+  "3da3d6cbfce1", "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3ec1b262a2be",
+  "3f460fcefe84", "3f76840cffac", "408939834968", "409bfbde6b2b", "41230308174e", "4205124c97a0",
+  "4267b732ae4f", "42ca0eee7d5b", "42eedc3cef11", "439cd4f704f2", "442a656b44ab", "4448cc5995a1",
+  "444d12259822", "446e67cce0a4", "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6",
+  "45cfde32ede4", "46a4a8d65e69", "46b4b8950f37", "46f7b11836aa", "4708affb2a97", "47dd403b295f",
+  "488f437f115c", "49065325ade5", "49351ecbbaf9", "49691191b2e0", "4973d7445f56", "49885e09924b",
+  "4a117c3cefba", "4a3af51ea5e9", "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575",
+  "4b886229c3bb", "4c7c7083c526", "4c894b9ce413", "4cf1d2127e37", "4d35f2616768", "4dae949ccfe8",
+  "4e8774561a7d", "4ed88df38b9c", "4f233e714315", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759",
+  "50a254ff4205", "514284a5c749", "51b55436c4ce", "51f0e4b3954c", "52273061c023", "5231de6b935c",
+  "524b0896f399", "52a009225e33", "536691597cd5", "54b24376ee17", "54cb547f7113", "54ef78fdeefc",
+  "557a5784825b", "557dde286df5", "55a1d829ffcf", "562081e90ea8", "563eca720163", "56ba313a9217",
+  "575a9fc439b2", "57b25a6606ef", "580d4ca93b5e", "58381c9ac038", "585ac3dab4ce", "585b13441c47",
+  "58aa89f73000", "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "598335250e11",
+  "5a7ef0280d90", "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050",
+  "5c3e156e908e", "5c733789efb6", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9",
+  "5d73f1558b44", "5d78c691f05f", "5ddc5d175bc6", "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1",
+  "5f7b2fc69091", "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c", "60f730bc46b3",
+  "610a6a74739e", "610d568cc9b6", "615db1e9f441", "61e06e3ae86b", "61e98a40e291", "626aed294d65",
+  "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3", "643241e0fa66", "645b253cff2b",
+  "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7", "6556725fd52d", "65800ace6f14",
+  "65826f9de27c", "66415173fd24", "666ae7354c21", "669123005658", "669722191722", "68892c98d0c3",
+  "68b9d81ec4b1", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a84f194d250", "6b4e28e94d91",
+  "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585",
+  "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb", "6d9f48bdab06", "6dab0be85ba3",
+  "6df7901b8d77", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6fc4d4042187",
+  "70b6ec178a6b", "720f904dcaf0", "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8",
+  "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "743be744ac24", "745006c98cc8", "74d952e7e7b2",
+  "755a66b95cef", "755e53e0fa9d", "75da855fbf31", "7690d74d87b9", "76b4aedfcf98", "77388329f3db",
+  "777aabc41766", "77d5336e75f4", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79d502ddb7fb",
+  "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928", "7bd0019699d0", "7c632671f262", "7d4088883f4c",
+  "7d56aacebf84", "7dc81e159328", "7de494ccb416", "7eb42e003f25", "7ecb492f380b", "7eeceee94969",
+  "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4",
+  "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c", "83d3457f4571",
+  "84142f394dbc", "84165dddc091", "848887267657", "8509faa003a8", "85137cb42822", "851934486978",
+  "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9",
+  "876e936ea4b9", "87811ee4872b", "8841e821e155", "88bb8d83f03b", "88e826630b9d", "890791d6c77d",
+  "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a6525f70b45", "8a95e984ff96",
+  "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf",
+  "8c80f6c55eb2", "8ca0c6e1dd4c", "8cc805a89168", "8cc885a440e2", "8ccd46dfbe0e", "8cf8207d3e2e",
+  "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e3efd8a3990", "8f09a17be699", "8f3803139a9a",
+  "8f6387233f6c", "8f9b725a217c", "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528",
+  "9177e1b1daeb", "91a454d13a02", "923cf0199737", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b",
+  "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "94b4eaf0996e",
+  "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c", "969420caf53a",
+  "96aefb8a0fe9", "96c2ca59be94", "9761f076aeb5", "97aa553c8699", "97b8d370be12", "97d26a40de66",
+  "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9965c732c054", "99ad135b9480", "99d8eb3642f8",
+  "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24",
+  "9bbc06c2a568", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d7c2696a8f8",
+  "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b",
+  "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0e11a72e1b0", "a125c48c8b2f",
+  "a13f503ad55a", "a1caad2293d3", "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2fd3bc9815d",
+  "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc",
+  "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a6d57aaf4795", "a7322d578017", "a7c91889cec0",
+  "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "abb5980c218c",
+  "abf514c1b607", "ac74741a9a1f", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e",
+  "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afc2dc1d82d2", "afc79183e7d4", "afd7925d0709",
+  "afd7a9909a24", "b00b632ad432", "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2", "b1bf6d35352a",
+  "b1ee7abe4436", "b22013ebfd4b", "b28a023e8980", "b2d5cbcbbf9f", "b318fc05fab5", "b3366ca7c0cd",
+  "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d",
+  "b4d366567488", "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b64d7f923ca3",
+  "b6d295bae546", "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b8b334952464", "b8fc0735ca4e",
+  "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf",
+  "ba63078d201a", "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb",
+  "bb7b8097cf95", "bbe19daedbad", "bc6c89500fef", "bca398138474", "bd0e3592dce2", "bd31fde37339",
+  "bd4f165509d9", "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3",
+  "be5fcaf56b75", "beadedd7a38f", "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627",
+  "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81", "c00fd3d57143", "c015fc5f96b2", "c05c499f3479",
+  "c15853f50c7d", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e", "c319150f0de8",
+  "c34b4ccf81f7", "c46e6dc04d20", "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776",
+  "c4e3d29633e2", "c52bacbb16be", "c55e507b657d", "c5812d25587a", "c593cdba1c80", "c59f9bea5237",
+  "c6192e5c7c92", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d",
+  "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c997fda98d67", "ca095a6988ae", "caadaf3f0e41",
+  "cab85f6c4084", "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e",
+  "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce5f5b8990ce", "ceb198ca798f",
+  "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d08635b4ab27", "d0d254f181d9", "d0dca89057b6",
+  "d1ce72a8f1e1", "d20a213ab420", "d324d2f4739c", "d3760c6756b5", "d3d35ee2c353", "d4a06f28fdf0",
+  "d4a39c81f342", "d4d45e19c469", "d50ba17064e2", "d547de1d13cb", "d586e0da3494", "d61f997d24cc",
+  "d63fde3435de", "d73a365afb36", "d84affcc334a", "d86bd9b08828", "d879ddfd19db", "d881e8e391fd",
+  "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8", "d9ad6c4d2f1f", "d9ff4ab6100d", "db009ccb5af5",
+  "db3d0aee0f1f", "dbed26a7d51d", "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f",
+  "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346",
+  "de0081d9bf08", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c", "e0dbc9f57eba", "e104d343ad84",
+  "e18d6a014863", "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019", "e272efc162c8",
+  "e2a8d967b8f9", "e2ced98a6d3c", "e2e7b45891e9", "e51a90bfb0dc", "e6336a75f9b9", "e63dcf365f47",
+  "e66761ac154a", "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb", "e83a6419f417", "e8ffbf4db2d5",
+  "e921ccc6ded4", "e94eec4e3e6b", "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27",
+  "eb86b537bea4", "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0", "ec71f1f20574",
+  "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada", "ee1c4b88eba3", "ee2ac4495bbf",
+  "ee8c68493be8", "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548", "ef47f3b27067", "efce407da382",
+  "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae",
+  "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f323e48c69e6",
+  "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b7f6e7adfe", "f3cd38ac23b7", "f42a49d1e1e6",
+  "f48bb8f0553d", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa", "f633e29fc989",
+  "f6410b268710", "f69735ea7e02", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c",
+  "f7e951976ebb", "f8356fccc8d0", "f895596dd25b", "f93d8682a62c", "faf3fc60861e", "fc3db64d9c9c",
+  "fc700e8e66e0", "fd3e697324fb", "fd48ae99e332", "fdb842c32165", "fe3d1c77ff5e", "fea2779b177d",
+  "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa",
 ];
 // </generated>
 
@@ -2709,24 +2851,73 @@ function strippedAgreement(text) {
   return body.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n");
 }
 
-/** Same ownership rule as hooks, for the agreement body: matching what the factory shipped
- *  gets rewritten to current (with the skills region re-rendered), an edited body is the
- *  user's and is reported, never overwritten. */
-function refreshAgreement(root) {
+// A block a tool writes into AGENTS.md by itself, such as the one `next dev` keeps there. It
+// is neither the harness's words nor the project's: a refresh keeps it, and no comparison
+// counts it.
+const TOOL_BLOCK = /<!-- BEGIN:([\w.-]+) -->[\s\S]*?<!-- END:\1 -->\n?/g;
+
+/** The agreement as `.factory/working-agreement.md` must spell it. Claude Code resolves an
+ *  import from the file that holds it, so beside the board the import of project.md drops
+ *  the folder. */
+function besideImport(text) {
+  return text.replace(new RegExp(`^@${HOME}/project\\.md$`, "m"), "@project.md");
+}
+
+/** The agreement as it compares with what the harness shipped: no skills region, no tool
+ *  block, and the import spelled as AGENTS.md spells it. */
+function agreementBody(text) {
+  return strippedAgreement(text.replace(TOOL_BLOCK, "").replace(/^@project\.md$/m, `@${HOME}/project.md`));
+}
+
+const lineKey = (line) => sha256(line.trimEnd()).slice(0, 12);
+
+/** The lines of this project's agreement that no harness version ever shipped: the project's
+ *  own words, which belong in project.md. A line an older version shipped is the harness's
+ *  even when the current version changed it, so a project on an old version is not told to
+ *  move harness text. */
+function agreementExtras(root) {
   const shippedFile = path.join(templateRoot(), "AGENTS.md");
   const file = path.join(root, agreementFile(root));
+  if (!fs.existsSync(shippedFile) || !fs.existsSync(file)) return [];
+  const known = new Set([...SHIPPED_AGREEMENT_LINES, ...fs.readFileSync(shippedFile, "utf8").split("\n").map(lineKey)]);
+  return agreementBody(fs.readFileSync(file, "utf8"))
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter((l) => l.trim() && !known.has(lineKey(l)));
+}
+
+/** AGENTS.md holds the harness's words only (D135), so update brings it to the current
+ *  version whenever every line in it is one the harness shipped. A line the harness never
+ *  shipped is the project's: the file stays, and update names the lines to move to
+ *  project.md. The skills region is re-rendered and a tool block is put back. */
+function refreshAgreement(root) {
+  const shippedFile = path.join(templateRoot(), "AGENTS.md");
+  const rel = agreementFile(root);
+  const file = path.join(root, rel);
   if (!fs.existsSync(shippedFile) || !fs.existsSync(file)) return null;
-  const stripped = strippedAgreement(fs.readFileSync(file, "utf8"));
+  const text = fs.readFileSync(file, "utf8");
+  const body = agreementBody(text);
   const shipped = fs.readFileSync(shippedFile, "utf8");
-  if (stripped === strippedAgreement(shipped)) return "already-current";
+  if (body === strippedAgreement(shipped)) return "already-current";
   const record = path.join(root, HOME, "template-agreement");
   const prior = ACTIVE_TEMPLATE === "marketing" && fs.existsSync(record) ? fs.readFileSync(record, "utf8").trim() : null;
-  if (sha256(stripped) !== prior && !PRIOR_AGREEMENT_HASHES.includes(sha256(stripped))) return "kept-yours";
+  if (sha256(body) !== prior && !PRIOR_AGREEMENT_HASHES.includes(sha256(body)) && agreementExtras(root).length) return "kept-yours";
   if (DRY_RUN) return "refreshed";
-  fs.writeFileSync(file, shipped);
+  const blocks = text.match(TOOL_BLOCK) || [];
+  const next = rel === "AGENTS.md" ? shipped : besideImport(shipped);
+  fs.writeFileSync(file, blocks.length ? `${next.trimEnd()}\n\n${blocks.map((b) => b.trimEnd()).join("\n\n")}\n` : next);
   writeRegion(root);
   rememberMarketingAgreement(root);
   return "refreshed";
+}
+
+/** The project's own rules file, written once when it is missing. Update never changes it. */
+function ensureProjectRules(root) {
+  const rel = `${HOME}/project.md`;
+  const from = path.join(templateRoot(), rel);
+  if (fs.existsSync(path.join(root, rel)) || !fs.existsSync(from)) return null;
+  if (!DRY_RUN) fs.copyFileSync(from, path.join(root, rel));
+  return "written";
 }
 
 function cmdUpdate(positional, flags) {
@@ -2751,6 +2942,7 @@ function cmdUpdate(positional, flags) {
   const settings = haveTemplates() ? mergeSettings(root) : null;
   const opencode = haveTemplates() ? mergeOpenCodeConfig(root) : null;
   const agreementBody = haveTemplates() ? refreshAgreement(root) : null;
+  const projectRules = haveTemplates() ? ensureProjectRules(root) : null;
   const support = refreshTemplateSupport(root);
   // The folder `factory agent start` writes into. Made rather than copied, for the same
   // reason the ticket tree is: an empty directory does not survive a copy.
@@ -2791,8 +2983,11 @@ function cmdUpdate(positional, flags) {
     ...(opencode === "kept-yours" ? [OPENCODE_CONFIG] : []),
     ...(agreementBody === "kept-yours" ? [agreementFile(root)] : []),
   ];
+  const extraLines = agreementBody === "kept-yours" ? agreementExtras(root) : [];
   const divergence = agreementBody === "kept-yours"
-    ? `${agreementFile(root)} diverges from what the harness ships - your words, so it stays; fold in changes by hand if a newer agreement matters`
+    ? `${agreementFile(root)} has lines the harness never shipped, so update leaves it. ` +
+      `Move these lines to ${HOME}/project.md, then run update again:\n` +
+      extraLines.map((l) => `      ${l}`).join("\n")
     : null;
   const surfaces = {
     cli: cliStale ? "refreshed" : "already-current",
@@ -2807,10 +3002,11 @@ function cmdUpdate(positional, flags) {
     ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
     ...(drift.length ? { drift } : {}),
     agreement: agreementBody,
+    projectRules,
   };
   const updated =
     cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || retiredHooks.length > 0 || settings === "refreshed" || opencode === "refreshed" ||
-    agreementBody === "refreshed" || gitHooks === "enabled" || ignore.state === "refreshed";
+    agreementBody === "refreshed" || projectRules === "written" || gitHooks === "enabled" || ignore.state === "refreshed";
 
   if (!updated) {
     return out(
@@ -2818,7 +3014,7 @@ function cmdUpdate(positional, flags) {
       // "nothing stale".
       { status: "ok", command: "update", project: root, updated: false, version: VERSION, skills: stale, surfaces,
         ...(DRY_RUN ? { dryRun: true } : {}),
-        ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
+        ...(kept.length ? { kept } : {}), ...(divergence ? { divergence, extraLines } : {}),
         ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
       `${root} already has this harness's CLI${stale ? " and skills" : ""}` +
         (kept.length ? `\n\nkept as yours: ${kept.join(", ")}` : "") +
@@ -2863,6 +3059,10 @@ function cmdUpdate(positional, flags) {
     files.push(agreementFile(root));
     lines.push(`  ${agreementFile(root)}`);
   }
+  if (projectRules === "written") {
+    files.push(`${HOME}/project.md`);
+    lines.push(`  ${HOME}/project.md (written once - the rules of this project go here)`);
+  }
   if (ignore.state === "refreshed") {
     files.push(".gitignore");
     lines.push("  .gitignore (the board's text tracked; state, logins and images kept out)");
@@ -2877,7 +3077,7 @@ function cmdUpdate(positional, flags) {
   out(
     { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
       surfaces, ...(DRY_RUN ? { dryRun: true } : {}), ...(retiredHooks.length ? { retired: retiredHooks } : {}),
-      ...(kept.length ? { kept } : {}), ...(divergence ? { divergence } : {}),
+      ...(kept.length ? { kept } : {}), ...(divergence ? { divergence, extraLines } : {}),
       ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
     // "updated" alone would be a lie while hooks are still missing: say what this copy
     // could refresh, then what is not there.
