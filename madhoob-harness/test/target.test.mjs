@@ -229,7 +229,7 @@ test("F065: 5 runs with no new best record a wait with the score history and a d
 
   const r = decide({ ...INPUT, cwd: dir });
   assert.equal(r.kind, "allow");
-  assert.match(r.status, /Waiting on your answer: M1/);
+  assert.match(r.status, /Waiting on your answer: milestone M1 - target /);
   // A wait on the user ends the goal legitimately.
   assert.equal(json(["goal", "done", "plateau"], { cwd: dir, ...as("eng") }).code, 0);
 });
@@ -325,7 +325,7 @@ test("F065: the run cap stops the push and asks the user", async () => {
   assert.match(t.stop.question, /default:/);
   const r = decide({ ...INPUT, cwd: dir });
   assert.equal(r.kind, "allow");
-  assert.match(r.status, /Waiting on your answer: M1/);
+  assert.match(r.status, /Waiting on your answer: milestone M1 - target /);
   // A run past the cap is refused, and nothing is recorded.
   const over = run(["target", "run", "M1"], { cwd: dir });
   assert.equal(over.code, 1);
@@ -417,4 +417,65 @@ test("B056: help for target says a regression stops the climb and asks the user"
   const r = run(["help", "target"], { cwd: os.tmpdir() });
   assert.match(r.stdout, /regression[^.]*stops the climb/i);
   assert.doesNotMatch(r.stdout, /exits 1 - fix it first/);
+});
+
+// ─────────────────────────────────────────── B057: target waits in status, the hook and next
+
+// Two milestones whose targets wait on the user: M1 at its run cap, M2 at a plateau.
+function twoWaits() {
+  const p = climb("  command: node score.mjs\n  threshold: 0.9\n  cap: 1\n");
+  const rel = json(["milestone", "new", "Second"], { cwd: p.dir }).data.path;
+  const file = path.join(p.dir, rel);
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("requires: []\n", "requires: []\ntarget:\n  command: node score.mjs\n  threshold: 0.9\n  plateau: 1\n"));
+  score(p.dir, 0.5);
+  json(["target", "run", "M1"], { cwd: p.dir });
+  json(["target", "run", "M2"], { cwd: p.dir });
+  json(["target", "run", "M2"], { cwd: p.dir });
+  return p;
+}
+
+test("B057: status lists a target that waits under waiting on the user and counts it", () => {
+  const { dir } = twoWaits();
+  const data = json(["status"], { cwd: dir }).data;
+  assert.deepEqual(data.waiting.map((w) => w.item), ["M1", "M2"]);
+  assert.match(data.waiting[0].on, /run cap/);
+  assert.match(data.waiting[1].on, /plateau/);
+  assert.equal(data.blockers.waiting, 2);
+  const text = run(["status"], { cwd: dir }).stdout;
+  const block = text.split("waiting on the user:")[1].split("\n  what slows")[0];
+  assert.match(block, /M1 +M1 target hit its run cap/);
+  assert.match(block, /M2 +M2 target plateau/);
+  assert.match(text, /waits on the user: 2/);
+});
+
+test("B057: the hook says milestone for a target wait and does not repeat the id", async () => {
+  const one = climb("  command: node score.mjs\n  threshold: 0.9\n  cap: 1\n");
+  score(one.dir, 0.5);
+  json(["target", "run", "M1"], { cwd: one.dir });
+  const single = (await engine(one.dir))({ ...INPUT, cwd: one.dir });
+  assert.equal(single.kind, "allow");
+  assert.match(single.status, /^Waiting on your answer: milestone M1 - target hit its run cap/);
+  assert.doesNotMatch(single.status, /M1 - M1/);
+
+  const { dir } = twoWaits();
+  const both = (await engine(dir))({ ...INPUT, cwd: dir });
+  assert.equal(both.status, "Waiting on your answers to 2 milestones: M1, M2. ./factory status lists them. No other action is needed.");
+  assert.doesNotMatch(both.status, /ticket/);
+
+  // A ticket wait and a target wait: each named for what it is.
+  json(["ticket", "new", "Needs a key", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "wait", "F001", "the staging key - default: wait"], { cwd: dir });
+  const mixed = (await engine(dir))({ ...INPUT, cwd: dir });
+  assert.match(mixed.status, /^Waiting on your answers to 1 ticket and 2 milestones: F001, M1, M2\./);
+});
+
+test("B057: next puts two waits on two lines", () => {
+  const { dir } = twoWaits();
+  const text = run(["next", "--peek"], { cwd: dir }).stdout;
+  const lines = text.split("\n");
+  const m1 = lines.findIndex((l) => /M1 waits on you:/.test(l));
+  const m2 = lines.findIndex((l) => /M2 waits on you:/.test(l));
+  assert.ok(m1 >= 0 && m2 >= 0, text);
+  assert.notEqual(m1, m2, "each wait has its own line");
+  assert.match(lines[m1], /^  M1 waits on you: M1 target hit its run cap/);
 });

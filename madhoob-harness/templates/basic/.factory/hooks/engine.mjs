@@ -322,14 +322,23 @@ export function decide(input) {
     fs.rmSync(spoken, { force: true });
     const waiting = Array.isArray(next.waiting) ? next.waiting : [];
     if (!waiting.length) return ALLOW;
-    // One line the user reads at a glance. The questions live on the tickets.
+    // One line the user reads at a glance. The questions live on the tickets and the
+    // milestones: a target that stopped waits as its milestone (kind target).
+    const isTarget = (w) => w.kind === "target";
     if (waiting.length === 1) {
-      const on = String(waiting[0].on);
-      return waitLine(`your answer: ${waiting[0].item} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
+      const w = waiting[0];
+      let on = String(w.on);
+      // A target question starts with its milestone id. Say the id once.
+      if (on.startsWith(`${w.item} `)) on = on.slice(w.item.length + 1);
+      return waitLine(`your answer: ${isTarget(w) ? "milestone " : ""}${w.item} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
     }
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const targets = waiting.filter(isTarget).length;
+    const tickets = waiting.length - targets;
+    const what = [tickets ? count(tickets, "ticket") : "", targets ? count(targets, "milestone") : ""].filter(Boolean).join(" and ");
     const ids = waiting.slice(0, 3).map((w) => w.item).join(", ");
     const more = waiting.length > 3 ? ` and ${waiting.length - 3} more` : "";
-    return waitLine(`your answers to ${waiting.length} tickets: ${ids}${more}. ./factory status lists them`);
+    return waitLine(`your answers to ${what}: ${ids}${more}. ./factory status lists them`);
   }
 
   // The review gates are a per-project switch (the review-gates skill), and they decide who

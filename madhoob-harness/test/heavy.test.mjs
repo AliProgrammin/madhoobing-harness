@@ -177,7 +177,7 @@ test("F068: status --json sums the lock wait and check time, names the slowest a
   assert.ok(b.lockWaitMs >= 3500 && b.lockWaitMs < 4500, `receipts wait 3500 ms plus two short target waits: ${b.lockWaitMs}`);
   assert.deepEqual(b.slowest, { command: "npm run build", durationMs: 9000, receipt: ".factory/artifacts/verify-three.json" });
   assert.deepEqual(b.red, [{ command: "npm test", red: 2, runs: 3 }]);
-  assert.equal(b.waiting, 1);
+  assert.equal(b.waiting, 2, "the ticket wait and the target plateau");
   assert.equal(b.limited, 1);
   assert.deepEqual(b.targets, [{ item: "M1", state: "plateau", best: 0.5, threshold: 0.9, runs: 2 }]);
 

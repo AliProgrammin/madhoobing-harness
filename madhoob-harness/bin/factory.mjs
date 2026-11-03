@@ -1670,7 +1670,7 @@ const VERSION = "27";
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
-  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait, and factory status shows what slows the work as numbers; a regression stops the climb and asks the user, also after the target was met, and a run that broke a case never becomes the best run",
+  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait, and factory status shows what slows the work as numbers; a regression stops the climb and asks the user, also after the target was met, and a run that broke a case never becomes the best run; factory status lists and counts each target that waits on the user, the stop hook names such a wait a milestone, and next puts each wait on its own line",
   26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; update brings the subagents in .claude/agents/ like a hook, and init, create and update link .agents/skills to .claude/skills so Codex lists the harness skills; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
@@ -2175,6 +2175,7 @@ const SHIPPED_HOOK_HASHES = [
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff", // .factory/hooks/context-recovery.mjs
   "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3", // .factory/hooks/context-recovery.mjs
   "44e6df9b34c8d1c6ba38c4ea9e64f2e2cf9974d3f423394aae966fba8fa0222b", // .factory/hooks/cursor.mjs
+  "1a7a0ea033cc647d47f099a2732065045a1f267ad55ca5f9b59f07f33234cf0a", // .factory/hooks/engine.mjs
   "1e0d8302a6fb8cddf83f2532f2bf23c1a164de32ddacf7ef0690726d8cce91e5", // .factory/hooks/engine.mjs
   "289bb4097e10ee7631f9864ed819752b3be67bb108a264236502d3bb99218c5c", // .factory/hooks/engine.mjs
   "295b309027ff7be78f6a7753aa009cebbb15d19c6af7415524a3088e95f4616c", // .factory/hooks/engine.mjs
@@ -5362,7 +5363,7 @@ function cmdNext(root, flags) {
       );
     }
     const asking = targets.filter((t) => t.stop);
-    for (const t of asking) waiting.push({ id: t.item, waitingOn: t.stop.question });
+    for (const t of asking) waiting.push({ id: t.item, waitingOn: t.stop.question, target: true });
     // No open work at all is not a dead end: it means the work has not been written
     // down yet. Say so, and say what to do about it.
     if (!open.length && !asking.length) {
@@ -5427,7 +5428,7 @@ function cmdNext(root, flags) {
         action: "stop",
         item: null,
         reason,
-        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn })) } : {}),
+        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.target ? { kind: "target" } : {}) })) } : {}),
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
@@ -5446,7 +5447,8 @@ function cmdNext(root, flags) {
                 ? `${FACTORY} ticket block <id> --clear on one ticket of the cycle, then ${FACTORY} next.`
                 : `${FACTORY} ticket list`,
       },
-      `stop\n  ${reason}`,
+      // One line for each reason, so two waits never run together.
+      `stop\n  Nothing unblocked.\n  ${parts.join("\n  ")}`,
     );
   }
 
@@ -5631,7 +5633,11 @@ function cmdStatus(root) {
   // Work an agent can still build: blocked/ waits on the outside world.
   const left = open.filter((t) => t.status !== "blocked").length;
   const estimate = median === null ? null : { open: left, medianHours: round(median), hours: round(median * left), from: hours.length };
-  const waiting = open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn }));
+  // A target that stopped is a question for the user, like a ticket wait (B057).
+  const waiting = [
+    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn })),
+    ...allTargets(root).filter((t) => t.stop).map((t) => ({ item: t.item, on: t.stop.question, kind: "target" })),
+  ];
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
     try {
@@ -5742,7 +5748,7 @@ const HELP = {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question. The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets).",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets).",
   },
   session: {
     usage: 'factory session limited [--session <id>] [--until <time>] [--note "<text>"]',
