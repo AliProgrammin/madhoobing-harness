@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-03 22:25 - goal done
+Session 63b89d87-b743-43c7-8707-a00f9d99062b finished its goal: M16 hill-climb goals done and verified; M15 built, its rollout F063 waits on the user
+
 ## 2026-11-03 22:25 - F069
 You asked for: Let agents chase a measured target for days, and stop by themselves when it wastes runs
 - Hill-climb goals work in the harness and the app bundle (version 27): target run and show, push until met, stop and ask at a plateau, the run cap, a regression or a changed target, the judge skill, one heavy check per machine, and blocker numbers in status - not live yet in the installed app or in the 8 projects
