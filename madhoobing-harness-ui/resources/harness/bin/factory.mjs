@@ -162,6 +162,7 @@ const PATHS = {
   credentials: `${HOME}/credentials.md`,
   config: `${HOME}/config`,
   outbox: `${HOME}/state/outbox.jsonl`,
+  targets: `${HOME}/targets/`,
 };
 const TYPES = { feature: "F", bug: "B", chore: "C" };
 
@@ -202,7 +203,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy"].includes(name)) {
       flags[name] = true;
     } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note"].includes(name)) {
       const value = argv[++i];
@@ -1309,6 +1310,99 @@ function withBoardLock(root, fn) {
   }
 }
 
+// One heavy check at a time on one machine (F067): parallel sessions that each start a full
+// build make the Mac too hot and slow for all of them. The lock is one fixed file for the user,
+// so every project and every session shares it. It is not in os.tmpdir(): that follows TMPDIR,
+// and an agent sandbox can set its own (B058). Windows has no /tmp; its temp folder is per user
+// already. FACTORY_HEAVY_LOCK_FILE names another file, so a test gets a lock of its own.
+function heavyLockPath() {
+  if (process.env.FACTORY_HEAVY_LOCK_FILE) return path.resolve(process.env.FACTORY_HEAVY_LOCK_FILE);
+  if (process.platform === "win32") return path.join(os.tmpdir(), "factory-heavy.lock");
+  return `/tmp/factory-heavy-${process.getuid()}.lock`;
+}
+
+// The lock names the pid of its holder, because a heavy check can run for an hour and an age
+// says nothing about a dead holder. Returns the milliseconds this process waited; the lock goes
+// when the process exits.
+function takeHeavyLock(root, what) {
+  const lock = heavyLockPath();
+  // A heavy check that a heavy check started (the test suite runs target run and verify run
+  // --heavy) already holds the lock through its parent. Waiting for it would never end.
+  const inherited = process.env.FACTORY_HEAVY_LOCK;
+  if (inherited) {
+    try {
+      if (JSON.parse(fs.readFileSync(lock, "utf8")).nonce === inherited) return 0;
+    } catch {}
+  }
+  const nonce = crypto.randomUUID();
+  const mine = JSON.stringify({ pid: process.pid, nonce, root, command: what, since: new Date().toISOString() });
+  const began = Date.now();
+  let told = false;
+  for (;;) {
+    try {
+      fs.writeFileSync(lock, mine, { flag: "wx" });
+      break;
+    } catch (e) {
+      // A sandbox that denies the write would make every heavy check run unguarded.
+      if (["EACCES", "EPERM", "EROFS"].includes(e.code)) {
+        fail("heavy-lock", `cannot write the heavy lock ${lock} (${e.code}). Allow this process to write it, then run again.`, { command: "factory help verify" });
+      }
+      if (e.code !== "EEXIST") throw e;
+    }
+    let text = "";
+    let holder = null;
+    let age = 0;
+    try {
+      age = Date.now() - fs.statSync(lock).mtimeMs;
+      text = fs.readFileSync(lock, "utf8");
+      holder = JSON.parse(text);
+    } catch {}
+    // A lock with no readable pid is a holder that died between create and write, once it is
+    // older than a write can take.
+    const dead = holder && Number.isInteger(holder.pid) ? !pidAlive(holder.pid) : age > LOCK_STALE_MS;
+    if (dead) {
+      // Move the dead lock aside first: only one waiter wins the rename. If a live holder took
+      // the lock between the read and the rename, put it back.
+      const aside = `${lock}.${process.pid}`;
+      try {
+        fs.renameSync(lock, aside);
+        if (fs.readFileSync(aside, "utf8") !== text) {
+          try {
+            fs.linkSync(aside, lock);
+          } catch {}
+        }
+        fs.rmSync(aside, { force: true });
+      } catch {}
+      continue;
+    }
+    if (!told && !JSON_MODE) {
+      process.stderr.write(`waiting for the heavy lock${holder ? ` held by pid ${holder.pid}${holder.command ? ` (${holder.command})` : ""}` : ""}: one heavy check at a time on this machine\n`);
+      told = true;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+  // The checks this process starts inherit the environment, so a nested heavy check sees
+  // that its parent holds the lock.
+  process.env.FACTORY_HEAVY_LOCK = nonce;
+  // Release only a lock this process still owns (D036): a lock somebody freed and took over
+  // is theirs.
+  process.once("exit", () => {
+    try {
+      if (fs.readFileSync(lock, "utf8") === mine) fs.rmSync(lock, { force: true });
+    } catch {}
+  });
+  return Date.now() - began;
+}
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+
 // What the last `next` handed out, plus the board counts at that moment. `next` keeps it
 // to spot a stall; `ticket new` compares against it to spot a board that only grows.
 function readLastNext(root) {
@@ -1582,13 +1676,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "26";
+const VERSION = "27";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait, and factory status shows what slows the work as numbers; a regression stops the climb and asks the user, also after the target was met, and a run that broke a case never becomes the best run; the heavy lock is /tmp/factory-heavy-<uid>.lock whatever TMPDIR says, and FACTORY_HEAVY_LOCK_FILE names another one for tests; factory status lists and counts each target that waits on the user, the stop hook names such a wait a milestone, and next puts each wait on its own line",
   26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; update brings the subagents in .claude/agents/ like a hook, and init, create and update link .agents/skills to .claude/skills so Codex lists the harness skills; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
@@ -1725,6 +1820,7 @@ function layout() {
     plans: PATHS.plans,
     agents: PATHS.agents,
     config: PATHS.config,
+    targets: PATHS.targets,
   };
 }
 
@@ -2092,13 +2188,16 @@ const SHIPPED_HOOK_HASHES = [
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff", // .factory/hooks/context-recovery.mjs
   "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3", // .factory/hooks/context-recovery.mjs
   "44e6df9b34c8d1c6ba38c4ea9e64f2e2cf9974d3f423394aae966fba8fa0222b", // .factory/hooks/cursor.mjs
+  "1a7a0ea033cc647d47f099a2732065045a1f267ad55ca5f9b59f07f33234cf0a", // .factory/hooks/engine.mjs
   "1e0d8302a6fb8cddf83f2532f2bf23c1a164de32ddacf7ef0690726d8cce91e5", // .factory/hooks/engine.mjs
   "289bb4097e10ee7631f9864ed819752b3be67bb108a264236502d3bb99218c5c", // .factory/hooks/engine.mjs
+  "295b309027ff7be78f6a7753aa009cebbb15d19c6af7415524a3088e95f4616c", // .factory/hooks/engine.mjs
   "4fc18069ebcc736f2f5b3a7767b1e2f632a70fc0da9e36d70aeda5bf2a435a8f", // .factory/hooks/engine.mjs
   "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508", // .factory/hooks/engine.mjs
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
   "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
   "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
+  "b14dc033c49b7ee25adcf8515f3cfa620b8b056fa5494026f089be61a64be4a9", // .factory/hooks/engine.mjs
   "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b", // .factory/hooks/engine.mjs
   "cdddae08aded3c71010368b13879bbe40b2c120109e3488b47511fc9ccd5895d", // .factory/hooks/engine.mjs
   "d32395c657e8730f5ff60bad12d3550dce42dfccfc23a334f112d37a2bf5ad48", // .factory/hooks/engine.mjs
@@ -2131,6 +2230,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "24f2de6e0d09a0e7af2d98e7729aac6d68fedbd5afbd84e61abbf32a413eecc1", // basic
   "291c91b112b8b8051fdf718e67adb8955ed42ded764d5ceaba4a4626c4386107", // basic
   "2c65437ac039787282ed195f9e2bfbf462f5f5a81f0fe0b827811ddc34c8a965", // basic
+  "333e99536151eb901332ab8cba4843302e1d2dc24eea82958bb1d5cfede9a549", // basic
   "339ffc942af04e256115ef92431f0a6216024d47089733930cdcbe19ced12b7d", // basic
   "375f0143188d662c3c530d04402cf8896879c8bd100e47305c6179fb79709cf9", // basic
   "4e2e2dab24263e1a84ed36d357e79fd7426182e33c203e0d86a5b17f73480f75", // basic
@@ -2160,6 +2260,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "a81c08d8ed26fd6288a14ef66d7c0d000293c80d8adb9fecd8d9dab47ac7d88a", // basic
   "aa38ea982bab142d937fbe4e7994189f90adcf6f132a4f4db816ccd739dbcd5e", // basic
   "abc6670318457f8da5aa167524318d344c40a04675ef8daeca027a716bda5da5", // basic
+  "af29d0dd08c2f7b30565cd8336f44e1ff51a3458b5e5c9bfc784d5b1e6791d2f", // basic
   "ba1d72b759e3c0cec7a1499739a9c206bce5ac48254890c69f2cf10ec89f5a9a", // basic
   "c3e8bf7966fcbced40eb2745d3481fd741e6b88f36fda344afac52b5ba591309", // basic
   "c599f044fe873ecf9722785350e0bd30950c0f94c0017085d661f442784c6e67", // basic
@@ -2184,117 +2285,118 @@ const SHIPPED_AGREEMENT_LINES = [
   "010d4111368d", "016398c67852", "017378da834c", "017571b90d67", "017ce1a87459", "018a37cfa0c8",
   "0219d79fc956", "022adb205c7c", "023380a4dc6a", "02b1e3edf14b", "04a8989a57ac", "0516d1aa6de4",
   "052f1046f2ea", "053f161722cf", "05fd1a38b84d", "06604f6958c4", "066b425963c7", "069e701d246c",
-  "06cd57ae58ea", "06ed8fc3f1bc", "0742a850ec60", "07a5c4d42eac", "07f445af7a65", "086909a7c65e",
-  "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b", "09127585bdc0", "0a0635195048",
-  "0a0c9cd73ddb", "0a458c7a222f", "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0", "0c47d1096eb6",
-  "0cfb94b42c78", "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd", "0e8ff1a68979",
-  "0f79bec49551", "0f8cad1af12b", "0fd05b85433e", "100012fc9a45", "102f27a7750b", "10308bf9117e",
-  "103bdfabf175", "103be7378994", "104bd0bc1bc2", "10573df624f8", "10cded5550ab", "111bd265e1f3",
-  "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "129f43ef6508", "12e0eecad06e", "1308d33b1bb0",
-  "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d", "1567745c91fc",
-  "158a08841571", "1618da78d5ac", "1630915b3857", "1688396d8b7d", "16d5cf78f49f", "16de9763907d",
-  "178e96a4e02a", "17a6856d1e2e", "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "19c61cfbf7b8",
-  "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd",
-  "1b8976b77bc7", "1c435645d462", "1c4b4c57d430", "1c70d0d766e2", "1ca50efaf5a8", "1d322968da5d",
-  "1d626b621818", "1e5d60663879", "1f723ca6fec6", "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da",
-  "200170d079b4", "201b0d4823af", "203ba213de43", "20b2d6f08ca2", "20c4d9650176", "214f460d7e96",
-  "2270e122092d", "22c499257757", "22c8a009b6b3", "231739e95a46", "250787050e48", "25247689b427",
-  "263ab8494ac0", "26412017d54b", "26ceca0bcfd0", "2705ed21cf20", "27110d95d274", "273592289d94",
-  "274eb8ce6221", "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286d0b0d9c6a", "28b1d2bd6d05",
-  "290e73eef969", "2996964bfd91", "299ce2092012", "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608",
-  "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f", "2b5cea34c656", "2b70652b15c3", "2c75637e23e7",
-  "2d40da3289bf", "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a",
-  "2f791d48fa5e", "2fa950609d6e", "2fb773ec693c", "2fc36904441d", "3006ed5681b7", "309ff1255ea5",
-  "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce", "314a283090a3",
-  "31a54244b090", "32025ce1897a", "320cfb26a66b", "32461c51167d", "3262f71bd3cb", "32a8e4105a3d",
-  "3312ae4018b5", "33c23e68c076", "33f7512d26ed", "3540a2e1d3af", "35afa0867c83", "35bf276abd22",
-  "35e3c83bbebd", "35eb4a7e17e7", "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5", "37c2efa2fc8b",
-  "37f450494a8e", "3863391941b2", "387615c72f8f", "38dc870f533c", "396e02937487", "398310461c69",
-  "3a1004523950", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a",
-  "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1", "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11",
-  "3e21dcc28b66", "3ec1b262a2be", "3f460fcefe84", "3f76840cffac", "408939834968", "409bfbde6b2b",
-  "41230308174e", "4205124c97a0", "4267b732ae4f", "42ca0eee7d5b", "42eedc3cef11", "439cd4f704f2",
-  "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4", "44e679bb5a32", "4535553576e1",
-  "45459c0945dd", "4597158c6ee6", "45cfde32ede4", "46a4a8d65e69", "46b4b8950f37", "46f7b11836aa",
-  "4708affb2a97", "47dd403b295f", "488f437f115c", "49065325ade5", "49351ecbbaf9", "49691191b2e0",
-  "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9", "4a63d1621b1e", "4a79f7031284",
-  "4a9333a07a44", "4ab6b87da575", "4b886229c3bb", "4c7c7083c526", "4c894b9ce413", "4cf1d2127e37",
-  "4d35f2616768", "4dae949ccfe8", "4e8774561a7d", "4ed88df38b9c", "4f233e714315", "4f9df3196791",
-  "4fea7aa3ab24", "502cd03c2759", "50a254ff4205", "514284a5c749", "51b55436c4ce", "51f0e4b3954c",
-  "52273061c023", "5231de6b935c", "524b0896f399", "52a009225e33", "536691597cd5", "54b24376ee17",
-  "54cb547f7113", "54ef78fdeefc", "557a5784825b", "557dde286df5", "55a1d829ffcf", "562081e90ea8",
-  "563eca720163", "56ba313a9217", "575a9fc439b2", "57b25a6606ef", "580d4ca93b5e", "58381c9ac038",
-  "585ac3dab4ce", "585b13441c47", "58aa89f73000", "58eb1abed046", "5904f337a98c", "590eb91ebc9d",
-  "5916e13cb1ca", "598335250e11", "5a7ef0280d90", "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27",
-  "5bb33c04075e", "5c12cef16050", "5c3e156e908e", "5c733789efb6", "5d23813cc4da", "5d41acbbc89f",
-  "5d44e2334ab8", "5d661f13f5c9", "5d73f1558b44", "5d78c691f05f", "5ddc5d175bc6", "5e44322cb6fd",
-  "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091", "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3",
-  "607c2e689f0c", "60f730bc46b3", "610a6a74739e", "610d568cc9b6", "615db1e9f441", "61e06e3ae86b",
-  "61e98a40e291", "626aed294d65", "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3",
-  "643241e0fa66", "645b253cff2b", "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7",
-  "6556725fd52d", "65800ace6f14", "65826f9de27c", "66415173fd24", "666ae7354c21", "669123005658",
-  "669722191722", "68892c98d0c3", "68b9d81ec4b1", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b",
-  "6a84f194d250", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af",
-  "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb",
-  "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8",
-  "6f25aa29d991", "6fc4d4042187", "70b6ec178a6b", "720f904dcaf0", "72c592569db1", "72e61a32daf3",
-  "738607197341", "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "743be744ac24",
-  "745006c98cc8", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d", "75da855fbf31", "7690d74d87b9",
-  "76b4aedfcf98", "77388329f3db", "777aabc41766", "77d5336e75f4", "7856b83d2a18", "7880782ba5f1",
-  "79836cfa9c73", "79d502ddb7fb", "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928", "7bd0019699d0",
-  "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7dc81e159328", "7de494ccb416", "7eb42e003f25",
-  "7ecb492f380b", "7eeceee94969", "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662",
-  "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3",
-  "83c4a98e671c", "83d3457f4571", "84142f394dbc", "84165dddc091", "848887267657", "8509faa003a8",
-  "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86ef094532e5",
-  "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b", "8841e821e155", "88bb8d83f03b",
-  "88e826630b9d", "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659",
-  "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc",
-  "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cc805a89168", "8cc885a440e2",
-  "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e3efd8a3990",
-  "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "9062cc2044ae", "908f98a70fbd",
-  "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02", "923cf0199737", "92bdee6991a4",
-  "92dabe42bbed", "93136a2bb71b", "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02",
-  "944220bd1c06", "94b4eaf0996e", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5",
-  "9629b57aa25c", "969420caf53a", "96aefb8a0fe9", "96c2ca59be94", "9761f076aeb5", "97aa553c8699",
-  "97b8d370be12", "97d26a40de66", "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9965c732c054",
-  "99ad135b9480", "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b",
-  "9b9ed18c7ee5", "9ba1f528bf24", "9bbc06c2a568", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7",
-  "9d2158ebcbbc", "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd",
-  "9e3027b68126", "9e8b560dbe4b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e",
-  "a0e11a72e1b0", "a125c48c8b2f", "a13f503ad55a", "a1caad2293d3", "a1d969f73983", "a2924b0746f6",
-  "a29a8e0e7d25", "a2fd3bc9815d", "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a502ccfa98d5",
-  "a510e4a8bc23", "a512164311dc", "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a6d57aaf4795",
-  "a7322d578017", "a7c91889cec0", "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b",
-  "a9e344540c08", "abb5980c218c", "abf514c1b607", "ac74741a9a1f", "ad047d306d80", "adebb9dc93f3",
-  "ae3b4225558a", "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afc2dc1d82d2",
-  "afc79183e7d4", "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b0a473ec0bcd",
-  "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1ee7abe4436", "b22013ebfd4b", "b22478996e84",
-  "b28a023e8980", "b2d5cbcbbf9f", "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b",
-  "b385f8ebd6da", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488", "b53c5731149c",
-  "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b64d7f923ca3", "b6d295bae546", "b7a17cc56b1d",
-  "b7df376a07d9", "b85d3381ef94", "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66",
-  "b93aeb06e911", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9",
-  "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb", "bb7b8097cf95", "bbe19daedbad",
-  "bc6c89500fef", "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd7ebaefa745",
-  "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75", "beadedd7a38f",
-  "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf8605e222c3", "bf9a486a86b2",
-  "bfd8d2451b81", "c00fd3d57143", "c015fc5f96b2", "c05c499f3479", "c15853f50c7d", "c2466e0ef458",
-  "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e", "c319150f0de8", "c34b4ccf81f7", "c46e6dc04d20",
-  "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c52bacbb16be",
-  "c55e507b657d", "c5812d25587a", "c593cdba1c80", "c59f9bea5237", "c6192e5c7c92", "c691906c90e1",
-  "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d", "c88f564f63f9", "c898db77dd47",
-  "c916828c2ace", "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab85f6c4084", "cb748d9207b3",
-  "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c",
-  "ce1b000b404c", "ce350fdeb1eb", "ce5f5b8990ce", "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a",
-  "cfb90c807ad4", "d08635b4ab27", "d0af1aaab6b8", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1",
-  "d20a213ab420", "d324d2f4739c", "d3760c6756b5", "d3d35ee2c353", "d4a06f28fdf0", "d4a39c81f342",
-  "d4d45e19c469", "d50ba17064e2", "d547de1d13cb", "d586e0da3494", "d61f997d24cc", "d63fde3435de",
-  "d73a365afb36", "d84affcc334a", "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883",
-  "d8a4fcc9174f", "d9078a4b5db8", "d9ad6c4d2f1f", "d9ff4ab6100d", "db009ccb5af5", "db3d0aee0f1f",
-  "dbed26a7d51d", "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f",
-  "dd394e1918a1", "dd74b3a093f4", "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08",
-  "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c", "e0dbc9f57eba", "e104d343ad84", "e18d6a014863",
+  "06cd57ae58ea", "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60", "07a5c4d42eac", "07f445af7a65",
+  "086909a7c65e", "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b", "09127585bdc0",
+  "0a0635195048", "0a0c9cd73ddb", "0a458c7a222f", "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0",
+  "0c47d1096eb6", "0cfb94b42c78", "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd",
+  "0e8ff1a68979", "0f79bec49551", "0f8cad1af12b", "0fd05b85433e", "100012fc9a45", "102f27a7750b",
+  "10308bf9117e", "103bdfabf175", "103be7378994", "104bd0bc1bc2", "10573df624f8", "10cded5550ab",
+  "111bd265e1f3", "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "129f43ef6508", "12e0eecad06e",
+  "1308d33b1bb0", "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d",
+  "1567745c91fc", "158a08841571", "1618da78d5ac", "1630915b3857", "163b8dfd8fcb", "1688396d8b7d",
+  "16d5cf78f49f", "16de9763907d", "178e96a4e02a", "17a6856d1e2e", "182154c8449b", "182fe4f3da6d",
+  "18fa8493d63d", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a9b9e904213",
+  "1aec0be76c08", "1b01f2de33cd", "1b8976b77bc7", "1c435645d462", "1c4b4c57d430", "1c70d0d766e2",
+  "1ca50efaf5a8", "1d322968da5d", "1d626b621818", "1e5d60663879", "1f723ca6fec6", "1f892836b41d",
+  "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43", "20b2d6f08ca2",
+  "20c4d9650176", "214f460d7e96", "2270e122092d", "22c499257757", "22c8a009b6b3", "231739e95a46",
+  "250787050e48", "25247689b427", "263ab8494ac0", "26412017d54b", "26ceca0bcfd0", "2705ed21cf20",
+  "27110d95d274", "273592289d94", "274eb8ce6221", "276d7dccb414", "27d2fc081b4b", "27f4302b00de",
+  "286d0b0d9c6a", "28b1d2bd6d05", "290e73eef969", "2996964bfd91", "299ce2092012", "29cefd6d863d",
+  "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f", "2b5cea34c656",
+  "2b70652b15c3", "2c75637e23e7", "2d40da3289bf", "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3",
+  "2ed5bb6cdcad", "2f1257147a0a", "2f791d48fa5e", "2fa950609d6e", "2fb773ec693c", "2fc36904441d",
+  "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341",
+  "3119490fedce", "314a283090a3", "31a54244b090", "32025ce1897a", "320cfb26a66b", "32461c51167d",
+  "3262f71bd3cb", "32a8e4105a3d", "3312ae4018b5", "33c23e68c076", "33f7512d26ed", "3540a2e1d3af",
+  "35afa0867c83", "35bf276abd22", "35e3c83bbebd", "35eb4a7e17e7", "36f8d1bf9fa4", "378eae3a10f5",
+  "37aa88f371b5", "37c2efa2fc8b", "37f450494a8e", "3863391941b2", "387615c72f8f", "38dc870f533c",
+  "396e02937487", "398310461c69", "3a1004523950", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53",
+  "3befed8c86ba", "3c49e6dd317a", "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1", "3ddbdfba14de",
+  "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3ec1b262a2be", "3f460fcefe84", "3f76840cffac",
+  "408939834968", "409bfbde6b2b", "41230308174e", "4205124c97a0", "4267b732ae4f", "42ca0eee7d5b",
+  "42eedc3cef11", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4",
+  "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6", "45cfde32ede4", "46a4a8d65e69",
+  "46b4b8950f37", "46f7b11836aa", "4708affb2a97", "47dd403b295f", "488f437f115c", "49065325ade5",
+  "49351ecbbaf9", "49691191b2e0", "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9",
+  "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4b886229c3bb", "4c755db8f1fb",
+  "4c7c7083c526", "4c894b9ce413", "4cf1d2127e37", "4d35f2616768", "4dae949ccfe8", "4e8774561a7d",
+  "4ed88df38b9c", "4f233e714315", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759", "50a254ff4205",
+  "514284a5c749", "51b55436c4ce", "51f0e4b3954c", "52273061c023", "5231de6b935c", "524b0896f399",
+  "52a009225e33", "536691597cd5", "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "557a5784825b",
+  "557dde286df5", "55a1d829ffcf", "562081e90ea8", "563eca720163", "56ba313a9217", "575a9fc439b2",
+  "57b25a6606ef", "580d4ca93b5e", "58381c9ac038", "585ac3dab4ce", "585b13441c47", "58aa89f73000",
+  "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "598335250e11", "5a7ef0280d90",
+  "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e",
+  "5c733789efb6", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9", "5d73f1558b44",
+  "5d78c691f05f", "5ddc5d175bc6", "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091",
+  "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c", "60f730bc46b3", "610a6a74739e",
+  "610d568cc9b6", "615db1e9f441", "61e06e3ae86b", "61e98a40e291", "626aed294d65", "6314876b71b0",
+  "63a853665623", "63d3e0c126dd", "64276567e3f3", "643241e0fa66", "645b253cff2b", "645dddc3ad40",
+  "64f327ce1242", "650a45aca300", "65223164a5a7", "6556725fd52d", "65800ace6f14", "65826f9de27c",
+  "66415173fd24", "666ae7354c21", "669123005658", "669722191722", "68892c98d0c3", "68b9d81ec4b1",
+  "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a84f194d250", "6b4e28e94d91", "6bf9f3f273e6",
+  "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af",
+  "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77",
+  "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6fc4d4042187", "70b6ec178a6b",
+  "720f904dcaf0", "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8", "73c8fa918cb7",
+  "73cee641a53b", "73e869f54b48", "743be744ac24", "745006c98cc8", "74d952e7e7b2", "755a66b95cef",
+  "755e53e0fa9d", "75da855fbf31", "7690d74d87b9", "76b4aedfcf98", "77388329f3db", "777aabc41766",
+  "77d5336e75f4", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79d502ddb7fb", "79e8747457c8",
+  "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928", "7bd0019699d0", "7c632671f262", "7d4088883f4c",
+  "7d56aacebf84", "7dc81e159328", "7de494ccb416", "7eb42e003f25", "7ecb492f380b", "7eeceee94969",
+  "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4",
+  "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c", "83d3457f4571",
+  "84142f394dbc", "84165dddc091", "848887267657", "8509faa003a8", "85137cb42822", "851934486978",
+  "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9",
+  "876e936ea4b9", "87811ee4872b", "8841e821e155", "88bb8d83f03b", "88e826630b9d", "890791d6c77d",
+  "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a6525f70b45", "8a95e984ff96",
+  "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf",
+  "8c80f6c55eb2", "8ca0c6e1dd4c", "8cc805a89168", "8cc885a440e2", "8ccd46dfbe0e", "8cf8207d3e2e",
+  "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e3efd8a3990", "8f09a17be699", "8f3803139a9a",
+  "8f6387233f6c", "8f9b725a217c", "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528",
+  "9177e1b1daeb", "91a454d13a02", "923cf0199737", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b",
+  "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "94b4eaf0996e",
+  "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c", "969420caf53a",
+  "96aefb8a0fe9", "96c2ca59be94", "9761f076aeb5", "97aa553c8699", "97b8d370be12", "97d26a40de66",
+  "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9965c732c054", "99ad135b9480", "99d8eb3642f8",
+  "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24",
+  "9bbc06c2a568", "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc",
+  "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126",
+  "9e8b560dbe4b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0e11a72e1b0",
+  "a125c48c8b2f", "a13f503ad55a", "a1caad2293d3", "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25",
+  "a2fd3bc9815d", "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a502ccfa98d5", "a510e4a8bc23",
+  "a512164311dc", "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a6d57aaf4795", "a7322d578017",
+  "a7c91889cec0", "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08",
+  "abb5980c218c", "abf514c1b607", "ac74741a9a1f", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a",
+  "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afc2dc1d82d2", "afc79183e7d4",
+  "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b0a473ec0bcd", "b163433c5d5e",
+  "b164f6241da2", "b1bf6d35352a", "b1ee7abe4436", "b22013ebfd4b", "b22478996e84", "b28a023e8980",
+  "b2d5cbcbbf9f", "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da",
+  "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488", "b53c5731149c", "b54bcf7118dd",
+  "b631153981f0", "b6314dd2e573", "b64d7f923ca3", "b6d295bae546", "b7a17cc56b1d", "b7df376a07d9",
+  "b85d3381ef94", "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911",
+  "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9", "ba962064daf2",
+  "babb8eb9285f", "bac206fcebca", "baf660deaffb", "bb7b8097cf95", "bbe19daedbad", "bc6c89500fef",
+  "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd7ebaefa745", "bd8e15365c45",
+  "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75", "beadedd7a38f", "bec3ba489471",
+  "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81",
+  "c00fd3d57143", "c015fc5f96b2", "c05c499f3479", "c15853f50c7d", "c2466e0ef458", "c2b136d2addb",
+  "c2c70b5299bc", "c30201e3be1e", "c319150f0de8", "c34b4ccf81f7", "c46e6dc04d20", "c473785be330",
+  "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c52bacbb16be", "c55e507b657d",
+  "c5812d25587a", "c593cdba1c80", "c59f9bea5237", "c6192e5c7c92", "c691906c90e1", "c6e8e98abf10",
+  "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d", "c88f564f63f9", "c898db77dd47", "c916828c2ace",
+  "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab85f6c4084", "cb748d9207b3", "cb82e74c9e00",
+  "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c",
+  "ce350fdeb1eb", "ce5f5b8990ce", "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4",
+  "d08635b4ab27", "d0af1aaab6b8", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420",
+  "d324d2f4739c", "d3760c6756b5", "d3d35ee2c353", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469",
+  "d50ba17064e2", "d547de1d13cb", "d586e0da3494", "d61f997d24cc", "d63fde3435de", "d73a365afb36",
+  "d84affcc334a", "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f",
+  "d9078a4b5db8", "d9ad6c4d2f1f", "d9ff4ab6100d", "db009ccb5af5", "db3d0aee0f1f", "dbed26a7d51d",
+  "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1",
+  "dd74b3a093f4", "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08", "de9bf817aa12",
+  "dec126ebce45", "dee2ae0fe93c", "e0dbc9f57eba", "e104d343ad84", "e1710434913e", "e18d6a014863",
   "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019", "e272efc162c8", "e2a8d967b8f9",
   "e2ced98a6d3c", "e2e7b45891e9", "e51a90bfb0dc", "e6336a75f9b9", "e63dcf365f47", "e66761ac154a",
   "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4",
@@ -2307,9 +2409,9 @@ const SHIPPED_AGREEMENT_LINES = [
   "f34dc323f4c1", "f37d1e9332b5", "f3b7f6e7adfe", "f3cd38ac23b7", "f42a49d1e1e6", "f48bb8f0553d",
   "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710",
   "f69735ea7e02", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c", "f7e951976ebb",
-  "f8356fccc8d0", "f895596dd25b", "f93d8682a62c", "faf3fc60861e", "fc3db64d9c9c", "fc700e8e66e0",
-  "fd3e697324fb", "fd48ae99e332", "fdb842c32165", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c",
-  "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa",
+  "f8356fccc8d0", "f895596dd25b", "f93d8682a62c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c",
+  "fc700e8e66e0", "fd3e697324fb", "fd48ae99e332", "fdb842c32165", "fe3d1c77ff5e", "fea2779b177d",
+  "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa",
 ];
 // </generated>
 
@@ -4469,10 +4571,16 @@ function cmdGoalDone(root, positional) {
     !(session && t.session && t.session !== session && t.status !== "todo") &&
     t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
   );
-  if (open.length) {
+  // A target in the goal that is not met and does not wait on the user is still work.
+  const inScope = (id) => [...scope].some((m) => m.toUpperCase() === id.toUpperCase());
+  const climbing = allTargets(root).filter((t) => (all || inScope(t.item)) && !t.met && !t.stop);
+  if (open.length || climbing.length) {
+    const parts = [];
+    if (open.length) parts.push(`${open.map((t) => `${t.id} (${t.status})`).join(", ")} in ${[...new Set(open.map((t) => t.milestone))].join(", ")} can still be built.`);
+    for (const t of climbing) parts.push(`The target of ${t.item} is ${targetLine(t)}: ${FACTORY} target run ${t.item} after each change.`);
     fail(
       "goal-open",
-      `goal done is refused: ${open.map((t) => `${t.id} (${t.status})`).join(", ")} in ${[...new Set(open.map((t) => t.milestone))].join(", ")} can still be built. ` +
+      `goal done is refused: ${parts.join(" ")} ` +
         `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>".`,
       { command: `${FACTORY} next` },
     );
@@ -4515,7 +4623,11 @@ function cmdVerifyRun(root, positional, flags) {
   if (head.status !== 0 || !/^[a-f0-9]{40,64}$/.test((head.stdout || "").trim())) {
     fail("not-a-repository", "verify run needs a git repository with at least one commit; the receipt names the commit it tested", { command: "git log -1" });
   }
-  const revision = head.stdout.trim();
+  // A heavy check waits its turn before anything is measured, so the receipt names the tree
+  // the checks really ran on.
+  const heavy = Boolean(flags.heavy);
+  const lockWaitMs = heavy ? takeHeavyLock(root, commands.join(" && ")) : 0;
+  const revision = git("rev-parse", "HEAD").stdout.trim();
   // The tree is measured before the checks run, so a build output cannot change the answer.
   const status = git("status", "--porcelain", "--untracked-files=all").stdout || "";
   const worktree = status.trim()
@@ -4546,6 +4658,8 @@ function cmdVerifyRun(root, positional, flags) {
     environment,
     startedAt: startedAt.toISOString(),
     durationMs: Date.now() - startedAt.getTime(),
+    heavy,
+    lockWaitMs,
     checks,
     attestation: "executed",
   };
@@ -4564,6 +4678,300 @@ function cmdVerifyRun(root, positional, flags) {
     `verify run  ${receipt.result}  ${revision.slice(0, 7)}  worktree ${worktree === "clean" ? "clean" : "dirty " + worktree.slice(0, 12)}\n${lines.join("\n")}\n  wrote ${rel}\n  ${next}`,
   );
   if (failed.length) process.exit(1);
+}
+
+
+// ─────────────────────────────────────────── target: a measured goal and its score history
+
+// A milestone may name a score command and a threshold in a `target:` block. The CLI runs the
+// command the user agreed on, stores the number, and compares it with the user's threshold; it
+// judges nothing itself (D012). The ledger is tracked in git like the board: it is the record
+// of the climb, and a session on another machine continues from it.
+const TARGET_PLATEAU = 5;
+
+/** The `target:` block of a milestone's frontmatter, as raw `key: value` strings, or null. */
+function parseTarget(text) {
+  const m = text.match(FRONT_RE);
+  if (!m) return null;
+  const lines = m[1].split(/\r\n?|\n/);
+  const at = lines.findIndex((l) => /^target:\s*$/.test(l));
+  if (at < 0) return null;
+  const raw = {};
+  for (const line of lines.slice(at + 1)) {
+    const kv = line.match(/^\s+([A-Za-z][\w-]*):\s*(.*)$/);
+    if (!kv) break;
+    raw[kv[1]] = kv[2].trim().replace(/^(["'])(.*)\1$/, "$2");
+  }
+  return raw;
+}
+
+function checkTarget(raw) {
+  const count = (v, fallback) => (v === undefined || v === "" ? fallback : /^\d+$/.test(v) && Number(v) > 0 ? Number(v) : NaN);
+  const target = {
+    command: raw.command || "",
+    threshold: raw.threshold !== undefined && raw.threshold !== "" ? Number(raw.threshold) : NaN,
+    direction: raw.direction || "up",
+    plateau: count(raw.plateau, TARGET_PLATEAU),
+    cap: count(raw.cap, null),
+  };
+  const errors = [];
+  if (!target.command) errors.push("command is missing");
+  if (!Number.isFinite(target.threshold)) errors.push("threshold must be a number");
+  if (!["up", "down"].includes(target.direction)) errors.push("direction must be up or down");
+  if (Number.isNaN(target.plateau)) errors.push("plateau must be a whole number above 0");
+  if (Number.isNaN(target.cap)) errors.push("cap must be a whole number above 0");
+  return { target, error: errors.join(", ") };
+}
+
+// What decides success. The plateau limit and the run cap stay out: raising them is how the
+// user answers a stop, and that is not a changed target.
+function targetHash(t) {
+  return crypto.createHash("sha256").update(JSON.stringify([t.command, t.threshold, t.direction])).digest("hex");
+}
+
+function readLedger(root, id) {
+  const file = path.join(root, PATHS.targets, `${id}.jsonl`);
+  if (!fs.existsSync(file)) return [];
+  const lines = [];
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    try {
+      if (line.trim()) lines.push(JSON.parse(line));
+    } catch {}
+  }
+  return lines;
+}
+
+/** Where the climb of one milestone stands, or null when it has no target block. The climb is
+ *  the runs after the last `target reset`. */
+function targetState(root, milestone) {
+  const raw = parseTarget(fs.readFileSync(path.join(root, milestone.path), "utf8"));
+  if (!raw) return null;
+  const { target, error } = checkTarget(raw);
+  const id = milestone.id;
+  const entries = readLedger(root, id);
+  const reset = entries.findLastIndex((l) => l.reset);
+  const runs = entries.slice(reset + 1).filter((l) => !l.reset);
+  const hash = error ? null : targetHash(target);
+  const base = reset >= 0 ? entries[reset].hash : runs[0]?.hash;
+  const better = (a, b) => (target.direction === "down" ? a < b : a > b);
+  const meets = (n) => (target.direction === "down" ? n <= target.threshold : n >= target.threshold);
+  let best = null;
+  let bestAt = -1;
+  // A run that broke a case that passed before never becomes the best (B056).
+  runs.forEach((r, i) => {
+    if (r.regressions?.length) return;
+    if (best === null || better(r.score, best)) {
+      best = r.score;
+      bestAt = i;
+    }
+  });
+  const stale = runs.length ? runs.length - 1 - bestAt : 0;
+  const met = !error && best !== null && meets(best);
+  const changed = Boolean(hash && base && base !== hash);
+  const scores = runs.slice(-10).map((r) => r.score).join(", ");
+  const kept = bestAt >= 0 && runs[bestAt].revision ? `, revision ${runs[bestAt].revision.slice(0, 7)}` : "";
+  const standing = `best ${best} of ${target.threshold} (scores: ${scores})`;
+  const regressions = runs.at(-1)?.regressions || [];
+  let stop = null;
+  if (error) {
+    stop = { reason: "invalid", question: `${id} target block is not valid: ${error}. Fix the block in ${milestone.path} - default: I run no climb until it is fixed` };
+  } else if (changed) {
+    stop = {
+      reason: "changed",
+      question: `${id} target changed after its first run: the command, threshold or direction differs. Start a new climb on the new target (${FACTORY} target reset ${id}), or put the old block back? - default: I run nothing until you answer`,
+    };
+  } else if (regressions.length) {
+    // An old win that breaks stops the climb, also when the target was met before (B056).
+    const one = regressions.length === 1;
+    stop = {
+      reason: "regression",
+      question: `${id} target regression: the last run broke ${one ? "a case" : "cases"} that passed before: ${regressions.join(", ")}. Fix ${one ? "it" : "them"} and start a new climb (${FACTORY} target reset ${id}), or stop? - default: I stop the climb and keep the best run${kept}`,
+    };
+  } else if (!met && target.cap && runs.length >= target.cap) {
+    stop = {
+      reason: "cap",
+      question: `${id} target hit its run cap: ${runs.length} runs of ${target.cap}, ${standing}. Raise the cap or stop? - default: I stop the climb and keep the best run${kept}`,
+    };
+  } else if (!met && stale >= target.plateau) {
+    stop = {
+      reason: "plateau",
+      question: `${id} target plateau: ${stale} runs with no new best, ${standing}. Keep climbing, change the approach, or stop? - default: I stop the climb and keep the best run${kept}`,
+    };
+  }
+  return {
+    item: id,
+    title: milestone.title,
+    path: milestone.path,
+    ledger: `${PATHS.targets}${id}.jsonl`,
+    target,
+    hash,
+    entries: entries.length,
+    runs,
+    best,
+    met,
+    stale,
+    changed,
+    regressions,
+    stop,
+    meets,
+  };
+}
+
+function targetLine(s) {
+  if (s.met) return `met, best ${s.best} of ${s.target.threshold}`;
+  if (s.best === null) return `not met, no run yet (threshold ${s.target.threshold})`;
+  return `not met, best ${s.best} of ${s.target.threshold}`;
+}
+
+// The parts of a state a reader wants; the comparison function stays inside.
+const targetBody = ({ meets, ...s }) => s;
+
+function allTargets(root) {
+  return readMilestones(root).map((m) => targetState(root, m)).filter(Boolean);
+}
+
+function findMilestone(root, id) {
+  if (!id) fail("bad-args", `name the milestone: ${FACTORY} target run <milestone>`, { command: "factory help target" });
+  const m = readMilestones(root).find((x) => x.id.toUpperCase() === String(id).toUpperCase());
+  if (!m) fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
+  return m;
+}
+
+function requireTarget(root, milestone) {
+  const s = targetState(root, milestone);
+  if (!s) {
+    fail("no-target", `${milestone.id} has no target: block in ${milestone.path}`, { command: "factory help target" });
+  }
+  return s;
+}
+
+// A stop is a question for the user. In cloud mode it goes out once, however often it is met.
+function askTarget(root, s) {
+  if (readConfig(root).mode !== "cloud") return;
+  const file = path.join(root, PATHS.outbox);
+  const sent = fs.existsSync(file) && fs.readFileSync(file, "utf8").split("\n").some((l) => {
+    try {
+      const e = JSON.parse(l);
+      return e.ticket === s.item && e.text === s.stop.question;
+    } catch {
+      return false;
+    }
+  });
+  if (!sent) outboxAppend(root, { kind: "question", to: "requester", ticket: s.item, text: s.stop.question });
+}
+
+function cmdTargetRun(root, positional) {
+  const milestone = findMilestone(root, positional[0]);
+  const stopped = (s) => {
+    if (!s.stop) return;
+    askTarget(root, s);
+    out(
+      { status: "stopped", command: "target run", item: s.item, stop: s.stop, target: s.target },
+      `target run ${s.item}  stopped, nothing ran\n  ${s.stop.question}\n  This waits on the user. Ask once, then take the default.`,
+    );
+    process.exit(1);
+  };
+  const first = requireTarget(root, milestone);
+  stopped(first);
+  // A score run is a heavy check: it waits for the machine's heavy lock (F067). Another
+  // session can run the target while this one waits, so the state is read again after.
+  const lockWaitMs = takeHeavyLock(root, first.target.command);
+  const before = requireTarget(root, milestone);
+  stopped(before);
+  const { target } = before;
+  const opts = { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 };
+  // Same as verify run: a Mac that sleeps kills a long score run halfway.
+  const r = process.platform === "darwin"
+    ? spawnSync("caffeinate", ["-i", "/bin/sh", "-c", target.command], opts)
+    : spawnSync(target.command, { ...opts, shell: true });
+  const valid = (o) =>
+    o && typeof o === "object" && Number.isFinite(o.score) &&
+    (o.cases === undefined || (o.cases && typeof o.cases === "object" && !Array.isArray(o.cases) &&
+      Object.values(o.cases).every((v) => typeof v === "boolean" || Number.isFinite(v))));
+  let line = null;
+  for (const text of String(r.stdout || "").split("\n").reverse()) {
+    try {
+      const o = JSON.parse(text);
+      if (valid(o)) {
+        line = o;
+        break;
+      }
+    } catch {}
+  }
+  if (r.status !== 0 || !line) {
+    const why = r.status !== 0
+      ? `the score command exited ${r.status === null ? "on a signal" : r.status}`
+      : 'the score command printed no line like {"score": n, "cases": {...}}';
+    const tail = `${r.stdout || ""}${r.stderr || ""}`.slice(-1500).trimEnd();
+    if (JSON_MODE) out({ status: "error", command: "target run", item: before.item, error: { code: "no-score", message: why }, tail }, "");
+    else process.stderr.write(`error: ${why}; nothing was recorded\n${tail ? tail + "\n" : ""}`);
+    process.exit(1);
+  }
+  const cases = line.cases || {};
+  const passed = (v) => v === true || (typeof v === "number" && before.meets(v));
+  const won = new Set(before.runs.flatMap((run) => Object.entries(run.cases || {}).filter(([, v]) => passed(v)).map(([k]) => k)));
+  const regressions = [...won].filter((k) => !passed(cases[k])).sort();
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 30_000 });
+  const head = git("rev-parse", "HEAD");
+  const revision = head.status === 0 ? head.stdout.trim() : null;
+  // The board's own files change on every run, so they do not make the tree dirty.
+  const dirty = revision ? Boolean(git("status", "--porcelain", "--", ".", `:(exclude)${HOME}`).stdout.trim()) : null;
+  const entry = {
+    at: new Date().toISOString(),
+    revision,
+    dirty,
+    score: line.score,
+    cases,
+    hash: before.hash,
+    lockWaitMs,
+    ...(regressions.length ? { regressions } : {}),
+  };
+  const file = path.join(root, PATHS.targets, `${before.item}.jsonl`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify(entry) + "\n");
+  const s = targetState(root, milestone);
+  if (s.stop) askTarget(root, s);
+  const lines = [`target run ${s.item}  score ${line.score}  ${targetLine(s)}  (run ${s.runs.length})`, `  wrote ${s.ledger}`];
+  if (regressions.length) lines.push(`  regression: ${regressions.join(", ")} passed in an earlier run and ${regressions.length === 1 ? "fails" : "fail"} now. Fix ${regressions.length === 1 ? "it" : "them"} first.`);
+  if (s.stop) lines.push(`  stop: ${s.stop.question}`, "  This waits on the user. The stop hook lets the turn end.");
+  else if (s.met) lines.push(`  the target is met; ${FACTORY} goal done passes once the rest of the goal is finished`);
+  else lines.push(`  make one change toward the target, then ${FACTORY} target run ${s.item}`);
+  out(
+    { status: regressions.length ? "fail" : "ok", command: "target run", item: s.item, score: line.score, met: s.met, best: s.best, runs: s.runs.length, regressions, stop: s.stop, target: s.target, path: s.ledger },
+    lines.join("\n"),
+  );
+  if (regressions.length) process.exit(1);
+}
+
+function cmdTargetShow(root, positional) {
+  const states = positional[0] ? [requireTarget(root, findMilestone(root, positional[0]))] : allTargets(root);
+  if (!states.length) return out({ status: "ok", command: "target show", targets: [] }, "no milestone has a target: block");
+  const blocks = states.map((s) => {
+    const t = s.target;
+    const head = `${s.item}  ${s.title}  ${targetLine(s)}  (${t.direction}, ${s.runs.length} runs, plateau ${s.stale} of ${t.plateau}, ${t.cap ? `run cap ${t.cap}` : "no run cap"})`;
+    const rows = s.runs.map((r, i) => {
+      const all = Object.values(r.cases || {});
+      const ok = all.filter((v) => v === true || (typeof v === "number" && s.meets(v))).length;
+      return `  ${String(i + 1).padEnd(4)} ${String(r.score).padEnd(8)} ${`${ok}/${all.length}`.padEnd(6)} ${(r.revision || "-").slice(0, 7).padEnd(8)} ${r.at}` +
+        (r.regressions?.length ? `  regression: ${r.regressions.join(", ")}` : "");
+    });
+    return [head, ...(rows.length ? ["  run  score    cases  revision time", ...rows] : []), ...(s.stop ? [`  stop: ${s.stop.question}`] : [])].join("\n");
+  });
+  out({ status: "ok", command: "target show", targets: states.map(targetBody) }, blocks.join("\n\n"));
+}
+
+function cmdTargetReset(root, positional) {
+  const milestone = findMilestone(root, positional[0]);
+  const s = requireTarget(root, milestone);
+  if (s.stop?.reason === "invalid") fail("bad-target", s.stop.question);
+  const note = positional.slice(1).join(" ").trim();
+  const file = path.join(root, PATHS.targets, `${s.item}.jsonl`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify({ reset: true, at: new Date().toISOString(), hash: s.hash, ...(note ? { note } : {}) }) + "\n");
+  out(
+    { status: "ok", command: "target reset", item: s.item, path: s.ledger, ...(note ? { note } : {}) },
+    `${s.item} starts a new climb on its current target block\n  the runs before it stay in ${s.ledger}\n  next: ${FACTORY} target run ${s.item}`,
+  );
 }
 
 
@@ -4948,9 +5356,31 @@ function cmdNext(root, flags) {
 
   if (!unblocked.length) {
     record(null, null);
+    // A milestone target that is not met is work even with no ticket left: one change, then
+    // one scored run. A stopped climb is a question for the user, like a ticket wait.
+    const targets = allTargets(root);
+    const climbing = targets.find((t) => !t.met && !t.stop);
+    if (climbing) {
+      const reason = `${climbing.item} target ${targetLine(climbing)}${climbing.runs.length ? ` after ${climbing.runs.length} run${climbing.runs.length === 1 ? "" : "s"}` : ""}.`;
+      const hint = `Make one change toward the target, then ${FACTORY} target run ${climbing.item}. It stores the score and says when the climb stops.`;
+      return say(
+        {
+          action: "climb",
+          item: climbing.item,
+          title: climbing.title,
+          path: climbing.path,
+          reason,
+          hint,
+          target: { threshold: climbing.target.threshold, best: climbing.best, runs: climbing.runs.length, entries: climbing.entries, regressions: climbing.regressions },
+        },
+        `climb ${climbing.item}  ${climbing.title}\n  ${reason}\n  ${hint}`,
+      );
+    }
+    const asking = targets.filter((t) => t.stop);
+    for (const t of asking) waiting.push({ id: t.item, waitingOn: t.stop.question, target: true });
     // No open work at all is not a dead end: it means the work has not been written
     // down yet. Say so, and say what to do about it.
-    if (!open.length) {
+    if (!open.length && !asking.length) {
       const fresh = tickets.length === 0;
       const reason = fresh
         ? "No tickets yet."
@@ -5012,14 +5442,15 @@ function cmdNext(root, flags) {
         action: "stop",
         item: null,
         reason,
-        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn })) } : {}),
+        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.target ? { kind: "target" } : {}) })) } : {}),
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
         ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
         hint: waiting.length
-          ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.`
+          ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
+            (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "")
           : theirs.length
             ? `Everything left belongs to somebody else. ${FACTORY} next --as <your name> if one of these is yours, or ${FACTORY} ticket own <id> --clear to take it back.`
             : held.length
@@ -5030,7 +5461,8 @@ function cmdNext(root, flags) {
                 ? `${FACTORY} ticket block <id> --clear on one ticket of the cycle, then ${FACTORY} next.`
                 : `${FACTORY} ticket list`,
       },
-      `stop\n  ${reason}`,
+      // One line for each reason, so two waits never run together.
+      `stop\n  Nothing unblocked.\n  ${parts.join("\n  ")}`,
     );
   }
 
@@ -5147,6 +5579,55 @@ function doneHours(root, tickets) {
     .map((s) => (s.done - (s.started ?? s.first)) / 3600_000);
 }
 
+/** What slows the agents down, as numbers only (F068, D012): the heavy lock wait and the check
+ *  time from the verify receipts and the target ledgers, the slowest check, each check command
+ *  that went red, the waits on the user, the usage-limit stops and the state of each target. */
+function blockerNumbers(root, waiting, limited) {
+  const dir = path.join(root, PATHS.artifacts);
+  const receipts = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((f) => /^verify-.+\.json$/.test(f)).sort().flatMap((f) => {
+    try {
+      const r = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+      return Array.isArray(r.checks) ? [{ ...r, path: `${PATHS.artifacts}${f}` }] : [];
+    } catch {
+      return [];
+    }
+  });
+  const targets = allTargets(root);
+  const ms = (n) => (Number.isFinite(n) ? n : 0);
+  let lockWaitMs = 0;
+  let checkMs = 0;
+  let slowest = null;
+  const byCommand = new Map();
+  for (const r of receipts) {
+    lockWaitMs += ms(r.lockWaitMs);
+    for (const c of r.checks) {
+      checkMs += ms(c.durationMs);
+      if (!slowest || ms(c.durationMs) > slowest.durationMs) slowest = { command: c.command, durationMs: ms(c.durationMs), receipt: r.path };
+      const n = byCommand.get(c.command) || { command: c.command, red: 0, runs: 0 };
+      n.runs++;
+      if (c.exitCode !== 0) n.red++;
+      byCommand.set(c.command, n);
+    }
+  }
+  for (const t of targets) for (const e of readLedger(root, t.item)) lockWaitMs += ms(e.lockWaitMs);
+  return {
+    receipts: receipts.length,
+    lockWaitMs,
+    checkMs,
+    slowest,
+    red: [...byCommand.values()].filter((n) => n.red > 0).sort((a, b) => b.red - a.red || a.command.localeCompare(b.command)),
+    waiting: waiting.length,
+    limited: limited.length,
+    targets: targets.map((t) => ({
+      item: t.item,
+      state: t.stop ? t.stop.reason : t.met ? "met" : "climbing",
+      best: t.best,
+      threshold: t.target.threshold,
+      runs: t.runs.length,
+    })),
+  };
+}
+
 function cmdStatus(root) {
   const tickets = readTickets(root);
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
@@ -5166,7 +5647,11 @@ function cmdStatus(root) {
   // Work an agent can still build: blocked/ waits on the outside world.
   const left = open.filter((t) => t.status !== "blocked").length;
   const estimate = median === null ? null : { open: left, medianHours: round(median), hours: round(median * left), from: hours.length };
-  const waiting = open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn }));
+  // A target that stopped is a question for the user, like a ticket wait (B057).
+  const waiting = [
+    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn })),
+    ...allTargets(root).filter((t) => t.stop).map((t) => ({ item: t.item, on: t.stop.question, kind: "target" })),
+  ];
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
     try {
@@ -5188,7 +5673,21 @@ function cmdStatus(root) {
     : "  estimate: no estimate yet - no done ticket has a start and an end in git history");
   lines.push("  waiting on the user:", ...(waiting.length ? waiting.map((w) => `    ${w.item.padEnd(6)} ${w.on}`) : ["    nothing"]));
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
-  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited }, lines.join("\n"));
+  const blockers = blockerNumbers(root, waiting, limited);
+  const sec = (n) => `${(n / 1000).toFixed(1)} s`;
+  lines.push(
+    "  what slows the work:",
+    `    heavy lock wait: ${sec(blockers.lockWaitMs)}`,
+    `    check time: ${sec(blockers.checkMs)} over ${blockers.receipts} receipt${blockers.receipts === 1 ? "" : "s"}`,
+    `    slowest check: ${blockers.slowest ? `${sec(blockers.slowest.durationMs)}  ${blockers.slowest.command}  (${blockers.slowest.receipt})` : "none"}`,
+    `    red checks:${blockers.red.length ? "" : " none"}`,
+    ...blockers.red.map((n) => `      ${n.command}  red ${n.red} of ${n.runs} runs`),
+    `    waits on the user: ${blockers.waiting}`,
+    `    usage-limit stops: ${blockers.limited}`,
+    `    targets:${blockers.targets.length ? "" : " none"}`,
+    ...blockers.targets.map((t) => `      ${t.item.padEnd(6)} ${t.state}  best ${t.best ?? "-"} of ${t.threshold}, ${t.runs} run${t.runs === 1 ? "" : "s"}`),
+  );
+  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited, blockers }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── help
@@ -5233,13 +5732,19 @@ const HELP = {
     usage: 'factory goal done "<what you finished>"\nfactory goal continue',
     summary: "Say this session's goal is finished. The stop hook then lets this session end; other sessions are untouched.",
     detail:
-      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means (D108): it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
+      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. A milestone target that is not met counts as such work until it is met or waits on the user (factory help target). Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means (D108): it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
   },
   verify: {
-    usage: 'factory verify run [--scope repository|<paths>] [--label <name>] "<command>"...',
+    usage: 'factory verify run [--heavy] [--scope repository|<paths>] [--label <name>] "<command>"...',
     summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
     detail:
-      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes the heavy lock first, so one heavy check runs at a time on this machine. The lock is the file /tmp/factory-heavy-<uid>.lock (on Windows, factory-heavy.lock in the temp folder of the user), shared by every project and every session of the user on the machine, whatever TMPDIR says. The environment variable FACTORY_HEAVY_LOCK_FILE names another lock file; tests use it to get a lock of their own. A process that cannot write the lock stops with error heavy-lock. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+  },
+  target: {
+    usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',
+    summary: "Climb toward a measured target: run the milestone's score command, store the score, and say when to stop.",
+    detail:
+      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. A run is a heavy check: it waits for the heavy lock first, the same lock as verify run --heavy (factory help verify). It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases, a SHA-256 of the command, threshold and direction, and lockWaitMs, the milliseconds it waited for the lock. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded and named, it exits 1, it never becomes the best run, and it stops the climb, also when the target was met before. The climb stops by itself and becomes a question for the user, with a default: at a regression, at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target; it clears a plateau or cap stop. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets.",
   },
   pause: {
     usage: "factory pause",
@@ -5251,13 +5756,13 @@ const HELP = {
     usage: "factory next [--as <owner>] [--session <id>] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. Every result carries a hint with the exact next command.",
   },
   status: {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question. The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. --json returns the same data: inProgress, milestones, estimate (or null), waiting and limited.",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets).",
   },
   session: {
     usage: 'factory session limited [--session <id>] [--until <time>] [--note "<text>"]',
@@ -5401,6 +5906,14 @@ function main(argv) {
       const sub = positional.shift();
       if (sub === "run") return cmdVerifyRun(root, positional, flags);
       return fail("bad-args", "verify takes: run", { command: "factory help verify" });
+    }
+    case "target": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "run") return cmdTargetRun(root, positional);
+      if (sub === "show") return cmdTargetShow(root, positional);
+      if (sub === "reset") return cmdTargetReset(root, positional);
+      return fail("bad-args", "target takes: run, show, reset", { command: "factory help target" });
     }
     case "report":
       return cmdReport(requireRoot(flags), positional, flags);

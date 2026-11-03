@@ -11,7 +11,8 @@
 //            timeoutMs }], sharedGoalMarker, maxContinuations }
 //   output { kind: "allow", status? }   // status: one line for the user, wakes no one
 //          | { kind: "say", key, text }   // once per situation, soft
-//          | { kind: "push", reason }     // hard, steers the next turn
+//          | { kind: "push", reason }     // hard, steers the next turn; a target climb is
+//                                           // pushed once per new scored run
 //
 // It decides nothing about the project: it asks ./factory next and relays the answer.
 import fs from "node:fs";
@@ -214,7 +215,7 @@ export function decide(input) {
   // Speak when the situation has changed since the last thing said, and stay quiet while it
   // holds. The store is a small per-session map of keys already said, so situations that
   // alternate are each said exactly once.
-  const sayOnce = (key, text) => {
+  const sayOnce = (key, text, kind = "say") => {
     let said = {};
     try {
       said = JSON.parse(fs.readFileSync(spoken, "utf8")) || {};
@@ -223,7 +224,7 @@ export function decide(input) {
     said[key] = true;
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(spoken, JSON.stringify(said));
-    return { kind: "say", key, text };
+    return kind === "push" ? { kind: "push", reason: text } : { kind: "say", key, text };
   };
 
   // A turn that ends while background work runs is a pause, not a stop: the job's own report
@@ -297,6 +298,23 @@ export function decide(input) {
     return ALLOW;
   }
 
+  // A milestone target that is not met is work with no ticket: one change, then one scored
+  // run. The push is keyed to the ledger, so it is said once per new run (D022). An agent
+  // that stops without a new run is not pushed again. A target stopped at a regression, a
+  // plateau, its run cap or a change comes back from next as a wait on the user, below.
+  if (next.action === "climb") {
+    return sayOnce(
+      `climb:${next.item}:${next.target?.entries ?? 0}`,
+      [
+        `${next.reason}`,
+        next.hint,
+        "",
+        "Stop only when the target is met, or the climb stops at a regression, its plateau, run cap or a changed target - target run then records the question for the user.",
+      ].join("\n"),
+      "push",
+    );
+  }
+
   // Anything other than work to do is a legitimate place to stop: an empty board needs the
   // user, and a blocked board cannot progress.
   if (next.action !== "implement") {
@@ -304,14 +322,23 @@ export function decide(input) {
     fs.rmSync(spoken, { force: true });
     const waiting = Array.isArray(next.waiting) ? next.waiting : [];
     if (!waiting.length) return ALLOW;
-    // One line the user reads at a glance. The questions live on the tickets.
+    // One line the user reads at a glance. The questions live on the tickets and the
+    // milestones: a target that stopped waits as its milestone (kind target).
+    const isTarget = (w) => w.kind === "target";
     if (waiting.length === 1) {
-      const on = String(waiting[0].on);
-      return waitLine(`your answer: ${waiting[0].item} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
+      const w = waiting[0];
+      let on = String(w.on);
+      // A target question starts with its milestone id. Say the id once.
+      if (on.startsWith(`${w.item} `)) on = on.slice(w.item.length + 1);
+      return waitLine(`your answer: ${isTarget(w) ? "milestone " : ""}${w.item} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
     }
+    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const targets = waiting.filter(isTarget).length;
+    const tickets = waiting.length - targets;
+    const what = [tickets ? count(tickets, "ticket") : "", targets ? count(targets, "milestone") : ""].filter(Boolean).join(" and ");
     const ids = waiting.slice(0, 3).map((w) => w.item).join(", ");
     const more = waiting.length > 3 ? ` and ${waiting.length - 3} more` : "";
-    return waitLine(`your answers to ${waiting.length} tickets: ${ids}${more}. ./factory status lists them`);
+    return waitLine(`your answers to ${what}: ${ids}${more}. ./factory status lists them`);
   }
 
   // The review gates are a per-project switch (the review-gates skill), and they decide who
