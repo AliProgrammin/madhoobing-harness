@@ -1,13 +1,13 @@
 ---
 id: M15
 title: Agents check repo claims and prove ready
-requires: []
+requires: [F059, F060, F061, F062, F063]
 ---
 
 ## Goal
 
-Agents in the harness and its 8 projects check a project's own rule files and docs before they
-trust them, say red flags before they build, and list their proof before they say "ready".
+Harness projects keep their own rules safe from updates, agents list their proof before "ready",
+and the user can start an adversarial review of any project at any time, at no cost to normal speed.
 
 Source: Agent Setup Audit v6, 3 Nov 2026
 (`~/beyon-graphify/artifacts/2026-11-01--agent-setup-audit--obj0/agent-setup-audit.html`), with
@@ -15,13 +15,11 @@ the corrections and answers in D134 and D135. No new hooks.
 
 ## Ships when
 
-- [ ] On a fixture repo with a false rule in its AGENTS.md and two reverse proxies, `adopt` marks
-      the rule FALSE and names the two proxies before it writes any ticket.
-- [ ] A high-risk boundary gets a red-team report next to the blind verify report, in Claude Code
-      and in Codex.
-- [ ] `factory update --dry-run` on each of the 8 harness projects says "refreshed" or
-      "already current" for AGENTS.md, never "kept as yours".
-- [ ] Each of the 8 projects lists the `red-team-review` skill, and its own rules sit in
-      `.factory/project.md`.
-- [ ] The installed app ships the same harness as `madhoob-harness/`, proved by `skills-check`
-      and `update-check`.
+- [ ] `factory update` refreshes `AGENTS.md` in each of the 8 harness projects, and each project's
+      own rules sit safe in `.factory/project.md` (F059, F063).
+- [ ] Agents ask before they bend a limit, keep warnings, and list their proof before "ready" (F060).
+- [ ] `/red-team-review` runs only when the user starts it, in Claude Code and Codex. On a fixture
+      repo with a false rule and two reverse proxies, it marks the rule FALSE and names both (F061).
+- [ ] The app ships the same harness as `madhoob-harness/`, proved by `skills-check` and
+      `update-check` (F062).
+- [ ] A normal ticket runs no new step: nothing in M15 starts on its own except the 3 rules.

@@ -1,0 +1,27 @@
+---
+id: F059
+title: Agreement splits: AGENTS.md is harness-only, project rules live in .factory/project.md
+milestone: M15
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+Each harness project keeps its own rules in `.factory/project.md`, so `factory update` can always bring `AGENTS.md` to the newest harness version without loss.
+
+## Done when
+
+- [ ] `factory init` on a new project writes `.factory/project.md` (a short scaffold), and the template `AGENTS.md` imports it near the top, so Claude Code, Codex, Cursor and OpenCode read it in each session. Proved by a CLI test.
+- [ ] `factory update` on a project whose `AGENTS.md` matches any shipped version rewrites it to the current version and leaves `.factory/project.md` untouched. Proved by a test.
+- [ ] `factory update` on a project whose `AGENTS.md` has extra lines does not overwrite it. It prints the extra lines and says to move them to `.factory/project.md`. After the lines move, the next update refreshes it. Proved by a test.
+- [ ] The Next.js block (`<!-- BEGIN:nextjs-agent-rules -->` to `<!-- END:nextjs-agent-rules -->`) and the skills region survive an update, and do not count as extra lines. Proved by a test.
+- [ ] A project adopted with `.factory/working-agreement.md` (its own AGENTS.md kept) still works, and `project.md` is not created twice.
+- [ ] `npm test` at the repo root passes, and the vendored `.factory/cli.mjs` matches `madhoob-harness/bin/factory.mjs` (D037).
+
+## Notes
+
+Decision D135 (memory). Code today: `refreshAgreement` and `strippedAgreement` in `madhoob-harness/bin/factory.mjs` (about line 2700), `placeAgreement` (about 1818), `SHIPPED_AGREEMENT_HASHES` and `PRIOR_AGREEMENT_HASHES`, `writeRegion`.
+On 3 Nov: Agentic-lab and igrafx-trial are "kept as yours"; workvivo, atlas-platform, cg-dev and rota hold an old shipped text; orlan-claude and beyonway-surf are current.
+

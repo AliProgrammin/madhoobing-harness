@@ -1,0 +1,23 @@
+---
+id: F060
+title: Three short rules: bent limits, warnings, proof before ready
+milestone: M15
+blocked-by: [F059]
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+Agents ask before they bend a limit, never cut a warning to stay short, and list their proof before they say ready.
+
+## Done when
+
+- [ ] The template `AGENTS.md`, the root `AGENTS.md` and `madhoobing-harness-ui/AGENTS.md` carry 3 rules: (1) bending a stated limit, budget or rule is always a question, or a `ticket wait` after the handoff; (2) a warning, a risk or an uncertainty is never cut to keep a reply short; (3) before "ready", "done" or "ship", list each command, its exit code, where it ran, and what was not checked.
+- [ ] The rules add 8 lines or fewer, in Simplified Technical English (`simple-english` lint passes on the new lines).
+- [ ] `npm test` passes, including the agreement tests and the shipped-hash list.
+
+## Notes
+
+Audit edits H2, H7, H15, cut to one line each where possible. Speed first (D135): no new step, no hook.
+
