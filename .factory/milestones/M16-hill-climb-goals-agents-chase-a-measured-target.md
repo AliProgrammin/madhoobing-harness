@@ -21,3 +21,22 @@ Source: Theo, "How To Give Claude Unlimited Usage" (28 Oct 2026), and the plan p
 - [ ] `judge` scores screenshots against reference images with a panel that never sees the plan.
 - [ ] Two `--heavy` checks never run at the same time on one Mac, and `status` shows the wait.
 - [ ] A project with no target runs exactly as before.
+
+## Parked findings
+
+From the blind verification on 2026-11-03 (`.factory/artifacts/verify-M16.md`):
+
+- The run that causes a plateau or cap stop exits 0. Only the next call exits 1.
+- A session that only ran `target run` (no ticket, no `goal continue`) can run `goal done` while
+  the target is not met.
+- `judge/score.mjs` reads from the first `{` to the last `}`. A judge answer with a brace in its
+  reasoning fails with "holds no JSON object".
+- `./factory skills list` inside a project does not show the optional skills, so a user there
+  cannot see that `judge` exists.
+- `status` shows nothing for a check that waits for the heavy lock right now.
+
+Proof rounds: 1
+
+## Evidence
+
+- 2026-11-03 .factory/artifacts/verify-M16.md - Blind verification round 1: 4 of 5 lines hold; regression stop fails
