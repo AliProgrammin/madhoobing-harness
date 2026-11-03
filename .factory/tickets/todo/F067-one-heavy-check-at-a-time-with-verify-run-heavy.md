@@ -1,0 +1,23 @@
+---
+id: F067
+title: One heavy check at a time with verify run --heavy
+milestone: M16
+blocked-by: [F062]
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+Parallel sessions never run two heavy builds at once on one Mac, and the time lost to waiting is visible.
+
+## Done when
+
+- [ ] `verify run --heavy` and `target run` take one lock per machine, in the system temp folder.
+- [ ] Two parallel `verify run --heavy "sleep 2"` calls take about 4 s, not 2 s, and the second receipt records a wait of about 2 s.
+- [ ] A lock left by a killed process is freed (same rule as D036). Without `--heavy`, nothing waits. `npm test` passes.
+
+## Notes
+
+Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D135.
+

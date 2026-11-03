@@ -1,0 +1,25 @@
+---
+id: F064
+title: A milestone can carry a target with a score history
+milestone: M16
+blocked-by: [F062]
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+A milestone can name a score command and a threshold, and each run of that command is stored, so an agent can climb toward a number.
+
+## Done when
+
+- [ ] A milestone file can carry a `target:` block: score command, threshold, direction (up or down), plateau limit (default 5), run cap.
+- [ ] `factory target run <milestone>` runs the command, reads one JSON line `{"score": n, "cases": {...}}`, and appends it with the full revision and time to `.factory/targets/<milestone>.jsonl`. `factory target show` prints the history.
+- [ ] A test target whose script prints 0.4, then 0.7, gives 2 ledger lines and "not met" against 0.9.
+- [ ] The stop engine pushes "target not met, best 0.7 of 0.9" while the goal has no open ticket, and says it once per new score (D022). At 0.9 or more, `goal done` passes and the push stops.
+- [ ] A project with no target block gets no new output and no new step. `npm test` passes.
+
+## Notes
+
+Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D135.
+
