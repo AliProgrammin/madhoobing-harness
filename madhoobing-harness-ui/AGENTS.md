@@ -184,7 +184,7 @@ you included. A line about something a user sees names the environment where it 
 ## Hill-climb goals
 A milestone can carry a `target:` block with a score command and a threshold. While the target is
 not met, `next` returns `climb`: make one change, then run `./factory target run <milestone>`.
-Fix a regression first. A plateau, the run cap or a changed target stops the climb and asks the
+A regression, a plateau, the run cap or a changed target stops the climb and asks the
 user. Do not change the threshold or the score command yourself. `factory help target` has the
 format.
 
