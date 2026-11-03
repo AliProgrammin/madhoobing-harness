@@ -1317,7 +1317,16 @@ function withBoardLock(root, fn) {
 // milliseconds this process waited; the lock goes when the process exits.
 function takeHeavyLock(root, what) {
   const lock = path.join(os.tmpdir(), "factory-heavy.lock");
-  const mine = JSON.stringify({ pid: process.pid, nonce: crypto.randomUUID(), root, command: what, since: new Date().toISOString() });
+  // A heavy check that a heavy check started (the test suite runs target run and verify run
+  // --heavy) already holds the lock through its parent. Waiting for it would never end.
+  const inherited = process.env.FACTORY_HEAVY_LOCK;
+  if (inherited) {
+    try {
+      if (JSON.parse(fs.readFileSync(lock, "utf8")).nonce === inherited) return 0;
+    } catch {}
+  }
+  const nonce = crypto.randomUUID();
+  const mine = JSON.stringify({ pid: process.pid, nonce, root, command: what, since: new Date().toISOString() });
   const began = Date.now();
   let told = false;
   for (;;) {
@@ -1359,6 +1368,9 @@ function takeHeavyLock(root, what) {
     }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   }
+  // The checks this process starts inherit the environment, so a nested heavy check sees
+  // that its parent holds the lock.
+  process.env.FACTORY_HEAVY_LOCK = nonce;
   // Release only a lock this process still owns (D036): a lock somebody freed and took over
   // is theirs.
   process.once("exit", () => {
@@ -5698,7 +5710,7 @@ const HELP = {
     usage: 'factory verify run [--heavy] [--scope repository|<paths>] [--label <name>] "<command>"...',
     summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
     detail:
-      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes the heavy lock first, so one heavy check runs at a time on this machine. The lock is the file factory-heavy.lock in the system temp folder, shared by every project on the machine. A second caller waits until the first one ends, then runs. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes the heavy lock first, so one heavy check runs at a time on this machine. The lock is the file factory-heavy.lock in the system temp folder, shared by every project on the machine. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
   },
   target: {
     usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',

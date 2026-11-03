@@ -15,7 +15,7 @@ const CLI = path.resolve(here, "../bin/factory.mjs");
 // on this machine never waits on a test.
 function env(tmp, extra = {}) {
   const e = { ...process.env, TMPDIR: tmp, ...extra };
-  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete e[k];
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION", "FACTORY_HEAVY_LOCK"]) if (!(k in extra)) delete e[k];
   return e;
 }
 
@@ -68,6 +68,19 @@ function deadPid() {
 }
 
 // ─────────────────────────────────────────── F067: one heavy check at a time
+
+test("F067: a heavy check started inside a heavy check does not wait for its own parent", () => {
+  const p = project();
+  // The full test suite runs under verify run --heavy and starts target run and verify run
+  // --heavy itself. Waiting for the parent's lock would hang it for ever.
+  const inner = `node ${JSON.stringify(CLI)} verify run --heavy --label inner --json "true"`;
+  const began = Date.now();
+  const r = spawnSync(process.execPath, [CLI, "verify", "run", "--heavy", "--label", "outer", "--json", inner], { cwd: p.dir, encoding: "utf8", env: env(p.tmp), timeout: 20_000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(Date.now() - began < 15_000, "the nested run waited for its parent");
+  assert.equal(receipt(p, "inner").lockWaitMs, 0);
+  assert.equal(fs.existsSync(p.lock), false, "the lock is gone after the outer run");
+});
 
 test("F067: two parallel verify run --heavy calls run one after the other and the second records its wait", async () => {
   const p = project();
