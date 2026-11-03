@@ -5,6 +5,7 @@ milestone: M16
 blocked-by: [F062]
 waiting-on:
 owner: agent
+session: 63b89d87-b743-43c7-8707-a00f9d99062b
 ---
 
 ## Goal
@@ -21,3 +22,6 @@ An open goal like "make it feel like Skate" starts only with a target the agent 
 
 Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 
+## Commits
+
+- 4f09ba5 M16 board: hill-climb goals milestone and tickets F064-F069

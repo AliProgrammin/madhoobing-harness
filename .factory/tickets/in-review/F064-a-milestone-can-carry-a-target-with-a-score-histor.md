@@ -27,3 +27,10 @@ Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 ## Commits
 
 - 4f09ba5 M16 board: hill-climb goals milestone and tickets F064-F069
+- d7ce43f board: F064 to in-progress, F065 to in-progress, F066 to in-progress
+- 24f85bc F064 F065 A milestone target with a score ledger, plateau, regression and change stops
+
+## Checks
+
+- 2026-11-03 green: nice npm test (593 pass, 0 fail, exit 0)
+- 2026-11-03 green: nice node --test madhoob-harness/test/target.test.mjs (14 pass)

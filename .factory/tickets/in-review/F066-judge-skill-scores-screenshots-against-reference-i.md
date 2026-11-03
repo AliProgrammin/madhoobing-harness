@@ -23,3 +23,17 @@ A goal with no plain test, like how a game looks, gets a score from a panel of f
 
 Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 
+## Checks
+
+- 2026-11-03 green: nice npm test (593 pass, 0 fail, exit 0)
+- 2026-11-03 green: nice node --test madhoob-harness/test/judge.test.mjs (4 pass); real 4-judge panel on a fixture
+
+## Commits
+
+- d7ce43f board: F064 to in-progress, F065 to in-progress, F066 to in-progress
+- 7e93e25 F066 Add the judge skill: a panel of fresh judges scores captures against reference images
+- 293f2b6 F066 judge names no model and uses specific drift keywords
+
+## Evidence
+
+- 2026-11-03 .factory/artifacts/judge-F066-fixture.md
