@@ -1,19 +1,19 @@
 {
   "scope": "repository",
   "result": "pass",
-  "revision": "421044a65262e546997851e8670e0a6398f83f82",
-  "worktree": "12a41ea82abc7c72a11355db9d4f4788d345e3ff7d13934699edad2fc906e879",
+  "revision": "4e98880c253d1464d9da5b0baf86c1b437d7f730",
+  "worktree": "clean",
   "environment": "darwin 24.6.0 arm64 node v22.22.3",
-  "startedAt": "2026-11-03T19:08:02.923Z",
-  "durationMs": 66480,
+  "startedAt": "2026-11-03T19:25:58.349Z",
+  "durationMs": 66288,
   "heavy": true,
   "lockWaitMs": 0,
   "checks": [
     {
       "command": "nice npm test",
       "exitCode": 0,
-      "durationMs": 66480,
-      "tail": "no new best record a wait with the score history and a default, and the engine goes quiet\n  ---\n  duration_ms: 926.526167\n  type: 'test'\n  ...\n# Subtest: F065: a raised plateau limit or target reset lets the climb go on\nok 571 - F065: a raised plateau limit or target reset lets the climb go on\n  ---\n  duration_ms: 861.244583\n  type: 'test'\n  ...\n# Subtest: F065: a case that passed before and fails now exits 1 and names inward-heelflip\nok 572 - F065: a case that passed before and fails now exits 1 and names inward-heelflip\n  ---\n  duration_ms: 587.499292\n  type: 'test'\n  ...\n# Subtest: F065: a lowered threshold after a run prints target changed in target run and in the stop engine\nok 573 - F065: a lowered threshold after a run prints target changed in target run and in the stop engine\n  ---\n  duration_ms: 575.28725\n  type: 'test'\n  ...\n# Subtest: F065: a changed command is a changed target too\nok 574 - F065: a changed command is a changed target too\n  ---\n  duration_ms: 372.554208\n  type: 'test'\n  ...\n# Subtest: F065: the run cap stops the push and asks the user\nok 575 - F065: the run cap stops the push and asks the user\n  ---\n  duration_ms: 640.465833\n  type: 'test'\n  ...\n# Subtest: F065: in cloud mode the stop question goes to the outbox once\nok 576 - F065: in cloud mode the stop question goes to the outbox once\n  ---\n  duration_ms: 339.121417\n  type: 'test'\n  ...\n1..576\n# tests 601\n# suites 0\n# pass 601\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 66220.950417"
+      "durationMs": 66287,
+      "tail": "regression, next waits on the user, the hook does not push, and the question names the case with a default\nok 580 - B056: after a regression, next waits on the user, the hook does not push, and the question names the case with a default\n  ---\n  duration_ms: 615.13575\n  type: 'test'\n  ...\n# Subtest: B056: a regression after the target was met stops too, and the run that broke a case is never the best\nok 581 - B056: a regression after the target was met stops too, and the run that broke a case is never the best\n  ---\n  duration_ms: 968.608375\n  type: 'test'\n  ...\n# Subtest: B056: help for target says a regression stops the climb and asks the user\nok 582 - B056: help for target says a regression stops the climb and asks the user\n  ---\n  duration_ms: 26.319458\n  type: 'test'\n  ...\n# Subtest: B057: status lists a target that waits under waiting on the user and counts it\nok 583 - B057: status lists a target that waits under waiting on the user and counts it\n  ---\n  duration_ms: 614.432333\n  type: 'test'\n  ...\n# Subtest: B057: the hook says milestone for a target wait and does not repeat the id\nok 584 - B057: the hook says milestone for a target wait and does not repeat the id\n  ---\n  duration_ms: 985.059917\n  type: 'test'\n  ...\n# Subtest: B057: next puts two waits on two lines\nok 585 - B057: next puts two waits on two lines\n  ---\n  duration_ms: 575.953\n  type: 'test'\n  ...\n1..585\n# tests 610\n# suites 0\n# pass 610\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 66099.5275"
     }
   ],
   "attestation": "executed"
