@@ -10,7 +10,7 @@ An agent can work for days toward a measured target, stops by itself when the sc
 improve or an old win breaks, and costs nothing when no target is set.
 
 Source: Theo, "How To Give Claude Unlimited Usage" (28 Oct 2026), and the plan page
-`.factory/plans/hill-climb-goals.html`. Defaults and order: D135. Starts after M15.
+`.factory/plans/hill-climb-goals.html`. Defaults and order: D137. Starts after M15.
 
 ## Ships when
 

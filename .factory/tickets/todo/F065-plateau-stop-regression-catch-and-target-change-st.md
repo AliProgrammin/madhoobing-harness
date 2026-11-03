@@ -20,5 +20,5 @@ A climb stops by itself when it wastes runs or breaks an old win, and the user d
 
 ## Notes
 
-Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D135.
+Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 

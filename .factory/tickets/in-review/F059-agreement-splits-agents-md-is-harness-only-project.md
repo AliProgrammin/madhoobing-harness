@@ -23,9 +23,14 @@ Each harness project keeps its own rules in `.factory/project.md`, so `factory u
 
 ## Notes
 
-Decision D135 (memory). Code today: `refreshAgreement` and `strippedAgreement` in `madhoob-harness/bin/factory.mjs` (about line 2700), `placeAgreement` (about 1818), `SHIPPED_AGREEMENT_HASHES` and `PRIOR_AGREEMENT_HASHES`, `writeRegion`.
+Decision D137 (memory). Code today: `refreshAgreement` and `strippedAgreement` in `madhoob-harness/bin/factory.mjs` (about line 2700), `placeAgreement` (about 1818), `SHIPPED_AGREEMENT_HASHES` and `PRIOR_AGREEMENT_HASHES`, `writeRegion`.
 On 3 Nov: Agentic-lab and igrafx-trial are "kept as yours"; workvivo, atlas-platform, cg-dev and rota hold an old shipped text; orlan-claude and beyonway-surf are current.
 
 ## Commits
 
 - 4e57b11 M15 board: milestone and tickets F059-F063
+- c8ab694 F059 AGENTS.md is harness-only; project rules live in .factory/project.md
+
+## Checks
+
+- 2026-11-03 green: nice npm test (566 pass, exit 0, run by the F059 agent and again after F060)

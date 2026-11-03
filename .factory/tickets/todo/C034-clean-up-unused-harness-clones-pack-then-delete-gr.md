@@ -14,7 +14,7 @@ The 34 unused harness clones from the Agent Setup Audit v6 (section 4) are saved
 ## Done when
 
 - [ ] Push group (2 old harness repos): pushed to their existing GitHub remotes, then deleted.
-- [ ] Client and other work (Repo and Pack groups, 16 folders): a local zip without node_modules, opened to check, then the folder deleted. Nothing goes to a new GitHub repo (D135).
+- [ ] Client and other work (Repo and Pack groups, 16 folders): a local zip without node_modules, opened to check, then the folder deleted. Nothing goes to a new GitHub repo (D137).
 - [ ] Delete group (15 folders): git worktrees removed with `git worktree remove`; `rota/backend` loses only its second `.factory/`.
 - [ ] Each group runs only after the user's yes for that group.
 

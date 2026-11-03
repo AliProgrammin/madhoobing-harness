@@ -23,5 +23,5 @@ You can start an adversarial review of any harness project with `/red-team-revie
 
 ## Notes
 
-Audit S1-S4, H8-H10 folded into one user-started skill (D135). `verify`, `adopt` and `grill` do not call it.
+Audit S1-S4, H8-H10 folded into one user-started skill (D137). `verify`, `adopt` and `grill` do not call it.
 

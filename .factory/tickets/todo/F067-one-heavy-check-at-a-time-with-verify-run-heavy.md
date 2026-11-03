@@ -19,5 +19,5 @@ Parallel sessions never run two heavy builds at once on one Mac, and the time lo
 
 ## Notes
 
-Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D135.
+Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 

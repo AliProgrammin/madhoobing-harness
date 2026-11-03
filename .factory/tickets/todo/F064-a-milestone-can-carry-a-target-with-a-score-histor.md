@@ -21,5 +21,5 @@ A milestone can name a score command and a threshold, and each run of that comma
 
 ## Notes
 
-Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D135.
+Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 

@@ -18,5 +18,5 @@ The user sees in one command what slows the agents down.
 
 ## Notes
 
-Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D135.
+Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 

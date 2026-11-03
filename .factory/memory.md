@@ -125,7 +125,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D131 2026-10-24 - Pages open in the app browser, enforced
 - D132 2026-10-24 - Artifacts read the whole project
 - D134 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
-- D136 2026-11-03 - Agent setup audit: scope, order, rollout and speed
+- D137 2026-11-03 - Agent setup audit: scope, order, rollout and speed
 
 ## Entries
 
@@ -906,6 +906,14 @@ Superseded by: D136
 Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches; AGENTS.md imports it; update never overwrites an edited AGENTS.md but names the extra lines to move; it keeps the Next.js block that next dev writes. Speed comes first: always on are only the project.md split, three short rules (a bent limit is a question, a warning is never cut, list the proof before ready) and the target loop when a milestone sets a target. red-team-review, with the repo trust check, ships in every project but only the user starts it (/red-team-review); the harness and agents never start it. judge runs only as the score command of a target the user set. One heavy build at a time applies only with --heavy. Order: M15 (audit) first, then hill-climb goals. Milestone A may extend engine.mjs; that is not a new hook. Clean-up packs client work into local zips; nothing goes to GitHub. Milestone A open questions take the recommended defaults: all 6 tickets, push until met or plateau or run cap, plateau 5 runs, judges are runtime subagents plus Codex when installed, remote VMs parked. Source: the user's answers, 3 Nov 2026.
 
 Supersedes: D135
+
+Superseded by: D137
+
+### D137 - 2026-11-03 - Agent setup audit: scope, order, rollout and speed
+
+Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches; AGENTS.md imports it; update never overwrites an edited AGENTS.md but names the extra lines to move; it keeps the Next.js block that next dev writes. Speed comes first: always on are only the project.md split, three short rules (a bent limit is a question, a warning is never cut, list the proof before ready) and the target loop when a milestone sets a target. red-team-review, with the repo trust check, ships in every project but only the user starts it (/red-team-review); the harness and agents never start it. judge runs only as the score command of a target the user set. One heavy build at a time applies only with --heavy. Order: M15 (audit) first, then hill-climb goals. Milestone A may extend engine.mjs; that is not a new hook. Clean-up packs client work into local zips; nothing goes to GitHub. Milestone A open questions take the recommended defaults: all 6 tickets, push until met or plateau or run cap, plateau 5 runs, judges are runtime subagents plus Codex when installed, remote VMs parked. Source: the user's answers, 3 Nov 2026. Default taken by the agent (reversible): in the instruction priority list, .factory/project.md ranks below product decisions in memory and above the general harness rules.
+
+Supersedes: D136
 
 # Try it yourself
 

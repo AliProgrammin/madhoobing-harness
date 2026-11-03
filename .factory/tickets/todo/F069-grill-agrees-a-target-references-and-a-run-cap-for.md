@@ -19,5 +19,5 @@ An open goal like "make it feel like Skate" starts only with a target the agent 
 
 ## Notes
 
-Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D135.
+Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 

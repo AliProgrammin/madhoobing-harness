@@ -11,7 +11,7 @@ and the user can start an adversarial review of any project at any time, at no c
 
 Source: Agent Setup Audit v6, 3 Nov 2026
 (`~/beyon-graphify/artifacts/2026-11-01--agent-setup-audit--obj0/agent-setup-audit.html`), with
-the corrections and answers in D134 and D135. No new hooks.
+the corrections and answers in D134 and D137. No new hooks.
 
 ## Ships when
 

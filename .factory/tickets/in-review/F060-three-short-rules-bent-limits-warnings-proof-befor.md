@@ -5,6 +5,7 @@ milestone: M15
 blocked-by: [F059]
 waiting-on:
 owner: agent
+session: 63b89d87-b743-43c7-8707-a00f9d99062b
 ---
 
 ## Goal
@@ -19,5 +20,12 @@ Agents ask before they bend a limit, never cut a warning to stay short, and list
 
 ## Notes
 
-Audit edits H2, H7, H15, cut to one line each where possible. Speed first (D135): no new step, no hook.
+Audit edits H2, H7, H15, cut to one line each where possible. Speed first (D137): no new step, no hook.
 
+## Checks
+
+- 2026-11-03 green: nice npm test (566 pass, 0 fail, exit 0)
+
+## Commits
+
+- a863bd3 F060 Three short rules: bent limits, warnings, proof before ready
