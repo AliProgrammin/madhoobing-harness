@@ -203,7 +203,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy"].includes(name)) {
       flags[name] = true;
     } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note"].includes(name)) {
       const value = argv[++i];
@@ -1310,6 +1310,74 @@ function withBoardLock(root, fn) {
   }
 }
 
+// One heavy check at a time on one machine (F067): parallel sessions that each start a full
+// build make the Mac too hot and slow for all of them. The lock is a file in the system temp
+// folder, so every project on the machine shares it. It names the pid of its holder, because a
+// heavy check can run for an hour and an age says nothing about a dead holder. Returns the
+// milliseconds this process waited; the lock goes when the process exits.
+function takeHeavyLock(root, what) {
+  const lock = path.join(os.tmpdir(), "factory-heavy.lock");
+  const mine = JSON.stringify({ pid: process.pid, nonce: crypto.randomUUID(), root, command: what, since: new Date().toISOString() });
+  const began = Date.now();
+  let told = false;
+  for (;;) {
+    try {
+      fs.writeFileSync(lock, mine, { flag: "wx" });
+      break;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+    let text = "";
+    let holder = null;
+    let age = 0;
+    try {
+      age = Date.now() - fs.statSync(lock).mtimeMs;
+      text = fs.readFileSync(lock, "utf8");
+      holder = JSON.parse(text);
+    } catch {}
+    // A lock with no readable pid is a holder that died between create and write, once it is
+    // older than a write can take.
+    const dead = holder && Number.isInteger(holder.pid) ? !pidAlive(holder.pid) : age > LOCK_STALE_MS;
+    if (dead) {
+      // Move the dead lock aside first: only one waiter wins the rename. If a live holder took
+      // the lock between the read and the rename, put it back.
+      const aside = `${lock}.${process.pid}`;
+      try {
+        fs.renameSync(lock, aside);
+        if (fs.readFileSync(aside, "utf8") !== text) {
+          try {
+            fs.linkSync(aside, lock);
+          } catch {}
+        }
+        fs.rmSync(aside, { force: true });
+      } catch {}
+      continue;
+    }
+    if (!told && !JSON_MODE) {
+      process.stderr.write(`waiting for the heavy lock${holder ? ` held by pid ${holder.pid}${holder.command ? ` (${holder.command})` : ""}` : ""}: one heavy check at a time on this machine\n`);
+      told = true;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+  // Release only a lock this process still owns (D036): a lock somebody freed and took over
+  // is theirs.
+  process.once("exit", () => {
+    try {
+      if (fs.readFileSync(lock, "utf8") === mine) fs.rmSync(lock, { force: true });
+    } catch {}
+  });
+  return Date.now() - began;
+}
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+
 // What the last `next` handed out, plus the board counts at that moment. `next` keeps it
 // to spot a stall; `ticket new` compares against it to spot a board that only grows.
 function readLastNext(root) {
@@ -1590,7 +1658,7 @@ const VERSION = "27";
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
-  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals",
+  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait",
   26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; update brings the subagents in .claude/agents/ like a hook, and init, create and update link .agents/skills to .claude/skills so Codex lists the harness skills; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
@@ -4527,7 +4595,11 @@ function cmdVerifyRun(root, positional, flags) {
   if (head.status !== 0 || !/^[a-f0-9]{40,64}$/.test((head.stdout || "").trim())) {
     fail("not-a-repository", "verify run needs a git repository with at least one commit; the receipt names the commit it tested", { command: "git log -1" });
   }
-  const revision = head.stdout.trim();
+  // A heavy check waits its turn before anything is measured, so the receipt names the tree
+  // the checks really ran on.
+  const heavy = Boolean(flags.heavy);
+  const lockWaitMs = heavy ? takeHeavyLock(root, commands.join(" && ")) : 0;
+  const revision = git("rev-parse", "HEAD").stdout.trim();
   // The tree is measured before the checks run, so a build output cannot change the answer.
   const status = git("status", "--porcelain", "--untracked-files=all").stdout || "";
   const worktree = status.trim()
@@ -4558,6 +4630,8 @@ function cmdVerifyRun(root, positional, flags) {
     environment,
     startedAt: startedAt.toISOString(),
     durationMs: Date.now() - startedAt.getTime(),
+    heavy,
+    lockWaitMs,
     checks,
     attestation: "executed",
   };
@@ -4750,15 +4824,22 @@ function askTarget(root, s) {
 
 function cmdTargetRun(root, positional) {
   const milestone = findMilestone(root, positional[0]);
-  const before = requireTarget(root, milestone);
-  if (before.stop) {
-    askTarget(root, before);
+  const stopped = (s) => {
+    if (!s.stop) return;
+    askTarget(root, s);
     out(
-      { status: "stopped", command: "target run", item: before.item, stop: before.stop, target: before.target },
-      `target run ${before.item}  stopped, nothing ran\n  ${before.stop.question}\n  This waits on the user. Ask once, then take the default.`,
+      { status: "stopped", command: "target run", item: s.item, stop: s.stop, target: s.target },
+      `target run ${s.item}  stopped, nothing ran\n  ${s.stop.question}\n  This waits on the user. Ask once, then take the default.`,
     );
     process.exit(1);
-  }
+  };
+  const first = requireTarget(root, milestone);
+  stopped(first);
+  // A score run is a heavy check: it waits for the machine's heavy lock (F067). Another
+  // session can run the target while this one waits, so the state is read again after.
+  const lockWaitMs = takeHeavyLock(root, first.target.command);
+  const before = requireTarget(root, milestone);
+  stopped(before);
   const { target } = before;
   const opts = { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 };
   // Same as verify run: a Mac that sleeps kills a long score run halfway.
@@ -4804,6 +4885,7 @@ function cmdTargetRun(root, positional) {
     score: line.score,
     cases,
     hash: before.hash,
+    lockWaitMs,
     ...(regressions.length ? { regressions } : {}),
   };
   const file = path.join(root, PATHS.targets, `${before.item}.jsonl`);
@@ -5550,16 +5632,16 @@ const HELP = {
       "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. A milestone target that is not met counts as such work until it is met or waits on the user (factory help target). Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means (D108): it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
   },
   verify: {
-    usage: 'factory verify run [--scope repository|<paths>] [--label <name>] "<command>"...',
+    usage: 'factory verify run [--heavy] [--scope repository|<paths>] [--label <name>] "<command>"...',
     summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
     detail:
-      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes the heavy lock first, so one heavy check runs at a time on this machine. The lock is the file factory-heavy.lock in the system temp folder, shared by every project on the machine. A second caller waits until the first one ends, then runs. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
   },
   target: {
     usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',
     summary: "Climb toward a measured target: run the milestone's score command, store the score, and say when to stop.",
     detail:
-      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases and a SHA-256 of the command, threshold and direction. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded, named and exits 1 - fix it first. The climb stops by itself and becomes a question for the user, with a default: at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets.",
+      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. A run is a heavy check: it waits for the heavy lock first, the same lock as verify run --heavy (factory help verify). It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases, a SHA-256 of the command, threshold and direction, and lockWaitMs, the milliseconds it waited for the lock. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded, named and exits 1 - fix it first. The climb stops by itself and becomes a question for the user, with a default: at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets.",
   },
   pause: {
     usage: "factory pause",

@@ -1,0 +1,135 @@
+// M16: one heavy check at a time on one machine (F067), and the numbers that show what slows
+// the agents down in factory status (F068).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.resolve(here, "../bin/factory.mjs");
+
+// Each test gets its own system temp folder, so its heavy lock is its own and a real session
+// on this machine never waits on a test.
+function env(tmp, extra = {}) {
+  const e = { ...process.env, TMPDIR: tmp, ...extra };
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete e[k];
+  return e;
+}
+
+function project(target = null) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "heavy-test-"));
+  const tmp = path.join(base, "tmp");
+  fs.mkdirSync(tmp);
+  const dir = path.join(base, "app");
+  const run = (args, extra) => {
+    const r = spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: "utf8", env: env(tmp, extra) });
+    return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+  };
+  const json = (args, extra) => {
+    const r = run([...args, "--json"], extra);
+    return { code: r.code, data: JSON.parse(r.stdout) };
+  };
+  assert.equal(spawnSync(process.execPath, [CLI, "create", dir, "--json"], { encoding: "utf8", env: env(tmp) }).status, 0);
+  if (target) {
+    const rel = json(["milestone", "new", "Climb"]).data.path;
+    const file = path.join(dir, rel);
+    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("requires: []\n", `requires: []\ntarget:\n${target}`));
+    fs.writeFileSync(path.join(dir, "score.mjs"), 'import fs from "node:fs";\nconsole.log(fs.readFileSync("score.json", "utf8").trim());\n');
+  }
+  const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "test@example.com");
+  git("config", "user.name", "Test");
+  git("add", "-A");
+  git("commit", "-qm", "F000 initial");
+  const lock = path.join(tmp, "factory-heavy.lock");
+  return { dir, tmp, lock, run, json };
+}
+
+// Runs the CLI without blocking the test, so two calls can overlap.
+function start(p, args) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [CLI, ...args, "--json"], { cwd: p.dir, env: env(p.tmp) });
+    let stdout = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.on("close", (code) => resolve({ code, data: JSON.parse(stdout) }));
+  });
+}
+
+const receipt = (p, label) => JSON.parse(fs.readFileSync(path.join(p.dir, ".factory/artifacts", `verify-${label}.json`), "utf8"));
+
+// A pid that no process has now: a child that already exited.
+function deadPid() {
+  const r = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" });
+  return Number(r.stdout);
+}
+
+// ─────────────────────────────────────────── F067: one heavy check at a time
+
+test("F067: two parallel verify run --heavy calls run one after the other and the second records its wait", async () => {
+  const p = project();
+  const began = Date.now();
+  const [a, b] = await Promise.all([
+    start(p, ["verify", "run", "--heavy", "--label", "a", "sleep 2"]),
+    start(p, ["verify", "run", "--heavy", "--label", "b", "sleep 2"]),
+  ]);
+  const took = Date.now() - began;
+  assert.equal(a.code, 0);
+  assert.equal(b.code, 0);
+  assert.ok(took >= 3800, `two heavy checks of 2 s took ${took} ms, so they overlapped`);
+  const waits = [receipt(p, "a"), receipt(p, "b")].map((r) => r.lockWaitMs).sort((x, y) => x - y);
+  assert.ok(waits[0] < 1000, `the first caller did not wait: ${waits[0]} ms`);
+  assert.ok(waits[1] >= 1500 && waits[1] < 4000, `the second caller waited about 2 s: ${waits[1]} ms`);
+  assert.equal(receipt(p, "a").heavy, true);
+  assert.ok(!fs.existsSync(p.lock), "the lock is gone after both runs");
+});
+
+test("F067: without --heavy, verify run never waits for the lock", () => {
+  const p = project();
+  // A live holder: this test process.
+  fs.writeFileSync(p.lock, JSON.stringify({ pid: process.pid, nonce: "other" }));
+  const began = Date.now();
+  const r = p.json(["verify", "run", "--label", "light", "true"]);
+  assert.equal(r.code, 0);
+  assert.ok(Date.now() - began < 3000);
+  assert.equal(receipt(p, "light").lockWaitMs, 0);
+  assert.equal(receipt(p, "light").heavy, false);
+  assert.ok(fs.existsSync(p.lock), "a light run leaves another holder's lock alone");
+});
+
+test("F067: a lock left by a dead process is freed", () => {
+  const p = project();
+  fs.writeFileSync(p.lock, JSON.stringify({ pid: deadPid(), nonce: "dead" }));
+  const began = Date.now();
+  const r = p.json(["verify", "run", "--heavy", "--label", "after-crash", "true"]);
+  assert.equal(r.code, 0);
+  assert.ok(Date.now() - began < 3000, "it did not wait for a dead holder");
+  assert.ok(!fs.existsSync(p.lock));
+});
+
+test("F067: a heavy run releases the lock only while it still owns it (D036)", () => {
+  const p = project();
+  // The check replaces the lock with one a live process holds.
+  const foreign = JSON.stringify({ pid: process.pid, nonce: "foreign" });
+  fs.writeFileSync(path.join(p.dir, "steal.mjs"), `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(p.lock)}, ${JSON.stringify(foreign)});\n`);
+  const r = p.json(["verify", "run", "--heavy", "--label", "stolen", "node steal.mjs"]);
+  assert.equal(r.code, 0);
+  assert.equal(fs.readFileSync(p.lock, "utf8"), foreign, "the other holder's lock stays");
+});
+
+test("F067: target run takes the same lock and its ledger line records the wait", async () => {
+  const p = project("  command: node score.mjs\n  threshold: 0.9\n");
+  fs.writeFileSync(path.join(p.dir, "score.json"), JSON.stringify({ score: 0.5 }));
+  const heavy = start(p, ["verify", "run", "--heavy", "--label", "first", "sleep 2"]);
+  // Let the heavy run take the lock first.
+  for (let i = 0; i < 100 && !fs.existsSync(p.lock); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(fs.existsSync(p.lock));
+  const climb = await start(p, ["target", "run", "M1"]);
+  assert.equal(climb.code, 0);
+  assert.equal((await heavy).code, 0);
+  const line = JSON.parse(fs.readFileSync(path.join(p.dir, ".factory/targets/M1.jsonl"), "utf8").trim());
+  assert.ok(line.lockWaitMs >= 1000, `the target run waited for the heavy check: ${line.lockWaitMs} ms`);
+});
