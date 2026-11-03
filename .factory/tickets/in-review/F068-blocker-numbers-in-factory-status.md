@@ -21,3 +21,12 @@ The user sees in one command what slows the agents down.
 
 Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 
+## Checks
+
+- 2026-11-03 green: ./factory verify run --heavy nice npm test: pass (601 tests), nice node --test madhoob-harness/test/heavy.test.mjs
+
+## Commits
+
+- 89276e3 board: F067 to in-progress, F068 to in-progress, F069 to in-progress
+- 4b06100 F068 Blocker numbers in factory status
+- 863818a F068 Record the M16 harness verification receipt

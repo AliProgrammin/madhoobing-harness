@@ -22,3 +22,12 @@ Parallel sessions never run two heavy builds at once on one Mac, and the time lo
 
 Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 
+## Checks
+
+- 2026-11-03 green: ./factory verify run --heavy nice npm test: pass (601 tests), nice node --test madhoob-harness/test/heavy.test.mjs
+
+## Commits
+
+- 89276e3 board: F067 to in-progress, F068 to in-progress, F069 to in-progress
+- f22d1df F067 One heavy check at a time with verify run --heavy
+- 421044a F067 A heavy check started by a heavy check does not wait for its parent
