@@ -401,6 +401,8 @@ function snapshot(dir) {
       const r = path.join(rel, e.name);
       if (r === ".git" || r === path.join(".factory", "state")) continue;
       if (e.isDirectory()) walk(r);
+      // A link, such as .agents/skills, is its target and not the files behind it.
+      else if (e.isSymbolicLink()) files[r] = `-> ${fs.readlinkSync(path.join(dir, r))}`;
       else files[r] = fs.readFileSync(path.join(dir, r), "utf8");
     }
   };

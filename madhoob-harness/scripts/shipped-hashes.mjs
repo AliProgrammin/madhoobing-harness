@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Writes the generated block of shipped-version hashes into bin/factory.mjs. `factory update`
-// replaces a hook or an agreement that matches one of these hashes, and keeps any other copy as
-// the user's. The hashes come from each version of each shipped file in the git history of the
-// templates, at each path the templates had, and from the templates on disk. A test fails when
-// the block in the CLI is not what this script writes. Run it after a change to a shipped hook
-// or to an agreement, then copy bin/factory.mjs to .factory/cli.mjs.
+// replaces a hook, a subagent or an agreement that matches one of these hashes, and keeps any
+// other copy as the user's. The hashes come from each version of each shipped file in the git
+// history of the templates, at each path the templates had, and from the templates on disk. A
+// test fails when the block in the CLI is not what this script writes. Run it after a change to
+// a shipped hook, subagent or agreement, then copy bin/factory.mjs to .factory/cli.mjs.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -79,10 +79,22 @@ const commitsTouching = (paths) =>
 /** The key the CLI gives one agreement line: the first 12 hex digits of its sha256. */
 const lineKey = (line) => sha256(line.trimEnd()).slice(0, 12);
 
-/** Path to the sorted, unique hashes of each version it shipped, keyed by "hooks" or "agreement",
- *  and the key of each non-blank line any agreement version shipped. */
+/** Each `<commit>:<path>` that holds a version of a file under one of these template folders. */
+function versionsUnder(folders) {
+  const specs = [];
+  let commit = null;
+  for (const line of git(["log", "--full-history", "-m", "--name-only", "--format=%H", "HEAD", "--", ...folders]).toString().split("\n")) {
+    if (/^[0-9a-f]{40}$/.test(line)) commit = line;
+    else if (line) specs.push(`${commit}:${line}`);
+  }
+  return [...new Set(specs)];
+}
+
+/** Path to the sorted, unique hashes of each version it shipped, keyed by "hooks", "agents" or
+ *  "agreement", and the key of each non-blank line any agreement version shipped. */
 export function shippedHashes() {
   const hooks = new Map();
+  const agents = new Map();
   const agreements = new Map();
   const lines = new Set();
   const addLines = (text) => {
@@ -95,6 +107,10 @@ export function shippedHashes() {
   const hookCommits = commitsTouching(hookSources.map((s) => s.at));
   const hookSpecs = hookCommits.flatMap((c) => hookSources.map((s) => ({ ...s, spec: `${c}:${s.at}` })));
   readObjects(hookSpecs.map((s) => s.spec)).forEach((bytes, i) => bytes && add(hooks, hookSpecs[i].rel, sha256(bytes)));
+
+  // The subagents in .claude/agents/, by whatever name each version had.
+  const agentSpecs = versionsUnder(TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/agents`));
+  readObjects(agentSpecs).forEach((bytes, i) => bytes && add(agents, `.claude/agents/${path.posix.basename(agentSpecs[i])}`, sha256(bytes)));
 
   const agreementSources = TEMPLATE_DIRS.flatMap((dir) => [`${dir}/basic/AGENTS.md`, `${dir}/marketing/AGENTS.md`, `${dir}/marketing/.template.json`]);
   const agreementCommits = commitsTouching(agreementSources);
@@ -114,6 +130,9 @@ export function shippedHashes() {
     return fs.existsSync(file) ? fs.readFileSync(file) : null;
   };
   for (const rel of hookRels) if (disk(`basic/${rel}`)) add(hooks, rel, sha256(disk(`basic/${rel}`)));
+  const agentsOnDisk = path.join(REPO, DISK_TEMPLATES, "basic/.claude/agents");
+  for (const name of fs.existsSync(agentsOnDisk) ? fs.readdirSync(agentsOnDisk) : [])
+    add(agents, `.claude/agents/${name}`, sha256(disk(`basic/.claude/agents/${name}`)));
   const basic = disk("basic/AGENTS.md").toString("utf8");
   add(agreements, "basic", sha256(stripped(basic)));
   addLines(basic);
@@ -121,12 +140,12 @@ export function shippedHashes() {
   const marketing = marketingAgreement(basic, disk("marketing/AGENTS.md").toString("utf8"), disk("marketing/.template.json")?.toString("utf8"));
   if (marketing) add(agreements, "marketing", sha256(stripped(marketing)));
 
-  return { hooks, agreements, lines };
+  return { hooks, agents, agreements, lines };
 }
 
 /** The block as the CLI carries it. Lines sort by label, then by hash, so a rerun is stable. */
 export function generatedBlock() {
-  const { hooks, agreements, lines: agreementLines } = shippedHashes();
+  const { hooks, agents, agreements, lines: agreementLines } = shippedHashes();
   const keys = [...agreementLines].sort();
   const rows = [];
   for (let i = 0; i < keys.length; i += 6) rows.push("  " + keys.slice(i, i + 6).map((k) => `"${k}",`).join(" "));
@@ -134,10 +153,13 @@ export function generatedBlock() {
     [...map].sort(([ha, la], [hb, lb]) => la.localeCompare(lb) || ha.localeCompare(hb)).map(([h, label]) => `  "${h}", // ${label}`);
   return [
     OPEN,
-    "// Each version of each shipped hook and of the agreement (skills region stripped), from the",
+    "// Each version of each shipped hook, subagent and agreement (skills region stripped), from the",
     "// git history of the templates and from the templates on disk.",
     "const SHIPPED_HOOK_HASHES = [",
     ...lines(hooks),
+    "];",
+    "const SHIPPED_AGENT_HASHES = [",
+    ...lines(agents),
     "];",
     "const SHIPPED_AGREEMENT_HASHES = [",
     ...lines(agreements),

@@ -67,6 +67,8 @@ function hashTree(dir) {
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const full = path.join(d, e.name);
       if (e.isDirectory()) walk(full);
+      // A link, such as .agents/skills, is its target and not the files behind it.
+      else if (e.isSymbolicLink()) files.push(path.relative(dir, full) + "->" + fs.readlinkSync(full));
       else files.push(path.relative(dir, full) + ":" + crypto.createHash("sha256").update(fs.readFileSync(full)).digest("hex"));
     }
   };
@@ -638,10 +640,10 @@ test("the project root stays the project's own", () => {
   const dir = project();
   const atRoot = fs.readdirSync(dir).sort();
   // only the shim, the agreement, the import that makes Claude Code read it, each host's
-  // own wiring folder, the git hooks git will not read from anywhere else, and the
-  // project's own files
+  // own wiring folder, the git hooks git will not read from anywhere else, the folder Codex
+  // reads skills from, and the project's own files
   assert.deepEqual(atRoot, [
-    ".claude", ".codex", ".cursor", ".factory", ".githooks", ".gitignore", ".opencode", "AGENTS.md", "CLAUDE.md", "README.md",
+    ".agents", ".claude", ".codex", ".cursor", ".factory", ".githooks", ".gitignore", ".opencode", "AGENTS.md", "CLAUDE.md", "README.md",
     "factory", "package.json", "test",
   ]);
 });
@@ -1223,7 +1225,7 @@ test("update from a project's own copy names every hook it could not put back", 
   assert.equal(r.code, 0);
   const data = JSON.parse(r.stdout);
   assert.equal(data.updated, false);
-  assert.deepEqual(data.notRefreshed, ["skills", "hooks", "outputStyles", "settings", "agreement"]);
+  assert.deepEqual(data.notRefreshed, ["skills", "agents", "hooks", "outputStyles", "settings", "agreement"]);
   assert.match(data.note, /hooks, output styles, settings and the agreement were left alone/);
   assert.deepEqual([...data.missing].sort(), [...hooks, "core.hooksPath"].sort());
   for (const rel of hooks) assert.ok(!fs.existsSync(path.join(dir, rel)), `${rel} was not created`);

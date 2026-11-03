@@ -1589,7 +1589,7 @@ const VERSION = "26";
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
-  26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
+  26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; update brings the subagents in .claude/agents/ like a hook, and init, create and update link .agents/skills to .claude/skills so Codex lists the harness skills; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
   23: "an allowed stop on many waits shows one short line with the count and the first ticket ids, not every question; trust the changed Codex hook with /hooks",
@@ -1760,6 +1760,8 @@ function cmdCreate(positional, flags) {
   };
 
   linkClaudeToAgents(dir);
+  const codexSkills = linkCodexSkills(dir);
+  const codexNote = codexSkillsNote(dir, codexSkills);
   refreshTemplateSupport(dir);
   rememberMarketingAgreement(dir);
   walk(dir);
@@ -1771,8 +1773,10 @@ function cmdCreate(positional, flags) {
   const gitHooks = enableGitHooks(dir);
 
   out(
-    { status: "ok", command: "create", template: ACTIVE_TEMPLATE, project: dir, files: created, gitHooks, layout: layout() },
+    { status: "ok", command: "create", template: ACTIVE_TEMPLATE, project: dir, files: created, gitHooks, codexSkills, layout: layout(),
+      ...(codexNote ? { codexSkillsNote: codexNote } : {}) },
     `created ${dir}\n\n${created.map((f) => "  " + f).join("\n")}\n\n` +
+      (codexNote ? `warning: ${codexNote}\n\n` : "") +
       `the harness lives in ${PATHS.home} - tickets, milestones, and memory.md are all in there\n\n` +
       (gitHooks === "pending"
         ? `the board commits itself once this is a git repo:\n  cd ${target} && ${HOOKS_PATH_HINT}\n\n`
@@ -1916,9 +1920,13 @@ function cmdUninstall(positional, flags) {
   // one the project wrote under its own name, stays.
   for (const name of new Set(templates.flatMap((t) => fs.existsSync(path.join(t, ".claude", "agents")) ? fs.readdirSync(path.join(t, ".claude", "agents")) : []))) {
     const rel = `.claude/agents/${name}`;
-    if (same(rel)) ours.push(rel);
+    if (same(rel) || (fs.existsSync(path.join(dir, rel)) && SHIPPED_AGENT_HASHES.includes(sha256(fs.readFileSync(path.join(dir, rel)))))) ours.push(rel);
     else if (fs.existsSync(path.join(dir, rel))) kept.push(`${rel} (yours or edited)`);
   }
+  // Only the link the harness made. The rest of .agents/ is never the harness's.
+  const codexAt = codexSkillsAt(dir);
+  if (codexAt?.kind === "ours") ours.push(CODEX_SKILLS);
+  else if (codexAt) kept.push(`${CODEX_SKILLS} (yours)`);
   if (same(OPENCODE_CONFIG)) ours.push(OPENCODE_CONFIG);
   else if (fs.existsSync(path.join(dir, OPENCODE_CONFIG))) kept.push(`${OPENCODE_CONFIG} (yours - our plugin entry is removed)`);
   if (same(settings)) ours.push(settings);
@@ -2010,7 +2018,7 @@ function cmdUninstall(positional, flags) {
   // nothing. Only ours is unset: a hooksPath naming any other folder was never ours to set.
   disableGitHooks(dir);
 
-  const emptied = [".githooks", ".codex", ".cursor", ".opencode/plugins", ".opencode", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude/agents", ".claude"];
+  const emptied = [".githooks", ".codex", ".cursor", ".opencode/plugins", ".opencode", ".claude/skills", ".claude/hooks", ".claude/output-styles", ".claude/agents", ".claude", ".agents"];
   for (const rel of emptied) {
     const full = path.join(dir, rel);
     try {
@@ -2032,16 +2040,16 @@ function cmdUninstall(positional, flags) {
 //
 // Only skills the project already has are rewritten: an optional skill left off stays off,
 // and a skill the project wrote itself is not the harness's to rewrite.
-const NO_TEMPLATES = `skills, hooks, output styles, settings and the agreement were left alone: ${PATHS.cli} has no copy of them to refresh from - run factory update from the harness, or use the app`;
+const NO_TEMPLATES = `skills, subagents, hooks, output styles, settings and the agreement were left alone: ${PATHS.cli} has no copy of them to refresh from - run factory update from the harness, or use the app`;
 // The surfaces that note covers, by their key in `surfaces`.
-const NOT_REFRESHED = ["skills", "hooks", "outputStyles", "settings", "agreement"];
+const NOT_REFRESHED = ["skills", "agents", "hooks", "outputStyles", "settings", "agreement"];
 
 function sha256(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex");
 }
 
 // <generated by scripts/shipped-hashes.mjs - do not edit>
-// Each version of each shipped hook and of the agreement (skills region stripped), from the
+// Each version of each shipped hook, subagent and agreement (skills region stripped), from the
 // git history of the templates and from the templates on disk.
 const SHIPPED_HOOK_HASHES = [
   "072f46e7ce062841f44f739d9f4aa571cf4b95ad847eb17f83288cbde6a5ce54", // .claude/hooks/keep-going.mjs
@@ -2108,6 +2116,9 @@ const SHIPPED_HOOK_HASHES = [
   "2b188d828b7b5fa717e16622ee2d29a14131b8f56f177cb9353c7b8576abd396", // .opencode/plugins/keep-going.js
   "30acb139ef80eb51c6fe1ac3149be3c2a72b8b49249da72542f41dfa22bc0c06", // .opencode/plugins/keep-going.js
   "726eecf474ccfd32d4058cc596a784a8339c7c2c374f2f2c0feaa6284a3e9198", // .opencode/plugins/keep-going.js
+];
+const SHIPPED_AGENT_HASHES = [
+  "87cf50c6e32f2eee83c1c013ade3d564361e351ea285ffd72b855ad2f1fd30a4", // .claude/agents/red-team-reviewer.md
 ];
 const SHIPPED_AGREEMENT_HASHES = [
   "017a5ff5b019d6048c9d953b9e8eb76b1cadb87cef4715ee6c9b774d6e4e7ecf", // basic
@@ -2587,16 +2598,17 @@ function disableGitHooks(dir) {
   return git("config", "--local", "--unset", "core.hooksPath").status === 0;
 }
 
-/** Refresh the output styles the template ships. An output style is how the agent speaks, so
- *  it belongs to the harness the way a hook does: what matches a shipped version is brought up
- *  to date, and a style the user rewrote is theirs and stays. */
-function refreshOutputStyles(root) {
-  const from = path.join(templateRoot(), ".claude", "output-styles");
+/** Refresh the markdown files the template ships in one .claude/ folder: the output styles and
+ *  the subagents. Each belongs to the harness the way a hook does: a missing one is written,
+ *  one that matches a shipped version is brought up to date, and one the user rewrote is
+ *  theirs and stays. Returns rel path -> refreshed/kept-yours/already-current. */
+function refreshClaudeFiles(root, folder, prior) {
+  const from = path.join(templateRoot(), ".claude", folder);
   const report = {};
   if (!fs.existsSync(from)) return report;
   for (const name of fs.readdirSync(from).filter((f) => f.endsWith(".md"))) {
     const shipped = fs.readFileSync(path.join(from, name));
-    const rel = `.claude/output-styles/${name}`;
+    const rel = `.claude/${folder}/${name}`;
     const file = path.join(root, rel);
     const write = () => {
       if (DRY_RUN) return;
@@ -2610,7 +2622,7 @@ function refreshOutputStyles(root) {
     }
     const theirs = fs.readFileSync(file);
     if (theirs.equals(shipped)) report[rel] = "already-current";
-    else if (PRIOR_STYLE_HASHES.includes(sha256(theirs))) {
+    else if (prior.includes(sha256(theirs))) {
       write();
       report[rel] = "refreshed";
     } else report[rel] = "kept-yours";
@@ -2621,6 +2633,52 @@ function refreshOutputStyles(root) {
 // Content hashes of output styles the factory shipped before. Empty until one changes:
 // the first version is recognised by matching the template byte for byte.
 const PRIOR_STYLE_HASHES = [];
+
+// Codex reads the skills of a repository from .agents/skills and never from .claude/skills
+// (https://developers.openai.com/codex/skills). One relative link hands it the same folder, so
+// both runtimes read one copy of each skill.
+const CODEX_SKILLS = ".agents/skills";
+const CODEX_SKILLS_TARGET = "../.claude/skills";
+
+/** What stands at .agents/skills: null, "ours" for the harness's link, or what the user has. */
+function codexSkillsAt(root) {
+  const file = path.join(root, CODEX_SKILLS);
+  let stat;
+  try {
+    stat = fs.lstatSync(file);
+  } catch (e) {
+    // .agents is a file, so nothing can go inside it.
+    if (e.code === "ENOTDIR") return { kind: "file", what: ".agents is a file" };
+    return null;
+  }
+  if (!stat.isSymbolicLink()) return { kind: "theirs", what: `${CODEX_SKILLS} is a ${stat.isDirectory() ? "folder" : "file"} of yours` };
+  const target = fs.readlinkSync(file);
+  return target === CODEX_SKILLS_TARGET ? { kind: "ours" } : { kind: "theirs", what: `${CODEX_SKILLS} is a link to ${target}` };
+}
+
+/** Link .agents/skills to .claude/skills. Never touches anything else in .agents/: a folder or
+ *  a link the user put at .agents/skills is theirs and stays. Returns
+ *  linked/already-current/kept-yours/failed. */
+function linkCodexSkills(root) {
+  const at = codexSkillsAt(root);
+  if (at) return at.kind === "ours" ? "already-current" : "kept-yours";
+  if (DRY_RUN) return "linked";
+  try {
+    fs.mkdirSync(path.join(root, ".agents"), { recursive: true });
+    fs.symlinkSync(CODEX_SKILLS_TARGET, path.join(root, CODEX_SKILLS), "dir");
+    return "linked";
+  } catch {
+    return "failed";
+  }
+}
+
+/** What the user reads when the link is not there, or null when it is. */
+function codexSkillsNote(root, state) {
+  if (state === "failed") return `could not link ${CODEX_SKILLS} to ${CODEX_SKILLS_TARGET}, so Codex does not list the harness skills. To fix it, run: mkdir -p .agents && ln -s ${CODEX_SKILLS_TARGET} ${CODEX_SKILLS}`;
+  if (state !== "kept-yours") return null;
+  return `${codexSkillsAt(root).what}, so Codex does not list the harness skills in .claude/skills. The harness leaves it. ` +
+    `To give Codex the harness skills, move your skills into .claude/skills and replace it with a link: ln -s ${CODEX_SKILLS_TARGET} ${CODEX_SKILLS}`;
+}
 
 /** Merge the template's hook registrations into the project's settings.json additively:
  *  an entry naming a factory-shipped hook script is the factory's and is updated or added,
@@ -2943,7 +3001,11 @@ function cmdUpdate(positional, flags) {
   // The other surfaces follow the same ownership rule and the same null: without templates
   // there is nothing honest to compare against.
   const hooks = haveTemplates() ? refreshHooks(root) : null;
-  const styles = haveTemplates() ? refreshOutputStyles(root) : null;
+  const styles = haveTemplates() ? refreshClaudeFiles(root, "output-styles", PRIOR_STYLE_HASHES) : null;
+  const agents = haveTemplates() ? refreshClaudeFiles(root, "agents", SHIPPED_AGENT_HASHES) : null;
+  // A link, not a copy: it needs no templates, so the project's own CLI makes it too.
+  const codexSkills = linkCodexSkills(root);
+  const codexNote = codexSkillsNote(root, codexSkills);
   const settings = haveTemplates() ? mergeSettings(root) : null;
   const opencode = haveTemplates() ? mergeOpenCodeConfig(root) : null;
   const agreementBody = haveTemplates() ? refreshAgreement(root) : null;
@@ -2977,7 +3039,7 @@ function cmdUpdate(positional, flags) {
     if (lingering.length) drift.push({ skill: r.name, lingering });
   }
 
-  const written = { ...(hooks || {}), ...(styles || {}), ...support };
+  const written = { ...(hooks || {}), ...(styles || {}), ...(agents || {}), ...support };
   const refreshedHooks = Object.entries(written).filter(([, s]) => s === "refreshed").map(([f]) => f);
   const retiredHooks = Object.entries(written).filter(([, s]) => s === "retired").map(([f]) => f);
   const keptHooks = Object.entries(written).filter(([, s]) => s === "kept-yours").map(([f]) => f);
@@ -2987,6 +3049,7 @@ function cmdUpdate(positional, flags) {
     ...(settings === "kept-yours" ? [".claude/settings.json"] : []),
     ...(opencode === "kept-yours" ? [OPENCODE_CONFIG] : []),
     ...(agreementBody === "kept-yours" ? [agreementFile(root)] : []),
+    ...(codexSkills === "kept-yours" ? [CODEX_SKILLS] : []),
   ];
   const extraLines = agreementBody === "kept-yours" ? agreementExtras(root) : [];
   const divergence = agreementBody === "kept-yours"
@@ -2999,6 +3062,8 @@ function cmdUpdate(positional, flags) {
     skills: stale === null ? null : stale.length ? "refreshed" : "already-current",
     hooks,
     outputStyles: styles,
+    agents,
+    codexSkills,
     ...(ACTIVE_TEMPLATE === "marketing" ? { templateSupport: support } : {}),
     settings,
     opencode,
@@ -3011,7 +3076,8 @@ function cmdUpdate(positional, flags) {
   };
   const updated =
     cliStale || Boolean(stale?.length) || refreshedHooks.length > 0 || retiredHooks.length > 0 || settings === "refreshed" || opencode === "refreshed" ||
-    agreementBody === "refreshed" || projectRules === "written" || gitHooks === "enabled" || ignore.state === "refreshed";
+    agreementBody === "refreshed" || projectRules === "written" || gitHooks === "enabled" || ignore.state === "refreshed" ||
+    codexSkills === "linked";
 
   if (!updated) {
     return out(
@@ -3020,9 +3086,11 @@ function cmdUpdate(positional, flags) {
       { status: "ok", command: "update", project: root, updated: false, version: VERSION, skills: stale, surfaces,
         ...(DRY_RUN ? { dryRun: true } : {}),
         ...(kept.length ? { kept } : {}), ...(divergence ? { divergence, extraLines } : {}),
+        ...(codexNote ? { codexSkillsNote: codexNote } : {}),
         ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
       `${root} already has this harness's CLI${stale ? " and skills" : ""}` +
         (kept.length ? `\n\nkept as yours: ${kept.join(", ")}` : "") +
+        (codexNote ? `\n  ${codexNote}` : "") +
         (gitHooks === "pending" ? `\n\n.githooks is shipped but idle - run: ${HOOKS_PATH_HINT}` : "") +
         (divergence ? `\n  ${divergence}` : "") +
         driftLines(drift) +
@@ -3072,9 +3140,14 @@ function cmdUpdate(positional, flags) {
     files.push(".gitignore");
     lines.push("  .gitignore (the board's text tracked; state, logins and images kept out)");
   }
+  if (codexSkills === "linked") {
+    files.push(CODEX_SKILLS);
+    lines.push(`  ${CODEX_SKILLS} -> ${CODEX_SKILLS_TARGET} (Codex lists the harness skills)`);
+  }
   if (gitHooks === "enabled") lines.push("  core.hooksPath -> .githooks");
   if (gitHooks === "pending") lines.push(`  .githooks is shipped but idle - run: ${HOOKS_PATH_HINT}`);
   if (kept.length) lines.push(`  kept as yours: ${kept.join(", ")}`);
+  if (codexNote) lines.push(`  ${codexNote}`);
   if (divergence) lines.push(`  ${divergence}`);
   const driftText = driftLines(drift);
   if (driftText) lines.push(driftText.trimStart());
@@ -3083,6 +3156,7 @@ function cmdUpdate(positional, flags) {
     { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
       surfaces, ...(DRY_RUN ? { dryRun: true } : {}), ...(retiredHooks.length ? { retired: retiredHooks } : {}),
       ...(kept.length ? { kept } : {}), ...(divergence ? { divergence, extraLines } : {}),
+      ...(codexNote ? { codexSkillsNote: codexNote } : {}),
       ...(warning ? { warning } : {}), ...(stale ? {} : { note: NO_TEMPLATES, notRefreshed, missing }) },
     // "updated" alone would be a lie while hooks are still missing: say what this copy
     // could refresh, then what is not there.
@@ -3252,6 +3326,9 @@ function cmdInit(positional, flags) {
   if (gitHooks === "enabled" && gitDirHooks.length) {
     hookWarnings.push(`core.hooksPath now points at .githooks, so git no longer runs your hooks in .git/hooks: ${gitDirHooks.join(", ")}. Move them to .githooks to keep them. uninstall points git back.`);
   }
+  const codexSkills = linkCodexSkills(dir);
+  const codexNote = codexSkillsNote(dir, codexSkills);
+  if (codexSkills === "linked") added.push(`${CODEX_SKILLS} -> ${CODEX_SKILLS_TARGET} (Codex lists the harness skills)`);
   const linked = linkClaudeToAgents(dir);
   if (linked === "written") added.push("CLAUDE.md");
   else if (linked === "appended") added.push("CLAUDE.md (the import added to the one already there)");
@@ -3277,13 +3354,15 @@ function cmdInit(positional, flags) {
     (gone.length ? `\n\ngone (init must never remove these - please report it): ${gone.join(", ")}` : "");
 
   out(
-    { status: "ok", command: "init", template: ACTIVE_TEMPLATE, project: dir, added, skipped: left, gitHooks, layout: layout(),
+    { status: "ok", command: "init", template: ACTIVE_TEMPLATE, project: dir, added, skipped: left, gitHooks, codexSkills, layout: layout(),
+      ...(codexNote ? { codexSkillsNote: codexNote } : {}),
       gitignore: ignore.state, ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
       ...(warning ? { warning } : {}), ...(hookWarnings.length ? { hookWarnings } : {}), ...(gone.length ? { gone } : {}), next: { kind: ACTIVE_TEMPLATE === "marketing" ? "marketing-setup" : "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
       (gitHooks === "pending" ? `not a git repo yet - for the commit-msg warning run:\n  ${HOOKS_PATH_HINT}\n\n` : "") +
       (gitHooks === "kept-yours" ? "core.hooksPath already points elsewhere - yours, so it stays\n\n" : "") +
       hookWarnings.map((w) => `warning: ${w}\n\n`).join("") +
+      (codexNote ? `warning: ${codexNote}\n\n` : "") +
       `everything the harness owns is in ${PATHS.home}, including memory.md\n\n` +
       (ACTIVE_TEMPLATE === "marketing" ? "next: use marketing-setup to read existing material and agree the company setup" : `next: use the adopt skill to map this project's existing decisions\n      and todos into ${PATHS.tickets} and ${PATHS.memory}`) +
       boardIgnoredLines(ignore.blocked),
@@ -5124,19 +5203,19 @@ const HELP = {
     usage: "factory uninstall [directory] [--force]",
     summary: "Remove the harness from a project, leaving the project's own files.",
     detail:
-      "Deletes .factory/ (the board, memory.md and artifacts), the ./factory shim, the hook, the settings and the skills that came from the harness. A file the project wrote is left alone: an AGENTS.md or CLAUDE.md with your own content keeps everything except the lines the harness added. Refuses without --force and prints what it would remove. Follow with init to put a current harness back.",
+      "Deletes .factory/ (the board, memory.md and artifacts), the ./factory shim, the hook, the settings, the skills and subagents that came from the harness, and the .agents/skills link when the harness made it. A file the project wrote is left alone: an AGENTS.md or CLAUDE.md with your own content keeps everything except the lines the harness added. Refuses without --force and prints what it would remove. Follow with init to put a current harness back.",
   },
   init: {
     usage: "factory init [directory] [--template basic|marketing] [--with <skill,...>]",
     summary: "Add the harness to a repository that already exists.",
     detail:
-      "Writes AGENTS.md, memory.md, .claude/skills/, tickets/, milestones/ and the CLI. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. It warns when a git hook cannot run: your own .githooks/pre-commit or a core.hooksPath that points elsewhere leaves the credentials guard off, and the hooks in .git/hooks stop running when core.hooksPath moves to .githooks. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+      "Writes AGENTS.md, memory.md, .claude/skills/, .claude/agents/, tickets/, milestones/ and the CLI, and links .agents/skills to ../.claude/skills so Codex lists the same skills. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. It warns when a git hook cannot run: your own .githooks/pre-commit or a core.hooksPath that points elsewhere leaves the credentials guard off, and the hooks in .git/hooks stop running when core.hooksPath moves to .githooks. Follow it with the adopt skill to map existing decisions and todos into tickets.",
   },
   update: {
     usage: "factory update [directory] [--dry-run]",
     summary: "Refresh a project's vendored CLI and its harness skills from this harness.",
     detail:
-      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, a hook file this version no longer ships is removed when it matches a shipped version and its settings entry is replaced by the new one, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
+      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, the output styles, the subagents in .claude/agents/, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, a hook file this version no longer ships is removed when it matches a shipped version and its settings entry is replaced by the new one, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. It links .agents/skills to ../.claude/skills, because Codex reads skills only from .agents/skills; a folder or another link already at .agents/skills is the project's, stays, and is reported, and nothing else in .agents/ is touched. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project.",
   },
   report: {
     usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
