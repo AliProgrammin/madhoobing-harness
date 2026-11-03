@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-03 21:32 - F062
+You asked for: Make the harness check repo claims and prove ready, without slowing normal work
+- Harness version 26 works in this repo and in the app bundle: project rules in .factory/project.md, 3 short rules, and /red-team-review that only the user starts - not live yet in the installed app (it needs a new build and install)
+- Commit the update in 5 projects, then the 3 projects with uncommitted harness files, then M16 hill-climb goals
+
 ## 2026-10-29 12:11 - goal done
 Session 63b89d87-b743-43c7-8707-a00f9d99062b finished its goal: B055 terminal fits the visible dock area
 

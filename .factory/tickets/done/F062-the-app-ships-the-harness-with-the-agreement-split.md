@@ -14,8 +14,8 @@ The installed Harness app creates and updates projects with the M15 harness.
 
 ## Done when
 
-- [ ] `npm run embed` in `madhoobing-harness-ui` copies the new template, and `node scripts/skills-check.mjs` and `node scripts/update-check.mjs` pass.
-- [ ] A project created from the app has `.factory/project.md` and the `red-team-review` skill.
+- [x] `npm run embed` in `madhoobing-harness-ui` copies the new template, and `node scripts/skills-check.mjs` and `node scripts/update-check.mjs` pass.
+- [x] A project created from the app has `.factory/project.md` and the `red-team-review` skill.
 
 ## Notes
 
@@ -28,3 +28,5 @@ Use the `app-harness-bundle` skill. Do not reinstall or close the user's app wit
 ## Commits
 
 - 8f99cd8 F062 The app ships harness version 26
+- 611b453 F062 board: in review
+- 30189a2 F062 Record the M15 harness verification receipt
