@@ -133,3 +133,50 @@ test("F067: target run takes the same lock and its ledger line records the wait"
   const line = JSON.parse(fs.readFileSync(path.join(p.dir, ".factory/targets/M1.jsonl"), "utf8").trim());
   assert.ok(line.lockWaitMs >= 1000, `the target run waited for the heavy check: ${line.lockWaitMs} ms`);
 });
+
+// ─────────────────────────────────────────── F068: blocker numbers in status
+
+test("F068: status --json sums the lock wait and check time, names the slowest and the red repeats", () => {
+  const p = project("  command: node score.mjs\n  threshold: 0.9\n  plateau: 1\n");
+  const art = path.join(p.dir, ".factory/artifacts");
+  fs.mkdirSync(art, { recursive: true });
+  const write = (label, lockWaitMs, checks) =>
+    fs.writeFileSync(path.join(art, `verify-${label}.json`), JSON.stringify({
+      scope: "repository", result: checks.some((c) => c.exitCode) ? "fail" : "pass", heavy: lockWaitMs > 0, lockWaitMs,
+      durationMs: checks.reduce((s, c) => s + c.durationMs, 0), checks: checks.map((c) => ({ ...c, tail: "" })), attestation: "executed",
+    }));
+  write("one", 1000, [{ command: "npm test", exitCode: 1, durationMs: 5000 }, { command: "npm run lint", exitCode: 0, durationMs: 1000 }]);
+  write("two", 2500, [{ command: "npm test", exitCode: 1, durationMs: 7000 }]);
+  write("three", 0, [{ command: "npm test", exitCode: 0, durationMs: 6000 }, { command: "npm run build", exitCode: 0, durationMs: 9000 }]);
+  // Two runs with no new best and plateau 1: the target stops at a plateau.
+  fs.writeFileSync(path.join(p.dir, "score.json"), JSON.stringify({ score: 0.5 }));
+  assert.equal(p.json(["target", "run", "M1"]).code, 0);
+  assert.equal(p.json(["target", "run", "M1"]).code, 0);
+  p.json(["ticket", "new", "Needs the user", "--milestone", "M1"]);
+  assert.equal(p.json(["ticket", "wait", "F001", "Which colour? - default: blue"]).code, 0);
+  assert.equal(p.json(["session", "limited", "--session", "s1"]).code, 0);
+
+  const r = p.json(["status"]);
+  assert.equal(r.code, 0);
+  const b = r.data.blockers;
+  assert.equal(b.receipts, 3);
+  assert.equal(b.checkMs, 28000);
+  assert.ok(b.lockWaitMs >= 3500 && b.lockWaitMs < 4500, `receipts wait 3500 ms plus two short target waits: ${b.lockWaitMs}`);
+  assert.deepEqual(b.slowest, { command: "npm run build", durationMs: 9000, receipt: ".factory/artifacts/verify-three.json" });
+  assert.deepEqual(b.red, [{ command: "npm test", red: 2, runs: 3 }]);
+  assert.equal(b.waiting, 1);
+  assert.equal(b.limited, 1);
+  assert.deepEqual(b.targets, [{ item: "M1", state: "plateau", best: 0.5, threshold: 0.9, runs: 2 }]);
+
+  const text = p.run(["status"]).stdout;
+  assert.match(text, /heavy lock wait/);
+  assert.match(text, /slowest check: 9\.0 s +npm run build/);
+  assert.match(text, /npm test +red 2 of 3 runs/);
+  assert.match(text, /M1 +plateau/);
+});
+
+test("F068: status with no receipts and no target reports zeros and no slowest check", () => {
+  const p = project();
+  const b = p.json(["status"]).data.blockers;
+  assert.deepEqual(b, { receipts: 0, lockWaitMs: 0, checkMs: 0, slowest: null, red: [], waiting: 0, limited: 0, targets: [] });
+});
