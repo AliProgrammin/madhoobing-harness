@@ -7,7 +7,8 @@ When two instructions disagree, follow this order:
 2. The current session goal.
 3. The active ticket.
 4. Product decisions in `.factory/memory.md`.
-5. These general harness rules.
+5. The project rules in `.factory/project.md`.
+6. These general harness rules.
 
 A newer instruction from the user beats an older one. When it conflicts with a ticket or a
 decision in memory, update the ticket and memory first. Then continue. The board and the record
