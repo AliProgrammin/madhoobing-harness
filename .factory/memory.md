@@ -12,7 +12,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D004 2026-09-05 - Preserve the working host when fixing another host
 - D005 2026-09-05 - Check memory and the working baseline before a fix
 - D006 2026-09-05 - Do not claim prompt changes provide runtime enforcement
-- D007 2026-08-19 - Guidelines-not-gates extends to agent behavior
 - D008 2026-08-19 - A waiting turn names its wait, once
 - D009 2026-08-19 - Verification is agile, not a protocol
 - D010 2026-08-19 - The stop hook is supportive, never an enforcer
@@ -125,6 +124,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D130 2026-10-23 - Artifacts sort and age filter
 - D131 2026-10-24 - Pages open in the app browser, enforced
 - D132 2026-10-24 - Artifacts read the whole project
+- D134 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
+- D135 2026-11-03 - Agent setup audit: scope, order and rollout
 
 ## Entries
 
@@ -160,6 +161,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
   the marketing-folder sleep storm was an agent told to wait on a sibling's files - a wait nothing
   can wake; the agreement now says agents wait only on their own children and the orchestrator owns
   cross-agent coordination.
+
+Superseded by: D134
 
 ### D008 - 2026-08-19 - A waiting turn names its wait, once
 
@@ -877,6 +880,24 @@ Each terminal and herdr pane the app starts gets an open wrapper first on PATH a
 ### D132 - 2026-10-24 - Artifacts read the whole project
 
 The Artifacts panel walks the whole project from the root, also git-ignored folders. Outside .factory/artifacts it lists only files a person can view: pages, images, videos, PDF and Office files. It skips node_modules, .git, hidden folders and build output. Why: agents save deliverables in other folders (igrafx-trial videos/), and the panel missed them.
+
+### D133 - 2026-11-03 - Agent setup audit: fix only the harness and its 8 projects
+
+The audit covers all projects. Fixes go only to Madhoobing-harness and the 8 projects in the harness app. Other projects are audited only. Source: the user's Lavish comments on the Agent Setup Audit v4, 3 Nov 2026.
+
+Superseded by: D135
+
+### D134 - 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
+
+Agent misbehavior gets a fix in the agreement or a skill, not in a deny-hook (D007: a PreToolUse hook against sleep polls was rejected as not needed). The Agent Setup Audit fixes follow the same rule: no cloud-guard change (H11), no strict gate (H5), no global hooks (K1, K2). Proof before ready (check D) is an AGENTS.md rule that verify checks. Source: the user's Lavish comments on the Agent Setup Audit v5, 3 Nov 2026.
+
+Supersedes: D007
+
+### D135 - 2026-11-03 - Agent setup audit: scope, order and rollout
+
+Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits as the audit says: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches. The audit fixes come first, then milestone A (hill-climb goals); the audit work replaces plan milestone B. Milestone A may extend the existing stop engine (engine.mjs): that is not a new hook. Clean-up phase 3 packs client work into local zips; nothing goes to GitHub. Source: the user's answers, 3 Nov 2026.
+
+Supersedes: D133
 
 # Try it yourself
 
