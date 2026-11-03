@@ -162,6 +162,7 @@ const PATHS = {
   credentials: `${HOME}/credentials.md`,
   config: `${HOME}/config`,
   outbox: `${HOME}/state/outbox.jsonl`,
+  targets: `${HOME}/targets/`,
 };
 const TYPES = { feature: "F", bug: "B", chore: "C" };
 
@@ -1582,13 +1583,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "26";
+const VERSION = "27";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks",
   26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; update brings the subagents in .claude/agents/ like a hook, and init, create and update link .agents/skills to .claude/skills so Codex lists the harness skills; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
@@ -1725,6 +1727,7 @@ function layout() {
     plans: PATHS.plans,
     agents: PATHS.agents,
     config: PATHS.config,
+    targets: PATHS.targets,
   };
 }
 
@@ -2094,6 +2097,7 @@ const SHIPPED_HOOK_HASHES = [
   "44e6df9b34c8d1c6ba38c4ea9e64f2e2cf9974d3f423394aae966fba8fa0222b", // .factory/hooks/cursor.mjs
   "1e0d8302a6fb8cddf83f2532f2bf23c1a164de32ddacf7ef0690726d8cce91e5", // .factory/hooks/engine.mjs
   "289bb4097e10ee7631f9864ed819752b3be67bb108a264236502d3bb99218c5c", // .factory/hooks/engine.mjs
+  "295b309027ff7be78f6a7753aa009cebbb15d19c6af7415524a3088e95f4616c", // .factory/hooks/engine.mjs
   "4fc18069ebcc736f2f5b3a7767b1e2f632a70fc0da9e36d70aeda5bf2a435a8f", // .factory/hooks/engine.mjs
   "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508", // .factory/hooks/engine.mjs
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
@@ -4469,10 +4473,16 @@ function cmdGoalDone(root, positional) {
     !(session && t.session && t.session !== session && t.status !== "todo") &&
     t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
   );
-  if (open.length) {
+  // A target in the goal that is not met and does not wait on the user is still work.
+  const inScope = (id) => [...scope].some((m) => m.toUpperCase() === id.toUpperCase());
+  const climbing = allTargets(root).filter((t) => (all || inScope(t.item)) && !t.met && !t.stop);
+  if (open.length || climbing.length) {
+    const parts = [];
+    if (open.length) parts.push(`${open.map((t) => `${t.id} (${t.status})`).join(", ")} in ${[...new Set(open.map((t) => t.milestone))].join(", ")} can still be built.`);
+    for (const t of climbing) parts.push(`The target of ${t.item} is ${targetLine(t)}: ${FACTORY} target run ${t.item} after each change.`);
     fail(
       "goal-open",
-      `goal done is refused: ${open.map((t) => `${t.id} (${t.status})`).join(", ")} in ${[...new Set(open.map((t) => t.milestone))].join(", ")} can still be built. ` +
+      `goal done is refused: ${parts.join(" ")} ` +
         `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>".`,
       { command: `${FACTORY} next` },
     );
@@ -4564,6 +4574,282 @@ function cmdVerifyRun(root, positional, flags) {
     `verify run  ${receipt.result}  ${revision.slice(0, 7)}  worktree ${worktree === "clean" ? "clean" : "dirty " + worktree.slice(0, 12)}\n${lines.join("\n")}\n  wrote ${rel}\n  ${next}`,
   );
   if (failed.length) process.exit(1);
+}
+
+
+// ─────────────────────────────────────────── target: a measured goal and its score history
+
+// A milestone may name a score command and a threshold in a `target:` block. The CLI runs the
+// command the user agreed on, stores the number, and compares it with the user's threshold; it
+// judges nothing itself (D012). The ledger is tracked in git like the board: it is the record
+// of the climb, and a session on another machine continues from it.
+const TARGET_PLATEAU = 5;
+
+/** The `target:` block of a milestone's frontmatter, as raw `key: value` strings, or null. */
+function parseTarget(text) {
+  const m = text.match(FRONT_RE);
+  if (!m) return null;
+  const lines = m[1].split(/\r\n?|\n/);
+  const at = lines.findIndex((l) => /^target:\s*$/.test(l));
+  if (at < 0) return null;
+  const raw = {};
+  for (const line of lines.slice(at + 1)) {
+    const kv = line.match(/^\s+([A-Za-z][\w-]*):\s*(.*)$/);
+    if (!kv) break;
+    raw[kv[1]] = kv[2].trim().replace(/^(["'])(.*)\1$/, "$2");
+  }
+  return raw;
+}
+
+function checkTarget(raw) {
+  const count = (v, fallback) => (v === undefined || v === "" ? fallback : /^\d+$/.test(v) && Number(v) > 0 ? Number(v) : NaN);
+  const target = {
+    command: raw.command || "",
+    threshold: raw.threshold !== undefined && raw.threshold !== "" ? Number(raw.threshold) : NaN,
+    direction: raw.direction || "up",
+    plateau: count(raw.plateau, TARGET_PLATEAU),
+    cap: count(raw.cap, null),
+  };
+  const errors = [];
+  if (!target.command) errors.push("command is missing");
+  if (!Number.isFinite(target.threshold)) errors.push("threshold must be a number");
+  if (!["up", "down"].includes(target.direction)) errors.push("direction must be up or down");
+  if (Number.isNaN(target.plateau)) errors.push("plateau must be a whole number above 0");
+  if (Number.isNaN(target.cap)) errors.push("cap must be a whole number above 0");
+  return { target, error: errors.join(", ") };
+}
+
+// What decides success. The plateau limit and the run cap stay out: raising them is how the
+// user answers a stop, and that is not a changed target.
+function targetHash(t) {
+  return crypto.createHash("sha256").update(JSON.stringify([t.command, t.threshold, t.direction])).digest("hex");
+}
+
+function readLedger(root, id) {
+  const file = path.join(root, PATHS.targets, `${id}.jsonl`);
+  if (!fs.existsSync(file)) return [];
+  const lines = [];
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    try {
+      if (line.trim()) lines.push(JSON.parse(line));
+    } catch {}
+  }
+  return lines;
+}
+
+/** Where the climb of one milestone stands, or null when it has no target block. The climb is
+ *  the runs after the last `target reset`. */
+function targetState(root, milestone) {
+  const raw = parseTarget(fs.readFileSync(path.join(root, milestone.path), "utf8"));
+  if (!raw) return null;
+  const { target, error } = checkTarget(raw);
+  const id = milestone.id;
+  const entries = readLedger(root, id);
+  const reset = entries.findLastIndex((l) => l.reset);
+  const runs = entries.slice(reset + 1).filter((l) => !l.reset);
+  const hash = error ? null : targetHash(target);
+  const base = reset >= 0 ? entries[reset].hash : runs[0]?.hash;
+  const better = (a, b) => (target.direction === "down" ? a < b : a > b);
+  const meets = (n) => (target.direction === "down" ? n <= target.threshold : n >= target.threshold);
+  let best = null;
+  let bestAt = -1;
+  runs.forEach((r, i) => {
+    if (best === null || better(r.score, best)) {
+      best = r.score;
+      bestAt = i;
+    }
+  });
+  const stale = runs.length ? runs.length - 1 - bestAt : 0;
+  const met = !error && best !== null && meets(best);
+  const changed = Boolean(hash && base && base !== hash);
+  const scores = runs.slice(-10).map((r) => r.score).join(", ");
+  const kept = bestAt >= 0 && runs[bestAt].revision ? `, revision ${runs[bestAt].revision.slice(0, 7)}` : "";
+  const standing = `best ${best} of ${target.threshold} (scores: ${scores})`;
+  let stop = null;
+  if (error) {
+    stop = { reason: "invalid", question: `${id} target block is not valid: ${error}. Fix the block in ${milestone.path} - default: I run no climb until it is fixed` };
+  } else if (changed) {
+    stop = {
+      reason: "changed",
+      question: `${id} target changed after its first run: the command, threshold or direction differs. Start a new climb on the new target (${FACTORY} target reset ${id}), or put the old block back? - default: I run nothing until you answer`,
+    };
+  } else if (!met && target.cap && runs.length >= target.cap) {
+    stop = {
+      reason: "cap",
+      question: `${id} target hit its run cap: ${runs.length} runs of ${target.cap}, ${standing}. Raise the cap or stop? - default: I stop the climb and keep the best run${kept}`,
+    };
+  } else if (!met && stale >= target.plateau) {
+    stop = {
+      reason: "plateau",
+      question: `${id} target plateau: ${stale} runs with no new best, ${standing}. Keep climbing, change the approach, or stop? - default: I stop the climb and keep the best run${kept}`,
+    };
+  }
+  return {
+    item: id,
+    title: milestone.title,
+    path: milestone.path,
+    ledger: `${PATHS.targets}${id}.jsonl`,
+    target,
+    hash,
+    entries: entries.length,
+    runs,
+    best,
+    met,
+    stale,
+    changed,
+    regressions: runs.at(-1)?.regressions || [],
+    stop,
+    meets,
+  };
+}
+
+function targetLine(s) {
+  if (s.met) return `met, best ${s.best} of ${s.target.threshold}`;
+  if (s.best === null) return `not met, no run yet (threshold ${s.target.threshold})`;
+  return `not met, best ${s.best} of ${s.target.threshold}`;
+}
+
+// The parts of a state a reader wants; the comparison function stays inside.
+const targetBody = ({ meets, ...s }) => s;
+
+function allTargets(root) {
+  return readMilestones(root).map((m) => targetState(root, m)).filter(Boolean);
+}
+
+function findMilestone(root, id) {
+  if (!id) fail("bad-args", `name the milestone: ${FACTORY} target run <milestone>`, { command: "factory help target" });
+  const m = readMilestones(root).find((x) => x.id.toUpperCase() === String(id).toUpperCase());
+  if (!m) fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
+  return m;
+}
+
+function requireTarget(root, milestone) {
+  const s = targetState(root, milestone);
+  if (!s) {
+    fail("no-target", `${milestone.id} has no target: block in ${milestone.path}`, { command: "factory help target" });
+  }
+  return s;
+}
+
+// A stop is a question for the user. In cloud mode it goes out once, however often it is met.
+function askTarget(root, s) {
+  if (readConfig(root).mode !== "cloud") return;
+  const file = path.join(root, PATHS.outbox);
+  const sent = fs.existsSync(file) && fs.readFileSync(file, "utf8").split("\n").some((l) => {
+    try {
+      const e = JSON.parse(l);
+      return e.ticket === s.item && e.text === s.stop.question;
+    } catch {
+      return false;
+    }
+  });
+  if (!sent) outboxAppend(root, { kind: "question", to: "requester", ticket: s.item, text: s.stop.question });
+}
+
+function cmdTargetRun(root, positional) {
+  const milestone = findMilestone(root, positional[0]);
+  const before = requireTarget(root, milestone);
+  if (before.stop) {
+    askTarget(root, before);
+    out(
+      { status: "stopped", command: "target run", item: before.item, stop: before.stop, target: before.target },
+      `target run ${before.item}  stopped, nothing ran\n  ${before.stop.question}\n  This waits on the user. Ask once, then take the default.`,
+    );
+    process.exit(1);
+  }
+  const { target } = before;
+  const opts = { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 };
+  // Same as verify run: a Mac that sleeps kills a long score run halfway.
+  const r = process.platform === "darwin"
+    ? spawnSync("caffeinate", ["-i", "/bin/sh", "-c", target.command], opts)
+    : spawnSync(target.command, { ...opts, shell: true });
+  const valid = (o) =>
+    o && typeof o === "object" && Number.isFinite(o.score) &&
+    (o.cases === undefined || (o.cases && typeof o.cases === "object" && !Array.isArray(o.cases) &&
+      Object.values(o.cases).every((v) => typeof v === "boolean" || Number.isFinite(v))));
+  let line = null;
+  for (const text of String(r.stdout || "").split("\n").reverse()) {
+    try {
+      const o = JSON.parse(text);
+      if (valid(o)) {
+        line = o;
+        break;
+      }
+    } catch {}
+  }
+  if (r.status !== 0 || !line) {
+    const why = r.status !== 0
+      ? `the score command exited ${r.status === null ? "on a signal" : r.status}`
+      : 'the score command printed no line like {"score": n, "cases": {...}}';
+    const tail = `${r.stdout || ""}${r.stderr || ""}`.slice(-1500).trimEnd();
+    if (JSON_MODE) out({ status: "error", command: "target run", item: before.item, error: { code: "no-score", message: why }, tail }, "");
+    else process.stderr.write(`error: ${why}; nothing was recorded\n${tail ? tail + "\n" : ""}`);
+    process.exit(1);
+  }
+  const cases = line.cases || {};
+  const passed = (v) => v === true || (typeof v === "number" && before.meets(v));
+  const won = new Set(before.runs.flatMap((run) => Object.entries(run.cases || {}).filter(([, v]) => passed(v)).map(([k]) => k)));
+  const regressions = [...won].filter((k) => !passed(cases[k])).sort();
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 30_000 });
+  const head = git("rev-parse", "HEAD");
+  const revision = head.status === 0 ? head.stdout.trim() : null;
+  // The board's own files change on every run, so they do not make the tree dirty.
+  const dirty = revision ? Boolean(git("status", "--porcelain", "--", ".", `:(exclude)${HOME}`).stdout.trim()) : null;
+  const entry = {
+    at: new Date().toISOString(),
+    revision,
+    dirty,
+    score: line.score,
+    cases,
+    hash: before.hash,
+    ...(regressions.length ? { regressions } : {}),
+  };
+  const file = path.join(root, PATHS.targets, `${before.item}.jsonl`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify(entry) + "\n");
+  const s = targetState(root, milestone);
+  if (s.stop) askTarget(root, s);
+  const lines = [`target run ${s.item}  score ${line.score}  ${targetLine(s)}  (run ${s.runs.length})`, `  wrote ${s.ledger}`];
+  if (regressions.length) lines.push(`  regression: ${regressions.join(", ")} passed in an earlier run and ${regressions.length === 1 ? "fails" : "fail"} now. Fix ${regressions.length === 1 ? "it" : "them"} first.`);
+  if (s.stop) lines.push(`  stop: ${s.stop.question}`, "  This waits on the user. The stop hook lets the turn end.");
+  else if (s.met) lines.push(`  the target is met; ${FACTORY} goal done passes once the rest of the goal is finished`);
+  else lines.push(`  make one change toward the target, then ${FACTORY} target run ${s.item}`);
+  out(
+    { status: regressions.length ? "fail" : "ok", command: "target run", item: s.item, score: line.score, met: s.met, best: s.best, runs: s.runs.length, regressions, stop: s.stop, target: s.target, path: s.ledger },
+    lines.join("\n"),
+  );
+  if (regressions.length) process.exit(1);
+}
+
+function cmdTargetShow(root, positional) {
+  const states = positional[0] ? [requireTarget(root, findMilestone(root, positional[0]))] : allTargets(root);
+  if (!states.length) return out({ status: "ok", command: "target show", targets: [] }, "no milestone has a target: block");
+  const blocks = states.map((s) => {
+    const t = s.target;
+    const head = `${s.item}  ${s.title}  ${targetLine(s)}  (${t.direction}, ${s.runs.length} runs, plateau ${s.stale} of ${t.plateau}, ${t.cap ? `run cap ${t.cap}` : "no run cap"})`;
+    const rows = s.runs.map((r, i) => {
+      const all = Object.values(r.cases || {});
+      const ok = all.filter((v) => v === true || (typeof v === "number" && s.meets(v))).length;
+      return `  ${String(i + 1).padEnd(4)} ${String(r.score).padEnd(8)} ${`${ok}/${all.length}`.padEnd(6)} ${(r.revision || "-").slice(0, 7).padEnd(8)} ${r.at}` +
+        (r.regressions?.length ? `  regression: ${r.regressions.join(", ")}` : "");
+    });
+    return [head, ...(rows.length ? ["  run  score    cases  revision time", ...rows] : []), ...(s.stop ? [`  stop: ${s.stop.question}`] : [])].join("\n");
+  });
+  out({ status: "ok", command: "target show", targets: states.map(targetBody) }, blocks.join("\n\n"));
+}
+
+function cmdTargetReset(root, positional) {
+  const milestone = findMilestone(root, positional[0]);
+  const s = requireTarget(root, milestone);
+  if (s.stop?.reason === "invalid") fail("bad-target", s.stop.question);
+  const note = positional.slice(1).join(" ").trim();
+  const file = path.join(root, PATHS.targets, `${s.item}.jsonl`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, JSON.stringify({ reset: true, at: new Date().toISOString(), hash: s.hash, ...(note ? { note } : {}) }) + "\n");
+  out(
+    { status: "ok", command: "target reset", item: s.item, path: s.ledger, ...(note ? { note } : {}) },
+    `${s.item} starts a new climb on its current target block\n  the runs before it stay in ${s.ledger}\n  next: ${FACTORY} target run ${s.item}`,
+  );
 }
 
 
@@ -4948,9 +5234,34 @@ function cmdNext(root, flags) {
 
   if (!unblocked.length) {
     record(null, null);
+    // A milestone target that is not met is work even with no ticket left: one change, then
+    // one scored run. A stopped climb is a question for the user, like a ticket wait.
+    const targets = allTargets(root);
+    const climbing = targets.find((t) => !t.met && !t.stop);
+    if (climbing) {
+      const broke = climbing.regressions.length
+        ? ` The last run broke cases that passed before: ${climbing.regressions.join(", ")}. Fix them first.`
+        : "";
+      const reason = `${climbing.item} target ${targetLine(climbing)}${climbing.runs.length ? ` after ${climbing.runs.length} run${climbing.runs.length === 1 ? "" : "s"}` : ""}.${broke}`;
+      const hint = `Make one change toward the target, then ${FACTORY} target run ${climbing.item}. It stores the score and says when the climb stops.`;
+      return say(
+        {
+          action: "climb",
+          item: climbing.item,
+          title: climbing.title,
+          path: climbing.path,
+          reason,
+          hint,
+          target: { threshold: climbing.target.threshold, best: climbing.best, runs: climbing.runs.length, entries: climbing.entries, regressions: climbing.regressions },
+        },
+        `climb ${climbing.item}  ${climbing.title}\n  ${reason}\n  ${hint}`,
+      );
+    }
+    const asking = targets.filter((t) => t.stop);
+    for (const t of asking) waiting.push({ id: t.item, waitingOn: t.stop.question });
     // No open work at all is not a dead end: it means the work has not been written
     // down yet. Say so, and say what to do about it.
-    if (!open.length) {
+    if (!open.length && !asking.length) {
       const fresh = tickets.length === 0;
       const reason = fresh
         ? "No tickets yet."
@@ -5019,7 +5330,8 @@ function cmdNext(root, flags) {
         ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
         hint: waiting.length
-          ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.`
+          ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
+            (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "")
           : theirs.length
             ? `Everything left belongs to somebody else. ${FACTORY} next --as <your name> if one of these is yours, or ${FACTORY} ticket own <id> --clear to take it back.`
             : held.length
@@ -5233,13 +5545,19 @@ const HELP = {
     usage: 'factory goal done "<what you finished>"\nfactory goal continue',
     summary: "Say this session's goal is finished. The stop hook then lets this session end; other sessions are untouched.",
     detail:
-      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means (D108): it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
+      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. A milestone target that is not met counts as such work until it is met or waits on the user (factory help target). Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means (D108): it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
   },
   verify: {
     usage: 'factory verify run [--scope repository|<paths>] [--label <name>] "<command>"...',
     summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
     detail:
       "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+  },
+  target: {
+    usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',
+    summary: "Climb toward a measured target: run the milestone's score command, store the score, and say when to stop.",
+    detail:
+      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases and a SHA-256 of the command, threshold and direction. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded, named and exits 1 - fix it first. The climb stops by itself and becomes a question for the user, with a default: at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets.",
   },
   pause: {
     usage: "factory pause",
@@ -5251,7 +5569,7 @@ const HELP = {
     usage: "factory next [--as <owner>] [--session <id>] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint) or 'stop' (open work exists but every path is blocked). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. Every result carries a hint with the exact next command.",
   },
   status: {
     usage: "factory status [--json]",
@@ -5401,6 +5719,14 @@ function main(argv) {
       const sub = positional.shift();
       if (sub === "run") return cmdVerifyRun(root, positional, flags);
       return fail("bad-args", "verify takes: run", { command: "factory help verify" });
+    }
+    case "target": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "run") return cmdTargetRun(root, positional);
+      if (sub === "show") return cmdTargetShow(root, positional);
+      if (sub === "reset") return cmdTargetReset(root, positional);
+      return fail("bad-args", "target takes: run, show, reset", { command: "factory help target" });
     }
     case "report":
       return cmdReport(requireRoot(flags), positional, flags);

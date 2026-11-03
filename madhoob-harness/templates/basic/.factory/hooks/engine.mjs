@@ -11,7 +11,8 @@
 //            timeoutMs }], sharedGoalMarker, maxContinuations }
 //   output { kind: "allow", status? }   // status: one line for the user, wakes no one
 //          | { kind: "say", key, text }   // once per situation, soft
-//          | { kind: "push", reason }     // hard, steers the next turn
+//          | { kind: "push", reason }     // hard, steers the next turn; a target climb is
+//                                           // pushed once per new scored run
 //
 // It decides nothing about the project: it asks ./factory next and relays the answer.
 import fs from "node:fs";
@@ -214,7 +215,7 @@ export function decide(input) {
   // Speak when the situation has changed since the last thing said, and stay quiet while it
   // holds. The store is a small per-session map of keys already said, so situations that
   // alternate are each said exactly once.
-  const sayOnce = (key, text) => {
+  const sayOnce = (key, text, kind = "say") => {
     let said = {};
     try {
       said = JSON.parse(fs.readFileSync(spoken, "utf8")) || {};
@@ -223,7 +224,7 @@ export function decide(input) {
     said[key] = true;
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(spoken, JSON.stringify(said));
-    return { kind: "say", key, text };
+    return kind === "push" ? { kind: "push", reason: text } : { kind: "say", key, text };
   };
 
   // A turn that ends while background work runs is a pause, not a stop: the job's own report
@@ -295,6 +296,23 @@ export function decide(input) {
     next = JSON.parse(run.stdout);
   } catch {
     return ALLOW;
+  }
+
+  // A milestone target that is not met is work with no ticket: one change, then one scored
+  // run. The push is keyed to the ledger, so it is said once per new run (D022). An agent
+  // that stops without a new run is not pushed again. A target stopped at a plateau, its run
+  // cap or a change comes back from next as a wait on the user, below.
+  if (next.action === "climb") {
+    return sayOnce(
+      `climb:${next.item}:${next.target?.entries ?? 0}`,
+      [
+        `${next.reason}`,
+        next.hint,
+        "",
+        "Stop only when the target is met, or the climb stops at its plateau, run cap or a changed target - target run then records the question for the user.",
+      ].join("\n"),
+      "push",
+    );
   }
 
   // Anything other than work to do is a legitimate place to stop: an empty board needs the

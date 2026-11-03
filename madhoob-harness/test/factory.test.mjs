@@ -627,6 +627,7 @@ test("the CLI tells the agent where everything lives", () => {
     plans: ".factory/plans/",
     agents: ".factory/agents/",
     config: ".factory/config",
+    targets: ".factory/targets/",
   });
 });
 
