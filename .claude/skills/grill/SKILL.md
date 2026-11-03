@@ -58,7 +58,8 @@ Some goals have no end in a test, for example "until it feels like Skate" or "2x
 goal needs a target before the handoff. Agree these values with the user, and write them into the `target:` block of
 the milestone (`factory help target`):
 
-- the score command: a test run, a benchmark, or the `judge` skill with a rubric;
+- the score command: a test run, a benchmark, or the `judge` skill with a rubric (turn it on
+  with `./factory skills enable judge`);
 - the threshold and the direction;
 - the reference, for example Skate 1 and not Skate 3, and the images the judges compare;
 - the tools and the access: GPU, Blender, a browser;
