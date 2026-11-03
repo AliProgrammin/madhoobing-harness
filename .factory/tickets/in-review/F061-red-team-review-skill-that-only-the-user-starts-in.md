@@ -25,3 +25,16 @@ You can start an adversarial review of any harness project with `/red-team-revie
 
 Audit S1-S4, H8-H10 folded into one user-started skill (D137). `verify`, `adopt` and `grill` do not call it.
 
+## Checks
+
+- 2026-11-03 green: nice npm test (575 pass, exit 0, run by the F061 CLI agent), red-team-review run on a fixture repo: rule FALSE, both proxies named, .env flagged (.factory/artifacts/red-team-F061-fixture.md)
+
+## Commits
+
+- cea0f00 F061 red-team-review skill that only the user starts, with read-only reviewer agent and fixture proof
+- c8ab694 F059 AGENTS.md is harness-only; project rules live in .factory/project.md
+- 3641f41 F061 Ship .claude/agents and link .agents/skills for Codex
+
+## Evidence
+
+- 2026-11-03 .factory/artifacts/red-team-F061-fixture.md
