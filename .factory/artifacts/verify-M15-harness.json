@@ -1,0 +1,18 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "611b453b1449070a3aad9e32a19c29e3c7fc84ee",
+  "worktree": "0f832224119bc8966cb6b025a485c2a387439dd3ff8b00ac44dd23f0a4e4264c",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-03T18:31:33.945Z",
+  "durationMs": 66665,
+  "checks": [
+    {
+      "command": "nice npm test",
+      "exitCode": 0,
+      "durationMs": 66664,
+      "tail": "e ticket\n  ---\n  duration_ms: 480.818958\n  type: 'test'\n  ...\n# Subtest: F003: the Cursor stop hook pushes open work as a followup_message\nok 545 - F003: the Cursor stop hook pushes open work as a followup_message\n  ---\n  duration_ms: 149.942666\n  type: 'test'\n  ...\n# Subtest: F003: the Cursor hook stays quiet for a session that took no work, an aborted turn and an empty board\nok 546 - F003: the Cursor hook stays quiet for a session that took no work, an aborted turn and an empty board\n  ---\n  duration_ms: 197.768084\n  type: 'test'\n  ...\n# Subtest: F003: the Cursor budget hands back before Cursor's loop_limit cuts the hook off\nok 547 - F003: the Cursor budget hands back before Cursor's loop_limit cuts the hook off\n  ---\n  duration_ms: 604.7975\n  type: 'test'\n  ...\n# Subtest: F003: soft notes are dropped under Cursor, since each one costs a turn\nok 548 - F003: soft notes are dropped under Cursor, since each one costs a turn\n  ---\n  duration_ms: 180.876292\n  type: 'test'\n  ...\n# Subtest: F003: claude.mjs leaves a stop raised by Cursor to cursor.mjs\nok 549 - F003: claude.mjs leaves a stop raised by Cursor to cursor.mjs\n  ---\n  duration_ms: 263.766542\n  type: 'test'\n  ...\n# Subtest: F003: an error stop frees the session's tickets with a hand-off\nok 550 - F003: an error stop frees the session's tickets with a hand-off\n  ---\n  duration_ms: 429.673458\n  type: 'test'\n  ...\n1..550\n# tests 575\n# suites 0\n# pass 575\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 66481.239875"
+    }
+  ],
+  "attestation": "executed"
+}
