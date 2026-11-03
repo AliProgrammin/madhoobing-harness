@@ -40,3 +40,8 @@ Proof rounds: 1
 ## Evidence
 
 - 2026-11-03 .factory/artifacts/verify-M16.md - Blind verification round 1: 4 of 5 lines hold; regression stop fails
+- The `next` text for a target wait still repeats the id: "M1 waits on you: M1 target ...".
+
+Retest after B056-B058 on 2026-11-03: a regression stops the climb, `status` lists the wait, and
+the stop hook stays quiet. `nice npm test`: 610 pass. App bundle: skills-check 23/23,
+update-check 40/40.

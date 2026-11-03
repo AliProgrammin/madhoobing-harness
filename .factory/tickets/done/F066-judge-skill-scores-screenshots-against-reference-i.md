@@ -14,10 +14,10 @@ A goal with no plain test, like how a game looks, gets a score from a panel of f
 
 ## Done when
 
-- [ ] Optional skill `judge` in the template: the user puts reference images in `.factory/references/`, the agent captures the same states from the build, a panel of fresh subagents scores each pair against a written rubric, and the skill prints the median as the score line that F064 reads.
-- [ ] Each judge brief holds the rubric and the images only, never the plan. A test checks this.
-- [ ] The panel uses subagents of the current runtime, plus Codex when it is installed (D137).
-- [ ] On a fixture with 3 reference images and 3 captures, the skill prints one valid score line with 3 cases.
+- [x] Optional skill `judge` in the template: the user puts reference images in `.factory/references/`, the agent captures the same states from the build, a panel of fresh subagents scores each pair against a written rubric, and the skill prints the median as the score line that F064 reads.
+- [x] Each judge brief holds the rubric and the images only, never the plan. A test checks this.
+- [x] The panel uses subagents of the current runtime, plus Codex when it is installed (D137).
+- [x] On a fixture with 3 reference images and 3 captures, the skill prints one valid score line with 3 cases.
 
 ## Notes
 

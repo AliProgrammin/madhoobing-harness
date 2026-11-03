@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-03 22:25 - F069
+You asked for: Let agents chase a measured target for days, and stop by themselves when it wastes runs
+- Hill-climb goals work in the harness and the app bundle (version 27): target run and show, push until met, stop and ask at a plateau, the run cap, a regression or a changed target, the judge skill, one heavy check per machine, and blocker numbers in status - not live yet in the installed app or in the 8 projects
+- Your yes on the rollout to the 8 projects (F063) and on the clean-up groups (C034)
+
 ## 2026-11-03 21:32 - F062
 You asked for: Make the harness check repo claims and prove ready, without slowing normal work
 - Harness version 26 works in this repo and in the app bundle: project rules in .factory/project.md, 3 short rules, and /red-team-review that only the user starts - not live yet in the installed app (it needs a new build and install)

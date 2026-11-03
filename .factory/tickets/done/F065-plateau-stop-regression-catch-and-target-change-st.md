@@ -14,10 +14,10 @@ A climb stops by itself when it wastes runs or breaks an old win, and the user d
 
 ## Done when
 
-- [ ] After the plateau limit of runs with no new best score, `target run` records a `ticket wait` with the score history and a default, and the stop engine goes quiet.
-- [ ] A case that passed in an earlier run and fails now makes `target run` exit 1 and name the case (test: "inward-heelflip").
-- [ ] The ledger stores a hash of the target block. A change to the threshold or the command after the first run prints "target changed" in `target run` and in the stop engine, and becomes a question for the user.
-- [ ] The run cap stops the push the same way. `npm test` passes.
+- [x] After the plateau limit of runs with no new best score, `target run` records a `ticket wait` with the score history and a default, and the stop engine goes quiet.
+- [x] A case that passed in an earlier run and fails now makes `target run` exit 1 and name the case (test: "inward-heelflip").
+- [x] The ledger stores a hash of the target block. A change to the threshold or the command after the first run prints "target changed" in `target run` and in the stop engine, and becomes a question for the user.
+- [x] The run cap stops the push the same way. `npm test` passes.
 
 ## Notes
 
