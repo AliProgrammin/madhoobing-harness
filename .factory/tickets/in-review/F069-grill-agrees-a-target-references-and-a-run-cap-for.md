@@ -25,3 +25,10 @@ Plan: `.factory/plans/hill-climb-goals.html`. Defaults: D137.
 ## Commits
 
 - 4f09ba5 M16 board: hill-climb goals milestone and tickets F064-F069
+- 5819a29 F069 grill agrees a target for an open goal
+- 89276e3 board: F067 to in-progress, F068 to in-progress, F069 to in-progress
+- 14b1a18 F069 grill names the command that turns on the judge skill
+
+## Checks
+
+- 2026-11-03 green: nice npm test (593 pass) before the last grill line; agreement tests pass after it, fresh agent with the Skate prompt wrote 2 milestones with target blocks; target show read both
