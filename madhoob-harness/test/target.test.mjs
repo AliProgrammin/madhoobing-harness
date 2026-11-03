@@ -252,7 +252,7 @@ test("F065: a raised plateau limit or target reset lets the climb go on", () => 
   assert.equal(ledger(dir).at(-1).reset, true);
 });
 
-test("F065: a case that passed before and fails now exits 1 and names inward-heelflip", async () => {
+test("F065: a case that passed before and fails now exits 1 and names inward-heelflip", () => {
   const { dir } = climb();
   json(["goal", "continue"], { cwd: dir, ...as("eng") });
   score(dir, 0.6, { "inward-heelflip": true, kickflip: false, "grind-score": 0.95 });
@@ -265,17 +265,13 @@ test("F065: a case that passed before and fails now exits 1 and names inward-hee
   assert.deepEqual(ledger(dir).at(-1).regressions, ["inward-heelflip"], "the run stays on record");
 
   // A number case passes when it meets the threshold.
-  score(dir, 0.75, { "inward-heelflip": true, kickflip: true, "grind-score": 0.5 });
-  const n = json(["target", "run", "M1"], { cwd: dir });
+  const d = climb();
+  score(d.dir, 0.6, { "grind-score": 0.95 });
+  assert.equal(run(["target", "run", "M1"], { cwd: d.dir }).code, 0);
+  score(d.dir, 0.75, { "grind-score": 0.5 });
+  const n = json(["target", "run", "M1"], { cwd: d.dir });
   assert.equal(n.code, 1);
   assert.deepEqual(n.data.regressions, ["grind-score"]);
-
-  const decide = await engine(dir);
-  const push = decide({ ...INPUT, cwd: dir });
-  assert.equal(push.kind, "push");
-  assert.match(push.reason, /grind-score/);
-  assert.match(push.reason, /fix/i);
-  assert.equal(decide({ ...INPUT, cwd: dir }).kind, "allow", "said once per run");
 });
 
 test("F065: a lowered threshold after a run prints target changed in target run and in the stop engine", async () => {
@@ -348,4 +344,77 @@ test("F065: in cloud mode the stop question goes to the outbox once", () => {
   assert.equal(lines[0].kind, "question");
   assert.equal(lines[0].ticket, "M1");
   assert.match(lines[0].text, /run cap/);
+});
+
+// ─────────────────────────────────────────── B056: a regression stops the climb and asks the user
+
+test("B056: after a regression, next waits on the user, the hook does not push, and the question names the case with a default", async () => {
+  const { dir } = climb();
+  const decide = await engine(dir);
+  json(["goal", "continue"], { cwd: dir, ...as("eng") });
+  score(dir, 0.5, { a: true, b: 0.5 });
+  assert.equal(run(["target", "run", "M1"], { cwd: dir }).code, 0);
+  score(dir, 0.6, { a: false, b: 0.6 });
+  const r = json(["target", "run", "M1"], { cwd: dir });
+  assert.equal(r.code, 1);
+  assert.equal(r.data.stop?.reason, "regression");
+  assert.match(r.data.stop.question, /\ba\b/);
+  assert.match(r.data.stop.question, /default:/);
+
+  const next = json(["next", "--peek", "--session", "eng"], { cwd: dir }).data;
+  assert.notEqual(next.action, "climb");
+  assert.equal(next.action, "stop");
+  const wait = next.waiting.find((w) => w.item === "M1");
+  assert.ok(wait, "the regression is a wait on the user");
+  assert.match(wait.on, /regression/);
+  assert.match(wait.on, /default:/);
+
+  const hook = decide({ ...INPUT, cwd: dir });
+  assert.equal(hook.kind, "allow", "the hook does not push");
+  assert.match(hook.status, /Waiting on your answer/);
+  assert.equal(json(["status"], { cwd: dir }).data.blockers.targets[0].state, "regression");
+
+  // A stopped target runs nothing until the user answers.
+  const again = run(["target", "run", "M1"], { cwd: dir });
+  assert.equal(again.code, 1);
+  assert.match(again.stdout, /stopped, nothing ran/);
+  assert.equal(ledger(dir).length, 2);
+  // The answer: a new climb.
+  assert.equal(json(["target", "reset", "M1", "the user said go on"], { cwd: dir }).code, 0);
+  assert.equal(json(["next", "--peek", "--session", "eng"], { cwd: dir }).data.action, "climb");
+});
+
+test("B056: a regression after the target was met stops too, and the run that broke a case is never the best", async () => {
+  const { dir } = climb();
+  const decide = await engine(dir);
+  json(["goal", "continue"], { cwd: dir, ...as("eng") });
+  score(dir, 0.92, { a: true });
+  assert.equal(json(["target", "run", "M1"], { cwd: dir }).data.met, true);
+  score(dir, 0.96, { a: false });
+  const r = json(["target", "run", "M1"], { cwd: dir });
+  assert.equal(r.code, 1);
+  assert.equal(r.data.best, 0.92, "the regressing run is not the new best");
+  assert.equal(r.data.stop?.reason, "regression");
+  assert.match(r.data.stop.question, /revision/, "the default keeps the best run");
+
+  const next = json(["next", "--peek", "--session", "eng"], { cwd: dir }).data;
+  assert.equal(next.action, "stop");
+  assert.ok(next.waiting.some((w) => w.item === "M1"));
+  assert.equal(decide({ ...INPUT, cwd: dir }).kind, "allow");
+  const t = json(["target", "show", "M1"], { cwd: dir }).data.targets[0];
+  assert.equal(t.best, 0.92);
+  assert.equal(json(["status"], { cwd: dir }).data.blockers.targets[0].state, "regression");
+
+  // A regressing run with the highest score never becomes the best, also before the target is met.
+  const d = climb();
+  score(d.dir, 0.5, { a: true });
+  json(["target", "run", "M1"], { cwd: d.dir });
+  score(d.dir, 0.8, { a: false });
+  assert.equal(json(["target", "run", "M1"], { cwd: d.dir }).data.best, 0.5);
+});
+
+test("B056: help for target says a regression stops the climb and asks the user", () => {
+  const r = run(["help", "target"], { cwd: os.tmpdir() });
+  assert.match(r.stdout, /regression[^.]*stops the climb/i);
+  assert.doesNotMatch(r.stdout, /exits 1 - fix it first/);
 });

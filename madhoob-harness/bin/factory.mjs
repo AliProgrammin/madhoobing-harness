@@ -1670,7 +1670,7 @@ const VERSION = "27";
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
-  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait, and factory status shows what slows the work as numbers",
+  27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait, and factory status shows what slows the work as numbers; a regression stops the climb and asks the user, also after the target was met, and a run that broke a case never becomes the best run",
   26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; update brings the subagents in .claude/agents/ like a hook, and init, create and update link .agents/skills to .claude/skills so Codex lists the harness skills; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
   24: "a session at its usage limit frees its tickets at once with a hand-off note (factory session limited), wired to the Claude Code StopFailure hook, the Codex Stop hook and the OpenCode plugin; trust the changed Codex hook with /hooks",
@@ -2183,6 +2183,7 @@ const SHIPPED_HOOK_HASHES = [
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
   "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
   "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
+  "b14dc033c49b7ee25adcf8515f3cfa620b8b056fa5494026f089be61a64be4a9", // .factory/hooks/engine.mjs
   "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b", // .factory/hooks/engine.mjs
   "cdddae08aded3c71010368b13879bbe40b2c120109e3488b47511fc9ccd5895d", // .factory/hooks/engine.mjs
   "d32395c657e8730f5ff60bad12d3550dce42dfccfc23a334f112d37a2bf5ad48", // .factory/hooks/engine.mjs
@@ -4741,7 +4742,9 @@ function targetState(root, milestone) {
   const meets = (n) => (target.direction === "down" ? n <= target.threshold : n >= target.threshold);
   let best = null;
   let bestAt = -1;
+  // A run that broke a case that passed before never becomes the best (B056).
   runs.forEach((r, i) => {
+    if (r.regressions?.length) return;
     if (best === null || better(r.score, best)) {
       best = r.score;
       bestAt = i;
@@ -4753,6 +4756,7 @@ function targetState(root, milestone) {
   const scores = runs.slice(-10).map((r) => r.score).join(", ");
   const kept = bestAt >= 0 && runs[bestAt].revision ? `, revision ${runs[bestAt].revision.slice(0, 7)}` : "";
   const standing = `best ${best} of ${target.threshold} (scores: ${scores})`;
+  const regressions = runs.at(-1)?.regressions || [];
   let stop = null;
   if (error) {
     stop = { reason: "invalid", question: `${id} target block is not valid: ${error}. Fix the block in ${milestone.path} - default: I run no climb until it is fixed` };
@@ -4760,6 +4764,13 @@ function targetState(root, milestone) {
     stop = {
       reason: "changed",
       question: `${id} target changed after its first run: the command, threshold or direction differs. Start a new climb on the new target (${FACTORY} target reset ${id}), or put the old block back? - default: I run nothing until you answer`,
+    };
+  } else if (regressions.length) {
+    // An old win that breaks stops the climb, also when the target was met before (B056).
+    const one = regressions.length === 1;
+    stop = {
+      reason: "regression",
+      question: `${id} target regression: the last run broke ${one ? "a case" : "cases"} that passed before: ${regressions.join(", ")}. Fix ${one ? "it" : "them"} and start a new climb (${FACTORY} target reset ${id}), or stop? - default: I stop the climb and keep the best run${kept}`,
     };
   } else if (!met && target.cap && runs.length >= target.cap) {
     stop = {
@@ -4785,7 +4796,7 @@ function targetState(root, milestone) {
     met,
     stale,
     changed,
-    regressions: runs.at(-1)?.regressions || [],
+    regressions,
     stop,
     meets,
   };
@@ -5335,10 +5346,7 @@ function cmdNext(root, flags) {
     const targets = allTargets(root);
     const climbing = targets.find((t) => !t.met && !t.stop);
     if (climbing) {
-      const broke = climbing.regressions.length
-        ? ` The last run broke cases that passed before: ${climbing.regressions.join(", ")}. Fix them first.`
-        : "";
-      const reason = `${climbing.item} target ${targetLine(climbing)}${climbing.runs.length ? ` after ${climbing.runs.length} run${climbing.runs.length === 1 ? "" : "s"}` : ""}.${broke}`;
+      const reason = `${climbing.item} target ${targetLine(climbing)}${climbing.runs.length ? ` after ${climbing.runs.length} run${climbing.runs.length === 1 ? "" : "s"}` : ""}.`;
       const hint = `Make one change toward the target, then ${FACTORY} target run ${climbing.item}. It stores the score and says when the climb stops.`;
       return say(
         {
@@ -5596,7 +5604,7 @@ function blockerNumbers(root, waiting, limited) {
     limited: limited.length,
     targets: targets.map((t) => ({
       item: t.item,
-      state: t.met ? "met" : t.stop ? t.stop.reason : t.regressions.length ? "regression" : "climbing",
+      state: t.stop ? t.stop.reason : t.met ? "met" : "climbing",
       best: t.best,
       threshold: t.target.threshold,
       runs: t.runs.length,
@@ -5716,7 +5724,7 @@ const HELP = {
     usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',
     summary: "Climb toward a measured target: run the milestone's score command, store the score, and say when to stop.",
     detail:
-      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. A run is a heavy check: it waits for the heavy lock first, the same lock as verify run --heavy (factory help verify). It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases, a SHA-256 of the command, threshold and direction, and lockWaitMs, the milliseconds it waited for the lock. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded, named and exits 1 - fix it first. The climb stops by itself and becomes a question for the user, with a default: at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets.",
+      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. A run is a heavy check: it waits for the heavy lock first, the same lock as verify run --heavy (factory help verify). It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases, a SHA-256 of the command, threshold and direction, and lockWaitMs, the milliseconds it waited for the lock. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded and named, it exits 1, it never becomes the best run, and it stops the climb, also when the target was met before. The climb stops by itself and becomes a question for the user, with a default: at a regression, at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target; it clears a plateau or cap stop. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets.",
   },
   pause: {
     usage: "factory pause",

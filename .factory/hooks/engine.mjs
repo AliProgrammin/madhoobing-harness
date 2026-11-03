@@ -300,8 +300,8 @@ export function decide(input) {
 
   // A milestone target that is not met is work with no ticket: one change, then one scored
   // run. The push is keyed to the ledger, so it is said once per new run (D022). An agent
-  // that stops without a new run is not pushed again. A target stopped at a plateau, its run
-  // cap or a change comes back from next as a wait on the user, below.
+  // that stops without a new run is not pushed again. A target stopped at a regression, a
+  // plateau, its run cap or a change comes back from next as a wait on the user, below.
   if (next.action === "climb") {
     return sayOnce(
       `climb:${next.item}:${next.target?.entries ?? 0}`,
@@ -309,7 +309,7 @@ export function decide(input) {
         `${next.reason}`,
         next.hint,
         "",
-        "Stop only when the target is met, or the climb stops at its plateau, run cap or a changed target - target run then records the question for the user.",
+        "Stop only when the target is met, or the climb stops at a regression, its plateau, run cap or a changed target - target run then records the question for the user.",
       ].join("\n"),
       "push",
     );
