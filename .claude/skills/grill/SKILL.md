@@ -54,6 +54,16 @@ Write observable Done-when lines. Use end-to-end slices that a person can see or
 `harness-cli` skill owns ticket and milestone formats. Record durable user decisions through
 `factory memory add` or `supersede`.
 
+Some goals have no end in a test, for example "until it feels like Skate" or "2x faster". Such a
+goal needs a target before the handoff. Agree these values with the user, and write them into the `target:` block of
+the milestone (`factory help target`):
+
+- the score command: a test run, a benchmark, or the `judge` skill with a rubric;
+- the threshold and the direction;
+- the reference, for example Skate 1 and not Skate 3, and the images the judges compare;
+- the tools and the access: GPU, Blender, a browser;
+- the plateau limit (default 5 runs) and a run cap.
+
 Use `plan-review` to show the plan locally and get one approval. Keep pages on this machine.
 In unattended cloud mode, write the plan into the ticket, record questions with `ticket wait`,
 and follow the approved scope; there is no person present to approve.

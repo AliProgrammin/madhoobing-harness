@@ -125,8 +125,8 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   assert.match(agreement, /default: <what you do>/);
   assert.match(agreement, /"decide yourself", that holds for the rest of the session/);
   // 17892 bytes before C027. The agreement loads on every turn. F060 added the three approved
-  // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes.
-  assert.ok(Buffer.byteLength(agreement) < 18181, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes.
+  assert.ok(Buffer.byteLength(agreement) < 18594, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
   const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
   assert.match(grill, /Order, priority\nand reversible choices are not questions/);
   assert.match(grill, /smallest useful option first/);

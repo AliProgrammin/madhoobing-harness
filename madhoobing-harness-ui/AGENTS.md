@@ -181,6 +181,13 @@ Write each "Done when" line as something a person can see pass or fail. "Add val
 "invalid input is rejected with a named error, proved by a test". Nobody can test "make it work",
 you included. A line about something a user sees names the environment where it must be live.
 
+## Hill-climb goals
+A milestone can carry a `target:` block with a score command and a threshold. While the target is
+not met, `next` returns `climb`: make one change, then run `./factory target run <milestone>`.
+Fix a regression first. A plateau, the run cap or a changed target stops the climb and asks the
+user. Do not change the threshold or the score command yourself. `factory help target` has the
+format.
+
 ## How much verification
 Match the verification to the risk. There are three levels:
 
