@@ -23,3 +23,10 @@ the corrections and answers in D134 and D137. No new hooks.
 - [ ] The app ships the same harness as `madhoob-harness/`, proved by `skills-check` and
       `update-check` (F062).
 - [ ] A normal ticket runs no new step: nothing in M15 starts on its own except the 3 rules.
+
+## Parked findings
+
+- 2026-11-03: A session hook writes heartbeat files into
+  `madhoob-harness/templates/basic/.factory/state/heartbeat/` when a session works inside the
+  template folder. The file is untracked, but it makes the template-lock test fail, and `create`
+  can copy it into a new project. Found by the F059 agent. Not fixed.
