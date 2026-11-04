@@ -30,3 +30,6 @@ the corrections and answers in D134 and D137. No new hooks.
   `madhoob-harness/templates/basic/.factory/state/heartbeat/` when a session works inside the
   template folder. The file is untracked, but it makes the template-lock test fail, and `create`
   can copy it into a new project. Found by the F059 agent. Not fixed.
+- 2026-11-04: Tests leave herdr probe servers running. 12 old ones run from temp folders
+  (fx-*, uh-*/stale-probe, fresh-probe, broken-probe, pk-probe-kIFpS1). The packaged check of
+  C035 also left one (stopped by hand). Found during C035. Not fixed.
