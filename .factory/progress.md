@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-04 16:28 - goal done
+Session 63b89d87-b743-43c7-8707-a00f9d99062b finished its goal: Installed the app with v27 and rolled v27 into beyonway-surf
+
+## 2026-11-04 16:28 - C035
+You asked for: update the installed app, and the beyonway-surf project for now
+- The installed Harness app runs harness version 27 - live on this Mac. beyonway-surf runs version 27, committed as c904b51 - live on this Mac.
+- The other 7 projects wait for your go.
+
 ## 2026-11-03 22:25 - goal done
 Session 63b89d87-b743-43c7-8707-a00f9d99062b finished its goal: M16 hill-climb goals done and verified; M15 built, its rollout F063 waits on the user
 
