@@ -97,6 +97,8 @@ This section is the one rule for questions. Other sections point here.
 - Order, priority and reversible choices are not questions. Take a default, record it with
   `./factory memory add`, and continue.
 - Bending a stated limit, budget or rule is always a question, never a default.
+- Start the clear part of a request at once. Only the unclear part waits for an answer.
+- A mock is local and easy to undo. Build it at once, without approval.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer. Name your
   default in it: `./factory ticket wait <id> "<question> - default: <what you do>"`. Then continue
   the other work in the goal.
@@ -184,7 +186,7 @@ moment they can leave.
    sets the levels.
 
 An approved ticket that is clear is already a plan. Check its scope, acceptance criteria and
-access, then start at step 2. Do not repeat settled research, the mock offer or approval. This
+access, then start at step 2. Do not repeat settled research, the mock or approval. This
 fast path does not waive safety, tests or independent verification at a risk boundary. When new
 facts change the scope or the authority, go back to the decision before the affected action.
 

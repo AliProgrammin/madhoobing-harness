@@ -10,7 +10,7 @@ harness: true
 
 Settle the choices that change the outcome. An approved ticket with clear acceptance criteria is
 already a plan. Check it against the current request and access, then build without another
-research round, mock offer or approval. This does not waive safety or verification.
+research round, mock or approval. This does not waive safety or verification.
 
 ## 1. Inspect the known work
 
@@ -42,13 +42,14 @@ decision. Unrelated questions do not extend the loop.
 
 ## 3. Ask and agree
 
-Ask remaining decisions in one batch. Give the smallest useful option first, then larger ones,
+Start the clear part of the request at once. Ask remaining decisions in one batch. Give the smallest useful option first, then larger ones,
 with tradeoffs and a recommendation. Ask nothing the repository already answers. Order, priority
 and reversible choices are not questions: take a default and record it with `factory memory add`.
 Asking ends the turn once independent work is done. AGENTS.md "Questions and defaults" has the
 full rule.
-For a new visible interface, offer a local mock once through `design-mock`; respect the answer.
-Do not repeat an agreed mock or a declined offer.
+For a new visible interface, build the local mock at once through `design-mock`. Do not ask
+first: a mock is local and easy to undo. Open it, then ask the questions with the mock in front
+of the user. Skip it only when the user says no mock. Do not build an agreed mock again.
 
 Write observable Done-when lines. Use end-to-end slices that a person can see or run; the
 `harness-cli` skill owns ticket and milestone formats. Record durable user decisions through

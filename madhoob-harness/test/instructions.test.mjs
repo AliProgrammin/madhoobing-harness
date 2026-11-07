@@ -9,7 +9,9 @@ const basic = 'madhoob-harness/templates/basic/'
 
 test('approved work has a fast path without losing authority or checks', () => {
   const agreement = read(basic + 'AGENTS.md')
-  assert.match(agreement, /Do not repeat settled research, the mock offer or approval/)
+  assert.match(agreement, /Do not repeat settled research, the mock or approval/)
+  assert.match(agreement, /Start the clear part of a request at once\. Only the unclear part waits for an answer/)
+  assert.match(agreement, /A mock is local and easy to undo\. Build it at once, without approval/)
   assert.match(agreement, /does not waive safety, tests or independent verification/)
   assert.match(agreement, /Credentials grant access\. They do not grant scope/)
   assert.match(agreement, /tenant isolation, payments, destructive data work/)
@@ -25,6 +27,9 @@ test('grill starts from project evidence and has a material-uncertainty stop con
   assert.match(grill, /tenant boundary is unclear/)
   assert.match(grill, /Do not spend credits, deploy or change external state/)
   assert.doesNotMatch(grill, /Research always creates new questions|\*\*The internet\.\*\*/)
+  assert.match(grill, /build the local mock at once through `design-mock`\. Do not ask/)
+  assert.match(grill, /Start the clear part of the request at once/)
+  assert.doesNotMatch(grill, /offer a local mock/)
 })
 
 test('verification keeps independent boundaries and requires targeted defect retests', () => {

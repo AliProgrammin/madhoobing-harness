@@ -29,7 +29,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D022 2026-08-06 - A Stop hook says a thing once and then stays silent
 - D023 2026-08-06 - The agent orchestrates; the harness does not schedule it
 - D024 2026-08-05 - Design and discussion are separate surfaces
-- D025 2026-08-05 - A UI gets a mock offered before it gets built
 - D026 2026-08-05 - Skills live in .claude/skills/
 - D027 2026-08-05 - One Lavish session served at a time
 - D028 2026-08-22 - Skill-drift reconciliation ships as a copyable prompt, not a runner
@@ -126,6 +125,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D132 2026-10-24 - Artifacts read the whole project
 - D134 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
 - D138 2026-11-04 - Agent setup audit: scope, order, rollout, speed and the v27 install
+- D139 2026-11-07 - A UI gets a mock at once, before approval
 
 ## Entries
 
@@ -309,6 +309,8 @@ Superseded by: D134
   `.factory/artifacts/design/`, and shows it through `plan-review`. Each agreed screen becomes a
   "Done when" line, so the interface is part of the requirement rather than invented at build time.
   Design mocks are the one thing under `artifacts/` that stays in git, for that reason.
+
+Superseded by: D139
 
 ### D026 - 2026-08-05 - Skills live in .claude/skills/
 
@@ -922,6 +924,12 @@ Superseded by: D138
 Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches; AGENTS.md imports it; update never overwrites an edited AGENTS.md but names the extra lines to move; it keeps the Next.js block that next dev writes. Speed comes first: always on are only the project.md split, three short rules (a bent limit is a question, a warning is never cut, list the proof before ready) and the target loop when a milestone sets a target. red-team-review, with the repo trust check, ships in every project but only the user starts it (/red-team-review); the harness and agents never start it. judge runs only as the score command of a target the user set. One heavy build at a time applies only with --heavy. Order: M15 (audit) first, then hill-climb goals. Milestone A may extend engine.mjs; that is not a new hook. Clean-up packs client work into local zips; nothing goes to GitHub. Milestone A open questions take the recommended defaults: all 6 tickets, push until met or plateau or run cap, plateau 5 runs, judges are runtime subagents plus Codex when installed, remote VMs parked. Source: the user's answers, 3 Nov 2026. Default taken by the agent (reversible): in the instruction priority list, .factory/project.md ranks below product decisions in memory and above the general harness rules. 2026-11-04: the user said go to rebuild and reinstall the Harness app with harness version 27 (meets D114). The F063 rollout covers only beyonway-surf for now; the other 7 projects wait.
 
 Supersedes: D137
+
+### D139 - 2026-11-07 - A UI gets a mock at once, before approval
+
+2026-11-07: during grilling, the agent builds the local mock for each new visible interface at once, without asking, and asks its questions with the mock open. A mock is local and easy to undo, so it needs no approval. The user can say no mock. The clear part of a request starts at once; only the unclear part waits for an answer. Replaces the offer-a-mock rule. Source: the user, after the orlan-claude F196 mock waited for go.
+
+Supersedes: D025
 
 # Try it yourself
 
