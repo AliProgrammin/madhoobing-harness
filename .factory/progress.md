@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-07 14:45 - goal done
+Session 63b89d87-b743-43c7-8707-a00f9d99062b finished its goal: Harness version 28: mocks at once
+
+## 2026-11-07 14:45 - F070
+You asked for: for mocks it should go immediately
+- Harness version 28: grill builds the mock at once, and the clear part of a request starts at once - live in this repo and in the app bundle, not live yet in any project or the installed app
+- Roll 28 into projects and rebuild the installed app when the user says go
+
 ## 2026-11-04 16:28 - goal done
 Session 63b89d87-b743-43c7-8707-a00f9d99062b finished its goal: Installed the app with v27 and rolled v27 into beyonway-surf
 
