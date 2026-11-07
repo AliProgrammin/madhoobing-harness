@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan - Why the orlan-claude agents were slow, and what the harness changes</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :where(.grid, .flex) > * { min-width: 0; }
+  :where(p, h1, h2, h3, li, td, th, .badge) { overflow-wrap: anywhere; }
+  body { background: var(--color-base-100); color: var(--color-base-content); }
+  code { font-size: .9em; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-5xl p-6 lg:p-10 space-y-12">
+
+<header class="space-y-3">
+  <p class="text-sm opacity-70">Plan for approval - harness version 29 - 7 Nov 2026</p>
+  <h1 class="text-4xl font-bold">Why the agents were slow, and what the harness changes</h1>
+  <p class="text-lg">Source: the orlan-claude agent's own answer to "why are we taking so long?". I checked each point against the files of orlan-claude and the other 7 projects.</p>
+  <div role="alert" class="alert alert-info alert-soft">
+    <span><b>Short answer:</b> Most of the lost time is in orlan-claude itself: slow e2e runs, one huge file and old red tests. The harness cannot fix those. But 4 problems come from the harness or show up in more than one project. I want to fix these 4. None of them adds a step to normal work.</span>
+  </div>
+</header>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">1. Each complaint: harness or project?</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>What the agent said</th><th>Whose problem</th><th>What I found</th></tr></thead>
+    <tbody>
+      <tr><td>E2e runs take 4 to 15 minutes, 2 or 3 times per ticket</td><td><span class="badge badge-soft badge-warning">project</span></td><td>Each run starts a full Docker stack. orlan-claude must keep the stack up between runs.</td></tr>
+      <tr><td><code>SlideEditor.tsx</code> has 2,100 lines, so tickets cannot run side by side</td><td><span class="badge badge-soft badge-warning">project</span></td><td>A one-time split in orlan-claude.</td></tr>
+      <tr><td>Agents took each other's ports, databases and jobs</td><td><span class="badge badge-soft badge-error">harness + project</span></td><td>orlan-claude and Agentic-lab each learned the same traps alone, in their own skill (<code>parallel-worktree-merge</code>, <code>parallel-worktree-agents</code>). The harness ships no help for parallel agents. See change <b>H2</b>.</td></tr>
+      <tr><td>Only 2 heavy jobs at one time</td><td><span class="badge badge-soft badge-error">harness</span></td><td>The harness says "one heavy check at a time" for every project. orlan-claude wrote "2" in its own skill. The harness has no setting for this number. See change <b>H3</b>.</td></tr>
+      <tr><td>Old red tests confuse every report</td><td><span class="badge badge-soft badge-error">harness + project</span></td><td>The harness says "name a check that was red before you started", but gives no place to write it down. So each agent finds them again. See change <b>H4</b>. Fixing the tests is project work.</td></tr>
+      <tr><td>The memory cap of 120 forced decisions into one long entry</td><td><span class="badge badge-soft badge-error">harness</span></td><td>orlan-claude and Agentic-lab are both at 120 of 120. Half of their entries are old (120 of 240, and 129 of 249). Agentic-lab's <code>memory.md</code> has 2,537 lines. Agents fold unrelated decisions into one entry to free a line. See change <b>H1</b>.</td></tr>
+      <tr><td>Deploy watchers checked the wrong thing</td><td><span class="badge badge-soft badge-warning">project</span></td><td>A deploy-wait script that reads the Dokploy deployment id. Project work.</td></tr>
+      <tr><td>Blind checks</td><td><span class="badge badge-soft badge-success">no change</span></td><td>The agent says they were worth it: one found a real defect before production.</td></tr>
+      <tr><td>Many "still waiting" turns</td><td><span class="badge badge-soft badge-success">no change</span></td><td>The stop hook says its "board has not moved" note once only. The extra turns came from the agent's own watchers. I do not change the hook (D134: no new hooks).</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="space-y-6">
+  <h2 class="text-2xl font-semibold">2. The 4 harness changes</h2>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">H1 - Memory: retire old decisions, keep them in an archive</h3>
+    <p><b>Problem now:</b> The only way to free an index line is <code>supersede</code>, which needs a new decision. So an agent merges unrelated decisions into one long entry (D234, then D236, then D239, then D240).</p>
+    <p><b>Change:</b></p>
+    <ul class="list-disc pl-5">
+      <li>New command <code>./factory memory retire &lt;id&gt; "&lt;why&gt;"</code>. It drops a decision that is no longer true from the index. It needs no new decision.</li>
+      <li>Old entries (superseded or retired) move to <code>.factory/memory-archive.md</code>. <code>memory.md</code> keeps only what is true now. <code>memory show</code> still finds an old entry.</li>
+      <li>One new rule in <code>AGENTS.md</code>: "Supersede a decision only with one on the same topic. Do not merge decisions to free a line."</li>
+      <li>One-time clean-up: <code>./factory memory migrate</code> moves the old entries out. In orlan-claude, half of the entries (120 of 240) move out.</li>
+    </ul>
+    <p><b>Speed:</b> nothing new runs. Each session still reads only the index.</p>
+  </div></div>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">H2 - Parallel agents: one shipped skill, and a slot number for each agent</h3>
+    <p><b>Problem now:</b> Two projects learned the same traps alone, after each one cost a rerun.</p>
+    <p><b>Change:</b></p>
+    <ul class="list-disc pl-5">
+      <li>New harness skill <code>parallel-agents</code>, with the traps both projects found:
+        <ul class="list-disc pl-5">
+          <li>Check that the worktree starts at main.</li>
+          <li>Use your own stack name and ports.</li>
+          <li>Never stop a shared database or another agent's process.</li>
+          <li>Never kill by pattern. Stop only your own process by its PID.</li>
+          <li>Commit only your own paths.</li>
+          <li>Watch the free disk space.</li>
+          <li>Run the tests again on main after each merge.</li>
+        </ul>
+      </li>
+      <li>New command <code>./factory slot take</code>. It gives the agent a free number (1, 2, 3 ...) that no other live agent on this machine holds. A slot that has no live session frees itself. The project turns the number into its ports and stack name, for example <code>web = 3000 + slot*10</code>. It writes this once in <code>.factory/project.md</code>.</li>
+      <li>The orchestrator puts the slot number into each agent's brief.</li>
+    </ul>
+    <p><b>Speed:</b> it saves the reruns that collisions cause. A project with no parallel agents never uses it.</p>
+  </div></div>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">H3 - The heavy-job limit becomes a setting for each machine</h3>
+    <p><b>Problem now:</b> The agreement fixes the limit at 1 heavy check. <code>verify run --heavy</code> holds one lock for the whole machine. A fast machine, for example Jamie's, cannot run more.</p>
+    <p><b>Change:</b></p>
+    <ul class="list-disc pl-5">
+      <li>New setting <code>heavy: 2</code> in <code>.factory/config</code>. The default stays 1.</li>
+      <li><code>verify run --heavy</code> and <code>target run</code> then let that many heavy checks run at one time.</li>
+      <li>The agreement says "the number in <code>heavy:</code>", not "one".</li>
+      <li>The lock belongs to each machine, so work on Jamie's computer never waits for the laptop.</li>
+    </ul>
+    <p><b>Speed:</b> fewer tickets wait in line. The laptop stays at 1 unless you change it.</p>
+  </div></div>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">H4 - Known red checks have one place</h3>
+    <p><b>Problem now:</b> Old red tests (signin-topics, studio-skills, the font tests) look like new failures in each report.</p>
+    <p><b>Change:</b></p>
+    <ul class="list-disc pl-5">
+      <li>The <code>.factory/project.md</code> scaffold gets a section <code>## Known red checks</code>: the test, why it fails, and since when.</li>
+      <li>One rule in <code>AGENTS.md</code>: a check in that list is not a new failure. Name it once in the report. Remove it from the list when it goes green.</li>
+    </ul>
+    <p><b>Speed:</b> agents stop looking into the same failures again.</p>
+  </div></div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">3. For orlan-claude only (not harness work)</h2>
+  <p>The orlan-claude agent already asked you about these. Answer it there. My view of the order:</p>
+  <ol class="list-decimal pl-5 space-y-1">
+    <li>Keep the e2e stack running between runs, with a fixed port block for each agent. This uses H2's slot number.</li>
+    <li>Split <code>SlideEditor.tsx</code> into modules once.</li>
+    <li>Fix the old red tests, or list them under H4's "Known red checks".</li>
+    <li>One deploy-wait script that reads the Dokploy deployment id.</li>
+    <li>Run e2e on Jamie's computer, with <code>heavy: 3</code> there.</li>
+  </ol>
+  <div role="alert" class="alert alert-warning alert-soft"><span>orlan-claude has uncommitted harness files: a version 27 update on top of its own changes to <code>.claude/settings.json</code> and <code>keep-going.js</code>. I check these by hand before version 29 goes there.</span></div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">4. How I build and check it</h2>
+  <ul class="list-disc pl-5">
+    <li>4 tickets (H1 to H4) in one milestone. A test first for each new command: <code>memory retire</code>, archive, <code>slot take</code>, <code>heavy: 2</code>.</li>
+    <li>Then version 29, the app bundle, the full test suite, and a blind check at the end of the milestone.</li>
+    <li>No new hooks. Nothing new runs on a normal ticket.</li>
+  </ul>
+</section>
+
+<section class="space-y-6">
+  <h2 class="text-2xl font-semibold">5. Questions</h2>
+
+  <form data-lavish-question="memcap" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('memcap'); if (v) window.lavish.queuePrompt('Memory cap: ' + v, { tag: 'choice', text: 'Memory cap: ' + v, element: event.currentTarget, data: { question: 'memcap', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">1. The memory index cap</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="memcap" value="Keep 120, add retire and the archive" checked> Keep 120, and add retire and the archive (recommended). A short index costs less on each turn. Retire frees lines the right way.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="memcap" value="Raise to 200, add retire and the archive"> Raise it to 200, and also add retire and the archive</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="slot" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('slot'); if (v) window.lavish.queuePrompt('Parallel agents: ' + v, { tag: 'choice', text: 'Parallel: ' + v, element: event.currentTarget, data: { question: 'slot', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">2. Parallel agents</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="slot" value="Skill and the slot command" checked> The skill and the <code>slot</code> command (recommended). The command stops collisions by itself. A rule alone did not stop them in orlan-claude.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="slot" value="Skill only"> The skill only</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="heavy" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('heavy'); if (v) window.lavish.queuePrompt('Heavy limit: ' + v, { tag: 'choice', text: 'Heavy: ' + v, element: event.currentTarget, data: { question: 'heavy', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">3. The heavy-job limit</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="heavy" value="A heavy: setting, default 1" checked> A <code>heavy:</code> setting with the default 1 (recommended). You raise it only on a machine that can take it.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="heavy" value="A heavy: setting, default 2"> A <code>heavy:</code> setting with the default 2</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="heavy" value="No change, keep 1"> No change: keep 1 everywhere</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+
+  <form data-lavish-question="rollout" class="card card-border bg-base-200" onsubmit="event.preventDefault(); const v = new FormData(event.currentTarget).get('rollout'); if (v) window.lavish.queuePrompt('Rollout: ' + v, { tag: 'choice', text: 'Rollout: ' + v, element: event.currentTarget, data: { question: 'rollout', answer: v } });">
+    <div class="card-body">
+      <h3 class="card-title">4. Where version 29 goes</h3>
+      <label class="flex gap-2"><input type="radio" class="radio" name="rollout" value="Harness, then orlan-claude and Agentic-lab" checked> The harness, then orlan-claude and Agentic-lab (recommended). These 2 projects have the problems. I check their uncommitted harness files by hand first.</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="rollout" value="Harness only"> The harness and the app bundle only</label>
+      <label class="flex gap-2"><input type="radio" class="radio" name="rollout" value="Harness and all 8 projects"> The harness and all 8 projects</label>
+      <div class="card-actions justify-end"><button class="btn btn-primary btn-sm" type="submit">Queue this answer</button></div>
+    </div>
+  </form>
+</section>
+
+</main>
+</body>
+</html>
