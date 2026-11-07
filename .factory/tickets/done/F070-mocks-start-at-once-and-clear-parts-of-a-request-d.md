@@ -19,3 +19,11 @@ One sentence on what has to become true.
 
 ## Notes
 
+## Checks
+
+- 2026-11-07 green: nice npm test - exit 0, 610/610, skills-check 23/23, update-check 40/40, vitest 168/168 - exit 0
+
+## Commits
+
+- 028a0d6 F070 Mocks start at once and clear parts of a request do not wait
+- c8e2ab3 F070 The app ships harness version 28
