@@ -117,6 +117,8 @@
       <li>A short rule in <code>AGENTS.md</code> under "Machine load": an e2e run reuses a running stack. Start a new stack only when its setup changed. On a ticket, run only the specs for the changed surface. Run the full e2e suite only at a boundary.</li>
       <li>The <code>browser-qa</code> skill gets the same rule, with how to keep a stack up between runs and where its port comes from (H2's slot number).</li>
       <li>The <code>.factory/project.md</code> scaffold gets a line for the e2e command and the "start the stack" command, so each agent finds them at once.</li>
+      <li>Clean-up: when its ticket or session ends, an agent stops each container, server and process that it started. A stack that several agents share stays up until the last agent is done with it.</li>
+      <li>Each container name starts with the agent's slot from H2, for example <code>orlan-slot2-postgres</code>. An agent finds and stops only its own containers, never those of another agent.</li>
     </ul>
     <p><b>Speed:</b> a ticket's e2e run takes seconds to a few minutes, not 4 to 15 minutes. This is the largest gain of the 5.</p>
   </div></div>

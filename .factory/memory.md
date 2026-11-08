@@ -4,7 +4,7 @@ Decisions that stay true after the task that produced them. Read the Index at th
 
 ## Index
 
-One line per live decision, newest last. Generated: `factory memory index` rebuilds it, `factory memory supersede` retires a line.
+One line per live decision, newest last. Generated: `factory memory index` rebuilds it. `factory memory supersede` and `factory memory retire` remove a line.
 
 - D001 2026-09-05 - The harness is standalone; the app is optional
 - D002 2026-09-05 - Review-tool overhead includes the extra process and port
@@ -79,7 +79,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D073 2026-09-05 - goal done is the agent's end of a goal; pause is the user's stop
 - D074 2026-09-05 - Tickets are vertical slices, never layers
 - D075 2026-09-05 - M7 answers from the plan review
-- D076 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
 - D077 2026-09-06 - Close Harness before the approved recovery install
 - D080 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
 - D081 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
@@ -103,7 +102,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D101 2026-09-11 - Cloud Harness lists only Orbit
 - D102 2026-09-11 - Milestone filters before named scopes
 - D103 2026-09-11 - The board supports multiple milestone selections
-- D104 2026-09-12 - Speed up the harness without weaker proof
 - D105 2026-09-12 - The verify receipt command runs the checks itself
 - D106 2026-09-12 - Close the old herdr sessions and start fresh ones
 - D107 2026-10-01 - Agents may store secrets in credentials.md
@@ -126,6 +124,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D134 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
 - D138 2026-11-04 - Agent setup audit: scope, order, rollout, speed and the v27 install
 - D139 2026-11-07 - A UI gets a mock at once, before approval
+- D140 2026-11-08 - Agent speed plan H1-H5 approved
+- D141 2026-11-08 - memory.md has an index, retire and an archive
 
 ## Entries
 
@@ -152,17 +152,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 ### D006 - 2026-09-05 - Do not claim prompt changes provide runtime enforcement
 
 **Do not claim prompt changes provide runtime enforcement.** For the Codex fix, verify the installed host's actual wait and continuation capabilities. Prove child completion, wait timeout handling, a real credential blocker, and user stop. Preserve the user's stop and existing permission limits. If a runner adapter is required, name it and its deployment scope before changing external state. B011 records the accepted correction plan; it is not implemented yet.
-
-### D007 - 2026-08-19 - Guidelines-not-gates extends to agent behavior
-
-**Guidelines-not-gates extends to agent behavior.** A PreToolUse hook denying
-  backgrounded sleep polls was proposed and rejected by the user ("not needed"): misbehavior is
-  fixed by teaching the correct mechanism in the agreement, not by deny-hooks. The root cause of
-  the marketing-folder sleep storm was an agent told to wait on a sibling's files - a wait nothing
-  can wake; the agreement now says agents wait only on their own children and the orchestrator owns
-  cross-agent coordination.
-
-Superseded by: D134
 
 ### D008 - 2026-08-19 - A waiting turn names its wait, once
 
@@ -301,16 +290,6 @@ Superseded by: D134
   comparisons and open decisions. A UI mock is never shown through it: `design-mock` builds a
   standalone, self-contained page the user opens and meets as a product, because a design framed
   inside a review tool gets judged as a document rather than as the thing it will become.
-
-### D025 - 2026-08-05 - A UI gets a mock offered before it gets built
-
-**A UI gets a mock offered before it gets built.** Step 5 of `grill` asks the user
-  once whether they want an HTML mock, builds it with `frontend-design` into
-  `.factory/artifacts/design/`, and shows it through `plan-review`. Each agreed screen becomes a
-  "Done when" line, so the interface is part of the requirement rather than invented at build time.
-  Design mocks are the one thing under `artifacts/` that stays in git, for that reason.
-
-Superseded by: D139
 
 ### D026 - 2026-08-05 - Skills live in .claude/skills/
 
@@ -619,25 +598,9 @@ the user requires the orchestrator to wait for its own running agents and render
 
 **M7 answers from the plan review.** Icon: octopus 1, the builder with tools (F036). The artifacts page keeps the current grid and adds the list-with-viewer layout behind a toggle (F033). No password manager in the app browser: the user said "dw about it". Instead the app shows `.factory/credentials.md` to the user beside the `Try it yourself` strip, so the person sees the values; the agent still never reads that file (C006 rescoped). OnlyOffice was asked about for docx: it is a document server, too heavy for the resource rule; mammoth stays.
 
-### D076 - 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
-
-**memory.md gets a generated index; project skills are the agent's own.** The user said yes to the memory design: an index at the top, one dated line per decision still true, capped at 120 lines, full entries below and append-only, a superseded entry leaves the index, sessions read the index alone. For skills the user said: the agent creates project skills and uses them by itself, no approval step. So a project skill is written inside the project, listed in the agreement's Skills region at once, and loaded like any skill; `update` never touches it. (C007, C008)
-
 ### D077 - 2026-09-06 - Close Harness before the approved recovery install
 
 The user approved the verified Harness build installation and restart of only the Agentic-lab herdr server. Close Harness before replacing the app. Preserve the affected session continuation details and leave other project servers running.
-
-### D078 - 2026-09-06 - Source Control beside the board
-
-The user approved a toggleable Source Control panel between the board and herdr terminal. It remembers visibility and shows changes, diffs, staging, commits, and outgoing commits. Build while agent sessions continue. The commit graph is a later extension.
-
-Superseded by: D085
-
-### D079 - 2026-09-07 - The in-app mark and the web favicon are the octopus head
-
-The user asked on 2026-09-07 that the icon inside the app matches the new octopus Dock icon. At 24 pixels the whole scene is a blob, so the top-bar mark and the favicon are the head alone, cut from resources/icon-source.png by scripts/make-icon.mjs. One source, every size.
-
-Superseded by: D080
 
 ### D080 - 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
 
@@ -648,12 +611,6 @@ Supersedes: D079
 ### D081 - 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
 
 On 2026-09-07 the user chose no named users yet: the colleague signs in with the user's password and works in the user's orbit session on the runner, under the user's Claude login. Named users scoped to one project and a tab per person are parked until the user asks. The setup itself must be proved working first, which M8 did.
-
-### D082 - 2026-09-07 - The runner ships Orbit to production on the user's ship
-
-Decided 2026-09-07. The session on the runner builds Orbit's image and restarts the ECS services in orbit-prod when the user says ship on a ticket, through the instance role factory-runner-role and nothing else. Production is built from the branch factory-door until it merges into main; the user pushes it from the orbit-qa worktree. Every deploy tags the image with the commit and as latest, so a rollback is a retag of an older image as latest and a restart. An image rollback does not undo a database migration.
-
-Superseded by: D083
 
 ### D083 - 2026-09-07 - The runner ships Orbit to production from main on the user's ship
 
@@ -674,12 +631,6 @@ Supersedes: D078
 ### D086 - 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
 
 The user approved the Codex feedback repair. Keep the existing Lavish review page, buttons, terminal conversation, and Claude Code behavior. Do not start a second agent against an active conversation or change the user workflow.
-
-### D087 - 2026-09-08 - Contracts uses its existing production environment
-
-The user chose the existing Beyon Contracts production environment for cloud Harness setup. Configure the existing runner to edit, test, and deploy Beyon-TeamAI/beyon-contracts. Do not create staging. Production deployment requires the user's explicit ship instruction.
-
-Superseded by: D091
 
 ### D088 - 2026-09-08 - Global Codex Lavish repair preserves Claude
 
@@ -747,10 +698,6 @@ The user chose milestone filtering only for now. The board must also show what e
 
 The user requires multiple milestone selections. Show tickets from any selected milestone and keep each selected milestone description available. Named scopes remain outside this change.
 
-### D104 - 2026-09-12 - Speed up the harness without weaker proof
-
-The user approved the audit fixes: risk-based review hints, scoped check proof, fewer duplicate builds and planning steps, reliable project sessions and connection state, and less background work. Keep independent verification at high-risk and integration boundaries. Change this repository and its templates. Do not deploy cloud services or replace the installed Mac app as part of this work.
-
 ### D105 - 2026-09-12 - The verify receipt command runs the checks itself
 
 The user chose that ./factory verify run executes each named check, records the real exit codes, the full commit, the worktree hash and the environment, and writes the repository-wide receipt. This replaces the rule that the CLI never runs checks: it runs a check only when the agent asks for a receipt. A caller-reported receipt is weaker proof, and M10 showed the reminder needs a trusted anchor.
@@ -795,60 +742,6 @@ The user approved M12 (agents keep going, safely) on 2026-10-01 with all suggest
 
 Narrated film, 60-75 s, warm light canvas, rebuilt UI. Audience: LinkedIn and X, a personal story: a software factory built in free time. Render on AWS Lambda.
 
-### D116 - 2026-10-20 - Harness film story
-
-Hero moment: the full loop, one ticket from to-do to commit. First-person voice (I built...). End on a tagline only, no link. Use the proven film grammar, no reference picker.
-
-Superseded by: D125
-
-### D117 - 2026-10-20 - Harness film script approved
-
-User approved the 8-line script on 2026-10-20. End card shows the real name. Numbers freeze at 2026-10-20 values: 494 commits, 123 tickets done, 544 tests.
-
-Superseded by: D125
-
-### D118 - 2026-10-20 - Harness film voice
-
-Narration uses the user's cloned Higgsfield voice Ali-voice-v2 (51413b01-0cb9-4307-997b-2aa263762925).
-
-Superseded by: D125
-
-### D119 - 2026-10-20 - Harness film end card name
-
-The end card of the Harness film shows the user's real name: Ali Almadhoob.
-
-Superseded by: D125
-
-### D120 - 2026-10-20 - Harness film is a showcase
-
-2026-10-20 user change: the film is a feature showcase that makes people say wow, not an explanation. Name it Madhoob Harness. Remove every 'built in my free time' line. More agentic. Do not say it hosts only 3 agents (it can host more). Do not explain how the stop hook keeps the agent going. Replaces the earlier script, end card name line and stats card.
-
-Superseded by: D125
-
-### D121 - 2026-10-20 - Harness film hides the mechanism
-
-2026-10-20: the showcase film contrasts native Claude Code or Codex with Madhoob Harness and shows outcomes only. No file paths, no CLI commands, no hook text, no skill file format, no word on how verification or memory works, so people cannot copy it. Lead features: walk away and it keeps going, proven done, never forgets and works with any agent, learns a new skill from each lesson (real: B020 produced a skill).
-
-Superseded by: D125
-
-### D122 - 2026-10-20 - Harness showcase script approved
-
-2026-10-20: user approved the 9-line contrast script (native agent in grey, then Madhoob Harness in color). Replaces the 8-line script of D117.
-
-Superseded by: D125
-
-### D123 - 2026-10-20 - Product name in the film is Octa Harness
-
-2026-10-20: the user renamed the film's product to Octa Harness (was Madhoob Harness). Use the real logos of the agent hosts (Claude Code, Codex, OpenCode, Cursor, Pi and others).
-
-Superseded by: D125
-
-### D124 - 2026-10-20 - Film shows six agent logos as supported
-
-2026-10-20: the user chose to show Claude Code, Codex, OpenCode, Cursor, Pi and Gemini CLI logos as supported in the Octa Harness film, after being told that only Claude Code, Codex and OpenCode work today (Cursor is F003, Pi has no support).
-
-Superseded by: D125
-
 ### D125 - 2026-10-20 - Octa Harness showcase film
 
 2026-10-20, all film decisions in one place. A 50 s narrated showcase of Octa Harness for LinkedIn and X, in the user's cloned Higgsfield voice Ali-voice-v2. Contrast: a native agent in grey, then Octa Harness in colour. Show outcomes only, never the mechanism: no file paths, CLI commands, hook text or skill file format. No 'built in my free time', no personal name, no host count. Real logos of Claude Code, Codex, OpenCode, Cursor, Pi and Gemini CLI show as supported, by the user's choice, after being told only the first three work today. The usage-limit hand-off merges into the switch-agents beat. End card: 'You direct. Agents build. Octa Harness.' with the six logos. Replaces D116-D124.
@@ -883,41 +776,11 @@ Each terminal and herdr pane the app starts gets an open wrapper first on PATH a
 
 The Artifacts panel walks the whole project from the root, also git-ignored folders. Outside .factory/artifacts it lists only files a person can view: pages, images, videos, PDF and Office files. It skips node_modules, .git, hidden folders and build output. Why: agents save deliverables in other folders (igrafx-trial videos/), and the panel missed them.
 
-### D133 - 2026-11-03 - Agent setup audit: fix only the harness and its 8 projects
-
-The audit covers all projects. Fixes go only to Madhoobing-harness and the 8 projects in the harness app. Other projects are audited only. Source: the user's Lavish comments on the Agent Setup Audit v4, 3 Nov 2026.
-
-Superseded by: D135
-
 ### D134 - 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
 
 Agent misbehavior gets a fix in the agreement or a skill, not in a deny-hook (D007: a PreToolUse hook against sleep polls was rejected as not needed). The Agent Setup Audit fixes follow the same rule: no cloud-guard change (H11), no strict gate (H5), no global hooks (K1, K2). Proof before ready (check D) is an AGENTS.md rule that verify checks. Source: the user's Lavish comments on the Agent Setup Audit v5, 3 Nov 2026.
 
 Supersedes: D007
-
-### D135 - 2026-11-03 - Agent setup audit: scope, order and rollout
-
-Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits as the audit says: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches. The audit fixes come first, then milestone A (hill-climb goals); the audit work replaces plan milestone B. Milestone A may extend the existing stop engine (engine.mjs): that is not a new hook. Clean-up phase 3 packs client work into local zips; nothing goes to GitHub. Source: the user's answers, 3 Nov 2026.
-
-Supersedes: D133
-
-Superseded by: D136
-
-### D136 - 2026-11-03 - Agent setup audit: scope, order, rollout and speed
-
-Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches; AGENTS.md imports it; update never overwrites an edited AGENTS.md but names the extra lines to move; it keeps the Next.js block that next dev writes. Speed comes first: always on are only the project.md split, three short rules (a bent limit is a question, a warning is never cut, list the proof before ready) and the target loop when a milestone sets a target. red-team-review, with the repo trust check, ships in every project but only the user starts it (/red-team-review); the harness and agents never start it. judge runs only as the score command of a target the user set. One heavy build at a time applies only with --heavy. Order: M15 (audit) first, then hill-climb goals. Milestone A may extend engine.mjs; that is not a new hook. Clean-up packs client work into local zips; nothing goes to GitHub. Milestone A open questions take the recommended defaults: all 6 tickets, push until met or plateau or run cap, plateau 5 runs, judges are runtime subagents plus Codex when installed, remote VMs parked. Source: the user's answers, 3 Nov 2026.
-
-Supersedes: D135
-
-Superseded by: D137
-
-### D137 - 2026-11-03 - Agent setup audit: scope, order, rollout and speed
-
-Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches; AGENTS.md imports it; update never overwrites an edited AGENTS.md but names the extra lines to move; it keeps the Next.js block that next dev writes. Speed comes first: always on are only the project.md split, three short rules (a bent limit is a question, a warning is never cut, list the proof before ready) and the target loop when a milestone sets a target. red-team-review, with the repo trust check, ships in every project but only the user starts it (/red-team-review); the harness and agents never start it. judge runs only as the score command of a target the user set. One heavy build at a time applies only with --heavy. Order: M15 (audit) first, then hill-climb goals. Milestone A may extend engine.mjs; that is not a new hook. Clean-up packs client work into local zips; nothing goes to GitHub. Milestone A open questions take the recommended defaults: all 6 tickets, push until met or plateau or run cap, plateau 5 runs, judges are runtime subagents plus Codex when installed, remote VMs parked. Source: the user's answers, 3 Nov 2026. Default taken by the agent (reversible): in the instruction priority list, .factory/project.md ranks below product decisions in memory and above the general harness rules.
-
-Supersedes: D136
-
-Superseded by: D138
 
 ### D138 - 2026-11-04 - Agent setup audit: scope, order, rollout, speed and the v27 install
 
@@ -930,6 +793,18 @@ Supersedes: D137
 2026-11-07: during grilling, the agent builds the local mock for each new visible interface at once, without asking, and asks its questions with the mock open. A mock is local and easy to undo, so it needs no approval. The user can say no mock. The clear part of a request starts at once; only the unclear part waits for an answer. Replaces the offer-a-mock rule. Source: the user, after the orlan-claude F196 mock waited for go.
 
 Supersedes: D025
+
+### D140 - 2026-11-08 - Agent speed plan H1-H5 approved
+
+On 2026-11-08 the user approved the agent speed plan (.factory/plans/agent-speed-feedback.html), from the orlan-claude feedback. Keep the rule of D104: speed never weakens proof, and independent verification stays at high-risk and integration boundaries. The 5 changes: H1 memory retire and an archive; H2 a shipped parallel-agents skill and ./factory slot take; H3 a heavy: setting in .factory/config, default 1, with a lock for each machine; H4 a Known red checks section in project.md; H5 cheap e2e runs (reuse a running stack, run the specs of the changed surface, full suite at a boundary) and clean-up: an agent stops each container, server and process it started when its ticket or session ends, a shared stack stays up until the last user, and container names start with the agent's slot. The user approved the plan without answering the 4 questions, so the recommended answers hold: keep the cap at 120, the skill and the slot command, heavy default 1, version 29 goes to the harness, then orlan-claude and Agentic-lab after a hand check of their uncommitted harness files. The other 6 projects wait.
+
+Supersedes: D104
+
+### D141 - 2026-11-08 - memory.md has an index, retire and an archive
+
+Replaces D076 (H1 of the agent speed plan). The index has one dated line for each decision that is still true, capped at 120 lines, and each session reads the index alone. supersede retires a decision that a new one on the same topic replaces. retire removes a decision that is no longer true and that nothing replaces. Superseded and retired entries move to .factory/memory-archive.md with all their text, and memory show still finds them. Do not merge unrelated decisions to free a line. Project skills stay the agent's own, as in D076: the agent writes them without approval, and update never touches them.
+
+Supersedes: D076
 
 # Try it yourself
 
