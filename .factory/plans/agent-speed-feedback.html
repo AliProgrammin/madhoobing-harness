@@ -23,7 +23,7 @@
   <h1 class="text-4xl font-bold">Why the agents were slow, and what the harness changes</h1>
   <p class="text-lg">Source: the orlan-claude agent's own answer to "why are we taking so long?". I checked each point against the files of orlan-claude and the other 7 projects.</p>
   <div role="alert" class="alert alert-info alert-soft">
-    <span><b>Short answer:</b> Most of the lost time is in orlan-claude itself: slow e2e runs, one huge file and old red tests. The harness cannot fix those. But 4 problems come from the harness or show up in more than one project. I want to fix these 4. None of them adds a step to normal work.</span>
+    <span><b>Short answer:</b> Some lost time is in orlan-claude itself: one huge file and old red tests. The slow e2e runs are partly a harness problem: the harness agent built them, and the harness gave it no rule about cost. 5 problems come from the harness or show up in more than one project. I want to fix these 5. None of them adds a step to normal work.</span>
   </div>
 </header>
 
@@ -33,7 +33,7 @@
   <table class="table table-zebra">
     <thead><tr><th>What the agent said</th><th>Whose problem</th><th>What I found</th></tr></thead>
     <tbody>
-      <tr><td>E2e runs take 4 to 15 minutes, 2 or 3 times per ticket</td><td><span class="badge badge-soft badge-warning">project</span></td><td>Each run starts a full Docker stack. orlan-claude must keep the stack up between runs.</td></tr>
+      <tr><td>E2e runs take 4 to 15 minutes, 2 or 3 times per ticket</td><td><span class="badge badge-soft badge-error">harness + project</span></td><td>The harness agent built this setup. The harness tells agents to test end to end, but says nothing about the cost of a run. So the agent started a new Docker stack for each run. See change <b>H5</b>. The orlan-claude stack itself is project work.</td></tr>
       <tr><td><code>SlideEditor.tsx</code> has 2,100 lines, so tickets cannot run side by side</td><td><span class="badge badge-soft badge-warning">project</span></td><td>A one-time split in orlan-claude.</td></tr>
       <tr><td>Agents took each other's ports, databases and jobs</td><td><span class="badge badge-soft badge-error">harness + project</span></td><td>orlan-claude and Agentic-lab each learned the same traps alone, in their own skill (<code>parallel-worktree-merge</code>, <code>parallel-worktree-agents</code>). The harness ships no help for parallel agents. See change <b>H2</b>.</td></tr>
       <tr><td>Only 2 heavy jobs at one time</td><td><span class="badge badge-soft badge-error">harness</span></td><td>The harness says "one heavy check at a time" for every project. orlan-claude wrote "2" in its own skill. The harness has no setting for this number. See change <b>H3</b>.</td></tr>
@@ -48,7 +48,7 @@
 </section>
 
 <section class="space-y-6">
-  <h2 class="text-2xl font-semibold">2. The 4 harness changes</h2>
+  <h2 class="text-2xl font-semibold">2. The 5 harness changes</h2>
 
   <div class="card card-border bg-base-200"><div class="card-body">
     <h3 class="card-title">H1 - Memory: retire old decisions, keep them in an archive</h3>
@@ -108,13 +108,25 @@
     </ul>
     <p><b>Speed:</b> agents stop looking into the same failures again.</p>
   </div></div>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">H5 - E2e runs are cheap by default</h3>
+    <p><b>Problem now:</b> The harness asks for end-to-end proof, for a bug reproduction and for each feature. It gives no rule about the cost of a run. So the orlan-claude agent built an e2e setup that starts a full Docker stack each time, and ran it 2 or 3 times per ticket.</p>
+    <p><b>Change:</b></p>
+    <ul class="list-disc pl-5">
+      <li>A short rule in <code>AGENTS.md</code> under "Machine load": an e2e run reuses a running stack. Start a new stack only when its setup changed. On a ticket, run only the specs for the changed surface. Run the full e2e suite only at a boundary.</li>
+      <li>The <code>browser-qa</code> skill gets the same rule, with how to keep a stack up between runs and where its port comes from (H2's slot number).</li>
+      <li>The <code>.factory/project.md</code> scaffold gets a line for the e2e command and the "start the stack" command, so each agent finds them at once.</li>
+    </ul>
+    <p><b>Speed:</b> a ticket's e2e run takes seconds to a few minutes, not 4 to 15 minutes. This is the largest gain of the 5.</p>
+  </div></div>
 </section>
 
 <section class="space-y-4">
   <h2 class="text-2xl font-semibold">3. For orlan-claude only (not harness work)</h2>
   <p>The orlan-claude agent already asked you about these. Answer it there. My view of the order:</p>
   <ol class="list-decimal pl-5 space-y-1">
-    <li>Keep the e2e stack running between runs, with a fixed port block for each agent. This uses H2's slot number.</li>
+    <li>Change the orlan-claude e2e setup to follow H5: keep the stack running between runs, with a fixed port block for each agent.</li>
     <li>Split <code>SlideEditor.tsx</code> into modules once.</li>
     <li>Fix the old red tests, or list them under H4's "Known red checks".</li>
     <li>One deploy-wait script that reads the Dokploy deployment id.</li>
@@ -126,7 +138,7 @@
 <section class="space-y-4">
   <h2 class="text-2xl font-semibold">4. How I build and check it</h2>
   <ul class="list-disc pl-5">
-    <li>4 tickets (H1 to H4) in one milestone. A test first for each new command: <code>memory retire</code>, archive, <code>slot take</code>, <code>heavy: 2</code>.</li>
+    <li>5 tickets (H1 to H5) in one milestone. A test first for each new command: <code>memory retire</code>, archive, <code>slot take</code>, <code>heavy: 2</code>.</li>
     <li>Then version 29, the app bundle, the full test suite, and a blind check at the end of the milestone.</li>
     <li>No new hooks. Nothing new runs on a normal ticket.</li>
   </ul>
