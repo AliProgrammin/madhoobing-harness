@@ -32,7 +32,11 @@ other agents work on this machine, take a slot with `./factory slot take`. Then 
 names that `.factory/project.md` gives that slot. Put the slot in each container name.
 
 On a ticket, run only the end-to-end specs of the surface you changed. Run the full suite only at
-a boundary: a push, a milestone end or a finished feature.
+a boundary: a push, a milestone end or a finished feature. When the dev or staging environment
+can run it, run it there. On this machine, use the one heavy command in `.factory/project.md`.
+It starts the stack, runs the suite and stops the stack. It waits its turn with the heavy checks
+of the other projects here. Start it in the background with a timeout. Do the light checks while
+it waits.
 
 **Done when:** the target URL returns a page.
 

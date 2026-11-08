@@ -29,6 +29,12 @@ Superseded by: D139
 
 Superseded by: D141
 
+### D077 - 2026-09-06 - Close Harness before the approved recovery install
+
+The user approved the verified Harness build installation and restart of only the Agentic-lab herdr server. Close Harness before replacing the app. Preserve the affected session continuation details and leave other project servers running.
+
+Retired: 2026-11-08 - D114 replaced it: do not close or reinstall the app without the user's go.
+
 ### D078 - 2026-09-06 - Source Control beside the board
 
 The user approved a toggleable Source Control panel between the board and herdr terminal. It remembers visibility and shows changes, diffs, staging, commits, and outgoing commits. Build while agent sessions continue. The commit graph is a later extension.
@@ -142,3 +148,9 @@ Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other
 Supersedes: D136
 
 Superseded by: D138
+
+### D142 - 2026-11-08 - The full e2e runs on the laptop, in the machine queue, and closes after
+
+2026-11-08: the user wants the full e2e suite to run on the laptop and the stack to close after the run. It must wait its turn with the heavy checks of the other projects on the laptop. So an agent runs the stack start, the full e2e and the stack stop as one ./factory verify run --heavy command. While it waits, it runs the light checks and continues other work. Applies to every harness project from version 30.
+
+Superseded by: D143

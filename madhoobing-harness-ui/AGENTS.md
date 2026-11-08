@@ -259,10 +259,17 @@ Keep the laptop cool and the token use low.
 
 - Run checks under `nice` on macOS and Linux.
 - Cap the test workers, for example at half of the CPU cores.
-- Run a heavy check through `./factory verify run --heavy`: a full suite, a build or an
-  end-to-end run. `heavy:` in `.factory/config` sets how many run at one time, 1 by default.
+- A heavy check is a full suite, a build or an end-to-end run. When the dev or staging
+  environment can run it, run it there, not on this machine. `.factory/project.md` says where.
+- On this machine, run a heavy check through `./factory verify run --heavy`. It waits its turn
+  with the heavy checks of every project here. `heavy:` in `.factory/config` sets how many run
+  at one time, 1 by default.
+- Start a heavy check in the background, with a timeout. While it waits, run the light checks
+  of your change and continue other work in the goal.
 - Run the full suite only at a boundary: a push, a milestone end or a finished feature.
-- An end-to-end run uses the stack that already runs. On a ticket, run only the specs of the
+- Put the stack start, the full end-to-end run and the stack stop into one heavy command. Then
+  the stack runs only in its turn.
+- On a ticket, an end-to-end run uses the stack that already runs. Run only the specs of the
   surface you changed.
 - Before an agent ends, it deletes the build folders and test databases it made. It stops the
   containers and processes it started, but not a stack that other agents still use.

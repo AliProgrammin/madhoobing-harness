@@ -79,7 +79,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D073 2026-09-05 - goal done is the agent's end of a goal; pause is the user's stop
 - D074 2026-09-05 - Tickets are vertical slices, never layers
 - D075 2026-09-05 - M7 answers from the plan review
-- D077 2026-09-06 - Close Harness before the approved recovery install
 - D080 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
 - D081 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
 - D083 2026-09-07 - The runner ships Orbit to production from main on the user's ship
@@ -126,6 +125,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D139 2026-11-07 - A UI gets a mock at once, before approval
 - D140 2026-11-08 - Agent speed plan H1-H5 approved
 - D141 2026-11-08 - memory.md has an index, retire and an archive
+- D143 2026-11-08 - Heavy checks run on dev or staging first, else in the laptop queue
 
 ## Entries
 
@@ -598,10 +598,6 @@ the user requires the orchestrator to wait for its own running agents and render
 
 **M7 answers from the plan review.** Icon: octopus 1, the builder with tools (F036). The artifacts page keeps the current grid and adds the list-with-viewer layout behind a toggle (F033). No password manager in the app browser: the user said "dw about it". Instead the app shows `.factory/credentials.md` to the user beside the `Try it yourself` strip, so the person sees the values; the agent still never reads that file (C006 rescoped). OnlyOffice was asked about for docx: it is a document server, too heavy for the resource rule; mammoth stays.
 
-### D077 - 2026-09-06 - Close Harness before the approved recovery install
-
-The user approved the verified Harness build installation and restart of only the Agentic-lab herdr server. Close Harness before replacing the app. Preserve the affected session continuation details and leave other project servers running.
-
 ### D080 - 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
 
 The user saw the head crop as cut off on 2026-09-07. The mark in the top bar and the favicon are now the Dock icon itself, the whole octopus in its rounded square, rendered at mark size by scripts/make-icon.mjs. One icon everywhere.
@@ -805,6 +801,12 @@ Supersedes: D104
 Replaces D076 (H1 of the agent speed plan). The index has one dated line for each decision that is still true, capped at 120 lines, and each session reads the index alone. supersede retires a decision that a new one on the same topic replaces. retire removes a decision that is no longer true and that nothing replaces. Superseded and retired entries move to .factory/memory-archive.md with all their text, and memory show still finds them. Do not merge unrelated decisions to free a line. Project skills stay the agent's own, as in D076: the agent writes them without approval, and update never touches them.
 
 Supersedes: D076
+
+### D143 - 2026-11-08 - Heavy checks run on dev or staging first, else in the laptop queue
+
+2026-11-08: the user decided where heavy checks run. When the project's dev or staging environment can run a check, run it there, and build nothing on the laptop. A deploy there still needs deploy: in .factory/config. Otherwise the check runs on the laptop, through ./factory verify run --heavy, so it waits its turn with the heavy checks of the other projects. The full e2e on the laptop starts its stack, runs and stops its stack in one heavy command, so the stack closes after. While a heavy check waits, the agent runs the light checks and continues other work. .factory/project.md names where each heavy check runs. Applies to every harness project from version 30.
+
+Supersedes: D142
 
 # Try it yourself
 
