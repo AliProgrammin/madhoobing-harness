@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-08 12:41 - B059
+You asked for: the dock terminal scrolls too slowly; fix it without interrupting the herdr agents
+- The installed Harness app scrolls the dock terminal at native speed and carries harness version 28 - live on this Mac. The 3 claude agents in herdr kept running through the restart.
+- Test the scroll in orlan-claude with your trackpad and mouse. The Lavish plan questions H1-H4 still wait for your answers.
+
 ## 2026-11-07 14:45 - goal done
 Session 63b89d87-b743-43c7-8707-a00f9d99062b finished its goal: Harness version 28: mocks at once
 

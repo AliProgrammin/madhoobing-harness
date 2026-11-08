@@ -31,3 +31,4 @@ Not changed: `scripts/scroll-repro.mjs` and `scripts/_wheel.mjs`, old one-off re
 ## Commits
 
 - 4c8b382 B059 The dock terminal scrolls at native speed
+- 3d0769d B059 board: in review
