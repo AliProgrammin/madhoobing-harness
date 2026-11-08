@@ -11,11 +11,15 @@ Write the command after each label. The slot comes from `./factory slot take`.
 
 - Tests:
 - Lint and type check:
-- End-to-end run:
+- Where each heavy check runs (dev, staging or this machine):
+- End-to-end run on a ticket, on the running stack:
 - Start the end-to-end stack:
 - Stop the end-to-end stack:
+- Full end-to-end run, as one heavy command that starts the stack, runs the suite and stops the
+  stack: for example
+  `./factory verify run --heavy "<start> && <e2e>; rc=$?; <stop>; exit $rc"`
 - Slot to ports and names: for example `web = 3000 + slot * 10`, stack `<project>-slot<N>`
 
 ## Known red checks
 Each check that was red before the current work: the check, why it fails, and since when.
-Remove a line when its check goes green.
+When a check goes green, remove its line.
