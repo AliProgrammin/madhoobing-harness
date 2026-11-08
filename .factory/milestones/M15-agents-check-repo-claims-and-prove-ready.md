@@ -32,4 +32,7 @@ the corrections and answers in D134 and D137. No new hooks.
   can copy it into a new project. Found by the F059 agent. Not fixed.
 - 2026-11-04: Tests leave herdr probe servers running. 12 old ones run from temp folders
   (fx-*, uh-*/stale-probe, fresh-probe, broken-probe, pk-probe-kIFpS1). The packaged check of
-  C035 also left one (stopped by hand). Found during C035. Not fixed.
+  C035 also left one (stopped by hand). Found during C035. Fixed by B059 (2026-11-08): the
+  checks stopped a session name the app never uses.
+- 2026-11-08: `handy-check` fails "and agents are told to leave it alone". It looks for "do not
+  read it" in AGENTS.md, which D107 replaced. Found during B059. Not fixed.
