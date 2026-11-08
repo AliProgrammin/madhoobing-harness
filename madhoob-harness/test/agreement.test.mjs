@@ -125,8 +125,8 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   assert.match(agreement, /default: <what you do>/);
   assert.match(agreement, /"decide yourself", that holds for the rest of the session/);
   // 17892 bytes before C027. The agreement loads on every turn. F060 added the three approved
-  // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes. F070 adds the mock-at-once and clear-part rules: 154 bytes. M17 (F071-F075) adds the retire, slot, heavy-setting, known-red-check and e2e clean-up rules: 652 bytes.
-  assert.ok(Buffer.byteLength(agreement) < 19401, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes. F070 adds the mock-at-once and clear-part rules: 154 bytes. M17 (F071-F075) adds the retire, slot, heavy-setting, known-red-check and e2e clean-up rules: 681 bytes.
+  assert.ok(Buffer.byteLength(agreement) < 19430, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
   const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
   assert.match(grill, /Order, priority\nand reversible choices are not questions/);
   assert.match(grill, /smallest useful option first/);
@@ -167,7 +167,7 @@ test("F049: load defaults, clean-up, model choice and the two-round limit", () =
   assert.match(agreement, /list it under\n`## Known red checks` in `\.factory\/project\.md`/);
   assert.match(agreement, /run `\.\/factory memory retire <id> "<why>"`/);
   assert.match(agreement, /Do not merge unrelated decisions to free a line/);
-  assert.match(agreement, /give\neach one a slot with `\.\/factory slot take --as <name>`/);
+  assert.match(agreement, /give\neach one a slot with `\.\/factory slot take --as <name>`\. Put the number in its brief/);
   assert.match(read(BASIC, ".factory/project.md"), /^## Known red checks$/m);
   assert.match(read(BASIC, ".claude/skills/browser-qa/SKILL.md"), /## 6\. Stop what you started/);
   assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Never kill by pattern/);

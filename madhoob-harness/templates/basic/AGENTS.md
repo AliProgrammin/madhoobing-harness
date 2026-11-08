@@ -126,7 +126,8 @@ hour. Delegate only work that can run side by side: separate surfaces, separate 
 that do not wait on each other. Do a small, serial or tightly coupled change inline, or give it to
 one agent. The user authorizes delegation for independent work. Use the subagent tools of the
 current runtime. When it has none, do the work inline. Before agents run side by side, give
-each one a slot with `./factory slot take --as <name>`, and read the `parallel-agents` skill.
+each one a slot with `./factory slot take --as <name>`. Put the number in its brief, and read the
+`parallel-agents` skill.
 
 The orchestrator picks the model and the effort for each subagent from the risk and the size of
 the work. The harness names no model.

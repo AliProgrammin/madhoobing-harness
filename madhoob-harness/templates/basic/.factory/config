@@ -5,6 +5,6 @@
 #               .factory/state/outbox.jsonl, and hooks refuse AskUserQuestion and
 #               dangerous commands.
 # deploy: staging   names the one environment an agent may deploy to unasked.
-# heavy: 1     how many heavy checks (a full test suite, a build, an e2e run) may run
+# heavy: 1     how many heavy checks (a full test suite, a build, an e2e run) can run
 #               at one time on this machine. FACTORY_HEAVY overrides it on one machine.
 mode: local

@@ -19,3 +19,5 @@ Agents lose less time to memory merges, collisions, the heavy-job queue, old red
 - [ ] Version 29 is in the app bundle. It goes to orlan-claude and Agentic-lab after a hand check of their uncommitted harness files.
 
 ## Parked findings
+
+- 2026-11-08 The heavy lock (F067 code) takes back a dead holder's lock with the same rename-then-link steps that let two slot takers win one slot (found by the M17 blind check, fixed for slots in F072). Under a race of 3 or more waiters on a dead lock, two heavy checks can run in one place. Low impact: one more heavy check runs at a time. Fix: the same lock folder that slot take now uses.

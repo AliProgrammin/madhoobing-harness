@@ -4650,3 +4650,45 @@ test("slot take gives each live agent its own number, the same one again, and fr
   assert.match(none.stdout, /no-session/);
   assert.match(run(["help", "slot"]).stdout, /3000 \+ slot \* 10/);
 });
+
+test("slot take never gives a dead slot to two live agents that ask at once", async () => {
+  const dir = project();
+  for (let round = 0; round < 8; round++) {
+    const slots = tmp();
+    // Several dead slots give the race more places to happen.
+    for (const n of [1, 2, 3]) fs.writeFileSync(path.join(slots, `${n}.json`), JSON.stringify({ root: dir, session: "dead", name: "main" }));
+    const takes = await Promise.all(
+      Array.from({ length: 8 }, (_, i) =>
+        new Promise((resolve) =>
+          execFile(process.execPath, [CLI, "slot", "take", "--json"], { cwd: dir, env: cleanEnv({ FACTORY_SESSION: `p${round}-${i}`, FACTORY_SLOT_DIR: slots }) }, (e, out) => resolve(JSON.parse(out).slot)),
+        ),
+      ),
+    );
+    assert.equal(new Set(takes).size, 8, `round ${round}: slots ${takes}`);
+    assert.equal(fs.readdirSync(slots).filter((f) => f.endsWith(".json")).length, 8);
+  }
+});
+
+test("a decision whose own text has a Retired or Superseded line stays live, and add refuses one that ends so", () => {
+  const dir = project();
+  json(["memory", "add", "Old API note", "Retired: the v1 API.\n\nWe keep v2."], { cwd: dir });
+  json(["memory", "add", "Other", "Superseded by: D009 is how the old file said it.\n\nStill true."], { cwd: dir });
+  assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 2);
+  json(["memory", "index"], { cwd: dir });
+  assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 2, "a rebuild keeps both");
+  const r = run(["memory", "add", "Bad", "Retired: 2026-01-01 - x", "--json"], { cwd: dir });
+  assert.notEqual(r.code, 0);
+});
+
+test("a supersede that crashed between the archive and memory.md loses no live decision", () => {
+  const dir = project();
+  json(["memory", "add", "A", "Alpha."], { cwd: dir });
+  json(["memory", "add", "B", "Beta."], { cwd: dir });
+  // The archive as a crashed `supersede D001` left it: D003 never reached memory.md.
+  fs.writeFileSync(path.join(dir, ".factory/memory-archive.md"), "# Memory archive\n\n### D001 - 2026-11-08 - A\n\nAlpha.\n\nSuperseded by: D003\n");
+  const list = json(["memory", "list"], { cwd: dir }).data;
+  assert.deepEqual(list.index.map((e) => e.id), ["D001", "D002"]);
+  json(["memory", "add", "Unrelated"], { cwd: dir });
+  assert.equal(json(["memory", "show", "D001"], { cwd: dir }).data.supersededBy, null, "D001 does not point at the unrelated D003");
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8"), /D001/);
+});

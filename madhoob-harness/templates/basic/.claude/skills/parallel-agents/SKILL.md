@@ -27,6 +27,8 @@ checkout. Each rule below cost a rerun in a real project. Put the rules into eac
 
 - Use only your slot's ports, stack name, database and output folders. Never reuse a server or
   a stack that another agent started.
+- Put your slot in the name of each stack and container you start, for example
+  `orlan-slot2-postgres`. Then you can find and stop your own, and only your own.
 - Never stop, restart or remove a shared database or another agent's container or process.
 - Never kill by pattern (`pkill -f`, `killall`). Stop only a process you started, by its PID.
 - Never wait with `until ! pgrep -f "<text>"`. The loop's own shell has that text, so it never
