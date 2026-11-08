@@ -221,21 +221,24 @@ The move to `done` renders it into the agreement under "Skills this project lear
 ## Memory: the index and the entries
 
 `.factory/memory.md` is three parts. `## Index` is generated, one line per decision that is
-still true, and it is all a session reads at the start. `## Entries` holds every decision in
-full, dated, under `### D012 - <date> - <title>`, append-only. `# Try it yourself` is the
-person's section. The commands:
+still true, and it is all a session reads at the start. `## Entries` holds each live decision in
+full, dated, under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section.
+A superseded or retired entry moves to `.factory/memory-archive.md`, with every word. The
+commands:
 
 ```
 ./factory memory add "<title>" "<the decision and why>"      write a decision
-./factory memory supersede D012 "<title>" "<text>"           retire D012, add the new one
+./factory memory supersede D012 "<title>" "<text>"           replace D012 with a new one
+./factory memory retire D012 "<why>"                          D012 is no longer true
 ./factory memory show D012                                    open one entry
 ./factory memory list                                         the index
 ./factory memory index                                        rebuild the index
 ./factory memory migrate                                      convert a pre-14 file once
 ```
 
-`add` warns from 100 index lines and refuses at 120: retire what a newer decision replaced with
-`supersede`. A superseded entry keeps its text and leaves the index. After a compaction the
+`add` warns from 100 index lines and refuses at 120. Free a line with `supersede` for a decision
+that a new one on the same topic replaces, or with `retire` for one that is no longer true. Do
+not merge unrelated decisions to free a line. After a compaction the
 recovery hook injects the index, never the file.
 
 ## What `next` returns

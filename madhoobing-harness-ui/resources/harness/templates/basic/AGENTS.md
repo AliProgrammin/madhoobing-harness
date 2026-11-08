@@ -125,7 +125,9 @@ The orchestrator matches the delegation to the work. One agent builds one ticket
 hour. Delegate only work that can run side by side: separate surfaces, separate files, and briefs
 that do not wait on each other. Do a small, serial or tightly coupled change inline, or give it to
 one agent. The user authorizes delegation for independent work. Use the subagent tools of the
-current runtime. When it has none, do the work inline.
+current runtime. When it has none, do the work inline. Before agents run side by side, give
+each one a slot with `./factory slot take --as <name>`. Put the number in its brief, and read the
+`parallel-agents` skill.
 
 The orchestrator picks the model and the effort for each subagent from the risk and the size of
 the work. The harness names no model.
@@ -249,8 +251,9 @@ lockfile implies. When the project declares no check, say so in your report and 
 
 Run the checks that can find a defect in the surface you changed: its tests, the lint for the
 files you touched, and the type check where types moved. A red check in your own surface is
-unfinished work, not a caveat. Name a check that was red before you started. Fix it only under
-"Unrelated defects".
+unfinished work, not a caveat. Name a check that was red before you started, and list it under
+`## Known red checks` in `.factory/project.md`. A listed check is not a new failure. When it goes
+green, remove it. Fix it only under "Unrelated defects".
 
 Name each command and its result in your report. Quote the real output of each failure. Move a
 ticket to `done` only on checks that you ran and saw.
@@ -267,9 +270,13 @@ Keep the laptop cool and the token use low.
 
 - Run checks under `nice` on macOS and Linux.
 - Cap the test workers, for example at half of the CPU cores.
-- Run one heavy check at a time: a full test suite, a build or an end-to-end run.
+- Run a heavy check through `./factory verify run --heavy`: a full suite, a build or an
+  end-to-end run. `heavy:` in `.factory/config` sets how many run at one time, 1 by default.
 - Run the full suite only at a boundary: a push, a milestone end or a finished feature.
-- Before an agent ends, it deletes the build folders and test databases it made.
+- An end-to-end run uses the stack that already runs. On a ticket, run only the specs of the
+  surface you changed.
+- Before an agent ends, it deletes the build folders and test databases it made. It stops the
+  containers and processes it started, but not a stack that other agents still use.
 
 ## Unrelated defects
 A defect outside your ticket gets a fix in three cases only: it blocks the ticket, it causes data
@@ -290,9 +297,10 @@ request: `./factory memory add "<title>" "<the decision and why>"`. `.factory/me
 Index that a session reads at the start, with one line for each live decision. The full entries
 are below it. For a ticket that touches a decision, open its entry with
 `./factory memory show <id>`. Do not read the file whole. When a new decision replaces an old
-one, run `./factory memory supersede <id> "<title>" "<text>"`. The index has a limit of 120
-lines, so retire the decisions that newer ones replaced. Before you merge a PR, read the Index
-for decisions that affect the merge.
+one on the same topic, run `./factory memory supersede <id> "<title>" "<text>"`. When a
+decision is no longer true, run `./factory memory retire <id> "<why>"`. The index has a limit of
+120 lines. Do not merge unrelated decisions to free a line. Before you merge a PR, read the Index for
+decisions that affect the merge.
 
 The same file has a `# Try it yourself` section: the url the project runs on, the account to sign
 in with, and the seeded data. Add a line as soon as you learn one. Write names and urls only.

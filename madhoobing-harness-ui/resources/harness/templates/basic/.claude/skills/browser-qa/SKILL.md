@@ -26,6 +26,14 @@ playwright-cli install --skills
 
 Start the project's own dev command and wait until the URL answers.
 
+When the app or its end-to-end stack already runs for you, use it. Start a new one only when its
+setup changed. A full Docker stack can take minutes to start, and a ticket can need 3 runs. When
+other agents work on this machine, take a slot with `./factory slot take`. Then use the ports and
+names that `.factory/project.md` gives that slot. Put the slot in each container name.
+
+On a ticket, run only the end-to-end specs of the surface you changed. Run the full suite only at
+a boundary: a push, a milestone end or a finished feature.
+
 **Done when:** the target URL returns a page.
 
 ## 2. Walk the journey a real user takes
@@ -78,6 +86,14 @@ playwright-cli requests
 A bug you reproduced by hand should become a test this project runs forever.
 
 **Done when:** you have added the test, or listed the tests worth adding and why.
+
+## 6. Stop what you started
+
+When the ticket ends, stop each server, container and browser you started, by its PID or by
+the slot in its name. Leave a stack that other agents use until the last of them is done.
+
+**Done when:** `docker ps` and your process list show nothing that you started and no longer
+need.
 
 ## The limit of this skill
 

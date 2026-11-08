@@ -154,6 +154,7 @@ const PATHS = {
   tickets: `${HOME}/tickets/`,
   milestones: `${HOME}/milestones/`,
   memory: `${HOME}/memory.md`,
+  memoryArchive: `${HOME}/memory-archive.md`,
   artifacts: `${HOME}/artifacts/`,
   plans: `${HOME}/plans/`,
   progress: `${HOME}/progress.md`,
@@ -1273,7 +1274,12 @@ function allocateId(tickets, letter) {
 const LOCK_STALE_MS = 10_000;
 
 function withBoardLock(root, fn) {
-  const lock = path.join(root, HOME, "state", "board.lock");
+  return withDirLock(path.join(root, HOME, "state", "board.lock"), fn);
+}
+
+/** Run fn while this process holds the lock folder `lock`. mkdir is atomic, so one process
+ *  at a time holds it. A lock older than LOCK_STALE_MS belongs to a dead process. */
+function withDirLock(lock, fn) {
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   for (;;) {
     try {
@@ -1310,38 +1316,92 @@ function withBoardLock(root, fn) {
   }
 }
 
-// One heavy check at a time on one machine (F067): parallel sessions that each start a full
-// build make the Mac too hot and slow for all of them. The lock is one fixed file for the user,
-// so every project and every session shares it. It is not in os.tmpdir(): that follows TMPDIR,
-// and an agent sandbox can set its own (B058). Windows has no /tmp; its temp folder is per user
-// already. FACTORY_HEAVY_LOCK_FILE names another file, so a test gets a lock of its own.
-function heavyLockPath() {
-  if (process.env.FACTORY_HEAVY_LOCK_FILE) return path.resolve(process.env.FACTORY_HEAVY_LOCK_FILE);
-  if (process.platform === "win32") return path.join(os.tmpdir(), "factory-heavy.lock");
-  return `/tmp/factory-heavy-${process.getuid()}.lock`;
+// A limited number of heavy checks at a time on one machine (F067, F073): parallel sessions
+// that each start a full build make the Mac too hot and slow for all of them. `heavy: N` in
+// .factory/config sets the number, 1 by default, and FACTORY_HEAVY overrides it on one machine,
+// because the config file is tracked and goes to every machine. Each of the N places is one
+// fixed lock file for the user, so every project and every session shares them. They are not
+// in os.tmpdir(): that follows TMPDIR, and an agent sandbox can set its own (B058). Windows has
+// no /tmp; its temp folder is per user already. FACTORY_HEAVY_LOCK_FILE names another file for
+// place 1, so a test gets locks of its own.
+function heavyLockPath(place = 1) {
+  const base = process.env.FACTORY_HEAVY_LOCK_FILE
+    ? path.resolve(process.env.FACTORY_HEAVY_LOCK_FILE)
+    : process.platform === "win32"
+      ? path.join(os.tmpdir(), "factory-heavy.lock")
+      : `/tmp/factory-heavy-${process.getuid()}.lock`;
+  return place === 1 ? base : base.replace(/(\.lock)?$/, `-${place}$1`);
 }
 
-// The lock names the pid of its holder, because a heavy check can run for an hour and an age
+/** How many heavy checks may run at one time on this machine: FACTORY_HEAVY, else `heavy:` in
+ *  .factory/config, else 1. */
+function heavyLimit(root) {
+  const raw = process.env.FACTORY_HEAVY ?? readConfig(root).heavy;
+  if (raw === undefined || raw === "") return 1;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) fail("bad-config", `heavy must be a whole number of 1 or more, not ${JSON.stringify(raw)}`, { command: "factory help verify" });
+  return n;
+}
+
+// Each lock names the pid of its holder, because a heavy check can run for an hour and an age
 // says nothing about a dead holder. Returns the milliseconds this process waited; the lock goes
 // when the process exits.
 function takeHeavyLock(root, what) {
-  const lock = heavyLockPath();
+  const limit = heavyLimit(root);
+  const places = Array.from({ length: limit }, (_, k) => heavyLockPath(k + 1));
   // A heavy check that a heavy check started (the test suite runs target run and verify run
-  // --heavy) already holds the lock through its parent. Waiting for it would never end.
+  // --heavy) already holds a lock through its parent. Waiting for it would never end.
   const inherited = process.env.FACTORY_HEAVY_LOCK;
   if (inherited) {
-    try {
-      if (JSON.parse(fs.readFileSync(lock, "utf8")).nonce === inherited) return 0;
-    } catch {}
+    for (let k = 1; k <= Math.max(limit, 8); k++) {
+      try {
+        if (JSON.parse(fs.readFileSync(heavyLockPath(k), "utf8")).nonce === inherited) return 0;
+      } catch {}
+    }
   }
   const nonce = crypto.randomUUID();
   const mine = JSON.stringify({ pid: process.pid, nonce, root, command: what, since: new Date().toISOString() });
   const began = Date.now();
   let told = false;
+  let lock = null;
+  while (!lock) {
+    let holder = null;
+    for (const place of places) {
+      const got = tryHeavyLock(place, mine);
+      if (got === true) {
+        lock = place;
+        break;
+      }
+      holder = holder || got;
+    }
+    if (lock) break;
+    if (!told && !JSON_MODE) {
+      const what = limit === 1 ? "one heavy check at a time" : `${limit} heavy checks at a time`;
+      process.stderr.write(`waiting for the heavy lock${holder ? ` held by pid ${holder.pid}${holder.command ? ` (${holder.command})` : ""}` : ""}: ${what} on this machine\n`);
+      told = true;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+  // The checks this process starts inherit the environment, so a nested heavy check sees
+  // that its parent holds the lock.
+  process.env.FACTORY_HEAVY_LOCK = nonce;
+  // Release only a lock this process still owns (D036): a lock somebody freed and took over
+  // is theirs.
+  process.once("exit", () => {
+    try {
+      if (fs.readFileSync(lock, "utf8") === mine) fs.rmSync(lock, { force: true });
+    } catch {}
+  });
+  return Date.now() - began;
+}
+
+/** Take one lock file: true when this process holds it now, else its live holder or null. A
+ *  dead holder's lock is freed and taken in the same call. */
+function tryHeavyLock(lock, mine) {
   for (;;) {
     try {
       fs.writeFileSync(lock, mine, { flag: "wx" });
-      break;
+      return true;
     } catch (e) {
       // A sandbox that denies the write would make every heavy check run unguarded.
       if (["EACCES", "EPERM", "EROFS"].includes(e.code)) {
@@ -1360,38 +1420,20 @@ function takeHeavyLock(root, what) {
     // A lock with no readable pid is a holder that died between create and write, once it is
     // older than a write can take.
     const dead = holder && Number.isInteger(holder.pid) ? !pidAlive(holder.pid) : age > LOCK_STALE_MS;
-    if (dead) {
-      // Move the dead lock aside first: only one waiter wins the rename. If a live holder took
-      // the lock between the read and the rename, put it back.
-      const aside = `${lock}.${process.pid}`;
-      try {
-        fs.renameSync(lock, aside);
-        if (fs.readFileSync(aside, "utf8") !== text) {
-          try {
-            fs.linkSync(aside, lock);
-          } catch {}
-        }
-        fs.rmSync(aside, { force: true });
-      } catch {}
-      continue;
-    }
-    if (!told && !JSON_MODE) {
-      process.stderr.write(`waiting for the heavy lock${holder ? ` held by pid ${holder.pid}${holder.command ? ` (${holder.command})` : ""}` : ""}: one heavy check at a time on this machine\n`);
-      told = true;
-    }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-  }
-  // The checks this process starts inherit the environment, so a nested heavy check sees
-  // that its parent holds the lock.
-  process.env.FACTORY_HEAVY_LOCK = nonce;
-  // Release only a lock this process still owns (D036): a lock somebody freed and took over
-  // is theirs.
-  process.once("exit", () => {
+    if (!dead) return holder;
+    // Move the dead lock aside first: only one waiter wins the rename. If a live holder took
+    // the lock between the read and the rename, put it back.
+    const aside = `${lock}.${process.pid}`;
     try {
-      if (fs.readFileSync(lock, "utf8") === mine) fs.rmSync(lock, { force: true });
+      fs.renameSync(lock, aside);
+      if (fs.readFileSync(aside, "utf8") !== text) {
+        try {
+          fs.linkSync(aside, lock);
+        } catch {}
+      }
+      fs.rmSync(aside, { force: true });
     } catch {}
-  });
-  return Date.now() - began;
+  }
 }
 
 function pidAlive(pid) {
@@ -1676,7 +1718,7 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "28";
+const VERSION = "29";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
@@ -1684,6 +1726,7 @@ const VERSION = "28";
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
   28: "grill builds the local mock of a new visible interface at once, without approval, and asks its questions with the mock open; the clear part of a request starts at once, and only the unclear part waits for an answer",
+  29: "memory retire takes a decision that is no longer true out of the index, and superseded and retired entries move to .factory/memory-archive.md with every word, where memory show still finds them; memory migrate moves the old inline ones once; slot take gives each agent that runs side by side a number for its ports and names, and the parallel-agents skill has the rules for such agents; heavy: N in .factory/config, or FACTORY_HEAVY on one machine, lets N heavy checks run at one time; project.md gets Checks and Known red checks sections, and the agreement says to list an old red check there; an end-to-end run uses the stack that already runs, and an agent stops each container, server and process it started",
   27: "a milestone can carry a measured target: factory target run stores each score in .factory/targets/<milestone>.jsonl, the stop hook pushes once per new run until the target is met, and the climb stops and asks the user at a plateau, a run cap or a changed target, and names a case that broke; the optional judge skill scores screenshots against reference images, and its score.mjs prints the line that target run reads; trust the changed Codex hook with /hooks; grill agrees the target of an open goal, and AGENTS.md has a short section on hill-climb goals; verify run --heavy and target run take one heavy lock per machine and record the wait, and factory status shows what slows the work as numbers; a regression stops the climb and asks the user, also after the target was met, and a run that broke a case never becomes the best run; the heavy lock is /tmp/factory-heavy-<uid>.lock whatever TMPDIR says, and FACTORY_HEAVY_LOCK_FILE names another one for tests; factory status lists and counts each target that waits on the user, the stop hook names such a wait a milestone, and next puts each wait on its own line",
   26: "AGENTS.md holds the harness rules only and imports .factory/project.md, the rules of the project, which update writes once and never changes; update refreshes an AGENTS.md whose lines the harness shipped, keeps a tool block such as the Next.js one, and names the lines to move to project.md; the red-team-review skill and its read-only reviewer agent, which only the user starts; update brings the subagents in .claude/agents/ like a hook, and init, create and update link .agents/skills to .claude/skills so Codex lists the harness skills; three rules: a bent limit is a question, a warning is never cut, and the proof comes before \"ready\"",
   25: "cursor-agent runs the stop hook: .cursor/hooks.json sends a stop to .factory/hooks/cursor.mjs, which pushes the agent back into board work with a followup, below Cursor's loop limit",
@@ -2253,6 +2296,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "877bf371c8e89939383bd6e08fd9e8fca4a644d51506d4772448c382aca22b17", // basic
   "8b41bd1162b45bd5ccbfe4e233e8422f8ba9b63ed51d1cdcae2e347496e60fa7", // basic
   "8d4bf93efbc01b8b713672f9bcb401c18853570f2d1142927a2d050e24d79d67", // basic
+  "8d8e6bef2b23013680e4830305763eed4915706963a6c448c4d574a8971ca8e4", // basic
   "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0", // basic
   "9b059a4f06f0c06ea98c68fe02b7f64c3c99d1c2d6d9033bc570d230f6017be1", // basic
   "9c75a61d9b454895cea779c838f382bf9e5dc444cd7ec0bc29ac6e3506520f70", // basic
@@ -2270,57 +2314,61 @@ const SHIPPED_AGREEMENT_HASHES = [
   "cd1f26c946d7c3c4fe517f75503bcc61e0151f3bd724c0823fe084135ad48187", // basic
   "ce5b2f9fbddda9d5f2dff3e6229d5585ec622f399fe42224c7c81ab7fd1013ab", // basic
   "ef99456f26c4c96b35a399c149236cd8dfa1845fc6328acf003f5d6e1e4f3661", // basic
+  "fd64cb39c03da0222df2f7cdaf6d8b78039edae64ba781c95b48a6b25152d8de", // basic
   "10dfceed2fdebaa6725a7c65a7e7177827c9206aaa239e9f5fc1522546e86e50", // marketing
   "1a0af7290dca4f198511b0a05129c89467a59f48859680530ede412159ae2ab5", // marketing
   "2ec5615f56745685b6de59bcfda331c2175af7853b0ed419fdee815ff1a786dd", // marketing
+  "383e70f8be9faf02faf8dc1cdda0c0dfc45ce1d60448c5ab621934f0b07f0ae7", // marketing
   "4d66f7c85e9f2e6c9074e515d9c3153ad33d0ecc30dbf69645c89adcb7d2070d", // marketing
   "5a10b25b50da3e96934af6f0678a98beb0e1c6a698b933da41846bcff5c9258f", // marketing
   "67718a72d146b9873e5af39e7fa39ceae2543748fe61a1c699b85ac78b7cc3b3", // marketing
   "730c33505fd24093c391956a886e53f42b21a2347664cb3d3ef8451aa927ebc0", // marketing
   "9944765aec68f14873870afd32b4c44379ec72883838f44f18d9f34ea84842b9", // marketing
   "c150d7ffd9efc2aba0330ae01fd3042cb963fa4befde64a38539b117979c1e90", // marketing
+  "c24bd4c89c88150923bc048d78f8729861bfd342025dc3cf1bf73cd7e7accd9d", // marketing
   "c863daf70b9ed36e52234a479a149b68a51004174ee553de4d900789aee777d9", // marketing
   "d82dfb3a310c06720336acf5690763415dd87cd13a0ad9815d9cfb305a17dcab", // marketing
   "ea8faa753b77775f72da564ff00b0826f6c6b5cbb429b1b534e140d74e1c378a", // marketing
 ];
 // Each non-blank line of each agreement version, as lineKey writes it.
 const SHIPPED_AGREEMENT_LINES = [
-  "010d4111368d", "016398c67852", "017378da834c", "017571b90d67", "017ce1a87459", "018a37cfa0c8",
-  "0219d79fc956", "022adb205c7c", "023380a4dc6a", "02b1e3edf14b", "04a8989a57ac", "0516d1aa6de4",
-  "052f1046f2ea", "053f161722cf", "05fd1a38b84d", "06604f6958c4", "066b425963c7", "069e701d246c",
-  "06cd57ae58ea", "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60", "07a5c4d42eac", "07f445af7a65",
-  "086909a7c65e", "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b", "09127585bdc0",
-  "0a0635195048", "0a0c9cd73ddb", "0a458c7a222f", "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0",
-  "0c47d1096eb6", "0cfb94b42c78", "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd",
-  "0e8ff1a68979", "0f79bec49551", "0f8cad1af12b", "0fd05b85433e", "100012fc9a45", "102f27a7750b",
-  "10308bf9117e", "103bdfabf175", "103be7378994", "104bd0bc1bc2", "10573df624f8", "10cded5550ab",
-  "111bd265e1f3", "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "129f43ef6508", "12e0eecad06e",
-  "1308d33b1bb0", "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d",
-  "1567745c91fc", "158a08841571", "1618da78d5ac", "1630915b3857", "163b8dfd8fcb", "1688396d8b7d",
-  "16d5cf78f49f", "16de9763907d", "178e96a4e02a", "17a6856d1e2e", "182154c8449b", "182fe4f3da6d",
-  "18fa8493d63d", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a70283b149a",
-  "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b8976b77bc7", "1c435645d462", "1c4b4c57d430",
-  "1c70d0d766e2", "1ca50efaf5a8", "1d322968da5d", "1d626b621818", "1e5d60663879", "1f723ca6fec6",
-  "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43",
-  "20b2d6f08ca2", "20c4d9650176", "214f460d7e96", "2270e122092d", "22c499257757", "22c8a009b6b3",
-  "231739e95a46", "250787050e48", "25247689b427", "263ab8494ac0", "26412017d54b", "26ceca0bcfd0",
-  "2705ed21cf20", "27110d95d274", "273592289d94", "274eb8ce6221", "276d7dccb414", "27d2fc081b4b",
-  "27f4302b00de", "286d0b0d9c6a", "28b1d2bd6d05", "290e73eef969", "2996964bfd91", "299ce2092012",
-  "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f",
-  "2b5cea34c656", "2b70652b15c3", "2c75637e23e7", "2d40da3289bf", "2dbcd512e341", "2e957b81483c",
-  "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f791d48fa5e", "2fa950609d6e", "2fb773ec693c",
-  "2fc36904441d", "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9",
-  "30c7ee2ea341", "3119490fedce", "314a283090a3", "31a54244b090", "32025ce1897a", "320cfb26a66b",
-  "32461c51167d", "3262f71bd3cb", "32a8e4105a3d", "3312ae4018b5", "33c23e68c076", "33f7512d26ed",
-  "3540a2e1d3af", "35afa0867c83", "35bf276abd22", "35e3c83bbebd", "35eb4a7e17e7", "36f8d1bf9fa4",
-  "378eae3a10f5", "37aa88f371b5", "37c2efa2fc8b", "37f450494a8e", "3863391941b2", "387615c72f8f",
-  "38dc870f533c", "396e02937487", "398310461c69", "3a1004523950", "3b6ad996d469", "3bc84f7653bc",
-  "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a", "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1",
-  "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3ec1b262a2be", "3f460fcefe84",
-  "3f76840cffac", "408939834968", "409bfbde6b2b", "41230308174e", "4205124c97a0", "4267b732ae4f",
-  "42ca0eee7d5b", "42eedc3cef11", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822",
-  "446e67cce0a4", "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6", "45cfde32ede4",
-  "46a4a8d65e69", "46b4b8950f37", "46f7b11836aa", "4708affb2a97", "47dd403b295f", "488f437f115c",
+  "004b95b451e8", "010d4111368d", "016398c67852", "017378da834c", "017571b90d67", "017ce1a87459",
+  "018a37cfa0c8", "0219d79fc956", "022adb205c7c", "023380a4dc6a", "02b1e3edf14b", "04a8989a57ac",
+  "0516d1aa6de4", "052f1046f2ea", "053f161722cf", "05fd1a38b84d", "06604f6958c4", "066b425963c7",
+  "069e701d246c", "06cd57ae58ea", "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60", "07a5c4d42eac",
+  "07f445af7a65", "086909a7c65e", "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b",
+  "09127585bdc0", "0a0635195048", "0a0c9cd73ddb", "0a458c7a222f", "0a470b5fb347", "0a70c21580b9",
+  "0add9aeff7e0", "0c47d1096eb6", "0cfb94b42c78", "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df",
+  "0e2efafdecbd", "0e8ff1a68979", "0f79bec49551", "0f8cad1af12b", "0fd05b85433e", "100012fc9a45",
+  "102f27a7750b", "10308bf9117e", "103bdfabf175", "103be7378994", "104bd0bc1bc2", "10573df624f8",
+  "10cded5550ab", "111bd265e1f3", "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "129f43ef6508",
+  "12e0eecad06e", "1308d33b1bb0", "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9", "1492549c5468",
+  "14dac1e3bf7d", "1567745c91fc", "158a08841571", "1618da78d5ac", "1630915b3857", "163b8dfd8fcb",
+  "1688396d8b7d", "16d5cf78f49f", "16de9763907d", "178e96a4e02a", "17a6856d1e2e", "182154c8449b",
+  "182fe4f3da6d", "18fa8493d63d", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5",
+  "1a70283b149a", "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b8976b77bc7", "1c435645d462",
+  "1c4b4c57d430", "1c70d0d766e2", "1ca50efaf5a8", "1d322968da5d", "1d626b621818", "1e5d60663879",
+  "1f723ca6fec6", "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af",
+  "203ba213de43", "20b2d6f08ca2", "20c4d9650176", "214f460d7e96", "21d9982a4e95", "2270e122092d",
+  "22c499257757", "22c8a009b6b3", "231739e95a46", "250787050e48", "25247689b427", "263ab8494ac0",
+  "26412017d54b", "26ceca0bcfd0", "2705ed21cf20", "27110d95d274", "273592289d94", "274eb8ce6221",
+  "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286d0b0d9c6a", "28b1d2bd6d05", "290e73eef969",
+  "2996964bfd91", "299ce2092012", "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59",
+  "2af3ab290334", "2b1b1570e82f", "2b5cea34c656", "2b70652b15c3", "2c75637e23e7", "2d40da3289bf",
+  "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f791d48fa5e",
+  "2fa950609d6e", "2fb773ec693c", "2fc36904441d", "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb",
+  "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce", "314a283090a3", "31a54244b090",
+  "32025ce1897a", "320cfb26a66b", "32461c51167d", "3262f71bd3cb", "32a8e4105a3d", "3312ae4018b5",
+  "33c23e68c076", "33f7512d26ed", "349dd8a5ae15", "3540a2e1d3af", "35afa0867c83", "35bf276abd22",
+  "35e3c83bbebd", "35eb4a7e17e7", "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5", "37c2efa2fc8b",
+  "37f450494a8e", "3863391941b2", "387615c72f8f", "38dc870f533c", "396e02937487", "398310461c69",
+  "3a1004523950", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a",
+  "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1", "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11",
+  "3e21dcc28b66", "3ec1b262a2be", "3f460fcefe84", "3f76840cffac", "408939834968", "409bfbde6b2b",
+  "41183f16acc1", "41230308174e", "4205124c97a0", "4267b732ae4f", "42ca0eee7d5b", "42eedc3cef11",
+  "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4", "44e679bb5a32",
+  "4535553576e1", "45459c0945dd", "4597158c6ee6", "45cfde32ede4", "46a4a8d65e69", "46b4b8950f37",
+  "46f7b11836aa", "4708affb2a97", "47dd403b295f", "47efa2d3c457", "488f437f115c", "48e649901d1b",
   "49065325ade5", "49351ecbbaf9", "49691191b2e0", "4973d7445f56", "49885e09924b", "4a117c3cefba",
   "4a3af51ea5e9", "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4b886229c3bb",
   "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413", "4cf1d2127e37", "4d35f2616768", "4dae949ccfe8",
@@ -2340,45 +2388,46 @@ const SHIPPED_AGREEMENT_LINES = [
   "65826f9de27c", "66415173fd24", "666ae7354c21", "669123005658", "669722191722", "68892c98d0c3",
   "68b9d81ec4b1", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a84f194d250", "6b4e28e94d91",
   "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585",
-  "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb", "6d9f48bdab06", "6dab0be85ba3",
-  "6df7901b8d77", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6fc4d4042187",
-  "70b6ec178a6b", "720f904dcaf0", "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8",
-  "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "743be744ac24", "745006c98cc8", "74d952e7e7b2",
-  "755a66b95cef", "755e53e0fa9d", "75da855fbf31", "7690d74d87b9", "76b4aedfcf98", "77388329f3db",
-  "777aabc41766", "77d5336e75f4", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79d502ddb7fb",
-  "79e8747457c8", "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928", "7bd0019699d0", "7c632671f262",
-  "7d4088883f4c", "7d56aacebf84", "7dc81e159328", "7de494ccb416", "7eb42e003f25", "7ecb492f380b",
-  "7eeceee94969", "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9",
-  "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c",
-  "83d3457f4571", "84142f394dbc", "84165dddc091", "848887267657", "8509faa003a8", "85137cb42822",
-  "851934486978", "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86ef094532e5", "86f416e2e063",
-  "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b", "8841e821e155", "88bb8d83f03b", "88e826630b9d",
-  "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a6525f70b45",
-  "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709",
-  "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cc805a89168", "8cc885a440e2", "8ccd46dfbe0e",
-  "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e3efd8a3990", "8f09a17be699",
-  "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22",
-  "9121baefb528", "9177e1b1daeb", "91a454d13a02", "923cf0199737", "92bdee6991a4", "92dabe42bbed",
-  "93136a2bb71b", "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06",
-  "94b4eaf0996e", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c",
-  "969420caf53a", "96aefb8a0fe9", "96c2ca59be94", "9761f076aeb5", "97aa553c8699", "97b8d370be12",
-  "97d26a40de66", "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9965c732c054", "99ad135b9480",
-  "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5",
-  "9ba1f528bf24", "9bbc06c2a568", "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7",
-  "9d2158ebcbbc", "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd",
-  "9e3027b68126", "9e8b560dbe4b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e",
-  "a0e11a72e1b0", "a125c48c8b2f", "a13f503ad55a", "a1caad2293d3", "a1d969f73983", "a2924b0746f6",
-  "a29a8e0e7d25", "a2fd3bc9815d", "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a502ccfa98d5",
-  "a510e4a8bc23", "a512164311dc", "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a6d57aaf4795",
-  "a7322d578017", "a7c91889cec0", "a85022d0be42", "a8bafe328382", "a902d9801fa6", "a90399ceb4e4",
-  "a968ac271a9b", "a9e344540c08", "abb5980c218c", "abf514c1b607", "ac74741a9a1f", "ad047d306d80",
-  "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4", "af85bafac2fa",
-  "afc2dc1d82d2", "afc79183e7d4", "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1",
-  "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1ee7abe4436", "b22013ebfd4b",
-  "b22478996e84", "b28a023e8980", "b2d5cbcbbf9f", "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a",
-  "b3718c765b9b", "b385f8ebd6da", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488",
-  "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b64d7f923ca3", "b69587278b30",
-  "b6d295bae546", "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b8b334952464", "b8fc0735ca4e",
+  "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb", "6d4e36a7d64c", "6d9f48bdab06",
+  "6dab0be85ba3", "6df7901b8d77", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991",
+  "6fc4d4042187", "70b6ec178a6b", "720f904dcaf0", "72c592569db1", "72e61a32daf3", "738607197341",
+  "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "743be744ac24", "745006c98cc8",
+  "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d", "75da855fbf31", "7690d74d87b9", "76b4aedfcf98",
+  "77388329f3db", "777aabc41766", "77d5336e75f4", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73",
+  "79d502ddb7fb", "79e8747457c8", "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928", "7bd0019699d0",
+  "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7dc81e159328", "7de494ccb416", "7e39b93a45a1",
+  "7eb42e003f25", "7ecb492f380b", "7ee2adec9382", "7eeceee94969", "80a99a9596cb", "810996e7da8f",
+  "817c8bdfee31", "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b",
+  "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c", "83d3457f4571", "84142f394dbc", "84165dddc091",
+  "848887267657", "8509faa003a8", "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f",
+  "85ab234405f5", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b",
+  "8841e821e155", "88bb8d83f03b", "88e826630b9d", "890791d6c77d", "890b7a72484a", "89343cdbb4bb",
+  "89e986bba3c4", "89fe15dd5659", "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67",
+  "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c",
+  "8cc805a89168", "8cc885a440e2", "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345",
+  "8e1b457ceee2", "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c",
+  "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02",
+  "923cf0199737", "927a22b3e825", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b", "9336b1bcc087",
+  "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "94b4eaf0996e", "94bf06addb85",
+  "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c", "969420caf53a", "96aefb8a0fe9",
+  "96c2ca59be94", "9761f076aeb5", "97aa553c8699", "97b8d370be12", "97d26a40de66", "983816d149b9",
+  "98cd3cb282c1", "9922d927bd9e", "9965c732c054", "99ad135b9480", "99d8eb3642f8", "9a300cf85dfb",
+  "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24", "9bbc06c2a568",
+  "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d7c2696a8f8",
+  "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b",
+  "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0e11a72e1b0", "a125c48c8b2f",
+  "a13f503ad55a", "a1caad2293d3", "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2fd3bc9815d",
+  "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc",
+  "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a6b020d25b73", "a6d57aaf4795", "a7322d578017",
+  "a7c91889cec0", "a85022d0be42", "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b",
+  "a9e344540c08", "abb5980c218c", "abf514c1b607", "ac74741a9a1f", "ad047d306d80", "adebb9dc93f3",
+  "ae3b4225558a", "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afc2dc1d82d2",
+  "afc79183e7d4", "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b0a473ec0bcd",
+  "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1ee7abe4436", "b22013ebfd4b", "b22478996e84",
+  "b28a023e8980", "b2d5cbcbbf9f", "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b",
+  "b385f8ebd6da", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488", "b53c5731149c",
+  "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b64d7f923ca3", "b69587278b30", "b6d295bae546",
+  "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b86c7c59565d", "b8b334952464", "b8fc0735ca4e",
   "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf",
   "ba63078d201a", "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb",
   "bb7b8097cf95", "bbe19daedbad", "bc6c89500fef", "bca398138474", "bd0e3592dce2", "bd31fde37339",
@@ -2386,36 +2435,36 @@ const SHIPPED_AGREEMENT_LINES = [
   "be5fcaf56b75", "beadedd7a38f", "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627",
   "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81", "c00fd3d57143", "c015fc5f96b2", "c05c499f3479",
   "c15853f50c7d", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e", "c319150f0de8",
-  "c34b4ccf81f7", "c46e6dc04d20", "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776",
-  "c4e3d29633e2", "c52bacbb16be", "c55e507b657d", "c5812d25587a", "c593cdba1c80", "c59f9bea5237",
-  "c6192e5c7c92", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d",
-  "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c997fda98d67", "ca095a6988ae", "caadaf3f0e41",
-  "cab85f6c4084", "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e",
-  "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce5f5b8990ce", "ceb198ca798f",
-  "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d08635b4ab27", "d0af1aaab6b8", "d0d254f181d9",
-  "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d324d2f4739c", "d3760c6756b5", "d3d35ee2c353",
-  "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469", "d50ba17064e2", "d547de1d13cb", "d586e0da3494",
-  "d61f997d24cc", "d63fde3435de", "d73a365afb36", "d84affcc334a", "d86bd9b08828", "d879ddfd19db",
-  "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8", "d9ad6c4d2f1f", "d9ff4ab6100d",
-  "db009ccb5af5", "db3d0aee0f1f", "dbed26a7d51d", "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438",
-  "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd89f9fb95e1", "dddfa9e36fa8",
-  "ddf227030346", "de0081d9bf08", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c", "e0dbc9f57eba",
-  "e104d343ad84", "e1710434913e", "e18d6a014863", "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9",
-  "e22570dbb019", "e272efc162c8", "e2a8d967b8f9", "e2ced98a6d3c", "e2e7b45891e9", "e51a90bfb0dc",
-  "e6336a75f9b9", "e63dcf365f47", "e66761ac154a", "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb",
-  "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b", "e9b69f7d4b44", "e9fe22d6c8ae",
-  "ead96f6b1983", "eafc6a0a1c27", "eb86b537bea4", "eba2794738b1", "ebc283bd0451", "ebfd2f445654",
-  "ec1e3ae8b3c0", "ec71f1f20574", "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada",
-  "ee1c4b88eba3", "ee2ac4495bbf", "ee8c68493be8", "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548",
-  "ef47f3b27067", "efce407da382", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f1b41a51f285",
-  "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04",
-  "f2b554f17efc", "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b7f6e7adfe",
-  "f3cd38ac23b7", "f42a49d1e1e6", "f48bb8f0553d", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596",
-  "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02", "f767e9a566d5", "f78bac5e7f3f",
-  "f79eb4ee7c7a", "f7a32a448f3c", "f7e951976ebb", "f8356fccc8d0", "f895596dd25b", "f93d8682a62c",
-  "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fd3e697324fb", "fd48ae99e332",
-  "fdb842c32165", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6",
-  "ff6b15534dfa",
+  "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20", "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc",
+  "c4d649af1776", "c4e3d29633e2", "c52bacbb16be", "c55e507b657d", "c5812d25587a", "c593cdba1c80",
+  "c59f9bea5237", "c6192e5c7c92", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6",
+  "c831b00a096d", "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c997fda98d67", "ca095a6988ae",
+  "caadaf3f0e41", "cab85f6c4084", "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b",
+  "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce5f5b8990ce",
+  "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d08635b4ab27", "d0af1aaab6b8",
+  "d0bae659bd08", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d324d2f4739c",
+  "d3760c6756b5", "d3d35ee2c353", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469", "d50ba17064e2",
+  "d547de1d13cb", "d586e0da3494", "d61f997d24cc", "d63fde3435de", "d73a365afb36", "d84affcc334a",
+  "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8",
+  "d9ad6c4d2f1f", "d9ff4ab6100d", "db009ccb5af5", "db3d0aee0f1f", "dbed26a7d51d", "dc65cb644333",
+  "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4",
+  "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08", "de9bf817aa12", "dec126ebce45",
+  "dee2ae0fe93c", "df07d44249ef", "e0dbc9f57eba", "e104d343ad84", "e1710434913e", "e18d6a014863",
+  "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019", "e272efc162c8", "e2a8d967b8f9",
+  "e2ced98a6d3c", "e2e7b45891e9", "e51a90bfb0dc", "e6336a75f9b9", "e63dcf365f47", "e66761ac154a",
+  "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4",
+  "e94eec4e3e6b", "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb86b537bea4",
+  "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0", "ec71f1f20574", "eca735946d79",
+  "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada", "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6",
+  "ee8c68493be8", "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548", "ef47f3b27067", "efce407da382",
+  "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f1b41a51f285", "f1b547600608",
+  "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc",
+  "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b7f6e7adfe", "f3cd38ac23b7",
+  "f42a49d1e1e6", "f48bb8f0553d", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa",
+  "f633e29fc989", "f6410b268710", "f69735ea7e02", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a",
+  "f7a32a448f3c", "f7e951976ebb", "f8356fccc8d0", "f895596dd25b", "f93d8682a62c", "faf3fc60861e",
+  "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fd3e697324fb", "fd48ae99e332", "fdb842c32165",
+  "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa",
 ];
 // </generated>
 
@@ -4979,18 +5028,94 @@ function cmdTargetReset(root, positional) {
 }
 
 
+// ─────────────────────────────────────────── slots: a number for each parallel agent
+
+// Agents that run side by side took each other's ports, stack names and databases (F072). A
+// slot is a small number that no other live agent of the user on this machine holds, across
+// every project, because ports belong to the machine. The project turns it into its ports and
+// names, for example web = 3000 + slot * 10, and writes that rule in .factory/project.md. A
+// slot belongs to a session and a name under it, because one orchestrator session briefs
+// several agents. It frees itself when its session has no heartbeat for 30 minutes.
+function slotDir() {
+  if (process.env.FACTORY_SLOT_DIR) return path.resolve(process.env.FACTORY_SLOT_DIR);
+  if (process.platform === "win32") return path.join(os.tmpdir(), "factory-slots");
+  return `/tmp/factory-slots-${process.getuid()}`;
+}
+
+function slotRecords() {
+  const dir = slotDir();
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => /^\d+\.json$/.test(f))
+    .map((f) => {
+      const file = path.join(dir, f);
+      let rec = null;
+      try {
+        rec = JSON.parse(fs.readFileSync(file, "utf8"));
+      } catch {}
+      const live = Boolean(rec && rec.root && rec.session && fs.existsSync(rec.root) && sessionAlive(rec.root, rec.session));
+      return { slot: Number(f.slice(0, -5)), file, rec, live };
+    })
+    .sort((a, b) => a.slot - b.slot);
+}
+
+function slotOwner(flags) {
+  const session = flags.session ? safeSession(flags.session) : sessionIdentity();
+  if (!session) fail("no-session", "no session id: pass --session <id> or set FACTORY_SESSION", { command: "factory help slot" });
+  const name = flags.as === undefined ? "main" : oneLine(String(flags.as), "--as").trim();
+  if (!name) fail("bad-args", "--as needs a name", { command: "factory help slot" });
+  return { session, name };
+}
+
+function cmdSlotTake(root, flags) {
+  const { session, name } = slotOwner(flags);
+  // One taker at a time on the machine: a dead slot handed back while two agents ask went to
+  // both of them without it.
+  withDirLock(path.join(slotDir(), ".lock"), () => {
+    const records = slotRecords();
+    const held = records.find((r) => r.live && r.rec.root === root && r.rec.session === session && r.rec.name === name);
+    if (held) return out({ status: "ok", command: "slot take", slot: held.slot, name, again: true }, `slot ${held.slot} (${name}) - already yours`);
+    const busy = new Set(records.filter((r) => r.live).map((r) => r.slot));
+    let n = 1;
+    while (busy.has(n)) n++;
+    fs.writeFileSync(path.join(slotDir(), `${n}.json`), JSON.stringify({ root, session, name, since: new Date().toISOString() }));
+    out({ status: "ok", command: "slot take", slot: n, name, again: false }, `slot ${n} (${name})\n  Turn it into your ports and names with the rule in ${PATHS.home}project.md. Free it when the work ends: ${FACTORY} slot free${name === "main" ? "" : ` --as ${name}`}`);
+  });
+}
+
+function cmdSlotFree(root, flags) {
+  const { session, name } = slotOwner(flags);
+  const held = withDirLock(path.join(slotDir(), ".lock"), () => {
+    const mine = slotRecords().filter((r) => r.rec && r.rec.root === root && r.rec.session === session && r.rec.name === name);
+    for (const r of mine) fs.rmSync(r.file, { force: true });
+    return mine;
+  });
+  out({ status: "ok", command: "slot free", freed: held.map((r) => r.slot), name }, held.length ? `slot ${held.map((r) => r.slot).join(", ")} (${name}) is free` : `no slot held as ${name}`);
+}
+
+function cmdSlotList() {
+  const all = slotRecords().filter((r) => r.rec);
+  out(
+    { status: "ok", command: "slot list", slots: all.map((r) => ({ slot: r.slot, root: r.rec.root, session: r.rec.session, name: r.rec.name, since: r.rec.since, live: r.live })) },
+    all.length ? all.map((r) => `${r.slot}  ${r.live ? "live" : "free"}  ${r.rec.name}  ${r.rec.session}  ${r.rec.root}`).join("\n") : "(no slots taken)",
+  );
+}
+
 // ─────────────────────────────────────────── memory: an index a session reads
 
 // memory.md is three parts. `## Index` is generated: one line per decision that is still true,
-// and it is all a session reads at the start. `## Entries` is append-only: every decision in
-// full, dated, under a `### D012 - date - title` heading; a superseded entry stays there with
-// a pointer and leaves the index. `# Try it yourself` is the person's section and is kept as
-// it is. The index is capped, because a file every session reads must stay short; the entries
-// are not, because nobody reads them whole.
+// and it is all a session reads at the start. `## Entries` holds every live decision in full,
+// dated, under a `### D012 - date - title` heading. `# Try it yourself` is the person's section
+// and is kept as it is. A superseded or retired entry keeps every word and moves to
+// memory-archive.md, where `show` still finds it. The index is capped, because a file every
+// session reads must stay short. Without retire, the only way to free a line was supersede,
+// and agents merged unrelated decisions into one entry to get one (H1, D104).
 const MEMORY_INDEX_WARN = 100;
 const MEMORY_INDEX_CAP = 120;
 const MEMORY_HEAD = "# Memory\n\nDecisions that stay true after the task that produced them. Read the Index at the start of a session. Open an entry with `factory memory show <id>` when a ticket touches it. Write a decision the moment the user makes one with `factory memory add`.\n";
-const MEMORY_INDEX_NOTE = "One line per live decision, newest last. Generated: `factory memory index` rebuilds it, `factory memory supersede` retires a line.";
+const MEMORY_INDEX_NOTE = "One line per live decision, newest last. Generated: `factory memory index` rebuilds it. `factory memory supersede` and `factory memory retire` remove a line.";
+const MEMORY_ARCHIVE_HEAD = "# Memory archive\n\nDecisions that are no longer true: superseded by a newer one, or retired. Generated by `factory memory`. Open one with `factory memory show <id>`.\n";
 const MEMORY_TRY = "# Try it yourself";
 const ENTRY_RE = /^### (D\d{3}) - (\d{4}-\d{2}-\d{2}) - (.+)$/;
 
@@ -5018,23 +5143,58 @@ function memoryRead(root) {
     // where it was: around the index, and above the first entry (audit C2).
     const first = body.search(/^### D\d{3} - /m);
     const keep = { ...aroundIndex(head.slice(0, at)), lead: first === -1 ? body : body.slice(0, first) };
-    let current = null;
-    for (const line of body.split("\n")) {
-      const m = line.match(ENTRY_RE);
-      if (m) {
-        current = { id: m[1], date: m[2], title: m[3].trim(), lines: [] };
-        entries.push(current);
-      } else if (current) current.lines.push(line);
-    }
-    for (const e of entries) {
-      e.text = e.lines.join("\n").trim();
-      e.supersededBy = (e.text.match(/^Superseded by: (D\d{3})/m) || [])[1] || null;
-      delete e.lines;
-    }
-    return { shape: "new", entries, tail, keep };
+    const archive = path.join(root, PATHS.memoryArchive);
+    const archived = fs.existsSync(archive) ? memoryParseEntries(fs.readFileSync(archive, "utf8").replace(/\r\n?/g, "\n")) : [];
+    const here = memoryParseEntries(body);
+    // An id in both files is a crash between the two writes: the archive is written first. A
+    // retire was then complete. A supersede was not, when its new decision never reached
+    // memory.md: the live copy wins, and the half-written archive copy goes.
+    const ids = new Set([...here, ...archived].map((e) => e.id));
+    const twice = new Set(here.map((e) => e.id));
+    const done = (e) => e.retired || ids.has(e.supersededBy);
+    const keepArchived = archived.filter((e) => !twice.has(e.id) || done(e));
+    const won = new Set(keepArchived.map((e) => e.id));
+    entries.push(...here.filter((e) => !won.has(e.id)), ...keepArchived);
+    entries.sort((a, b) => a.id.localeCompare(b.id));
+    return { shape: "new", entries, tail, keep, moved: here.filter(memoryDead).length };
   }
   const old = /^- \d{4}-\d{2}-\d{2}:/m.test(head) || /^## \d{4}-\d{2}-\d{2}/m.test(head);
   return { shape: old ? "old" : "empty", entries, tail, head, ...(old ? {} : { keep: aroundIndex(head) }) };
+}
+
+/** The `### D012 - date - title` entries of a text, each with its text and its state. */
+function memoryParseEntries(body) {
+  const entries = [];
+  let current = null;
+  for (const line of body.split("\n")) {
+    const m = line.match(ENTRY_RE);
+    if (m) {
+      current = { id: m[1], date: m[2], title: m[3].trim(), lines: [] };
+      entries.push(current);
+    } else if (current) current.lines.push(line);
+  }
+  for (const e of entries) {
+    e.text = e.lines.join("\n").trim();
+    e.supersededBy = memoryMark(e.text).supersededBy;
+    e.retired = memoryMark(e.text).retired;
+    delete e.lines;
+  }
+  return entries;
+}
+
+/** The state line that supersede or retire appends as the last line of an entry. A decision
+ *  whose own text has such a line elsewhere stays live. */
+function memoryMark(text) {
+  const last = text.split("\n").pop();
+  return {
+    supersededBy: (last.match(/^Superseded by: (D\d{3})\s*$/) || [])[1] || null,
+    retired: /^Retired: \d{4}-\d{2}-\d{2} - /.test(last),
+  };
+}
+
+/** A decision that is no longer true: it leaves the index and lives in the archive. */
+function memoryDead(e) {
+  return Boolean(e.supersededBy || e.retired);
 }
 
 /** The text before and after the generated `## Index` section. */
@@ -5047,7 +5207,7 @@ function aroundIndex(text) {
 }
 
 function memoryIndexLines(entries) {
-  return entries.filter((e) => !e.supersededBy).map((e) => `- ${e.id} ${e.date} - ${e.title}`);
+  return entries.filter((e) => !memoryDead(e)).map((e) => `- ${e.id} ${e.date} - ${e.title}`);
 }
 
 function memoryWrite(root, entries, tail, keep = {}) {
@@ -5065,13 +5225,25 @@ function memoryWrite(root, entries, tail, keep = {}) {
     "## Entries",
     "",
     ...kept(keep.lead),
-    ...entries.flatMap((e) => [`### ${e.id} - ${e.date} - ${e.title}`, "", e.text, ""]),
+    ...entries.filter((e) => !memoryDead(e)).flatMap(memoryEntryLines),
   ].join("\n");
   const file = path.join(root, PATHS.memory);
   const eol = ((fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").match(/\r\n?|\n/) || ["\n"])[0];
   const text = out.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n") + (tail ? "\n" + tail.replace(/\n*$/, "\n") : "");
+  // The archive first: a crash between the two writes leaves an entry in both files, never in
+  // neither, and memoryRead keeps one copy.
+  const dead = entries.filter(memoryDead);
+  const archive = path.join(root, PATHS.memoryArchive);
+  if (dead.length || fs.existsSync(archive)) {
+    const body = [MEMORY_ARCHIVE_HEAD, ...dead.flatMap(memoryEntryLines)].join("\n");
+    fs.writeFileSync(archive, body.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n").replace(/\n/g, eol));
+  }
   fs.writeFileSync(file, text.replace(/\n/g, eol));
   return index.length;
+}
+
+function memoryEntryLines(e) {
+  return [`### ${e.id} - ${e.date} - ${e.title}`, "", e.text, ""];
 }
 
 function memoryNextId(entries) {
@@ -5101,7 +5273,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const live = memoryIndexLines(mem.entries).length;
     const grows = !supersedes;
     if (grows && live >= MEMORY_INDEX_CAP) {
-      fail("memory-index-full", `the index has ${live} lines and the cap is ${MEMORY_INDEX_CAP}. Retire what a newer decision replaced first: ${FACTORY} memory supersede <id> "<title>"`, {
+      fail("memory-index-full", `the index has ${live} lines and the cap is ${MEMORY_INDEX_CAP}. Remove a decision that is no longer true first: ${FACTORY} memory retire <id> "<why>", or ${FACTORY} memory supersede <id> "<title>" for one that a new decision on the same topic replaces. Do not merge unrelated decisions to free a line.`, {
         command: "factory memory list",
       });
     }
@@ -5110,19 +5282,53 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
       old = mem.entries.find((e) => e.id === supersedes);
       if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
       if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
+      if (old.retired) fail("already-retired", `${supersedes} is retired`, { command: `factory memory show ${supersedes}` });
     }
     const id = memoryNextId(mem.entries);
     const text = [rest.join(" ").trim(), supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
+    const mark = memoryMark(text);
+    if (mark.supersededBy || mark.retired) {
+      fail("bad-args", "the text ends with a line that marks a decision as superseded or retired. Put that line elsewhere in the text.", { command: "factory help memory" });
+    }
     mem.entries.push({ id, date: today(), title: title.trim(), text, supersededBy: null });
     if (old) {
       old.supersededBy = id;
       old.text = `${old.text}\n\nSuperseded by: ${id}`.trim();
     }
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
-    const warn = count >= MEMORY_INDEX_WARN ? `the index has ${count} lines; the cap is ${MEMORY_INDEX_CAP}. Retire what newer decisions replaced: ${FACTORY} memory supersede <id> "<title>"` : null;
+    const warn = count >= MEMORY_INDEX_WARN ? memoryWarn(count) : null;
     out(
       { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}) },
       `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : ""),
+    );
+  });
+}
+
+function memoryWarn(count) {
+  return `the index has ${count} lines; the cap is ${MEMORY_INDEX_CAP}. Remove decisions that are no longer true: ${FACTORY} memory retire <id> "<why>"`;
+}
+
+/** Take a decision out of the index when it is no longer true and no new decision replaces
+ *  it. Its text stays, with the reason, in the archive. */
+function cmdMemoryRetire(root, positional) {
+  const id = String(positional[0] || "").toUpperCase();
+  const why = positional.slice(1).join(" ").trim();
+  if (!/^D\d{3}$/.test(id) || !why) {
+    fail("bad-args", `memory retire needs an id and a reason: ${FACTORY} memory retire <id> "<why it is no longer true>"`, { command: "factory help memory" });
+  }
+  oneLine(why, "the reason");
+  withBoardLock(root, () => {
+    const mem = memoryRequireNew(root);
+    const e = mem.entries.find((x) => x.id === id);
+    if (!e) fail("no-such-entry", `no memory entry ${id}`, { command: "factory memory list" });
+    if (e.supersededBy) fail("already-superseded", `${id} was already superseded by ${e.supersededBy}`, { command: "factory memory list" });
+    if (e.retired) fail("already-retired", `${id} is already retired`, { command: `factory memory show ${id}` });
+    e.retired = true;
+    e.text = `${e.text}\n\nRetired: ${today()} - ${why}`.trim();
+    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    out(
+      { status: "ok", command: "memory retire", id, why, index: count, path: PATHS.memoryArchive },
+      `${id} retired: it leaves the index and its text moves to ${PATHS.memoryArchive}\n  index: ${count} lines`,
     );
   });
 }
@@ -5137,7 +5343,7 @@ function cmdMemoryShow(root, positional) {
 
 function cmdMemoryList(root) {
   const mem = memoryRequireNew(root);
-  const live = mem.entries.filter((e) => !e.supersededBy);
+  const live = mem.entries.filter((e) => !memoryDead(e));
   out(
     { status: "ok", command: "memory list", index: live.map(({ id, date, title }) => ({ id, date, title })), count: live.length, cap: MEMORY_INDEX_CAP, entries: mem.entries.length },
     (live.length ? memoryIndexLines(mem.entries).join("\n") : "(no decisions yet)") + `\n\n  ${live.length} live of ${mem.entries.length} entries, cap ${MEMORY_INDEX_CAP}`,
@@ -5209,7 +5415,13 @@ function memoryMigrateEntries(head) {
 function cmdMemoryMigrate(root) {
   const mem = memoryRead(root);
   if (mem.shape === "new") {
-    return out({ status: "ok", command: "memory migrate", migrated: false, entries: mem.entries.length }, `${PATHS.memory} is already in the index shape - nothing to do`);
+    // A file from before version 29 keeps superseded entries inline. Move them out once.
+    if (!mem.moved) return out({ status: "ok", command: "memory migrate", migrated: false, entries: mem.entries.length }, `${PATHS.memory} is already in the index shape - nothing to do`);
+    withBoardLock(root, () => memoryWrite(root, mem.entries, mem.tail, mem.keep));
+    return out(
+      { status: "ok", command: "memory migrate", migrated: true, archived: mem.moved, entries: mem.entries.length, path: PATHS.memoryArchive },
+      `moved ${mem.moved} superseded or retired entries from ${PATHS.memory} to ${PATHS.memoryArchive}, every word kept`,
+    );
   }
   const entries = mem.shape === "old" ? memoryMigrateEntries(mem.head) : [];
   const words = (t) => t.split(/\s+/).filter(Boolean).length;
@@ -5727,10 +5939,10 @@ const HELP = {
       "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now, what comes next, what needs them. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply.",
   },
   memory: {
-    usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | show <id> | list | index | migrate',
-    summary: "The decisions file with an index a session reads and entries it opens by id. add writes a decision; supersede retires one.",
+    usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | retire <id> "<why>" | show <id> | list | index | migrate',
+    summary: "The decisions file with an index a session reads and entries it opens by id. add writes a decision; supersede replaces one; retire removes one that is no longer true.",
     detail:
-      ".factory/memory.md is three parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` is append-only: each decision in full under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section and is never touched. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and refuses at 120, because a file every session reads must stay short - retire what a newer decision replaced with supersede, which adds the new entry, marks the old one `Superseded by:`, and drops the old line from the index while its text stays. show prints one entry, list prints the index, index rebuilds it from the entries. migrate converts a file in the shape before version 14 (dated bullets) into entries, every word kept, and is a no-op on a file already in this shape; add refuses on an old-shape file and names migrate.",
+      ".factory/memory.md is three parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section and is never touched. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and refuses at 120, because a file every session reads must stay short. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. migrate converts a file in the shape before version 14 (dated bullets) into entries, every word kept, and on a file from before version 29 moves the superseded entries to the archive once; it is a no-op on a file already in this shape. add refuses on an old-shape file and names migrate.",
   },
   goal: {
     usage: 'factory goal done "<what you finished>"\nfactory goal continue',
@@ -5742,7 +5954,7 @@ const HELP = {
     usage: 'factory verify run [--heavy] [--scope repository|<paths>] [--label <name>] "<command>"...',
     summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
     detail:
-      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes the heavy lock first, so one heavy check runs at a time on this machine. The lock is the file /tmp/factory-heavy-<uid>.lock (on Windows, factory-heavy.lock in the temp folder of the user), shared by every project and every session of the user on the machine, whatever TMPDIR says. The environment variable FACTORY_HEAVY_LOCK_FILE names another lock file; tests use it to get a lock of their own. A process that cannot write the lock stops with error heavy-lock. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes a heavy lock first, so a limited number of heavy checks run at one time on this machine. `heavy: N` in .factory/config sets that number, 1 by default; the environment variable FACTORY_HEAVY overrides it on one machine, because the config file goes to every machine through git. The first lock is the file /tmp/factory-heavy-<uid>.lock (on Windows, factory-heavy.lock in the temp folder of the user), and lock N is /tmp/factory-heavy-<uid>-N.lock. They are shared by every project and every session of the user on the machine, whatever TMPDIR says. A value that is not a whole number of 1 or more stops with error bad-config. The environment variable FACTORY_HEAVY_LOCK_FILE names another first lock file; tests use it to get locks of their own. A process that cannot write the lock stops with error heavy-lock. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
   },
   target: {
     usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',
@@ -5767,6 +5979,12 @@ const HELP = {
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
       "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets).",
+  },
+  slot: {
+    usage: "factory slot take [--as <name>] [--session <id>] | free [--as <name>] | list",
+    summary: "A number for each agent that runs side by side, so their ports and names do not collide.",
+    detail:
+      "take gives the session a slot: the lowest whole number from 1 that no live agent of the user on this machine holds, across every project. --as names one agent under the session, for an orchestrator that briefs several agents: each name gets its own slot. Without --as the name is main. Asked again by the same session and name, take returns the same slot. The project turns the number into its ports, stack name and database name, for example web = 3000 + slot * 10, with the rule written once in .factory/project.md, and the orchestrator puts the number into each agent's brief. A slot is live while its session has a heartbeat younger than 30 minutes in its project; after that, take gives the number to the next caller. free gives the slot back at the end of the work. list prints each slot with its project, session, name and state. The slots are files under /tmp/factory-slots-<uid>/, whatever TMPDIR says; FACTORY_SLOT_DIR names another folder, for tests. take needs a session id: the host's own, FACTORY_SESSION or --session. The parallel-agents skill has the rules for agents that run side by side.",
   },
   session: {
     usage: 'factory session limited [--session <id>] [--until <time>] [--note "<text>"]',
@@ -5887,16 +6105,25 @@ function main(argv) {
       if (sub === "limited") return cmdSessionLimited(root, flags);
       return fail("bad-args", "session takes: limited", { command: "factory help session" });
     }
+    case "slot": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "take") return cmdSlotTake(root, flags);
+      if (sub === "free") return cmdSlotFree(root, flags);
+      if (sub === "list" || !sub) return cmdSlotList();
+      return fail("bad-args", "slot takes: take, free, list", { command: "factory help slot" });
+    }
     case "memory": {
       const root = requireRoot(flags);
       const sub = positional.shift();
       if (sub === "add") return cmdMemoryAdd(root, positional, flags, null);
       if (sub === "supersede") return cmdMemoryAdd(root, positional.slice(1), flags, String(positional[0] || "").toUpperCase());
+      if (sub === "retire") return cmdMemoryRetire(root, positional);
       if (sub === "show") return cmdMemoryShow(root, positional);
       if (sub === "list" || !sub) return cmdMemoryList(root);
       if (sub === "index") return cmdMemoryIndex(root);
       if (sub === "migrate") return cmdMemoryMigrate(root);
-      return fail("bad-args", "memory takes: add, supersede, show, list, index, migrate", { command: "factory help memory" });
+      return fail("bad-args", "memory takes: add, supersede, retire, show, list, index, migrate", { command: "factory help memory" });
     }
     case "goal": {
       const root = requireRoot(flags);
