@@ -20,3 +20,11 @@ A heavy check runs on dev or staging when it can, else in the laptop queue acros
 
 ## Notes
 
+## Checks
+
+- 2026-11-08 green: nice npm test (root) exit 0, 618/618; app vitest 173/173; v30 in orlan-claude 5a6cd8f and Agentic-lab 6704d836
+
+## Commits
+
+- 79bac45 F076 Heavy checks run on dev or staging first, else in the laptop queue, and the full e2e closes its stack
+- e79bd1f F076 The app bundle carries harness version 30
