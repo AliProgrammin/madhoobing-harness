@@ -3,7 +3,7 @@ id: F063
 title: Roll the new harness out to the 8 harness projects
 milestone: M15
 blocked-by: [F062]
-waiting-on: beyonway-surf runs version 27 (c904b51). Roll out the other 7 projects? - default: leave them until the user says go
+waiting-on: beyonway-surf has version 27, orlan-claude and Agentic-lab have version 29 (d8bb6b5, 85c89b0b). Roll version 29 out to the other 6 projects? - default: leave them until the user says go
 owner: agent
 session: 63b89d87-b743-43c7-8707-a00f9d99062b
 ---

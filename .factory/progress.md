@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-08 16:13 - F075
+You asked for: make the agents faster: memory, parallel agents, heavy limit, old red checks, e2e cost and container clean-up (plan H1-H5)
+- Harness version 29 is live in orlan-claude and Agentic-lab, and in this repo and the app bundle (not in the installed app yet).
+- Install the app again to carry version 29; roll out to the other 6 projects when the user says go.
+
 ## 2026-11-08 12:41 - B059
 You asked for: the dock terminal scrolls too slowly; fix it without interrupting the herdr agents
 - The installed Harness app scrolls the dock terminal at native speed and carries harness version 28 - live on this Mac. The 3 claude agents in herdr kept running through the restart.
