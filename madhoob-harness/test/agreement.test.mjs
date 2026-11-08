@@ -125,8 +125,8 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   assert.match(agreement, /default: <what you do>/);
   assert.match(agreement, /"decide yourself", that holds for the rest of the session/);
   // 17892 bytes before C027. The agreement loads on every turn. F060 added the three approved
-  // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes. F070 adds the mock-at-once and clear-part rules: 154 bytes.
-  assert.ok(Buffer.byteLength(agreement) < 18748, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes. F070 adds the mock-at-once and clear-part rules: 154 bytes. M17 (F071-F075) adds the retire, slot, heavy-setting, known-red-check and e2e clean-up rules: 652 bytes.
+  assert.ok(Buffer.byteLength(agreement) < 19401, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
   const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
   assert.match(grill, /Order, priority\nand reversible choices are not questions/);
   assert.match(grill, /smallest useful option first/);
@@ -158,9 +158,19 @@ test("F049: load defaults, clean-up, model choice and the two-round limit", () =
   const agreement = read(BASIC, "AGENTS.md");
   assert.match(agreement, /Run checks under `nice`/);
   assert.match(agreement, /Cap the test workers/);
-  assert.match(agreement, /Run one heavy check at a time/);
+  assert.match(agreement, /Run a heavy check through `\.\/factory verify run --heavy`/);
   assert.match(agreement, /Run the full suite only at a boundary/);
   assert.match(agreement, /deletes the build folders and test databases it made/);
+  assert.match(agreement, /`heavy:` in `\.factory\/config` sets how many run at one time, 1 by default/);
+  assert.match(agreement, /It stops the\n {2}containers and processes it started, but not a stack that other agents still use/);
+  assert.match(agreement, /An end-to-end run uses the stack that already runs/);
+  assert.match(agreement, /list it under\n`## Known red checks` in `\.factory\/project\.md`/);
+  assert.match(agreement, /run `\.\/factory memory retire <id> "<why>"`/);
+  assert.match(agreement, /Do not merge unrelated decisions to free a line/);
+  assert.match(agreement, /give\neach one a slot with `\.\/factory slot take --as <name>`/);
+  assert.match(read(BASIC, ".factory/project.md"), /^## Known red checks$/m);
+  assert.match(read(BASIC, ".claude/skills/browser-qa/SKILL.md"), /## 6\. Stop what you started/);
+  assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Never kill by pattern/);
   assert.match(agreement, /The orchestrator picks the model and the effort for each subagent/);
   assert.match(read(BASIC, ".claude/skills/verify/SKILL.md"), /A ticket or a milestone gets at most two proof-fix rounds\. Do not start a third round/);
   assert.match(read(MARKETING, ".claude/skills/verify/SKILL.md"), /at most two proof-fix rounds\. Do not start a third/);
@@ -242,7 +252,7 @@ test("B045: the marketing agreement carries the machine load rules and the two-r
   const agreement = read(dir, "AGENTS.md");
   assert.match(agreement, /^## Machine load$/m);
   assert.match(agreement, /Run checks under `nice`/);
-  assert.match(agreement, /Run one heavy check at a time/);
+  assert.match(agreement, /Run a heavy check through `\.\/factory verify run --heavy`/);
   assert.match(agreement, /deletes the build folders and test databases it made/);
   assert.match(agreement, /limit of\stwo proof-fix rounds/);
 });

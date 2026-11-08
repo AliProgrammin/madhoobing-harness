@@ -2322,10 +2322,10 @@ test("skills with no stamp are the project's, and every command says so", () => 
   }
   const listed = json(["skills", "list", "--project", dir]).data.skills;
   assert.equal(listed.filter((s) => s.installed).length, 0);
-  assert.equal(listed.filter((s) => s.yours).length, 12);
+  assert.equal(listed.filter((s) => s.yours).length, 13);
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, [], "nothing rewritten");
-  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 12, "and every one named");
+  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 13, "and every one named");
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined, "the folders are there, so nothing is missing");
 });
 
@@ -2697,11 +2697,52 @@ test("memory supersede retires the old line from the index and keeps its text", 
   const text = fs.readFileSync(path.join(dir, ".factory/memory.md"), "utf8");
   assert.doesNotMatch(text, /^- D001 /m, "the old line leaves the index");
   assert.match(text, /^- D002 .* - Ship on Tuesdays$/m);
-  assert.match(text, /### D001 - .*\n\nBecause releases were quiet\.\n\nSuperseded by: D002/);
+  assert.doesNotMatch(text, /### D001 /, "the old entry leaves memory.md");
+  const archive = fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8");
+  assert.match(archive, /### D001 - .*\n\nBecause releases were quiet\.\n\nSuperseded by: D002/, "and keeps every word in the archive");
   assert.match(text, /### D002 - .*\n\nFridays broke the weekend twice\.\n\nSupersedes: D001/);
+  assert.equal(json(["memory", "show", "D001"], { cwd: dir }).data.supersededBy, "D002", "show finds an archived entry");
   assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 1);
   assert.notEqual(run(["memory", "supersede", "D001", "Again"], { cwd: dir }).code, 0, "an entry is superseded once");
   assert.notEqual(run(["memory", "supersede", "D099", "Nothing"], { cwd: dir }).code, 0);
+});
+
+test("memory retire takes a decision out of the index, keeps its text in the archive, and frees a line", () => {
+  const dir = project();
+  for (let i = 1; i <= 120; i++) json(["memory", "add", `Decision ${i}`, `Body ${i}.`], { cwd: dir });
+  const full = run(["memory", "add", "One more", "--json"], { cwd: dir });
+  assert.match(full.stdout, /memory retire/, "the full index names retire");
+  assert.notEqual(run(["memory", "retire", "D007"], { cwd: dir }).code, 0, "a reason is required");
+  const r = json(["memory", "retire", "d007", "The M7 work is finished."], { cwd: dir });
+  assert.equal(r.data.id, "D007");
+  assert.equal(r.data.index, 119);
+  const text = fs.readFileSync(path.join(dir, ".factory/memory.md"), "utf8");
+  assert.doesNotMatch(text, /D007/);
+  const archive = fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8");
+  assert.match(archive, /^# Memory archive$/m);
+  assert.match(archive, /### D007 - .* - Decision 7\n\nBody 7\.\n\nRetired: \d{4}-\d{2}-\d{2} - The M7 work is finished\./);
+  assert.equal(json(["memory", "show", "D007"], { cwd: dir }).data.retired, true);
+  assert.notEqual(run(["memory", "retire", "D007", "again"], { cwd: dir }).code, 0, "an entry is retired once");
+  assert.notEqual(run(["memory", "supersede", "D007", "Revived"], { cwd: dir }).code, 0, "a retired entry is not superseded");
+  assert.notEqual(run(["memory", "retire", "D999", "missing"], { cwd: dir }).code, 0);
+  assert.equal(json(["memory", "add", "One more"], { cwd: dir }).data.id, "D121", "the freed line takes a new decision, and ids keep counting");
+  json(["memory", "index"], { cwd: dir });
+  assert.match(fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8"), /### D007 /, "a rebuild keeps the archive");
+});
+
+test("memory migrate moves superseded entries that a file before version 29 keeps inline", () => {
+  const dir = project();
+  json(["memory", "add", "Keep"], { cwd: dir });
+  json(["memory", "add", "Old", "Old body."], { cwd: dir });
+  const file = path.join(dir, ".factory/memory.md");
+  const inline = fs.readFileSync(file, "utf8").replace(/^- D002 .*\n/m, "").replace("Old body.", "Old body.\n\nSuperseded by: D009");
+  fs.writeFileSync(file, inline);
+  fs.rmSync(path.join(dir, ".factory/memory-archive.md"), { force: true });
+  const r = json(["memory", "migrate"], { cwd: dir });
+  assert.equal(r.data.archived, 1);
+  assert.doesNotMatch(fs.readFileSync(file, "utf8"), /### D002 /);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8"), /### D002 - .* - Old\n\nOld body\.\n\nSuperseded by: D009/);
+  assert.equal(json(["memory", "migrate"], { cwd: dir }).data.migrated, false, "and once only");
 });
 
 test("the memory index warns at 100 lines and refuses at 120, and supersede still works there", () => {
@@ -4581,4 +4622,31 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   assert.equal(r.data.surfaces.agreement, "refreshed", "the prior hash is listed, so the old agreement is recognised as ours");
   assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` sets the work mode\. The mode is about how the user works, not where the machine/);
   assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
+});
+
+// ─────────────────────────────────────────── F072: a slot for each parallel agent
+
+test("slot take gives each live agent its own number, the same one again, and frees a dead one", () => {
+  const a = project();
+  const b = project();
+  const slots = tmp();
+  const as = (session, extra = {}) => ({ env: { FACTORY_SESSION: session, FACTORY_SLOT_DIR: slots, ...extra } });
+  const take = (dir, session, ...args) => json(["slot", "take", ...args], { cwd: dir, ...as(session) });
+  assert.equal(take(a, "s1").data.slot, 1);
+  assert.equal(take(a, "s1").data.again, true, "the same session and name get the same slot");
+  assert.equal(take(a, "s1").data.slot, 1);
+  assert.equal(take(a, "s1", "--as", "agent-b").data.slot, 2, "a second agent under one session gets its own slot");
+  assert.equal(take(b, "s2").data.slot, 3, "slots are for the machine, across projects");
+  const list = json(["slot", "list"], { cwd: a, ...as("s1") }).data.slots;
+  assert.deepEqual(list.map((r) => [r.slot, r.name, r.live]), [[1, "main", true], [2, "agent-b", true], [3, "main", true]]);
+  // s2's heartbeat is 31 minutes old: its slot is free for the next caller.
+  const old = new Date(Date.now() - 31 * 60_000);
+  fs.utimesSync(path.join(b, ".factory/state/heartbeat/s2"), old, old);
+  assert.equal(take(a, "s3").data.slot, 3, "a dead session's slot goes to the next caller");
+  assert.deepEqual(json(["slot", "free", "--as", "agent-b"], { cwd: a, ...as("s1") }).data.freed, [2]);
+  assert.equal(take(b, "s4").data.slot, 2, "a freed slot is taken again");
+  const none = run(["slot", "take", "--json"], { cwd: a, env: { FACTORY_SLOT_DIR: slots } });
+  assert.notEqual(none.code, 0);
+  assert.match(none.stdout, /no-session/);
+  assert.match(run(["help", "slot"]).stdout, /3000 \+ slot \* 10/);
 });

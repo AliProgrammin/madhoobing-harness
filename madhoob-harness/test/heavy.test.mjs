@@ -100,6 +100,31 @@ test("F067: two parallel verify run --heavy calls run one after the other and th
   assert.ok(!fs.existsSync(p.lock), "the lock is gone after both runs");
 });
 
+test("F073: heavy: 2 in .factory/config lets two heavy checks run at one time, and a third waits", async () => {
+  const p = project();
+  fs.appendFileSync(path.join(p.dir, ".factory/config"), "heavy: 2\n");
+  const began = Date.now();
+  const [a, b, c] = await Promise.all(["a", "b", "c"].map((l) => start(p, ["verify", "run", "--heavy", "--label", l, "sleep 2"])));
+  const took = Date.now() - began;
+  assert.deepEqual([a.code, b.code, c.code], [0, 0, 0]);
+  const waits = ["a", "b", "c"].map((l) => receipt(p, l).lockWaitMs).sort((x, y) => x - y);
+  assert.ok(waits[1] < 1000, `two callers ran at once: ${waits} ms`);
+  assert.ok(waits[2] >= 1500, `the third caller waited: ${waits[2]} ms`);
+  assert.ok(took < 5800, `three checks of 2 s with 2 places took ${took} ms`);
+  assert.ok(!fs.existsSync(p.lock) && !fs.existsSync(p.lock.replace(/\.lock$/, "-2.lock")), "both locks are gone");
+});
+
+test("F073: FACTORY_HEAVY overrides the config on one machine, and a bad value is refused", async () => {
+  const p = project();
+  fs.appendFileSync(path.join(p.dir, ".factory/config"), "heavy: 3\n");
+  const [a, b] = await Promise.all(["a", "b"].map((l) => start(p, ["verify", "run", "--heavy", "--label", l, "sleep 2"], { FACTORY_HEAVY: "1" })));
+  assert.deepEqual([a.code, b.code], [0, 0]);
+  assert.ok(Math.max(receipt(p, "a").lockWaitMs, receipt(p, "b").lockWaitMs) >= 1500, "FACTORY_HEAVY=1 kept one place");
+  const bad = p.run(["verify", "run", "--heavy", "--label", "bad", "--json", "true"], { FACTORY_HEAVY: "two" });
+  assert.notEqual(bad.code, 0);
+  assert.match(bad.stdout, /bad-config/);
+});
+
 test("F067: without --heavy, verify run never waits for the lock", () => {
   const p = project();
   // A live holder: this test process.
