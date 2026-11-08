@@ -7,6 +7,7 @@ import { useStore } from '../store'
 import { Icon } from '../icons'
 import type { AgentState, Project } from '@shared/types'
 import type { Fold } from '../fold'
+import { wheelReport, wheelReports } from '@shared/terminal-wheel'
 
 const DOT: Record<AgentState, string> = {
   working: 'dot-work',
@@ -157,6 +158,34 @@ export function Dock({
     })
 
     terminal.onData((data) => void window.harness.terminal.write(project.id, data))
+
+    // Herdr turns on mouse reports and scrolls its pane for each wheel report. xterm sends one
+    // report per wheel event however far it went, and cuts trackpad movement to 30%, so the
+    // dock scrolled at half the speed of a native terminal. This sends as many reports as the
+    // distance needs. The encoding follows mode 1006, which the app in the pane turns on.
+    let sgr = false
+    const track = (on: boolean) => (params: (number | number[])[]): boolean => {
+      if (params.includes(1006)) sgr = on
+      return false
+    }
+    terminal.parser.registerCsiHandler({ prefix: '?', final: 'h' }, track(true))
+    terminal.parser.registerCsiHandler({ prefix: '?', final: 'l' }, track(false))
+    let pending = 0
+    terminal.attachCustomWheelEventHandler((ev) => {
+      if (terminal.modes.mouseTrackingMode === 'none' || ev.shiftKey) return true
+      const screen = terminal.element?.querySelector('.xterm-screen')?.getBoundingClientRect()
+      if (!screen?.height) return true
+      const cellPx = screen.height / terminal.rows
+      const r = wheelReports(pending, ev.deltaY, ev.deltaMode, cellPx, terminal.rows)
+      pending = r.pending
+      if (r.reports) {
+        const col = Math.min(terminal.cols, Math.max(1, Math.ceil((ev.clientX - screen.left) / (screen.width / terminal.cols))))
+        const row = Math.min(terminal.rows, Math.max(1, Math.ceil((ev.clientY - screen.top) / cellPx)))
+        void window.harness.terminal.write(project.id, wheelReport(r.reports < 0, col, row, sgr).repeat(Math.abs(r.reports)))
+      }
+      ev.preventDefault()
+      return false
+    })
 
     // Every resize is a SIGWINCH to every process in the session, and a full-screen TUI
     // answers each one by repainting everything. Dragging the dock edge fires one per

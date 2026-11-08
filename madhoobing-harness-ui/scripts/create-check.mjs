@@ -3,6 +3,7 @@
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { stopSession } from './_fixture.mjs'
 import os from 'node:os'; import path from 'node:path'
 
 const ROOT = process.cwd()
@@ -167,20 +168,11 @@ for (const row of [
   ['and gets the current CLAUDE.md', (await fs.readFile(path.join(gone, 'CLAUDE.md'), 'utf8').catch(() => '')).includes('@')],
 ]) { results.push(row); console.log(`${row[1] ? 'ok  ' : 'FAIL'} ${row[0]}`) }
 
+// Every project this test opened got its own herdr session, and each one outlives the app by
+// design. Left behind they accumulate, one per run. Stop them while the folders still exist:
+// the session name comes from each folder's real path.
+for (const dir of [made, brown]) await stopSession(dir)
 await fs.rm(brown, { recursive: true, force: true })
-
-// Every project this test opened got its own herdr session, named after it, and each one
-// outlives the app by design. Left behind they accumulate, one per run, all pointing at
-// folders that are about to be deleted.
-for (const dir of [made, brown]) {
-  try {
-    execFileSync('herdr', ['--session', path.basename(dir), 'server', 'stop'], { stdio: 'ignore' })
-  } catch { /* it may never have started */ }
-  await fs.rm(path.join(os.homedir(), '.config/herdr/sessions', path.basename(dir)), {
-    recursive: true,
-    force: true,
-  })
-}
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
 await fs.rm(ud, { recursive: true, force: true })

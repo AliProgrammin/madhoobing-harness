@@ -8,6 +8,7 @@ import { chromium } from 'playwright'
 import { WebSocketServer } from 'ws'
 import { promises as fs } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
+import { stopSession } from './_fixture.mjs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -82,12 +83,7 @@ const shutdown = async () => {
   await browser?.close().catch(() => {})
   server.kill('SIGTERM')
   tiny?.close(() => {})
-  for (const name of ['web-alpha', 'web-beta', 'web-gamma'])
-    try {
-      execFileSync('herdr', ['--session', name, 'server', 'stop'], { stdio: 'ignore' })
-    } catch {
-      /* none running */
-    }
+  for (const name of ['web-alpha', 'web-beta', 'web-gamma']) await stopSession(path.join(projects, name))
   for (const d of [projects, userData, elsewhere]) await fs.rm(d, { recursive: true, force: true }).catch(() => {})
 }
 process.on('exit', () => void shutdown())

@@ -6,6 +6,7 @@
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { stopSession } from './_fixture.mjs'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
 const ROOT = process.cwd()
@@ -201,8 +202,7 @@ for (const opened of apps) {
   try { opened.process().kill('SIGKILL') } catch {}
 }
 for (const p of [stale, fresh, broken]) {
-  try { execFileSync('herdr', ['--session', path.basename(p), 'server', 'stop'], { stdio: 'ignore' }) } catch {}
-  await fs.rm(path.join(os.homedir(), '.config/herdr/sessions', path.basename(p)), { recursive: true, force: true })
+  await stopSession(p)
 }
 await fs.chmod(path.join(broken, '.factory/cli.mjs'), 0o644)
 await fs.rm(ud, { recursive: true, force: true })

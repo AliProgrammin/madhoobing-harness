@@ -2,6 +2,7 @@
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { stopSession } from './_fixture.mjs'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
 const ROOT = process.cwd()
@@ -93,8 +94,7 @@ check('and agents are told to leave it alone', /credentials\.md/.test(agreement)
 
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
-try { execFileSync('herdr', ['--session', 'notes-probe', 'server', 'stop'], { stdio: 'ignore' }) } catch {}
-await fs.rm(path.join(os.homedir(), '.config/herdr/sessions/notes-probe'), { recursive: true, force: true })
+await stopSession(project)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(home, { recursive: true, force: true })
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} notes checks passed`)

@@ -4,6 +4,7 @@
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { stopSession } from './_fixture.mjs'
 import assert from 'node:assert/strict'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
@@ -115,7 +116,7 @@ check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 
 } finally {
   await app.close().catch(() => app.process().kill('SIGKILL'))
-  try { execFileSync('herdr', ['--session', probeName, 'server', 'stop'], { stdio: 'ignore' }) } catch {}
+  await stopSession(project)
   await fs.rm(ud, { recursive: true, force: true })
   await fs.rm(probe, { recursive: true, force: true })
 }

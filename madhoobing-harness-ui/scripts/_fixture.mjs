@@ -6,7 +6,7 @@
 // dir, with two tickets and four artifacts (two of them images), which is the shape the board
 // and the artifacts shelf need to have something to show.
 //
-// The project's name is unique per fixture, so its herdr session is its own and no two runs
+// The project's path is unique per fixture, so its herdr session is its own and no two runs
 // share one. Call `removeFixture` in the check's cleanup to stop that session and delete the
 // temp dir.
 import { promises as fs } from 'node:fs'
@@ -27,7 +27,7 @@ const BLUE_PNG = Buffer.from(
 )
 
 /** Build a fixture project. `root` is the app repo (where the vendored harness lives). Returns
- *  the project path, its name, and its herdr session name (the two are the same). */
+ *  the project path, its name, and the herdr session name the app gives it. */
 export async function makeFixture(root = process.cwd()) {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'fx-'))
   const name = 'fx-' + crypto.randomBytes(4).toString('hex')
@@ -52,7 +52,29 @@ export async function makeFixture(root = process.cwd()) {
   // report the resolved path, so register the fixture by its real one or an owner match by path
   // prefix fails and a served session reads as "outside any project".
   const real = await fs.realpath(dir)
-  return { parent, dir: real, name, session: name }
+  return { parent, dir: real, name, session: sessionName(real) }
+}
+
+/** The app's session name for a project, as in src/core/session-identity.ts. The checks once
+ *  used the bare project name: they read an empty session and stopped one that never ran, so
+ *  each run left the app's real session running. */
+export function sessionName(real) {
+  const hash = crypto.createHash('sha256').update(real).digest('hex').slice(0, 24)
+  return `h-${path.basename(real).replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 40).slice(0, 12)}-${hash}`
+}
+
+/** Stop the herdr session the app opened for a project, and delete its session folder. Call it
+ *  before the project folder goes: the name comes from the folder's real path. */
+export async function stopSession(projectPath) {
+  let real = path.resolve(projectPath)
+  try { real = await fs.realpath(projectPath) } catch { /* already gone */ }
+  const name = sessionName(real)
+  try {
+    execFileSync('herdr', ['--session', name, 'server', 'stop'], { stdio: 'ignore' })
+  } catch {
+    /* it may never have started */
+  }
+  await fs.rm(path.join(os.homedir(), '.config/herdr/sessions', name), { recursive: true, force: true })
 }
 
 /** Stop the fixture's herdr session and delete the temp dir. Safe to call more than once. */
