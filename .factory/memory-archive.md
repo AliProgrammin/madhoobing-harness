@@ -23,6 +23,12 @@ Superseded by: D134
 
 Superseded by: D139
 
+### D066 - 2026-09-05 - Superseded wait rules
+
+**Superseded wait rules.** The B010 line "shared runtime rules: wait for owned agents and jobs" stands as the common completion rule in the agreement. Two older readings are history now: the verify skill's "never sit blocked on it, a later pass catches a lost result" (replaced by C005: collect the verifier's result before the boundary is done), and the pre-handoff rule "take everything else on the board" (replaced by C005: take the other work in the current goal). The 2026-08-19 "a waiting turn names its wait, once" line still holds.
+
+Retired: 2026-11-09 - It only records old wait rules. The agreement now holds the current rule (Subagents: wait for owned agents and jobs), and D008 keeps the one line that still holds.
+
 ### D076 - 2026-09-06 - memory.md gets a generated index; project skills are the agent's own
 
 **memory.md gets a generated index; project skills are the agent's own.** The user said yes to the memory design: an index at the top, one dated line per decision still true, capped at 120 lines, full entries below and append-only, a superseded entry leaves the index, sessions read the index alone. For skills the user said: the agent creates project skills and uses them by itself, no approval step. So a project skill is written inside the project, listed in the agreement's Skills region at once, and loaded like any skill; `update` never touches it. (C007, C008)

@@ -69,7 +69,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D063 2026-09-05 - the user confirmed factory@orbit.app has no mailbox and authorized direct account provi...
 - D064 2026-09-05 - the user requires the orchestrator to wait for its own running agents and renders, coll...
 - D065 2026-09-05 - Harness repair: scope and guard rails
-- D066 2026-09-05 - Superseded wait rules
 - D067 2026-09-05 - Every host's wiring is installed always
 - D068 2026-09-05 - One engine, one adapter per host
 - D069 2026-09-05 - Codex hook trust is the user's step
@@ -126,6 +125,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D140 2026-11-08 - Agent speed plan H1-H5 approved
 - D141 2026-11-08 - memory.md has an index, retire and an archive
 - D143 2026-11-08 - Heavy checks run on dev or staging first, else in the laptop queue
+- D144 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
 
 ## Entries
 
@@ -555,10 +555,6 @@ the user requires the orchestrator to wait for its own running agents and render
 - The user approved the repair plan in `.factory/plans/harness-repair-2026-09-05.html` with these changes: minimum takeover (atomic claim plus one explicit takeover command, no liveness detection), no process-comparison experiment, no Lavish replacement. Order: instruction conflicts, B001 claims, B011 Codex wait, F001 engine, F002 Codex adapter, F004 OpenCode adapter. Cursor (F003) stays in M1 but is not in this pass.
 - The user has other projects open right now that run this harness. Do not touch them: no `factory update` on any existing project, no change to `~/.claude`, `~/.codex`, or `~/.config/opencode`, no global hook. Every live host proof runs in a fresh scratch project under the session scratchpad.
 
-### D066 - 2026-09-05 - Superseded wait rules
-
-**Superseded wait rules.** The B010 line "shared runtime rules: wait for owned agents and jobs" stands as the common completion rule in the agreement. Two older readings are history now: the verify skill's "never sit blocked on it, a later pass catches a lost result" (replaced by C005: collect the verifier's result before the boundary is done), and the pre-handoff rule "take everything else on the board" (replaced by C005: take the other work in the current goal). The 2026-08-19 "a waiting turn names its wait, once" line still holds.
-
 ### D067 - 2026-09-05 - Every host's wiring is installed always
 
 **Every host's wiring is installed always.** `create`, `init` and `update` ship the wiring for every host the harness supports, with no `--host` flag. An unused `.codex/hooks.json` or OpenCode plugin costs nothing at runtime, and a flag is one more way to be half-installed. A hook file a version retires is removed by `update` when it matches a shipped version, so the old and the new never fire side by side.
@@ -807,6 +803,10 @@ Supersedes: D076
 2026-11-08: the user decided where heavy checks run. When the project's dev or staging environment can run a check, run it there, and build nothing on the laptop. A deploy there still needs deploy: in .factory/config. Otherwise the check runs on the laptop, through ./factory verify run --heavy, so it waits its turn with the heavy checks of the other projects. The full e2e on the laptop starts its stack, runs and stops its stack in one heavy command, so the stack closes after. While a heavy check waits, the agent runs the light checks and continues other work. .factory/project.md names where each heavy check runs. Applies to every harness project from version 30.
 
 Supersedes: D142
+
+### D144 - 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
+
+On 2026-11-09, after read-only audits of 15 projects, the user chose: (1) plan a harness clean-up mechanism with all 3 parts - ./factory audit (a read-only report), a prune command for old local proof files, and an agreement rule that a ticket that retires a feature also removes its code; (2) add the video idea (Ben Holmes, Warp): grade a sample of past sessions against rubrics and propose skill fixes as tickets; (3) do the project clean-ups now: free disk (show the list first), close stale tickets (the user approves the list), open tickets to remove retired code in orlan and Agentic-lab, commit the half-applied harness updates in atlas, cg-dev and igrafx; (4) archive blueprism-port, factory-todo and marketing-research to an Archive folder, delete nothing. Why: the audits found most decay in the agent setup (stale tickets, retired features in code, 58 GB of old proof files, uncommitted harness updates), and nothing in the harness checks for it.
 
 # Try it yourself
 

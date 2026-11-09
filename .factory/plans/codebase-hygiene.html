@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan - The harness keeps projects clean</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :where(.grid, .flex) > * { min-width: 0; }
+  :where(p, h1, h2, h3, li, td, th, .badge) { overflow-wrap: anywhere; }
+  body { background: var(--color-base-100); color: var(--color-base-content); }
+  code { font-size: .9em; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-5xl p-6 lg:p-10 space-y-12">
+
+<header class="space-y-3">
+  <p class="text-sm opacity-70">Plan for approval - harness version 31 - 9 Nov 2026</p>
+  <h1 class="text-4xl font-bold">The harness keeps projects clean</h1>
+  <p class="text-lg">Source: 4 read-only audits of 15 projects on 9 Nov 2026, and the talk "Your AI Agent Is Hiding Its Mistakes From You" (Ben Holmes, Warp). You chose all 4 parts: an audit report, a prune command, a retire rule and session grading.</p>
+  <div role="alert" class="alert alert-info alert-soft">
+    <span><b>Short answer:</b> Most decay is in the agent setup, not in the code: tickets that sit for weeks, features that a decision removed but the code still has, 58 GB of old proof files, harness updates that nobody committed, and skills that repeat each other. The harness checks none of this today. The plan adds 4 parts. None of them is a gate or a hook (D016, D134). Each one reports or proposes, and an agent or you act on it.</span>
+  </div>
+</header>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">1. What the audits found</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>Finding</th><th>Where</th><th>Part that fixes it</th></tr></thead>
+    <tbody>
+      <tr><td>Code and docs still carry a feature that a decision removed</td><td>orlan: Accept (D211), agent hook (D227), "no MCP" message (D190). Agentic-lab: README <code>--sdk</code> (C050)</td><td><b>A</b> finds it, <b>C</b> stops it</td></tr>
+      <tr><td>Tickets in progress or in review for weeks, held by dead sessions, or "blocked" by a todo ticket</td><td>All active projects. This repo: 14. Agentic-lab: 46</td><td><b>A</b></td></tr>
+      <tr><td>Milestones with all tickets done, but "Ships when" not checked</td><td>Agentic-lab: 28</td><td><b>A</b></td></tr>
+      <tr><td>A harness update copied in but not committed</td><td>atlas, cg-dev, igrafx (now committed by hand)</td><td><b>A</b></td></tr>
+      <tr><td>An old board inside the project, on an old version</td><td><code>madhoobing-harness-ui/.factory</code> on v23</td><td><b>A</b></td></tr>
+      <tr><td>Old local proof files and backups</td><td>igrafx 46 GB, Agentic-lab 10 GB, beyonway 608 MB, orlan 433 MB</td><td><b>B</b></td></tr>
+      <tr><td>Tool scratch folders tracked, or not ignored</td><td><code>.playwright-cli</code>, <code>.playwright-mcp</code>, <code>tmp/</code>, <code>videos/</code> in 5 projects. Traces, zips and videos tracked under <code>.factory/artifacts</code></td><td><b>B</b> (template <code>.gitignore</code>), <b>A</b></td></tr>
+      <tr><td>Old git worktrees whose work is on main</td><td>Agentic-lab: 3 folders (3.6 GB) and 3 more</td><td><b>A</b></td></tr>
+      <tr><td>Skills that the agreement does not list, or that repeat a harness skill</td><td>igrafx 32 skills, orlan-codex 22. <code>parallel-worktree-agents</code> and <code>parallel-worktree-merge</code> repeat <code>parallel-agents</code></td><td><b>A</b> lists, <b>C</b> prevents</td></tr>
+      <tr><td>Skills with old instructions that agents work around without a word</td><td>Not visible in files. The talk shows it with session grading</td><td><b>D</b></td></tr>
+      <tr><td>Dead code, unused dependencies</td><td>Small: about 10 exports and 5 dependencies</td><td>No harness part. See section 4</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="space-y-6">
+  <h2 class="text-2xl font-semibold">2. The 4 parts</h2>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">A - <code>./factory audit</code>: a read-only report</h3>
+    <p>It reads the board, git and the disk. It runs in seconds, calls no model, changes nothing and always exits 0. <code>--json</code> gives the same data to the app. Each finding names the command that fixes it.</p>
+    <ul class="list-disc pl-5">
+      <li><b>Board.</b> Tickets in in-progress, in-review or blocked for more than 14 days. Tickets held by a dead session. A ticket in blocked whose blockers are only todo tickets. Waits older than 14 days. Milestones whose tickets are all done or cancelled but whose "Ships when" has an open box.</li>
+      <li><b>Retired features.</b> A decision can carry search terms: <code>memory retire &lt;id&gt; "&lt;why&gt;" --retires "acceptChanges, /api/agent/hook"</code>, and the same flag on <code>supersede</code> and <code>add</code>. The audit runs <code>git grep</code> for each term over tracked files outside <code>.factory/</code> and lists the hits next to the decision.</li>
+      <li><b>Harness drift.</b> Harness files with changes that are not committed. A <code>.factory/</code> folder inside the project with another version.</li>
+      <li><b>Skills.</b> Skill folders that the agreement does not list and RETIRED does not name. The count of learned skills.</li>
+      <li><b>Disk and git.</b> Untracked paths over 50 MB that <code>.gitignore</code> does not cover. Tracked files over 5 MB. The size of <code>.factory/artifacts</code> and <code>.factory/state</code>. Clean git worktrees whose commits are all on main (<code>git cherry</code>).</li>
+    </ul>
+    <p><b>When it runs:</b> at a milestone end, the reminder that <code>next</code> already prints adds "run <code>./factory audit</code>". An agent acts on a finding in its goal, or parks it. You can run it any time.</p>
+    <pre class="bg-base-300 rounded-box p-3 text-sm">$ ./factory audit
+Board        3   F026 in-progress 65 days, session dead  -> ticket move F026 todo
+                 M4  all tickets done, 2 open boxes      -> close the boxes or say why
+Retired      1   D211 acceptChanges: 4 hits (packages/board/src/accepted.ts:12 ...)
+Harness      1   madhoobing-harness-ui/.factory is version 23, this board is 31
+Skills       2   writing-for-agents, lavish are not in AGENTS.md
+Disk         2   videos/ 1.9 GB is not tracked and not ignored
+                 .factory/artifacts 8.1 GB local  -> factory artifacts prune
+Worktrees    3   ../Agentic-lab-hotfix-b316: all commits on main -> git worktree remove</pre>
+  </div></div>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">B - <code>./factory artifacts prune</code> and a better template <code>.gitignore</code></h3>
+    <ul class="list-disc pl-5">
+      <li>It lists files and folders under <code>.factory/artifacts</code> and <code>.factory/state</code> that carry a ticket id in their name, when that ticket is done or cancelled for more than 30 days (<code>--days N</code>).</li>
+      <li>Without <code>--yes</code>, it only prints the list and the size. With <code>--yes</code>, it deletes them.</li>
+      <li>It never deletes a tracked file, a path linked as evidence in a ticket that is not done, a path that <code>memory.md</code> or <code>project.md</code> names (for example the igrafx sync seed), or the harness's own state files.</li>
+      <li>The template <code>.gitignore</code> adds <code>.playwright-cli/</code>, <code>.playwright-mcp/</code>, <code>test-results/</code>, and under <code>.factory/</code>: <code>*.zip</code>, <code>*.tgz</code>, <code>*.mp4</code>, <code>*.webm</code>, <code>*.mov</code>. <code>update</code> adds missing lines to a project's <code>.gitignore</code> and never removes one.</li>
+    </ul>
+  </div></div>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">C - Two rules in the agreement</h3>
+    <ul class="list-disc pl-5">
+      <li><b>Decision tracking:</b> "When a decision retires a feature, the same ticket removes its code, tests and docs, or opens a ticket for that. Record the search terms with <code>--retires</code>."</li>
+      <li><b>Skills:</b> "Before you write a learned skill, read the skills list. When a skill covers the same work, extend it. Do not write a second one."</li>
+      <li>The milestone-end line in "How much verification" gets "Run <code>./factory audit</code>. Fix or park each finding."</li>
+    </ul>
+  </div></div>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">D - Session grading, from the talk</h3>
+    <p><b>Problem:</b> An agent works around an old instruction and does not tell you. The only sign is a slow run. The talk's example is agents that fought for ports. v29 already fixed that one by hand.</p>
+    <ul class="list-disc pl-5">
+      <li><b>Scorers</b> are short markdown files in <code>.factory/scorers/</code>: a criterion, a pass line and a definition. The template ships 3: <i>efficiency</i> (wasted tool calls, retries, port or path probing), <i>worked around an instruction</i>, and <i>extra tests</i>. A project can add its own.</li>
+      <li><b>New command</b> <code>./factory sessions --milestone &lt;id&gt;</code> lists the transcript files of the sessions that worked on the milestone's tickets. It uses the session ids on the tickets and the Claude Code and Codex session folders on this machine. The CLI only finds files. It judges nothing (D012).</li>
+      <li><b>New skill</b> <code>session-review</code>. At a milestone end, the orchestrator sends one judge agent with a sample of 3 transcripts and the scorers. The judge writes <code>.factory/grades/&lt;milestone&gt;.md</code>: pass or fail per scorer, with the transcript lines as proof.</li>
+      <li>For each pattern of failures, the judge proposes a fix to a skill or to <code>project.md</code> as a todo ticket. It changes no skill itself. You or an agent build the ticket like any other.</li>
+      <li>Each grade file records the harness version. So you can see if a new version made sessions better.</li>
+      <li><b>Safety:</b> transcripts stay on this machine. The judge never copies a secret value into a grade or a ticket. It reads <code>.factory/memory.md</code> first, so a proposal never undoes a decision of yours.</li>
+      <li><b>Cost:</b> one judge agent per milestone, on 3 sessions. More with <code>--sample N</code>.</li>
+    </ul>
+  </div></div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">3. Order of work</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>Step</th><th>What</th><th>Proof</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>A: <code>audit</code> and <code>--retires</code></td><td>Tests on a fixture board with each kind of finding. A run on this repo and on orlan-claude finds what the manual audits found.</td></tr>
+      <tr><td>2</td><td>B: <code>artifacts prune</code> and the <code>.gitignore</code> lines</td><td>Tests: it never deletes a tracked file, open evidence or a named path. A dry run on igrafx lists the old ticket folders and not the sync seed.</td></tr>
+      <tr><td>3</td><td>C: the agreement rules</td><td>Agreement tests and the simple-english lint pass.</td></tr>
+      <tr><td>4</td><td>D: <code>sessions</code>, the scorers and the <code>session-review</code> skill</td><td>Tests for <code>sessions</code>. One real grading of milestone M17 of this repo, with the grade file as proof.</td></tr>
+      <tr><td>5</td><td>Version 31: hashes, mirrors, template lock, <code>nice npm test</code>, the app bundle</td><td>Exit 0. Blind check at the milestone end.</td></tr>
+      <tr><td>6</td><td>Roll out to orlan-claude and Agentic-lab, then run <code>audit</code> there</td><td>The report. The other projects wait for your go (F063).</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">4. What the plan leaves out, and why</h2>
+  <ul class="list-disc pl-5">
+    <li><b>Dead-code tools (knip, vulture, ts-prune).</b> Without a settings file per project, knip marked hundreds of files as unused that are in use. The real dead code was small. Each project can add a dead-code check to its own checks in <code>project.md</code>. The harness does not run one for every project.</li>
+    <li><b>Auto-delete.</b> Nothing deletes on its own. <code>prune</code> needs <code>--yes</code>, and the audit only reports.</li>
+    <li><b>A daily grading job.</b> The talk runs grading every 24 hours. Here it runs at a milestone end only, to keep the token use low.</li>
+    <li><b>Merging skills by machine.</b> A text match between skills gives false hits. The audit lists them, and an agent merges them under rule C.</li>
+  </ul>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">5. Defaults you can change on this page</h2>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>Setting</th><th>Default</th></tr></thead>
+    <tbody>
+      <tr><td>A ticket or wait is stale after</td><td>14 days</td></tr>
+      <tr><td><code>prune</code> deletes proof of tickets done for more than</td><td>30 days</td></tr>
+      <tr><td>Large untracked path / large tracked file</td><td>50 MB / 5 MB</td></tr>
+      <tr><td>Sessions graded per milestone</td><td>3</td></tr>
+      <tr><td>When grading runs</td><td>At a milestone end, with the audit</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
