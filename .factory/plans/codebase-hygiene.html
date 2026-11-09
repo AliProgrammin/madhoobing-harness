@@ -28,6 +28,38 @@
   </div>
 </header>
 
+<section class="space-y-4" id="done">
+  <h2 class="text-2xl font-semibold">0. What I did on 9 Nov 2026</h2>
+  <p>The plan below is not built yet. These clean-ups are done, each with your go.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>Work</th><th>Result</th><th>Commits</th></tr></thead>
+    <tbody>
+      <tr><td>Audits (read-only)</td><td>5 agents: the video, this repo, orlan-claude, Agentic-lab, and the 9 other projects. They changed nothing.</td><td>-</td></tr>
+      <tr><td>Harness updates that nobody committed</td><td>Committed by path, harness files only. Other files stay as found: <code>tmp/</code> in atlas, <code>scripts/.f137-search-diff.mjs</code> in igrafx.</td><td>atlas 54ac1a3, cg-dev e9a75df, igrafx a30cf9e</td></tr>
+      <tr><td>Old projects</td><td>blueprism-port, factory-todo and marketing-research moved to <code>~/Documents/Projects/Archive/</code>. Nothing deleted. The app can still show them at the old path.</td><td>-</td></tr>
+      <tr><td>Tickets for retired code</td><td>orlan-claude: C037 (Accept, D211), C038 (agent hook, D227), B173 (MCP message, D190). Agentic-lab: B386 (<code>--sdk</code> docs, C050).</td><td>orlan 8487a116, Agentic-lab 1129e830</td></tr>
+      <tr><td>Stale tickets</td><td>
+        This repo: C002, C022, F026, F027, F028 cancelled (D113, runner gone). B016, B021, B022, F037 done. F017 waits for you.<br>
+        orlan-claude: 11 tickets done (code is in the 9 Nov production release).<br>
+        Agentic-lab: C057 cancelled, 10 back to todo, 10 left (still waiting or a question for you).<br>
+        atlas: F017, F027 back to todo. orlan-codex: F010 done.</td>
+        <td>bb6efe4, 14dc1328, 27556da5, 2335f9f, 37b6867</td></tr>
+      <tr><td>Milestones complete but not closed</td><td>58 closed: this repo 9, orlan-claude 23, Agentic-lab 21, beyonway 4, orlan-codex 1. 7 left open because each has a line that waits for your approval: orlan M16, M27, M28, M29, M30, Agentic-lab M35, M46.</td><td>same, plus beyonway f76d01b</td></tr>
+      <tr><td>Disk</td><td>
+        About 14 GB free again (disk 173 GB free before, 183 GB after the deletes, plus the worktrees).<br>
+        Agentic-lab: 5 old worktrees (3.8 GB), 2,827 old local artifact items (2.25 GB). List: scratchpad <code>agentic-artifacts-delete.txt</code>.<br>
+        igrafx: 4 old capture folders, M19-final, F124 (6 GB). <b>Kept</b> M14-backup and M15-backup: igrafx memory names them as demo backups.<br>
+        This repo: marketing-video, t3code-reference, cockpit-reference, project9 (1.5 GB).<br>
+        No tracked file was deleted. Agentic-lab F077-recovery, sep10 and F076-gallery-backup hold tracked files, so they wait for C113.</td><td>-</td></tr>
+      <tr><td>Memory</td><td>Your choices recorded as a new decision. D066 retired to free an index line. The index is full again (120 of 120).</td><td>540dda0</td></tr>
+      <tr><td>Artifact zoom (F077)</td><td id="f077">An agent builds it now. The result comes here.</td><td>-</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><b>Still open for you:</b> this plan (approve or annotate), harness F017 (the nine Orbit gap branches: keep or drop), the 7 milestones above, and the rollout of version 30 to the other projects (F063).</p>
+</section>
+
 <section class="space-y-4">
   <h2 class="text-2xl font-semibold">1. What the audits found</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10">
