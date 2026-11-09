@@ -28,3 +28,26 @@ In the app's Artifacts view, the user can zoom each artifact in and out with but
 - Requested by the user on 2026-11-09: "i want ability to zoom in and out in artifacts and use mouse gestures here".
 - The Browser tab already has this for previews: `BrowserPanel.tsx` (zoom bar, CSS scale of the frame), `src/preload/preview.ts` (Ctrl wheel and pinch), `wheelStep` in `src/shared/zoom.ts`. Reuse that, do not copy it.
 - An HTML design runs in a sandboxed iframe on another origin, so its wheel events do not reach the app. It needs a way to forward a pinch from inside the frame.
+
+## Checks
+
+- 2026-11-09 green: nice npm run typecheck (madhoobing-harness-ui) exit 0, nice npx vitest run --maxWorkers=4 --minWorkers=1 exit 0, 181/181, browser-qa web mode 32/32, scripts/artifact-zoom-check.mjs Electron 16/16 (agent run)
+
+## Commits
+
+- 540dda0 F077 board: hygiene plan page, artifact zoom ticket, D066 retired
+- 67103f4 F077 board: the hygiene plan page records the clean-ups
+- 0ff7876 F077 Zoom artifacts with buttons, keys, the wheel and a trackpad pinch
+
+## Evidence
+
+- 2026-11-09 .factory/artifacts/F077-code-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-design-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-electron-code-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-electron-design-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-excel-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-image-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-json-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-markdown-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-video-zoomed.png (local only)
+- 2026-11-09 .factory/artifacts/F077-word-zoomed.png (local only)

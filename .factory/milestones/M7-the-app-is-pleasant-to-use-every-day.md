@@ -44,3 +44,4 @@ From the B014 build on 2026-09-06.
 - The markdown viewer still renders a whole `.md` file; text, log and json are windowed and capped. The 8 MB text cap also applies to the Files tab editor through the shared `files:read`.
 - Grid tiles show one per row at the list pane's width. A two-column grid at wider panes is a design choice to make.
 
+- 2026-11-09 The web build logs `ReferenceError: n is not defined` in xterm `requestMode`, from the bundled `@xterm/xterm`, on the project terminal (found during F077, not caused by it).
