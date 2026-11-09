@@ -12,7 +12,7 @@ import * as registry from '../core/registry.js'
 import * as files from '../core/files.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
-import { stepZoom, toWindowRect, wheelStep, zoomKey, type ZoomMove } from '../shared/zoom.js'
+import { stepZoom, toWindowRect, wheelStep, withFrameZoom, zoomKey, type ZoomMove } from '../shared/zoom.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
 const DEV = !!process.env.ELECTRON_RENDERER_URL
@@ -62,6 +62,8 @@ function toRenderer(channel: string, payload?: unknown): void {
   win.webContents.send(channel, payload)
 }
 let preview: WebContentsView | null = null
+/** True while the Artifacts view shows an artifact that it zooms itself. */
+let artifactKeys = false
 
 function createWindow(): void {
   win = new BrowserWindow({
@@ -92,6 +94,22 @@ function createWindow(): void {
     if (url.startsWith('file://') && url.includes('/renderer/')) return
     event.preventDefault()
     openInPreview(url)
+  })
+
+  // While the Artifacts view shows an artifact it zooms, Cmd +, Cmd - and Cmd 0 (Ctrl
+  // elsewhere) zoom that artifact. Stopping the key here keeps it from the app menu, so the
+  // app keeps its zoom; this also catches a key in a framed page, which has its own origin.
+  win.webContents.on('before-input-event', (event, input) => {
+    if (!artifactKeys || input.type !== 'keyDown' || input.alt) return
+    if (!(process.platform === 'darwin' ? input.meta : input.control)) return
+    const move = zoomKey(input.key)
+    if (!move) return
+    event.preventDefault()
+    toRenderer('artifact:zoom', move)
+  })
+  // A reload starts the page with no Artifacts view, so the keys go back to the app.
+  win.webContents.on('did-start-navigation', (e) => {
+    if (e.isMainFrame && !e.isSameDocument) artifactKeys = false
   })
 
   // The viewer's text is selectable, so it gets the same right-click menu as any page:
@@ -294,6 +312,10 @@ function electronHandlers(): Record<string, Handler> {
       await files.realInside(p.path, rel)
       return `harness-file://${id}/${rel.split(path.sep).map(encodeURIComponent).join('/')}`
     },
+    'files:zoomKeys': (on: boolean) => {
+      artifactKeys = on === true
+      return artifactKeys
+    },
     'files:thumb': async (id: string, rel: string) => {
       const p = await registry.get(id)
       if (!p) throw new Error('Unknown project')
@@ -380,6 +402,10 @@ function register(): void {
     }
     const res = await net.fetch(pathToFileURL(full).href).catch(() => new Response('Not found', { status: 404 }))
     const type = files.MIME[path.extname(full).toLowerCase()]
+    // Only the Artifacts view frames this scheme, so each page gets the script that hands
+    // its zoom gestures to the viewer.
+    if (res.ok && /\.html?$/i.test(full))
+      return new Response(withFrameZoom(await res.text()), { headers: { 'Content-Type': type ?? 'text/html' } })
     return type ? new Response(res.body, { status: res.status, headers: { 'Content-Type': type } }) : res
   })
 }

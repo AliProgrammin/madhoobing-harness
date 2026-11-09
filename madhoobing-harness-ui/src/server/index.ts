@@ -21,7 +21,7 @@ import * as files from '../core/files.js'
 import * as factoryApi from '../core/factory.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
-import { stepZoom, type ZoomMove } from '../shared/zoom.js'
+import { stepZoom, withFrameZoom, type ZoomMove } from '../shared/zoom.js'
 import { AuthStore, RateLimit, Sessions } from './auth.js'
 import { loginPage, setupPage } from './pages.js'
 
@@ -248,10 +248,13 @@ function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string
       await servable((await project(id)).path, rel)
       return fileUrl(base, id, rel)
     },
+    // `?frame` asks for the script that hands a page's zoom gestures to the Artifacts view.
     'files:frame': async (id: string, rel: string) => {
       await servable((await project(id)).path, rel)
-      return fileUrl(base, id, rel)
+      return `${fileUrl(base, id, rel)}?frame`
     },
+    // The browser hands each key to the page first, so the page stops the zoom keys itself.
+    'files:zoomKeys': () => false,
     // No nativeImage here: the browser is handed the file and scales it itself.
     'files:thumb': async (id: string, rel: string) => {
       await servable((await project(id)).path, rel)
@@ -338,7 +341,13 @@ const SANDBOXED = /\.(html?|svg)$/i
 /** `/files/<project id>/<path inside the project>` after the token. The token must be that
  *  project's. A path is input, never a permission: anything that resolves outside the
  *  project is refused, and so is a file `servable` keeps back. */
-async function serveProjectFile(req: http.IncomingMessage, res: http.ServerResponse, token: string, rest: string): Promise<void> {
+async function serveProjectFile(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  token: string,
+  rest: string,
+  frame = false,
+): Promise<void> {
   const slash = rest.indexOf('/')
   const id = slash > -1 ? rest.slice(0, slash) : rest
   if (!same(token, filesToken(id))) {
@@ -363,12 +372,20 @@ async function serveProjectFile(req: http.IncomingMessage, res: http.ServerRespo
     else res.writeHead(403).end('That path is not served.')
     return
   }
-  await sendFile(req, res, full, {
+  const headers = {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     ...(SANDBOXED.test(full) ? { 'Content-Security-Policy': 'sandbox allow-scripts' } : {}),
-  })
+  }
+  // A page in the Artifacts view gets the script that hands its zoom gestures to the viewer.
+  if (frame && /\.html?$/i.test(full)) {
+    const body = Buffer.from(withFrameZoom(await fs.readFile(full, 'utf8')))
+    res.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length })
+    res.end(req.method === 'HEAD' ? undefined : body)
+    return
+  }
+  await sendFile(req, res, full, headers)
 }
 
 /* ── the proxy to a project's own port ─────────────────────────────────── */
@@ -676,12 +693,13 @@ async function serveFiles(req: http.IncomingMessage, res: http.ServerResponse): 
   res.setHeader('Cache-Control', 'no-store')
   const raw = req.url ?? '/'
   const token = tokenOf(raw)
-  const pathname = new URL(raw.slice(1 + token.length) || '/', 'http://x').pathname
+  const url = new URL(raw.slice(1 + token.length) || '/', 'http://x')
+  const pathname = url.pathname
   if (!token || !pathname.startsWith('/files/')) {
     res.writeHead(403).end('Forbidden')
     return
   }
-  await serveProjectFile(req, res, token, pathname.slice('/files/'.length))
+  await serveProjectFile(req, res, token, pathname.slice('/files/'.length), url.searchParams.has('frame'))
 }
 
 async function servePreviewOrigin(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

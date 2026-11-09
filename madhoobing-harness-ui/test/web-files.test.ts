@@ -8,6 +8,7 @@ import { existsSync, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import WebSocket from 'ws'
+import { FRAME_ZOOM_SCRIPT } from '../src/shared/zoom'
 
 const APP = path.resolve(import.meta.dirname, '..')
 const PORT = 8900 + Math.floor(Math.random() * 90)
@@ -89,6 +90,19 @@ describe('the web host and project files', () => {
       expect(csp).toMatch(/(^|;)\s*sandbox allow-scripts\s*(;|$)/)
       expect(csp).not.toContain('allow-same-origin')
     }
+    ws.close()
+  })
+
+  it('gives a framed page the zoom script, and the plain file without it', async () => {
+    const ws = await socket(BASE)
+    const framed = (await call(ws, 'files:frame', id, 'page.html')).data as string
+    const res = await fetch(framed)
+    expect(res.headers.get('content-security-policy')).toMatch(/sandbox allow-scripts/)
+    expect(await res.text()).toBe(`${FRAME_ZOOM_SCRIPT}<h1>A page</h1>`)
+    expect(await (await fetch(framed.replace('?frame', ''))).text()).toBe('<h1>A page</h1>')
+    // An svg is not a page: it stays as it is.
+    const svg = (await call(ws, 'files:frame', id, 'pic.svg')).data as string
+    expect(await (await fetch(svg)).text()).toBe('<svg xmlns="http://www.w3.org/2000/svg"/>')
     ws.close()
   })
 

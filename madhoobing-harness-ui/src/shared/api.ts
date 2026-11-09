@@ -32,6 +32,7 @@ export type PushChannel =
   | 'preview:url'
   | 'preview:open'
   | 'preview:zoom'
+  | 'artifact:zoom'
   | 'project:openUrl'
   | 'terminal:data'
 export type On = (channel: PushChannel, fn: (value: any) => void) => () => void
@@ -91,6 +92,8 @@ export function makeApi(call: Call, on: On, platform: string) {
       open: (id: string, rel: string) => call<string>('files:open', id, rel),
       /** A url a frame in the page may load: a pdf or an html page from the project. */
       frame: (id: string, rel: string) => call<string>('files:frame', id, rel),
+      /** Electron: while on, Cmd +, Cmd - and Cmd 0 zoom the artifact (`artifact:zoom`), not the app. */
+      zoomKeys: (on: boolean) => call<boolean>('files:zoomKeys', on),
       office: (id: string, rel: string) => call<OfficeDoc>('files:office', id, rel),
       /** A small picture of an image or a video for a tile, never the file itself. */
       thumb: (id: string, rel: string) => call<string>('files:thumb', id, rel),

@@ -37,10 +37,10 @@ describe('the bridge table', () => {
       if (typeof group !== 'object' || group === null) continue
       for (const fn of Object.values(group)) if (typeof fn === 'function') await (fn as any)('a', 'b', 'c', [])
     }
-    expect(called.size).toBe(67)
+    expect(called.size).toBe(68)
     const core = new Set(Object.keys(handlers()))
     const rest = [...called].filter((ch) => !core.has(ch))
-    expect(rest.length).toBe(18)
+    expect(rest.length).toBe(19)
     for (const file of ['../src/main/index.ts', '../src/server/index.ts']) {
       const source = await fs.readFile(path.resolve(import.meta.dirname, file), 'utf8')
       expect(rest.filter((ch) => !source.includes(`'${ch}'`)), `${file} does not answer`).toEqual([])

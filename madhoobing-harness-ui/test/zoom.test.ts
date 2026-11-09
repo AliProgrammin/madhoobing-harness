@@ -1,7 +1,7 @@
 // The Browser tab's page has its own zoom, in Chrome's steps, and the native view that shows
 // it sits on a rect the renderer measures in CSS pixels while the window counts its own.
 import { describe, expect, it } from 'vitest'
-import { ZOOM_STEPS, stepZoom, toWindowRect, wheelStep, zoomKey } from '../src/shared/zoom'
+import { FRAME_ZOOM_SCRIPT, ZOOM_STEPS, anchorScroll, spotShift, stepZoom, toWindowRect, wheelStep, withFrameZoom, zoomKey } from '../src/shared/zoom'
 
 describe('stepZoom', () => {
   it('walks Chrome steps up and down from 100%', () => {
@@ -87,4 +87,46 @@ describe('toWindowRect', () => {
       expect(Math.abs(r.y + r.height - (rect.y + rect.height) * zoom)).toBeLessThanOrEqual(0.5)
     })
   }
+})
+
+describe('anchorScroll', () => {
+  it('keeps the point under the pointer still as the content scales', () => {
+    // The point is 100px into the box at scroll 50: 150px into the content. At twice the
+    // size it is 300px in, so the scroll is 200 to keep it 100px into the box.
+    expect(anchorScroll(50, 100, 1, 2)).toBe(200)
+    expect(anchorScroll(200, 100, 2, 1)).toBe(50)
+  })
+
+  it('never scrolls before the start', () => {
+    expect(anchorScroll(0, 100, 2, 1)).toBe(0)
+  })
+})
+
+describe('spotShift', () => {
+  it('scrolls the same spot of an element back under the pointer', () => {
+    // The pointer was a quarter across and half down an element. After the zoom the element
+    // is at 100,300 and 400 by 80: that spot is at 200,340, so scroll 100 right and 40 down.
+    expect(spotShift({ x: 100, y: 300, width: 400, height: 80 }, 0.25, 0.5, { x: 100, y: 300 })).toEqual({ x: 100, y: 40 })
+  })
+
+  it('does not scroll when the spot is still under the pointer', () => {
+    expect(spotShift({ x: 0, y: 0, width: 200, height: 100 }, 0.5, 0.5, { x: 100, y: 50 })).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('withFrameZoom', () => {
+  it('puts the script first in the head', () => {
+    const html = '<!doctype html><html lang="en"><head><title>A</title></head><body>B</body></html>'
+    expect(withFrameZoom(html)).toBe(`<!doctype html><html lang="en"><head>${FRAME_ZOOM_SCRIPT}<title>A</title></head><body>B</body></html>`)
+  })
+
+  it('does not take a header for the head', () => {
+    const out = withFrameZoom('<html><body><header>A</header></body></html>')
+    expect(out.startsWith(`<html>${FRAME_ZOOM_SCRIPT}`)).toBe(true)
+  })
+
+  it('keeps the doctype first in a page with no head or html tag', () => {
+    expect(withFrameZoom('<!DOCTYPE html><h1>A</h1>')).toBe(`<!DOCTYPE html>${FRAME_ZOOM_SCRIPT}<h1>A</h1>`)
+    expect(withFrameZoom('<h1>A</h1>')).toBe(`${FRAME_ZOOM_SCRIPT}<h1>A</h1>`)
+  })
 })

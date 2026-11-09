@@ -3,7 +3,8 @@ import { useStore } from '../store'
 import { Icon } from '../icons'
 import { AGES, SORTS, groupArtifacts, rowsOf, sameArtifacts, sortArtifacts, type Age, type Group, type Sort } from '../artifacts'
 import { useWindow } from '../window'
-import { ArtifactViewer } from './ArtifactViewer'
+import { ArtifactViewer, zoomable } from './ArtifactViewer'
+import { stepZoom, zoomKey, type ZoomMove } from '@shared/zoom'
 import type { Artifact, Project } from '@shared/types'
 
 const KB = (n: number): string => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`)
@@ -122,6 +123,41 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
   const shown = useMemo(() => sortArtifacts(aged.filter(match), sort), [aged, match, sort])
   const groups = useMemo(() => groupArtifacts(shown, sort), [shown, sort])
   const current = shown.find((a) => a.path === selected) ?? null
+
+  /** The open artifact's zoom. It belongs to that artifact, so another one opens at 100%. */
+  const path = current?.path ?? ''
+  const [zoomOf, setZoomOf] = useState({ path, zoom: 1 })
+  if (zoomOf.path !== path) setZoomOf({ path, zoom: 1 })
+  const zoom = zoomOf.path === path ? zoomOf.zoom : 1
+  const zoomBy = useCallback(
+    (move: ZoomMove) => setZoomOf((z) => ({ path, zoom: stepZoom(z.path === path ? z.zoom : 1, move) })),
+    [path],
+  )
+  const zooms = !!current && zoomable(current)
+  // Cmd +, Cmd - and Cmd 0 (Ctrl elsewhere) zoom the artifact, not the app. In Electron the
+  // main process takes the key before the app menu does; in the browser the page stops it
+  // before the browser zooms. A framed page sends its own keys to the viewer.
+  useEffect(() => {
+    if (!zooms) return
+    if (window.harness.platform !== 'web') {
+      void window.harness.files.zoomKeys(true)
+      const off = window.harness.on('artifact:zoom', (move: ZoomMove) => zoomBy(move))
+      return () => {
+        off()
+        void window.harness.files.zoomKeys(false)
+      }
+    }
+    const mac = /Mac|iP/.test(navigator.platform)
+    const key = (e: KeyboardEvent): void => {
+      if (e.altKey || !(mac ? e.metaKey : e.ctrlKey)) return
+      const move = zoomKey(e.key)
+      if (!move) return
+      e.preventDefault()
+      zoomBy(move)
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [zooms, zoomBy])
 
   const order = (s: Sort): void => {
     setSort(s)
@@ -270,6 +306,19 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
                   {KB(current.size)} · {ago(current.mtime)}
                 </span>
                 <div className="spacer" />
+                {zooms && (
+                  <div className="br-zoom">
+                    <button className="iconbtn" title="Zoom out" onClick={() => zoomBy('out')}>
+                      <Icon name="minus" size={14} />
+                    </button>
+                    <button className="br-zoom-pct" title="Reset to 100%" onClick={() => zoomBy('reset')}>
+                      {Math.round(zoom * 100)}%
+                    </button>
+                    <button className="iconbtn" title="Zoom in" onClick={() => zoomBy('in')}>
+                      <Icon name="plus" size={14} />
+                    </button>
+                  </div>
+                )}
                 {current.kind === 'design' && (
                   <button className="btn btn-sm" onClick={() => openInBrowser(current)}>
                     <Icon name="globe" size={12} />
@@ -284,7 +333,7 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
                 </button>
               </div>
               <div className="ed-body scroll" style={{ padding: 0, display: 'flex', minHeight: 0 }}>
-                <ArtifactViewer project={project} artifact={current} />
+                <ArtifactViewer key={current.path} project={project} artifact={current} zoom={zoom} onZoom={zoomBy} />
               </div>
             </>
           ) : (
