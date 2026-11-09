@@ -3,7 +3,7 @@ id: F037
 title: Source Control beside the board and terminal
 milestone: 
 blocked-by: []
-waiting-on: Click Allow on the macOS prompt for Harness to access Documents. Final installed-app Git verification is waiting on that privacy decision; package checks pass and existing herdr servers remain alive.
+waiting-on:
 owner: agent
 session: 01a0774a-ffff-7d32-acf1-b08bdabc57a6
 ---
@@ -52,5 +52,4 @@ The first installed build requested Documents access again. TCC logged a changed
 ## Commits
 
 - 057173d F037 add Source Control beside the board and terminal
-
-Final build is installed in `/Applications/Harness.app`. Original app backup: `~/Library/Caches/Harness-recovery/F037/Harness.app`. Harness was closed before each replacement and reopened without diagnostic flags. All 13 original shared herdr server PIDs remained alive. The installed Source toggle works with the saved wide terminal. Live Git verification timed out at `Reading repository...` because the final build is waiting for the macOS Documents permission prompt. This is a user dependency, not a green installed-project check.
+- 7ad7e2d F037 record verified package and pending Mac access

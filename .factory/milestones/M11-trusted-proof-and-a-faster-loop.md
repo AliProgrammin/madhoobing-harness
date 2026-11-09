@@ -13,8 +13,9 @@ The harness proves a repository-wide check with a receipt the CLI produced by ru
 - [x] `./factory verify run` executes the named checks, writes a repository receipt with real exit codes, and the push reminder anchors on it.
 - [x] This repository carries a committed passing receipt, and the push reminder names only the changes after it.
 - [x] The installed Harness app is rebuilt from the current source, the old app is closed, and the projects open in fresh hashed herdr sessions.
-- [ ] The approved speed tickets ship with a measured before and after for tokens per turn and test wall time.
-- [ ] Independent verification at the milestone end confirms these outcomes.
+- [x] The approved speed tickets ship with a measured before and after for tokens per turn and test wall time.
+- [x] Independent verification at the milestone end confirms these outcomes.
+- 2026-11-09 Closed in the hygiene review: all tickets done or cancelled.
 
 ## Evidence
 

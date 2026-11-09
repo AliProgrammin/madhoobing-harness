@@ -10,10 +10,11 @@ Project pages cannot drive the web app and still load their own files, the insta
 
 ## Ships when
 
-- [ ] A page under `/files` or `/preview` cannot open the app's `/ws`, and a page's relative images and CSS load, proved by tests and a screenshot.
-- [ ] `factory update` gives no false durability warning for a negation rule in `.gitignore`.
-- [ ] `/Applications/Harness.app` matches a fresh build of the current source and opens every registered project.
-- [ ] Every harness project on this machine reports version 21, with the user's own uncommitted work untouched.
+- [x] A page under `/files` or `/preview` cannot open the app's `/ws`, and a page's relative images and CSS load, proved by tests and a screenshot.
+- [x] `factory update` gives no false durability warning for a negation rule in `.gitignore`.
+- [x] `/Applications/Harness.app` matches a fresh build of the current source and opens every registered project.
+- [x] Every harness project on this machine reports version 21, with the user's own uncommitted work untouched.
+- 2026-11-09 Closed in the hygiene review: all tickets done or cancelled.
 
 ## Parked findings
 - verify-B047 finding 3: cookies do not separate ports, so a dev server opened directly on 127.0.0.1 receives the app's session cookie. A client with no Origin header and that cookie can open `/ws`. Only a local process can do that.

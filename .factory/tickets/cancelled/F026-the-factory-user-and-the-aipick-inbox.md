@@ -3,7 +3,7 @@ id: F026
 title: The Factory user and the AIPick inbox
 milestone: M6
 blocked-by: []
-waiting-on: Factory browser sign-in is complete. Create a Factory API token at Orbit Settings, Tokens and place it as ORBIT_TOKEN in SSM /factory/orbit-env. The bridge token still uses the prior account.
+waiting-on:
 owner: agent
 ---
 
@@ -23,6 +23,7 @@ description for routing, a session and a checkout. Decisions: `.factory/memory.m
 - [ ] `npm test` green. The bridge on the runner runs the new config and reports no error over two cycles.
 
 ## Notes
+- 2026-11-09 Cancelled in the hygiene review: the AIPick bridge runs on the runner, and D113 says the runner is gone. Code landed (470e384) but the wait (ORBIT_TOKEN in SSM on the runner) cannot pass.
 
 ## Checks
 
@@ -37,3 +38,12 @@ description for routing, a session and a checkout. Decisions: `.factory/memory.m
 2026-09-05 result: the existing reset identifier was renewed for 15 minutes. The agent clicked Set new password on the filled form without reading either password field. Orbit returned HTTP 200 and status true. The browser reached the login page, with factory@orbit.app filled in. A read-only database check confirmed the same Factory account, emailVerified true, member role unchanged, and the reset token consumed. The password is set. Sign-in and API token placement still wait on the user.
 
 2026-09-05: Factory browser sign-in is confirmed. The native attachment proof on AIPICK-5 passed. The bridge API token still needs separate setup; browser sign-in does not replace that token.
+
+## Commits
+
+- 6a922eb M6: AIPick milestone and tickets F026-F030, plan approved
+- 470e384 F026: one inbox and a list of codebases in the bridge config
+- ae9dda2 board: F027 and F029 freed, F026 code landed
+- fe94bb0 F026: Open direct password setup for the Factory account
+- 0373613 F026: Complete the Factory password reset
+- 883bc0f F032: point the identity finding at F026 and park the runner's missing Playwright chrome

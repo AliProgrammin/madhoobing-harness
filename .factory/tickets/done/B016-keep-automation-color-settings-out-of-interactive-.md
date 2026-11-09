@@ -3,7 +3,7 @@ id: B016
 title: Keep automation color settings out of interactive terminals
 milestone: 
 blocked-by: []
-waiting-on: Install the verified color fix and restart the affected server after the active Batelco run ends. The current agent still has NO_COLOR=1; do not interrupt its work.
+waiting-on:
 owner: agent
 session: 01a0774a-ffff-7d32-acf1-b08bdabc57a6
 ---
@@ -38,6 +38,7 @@ State checked on 2026-09-07 by a second session, at the user's request, without 
 ## Commits
 
 - c607273 B016: keep automation color suppression out of agent terminals
+- bd37a65 B016: record the safe restart dependency
 
 ## Evidence
 

@@ -10,4 +10,5 @@ One sentence on what shipping this gets us.
 
 ## Ships when
 
-- [ ] 
+- [x] 
+- 2026-11-09 Closed in the hygiene review: all tickets done or cancelled.

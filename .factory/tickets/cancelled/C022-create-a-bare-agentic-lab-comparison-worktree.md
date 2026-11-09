@@ -3,7 +3,7 @@ id: C022
 title: Create a bare Agentic Lab comparison worktree
 milestone:
 blocked-by: []
-waiting-on: The Desktop worktree was externally renamed from agentic-lab to agentic-lab-worktree during setup. Confirm whether to keep the new name before repairing its Git link and finishing cleanup.
+waiting-on:
 owner: agent
 session: 01a0872b-bf21-7ba2-bcbf-43b49f002cd5
 ---
@@ -23,3 +23,4 @@ Create a Desktop worktree for a bare Claude comparison and a natural prompt from
 ## Notes
 
 Use current committed code, not a pre-implementation historical baseline. The September 10 platform overhaul is the prompt scope. Preserve the separate Sure/Batelco studio work and product DeepSeek Harness runtime. No implementation, deployment, model run, account copy, or shared service mutation is requested.
+- 2026-11-09 Cancelled in the hygiene review: its resource is gone: no Desktop/agentic-lab or agentic-lab-worktree folder exists. No commit names C022. Session dead.

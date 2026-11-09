@@ -3,7 +3,7 @@ id: F027
 title: Routing on pickup: the bridge reads the ticket and picks the codebase
 milestone: M6
 blocked-by: []
-waiting-on: The Factory user's token in the SSM parameter /factory/orbit-env as ORBIT_TOKEN (see F026). Until the bridge runs as Factory, a reply from Admin on AIPICK-3 reads as the bridge's own comment, so the person-answer proof cannot run.
+waiting-on:
 owner: agent
 ---
 
@@ -22,12 +22,15 @@ description and each codebase's one-line description to headless Claude on the r
 - [ ] `npm test` green.
 
 ## Notes
+- 2026-11-09 Cancelled in the hygiene review: waits on the F026 token. D113 removes the runner, so the person-answer proof cannot run. Code 49f77d2 is on main.
 
 ## Commits
 
 - ae9dda2 board: F027 and F029 freed, F026 code landed
 - 49f77d2 F027: the router picks the codebase for an inbox ticket, or asks
 - ad65b21 F027: one period after the router's reason
+- c569377 F027: routing proof on three real tickets, to in-review
+- 2cba1cc board: F027 waits on the Factory token
 
 ## Checks
 

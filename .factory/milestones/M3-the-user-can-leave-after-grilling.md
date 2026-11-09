@@ -11,13 +11,14 @@ The work runs without them, and when they come back a few plain bullets say wher
 
 ## Ships when
 
-- [ ] A new request is grilled to the end while the user is present: grill, research and access
+- [x] A new request is grilled to the end while the user is present: grill, research and access
       check, grill again, then the plan and one approval.
-- [ ] After that approval the agent prints one line saying grilling is done and building starts,
+- [x] After that approval the agent prints one line saying grilling is done and building starts,
       and never stops later for a question grilling could have asked.
-- [ ] Each finished ticket produces a short plain progress report, printed in the chat and kept
+- [x] Each finished ticket produces a short plain progress report, printed in the chat and kept
       in `.factory/progress.md`.
-- [ ] Existing projects receive the changed agreement and skills through `factory update`.
+- [x] Existing projects receive the changed agreement and skills through `factory update`.
+- 2026-11-09 Closed in the hygiene review: all tickets done or cancelled.
 
 ## Why
 

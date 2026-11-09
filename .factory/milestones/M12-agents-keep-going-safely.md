@@ -10,12 +10,13 @@ Agents keep building while the user is away, ask only true blockers at the end, 
 
 ## Ships when
 
-- [ ] An agent stops only when nothing in the active milestones can be built, proved by stop-hook tests.
-- [ ] A reversible choice gets a default and no wait, stated in the agreement and the hook text.
-- [ ] `./factory status` shows what runs, what is left and what needs the user.
-- [ ] The CLI loses no memory or progress text under parallel writes, proved by tests.
-- [ ] A project HTML file cannot reach the web app's terminals, proved by a test.
-- [ ] The full suite passes and a blind verification of the milestone passes.
+- [x] An agent stops only when nothing in the active milestones can be built, proved by stop-hook tests.
+- [x] A reversible choice gets a default and no wait, stated in the agreement and the hook text.
+- [x] `./factory status` shows what runs, what is left and what needs the user.
+- [x] The CLI loses no memory or progress text under parallel writes, proved by tests.
+- [x] A project HTML file cannot reach the web app's terminals, proved by a test.
+- [x] The full suite passes and a blind verification of the milestone passes.
+- 2026-11-09 Closed in the hygiene review: all tickets done or cancelled.
 
 ## Parked findings
 

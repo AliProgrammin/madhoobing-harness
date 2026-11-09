@@ -12,15 +12,16 @@ the VM, behind one https link with a login and nothing else for the user to run.
 
 ## Ships when
 
-- [ ] The user opens one https link on any device, signs in once, and sees the Harness app with
+- [x] The user opens one https link on any device, signs in once, and sees the Harness app with
       the TODO project: its board, files, artifacts, and the live terminal of the session the
       bridge drives.
-- [ ] Projects come from `/home/ubuntu/projects` on the VM. The user never sees a folder dialog
+- [x] Projects come from `/home/ubuntu/projects` on the VM. The user never sees a folder dialog
       or a VM path. A new project is created there or cloned there from a URL, in the app.
-- [ ] Nothing on the VM is reachable from the internet except through that link, and the link
+- [x] Nothing on the VM is reachable from the internet except through that link, and the link
       refuses every request without a session.
-- [ ] The Mac desktop app still works exactly as before.
-- [ ] Verified blind at the end, from the link, on a phone-sized and a desktop-sized window.
+- [x] The Mac desktop app still works exactly as before.
+- [x] Verified blind at the end, from the link, on a phone-sized and a desktop-sized window.
+- 2026-11-09 Closed in the hygiene review: all tickets done or cancelled.
 
 ## Notes
 

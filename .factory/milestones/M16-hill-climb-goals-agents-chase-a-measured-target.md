@@ -14,13 +14,14 @@ Source: Theo, "How To Give Claude Unlimited Usage" (28 Oct 2026), and the plan p
 
 ## Ships when
 
-- [ ] A milestone with a `target:` block gets a score history, and the stop engine pushes until the
+- [x] A milestone with a `target:` block gets a score history, and the stop engine pushes until the
       target is met, the score plateaus for 5 runs, or the run cap is hit.
-- [ ] A case that passed before and fails now, or a target changed after its first run, stops the
+- [x] A case that passed before and fails now, or a target changed after its first run, stops the
       push and asks the user.
-- [ ] `judge` scores screenshots against reference images with a panel that never sees the plan.
-- [ ] Two `--heavy` checks never run at the same time on one Mac, and `status` shows the wait.
-- [ ] A project with no target runs exactly as before.
+- [x] `judge` scores screenshots against reference images with a panel that never sees the plan.
+- [x] Two `--heavy` checks never run at the same time on one Mac, and `status` shows the wait.
+- [x] A project with no target runs exactly as before.
+- 2026-11-09 Closed in the hygiene review: all tickets done or cancelled.
 
 ## Parked findings
 

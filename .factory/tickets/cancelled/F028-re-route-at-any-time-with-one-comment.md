@@ -22,7 +22,12 @@ ticket, before or after work started.
 ## Notes
 
 - 2026-09-05: The user requires factory changes to stay in the bridge or cloud Harness. The remaining routing proof must not change Orbit code, UI, or schema. Use existing Orbit APIs for the ticket and its comments. This replaces Orbit as the target of the live proof.
+- 2026-11-09 Cancelled in the hygiene review: same as F026: its proof box needs the bridge on the runner (D113). Code c4f7f39 is on main.
 
 ## Checks
 
 - 2026-09-05 green: npm test
+
+## Commits
+
+- c4f7f39 F028: route to <name> moves an open ticket at any time

@@ -3,7 +3,7 @@ id: C002
 title: the machine: a new EC2 runner with its tools, its role and its sessions
 milestone: M4
 blocked-by: []
-waiting-on: two things in the morning: (1) run aws login in your terminal - my AWS session expired at 21:05 and every SSM and ECS call waits on it; (2) then log in to Claude inside the runner session at http://localhost:7681 through the SSM port forward, or skip it and let OpenCode run there. Until then the end-to-end proof runs on this Mac against the real Orbit.
+waiting-on:
 owner: agent
 ---
 
@@ -38,3 +38,11 @@ t3.large, role `dsh-harness-role`) serves live DeepSeek Harness web instances an
 SSM works on it through its instance profile with no key, which is the mechanism this machine
 uses too. The user chose a new instance on 2026-09-03. Credentials are never in the repository:
 `.factory/credentials.md` is the user's and is not read.
+- 2026-11-09 Cancelled in the hygiene review: D113 (2026-10-02): the cloud runner is likely destroyed and its setup is dropped. The wait (aws login, Claude login on the runner) cannot pass.
+
+## Commits
+
+- ce4653c board: C002 waits on the user's three credentials
+- 25f7dc6 board: C002 names where each credential goes; runner in Try it yourself
+- 1344082 board: C002 waits only on the Claude login in the session
+- 40504ba board: C002 waits on aws login and the Claude login
