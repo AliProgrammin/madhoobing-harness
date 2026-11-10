@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "34958a23734a38e2a4b17ba2ace25e1cbd6f57c3",
+  "worktree": "clean",
+  "environment": "darwin 24.6.0 arm64 node v26.12.1",
+  "startedAt": "2026-11-10T06:25:02.968Z",
+  "durationMs": 152909,
+  "heavy": true,
+  "lockWaitMs": 63148,
+  "checks": [
+    {
+      "command": "nice npm test",
+      "exitCode": 0,
+      "durationMs": 152907,
+      "tail": "rst run (682.828166ms)\n✔ F064: a project with no target block gets no new output and no new step (672.774167ms)\n✔ F064: help names the target commands (154.501792ms)\n✔ F065: 5 runs with no new best record a wait with the score history and a default, and the engine goes quiet (1938.958084ms)\n✔ F065: a raised plateau limit or target reset lets the climb go on (2470.449375ms)\n✔ F065: a case that passed before and fails now exits 1 and names inward-heelflip (1580.711958ms)\n✔ F065: a lowered threshold after a run prints target changed in target run and in the stop engine (1031.800458ms)\n✔ F065: a changed command is a changed target too (485.453166ms)\n✔ F065: the run cap stops the push and asks the user (934.244958ms)\n✔ F065: in cloud mode the stop question goes to the outbox once (458.167042ms)\n✔ B056: after a regression, next waits on the user, the hook does not push, and the question names the case with a default (913.887667ms)\n✔ B056: a regression after the target was met stops too, and the run that broke a case is never the best (1370.56725ms)\n✔ B056: help for target says a regression stops the climb and asks the user (50.283583ms)\n✔ B057: status lists a target that waits under waiting on the user and counts it (914.084791ms)\n✔ B057: the hook says milestone for a target wait and does not repeat the id (1391.776417ms)\n✔ B057: next puts two waits on two lines (842.321916ms)\nℹ tests 618\nℹ suites 0\nℹ pass 618\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 152592.663958"
+    }
+  ],
+  "attestation": "executed"
+}
