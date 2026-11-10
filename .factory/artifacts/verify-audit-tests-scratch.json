@@ -1,0 +1,22 @@
+{
+  "scope": [
+    "audit-scratch"
+  ],
+  "result": "pass",
+  "revision": "2630dca590aee9803a190957412232421daae70c",
+  "worktree": "clean",
+  "environment": "darwin 24.6.0 arm64 node v26.12.1",
+  "startedAt": "2026-11-10T06:35:32.072Z",
+  "durationMs": 356983,
+  "heavy": true,
+  "lockWaitMs": 362602,
+  "checks": [
+    {
+      "command": "/private/tmp/mh-audit-1110/base.sh",
+      "exitCode": 0,
+      "durationMs": 356982,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}
