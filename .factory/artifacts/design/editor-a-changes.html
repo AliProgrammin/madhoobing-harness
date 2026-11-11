@@ -397,6 +397,7 @@ button.sb-i:hover{background:var(--track);color:var(--text)}
 @container (max-width:560px){.has-mini .ruler{right:0}}
 .mm i,.ruler i{position:absolute;left:0;right:0;min-height:2px;border-radius:1px}
 i.k-add{background:var(--add-strong)}i.k-mod{background:var(--mod)}i.k-del{background:var(--del-strong)}i.k-own{background:var(--wait)}
+.d-note{z-index:5}
 .d-note .bl{pointer-events:auto;position:relative;z-index:5;cursor:pointer;padding:1px 4px;border-radius:4px;font-style:italic}
 .d-note .bl:hover{color:var(--text);background:var(--track)}
 
@@ -425,7 +426,10 @@ i.k-add{background:var(--add-strong)}i.k-mod{background:var(--mod)}i.k-del{backg
 .tk-st{font:550 10.5px/1 var(--f-sans);color:var(--text-3);margin-left:auto}
 .tk-title{font-size:12.5px;font-weight:550;margin-top:6px;line-height:1.35}
 .tk-meta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:var(--text-3)}
-.tk-meta .btn-flat{margin-left:auto}
+.tk-meta .stat{margin-left:auto}
+.tk-meta span:first-child{white-space:nowrap}
+.tk-act{display:flex;justify-content:flex-end;margin:4px -4px -3px 0}
+.tk-note{font-size:11.5px;color:var(--text-3);margin-top:6px}
 .cf{display:flex;align-items:center;height:27px}
 .cf:hover{background:var(--track)}
 .cf.cur{background:var(--accent-bg)}
@@ -433,7 +437,7 @@ i.k-add{background:var(--add-strong)}i.k-mod{background:var(--mod)}i.k-del{backg
 .cf-open{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:100%;padding:0 4px 0 9px;font-size:12px;color:var(--text-2);text-align:left;white-space:nowrap;overflow:hidden}
 .cf-open:focus-visible,.cf-rev:focus-visible{outline-offset:-2px}
 .cf-open .n{overflow:hidden;text-overflow:ellipsis;color:var(--text)}
-.cf-open em{font-style:normal;color:var(--text-3);font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cf-open em{font-style:normal;color:var(--text-3);font-size:11px;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .cf-rev{flex:none;width:24px;height:22px;margin-right:4px;border-radius:5px;display:grid;place-items:center;color:var(--text-3);opacity:.45}
 .cf:hover .cf-rev,.cf-rev:focus-visible{opacity:1}
 .cf-rev:hover{background:var(--surface);color:var(--text)}
@@ -1427,7 +1431,7 @@ const reviewed = new Map();
 const sig = (p) => (FILES[p].deleted ? 'D' : savedOf(p));
 const isReviewed = (p) => reviewed.get(p) === sig(p);
 const whoOf = (p) => { const o = OWNER[p]; return TK[o] ? { ticket: o, agent: TK[o].agent, when: TK[o].when, title: TK[o].title } : { ticket: '', agent: 'you', when: '', title: '', outside: o === 'outside' }; };
-const stat = (p) => { const x = disk(p); return `<span class="stat"><span class="p" title="${x.plus} lines added">+${x.plus}</span>${x.minus ? `<span class="m" title="${x.minus} lines removed">−${x.minus}</span>` : ''}</span>`; };
+const stat = (p) => { const x = disk(p); return `<span class="stat">${x.plus || !x.minus ? `<span class="p" title="${x.plus} lines added">+${x.plus}</span>` : ''}${x.minus ? `<span class="m" title="${x.minus} lines removed">−${x.minus}</span>` : ''}</span>`; };
 const SL = { M: 'Changed since the last commit', A: 'New file, not committed', D: 'Deleted, not committed' };
 const gs = (p) => { const s = status(p); return s ? `<span class="gs ${s}" title="${SL[s]}">${s}</span>` : ''; };
 const liveDot = (p) => (p === LIVE.path && LIVE.on ? `<span class="live" title="${LIVE.agent} is writing this file now"></span>` : '');
@@ -1519,9 +1523,9 @@ function renderChanges() {
   let h = all.length && !left.length ? `<div class="cv-done">${ic('check', 14)}All ${all.length} files are reviewed</div>` : '';
   if (unsaved.length) h += `<section class="tk-card" data-group="unsaved"><div class="tk-head"><div class="tk-top">${tag('you')}<span>Not saved yet</span><span class="tk-st">in the editor only</span></div></div>${unsaved.map((d) => `<div class="cf"><button class="cf-open" data-open="${esc(d.path)}" title="${esc(d.path)}"><span class="udot"></span>${H.ft(d.path)}<span class="n">${esc(d.name)}</span><em>${esc(d.path.split('/').slice(0, -1).join('/'))}</em></button></div>`).join('')}</section>`;
   for (const id of Object.keys(TK)) { const fs = all.filter((p) => OWNER[p] === id); if (!fs.length) continue; const t = TK[id]; let p = 0, m = 0; fs.forEach((f) => { p += disk(f).plus; m += disk(f).minus; });
-    h += group(id, `<div class="tk-head"><div class="tk-top"><span class="tk-id">${id}</span>${tag(t.agent)}<span>${t.agent}</span><span class="tk-st">${t.status}</span></div><div class="tk-title">${esc(t.title)}</div><div class="tk-meta"><span>${fs.length} ${fs.length === 1 ? 'file' : 'files'} · ${t.when}</span><span class="stat"><span class="p">+${p}</span><span class="m">−${m}</span></span><button class="btn-flat" data-revall="${id}">${fs.every(isReviewed) ? 'Reviewed' : 'Mark all reviewed'}</button></div></div>`, fs); }
+    h += group(id, `<div class="tk-head"><div class="tk-top"><span class="tk-id">${id}</span>${tag(t.agent)}<span>${t.agent}</span><span class="tk-st">${t.status}</span></div><div class="tk-title">${esc(t.title)}</div><div class="tk-meta"><span>${fs.length} ${fs.length === 1 ? 'file' : 'files'} · ${t.when}</span><span class="stat"><span class="p">+${p}</span><span class="m">−${m}</span></span></div><div class="tk-act"><button class="btn-flat" data-revall="${id}" aria-pressed="${fs.every(isReviewed)}">${fs.every(isReviewed) ? 'All reviewed. Undo' : 'Mark all reviewed'}</button></div></div>`, fs); }
   const rest = all.filter((p) => !TK[OWNER[p]]);
-  if (rest.length) h += group('none', `<div class="tk-head"><div class="tk-top">${tag('you')}<span>Not from a ticket</span><span class="tk-st">${rest.length} ${rest.length === 1 ? 'file' : 'files'}</span></div><div class="tk-meta"><span>Your own edits, and edits made outside Harness</span></div></div>`, rest);
+  if (rest.length) h += group('none', `<div class="tk-head"><div class="tk-top">${tag('you')}<span>Not from a ticket</span><span class="tk-st">${rest.length} ${rest.length === 1 ? 'file' : 'files'}</span></div><div class="tk-note">Your own edits, and edits made outside Harness.</div></div>`, rest);
   const y = body.scrollTop; body.innerHTML = h; body.scrollTop = y;
   if (hitTicket) { const c = $('.tk-card.hit', body); if (c) c.scrollIntoView({ block: 'nearest' }); }
 }
