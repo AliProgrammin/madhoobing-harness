@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Questions That Do Not Stop the Agent</title>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">Plan · madhoob-harness</p>
+  <h1>Questions That Do Not Stop the Agent</h1>
+  <p class="lead">An agent with a question <b>keeps working</b> on what does not need the answer. It asks everything in one batch, and you hear about it at once.</p>
+  <ve-files>
+    ~ madhoob-harness/templates/basic/.factory/hooks/engine.mjs   # reads the board before it speaks
+    ~ madhoob-harness/bin/factory.mjs                             # the new ask command
+    ~ madhoob-harness/templates/basic/AGENTS.md                   # one rule, reworded
+    ~ madhoobing-harness-ui/src/shared/attention.ts               # the app shows the question
+    + madhoob-harness/test/ask.test.mjs                           # tests that fail first
+  </ve-files>
+  <ve-why>
+    <ve-quote via="prompt" from="you" at="Nov 11">what if the agent can work while it needs me ask, like it is not a full blocker ?</ve-quote>
+    <ve-quote via="session" from="you" at="Nov 11">why u cannot test this with playwright ? why do u need me/</ve-quote>
+    <ve-quote via="time study" from="21 days of sessions">62 hours blocked on 51 questions. 7 of them hold 58 hours.</ve-quote>
+  </ve-why>
+</header>
+
+<figure class="hero">
+  <ve-flow label="The agent has a question. Today the stop hook pushes it up to six times. After the change, the question goes on the board, the agent takes other tickets, and when nothing is left it asks you everything in one batch. The app notifies you. Your answer starts the ticket that waited.">
+    <ve-node id="agent" at="1 1" sub="has a question" key claim="1">Agent</ve-node>
+    <ve-node id="push" at="3 1" sub="6 pushes today" gone>Pushes</ve-node>
+    <ve-node id="board" at="2 1" sub="holds the question" new claim="1">Board</ve-node>
+    <ve-node id="work" at="1 2" sub="needs no answer" claim="1">Other work</ve-node>
+    <ve-node id="hook" at="2 2" sub="reads the board" claim="3">Stop hook</ve-node>
+    <ve-node id="batch" at="2 3" sub="all questions" new claim="1">One batch to you</ve-node>
+    <ve-node id="you" at="3 3" sub="notified" new claim="2">You</ve-node>
+    <ve-edge from="agent" to="board" hot new claim="1" label="ask"/>
+    <ve-edge from="board" to="push" gone/>
+    <ve-edge from="agent" to="work" claim="1" label="continues"/>
+    <ve-edge from="work" to="hook" label="stops"/>
+    <ve-edge from="hook" to="batch" claim="3" label="nothing left"/>
+    <ve-edge from="batch" to="you" new claim="2" label="notifies"/>
+  </ve-flow>
+  <figcaption><span class="fig-n">Fig. 1</span>The question waits on the board. The agent does not wait.</figcaption>
+</figure>
+
+<ve-plan>
+
+  <ve-claim check="A test session with a question and two free tickets finishes both tickets before it stops.">
+    <p>An agent with a question keeps working on tickets that need no answer.</p>
+    <ve-calls title="When the agent has a question">
+<script type="text/plain">
+~ agent has a question
++   **factory ask** "<question>" --tried "<what I tried>"     @ madhoob-harness/bin/factory.mjs:3842   -- a question with no ticket
+~   factory ticket wait <id> "<question> - default: <x>"     @ madhoob-harness/bin/factory.mjs:3842   -- a question on one ticket, as today
+~   factory next                                             -- returns work that needs no answer
++   nothing left: ask all open questions in one batch, then stop
+</script>
+    </ve-calls>
+    <ve-ask id="stop" q="When does the agent stop and wait for you?">
+      <ve-opt value="nothing" default>When nothing else in the goal can be built</ve-opt>
+      <ve-opt value="hour" note="one more timer">After 1 hour of other work, even if more is left</ve-opt>
+      <ve-opt value="now" removes="1.1">At once, as today</ve-opt>
+    </ve-ask>
+
+    <ve-claim check="factory ask without --tried prints a warning.">
+      <p>The agent says what it tried before it asks you.</p>
+      <ve-code title="factory ask · sketch" lang="sh">
+<script type="text/plain">
+./factory ask "Create the admin user for the test app?" \
+  --tried "No test login in credentials.md. I can create one with a generated password."
+# warning without --tried: say what you tried first
+</script>
+      </ve-code>
+    </ve-claim>
+  </ve-claim>
+
+  <ve-claim evidence="guess" check="A stopped session with an open question shows on the project in the app within 5 seconds.">
+    <p>You hear at once when an agent needs you.</p>
+    <ve-mock w="440" label="Harness › project list">
+      <div class="ui">
+        <div class="hd">Projects <small>2 need you</small></div>
+        <div class="row"><span><b>docker-manged-agent</b><br><span class="muted small">Asks: Create the admin user for the test app?</span></span><span class="btn pri" data-pin="1">Answer</span></div>
+        <div class="row"><span><b>orlan-claude</b><br><span class="muted small">Asks: Block the push on the core checks only?</span></span><span class="btn">Answer</span></div>
+        <div class="row"><span><b>Agentic-lab</b><br><span class="muted small ok">Working: 2 agents</span></span></div>
+      </div>
+      <ve-pin n="1">Your answer becomes the agent's next turn. The ticket that waited starts.</ve-pin>
+    </ve-mock>
+    <ve-ask id="notify" q="How does the app tell you?">
+      <ve-opt value="both" default>A mark in the app and a system notification</ve-opt>
+      <ve-opt value="app">A mark in the app only</ve-opt>
+      <ve-opt value="inbox" note="uses Plannotator Inbox, no app work">The Plannotator Inbox window</ve-opt>
+    </ve-ask>
+  </ve-claim>
+
+  <ve-claim check="Five scenarios pass on a live Claude Code session and a live Codex session.">
+    <p>The stop hook reads the board before it speaks.</p>
+    <ve-code src="madhoob-harness/templates/basic/.factory/hooks/engine.mjs" lines="239-244" hl="241">
+      <ve-pin line="241">Today a running background job ends the check here. Todo work behind it is never seen. Check the board first.</ve-pin>
+    </ve-code>
+    <ve-ask id="live" q="Test the hook change on live sessions before it ships?">
+      <ve-opt value="yes" default>Yes, 5 scenarios on Claude Code and Codex</ve-opt>
+      <ve-opt value="no" note="faster, less proof">No, recorded inputs only</ve-opt>
+    </ve-ask>
+
+    <ve-claim evidence="inferred">
+      <p>When every ticket left waits on you, the hook is silent.</p>
+      <ve-code src="madhoob-harness/templates/basic/.factory/hooks/engine.mjs" lines="338-341" hl="341">
+        <ve-pin line="341">This wait line stays. A question from factory ask joins this list.</ve-pin>
+      </ve-code>
+    </ve-claim>
+
+  </ve-claim>
+
+  <ve-claim aux="shared">
+    <p>Shared: the push budget counts this session's tickets only.</p>
+    <ul>
+      <li>Today another session's ticket moves reset the budget: 12 pushes in 12 stops.</li>
+      <li>The full push text shows once. After that, one short line.</li>
+    </ul>
+  </ve-claim>
+
+  <ve-claim aux="scope">
+    <p>Not changing: checks, reviews and hard waits.</p>
+    <ul>
+      <li>A ticket wait stays a hard stop for that ticket. Nothing builds on a guess.</li>
+      <li>Blind verification and the 6-push limit stay as they are.</li>
+      <li>No new hook. The existing stop hook and the app do the work.</li>
+    </ul>
+  </ve-claim>
+
+</ve-plan>
+
+</body>
+</html>
