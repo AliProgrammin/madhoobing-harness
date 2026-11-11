@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Harness audit - 10 Nov 2026</title>
+<title>Harness plan - repair and speed - 11 Nov 2026</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
@@ -20,250 +20,136 @@
 <main class="mx-auto max-w-5xl p-6 lg:p-10 space-y-12">
 
 <header class="space-y-3">
-  <p class="text-sm opacity-70">Audit of harness version 30 - 10 Nov 2026 - read-only, nothing changed</p>
-  <h1 class="text-4xl font-bold">Does the harness work as intended?</h1>
-  <p class="text-lg">8 agents audited the CLI, the hooks, the agreement and skills, the tests, the update path, all 120 live decisions, and the design. Each finding has a command with its output or a file and line. The full reports are in <code>.factory/artifacts/audit-2026-11-10/</code>.</p>
-  <div role="alert" class="alert alert-warning alert-soft">
-    <span><b>Short answer:</b> The core is solid: the board, the memory, the slots, the stop budget and the update of tickets and decisions all hold under test. But the audit proved <b>5 critical</b> and <b>14 high</b> defects. The worst: two live sessions can build the same ticket, an update deletes a project's own skill lines from <code>AGENTS.md</code>, and the stop hook pushes an agent after it asked you a question. Also, 10 decisions no longer match what the harness does. I changed nothing. Section 6 has the order of repair for your approval.</span>
-  </div>
-  <div class="stats stats-vertical lg:stats-horizontal shadow w-full bg-base-200">
-    <div class="stat"><div class="stat-title">Full test suite</div><div class="stat-value text-success">exit 0</div><div class="stat-desc"><code>nice npm test</code>, 153 s, in the heavy queue</div></div>
-    <div class="stat"><div class="stat-title">Critical</div><div class="stat-value text-error">5</div><div class="stat-desc">1 CLI, 4 update</div></div>
-    <div class="stat"><div class="stat-title">High</div><div class="stat-value text-warning">14</div><div class="stat-desc">5 CLI, 3 hooks, 4 text, 2 update</div></div>
-    <div class="stat"><div class="stat-title">Decisions</div><div class="stat-value">68 / 120</div><div class="stat-desc">followed. 10 violated, 28 stale, 4 duplicate, 10 unclear</div></div>
+  <p class="text-sm opacity-70">Plan for approval, version 2 - 11 Nov 2026 - nothing is changed yet</p>
+  <h1 class="text-4xl font-bold">The harness: repair it, and make it faster</h1>
+  <p class="text-lg">Sources: 8 audits of harness version 30, an independent review by a second agent that formed its own view first, and a time study of 21 days of real sessions (251 tickets). All reports are in <code>.factory/artifacts/audit-2026-11-10/</code>.</p>
+  <div role="alert" class="alert alert-info alert-soft">
+    <span><b>Short answer:</b> The independent reviewer says: "The harness is good, and better than most. It is also heavy, and nobody has measured whether agents obey its prose." All 8 main findings are true. Version 1 of this page overstated their severity, and 6 of its fixes were not sound. This version corrects both. The time study shows that a ticket is not slow (24 minutes at the median). The time is lost between tickets: in waits for you, in agents that run one at a time, and in failed streams.</span>
   </div>
 </header>
 
-<section class="space-y-4">
-  <h2 class="text-2xl font-semibold">1. What is proven to work</h2>
+<section class="space-y-4" id="speed">
+  <h2 class="text-2xl font-semibold">1. Speed: where the time goes</h2>
+  <p>21 Oct to 11 Nov, orlan-claude, Agentic-lab, igrafx-trial and this repo. 149,079 events, 29 main sessions, 419 subagent runs, 251 tickets. Time numbers are estimates from the gaps between events. Counts are exact.</p>
+  <div class="stats stats-vertical lg:stats-horizontal shadow w-full bg-base-200">
+    <div class="stat"><div class="stat-title">One ticket</div><div class="stat-value">24 min</div><div class="stat-desc">median. p90 is 85 min</div></div>
+    <div class="stat"><div class="stat-title">Session time that waits for you</div><div class="stat-value text-warning">83%</div><div class="stat-desc">1,450 of 1,744 h, nights included</div></div>
+    <div class="stat"><div class="stat-title">Blocked on a question</div><div class="stat-value text-warning">61.7 h</div><div class="stat-desc">51 questions. 7 of them hold 58 h</div></div>
+    <div class="stat"><div class="stat-title">Only 1 agent runs</div><div class="stat-value text-warning">69%</div><div class="stat-desc">of the time with an agent active</div></div>
+  </div>
   <div class="grid lg:grid-cols-2 gap-4">
+    <div class="overflow-x-auto rounded-box border border-base-content/10">
+    <table class="table table-zebra table-sm">
+      <thead><tr><th>Working time, 267 h</th><th>Share</th></tr></thead>
+      <tbody>
+        <tr><td>Tests and checks</td><td>27.7%</td></tr>
+        <tr><td>Model thinking</td><td>21.0%</td></tr>
+        <tr><td>Waits for background jobs, sleep and poll loops</td><td>11.4%</td></tr>
+        <tr><td>Writing code</td><td>10.2%</td></tr>
+        <tr><td>Other shell commands</td><td>9.3%</td></tr>
+        <tr><td>Responses cut off, API errors</td><td>7.4%</td></tr>
+        <tr><td>Read and search</td><td>5.4%</td></tr>
+        <tr><td>All other: git, board, stop hooks, compaction</td><td>7.5%</td></tr>
+      </tbody>
+    </table>
+    </div>
     <div class="card card-border bg-base-200"><div class="card-body">
-      <h3 class="card-title">CLI</h3>
+      <h3 class="card-title">What this shows</h3>
       <ul class="list-disc pl-5">
-        <li>Every ticket, milestone, goal, pause and report command. 45 commands give valid JSON.</li>
-        <li>40 <code>ticket new</code> at one time: no duplicate id. 20 <code>memory add</code> at one time: nothing lost.</li>
-        <li>Heartbeat: held at 29 minutes, free at 31. The usage-limit hand-off writes its note, and D129 holds.</li>
-        <li>Memory: warning from 100 lines, refusal at 120, supersede, retire, archive, migrate.</li>
-        <li>Slots: 15 rounds of 4 takes at one time, no duplicate (the v29 lock fix holds).</li>
-        <li>Heavy queue: the limit holds while holders are alive, also across projects. My own test run waited for an orlan-claude check.</li>
+        <li>Harness ceremony is small in time: stop hooks 110 min, git and board commands 244 min, in 21 days.</li>
+        <li>The main agent waited 119 h for subagents. It did its own work for 4% of a subagent run.</li>
+        <li>In 10 of 28 board pushes, the agent tried to stop with a question while other work was open.</li>
+        <li>94 responses were cut off, all in subagents. 14 API errors say the computer went to sleep. Subagents stalled for 51 h.</li>
+        <li>53% of tickets had a failed check that needed a fix. 7% of check commands were re-runs with no edit between.</li>
+        <li>The median model call carries 183,000 to 238,000 tokens.</li>
       </ul>
     </div></div>
-    <div class="card card-border bg-base-200"><div class="card-body">
-      <h3 class="card-title">Hooks</h3>
-      <ul class="list-disc pl-5">
-        <li>No failure blocked a stop. Every hook fails open, in 130 to 300 ms.</li>
-        <li>Silent for an empty board, a pause, a subagent and another session's ticket.</li>
-        <li>6 pushes, then one hand-back. A job past 30 or 60 minutes gets one push.</li>
-        <li><code>board-commit</code> uses your git identity and adds no signature. Pre-commit refuses a new <code>credentials.md</code>.</li>
-      </ul>
-    </div></div>
-    <div class="card card-border bg-base-200"><div class="card-body">
-      <h3 class="card-title">Update and release</h3>
-      <ul class="list-disc pl-5">
-        <li>5 practice upgrades on copies (v18, 23, 26, 27, 28): 0 tickets lost, 0 decisions lost, learned skills kept, <code>project.md</code> untouched, a second update changes nothing.</li>
-        <li>Now: the CLI mirror is byte-equal, the app bundle is equal, hashes and template lock are current.</li>
-      </ul>
-    </div></div>
-    <div class="card card-border bg-base-200"><div class="card-body">
-      <h3 class="card-title">Tests and text</h3>
-      <ul class="list-disc pl-5">
-        <li>31 planted defects on the main risks: the tests caught all 31. CLI line coverage is 89.7%.</li>
-        <li>Every command the agreement names works as written. The template agreement passes the lint with 0 findings.</li>
-        <li>The memory index and the entries match. No archived decision is still a rule.</li>
-      </ul>
-    </div></div>
+  </div>
+
+  <h3 class="text-xl font-semibold">Changes for speed, with the same quality</h3>
+  <p>No change removes a check, a review or a blind verification. The study shows where the time is. It does not prove how much each change returns, so each one gets a before and after number from the same study.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>#</th><th>Change</th><th>Targets</th><th>How</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td><b>The agent works while a question waits</b> (your idea)</td><td>61.7 h blocked on questions</td><td>A question goes on the board: on its ticket with <code>ticket wait</code>, or with the new <code>./factory ask "&lt;question&gt;"</code> when it belongs to no ticket (a plan approval, a product choice). The agent continues work that does not need the answer. It stops, with all questions in one batch, when nothing else can be built. The stop hook reads the board and is silent then.</td></tr>
+      <tr><td>S2</td><td><b>You hear at once when an agent needs you</b></td><td>7 waits that hold 58 h</td><td>When a session records a question and stops, the Harness app shows it on the project (it has an attention mark already) and sends a system notification. Needs your yes: D134 says no new hooks. This uses the existing stop hook and the app.</td></tr>
+      <tr><td>S3</td><td><b>Independent tickets run side by side</b></td><td>69% of agent time has 1 agent</td><td>The <code>parallel-agents</code> skill and the slots exist since v29. Add to <code>next</code>: it names the other unblocked tickets that touch other files, so the orchestrator can start them. The claim fix (R3) keeps agents apart.</td></tr>
+      <tr><td>S4</td><td><b>The main agent works while a subagent or a check runs</b></td><td>119 h of waiting on subagents, 26 h on background checks</td><td>The agreement says this already, and agents do not do it. One short line in the subagent result and the stop hook text: "While this runs: &lt;next ticket&gt;". Measured by the 4% number.</td></tr>
+      <tr><td>S5</td><td><b>Keep the laptop awake while agents work. Find a stall sooner</b></td><td>7.4% failed streams, 51 h of subagent stalls</td><td><code>verify run</code> already holds the laptop awake during a check. Do the same while a session has a ticket in progress. A subagent with no output for 10 minutes gets one resume message (today: 60 minutes).</td></tr>
+      <tr><td>S6</td><td><b>No check re-run without an edit, no poll loops</b></td><td>450 re-runs, 937 min of sleep and poll loops</td><td><code>verify run</code> says "same commit, same result" and prints the last receipt. The agreement line on sleep loops stays. The stop hook does not count a poll loop as work.</td></tr>
+      <tr><td>S7</td><td><b>Less context in each call</b></td><td>183,000 to 238,000 tokens per call</td><td>Chrome off by default (about 30 tools and a long section in each session). Later, with evals: a shorter agreement. The effect on speed is not measured yet.</td></tr>
+    </tbody>
+  </table>
   </div>
 </section>
 
 <section class="space-y-4">
-  <h2 class="text-2xl font-semibold">2. Critical defects</h2>
+  <h2 class="text-2xl font-semibold">2. What is proven to work</h2>
+  <ul class="list-disc pl-5">
+    <li>The full suite: <code>nice npm test</code> exit 0. 31 planted defects on the main risks: the tests caught all 31.</li>
+    <li>Every ticket, milestone, goal, pause and report command. 40 <code>ticket new</code> at one time gave no duplicate id. 500 tickets: <code>next</code> takes 80 ms.</li>
+    <li>Memory: cap, supersede, retire, archive, migrate. 20 adds at one time lost nothing.</li>
+    <li>Slots under 4 parallel takes. The heavy queue while holders are alive, also across projects.</li>
+    <li>Hooks: every failure fails open. 6 pushes, then one hand-back. Silent for a pause, a subagent and another session's ticket.</li>
+    <li>Update: 5 practice upgrades on copies (v18 to v28) lost 0 tickets and 0 decisions.</li>
+    <li>Rules with a mechanism behind them hold: 88% of commits start with a ticket id, and 157 of 158 done tickets carry their checks and commits.</li>
+  </ul>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">3. Defects, with corrected severity</h2>
+  <p>Version 1 said "5 critical". The independent reviewer is right that this was too high: three update defects occur in no real project today, and two sessions on one ticket lose time, not data.</p>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>Id</th><th>Defect (all reproduced twice)</th><th>Severity</th><th>Fix, after the review</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td><b>Update deletes a project's own skill lines in <code>AGENTS.md</code>.</b> my-marketing lost 9 lines in a practice upgrade, and it has no git. Three more ways can lose a project's file (its hook command, its <code>./factory</code>, its edits in a harness skill).</td><td><span class="badge badge-error">critical for my-marketing</span></td><td>One rule in place of four: update backs up each file it replaces or deletes into <code>.factory/state/update-backup/</code> and names it. The skills list is written from the skill folders, so a project skill is never dropped.</td></tr>
+      <tr><td>R2</td><td><b>No downgrade guard.</b> A v26 harness set a v30 project to 26, exit 0. The installed app has v28 and 3 projects run v30.</td><td><span class="badge badge-warning">high</span></td><td>Update and <code>skills sync</code> refuse when the project is newer.</td></tr>
+      <tr><td>R3</td><td><b>Two live sessions build one ticket.</b> Also: claims do not cross git worktrees. <code>next</code> in a worktree gave out a ticket that a live session held in the main checkout.</td><td><span class="badge badge-warning">high</span></td><td>A move on a live session's ticket is refused, with these cases designed first: 31 minutes of edits with no Bash call must not read as dead (the heartbeat refreshes on each tool call), a session can release a ticket it left, a child agent moves under its parent's id, the app and a person pass a name, and claims live in the shared git folder so worktrees see them. No soft claim in <code>next</code>.</td></tr>
+      <tr><td>R4</td><td><b>The stop hook does not know about questions or the session's goal.</b> It pushes after a question (6 times). A background server hides todo work. Another session's moves reset the budget (12 pushes in 12 stops). The same 890-byte text repeats.</td><td><span class="badge badge-warning">high</span></td><td>Change S1 with <code>./factory ask</code>. The hook checks the board before it names a background job. The budget counts this session's tickets only. The full text once, then one short line. <b>Before any change: 5 scenarios run on a live Claude Code and a live Codex session</b>, because no audit ran a live host.</td></tr>
+      <tr><td>R5</td><td><b>Heavy lock after a dead holder.</b> With 3 or more waiters at the same moment, two heavy checks ran together (6 of 25 rounds with 4 waiters). A killed holder's check runs on as an orphan.</td><td><span class="badge badge-warning">high, rare</span></td><td>The lock fix from the CLI report, the same fix for <code>withDirLock</code> (it has the same weakness), and the lock tied to the process group.</td></tr>
+      <tr><td>R6</td><td><b>Release guards do not hold.</b> A stale app bundle, a change with the same version, and a version with no notes all pass the tests. No CI. Pre-push only warns.</td><td><span class="badge badge-warning">high</span></td><td>One command <code>scripts/release.mjs</code> and a read-only <code>--check</code> in <code>npm test</code>. A mirror test for the bundle and the root hooks.</td></tr>
+      <tr><td>R7</td><td><b>The memory index is full</b> (120 of 120). The next decision cannot be recorded.</td><td><span class="badge badge-warning">high</span></td><td>The cap becomes a warning. Then the retires of section 4.</td></tr>
+      <tr><td>R8</td><td><b>Security gaps the first audits missed.</b> The usage-limit hand-off writes the agent's last 300 characters into a tracked ticket, and the board hook commits it. Ticket titles go word for word into hook push text. An agent can edit a hook, and nothing lists it. <code>npx -y lavish-axi</code> has no pinned version. An empty file in <code>todo/</code> comes back from <code>next</code> as work.</td><td><span class="badge badge-warning">high</span></td><td>The hand-off note carries the ticket state, not the transcript text. Titles are quoted as data. <code>status</code> lists edited hooks. Lavish is pinned. <code>next</code> skips an invalid ticket file and names it.</td></tr>
+      <tr><td>R9</td><td><b>Text against behavior.</b> "After the handoff line" never ends. The agreement says the opposite of D129. <code>skills enable</code> fails in a project. <code>browser-qa</code> names <code>slot take</code> with no name. <code>harness-cli</code> has 3 false statements. The README is false in many lines.</td><td>medium</td><td>Fix each line. A new message from the user ends "the user is gone".</td></tr>
+      <tr><td>R10</td><td><b>A second board in <code>madhoobing-harness-ui/</code></b> on v23, with 21 todo tickets and ids that collide with the root.</td><td>medium</td><td>Remove it. Keep its 25 done tickets as a record. Move the todo tickets that are still wanted.</td></tr>
+      <tr><td>R11</td><td>Smaller defects: <code>$</code> in a wait text corrupts the ticket header. Two <code>verify run</code> in one minute share a receipt. A plain <code>next</code> lifts your pause. The Codex hook fails with no git. <code>goal done</code> passes with an own ticket in progress. One flaky test. 17 small planted defects survive.</td><td>medium</td><td>One test and one fix each.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="text-sm opacity-80"><b>Kept as they are, after the review:</b> the two local command-guard rules (they exist because <code>pkill -f</code> once closed Docker and Chrome). A wait stays a hard stop: version 1 wanted to build a waiting ticket with its default, and that is dropped.</p>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">4. Decisions: make the record true</h2>
+  <ul class="list-disc pl-5">
+    <li>Of 120 live decisions, the harness follows 68 and violates 10. 28 are stale and 4 are duplicates.</li>
+    <li><b>Rewrite D016</b> ("guidelines, not gates") as the rule the harness really keeps: "A refusal only protects harness state or prevents harm that cannot be undone." That covers <code>goal done</code> with open work, the claim guard and the downgrade guard.</li>
+    <li><b>Supersede</b> D017 (the hook also pushes in-progress work), D019 (the <code>menu:</code> rule), D021 (the question rule of S1). <b>Retire</b> D075 (D107 replaced it).</li>
+    <li><b>Retire about 37 lines:</b> the cloud and Orbit decisions, 7 one-time tasks, the film briefs, the duplicates. First decide if cloud mode lives. If not, its code goes too (the keyword table that violates D012, the outbox, the cloud guard).</li>
+    <li>Remove this repo's decision ids from shipped CLI text. Remove the 70 stale lines under <code># Try it yourself</code>. Write this repo's own <code>## Checks</code> in <code>project.md</code> (D143).</li>
+  </ul>
+</section>
+
+<section class="space-y-4">
+  <h2 class="text-2xl font-semibold">5. Order of work, after the review</h2>
+  <p>Version 1 pushed 26 changes through a release path that the audit proved unsafe. The new order fixes the release path first. Each defect gets a test that fails first. Each step ends with <code>nice npm test</code>.</p>
   <div class="overflow-x-auto rounded-box border border-base-content/10">
   <table class="table">
-    <thead><tr><th>Id</th><th>Defect and proof</th><th>Proposed fix</th></tr></thead>
+    <thead><tr><th>Step</th><th>What</th><th>Why here</th></tr></thead>
     <tbody>
-      <tr><td><span class="badge badge-error">CLI-C1</span></td><td><b>One ticket goes to two live sessions.</b> <code>next</code> gave F001 to session 1 and to session 2. The second <code>ticket move F001 in-progress</code> said "this session holds it now (it was held by s1)", exit 0. Session 1 got no message. I reproduced it. Cause: <code>next</code> records no claim, and the takeover does not check that the old session is dead. A test (<code>factory.test.mjs:2433</code>) asserts the takeover, so it was intended once.</td><td><code>next</code> skips a ticket that another live session got from <code>next</code> in the last minutes. A takeover of a <b>live</b> session's ticket is refused unless <code>--force</code>. A takeover of a dead session stays as now. <b>Your decision: Q1.</b></td></tr>
-      <tr><td><span class="badge badge-error">UPD-C1</span></td><td><b>Update deletes a project's own lines in the skills list of <code>AGENTS.md</code>.</b> Real today: in the practice upgrade of my-marketing, 9 hand-written lines went, and 5 skills are no longer named. The report still says "kept as yours: AGENTS.md". my-marketing has no git. Cause: <code>writeRegion</code> (<code>factory.mjs:501</code>).</td><td>Update keeps each line in the region that names a skill folder which exists and is not a harness skill. A test with a hand-written line. <b>Do not update my-marketing before this.</b></td></tr>
-      <tr><td><span class="badge badge-error">UPD-C2</span></td><td>The settings merge drops a project's own hook command when it sits in a harness group or its script name ends like a harness hook (<code>engine.mjs</code>, <code>claude.mjs</code>). No real project has this case.</td><td>Match harness hooks by the full shipped command, not by the end of the name.</td></tr>
-      <tr><td><span class="badge badge-error">UPD-C3</span></td><td>Update overwrites a project's own <code>./factory</code> script. <code>init</code> has the guard, update does not.</td><td>The same guard in update.</td></tr>
-      <tr><td><span class="badge badge-error">UPD-C4</span></td><td>Update deletes a harness skill folder and copies it whole. A project's edits and added files in it go, with no warning. Skills have no shipped hashes.</td><td>Shipped hashes for skill files. An edited file is kept and reported, like <code>AGENTS.md</code>.</td></tr>
+      <tr><td><b>0. Today</b></td><td>R7 (the cap as a warning), R2 (the downgrade guard). Chrome off by default. Reinstall the app (F077 zoom).</td><td>Small, safe, and they unblock the rest.</td></tr>
+      <tr><td><b>1. Release path</b></td><td>R6: the release command, the mirror tests, the flaky test.</td><td>So each later change ships whole.</td></tr>
+      <tr><td><b>2. Speed and daily pain</b></td><td>R4 with S1 and S2 (questions, the live-host scenarios first). R3 with S3 (claims and parallel work). S4, S5, S6. R1 (update backup). R5 (heavy lock).</td><td>These are what you feel each day.</td></tr>
+      <tr><td><b>3. Record</b></td><td>Section 4, R9, R10.</td><td>The text and the decisions match the new behavior.</td></tr>
+      <tr><td><b>4. Rest</b></td><td>R8, R11.</td><td>Real, but they hurt less often.</td></tr>
+      <tr><td><b>5. Roll out</b></td><td>To every project, then a new time study with the same script.</td><td>The before and after numbers.</td></tr>
+      <tr><td><b>6. Later, with evals</b></td><td>A small set of behavior evals. Then a shorter agreement and a light path for small changes. The read-only <code>./factory audit</code> from the clean-up plan.</td><td>These change how agents behave, so they need a measure first.</td></tr>
     </tbody>
   </table>
   </div>
-</section>
-
-<section class="space-y-4">
-  <h2 class="text-2xl font-semibold">3. High defects</h2>
-  <div class="overflow-x-auto rounded-box border border-base-content/10">
-  <table class="table table-zebra">
-    <thead><tr><th>Id</th><th>Defect and proof</th><th>Proposed fix</th></tr></thead>
-    <tbody>
-      <tr><td>CLI-H1</td><td><b>The heavy-lock race is real and frequent.</b> After a holder dies, two heavy checks ran at one time in 42% of rounds with 4 waiters, 4.8% with 3, 0% with 2. I parked this in M17 as "low impact". That was wrong.</td><td>The lock folder (<code>withDirLock</code>) that fixed the slots in v29.</td></tr>
-      <tr><td>CLI-H2</td><td>When a heavy holder is killed, its check continues as an orphan, and the next heavy check starts beside it.</td><td>Run the check in its own process group and kill the group when the holder ends.</td></tr>
-      <tr><td>CLI-H3</td><td><code>slot take --session &lt;id&gt;</code> gave slot 5 to two callers. No heartbeat exists for that id, so the slot is never live.</td><td>Write a heartbeat for a <code>--session</code> id, or refuse the flag without one.</td></tr>
-      <tr><td>CLI-H4</td><td>Another session can move a live session's ticket to in-review or done, with no message.</td><td>Same rule as CLI-C1: refuse without <code>--force</code>.</td></tr>
-      <tr><td>CLI-H5</td><td><code>goal done</code> passes while the session's own ticket is in progress, when the ticket has no milestone.</td><td>Count tickets with no milestone.</td></tr>
-      <tr><td>HOOK-H1</td><td><b>A background task hides unstarted work</b> (Claude Code). With todo tickets and a running dev server, 5 stops gave only "Waiting on background work". Cause: <code>engine.mjs:241-278</code> returns before <code>next</code>.</td><td>A long-lived server is not a wait. Check <code>next</code> first, and name the job only when no other work exists.</td></tr>
-      <tr><td>HOOK-H2</td><td><b>A question to you is pushed</b>, up to 6 times, on all 4 hosts. The engine has no input for a question. Against D021 ("a question ends the turn").</td><td>A question is not a full stop. The agent records it on the ticket (<code>ticket wait</code> with its default) and continues the other work in the goal. The hook reads the board: when a ticket with no wait is left, it gives one short push to that ticket. When every ticket left waits on the answer, it is silent, and the agent asks all questions in one batch. After the handoff line, a wait that has a default is built with that default (today <code>next</code> skips it and nothing builds). <b>Q2.</b></td></tr>
-      <tr><td>HOOK-H3</td><td>Another session's ticket moves reset the push budget: 12 pushes in 12 stops on Codex. Cause: the board signature covers all sessions.</td><td>The signature covers this session's tickets only.</td></tr>
-      <tr><td>TEXT-H1</td><td><code>madhoobing-harness-ui/</code> has a version 30 agreement and a version 23 CLI and board. An agent there reads commands that do not exist, and its ticket ids B009-B015 collide with the root.</td><td>Remove the nested board. One board at the root. <b>Q3.</b></td></tr>
-      <tr><td>TEXT-H2</td><td>No rule says when "after the handoff line" ends. So "the user is gone, do not stop to ask" holds for the rest of the session, also when you are back. The command guard reads it the same way.</td><td>One sentence: a new message from the user ends it. The guard follows.</td></tr>
-      <tr><td>TEXT-H3</td><td><code>./factory skills enable &lt;name&gt;</code> fails inside a project (exit 2). The agreement and 2 skills tell the agent to run it.</td><td>Make it work from the project's CLI copy, or name the right command.</td></tr>
-      <tr><td>TEXT-H4</td><td><code>browser-qa</code> says <code>./factory slot take</code> with no name, so parallel agents get one number. Not tested live.</td><td>Add <code>--as &lt;name&gt;</code> to the skill line.</td></tr>
-      <tr><td>UPD-H1</td><td><b>No downgrade guard.</b> A version 26 harness set a version 30 project to 26. Then <code>slot</code> and <code>memory retire</code> failed. The installed app has 28, and 3 projects run 30.</td><td>Update and <code>skills sync</code> refuse when the project's version is newer.</td></tr>
-      <tr><td>UPD-H2</td><td>A kept agreement leaves a mixed install: v18 agreement text, v30 CLI, and a <code>project.md</code> that nothing imports.</td><td>Update says so clearly and prints the exact steps of <code>harness-rollout</code>.</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p class="text-sm opacity-80">27 medium and about 60 low findings are in the reports. The medium ones that I want in the same repair: a <code>$</code> in a wait text corrupts the ticket header (CLI-M1). Two <code>verify run</code> in one minute share a receipt, and a fail replaced a pass (CLI-M4). A plain <code>next</code> from any session lifts your pause (HOOK-M3). A failed <code>next --peek</code> runs a real <code>next</code> and deleted the goal-done marker (HOOK-M4). The Codex hook fails on every stop in a project with no git (HOOK-M6). <code>board-commit</code> can commit a force-added <code>credentials.md</code> when the git hooks path is not set (HOOK-M7). A correct long wait can lose the ticket, because the Claude stop hook does not refresh the heartbeat (TEXT-M).</p>
-</section>
-
-<section class="space-y-4">
-  <h2 class="text-2xl font-semibold">4. Decisions: the record no longer matches the harness</h2>
-  <p>The harness changed on purpose many times, and nobody updated the old decision. The index is also full (120 of 120), so the next decision cannot be recorded.</p>
-  <div class="overflow-x-auto rounded-box border border-base-content/10">
-  <table class="table table-zebra">
-    <thead><tr><th>Decision</th><th>What it says</th><th>What the harness does</th><th>Proposed</th></tr></thead>
-    <tbody>
-      <tr><td>D017</td><td>The stop hook blocks on unstarted work only</td><td>It also pushes in-progress and in-review work, 6 times (B030)</td><td>Supersede with the real rule</td></tr>
-      <tr><td>D016</td><td>Guidelines, not gates. <code>verify</code> removed</td><td><code>verify run</code> is back (D105). <code>goal done</code>, <code>memory add</code> at the cap and the command guard refuse</td><td>Supersede: name the few refusals that exist and why. <b>Q4</b></td></tr>
-      <tr><td>D008, D022</td><td>Say a thing once</td><td>The wait line repeats on each stop. The same 890-byte push repeats 6 times</td><td>Fix the hook: full text once, then one short line</td></tr>
-      <tr><td>D021</td><td>A question ends the turn</td><td>The hook pushes after a question (HOOK-H2)</td><td>Fix the hook</td></tr>
-      <tr><td>D075</td><td>The agent never reads <code>credentials.md</code></td><td>D107 lets it read a value to use it</td><td>Retire D075</td></tr>
-      <tr><td>D019</td><td><code>security-check</code> stays out of the skills list</td><td>It is in the list</td><td>Supersede with the <code>menu:</code> rule</td></tr>
-      <tr><td>D012</td><td>The CLI holds no judgement</td><td>A keyword table routes cloud questions</td><td>Keep. Note the one exception, or remove the table with the cloud mode</td></tr>
-      <tr><td>D129</td><td>A freed ticket returns to its own session</td><td>The CLI does. The agreement says the opposite (<code>AGENTS.md:63-64</code>)</td><td>Fix the agreement line, add a test</td></tr>
-      <tr><td>D138</td><td><code>red-team-review</code> ships in every project</td><td>This repo never had it, because it cannot run update on itself</td><td>Fix with the release command (section 6, step 3)</td></tr>
-      <tr><td>D143</td><td><code>project.md</code> names where each heavy check runs</td><td>This repo's own <code>project.md</code> has no <code>## Checks</code></td><td>Write it</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <ul class="list-disc pl-5">
-    <li><b>Retire, about 37 index lines:</b> 11 cloud and Orbit decisions (D081, D083, D090-D094, D098-D101) plus the older factory ones (D049, D051, D052, D056-D060, D063), 7 one-time tasks that are done (D086, D088, D097, D106, D110, D112, D128), D003, D002, D065, D071, the film briefs (D115, D125), a personal preference (D089), and the duplicates D020, D040, D043. Merge D084+D085, D095+D096, D102+D103. <b>Q5.</b></li>
-    <li>12 pairs of live decisions conflict. The retires above remove 9 of them.</li>
-    <li>The shipped CLI cites this repo's decision ids, for example "(D108)" in <code>help goal</code>. They mean nothing in another project. Remove them from shipped text.</li>
-    <li>About 70 lines of <code># Try it yourself</code> describe the cloud runner that D113 calls gone.</li>
-    <li>6 agreement rules have no decision behind them (Unslop, the 30-minute heartbeat, pixel perfection, <code>nice</code>, Surgical changes, "credentials grant access, not scope"). I propose one decision that names them.</li>
-  </ul>
-</section>
-
-<section class="space-y-4">
-  <h2 class="text-2xl font-semibold">5. Tests and release guards</h2>
-  <ul class="list-disc pl-5">
-    <li><b>Release guards do not hold.</b> All of these passed the guard tests: a CLI change with the same VERSION, a hook change with the lock rewritten at the same VERSION, a stale app bundle, a stale root <code>.factory/hooks</code>, a new VERSION with no notes line. Nothing forces <code>npm test</code> before a push.</li>
-    <li><b>17 of 29 smaller planted defects survived.</b> The ones that matter: pre-commit lets a tracked, changed <code>credentials.md</code> through. <code>cloud-guard</code> can block each Bash call on bad input. No test sends bad input to any hook. <code>slot free</code> can free another session's slot. <code>target run</code> can store a score when the score command fails.</li>
-    <li><b>One flaky test:</b> "verify run uses caffeinate" failed 2 of 5 runs. A PATH stub makes it pass 20 of 20.</li>
-    <li><b>93 assertions only match sentences</b> in the agreement and skills. They run no code. They freeze wording, and the byte cap rises with each feature.</li>
-    <li>One test run leaves 553 temp folders. One test uses the real machine lock.</li>
-  </ul>
-</section>
-
-<section class="space-y-4">
-  <h2 class="text-2xl font-semibold">6. Proposed order of repair</h2>
-  <p>Four milestones. Each defect gets a test that fails first. Each milestone ends with <code>nice npm test</code> and a blind check. Nothing rolls to a project before step 3 is done.</p>
-  <div class="overflow-x-auto rounded-box border border-base-content/10">
-  <table class="table">
-    <thead><tr><th>Step</th><th>What</th><th>Why this order</th></tr></thead>
-    <tbody>
-      <tr><td><b>1. Safety</b><br>v31</td><td>The 5 critical defects, the 14 high defects, and the 7 medium ones named in section 3.</td><td>These can lose content or give wrong work to an agent today.</td></tr>
-      <tr><td><b>2. Record</b></td><td>Section 4: supersede and retire decisions, fix the 2 agreement lines, write this repo's <code>project.md</code> checks, remove the nested board.</td><td>Frees the index and makes the record true before more changes.</td></tr>
-      <tr><td><b>3. Release</b><br>v32</td><td>One command <code>scripts/release.mjs</code> that bumps the version, writes hashes, mirrors, the template lock and the app bundle, and runs update on this repo. A read-only <code>--check</code> in <code>npm test</code> and pre-push. Tests for hook bad input and the surviving planted defects. The flaky test fixed.</td><td>So a release cannot go out half done. After this, roll out to all projects.</td></tr>
-      <tr><td><b>4. Design</b><br>needs your choices</td><td>The design review (opinion, section 7) and the clean-up mechanism from the earlier plan (<code>codebase-hygiene.html</code>: audit, prune, retire rule, session grading).</td><td>These change how agents behave. They need a way to measure the effect first.</td></tr>
-    </tbody>
-  </table>
-  </div>
-</section>
-
-<section class="space-y-4">
-  <h2 class="text-2xl font-semibold">7. Design review (opinion, not proven defects)</h2>
-  <p>One agent worked as a new agent on 3 tasks and compared the harness with the published guidance of Anthropic and OpenAI. It ran no agent trials.</p>
-  <div class="grid lg:grid-cols-2 gap-4">
-    <div class="card card-border bg-base-200"><div class="card-body">
-      <h3 class="card-title">What it found</h3>
-      <ul class="list-disc pl-5">
-        <li>A small bug costs 10 to 13 tool calls and about 9,000 tokens of reading before the fix. The agreement never says if a small bug needs a ticket.</li>
-        <li>The agreement is 351 lines and 21.6 KB. Anthropic's target is under 200 lines. About 55% is not needed in a typical session.</li>
-        <li>Almost no rule gives its reason.</li>
-        <li><code>next</code> skips a wait that names a default, so nothing ever builds with that default.</li>
-        <li>A new session does not get the board state. The recovery hook runs only after a compaction.</li>
-        <li>Your <code>~/.claude/CLAUDE.md</code> contradicts the agreement on verification, plan mode, where memory lives and pages.</li>
-      </ul>
-    </div></div>
-    <div class="card card-border bg-base-200"><div class="card-body">
-      <h3 class="card-title">Its top changes</h3>
-      <ol class="list-decimal pl-5">
-        <li>Behavior evals as the gate for agreement text, in place of wording tests and the byte cap.</li>
-        <li>Cut the agreement to about 9 KB. Move the rest into skills.</li>
-        <li>A named light path for a small change.</li>
-        <li>The board state at session start (touches D134).</li>
-        <li>Build a wait that has a default with that default.</li>
-        <li>Short CLI help, and <code>harness-cli</code> from 17 KB to 6 KB.</li>
-      </ol>
-      <p><b>Do not change:</b> the board as files, <code>next</code> with its exact next command, the stop hook design, the one "Questions and defaults" section, blind verification, the exit-code-0 rule.</p>
-    </div></div>
-  </div>
-</section>
-
-<section class="space-y-4" id="skills">
-  <h2 class="text-2xl font-semibold">8. Skills and browser tools (added 11 Nov)</h2>
-  <p>Your question: why do agents always call claude-in-chrome, and are the skills in the harness and on this machine in good order? I read both Claude configs, every skill folder, and all session transcripts (10.7 GB). Nothing changed.</p>
-
-  <div class="card card-border bg-base-200"><div class="card-body">
-    <h3 class="card-title">Why agents reach for claude-in-chrome</h3>
-    <ul class="list-disc pl-5">
-      <li>The cause is a Claude Code setting, not the harness: <code>claudeInChromeDefaultEnabled</code> is <code>true</code> in <code>~/.claude.json</code> and <code>~/.claude-work/.claude.json</code>.</li>
-      <li>With it on, each session gets a long "Claude in Chrome" section in its instructions, about 30 Chrome tools and a <code>claude-in-chrome</code> skill.</li>
-      <li>The transcripts hold no completed Chrome tool call. So the agents start to load it and then use something else. It costs context and attention in every session.</li>
-    </ul>
-  </div></div>
-
-  <h3 class="text-xl font-semibold">Five browser and screen tools today</h3>
-  <div class="overflow-x-auto rounded-box border border-base-content/10">
-  <table class="table table-zebra">
-    <thead><tr><th>Tool</th><th>What it is for</th><th>From</th><th>Use in transcripts</th><th>Proposed</th></tr></thead>
-    <tbody>
-      <tr><td><code>browser</code> skill</td><td><b>Show a page to you.</b> The agent writes a url into <code>.factory/state/browser.url</code>, and the Harness app opens it. The agent does not look at the page.</td><td>Harness</td><td>38 mentions</td><td>Keep</td></tr>
-      <tr><td><code>browser-qa</code> skill</td><td><b>The agent tests the app itself.</b> It drives a hidden browser with <code>playwright-cli</code>: clicks, checks, takes screenshots as proof. You see nothing on your screen.</td><td>Harness</td><td>246 mentions, <code>playwright-cli</code> 934</td><td>Keep. This is the one test path.</td></tr>
-      <tr><td>Playwright MCP, 2 servers (<code>playwright</code>, <code>playwright-headless</code>)</td><td>The same work as <code>browser-qa</code>, as tools.</td><td>Your global setup</td><td>235 calls</td><td>Keep the headless one or none. Remove the headed one: it opens windows on your screen.</td></tr>
-      <tr><td><code>claude-in-chrome</code></td><td>Drives your real Chrome, with your logins.</td><td>Claude Code setting</td><td>0 calls</td><td>Off by default. Start it for one session with <code>claude --chrome</code>.</td></tr>
-      <tr><td><code>agent-desktop</code> skill</td><td>Drives native desktop apps (macOS, Windows, Linux) through the accessibility tree.</td><td>Global, new on 7 Nov</td><td>4 mentions</td><td><b>Not in the harness.</b> See below.</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <div class="card card-border bg-base-200"><div class="card-body">
-    <h3 class="card-title">agent-desktop: in the harness or not?</h3>
-    <p><b>Recommended: no.</b> Keep it as a global skill, and let a project that has a desktop app name it in its <code>.factory/project.md</code>.</p>
-    <ul class="list-disc pl-5">
-      <li>Almost all harness projects are web apps. <code>browser-qa</code> covers them. A skill in the harness costs a line in every project's agreement.</li>
-      <li>It acts on the apps of your real desktop while you work. A wrong click lands in your own windows. The harness has no rule for that yet.</li>
-      <li>It depends on a binary that the harness does not install (D015: nothing is installed globally), and its text changes with that binary.</li>
-      <li>The one harness project with a desktop app is the Harness app itself. It already has Electron checks that run a hidden test instance (<code>scripts/*-check.mjs</code>).</li>
-    </ul>
-  </div></div>
-
-  <h3 class="text-xl font-semibold">Global skills</h3>
-  <div class="overflow-x-auto rounded-box border border-base-content/10">
-  <table class="table table-zebra">
-    <thead><tr><th>Finding</th><th>Detail</th><th>Proposed</th></tr></thead>
-    <tbody>
-      <tr><td>Count and cost</td><td>54 in <code>~/.claude/skills</code>, 48 in <code>~/.claude-work/skills</code>, 26 in <code>~/.agents/skills</code>, 19 in <code>~/.codex/skills</code>. The descriptions cost about 23.5 KB (about 6,000 tokens) in each session, before the Vercel plugin (about 40 skills).</td><td>Archive what is not used</td></tr>
-      <tr><td>Broken links</td><td><code>beyon-doc</code> and <code>beyon-slides</code> (both Claude folders), <code>beyon-doc</code> (Codex), <code>claude-animation</code>.</td><td>Delete the 4 links</td></tr>
-      <tr><td>Copies that differ</td><td><code>hyperframes*</code>, <code>general-video</code>, <code>media-use</code>, <code>orlan*</code>: up to 3 versions across the folders. <code>hyperframes</code> is 6 KB in one and 20 KB in another.</td><td>One source folder, links from the others</td></tr>
-      <tr><td>Same work, several skills</td><td>3 architecture-diagram skills, 4 slide skills, 5 recording skills (<code>app-walkthrough</code>, <code>playwright-video-recorder</code>, <code>record-demo</code>, <code>web-proof-recorder</code>, <code>app-shots</code>).</td><td>You pick one of each group</td></tr>
-      <tr><td>Greedy descriptions</td><td><code>agent-reach</code>: "MUST USE" for any search or url. <code>hyperframes</code>: "Mandatory entry point" for any video. <code>gpt-image-2</code>: any image request.</td><td>Rewrite to say when to use, without "must"</td></tr>
-      <tr><td>Almost never used</td><td>About 25 skills with 0 to 2 mentions in all transcripts, for example <code>tauri-v2</code>, <code>rust-best-practices</code>, <code>shipper</code>, <code>landing-glowup</code>, <code>receipt-reconciliation</code>, <code>composio-cli</code>, <code>data-visualizer</code>, <code>upload-youtube-vm</code>.</td><td>Move to <code>~/.claude/skills-archive/</code>. I show the exact list first.</td></tr>
-    </tbody>
-  </table>
-  </div>
-
-  <h3 class="text-xl font-semibold">Harness skills</h3>
-  <ul class="list-disc pl-5">
-    <li>They are the most used skills on the machine: <code>harness-cli</code> 506 mentions, <code>grill</code> 291, <code>browser-qa</code> 246, <code>verify</code> 160, <code>design-mock</code> 124, <code>parallel-agents</code> 100.</li>
-    <li>Agents called the Skill tool only 33 times. They read the <code>SKILL.md</code> file, as the agreement tells them.</li>
-    <li>The plugin <code>madhoobing-harness-ui</code> lists 12 harness skills a second time in each session. Remove the plugin's copy.</li>
-    <li>From the audit: <code>security-check</code> names the retired <code>secrets</code> skill. <code>harness-cli</code> has 3 false statements. <code>unslop</code> and <code>simple-english</code> both own "docs". Several skills fail the lint. <code>lavish</code> and <code>writing-for-agents</code> are in no list. These go into repair step 1.</li>
-    <li>New for the harness: one line in the agreement that names the browser path. "Show a page with <code>browser</code>. Test a UI with <code>browser-qa</code>. Do not use other browser tools unless <code>project.md</code> names them."</li>
-  </ul>
+  <p class="text-sm opacity-80"><b>Out of this plan</b> (the reviewer's advice, and I agree): the global skills clean-up, session grading, the prune command, <code>agent-desktop</code> in the harness, and the browser line in the agreement. The data shows no problem that they solve now. I keep only "Chrome off by default", because it costs context in each session.</p>
 </section>
 
 <section class="space-y-4" id="questions">
@@ -272,18 +158,15 @@
   <table class="table">
     <thead><tr><th>#</th><th>Question</th><th>Recommended</th></tr></thead>
     <tbody>
-      <tr><td>Q0</td><td>Approve steps 1 to 3 of section 6?</td><td>Yes. Start with step 1 now.</td></tr>
-      <tr><td>Q1</td><td>Two sessions, one ticket: can a session take a ticket from a <b>live</b> session?</td><td>No. Refuse unless <code>--force</code>. A dead session's ticket is free as now.</td></tr>
-      <tr><td>Q2</td><td>A question to you: full stop, or work on while it waits? (your idea of 11 Nov)</td><td>Work on. The agent records the question and does the other work. It stops, with all questions in one batch, only when every ticket left needs an answer. Then the hook is silent. D021 gets this wording.</td></tr>
-      <tr><td>Q3</td><td>The second board inside <code>madhoobing-harness-ui/</code> (v23, 7 old todo tickets)?</td><td>Remove it. Move tickets that are still wanted to the root board.</td></tr>
-      <tr><td>Q4</td><td>"Guidelines, not gates" (D016): the harness has 4 refusals now (<code>goal done</code> with open work, <code>memory add</code> at the cap, the command guard after the handoff, <code>verify run</code>). Keep them?</td><td>Keep <code>goal done</code> and <code>verify run</code>. Make the memory cap a warning. Limit the command guard to cloud mode.</td></tr>
-      <tr><td>Q5</td><td>Retire the 37 decisions in section 4? The cloud ones rest on D113 ("runner likely destroyed").</td><td>Yes, if the cloud runner is really gone. Tell me if it is not.</td></tr>
-      <tr><td>Q6</td><td>Step 4, the design changes: plan them after step 3, or drop?</td><td>Plan after step 3. Start with a small eval set, so each text change is measured.</td></tr>
-      <tr><td>Q8</td><td>Turn claude-in-chrome off by default in both Claude configs? (section 8)</td><td>Yes.</td></tr>
-      <tr><td>Q9</td><td>Browser tools: keep <code>browser</code> and <code>browser-qa</code> as the harness path, add the one agreement line, and remove the headed Playwright MCP server?</td><td>Yes.</td></tr>
-      <tr><td>Q10</td><td><code>agent-desktop</code> in the harness?</td><td>No. Keep it global. A desktop project names it in its <code>project.md</code>.</td></tr>
-      <tr><td>Q11</td><td>Global skills: delete the 4 broken links, make one source folder, soften the 3 greedy descriptions, archive the unused ones (list first), and pick one skill per duplicate group?</td><td>Yes to the first three. I send the archive list and the groups for your choice.</td></tr>
-      <tr><td>Q7</td><td>Still open from the earlier page: reinstall the app (artifact zoom F077 is not live), harness F017 (nine Orbit branches), 7 milestones that wait for your acceptance, rollout to the other projects.</td><td>Reinstall now. Drop F017. Accept orlan M27-M30 and Agentic-lab M35. Roll out after step 3.</td></tr>
+      <tr><td>Q1</td><td>Approve the order of work in section 5, steps 0 to 5?</td><td>Yes. I start step 0 at once.</td></tr>
+      <tr><td>Q2</td><td>S1: a question does not stop other work, and <code>./factory ask</code> holds a question with no ticket. Confirm?</td><td>Yes. This is your idea, made safe for a plan that waits for approval.</td></tr>
+      <tr><td>Q3</td><td>S2: the app notifies you when an agent needs you. This adds no hook, but D134 says "no new hooks", so I ask.</td><td>Yes.</td></tr>
+      <tr><td>Q4</td><td>R3: a session cannot take a live session's ticket.</td><td>Yes, with the cases in R3.</td></tr>
+      <tr><td>Q5</td><td>Is the cloud runner really gone (D113 says "likely")? If yes, I retire the cloud decisions and remove the cloud-mode code.</td><td>Tell me. If you are not sure, I retire the decisions and keep the code.</td></tr>
+      <tr><td>Q6</td><td>Turn claude-in-chrome off by default in both Claude configs?</td><td>Yes. <code>claude --chrome</code> starts it for one session.</td></tr>
+      <tr><td>Q7</td><td>Reinstall the app now (artifact zoom, harness v30)? Harness restarts, your agents keep running.</td><td>Yes.</td></tr>
+      <tr><td>Q8</td><td>R10: remove the second board in <code>madhoobing-harness-ui/</code>?</td><td>Yes.</td></tr>
+      <tr><td>Q9</td><td>Still open from before: harness F017 (nine Orbit branches), and 7 milestones that wait for your acceptance (orlan M16, M27-M30, Agentic-lab M35, M46).</td><td>Drop F017. Accept M27-M30 and M35. Keep M16 and M46 open.</td></tr>
     </tbody>
   </table>
   </div>
