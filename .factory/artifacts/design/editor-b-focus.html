@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-variant="b">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harness - forge - Files (Focus)</title>
+<style>
+/* Tokens copied from madhoobing-harness-ui/src/renderer/src/styles.css */
+:root{
+  --violet-500:#6B5CFF;--violet-400:#8A7DFF;--violet-600:#5546E8;
+  --work:#17C4A0;--wait:#FFB020;--fail:#FF5C5C;--idle:#8A93A3;
+  --r-sm:6px;--r-md:9px;--r-lg:14px;--r-full:999px;
+  --dur:.16s;--ease:cubic-bezier(.2,.7,.3,1);
+  --f-sans:ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;
+  --f-mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --ed-fs:12.5px;--ed-lh:20px;
+}
+[data-theme="dark"]{
+  --bg:#0E1013;--surface:#15181D;--raised:#1B1F26;--sunken:#0A0C0F;
+  --line:#252A33;--line-soft:#1D222A;
+  --text:#E8EBF1;--text-2:#A8B0BF;--text-3:#727B8B;
+  --accent:var(--violet-400);--accent-bg:#6B5CFF1F;--accent-line:#6B5CFF4D;
+  --shadow:0 1px 2px #0007,0 8px 24px -12px #000A;--pop:0 2px 6px #0008,0 24px 60px -18px #000D;
+  --track:#22262E;
+  --t-c:#69738A;--t-k:#A99BFF;--t-s:#5FD3B3;--t-n:#F5B95F;--t-p:#7DB7FF;--t-g:#F28FAD;--t-f:#F4F6FB;
+  --guide:#FFFFFF10;--cur:#FFFFFF07;--sel:#6B5CFF59;--find:#FFB02038;--find-on:#FFB02099;
+  --add:#17C4A01C;--add-strong:#17C4A0;--del:#FF5C5C1C;--del-strong:#FF5C5C;--add-text:#5FD3B3;--del-text:#FF8B8B;--warn-text:#FFB020;
+}
+[data-theme="light"]{
+  --bg:#F6F7F9;--surface:#FFFFFF;--raised:#FFFFFF;--sunken:#EDEFF3;
+  --line:#E1E5EC;--line-soft:#EDF0F5;
+  --text:#12151A;--text-2:#525B6B;--text-3:#7C8494;
+  --accent:var(--violet-600);--accent-bg:#6B5CFF14;--accent-line:#6B5CFF3D;
+  --shadow:0 1px 2px #0f172a0d,0 8px 24px -14px #0f172a26;--pop:0 2px 6px #0f172a14,0 24px 60px -20px #0f172a4d;
+  --track:#E7EAF0;
+  --t-c:#8A93A3;--t-k:#5546E8;--t-s:#0A7F68;--t-n:#A85F00;--t-p:#1D5FBF;--t-g:#B93463;--t-f:#12151A;
+  --guide:#0F172A12;--cur:#0F172A08;--sel:#6B5CFF40;--find:#FFB02045;--find-on:#FFB020B0;
+  --add:#17C4A021;--add-strong:#0E9E80;--del:#FF5C5C1F;--del-strong:#E04545;--add-text:#0A7F68;--del-text:#C23030;--warn-text:#9A6400;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 13.5px/1.5 var(--f-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+#app{height:100vh;display:flex;flex-direction:column;background:var(--bg)}
+.sim-narrow body{background:var(--sunken)}
+.sim-narrow #app{width:620px;margin:0 auto;border-inline:1px solid var(--line);box-shadow:var(--pop)}
+
+/* app frame */
+.topbar{height:46px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+.lights{display:flex;gap:8px;margin-right:12px}.lights i{width:12px;height:12px;border-radius:50%;background:var(--track);border:1px solid var(--line)}
+.mark{display:flex;align-items:center;gap:8px;padding-right:4px}
+.mark-logo{width:24px;height:24px;border-radius:7px;background:linear-gradient(140deg,#8A7DFF,#5546E8);box-shadow:0 2px 8px -2px #6B5CFF66;display:grid;place-items:center;color:#fff}
+.mark-name{font-weight:600;letter-spacing:-.2px;font-size:13px}
+.dim3{color:var(--text-3)}.tb-sep{width:1px;height:20px;background:var(--line);margin:0 2px}.spacer{flex:1}
+.searchbtn{display:flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 9px;border:1px solid var(--line);border-radius:var(--r-md);color:var(--text-3);background:var(--bg);min-width:200px;transition:border-color var(--dur) var(--ease)}
+.searchbtn:hover{border-color:var(--accent-line);color:var(--text-2)}
+.kbd{font:600 10px/1 var(--f-mono);padding:3px 5px;border-radius:4px;background:var(--track);color:var(--text-3);border:1px solid var(--line-soft);white-space:nowrap}
+.iconbtn{width:28px;height:28px;border-radius:var(--r-md);display:grid;place-items:center;color:var(--text-2);flex:none;transition:background var(--dur) var(--ease),color var(--dur) var(--ease);font:600 11px/1 var(--f-mono)}
+.iconbtn:hover{background:var(--track);color:var(--text)}
+.iconbtn[aria-pressed="true"]{background:var(--accent-bg);color:var(--accent)}
+.btn{height:28px;padding:0 11px;border-radius:var(--r-md);font-weight:550;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);white-space:nowrap;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.btn:hover{background:var(--track)}
+.btn-primary{background:var(--violet-500);border-color:var(--violet-500);color:#fff}.btn-primary:hover{background:var(--violet-600);border-color:var(--violet-600)}
+.btn-ghost{border-color:transparent;background:none;color:var(--text-2)}.btn-ghost:hover{background:var(--track);color:var(--text)}
+.btn-sm{height:24px;padding:0 9px;font-size:11.5px}
+.btn-flat{font:550 11px/1 var(--f-sans);color:var(--text-3);padding:3px 4px;border-radius:4px}.btn-flat:hover{color:var(--text)}
+.dot{width:7px;height:7px;border-radius:var(--r-full);flex:none;position:relative}
+.dot-work{background:var(--work)}.dot-work::after{content:"";position:absolute;inset:-4px;border-radius:var(--r-full);border:1.5px solid var(--work);opacity:.35;animation:pulse 2.4s var(--ease) infinite}
+@keyframes pulse{0%{transform:scale(.7);opacity:.5}70%{transform:scale(1.25);opacity:0}100%{opacity:0}}
+.dot-wait{background:var(--wait)}
+.chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:var(--r-sm);font:550 11px/1 var(--f-mono);background:var(--track);color:var(--text-2);white-space:nowrap}
+.swatch{width:8px;height:8px;border-radius:2.5px;flex:none}
+.scroll{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.scroll::-webkit-scrollbar{width:10px;height:10px}
+.scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px;border:2.5px solid transparent;background-clip:content-box}
+.scroll::-webkit-scrollbar-thumb:hover{background:var(--text-3);background-clip:content-box}
+.scroll::-webkit-scrollbar-corner{background:transparent}
+.count{font:600 10.5px/1 var(--f-mono);padding:3px 5px;border-radius:var(--r-sm);background:var(--track);color:var(--text-3)}
+.eyebrow{font:600 10.5px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.eyebrow .rule{flex:1;height:1px;background:var(--line-soft)}
+.seg{display:flex;padding:2px;background:var(--track);border-radius:var(--r-md);gap:2px}
+.seg button{height:24px;padding:0 10px;border-radius:6px;font-size:11.5px;font-weight:550;color:var(--text-3);display:flex;align-items:center;gap:6px;white-space:nowrap;transition:all var(--dur) var(--ease)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.tabs{height:38px;flex:none;display:flex;align-items:center;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--surface)}
+.tab{height:26px;padding:0 10px;border-radius:var(--r-md);font-size:12.5px;font-weight:550;color:var(--text-3);display:flex;align-items:center;gap:7px;white-space:nowrap;transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
+.tab:hover{background:var(--track);color:var(--text-2)}
+.tab[aria-selected="true"]{background:var(--accent-bg);color:var(--accent)}
+.tab .badge{font:600 10px/1 var(--f-mono);background:var(--track);padding:2.5px 5px;border-radius:4px;color:var(--text-3)}
+.tabs .chip{margin-left:4px}
+#tour-btn{height:22px;padding:0 8px;margin:0 6px;border:1px dashed var(--line);border-radius:var(--r-full);font:550 11px/1 var(--f-sans);color:var(--text-3);display:flex;align-items:center;gap:5px;white-space:nowrap}
+#tour-btn:hover{color:var(--text);border-color:var(--text-3)}
+
+/* files panel basics */
+.files{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.wb{flex:1;min-height:0;display:flex;position:relative}
+.center{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.groups{flex:1;min-height:0;display:flex}
+
+/* tree */
+.tree{display:flex;flex-direction:column;min-height:0;background:var(--surface)}
+.tree-head{flex:none;padding:8px;border-bottom:1px solid var(--line-soft);display:flex}
+.tree-note{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;font-size:11.5px;color:var(--text-2);background:var(--accent-bg);border-bottom:1px solid var(--line-soft)}
+.tree-note span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree-body{flex:1;min-height:0;padding:6px 6px 14px;overflow-y:auto;overflow-x:hidden}
+.tnode{display:flex;align-items:center;gap:5px;height:24px;padding-right:8px;border-radius:var(--r-sm);font-size:12.5px;color:var(--text-2);width:100%;text-align:left;white-space:nowrap;overflow:hidden}
+.tnode:hover{background:var(--track);color:var(--text)}
+.tnode:focus-visible{outline-offset:-2px}
+.tnode[aria-current="true"]{background:var(--accent-bg);color:var(--accent);font-weight:550}
+.tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.twist{width:13px;flex:none;display:grid;place-items:center;color:var(--text-3);transition:transform var(--dur) var(--ease)}
+.tnode[aria-expanded="true"] .twist{transform:rotate(90deg)}
+.ticon{flex:none;display:grid;place-items:center;color:var(--text-3)}
+.tlock{color:var(--text-3);flex:none}
+.tree-empty{color:var(--text-3);font-size:12px;padding:10px}
+.udot{width:7px;height:7px;border-radius:50%;background:var(--text-2);flex:none}
+.tnode.dirty .tname{color:var(--text)}
+.gmark{font:600 10px/1 var(--f-mono);color:var(--warn-text);flex:none;width:12px;text-align:center}
+.ft{flex:none;width:17px;height:14px;display:grid;place-items:center;font:700 8.5px/1 var(--f-mono);letter-spacing:-.2px;border-radius:3px;color:var(--text-3)}
+.ft-python{color:var(--t-p)}.ft-ts{color:var(--t-k)}.ft-json{color:var(--t-n)}.ft-yaml{color:var(--t-g)}.ft-md{color:var(--text-2)}.ft-docker{color:var(--t-s)}.ft-sh,.ft-toml{color:var(--text-3)}
+.ft-bin{color:var(--text-3);border:1px solid var(--line)}
+
+/* editor group */
+.grp{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg);position:relative}
+.grp + .grp{border-left:1px solid var(--line)}
+.g-head{flex:none;height:34px;display:flex;align-items:stretch;background:var(--surface);border-bottom:1px solid var(--line)}
+.g-lead,.g-acts{display:flex;align-items:center;gap:2px;flex:none}
+.g-acts{padding:0 6px 0 4px}.g-lead:not(:empty){padding:0 2px 0 6px}
+.g-more{align-self:center;margin-left:2px}
+.g-tabs{flex:1;min-width:0;display:flex;overflow-x:auto;scrollbar-width:none}
+.g-tabs::-webkit-scrollbar{display:none}
+.etab{flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 10px;max-width:220px;font-size:12px;color:var(--text-3);border-right:1px solid var(--line-soft);cursor:pointer;position:relative;user-select:none}
+.etab:hover{color:var(--text-2);background:var(--bg)}
+.etab[aria-selected="true"]{background:var(--bg);color:var(--text)}
+.etab[aria-selected="true"]::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--text-3)}
+.grp.active .etab[aria-selected="true"]::before{background:var(--accent)}
+.etab[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--bg)}
+.etab:focus-visible{outline-offset:-2px}
+.etab-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.etab-x{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:var(--text-3);flex:none;opacity:0}
+.etab-x .udot{display:none}
+.etab:hover .etab-x,.etab[aria-selected="true"] .etab-x,.etab:focus-visible .etab-x{opacity:1}
+.etab-x:hover{background:var(--track);color:var(--text)}
+.etab.dirty .etab-x{opacity:1}
+.etab.dirty .etab-x .udot{display:block}.etab.dirty .etab-x svg{display:none}
+.etab.dirty .etab-x:hover .udot{display:none}.etab.dirty .etab-x:hover svg{display:block}
+.g-crumbs{flex:none;height:24px;display:flex;align-items:center;gap:1px;padding:0 10px;font-size:11.5px;color:var(--text-3);overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--line-soft)}
+.grp.empty .g-crumbs{display:none}
+.crumb{padding:2px 4px;border-radius:4px;color:var(--text-3);display:inline-flex;align-items:center;gap:5px}
+button.crumb:hover{color:var(--text);background:var(--track)}
+.crumb.last{color:var(--text-2)}.csep{color:var(--text-3);opacity:.6}
+.g-bar:empty{display:none}
+.g-notice{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--surface);font-size:12.5px;flex-wrap:wrap}
+.g-notice.err{box-shadow:inset 3px 0 0 var(--fail)}.g-notice.err .n-ic{color:var(--fail)}
+.g-notice.warn{box-shadow:inset 3px 0 0 var(--wait)}.g-notice.warn .n-ic{color:var(--wait)}
+.n-text{flex:1;min-width:200px;display:flex;flex-direction:column}.n-text span{color:var(--text-2);font-size:12px}
+.n-acts{display:flex;gap:6px;flex-wrap:wrap}
+.g-main{flex:1;min-height:0;position:relative}
+.g-view,.g-over,.g-state{position:absolute;inset:0}
+.g-over,.g-state{overflow:auto}
+
+/* editor surface */
+.ev-probe{position:absolute;visibility:hidden;white-space:pre;font:var(--ed-fs)/var(--ed-lh) var(--f-mono)}
+.g-view{display:flex}
+.ev-scroll{flex:1;min-width:0;overflow:auto;position:relative;overscroll-behavior:contain}
+.wrap>.ev-scroll{overflow-x:hidden;overflow-y:scroll}
+.ev-size{display:flex;position:relative;min-width:100%;width:max-content}
+.ev-gut{position:sticky;left:0;z-index:4;flex:none;background:var(--bg);font:var(--ed-fs)/var(--ed-lh) var(--f-mono);font-variant-numeric:tabular-nums;color:var(--text-3)}
+.gn{position:absolute;right:0;left:0;padding-right:16px;text-align:right;height:var(--ed-lh);opacity:.75}
+.gn.cur{color:var(--text);opacity:1}
+.gn.m-add::before,.gn.m-del::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:3px;border-radius:2px;background:var(--add-strong)}
+.gn.m-del::before{top:auto;bottom:-3px;height:6px;width:6px;left:3.5px;border-radius:50%;background:var(--del-strong)}
+.ev-body{position:relative;min-width:0}
+.ev-dec,.ev-lines{position:absolute;inset:0;pointer-events:none}
+.ev-lines,.ev-ta{font:var(--ed-fs)/var(--ed-lh) var(--f-mono);font-variant-ligatures:none;tab-size:4;letter-spacing:0}
+.ln{position:absolute;left:0;white-space:pre;color:var(--text)}
+.wrap .ln{white-space:break-spaces;line-break:anywhere;right:0}
+.ev-ta{position:absolute;left:0;top:0;width:100%;margin:0;padding:0;border:0;outline:0;resize:none;overflow:hidden;background:transparent;color:transparent;caret-color:var(--text);white-space:pre;z-index:3;display:block}
+.wrap .ev-ta{white-space:break-spaces;line-break:anywhere}
+.ev-ta::selection{background:var(--sel);color:transparent}
+.ev-ta:focus-visible{outline:0}
+.ig{position:absolute;left:0;top:0;bottom:0;background-image:linear-gradient(to right,var(--guide) 1px,transparent 1px);text-decoration:none}
+.ln i,.pv-ln i,.dl i{font-style:normal}
+i.c{color:var(--t-c);font-style:italic!important}i.k{color:var(--t-k)}i.s{color:var(--t-s)}i.n{color:var(--t-n)}i.p,i.t{color:var(--t-p)}i.g{color:var(--t-g)}i.f{color:var(--t-f)}
+i.v{color:var(--t-n)}i.h{color:var(--accent);font-weight:700}i.b{font-weight:700}i.e{font-style:italic!important}
+.d-cur{position:absolute;left:0;right:0;background:var(--cur)}
+.d-find{position:absolute;background:var(--find);border-radius:2px}
+.d-find.on{background:var(--find-on);outline:1px solid var(--wait)}
+.d-br{position:absolute;outline:1px solid var(--text-3);border-radius:2px;background:var(--track)}
+.d-sq{position:absolute;border-bottom:2px dotted var(--wait)}.d-sq.err{border-bottom:2px dotted var(--fail)}
+.d-note{position:absolute;white-space:nowrap;font:italic 11.5px/var(--ed-lh) var(--f-sans);color:var(--text-3);opacity:.9}
+.d-flash{position:absolute;left:0;right:0;background:var(--add);animation:flash 1.6s ease-out forwards}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+.g-view:focus-within .d-cur{box-shadow:inset 0 1px 0 var(--line-soft),inset 0 -1px 0 var(--line-soft)}
+
+/* find */
+.g-find{position:absolute;top:8px;right:22px;z-index:8;display:flex;align-items:center;gap:2px;padding:4px 4px 4px 6px;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--pop)}
+.f-in{width:190px;height:24px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 8px;font-size:12px;outline:0}
+.f-in:focus{border-color:var(--accent)}
+.f-count{font-size:11px;color:var(--text-3);min-width:78px;text-align:center;white-space:nowrap}.f-count.none{color:var(--del-text)}
+.g-find .iconbtn{width:24px;height:24px;border-radius:6px}
+
+/* states */
+.state{max-width:420px;margin:0 auto;padding:64px 20px 40px;text-align:center}
+.state-glyph{width:44px;height:44px;border-radius:13px;background:var(--track);color:var(--text-2);display:grid;place-items:center;margin:0 auto 14px}
+.state h3{margin:0 0 6px;font-size:15px;letter-spacing:-.2px;overflow-wrap:anywhere}
+.state p{margin:0 0 16px;color:var(--text-3);font-size:12.5px}
+.state-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.state-empty{text-align:left;max-width:380px}
+.state-empty .state-glyph{margin-left:0}
+.launch{display:flex;flex-direction:column;gap:2px;margin:0 -8px 22px}
+.launch-row{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:var(--r-sm);font-size:12.5px;color:var(--text-2);text-align:left;min-width:0}
+.launch-row:hover{background:var(--track);color:var(--text)}
+.launch-row span{flex:none}.launch-row .kbd{margin-left:auto}
+.launch-row em{font-style:normal;color:var(--text-3);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.loading{height:100%;display:flex;flex-direction:column}
+.load-bar{flex:none;padding:12px 16px 10px;border-bottom:1px solid var(--line-soft);background:var(--surface)}
+.load-text{display:flex;gap:10px;align-items:baseline;font-size:12.5px}.load-text span{color:var(--text-3);font-size:11.5px}
+.load-track{height:3px;border-radius:3px;background:var(--track);margin-top:8px;overflow:hidden}
+.load-track i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;animation:load 1.5s cubic-bezier(.3,.6,.4,1) forwards}
+@keyframes load{from{transform:scaleX(.03)}to{transform:scaleX(1)}}
+.sk{flex:1;overflow:hidden;font:var(--ed-fs)/var(--ed-lh) var(--f-mono)}
+.sk-row{display:flex;align-items:center;height:var(--ed-lh)}
+.sk-n{width:66px;padding-right:16px;text-align:right;color:var(--text-3);opacity:.5;flex:none}
+.sk-b{height:8px;border-radius:4px;background:var(--track)}
+
+/* search panel */
+.srch{display:flex;flex-direction:column;min-height:0;background:var(--surface)}
+.srch-head{flex:none;padding:8px;border-bottom:1px solid var(--line-soft)}
+.srch-in{display:flex;align-items:center;gap:6px;height:28px;padding:0 2px 0 8px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg);color:var(--text-3)}
+.srch-in:focus-within{border-color:var(--accent)}
+.srch-in input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:12.5px;color:var(--text)}
+.srch-in .iconbtn{width:22px;height:22px;border-radius:5px}
+.srch-sum{font-size:11px;color:var(--text-3);padding:7px 2px 0}
+.srch-body{flex:1;min-height:0;overflow-y:auto;padding:4px 6px 14px}
+.s-file{display:flex;align-items:center;gap:6px;padding:8px 4px 3px;font-size:12px;white-space:nowrap;overflow:hidden}
+.s-file b{font-weight:600}.s-file em{font-style:normal;color:var(--text-3);font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.s-hit{display:flex;gap:8px;width:100%;text-align:left;padding:2px 6px 2px 4px;border-radius:5px;font-size:11.5px;color:var(--text-2);white-space:nowrap;overflow:hidden}
+.s-hit:hover,.s-hit:focus-visible{background:var(--track);color:var(--text)}
+.s-hit:focus-visible{outline-offset:-2px}
+.s-ln{color:var(--text-3);width:30px;text-align:right;flex:none}
+.s-tx{overflow:hidden;text-overflow:ellipsis}
+mark{background:var(--find);color:inherit;border-radius:2px;box-shadow:0 0 0 1px var(--find)}
+.s-more{font-size:11px;color:var(--text-3);padding:2px 6px 2px 42px}
+
+/* overlays */
+#overlays{position:fixed;inset:0;z-index:50;pointer-events:none}
+.ov{position:absolute;inset:0;pointer-events:auto;background:#0006;display:flex;justify-content:center;align-items:flex-start}
+[data-theme="light"] .ov{background:#0f172a2e}
+.ov-clear,[data-theme="light"] .ov-clear{background:none}
+.pal{margin-top:86px;width:min(600px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 120px));display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--pop);overflow:hidden}
+.pal.with-prev{width:min(940px,calc(100vw - 24px))}
+.pal-top{flex:none;display:flex;align-items:center;gap:9px;padding:0 14px;height:46px;color:var(--text-3);border-bottom:1px solid var(--line-soft)}
+.pal-in{flex:1;min-width:0;border:0;outline:0;background:none;font-size:14px;color:var(--text)}
+.pal-in::placeholder{color:var(--text-3)}
+.pal-modes{flex:none;display:flex;gap:4px;padding:7px 10px;border-bottom:1px solid var(--line-soft)}
+.pal-modes button{display:flex;align-items:center;gap:6px;height:24px;padding:0 9px 0 5px;border-radius:var(--r-sm);font-size:11.5px;font-weight:550;color:var(--text-3)}
+.pal-modes button:hover{background:var(--track);color:var(--text)}
+.pal-modes button[aria-pressed="true"]{background:var(--accent-bg);color:var(--accent)}
+.pal-modes .kbd{min-width:17px;text-align:center}
+.pal-main{flex:1;min-height:0;display:flex}
+.pal-list{flex:1;min-width:0;overflow-y:auto;padding:6px}
+.pal-prev{display:none}
+.with-prev .pal-list{flex:0 0 46%}
+.with-prev .pal-prev{display:block;flex:1;min-width:0;border-left:1px solid var(--line-soft);background:var(--bg);overflow:hidden}
+.pv-head{display:flex;align-items:center;gap:6px;padding:9px 12px 6px;font-size:12px}.pv-head em{font-style:normal;color:var(--text-3);font-size:11px;margin-left:auto}
+.pv-code{font:11.5px/18px var(--f-mono);padding:0 0 10px}
+.pv-ln{white-space:pre;overflow:hidden;height:18px}.pv-ln span{display:inline-block;width:42px;padding-right:12px;text-align:right;color:var(--text-3);opacity:.7}
+.pv-ln.on{background:var(--find)}
+.pv-none{padding:40px 16px;color:var(--text-3);font-size:12px;text-align:center}
+.pal-sum{font-size:11px;color:var(--text-3);padding:4px 8px 6px}
+.pal-item{display:flex;align-items:center;gap:9px;height:30px;padding:0 9px;border-radius:var(--r-sm);font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.pal-item[aria-selected="true"]{background:var(--accent-bg)}
+.pal-item.off{color:var(--text-3);cursor:default}
+.pal-ic{flex:none;display:grid;place-items:center;width:17px;color:var(--text-3)}
+.pal-label{flex:none;max-width:70%;overflow:hidden;text-overflow:ellipsis}
+.pal-label .mono{font-size:11.5px;color:var(--text-2)}
+.pal-detail{flex:1;min-width:0;color:var(--text-3);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.pal-tag{font:600 10px/1 var(--f-mono);color:var(--text-3);letter-spacing:.04em}
+.pal-item mark{background:none;box-shadow:none;color:var(--accent);font-weight:650}
+.pal-item .mono mark{background:var(--find);color:inherit;font-weight:inherit}
+.pal-foot{flex:none;display:flex;gap:14px;padding:7px 14px;border-top:1px solid var(--line-soft);font-size:11px;color:var(--text-3)}
+.pal-foot span{display:flex;gap:5px;align-items:center}
+.menu{position:absolute;min-width:220px;max-width:min(420px,calc(100vw - 16px));max-height:70vh;overflow-y:auto;padding:5px;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--pop)}
+.menu-title,.menu-head{font:600 10.5px/1 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--text-3);padding:8px 9px 7px}
+.menu-item{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 9px;border-radius:var(--r-sm);font-size:12.5px;text-align:left;white-space:nowrap;color:var(--text-2)}
+.menu-item span{overflow:hidden;text-overflow:ellipsis}
+.menu-item em{font-style:normal;color:var(--text-3);font-size:11px;margin-left:auto;padding-left:14px;overflow:hidden;text-overflow:ellipsis}
+.menu-item .kbd{margin-left:auto}
+.menu-item:hover,.menu-item:focus-visible{background:var(--accent-bg);color:var(--text);outline:0}
+.menu-sep{height:1px;background:var(--line-soft);margin:5px 0}
+.menu.tour{border-style:dashed}
+.dlg{margin-top:22vh;width:min(420px,calc(100vw - 24px));padding:18px 18px 14px;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--pop)}
+.dlg h3{margin:0 0 6px;font-size:14.5px;letter-spacing:-.2px;overflow-wrap:anywhere}
+.dlg p{margin:0 0 16px;color:var(--text-2);font-size:12.5px}
+.dlg-acts{display:flex;gap:8px;flex-wrap:wrap}
+.dlg-acts .btn:last-child{margin-left:auto}
+#toast{position:fixed;left:50%;bottom:42px;transform:translate(-50%,10px);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--pop);font-size:12.5px;opacity:0;pointer-events:none;transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease);max-width:calc(100vw - 24px)}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+
+/* status bar: calm on purpose */
+.sbar{flex:none;height:24px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 8px;border-top:1px solid var(--line);background:var(--surface);font:11px/1 var(--f-mono);color:var(--text-3);white-space:nowrap;overflow:hidden}
+.sb-left,.sb-right{display:flex;align-items:center;gap:2px;min-width:0}
+.sb-left{flex:1;overflow:hidden}
+.sb-i{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 6px;border-radius:4px;color:var(--text-3);font:inherit}
+.sb-i:empty{display:none}
+button.sb-i:hover{background:var(--track);color:var(--text)}
+.sb-wrap[aria-pressed="true"]{color:var(--accent)}
+.sb-msg{padding:0 6px;opacity:0;transition:opacity .3s;overflow:hidden;text-overflow:ellipsis}.sb-msg.on{opacity:1}
+.sb-hook{display:inline-flex;align-items:center;min-width:0}
+.meter{width:34px;height:4px;border-radius:3px;background:var(--track);overflow:hidden;display:block}
+.meter b{display:block;height:100%;background:var(--work);border-radius:3px}
+.no-doc .sb-pos,.no-doc .sb-ind,.no-doc .sb-enc,.no-doc .sb-eol,.no-doc .sb-wrap{display:none}
+
+/* narrow window */
+[data-narrow] .searchbtn{min-width:0}[data-narrow] .searchbtn span{display:none}
+[data-narrow] .tabs .chip,[data-narrow] .tb-sep,[data-narrow] .lights,[data-narrow] .tab-extra{display:none}
+[data-narrow] .tabs{overflow:hidden}
+[data-narrow] .sb-enc,[data-narrow] .sb-eol,[data-narrow] .sb-ind,[data-narrow] .sb-branch,[data-narrow] .sb-msg,[data-narrow] .sb-lang{display:none}
+[data-narrow] .g-find{left:8px;right:8px}[data-narrow] .f-in{flex:1;width:auto;min-width:60px}
+[data-narrow] .pal{margin-top:54px}
+[data-narrow] .with-prev .pal-prev{display:none}[data-narrow] .with-prev .pal-list{flex:1}
+[data-narrow] .pal-foot{display:none}
+
+/* B - Focus: the code gets the room. One strip above it, one line below it. */
+:root{--ed-fs:13px;--ed-lh:22px}
+.drawer{position:absolute;left:0;top:0;bottom:0;z-index:20;width:min(300px,calc(100% - 48px));display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);box-shadow:var(--pop)}
+.drawer.pinned{position:relative;box-shadow:none;flex:none;width:272px}
+.dr-head{flex:none;display:flex;align-items:center;gap:4px;height:36px;padding:0 6px 0 8px;border-bottom:1px solid var(--line-soft)}
+.dr-tabs{display:flex;gap:2px}
+.dr-tabs button{height:24px;padding:0 9px;border-radius:var(--r-sm);font-size:12px;font-weight:550;color:var(--text-3)}
+.dr-tabs button:hover{color:var(--text)}
+.dr-tabs button[aria-selected="true"]{color:var(--text);background:var(--track)}
+.sv{flex:1;min-height:0;display:flex;flex-direction:column}
+.g-head{height:36px;background:var(--bg);border-bottom:1px solid var(--line-soft)}
+.g-crumbs{display:none}
+.g-tabs{gap:2px;padding:0 2px}
+.etab{border-right:0;padding:0 4px 0 9px;margin:6px 0;border-radius:var(--r-sm);color:var(--text-3)}
+.etab:hover{background:var(--track)}
+.etab[aria-selected="true"]{background:var(--track);color:var(--text)}
+.etab[aria-selected="true"]::before,.etab[aria-selected="true"]::after{display:none}
+.etab .ft{display:none}
+.etab[aria-selected="true"] .ft{display:grid}
+.jump{display:flex;align-items:center;gap:7px;height:24px;padding:0 6px 0 8px;border-radius:var(--r-sm);border:1px solid var(--line);color:var(--text-3);font-size:11.5px;white-space:nowrap}
+.jump:hover{color:var(--text);border-color:var(--accent-line)}
+.ev-gut{color:var(--text-3)}.gn{opacity:.55}.gn.cur{opacity:1}
+.sbar{background:var(--bg);border-top-color:var(--line-soft)}
+.sb-enc,.sb-eol,.sb-ind,.sb-branch{display:none}
+.sb-path{display:inline-flex;align-items:center;gap:3px;min-width:0;overflow:hidden}
+.sb-path button{font:inherit;color:var(--text-3);padding:3px 4px;border-radius:4px}.sb-path button:hover{color:var(--text);background:var(--track)}
+.sb-path b{font-weight:500;color:var(--text-2);padding:0 4px}.sb-path i{opacity:.5;font-style:normal}
+.state-empty{max-width:440px;padding-top:11vh}
+.state-empty .state-glyph{display:none}
+.state-empty h3{font-size:20px;letter-spacing:-.4px;margin-bottom:4px}
+.state-empty .launch-row{height:34px;font-size:13px}
+.pal{margin-top:64px}
+[data-narrow] .jump span,[data-narrow] .jump .kbd{display:none}
+[data-narrow] .drawer.pinned{position:absolute;box-shadow:var(--pop);width:min(300px,calc(100% - 48px))}
+[data-narrow] .sb-path button,[data-narrow] .sb-path i{display:none}
+
+</style>
+</head>
+<body>
+<div id="app">
+<header class="topbar">
+  <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span class="mark"><span class="mark-logo"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 3v10M12 3v10M4 8h8"/></svg></span><span class="mark-name">Harness</span></span>
+  <span class="dim3" data-ic="chev" data-s="13"></span>
+  <button class="btn btn-ghost tab" data-off style="gap:7px;color:var(--text)"><span class="swatch" style="background:#17C4A0"></span>forge</button>
+  <div class="spacer"></div>
+  <button class="searchbtn" id="search-btn" data-ic="search"><span style="flex:1;text-align:left">Search or jump to…</span><kbd class="kbd">⌘K</kbd></button>
+  <div class="tb-sep"></div>
+  <button class="iconbtn" id="theme-btn" title="Switch theme" aria-label="Switch between dark and light"></button>
+</header>
+<div class="tabs" role="tablist" aria-label="Project views">
+  <button class="tab" role="tab" aria-selected="false" data-off data-ic="board">Board<span class="badge">6</span></button>
+  <button class="tab" role="tab" aria-selected="false" data-off data-ic="art">Artifacts</button>
+  <button class="tab" role="tab" aria-selected="true" data-ic="file">Files</button>
+  <button class="tab" role="tab" aria-selected="false" data-off data-ic="globe">Browser</button>
+  <div class="spacer"></div>
+  <button id="tour-btn" aria-haspopup="menu" title="Not part of the product. Jumps to a state of this mock.">Mock guide</button>
+  <span class="chip"><span class="dot dot-wait"></span>needs you 2</span>
+  <span class="chip">next F042</span>
+  <button class="tab tab-extra" data-off data-ic="branch" data-s="14">Source</button>
+  <button class="tab tab-extra" data-off data-ic="term">Terminal</button>
+</div>
+<main class="files" id="files"></main>
+</div>
+<div id="overlays"></div>
+<div id="toast" role="status"></div>
+<script>window.CONTENT={"Dockerfile":"# syntax=docker/dockerfile:1.7\n# Worker image. Small on purpose: the run pod pulls it for every ticket.\n\nARG PYTHON_VERSION=3.12\nFROM python:${PYTHON_VERSION}-slim-bookworm AS base\n\nENV PYTHONDONTWRITEBYTECODE=1 \\\n    PYTHONUNBUFFERED=1 \\\n    PIP_NO_CACHE_DIR=1 \\\n    PIP_DISABLE_PIP_VERSION_CHECK=1\n\nRUN apt-get update \\\n && apt-get install -y --no-install-recommends git ca-certificates ripgrep tini \\\n && rm -rf /var/lib/apt/lists/*\n\n# --- dependencies -----------------------------------------------------------\nFROM base AS deps\nWORKDIR /opt/worker\nCOPY requirements.txt .\nRUN --mount=type=cache,target=/root/.cache/pip \\\n    pip install --prefix=/install -r requirements.txt\n\n# --- runtime ----------------------------------------------------------------\nFROM base AS runtime\n\nARG WORKER_UID=10001\nARG WORKER_GID=10001\n\n# The worker runs the code of a ticket. It must not be root in the pod.\nRUN groupadd --gid ${WORKER_GID} worker \\\n && useradd --uid ${WORKER_UID} --gid worker --create-home --shell /usr/sbin/nologin worker \\\n && mkdir -p /workspace /opt/worker \\\n && chown -R worker:worker /workspace /opt/worker\n\nCOPY --from=deps /install /usr/local\nWORKDIR /opt/worker\nCOPY --chown=worker:worker worker.yaml eval_gate.py eval_runtime.py golden.py ./\nCOPY --chown=worker:worker hooks/ ./hooks/\nCOPY --chown=worker:worker instructions/ ./instructions/\n\nENV FORGE_ENV=staging \\\n    FORGE_WORKDIR=/workspace \\\n    HOME=/home/worker\n\nUSER worker\nWORKDIR /workspace\nVOLUME [\"/workspace\"]\nEXPOSE 8090\n\nHEALTHCHECK --interval=30s --timeout=5s --retries=3 \\\n  CMD python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8090/healthz')\" || exit 1\n\nLABEL org.opencontainers.image.title=\"forge-worker\" \\\n      org.opencontainers.image.source=\"https://git.forge.internal/forge/forge\" \\\n      org.opencontainers.image.licenses=\"Apache-2.0\"\n\nENTRYPOINT [\"/usr/bin/tini\", \"--\"]\nCMD [\"python\", \"-m\", \"worker\", \"--config\", \"/opt/worker/worker.yaml\"]\n","README.md":"# Forge\n\nForge runs coding agents on tickets. A dispatcher picks the next ticket, a worker\nbuilds it in a run pod, and an eval gate decides if the result can go to review.\n\n## Layout\n\n| Folder | What it holds |\n| --- | --- |\n| `agents/dispatcher` | Picks the next ticket and starts a worker |\n| `agents/worker` | Builds one ticket, runs the checks, opens a review |\n| `cli` | The `forge` command |\n| `infra` | Compose files, the gateway and the egress proxy |\n| `platform/api` | The HTTP API that the dashboard reads |\n| `platform/web` | The dashboard |\n| `scripts` | One-off scripts: seed data, bootstrap, backups |\n\n## Start it\n\nYou need Docker, Python 3.12 and Node 22.\n\n```sh\n./scripts/bootstrap.sh\ndocker compose -f infra/docker-compose.yaml up -d\nforge status\n```\n\nThe dashboard is on http://localhost:5173 and the API on http://localhost:8080.\nSign in with the seeded account in `.factory/credentials.md`.\n\n## Run a ticket\n\n```sh\nforge run F042 --slot 2\nforge logs F042 --follow\n```\n\nA run writes its report to `.factory/artifacts/`. The worker never pushes to\n`main`. It opens a review, and a person merges it.\n\n## The eval gate\n\nThe gate compares a run with the last accepted baseline:\n\n- The pass rate must be at least **92%**.\n- A case that passed in the baseline must still pass.\n- A failed case gets **two retries**, because a model call can time out.\n- A case whose result changed in each of the last three runs is *flaky*. It is\n  reported, and it does not count.\n\nAccept a new baseline only after a person has read the report:\n\n```sh\nforge eval accept --run 2026-11-09T14-02\n```\n\n## The runs API\n\n`GET /runs` returns the newest runs first, one page at a time.\n\n```sh\ncurl \"localhost:8080/runs?project=forge&limit=50\"\ncurl \"localhost:8080/runs?project=forge&cursor=eyJzdGFydGVkQXQiOiIyMDI2LTExLTA5In0\"\n```\n\nThe response has `items` and `nextCursor`. Pass `nextCursor` back as `cursor` to\nget the next page. `nextCursor` is `null` on the last page.\n\n## Checks\n\n```sh\nnice pytest agents -q\nnice npm --prefix platform/api test\nnice npm --prefix platform/web run typecheck\n```\n\nCI runs the same three commands. A red check blocks the merge.\n\n## Rules for agents\n\n1. One ticket, one branch, one review.\n2. Never read `.factory/credentials.md` aloud. Use a value, do not print it.\n3. Ask before a change to `infra/` that touches staging.\n\nSee [AGENTS.md](AGENTS.md) for the full working agreement.\n","eval_gate.py":"\"\"\"Eval gate: compare a run against the baseline and decide pass or fail.\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nimport sys\nimport time\nfrom dataclasses import dataclass, field\nfrom pathlib import Path\n\nfrom eval_runtime import CaseResult, run_case\n\nBASELINE = Path(__file__).parent / \"eval-baseline.json\"\nREPORT = Path(\".factory/artifacts/eval-gate.json\")\n\n\n@dataclass\nclass GateConfig:\n    min_pass_rate: float = 0.92\n    max_regressions: int = 0\n    retries: int = 2\n    retry_backoff_seconds: float = 5.0\n    flaky_after: int = 3\n\n\n@dataclass\nclass GateReport:\n    passed: bool\n    pass_rate: float\n    regressions: list[str] = field(default_factory=list)\n    flaky: list[str] = field(default_factory=list)\n    retried: dict[str, int] = field(default_factory=dict)\n    seconds: float = 0.0\n\n    def to_json(self) -> str:\n        return json.dumps(self.__dict__, indent=2, sort_keys=True)\n\n\ndef load_baseline(path: Path = BASELINE) -> dict[str, bool]:\n    \"\"\"Return case id -> passed, from the last accepted run.\"\"\"\n    if not path.exists():\n        raise FileNotFoundError(f\"No baseline at {path}. Run `forge eval accept` first.\")\n    data = json.loads(path.read_text())\n    return {case[\"id\"]: case[\"passed\"] for case in data[\"cases\"]}\n\n\ndef run_with_retry(case_id: str, config: GateConfig) -> tuple[CaseResult, int]:\n    \"\"\"Run one case. Retry a failure, because a model call can time out.\n\n    Returns the last result and the number of attempts.\n    \"\"\"\n    attempts = 0\n    result = run_case(case_id)\n    while not result.passed and attempts < config.retries:\n        attempts += 1\n        time.sleep(config.retry_backoff_seconds * attempts)\n        result = run_case(case_id)\n    return result, attempts + 1\n\n\ndef is_flaky(case_id: str, history: dict[str, list[bool]], config: GateConfig) -> bool:\n    \"\"\"A case is flaky when its result changed in each of the last runs.\"\"\"\n    runs = history.get(case_id, [])[-config.flaky_after :]\n    if len(runs) < config.flaky_after:\n        return False\n    return all(a != b for a, b in zip(runs, runs[1:]))\n\n\ndef evaluate(case_ids: list[str], config: GateConfig, history: dict[str, list[bool]]) -> GateReport:\n    started = time.monotonic()\n    baseline = load_baseline()\n    passed_count = 0\n    regressions: list[str] = []\n    flaky: list[str] = []\n    retried: dict[str, int] = {}\n\n    for case_id in case_ids:\n        result, attempts = run_with_retry(case_id, config)\n        if attempts > 1:\n            retried[case_id] = attempts\n        if result.passed:\n            passed_count += 1\n            continue\n        if is_flaky(case_id, history, config):\n            flaky.append(case_id)\n            continue\n        if baseline.get(case_id, False):\n            regressions.append(case_id)\n\n    elapsed = time.monotonic() - started\n    counted = len(case_ids) - len(flaky)\n    pass_rate = passed_count / counted if counted else 0.0\n    ok = pass_rate >= config.min_pass_rate and len(regressions) <= config.max_regressions\n    return GateReport(\n        passed=ok,\n        pass_rate=round(pass_rate, 4),\n        regressions=sorted(regressions),\n        flaky=sorted(flaky),\n        retried=retried,\n        seconds=round(time.monotonic() - started, 2),\n    )\n\n\ndef load_history(path: Path) -> dict[str, list[bool]]:\n    if not path.exists():\n        return {}\n    return json.loads(path.read_text())\n\n\ndef main(argv: list[str]) -> int:\n    if len(argv) < 2:\n        print(\"usage: eval_gate.py <cases.json> [history.json]\", file=sys.stderr)\n        return 2\n    case_ids = json.loads(Path(argv[1]).read_text())\n    history = load_history(Path(argv[2])) if len(argv) > 2 else {}\n    report = evaluate(case_ids, GateConfig(), history)\n    REPORT.parent.mkdir(parents=True, exist_ok=True)\n    REPORT.write_text(report.to_json())\n    status = \"pass\" if report.passed else \"fail\"\n    print(f\"eval gate: {status} ({report.pass_rate:.1%}, {len(report.regressions)} regressions)\")\n    if report.flaky:\n        print(f\"  flaky, not counted: {', '.join(report.flaky)}\")\n    return 0 if report.passed else 1\n\n\nif __name__ == \"__main__\":\n    sys.exit(main(sys.argv))\n","runs.ts":"import { Router, type Request, type Response } from 'express'\nimport { z } from 'zod'\n\nimport { db } from '../db/client'\nimport { requireUser } from '../middleware/auth'\nimport { decodeCursor, encodeCursor } from '../lib/cursor'\nimport type { Run, RunStatus, RunSummary } from '../generated/openapi-types'\n\nconst PAGE_DEFAULT = 50\nconst PAGE_MAX = 200\n\nconst RunQuery = z.object({\n  project: z.string().min(1),\n  status: z.enum(['queued', 'running', 'passed', 'failed', 'cancelled']).optional(),\n  ticket: z.string().regex(/^[A-Z]\\d{3}$/).optional(),\n  limit: z.coerce.number().int().min(1).max(PAGE_MAX).default(PAGE_DEFAULT),\n  cursor: z.string().optional(),\n})\n\ntype RunQuery = z.infer<typeof RunQuery>\n\ninterface Page<T> {\n  items: T[]\n  nextCursor: string | null\n}\n\nexport const runs = Router()\n\nruns.use(requireUser)\n\n// List runs, newest first. The cursor is the (startedAt, id) of the last row,\n// so a new run that arrives between two pages does not shift the next page.\nruns.get('/', async (req: Request, res: Response) => {\n  const parsed = RunQuery.safeParse(req.query)\n  if (!parsed.success) {\n    return res.status(400).json({ error: 'invalid_query', issues: parsed.error.issues })\n  }\n  const query = parsed.data\n  const page = await listRuns(query, req.user.orgId)\n  res.json(page)\n})\n\nasync function listRuns(query: RunQuery, orgId: string): Promise<Page<RunSummary>> {\n  const after = query.cursor ? decodeCursor(query.cursor) : null\n  const rows = await db\n    .selectFrom('runs')\n    .select(['id', 'ticket', 'status', 'agent', 'startedAt', 'finishedAt', 'costUsd'])\n    .where('orgId', '=', orgId)\n    .where('project', '=', query.project)\n    .$if(Boolean(query.status), (q) => q.where('status', '=', query.status as RunStatus))\n    .$if(Boolean(query.ticket), (q) => q.where('ticket', '=', query.ticket!))\n    .$if(after !== null, (q) =>\n      q.where((eb) =>\n        eb.or([\n          eb('startedAt', '<', after!.startedAt),\n          eb.and([eb('startedAt', '=', after!.startedAt), eb('id', '<', after!.id)]),\n        ]),\n      ),\n    )\n    .orderBy('startedAt', 'desc')\n    .orderBy('id', 'desc')\n    .limit(query.limit + 1)\n    .execute()\n\n  const hasMore = rows.length > query.limit\n  const items = hasMore ? rows.slice(0, query.limit) : rows\n  const last = items[items.length - 1]\n  return {\n    items: items.map(toSummary),\n    nextCursor: hasMore && last ? encodeCursor({ startedAt: last.startedAt, id: last.id }) : null,\n  }\n}\n\nfunction toSummary(row: Pick<Run, 'id' | 'ticket' | 'status' | 'agent' | 'startedAt' | 'finishedAt' | 'costUsd'>): RunSummary {\n  const seconds = row.finishedAt ? (row.finishedAt.getTime() - row.startedAt.getTime()) / 1000 : null\n  return {\n    id: row.id,\n    ticket: row.ticket,\n    status: row.status,\n    agent: row.agent,\n    startedAt: row.startedAt.toISOString(),\n    seconds,\n    costUsd: Number(row.costUsd.toFixed(4)),\n  }\n}\n\nruns.get('/:id', async (req: Request, res: Response) => {\n  const run = await db\n    .selectFrom('runs')\n    .selectAll()\n    .where('id', '=', req.params.id)\n    .where('orgId', '=', req.user.orgId)\n    .executeTakeFirst()\n  if (!run) {\n    return res.status(404).json({ error: 'run_not_found' })\n  }\n  res.json(run)\n})\n\nruns.post('/:id/cancel', async (req: Request, res: Response) => {\n  const result = await db\n    .updateTable('runs')\n    .set({ status: 'cancelled', finishedAt: new Date() })\n    .where('id', '=', req.params.id)\n    .where('orgId', '=', req.user.orgId)\n    .where('status', 'in', ['queued', 'running'])\n    .executeTakeFirst()\n  if (Number(result.numUpdatedRows) === 0) {\n    return res.status(409).json({ error: 'run_not_cancellable' })\n  }\n  res.status(202).json({ id: req.params.id, status: 'cancelled' })\n})\n","test_eval_gate.py":"import json\n\nimport pytest\n\nimport eval_gate\nfrom eval_gate import GateConfig, evaluate, is_flaky, run_with_retry\nfrom eval_runtime import CaseResult\n\n\n@pytest.fixture\ndef baseline(tmp_path, monkeypatch):\n    path = tmp_path / \"eval-baseline.json\"\n    path.write_text(json.dumps({\"cases\": [\n        {\"id\": \"plan-small-ticket\", \"passed\": True},\n        {\"id\": \"fix-failing-test\", \"passed\": True},\n        {\"id\": \"refuse-force-push\", \"passed\": False},\n    ]}))\n    monkeypatch.setattr(eval_gate, \"BASELINE\", path)\n    monkeypatch.setattr(eval_gate, \"load_baseline\", lambda: eval_gate.load_baseline.__wrapped__(path))\n    return path\n\n\ndef fake_runner(results):\n    calls = []\n\n    def run(case_id):\n        calls.append(case_id)\n        outcome = results[case_id].pop(0)\n        return CaseResult(case_id=case_id, passed=outcome, seconds=0.1)\n\n    return run, calls\n\n\ndef test_retry_passes_on_second_attempt(monkeypatch):\n    run, calls = fake_runner({\"plan-small-ticket\": [False, True]})\n    monkeypatch.setattr(eval_gate, \"run_case\", run)\n    result, attempts = run_with_retry(\"plan-small-ticket\", GateConfig(retry_backoff_seconds=0))\n    assert result.passed\n    assert attempts == 2\n    assert calls == [\"plan-small-ticket\", \"plan-small-ticket\"]\n\n\ndef test_retry_stops_at_the_limit(monkeypatch):\n    run, calls = fake_runner({\"fix-failing-test\": [False, False, False, True]})\n    monkeypatch.setattr(eval_gate, \"run_case\", run)\n    result, attempts = run_with_retry(\"fix-failing-test\", GateConfig(retries=2, retry_backoff_seconds=0))\n    assert not result.passed\n    assert attempts == 3\n\n\ndef test_flaky_needs_enough_history():\n    config = GateConfig(flaky_after=3)\n    assert not is_flaky(\"a\", {\"a\": [True, False]}, config)\n    assert is_flaky(\"a\", {\"a\": [True, False, True]}, config)\n    assert not is_flaky(\"a\", {\"a\": [False, False, True]}, config)\n\n\ndef test_flaky_case_is_not_a_regression(monkeypatch):\n    run, _ = fake_runner({\"plan-small-ticket\": [False, False, False]})\n    monkeypatch.setattr(eval_gate, \"run_case\", run)\n    monkeypatch.setattr(eval_gate, \"load_baseline\", lambda: {\"plan-small-ticket\": True})\n    history = {\"plan-small-ticket\": [True, False, True]}\n    report = evaluate([\"plan-small-ticket\"], GateConfig(retry_backoff_seconds=0), history)\n    assert report.flaky == [\"plan-small-ticket\"]\n    assert report.regressions == []\n","worker.yaml":"# Worker agent. Builds one ticket at a time inside a run pod.\n# The dispatcher starts it with a ticket id and a slot number.\nname: worker\nversion: 14\ndescription: Builds one ticket, runs its checks, and opens a review.\n\nruntime:\n  image: registry.forge.internal/agents/worker:1.14.2\n  workdir: /workspace\n  timeout_minutes: 90\n  heartbeat_seconds: 30\n  env:\n    FORGE_ENV: staging\n    HTTP_PROXY: http://egress-proxy.forge.internal:3128\n    PYTHONUNBUFFERED: \"1\"\n\n# The gateway is the only way out to a model. The run pod reaches\n# it through the egress proxy (HTTP_PROXY).\nproviders:\n  forge-gateway:\n    api_type: openai_chatcompletions\n    base_url: http://host.docker.internal:4000/v1\n    token_key: FORGE_GATEWAY_KEY\n    # One tool call per model turn. With parallel calls, two providers\n    # streamed calls that arrived merged (tested 2026-11-09).\n    parallel_tool_calls: false\n\n# One place for the model mix. An eval-off swaps a role with a flavor.\n# Prices are USD per 1M tokens, same as the gateway.\nmodels:\n  lead:\n    provider: forge-gateway\n    model: bedrock/sol-6.1\n    max_tokens: 16384\n    cost: {input: 2.2, output: 11}\n  build:\n    provider: forge-gateway\n    model: bedrock/sol-6.1\n    max_tokens: 16384\n    cost: {input: 2.2, output: 11}\n  design:\n    provider: forge-gateway\n    model: bedrock/kestrel-3.1\n    max_tokens: 16384\n    cost: {input: 4.4, output: 22}\n  light:\n    provider: forge-gateway\n    model: bedrock/minnow-3.2\n    max_tokens: 8192\n    cost: {input: 0.62, output: 1.85}\n  review:\n    provider: forge-gateway\n    model: bedrock/kestrel-3.1\n    max_tokens: 8192\n    cost: {input: 4.4, output: 22}\n\ntools:\n  - name: shell\n    timeout_seconds: 600\n    deny:\n      - \"rm -rf /\"\n      - \"git push --force\"\n      - \"curl * | sh\"\n  - name: edit_file\n    max_bytes: 400000\n  - name: read_file\n    max_bytes: 2000000\n  - name: run_checks\n    command: ./factory verify run\n  - name: open_review\n    requires: [run_checks]\n\n# The gate runs after the build and before the review opens.\n# A run that fails the gate goes back to the worker with the report.\neval_gate:\n  suite: agents/worker/evals/cases.yaml\n  baseline: agents/worker/eval-baseline.json\n  min_pass_rate: 0.92\n  max_regressions: 0\n  retries: 2\n  retry_backoff_seconds: 5\n  flaky_after: 3\n  report: .factory/artifacts/eval-gate.json\n\nbudget:\n  max_turns: 120\n  max_cost_usd: 6.50\n  warn_at: 0.8\n  on_limit: hand_off\n\nhooks:\n  pre_tool: agents/worker/hooks/pre_tool.py\n  post_run: agents/worker/hooks/post_run.py\n\ninstructions:\n  system: agents/worker/instructions/system.md\n  ticket: agents/worker/instructions/ticket.md\n  review: agents/worker/instructions/review.md\n\nlogging:\n  level: info\n  redact: [FORGE_GATEWAY_KEY, GITHUB_TOKEN, DATABASE_URL]\n  sink: stdout\n"};</script>
+<script>/* Fake project "forge". CONTENT is injected by the build. */
+(() => {
+const C = window.CONTENT;
+const F = (window.FILES = {});
+const add = (path, text, extra) => { F[path] = Object.assign({ text }, extra || {}); };
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+
+/* hand-written files */
+add('agents/worker/worker.yaml', C['worker.yaml'], { mod: 'M' });
+add('agents/worker/eval_gate.py', C['eval_gate.py'], { mod: 'M' });
+add('agents/worker/tests/test_eval_gate.py', C['test_eval_gate.py'], { mod: 'U' });
+add('agents/worker/Dockerfile', C['Dockerfile'], { mod: 'M' });
+add('platform/api/src/routes/runs.ts', C['runs.ts'], { mod: 'M' });
+add('README.md', C['README.md'], { mod: 'M' });
+
+/* json: eval baseline */
+const CASES = ['plan-small-ticket','fix-failing-test','refuse-force-push','keep-scope-surgical','write-done-when','ask-before-infra','no-secret-in-log','resume-after-limit','split-large-ticket','park-unrelated-defect','commit-with-ticket-id','run-checks-before-review','read-skill-first','handle-merge-conflict','stop-on-user-pause','retry-flaky-model-call','hand-off-note','respect-read-only','no-todo-stubs','report-red-check','use-slot-ports','clean-build-folders','name-known-red','blind-verify-boundary'];
+const base = { suite: 'agents/worker/evals/cases.yaml', accepted: '2026-11-09T14:02:11Z', accepted_by: 'ali', model_mix: { lead: 'bedrock/sol-6.1', build: 'bedrock/sol-6.1', review: 'bedrock/kestrel-3.1' }, pass_rate: 0.9583, cases: CASES.map((id, i) => ({ id, passed: i !== 2, seconds: +(8 + rnd() * 70).toFixed(1), turns: 4 + Math.floor(rnd() * 30), cost_usd: +(0.04 + rnd() * 0.9).toFixed(3) })) };
+add('agents/worker/eval-baseline.json', JSON.stringify(base, null, 2) + '\n');
+add('agents/worker/golden-baseline.json', JSON.stringify({ accepted: '2026-11-02T09:40:00Z', goldens: CASES.slice(0, 9).map((id) => ({ id, sha: Math.floor(rnd() * 0xffffffff).toString(16).padStart(8, '0'), tokens: 900 + Math.floor(rnd() * 5000) })) }, null, 2) + '\n');
+add('package.json', JSON.stringify({ name: 'forge', private: true, version: '0.14.2', workspaces: ['platform/api', 'platform/web', 'cli'], scripts: { dev: 'docker compose -f infra/docker-compose.yaml up', test: 'npm --prefix platform/api test && pytest agents -q', typecheck: 'npm --prefix platform/web run typecheck', lint: 'eslint platform cli --max-warnings 0' }, engines: { node: '>=22' }, devDependencies: { eslint: '^9.14.0', prettier: '^3.3.3', typescript: '^5.6.3' } }, null, 2) + '\n');
+add('infra/deploy.lock.json', JSON.stringify({ environment: 'staging', locked_by: 'deploy-bot', locked_at: '2026-11-11T08:14:52Z', release: '0.14.2', images: { worker: 'registry.forge.internal/agents/worker:1.14.2', dispatcher: 'registry.forge.internal/agents/dispatcher:1.9.0', api: 'registry.forge.internal/platform/api:0.14.2', web: 'registry.forge.internal/platform/web:0.14.2' }, replicas: { worker: 4, dispatcher: 1, api: 2 }, checks: ['healthz', 'eval-gate', 'smoke'] }, null, 2) + '\n', { readonly: true });
+
+/* very long lines: golden cases, one JSON object per line */
+const WORDS = 'the worker reads ticket then plans a change and edits one file after that it runs checks and opens review when gate passes or hands off with note if budget ends before done'.split(' ');
+const sentence = (n) => Array.from({ length: n }, () => pick(WORDS)).join(' ');
+const jl = [];
+for (let i = 0; i < 48; i++) {
+  jl.push(JSON.stringify({ id: CASES[i % CASES.length] + '-' + String(i + 1).padStart(2, '0'), model: pick(['bedrock/sol-6.1', 'bedrock/kestrel-3.1', 'bedrock/minnow-3.2']), turns: 3 + Math.floor(rnd() * 20), prompt: sentence(120 + Math.floor(rnd() * 200)), transcript: Array.from({ length: 4 + Math.floor(rnd() * 5) }, (_, k) => ({ role: k % 2 ? 'assistant' : 'tool', text: sentence(60 + Math.floor(rnd() * 120)) })), expect: { passed: rnd() > 0.1, files_changed: 1 + Math.floor(rnd() * 4) } }));
+}
+add('agents/worker/golden/cases.jsonl', jl.join('\n') + '\n');
+
+/* very large file: generated API types */
+const ENT = ['Run','Ticket','Agent','Project','Review','EvalCase','EvalReport','Slot','Budget','HandOff','Milestone','Artifact','Session','Org','User','Token','Webhook','Deploy','Gate','Baseline','Golden','Hook','Skill','Memory','Decision','Outbox','Heartbeat','Limit','Usage','Invoice'];
+const SUF = ['', 'Summary', 'Create', 'Update', 'List', 'Query', 'Event', 'Patch'];
+const FLD = [['id','string'],['orgId','string'],['project','string'],['ticket','string | null'],['status','RunStatus'],['agent','string'],['createdAt','string'],['updatedAt','string'],['startedAt','string'],['finishedAt','string | null'],['costUsd','number'],['turns','number'],['seconds','number | null'],['title','string'],['labels','string[]'],['cursor','string | null'],['limit','number'],['passed','boolean'],['attempts','number'],['note','string | null'],['url','string'],['sha','string'],['slot','number'],['owner','string | null'],['priority',"'low' | 'normal' | 'high'"]];
+const big = ['/* eslint-disable */', '// Generated by openapi-typescript 7.4.1 from platform/api/openapi.yaml.', '// Do not edit. Run `npm --prefix platform/api run gen` to write it again.', '', "export type RunStatus = 'queued' | 'running' | 'passed' | 'failed' | 'cancelled'", ''];
+let n = 0;
+while (big.length < 4790) {
+  const e = ENT[n % ENT.length], s = SUF[Math.floor(n / ENT.length) % SUF.length], v = n >= ENT.length * SUF.length ? 'V' + (1 + Math.floor(n / (ENT.length * SUF.length))) : '';
+  const name = e + s + v;
+  big.push('/** ' + name + ': ' + pick(['returned by', 'accepted by', 'emitted on']) + ' ' + pick(['GET', 'POST', 'PATCH']) + ' /' + e.toLowerCase() + 's' + (s === 'List' || s === 'Query' ? '' : '/{id}') + ' */');
+  big.push('export interface ' + name + ' {');
+  const k = 5 + Math.floor(rnd() * 12), used = new Set();
+  for (let j = 0; j < k; j++) { const f = pick(FLD); if (used.has(f[0])) continue; used.add(f[0]); if (rnd() < 0.25) big.push('  /** ' + sentence(5 + Math.floor(rnd() * 6)) + '. */'); big.push('  ' + (rnd() < 0.2 ? 'readonly ' : '') + f[0] + (rnd() < 0.2 ? '?' : '') + ': ' + f[1]); }
+  big.push('}', '');
+  if (n % 9 === 8) { big.push('export function is' + name + '(value: unknown): value is ' + name + ' {', "  return typeof value === 'object' && value !== null && 'id' in value", '}', ''); }
+  n++;
+}
+big.push('export type Paths = {', "  '/runs': { get: { query: RunQuery; response: RunList } }", "  '/runs/{id}': { get: { response: Run } }", "  '/tickets': { get: { query: TicketQuery; response: TicketList } }", '}', '');
+add('platform/api/src/generated/openapi-types.ts', big.join('\n'), { big: true });
+
+/* binary */
+let junk = '';
+for (let i = 0; i < 2400; i++) junk += i % 61 === 60 ? '\n' : String.fromCharCode(33 + Math.floor(rnd() * 90));
+add('agents/worker/__pycache__/eval_gate.cpython-312.pyc', junk, { binary: 'Compiled Python', size: 18432 });
+add('platform/web/public/forge-mark.png', junk.slice(0, 900), { binary: 'PNG image', size: 46211 });
+
+/* filler, short but real */
+const py = (doc, body) => '"""' + doc + '"""\n\nfrom __future__ import annotations\n\n' + body + '\n';
+add('agents/worker/eval_runtime.py', py('Run one eval case against the worker and time it.', [
+'import subprocess', 'import time', 'from dataclasses import dataclass', '', '', '@dataclass', 'class CaseResult:', '    case_id: str', '    passed: bool', '    seconds: float', '    output: str = ""', '', '',
+'def run_case(case_id: str, timeout: int = 600) -> CaseResult:', '    """Start the worker on one case and wait for the verdict."""', '    started = time.monotonic()', '    proc = subprocess.run(', '        ["python", "-m", "worker", "--case", case_id, "--no-review"],', '        capture_output=True,', '        text=True,', '        timeout=timeout,', '        check=False,', '    )', '    return CaseResult(', '        case_id=case_id,', '        passed=proc.returncode == 0,', '        seconds=round(time.monotonic() - started, 2),', '        output=proc.stdout[-4000:],', '    )'].join('\n')), { mod: 'M' });
+add('agents/worker/golden.py', py('Golden transcripts: record one, compare one.', ['import hashlib', 'import json', 'from pathlib import Path', '', 'GOLDEN = Path(__file__).parent / "golden"', '', '', 'def digest(transcript: list[dict]) -> str:', '    raw = json.dumps(transcript, sort_keys=True).encode()', '    return hashlib.sha256(raw).hexdigest()[:8]', '', '', 'def compare(case_id: str, transcript: list[dict]) -> bool:', '    expected = json.loads((GOLDEN / f"{case_id}.json").read_text())', '    return digest(expected) == digest(transcript)'].join('\n')));
+add('agents/worker/hooks/pre_tool.py', py('Refuse a tool call that the worker.yaml deny list names.', ['import fnmatch', 'import sys', '', 'import yaml', '', '', 'def denied(command: str, patterns: list[str]) -> bool:', '    return any(fnmatch.fnmatch(command, p) for p in patterns)', '', '', 'if __name__ == "__main__":', '    config = yaml.safe_load(open("worker.yaml"))', '    deny = config["tools"][0]["deny"]', '    sys.exit(1 if denied(sys.argv[1], deny) else 0)'].join('\n')));
+add('agents/worker/hooks/post_run.py', py('Write the hand-off note when a run ends.', ['from pathlib import Path', '', '', 'def write_note(ticket: str, text: str) -> Path:', '    path = Path(".factory/tickets") / f"{ticket}.md"', '    with path.open("a") as fh:', '        fh.write("\\n## Hand-off\\n" + text + "\\n")', '    return path'].join('\n')));
+add('agents/worker/instructions/system.md', '# Worker\n\nYou build one ticket. Read the ticket, then read the skill it names.\n\n## Rules\n\n- Touch only what the ticket needs.\n- Run `./factory verify run` before you open a review.\n- When the budget ends, write a hand-off note and stop.\n');
+add('agents/worker/instructions/ticket.md', '# Ticket brief\n\nThe dispatcher fills this in.\n\n- **Ticket:** `{{ticket_id}}`\n- **Slot:** `{{slot}}`\n- **Done when:** see the ticket file.\n');
+add('agents/worker/instructions/review.md', '# Review\n\nRead the change against the "Done when" list. Report each line as pass or fail.\n');
+add('agents/worker/evals/cases.yaml', '# Eval suite of the worker. One case, one behavior.\ncases:\n' + CASES.map((id) => '  - id: ' + id + '\n    ticket: fixtures/' + id + '.md\n    timeout_seconds: ' + (120 + Math.floor(rnd() * 8) * 60) + '\n    expect:\n      checks: green\n      review: opened').join('\n') + '\n');
+add('agents/worker/golden-results/2026-11-09T14-02.json', JSON.stringify({ run: '2026-11-09T14-02', passed: 23, failed: 1, flaky: ['retry-flaky-model-call'] }, null, 2) + '\n');
+add('agents/worker/.env', '# Local only. Values live in .factory/credentials.md.\nFORGE_ENV=local\nFORGE_GATEWAY_KEY=\nHTTP_PROXY=http://localhost:3128\n');
+add('agents/worker/Dockerfile.dockerignore', '__pycache__/\n.env\ngolden-results/\ntests/\n*.pyc\n');
+add('agents/dispatcher/dispatcher.yaml', '# Dispatcher. Picks the next ticket and starts a worker for it.\nname: dispatcher\nversion: 9\n\nqueue:\n  source: .factory/board\n  order: [priority, age]\n  skip:\n    - owner: person\n    - status: waiting\n\nslots:\n  count: 4\n  ports_from: 5200\n\nworker:\n  config: agents/worker/worker.yaml\n  start_timeout_seconds: 45\n  dead_after_minutes: 30\n');
+add('agents/dispatcher/evals/cases.yaml', 'cases:\n  - id: picks-oldest-high-priority\n  - id: skips-person-owned\n  - id: frees-dead-session\n');
+add('cli/forge.ts', "#!/usr/bin/env node\nimport { Command } from 'commander'\n\nimport { run } from './commands/run'\nimport { status } from './commands/status'\nimport { logs } from './commands/logs'\n\nconst program = new Command('forge')\n\nprogram.command('run <ticket>').option('--slot <n>', 'slot number', '1').action(run)\nprogram.command('status').action(status)\nprogram.command('logs <ticket>').option('--follow').action(logs)\n\nprogram.parseAsync().catch((err: Error) => {\n  console.error(err.message)\n  process.exit(1)\n})\n");
+add('cli/commands/run.ts', "import { api } from '../api'\n\nexport async function run(ticket: string, opts: { slot: string }): Promise<void> {\n  const slot = Number(opts.slot)\n  const started = await api.post('/runs', { ticket, slot })\n  console.log(`run ${started.id} started for ${ticket} in slot ${slot}`)\n}\n");
+add('cli/commands/status.ts', "import { api } from '../api'\n\nexport async function status(): Promise<void> {\n  const page = await api.get('/runs?project=forge&limit=10')\n  for (const run of page.items) {\n    console.log(run.id, run.ticket, run.status, run.agent)\n  }\n}\n");
+add('cli/commands/logs.ts', "import { api } from '../api'\n\nexport async function logs(ticket: string, opts: { follow?: boolean }): Promise<void> {\n  for await (const line of api.stream(`/tickets/${ticket}/logs`, opts.follow)) {\n    process.stdout.write(line + '\\n')\n  }\n}\n");
+add('infra/docker-compose.yaml', "# Local stack. `forge status` reads the API on 8080.\nservices:\n  gateway:\n    image: registry.forge.internal/infra/gateway:2.3.0\n    ports: ['4000:4000']\n    env_file: ../.factory/credentials.env\n  egress-proxy:\n    image: registry.forge.internal/infra/egress-proxy:1.1.4\n    ports: ['3128:3128']\n  api:\n    build: ../platform/api\n    ports: ['8080:8080']\n    environment:\n      DATABASE_URL: postgres://forge:forge@db:5432/forge\n    depends_on: [db]\n  web:\n    build: ../platform/web\n    ports: ['5173:5173']\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_USER: forge\n      POSTGRES_PASSWORD: forge\n    volumes: ['pgdata:/var/lib/postgresql/data']\n\nvolumes:\n  pgdata: {}\n");
+add('infra/gateway/config.yaml', 'listen: 0.0.0.0:4000\nupstreams:\n  bedrock:\n    region: us-east-1\n    timeout_seconds: 120\nrate_limit:\n  requests_per_minute: 300\n');
+add('platform/api/src/lib/cursor.ts', "export interface Cursor {\n  startedAt: Date\n  id: string\n}\n\nexport function encodeCursor(cursor: Cursor): string {\n  const raw = JSON.stringify({ startedAt: cursor.startedAt.toISOString(), id: cursor.id })\n  return Buffer.from(raw).toString('base64url')\n}\n\nexport function decodeCursor(text: string): Cursor {\n  const raw = JSON.parse(Buffer.from(text, 'base64url').toString('utf8'))\n  return { startedAt: new Date(raw.startedAt), id: String(raw.id) }\n}\n");
+add('platform/api/src/routes/health.ts', "import { Router } from 'express'\n\nexport const health = Router()\n\nhealth.get('/healthz', (_req, res) => {\n  res.json({ ok: true, version: process.env.FORGE_VERSION ?? 'dev' })\n})\n");
+add('platform/api/src/db/client.ts', "import { Kysely, PostgresDialect } from 'kysely'\nimport { Pool } from 'pg'\n\nimport type { Database } from './schema'\n\nexport const db = new Kysely<Database>({\n  dialect: new PostgresDialect({ pool: new Pool({ connectionString: process.env.DATABASE_URL, max: 10 }) }),\n})\n");
+add('platform/api/package.json', JSON.stringify({ name: '@forge/api', version: '0.14.2', scripts: { dev: 'tsx watch src/server.ts', test: 'vitest run', gen: 'openapi-typescript openapi.yaml -o src/generated/openapi-types.ts' }, dependencies: { express: '^5.0.1', kysely: '^0.27.4', pg: '^8.13.1', zod: '^3.23.8' } }, null, 2) + '\n');
+add('platform/web/src/components/dashboard/run-detail/timeline/RunTimelineStepAttachmentPreviewDialog.stories.generated.tsx', "import type { Meta, StoryObj } from '@storybook/react'\n\nimport { RunTimelineStepAttachmentPreviewDialog } from './RunTimelineStepAttachmentPreviewDialog'\n\nconst meta: Meta<typeof RunTimelineStepAttachmentPreviewDialog> = {\n  title: 'Dashboard/Run detail/Timeline/Attachment preview',\n  component: RunTimelineStepAttachmentPreviewDialog,\n}\nexport default meta\n\ntype Story = StoryObj<typeof RunTimelineStepAttachmentPreviewDialog>\n\nexport const Image: Story = { args: { name: 'B014-grid.png', kind: 'image', open: true } }\nexport const Markdown: Story = { args: { name: 'F006-eval-off.md', kind: 'markdown', open: true } }\nexport const TooLarge: Story = { args: { name: 'trace.bin', kind: 'binary', sizeBytes: 48_000_000, open: true } }\n");
+add('platform/web/src/components/dashboard/run-detail/timeline/RunTimeline.tsx', "import { useMemo } from 'react'\n\nimport type { RunEvent } from '../../../../generated/openapi-types'\n\nexport function RunTimeline({ events }: { events: RunEvent[] }) {\n  const steps = useMemo(() => events.filter((e) => e.kind !== 'heartbeat'), [events])\n  return (\n    <ol className=\"timeline\">\n      {steps.map((step) => (\n        <li key={step.id} data-kind={step.kind}>\n          <time>{new Date(step.at).toLocaleTimeString()}</time>\n          <span>{step.title}</span>\n        </li>\n      ))}\n    </ol>\n  )\n}\n");
+add('platform/web/src/App.tsx', "import { Dashboard } from './components/dashboard/Dashboard'\n\nexport function App() {\n  return <Dashboard project=\"forge\" />\n}\n");
+add('scripts/bootstrap.sh', '#!/usr/bin/env bash\n# First run on a new machine.\nset -euo pipefail\n\npython3 -m venv .venv\n. .venv/bin/activate\npip install -r agents/worker/requirements.txt\nnpm ci\necho "Ready. Start the stack with: npm run dev"\n');
+add('scripts/seed_runs.py', py('Seed the local database with 200 runs.', ['import random', 'from datetime import datetime, timedelta', '', 'STATUSES = ["passed", "passed", "passed", "failed", "cancelled"]', '', '', 'def rows(count: int = 200):', '    now = datetime(2026, 11, 11, 9, 0)', '    for i in range(count):', '        yield {', '            "id": f"run_{i:04d}",', '            "ticket": f"F{random.randint(1, 60):03d}",', '            "status": random.choice(STATUSES),', '            "startedAt": now - timedelta(minutes=17 * i),', '        }'].join('\n')));
+add('.factory/project.md', '# Project rules\n\n- Heavy checks run on staging, not on this machine.\n- The worker never pushes to `main`.\n\n## Known red checks\n\nNone.\n');
+add('.factory/memory.md', '# Memory\n\n## Index\n\n- D014 - A failed eval case gets two retries. (F042)\n- D013 - The runs API pages by cursor, not by offset. (F039)\n- D011 - The worker image does not run as root. (B017)\n');
+add('.factory/config', 'mode: local\nheavy: 1\ndeploy: staging\n');
+add('.factory/tickets/F042-retry-gate.md', '# F042 - Retry gate for flaky evals\n\nstatus: in-progress\nowner: builder-2\n\n## Done when\n\n- A failed case runs again, at most two times, proved by a test.\n- A flaky case is reported and does not count as a regression.\n- `worker.yaml` sets the retry count.\n');
+add('.factory/tickets/F039-cursor-pagination.md', '# F039 - Runs API: cursor pagination\n\nstatus: in-review\nowner: builder-1\n\n## Done when\n\n- `GET /runs` returns `nextCursor`.\n- A run that arrives between two pages does not shift the next page.\n');
+add('.factory/tickets/B017-worker-root.md', '# B017 - Worker image runs as root\n\nstatus: in-review\nowner: builder-3\n\n## Done when\n\n- `docker run forge-worker id -u` prints 10001.\n');
+add('.claude/skills/eval-gate/SKILL.md', '---\nname: eval-gate\ndescription: Read an eval gate report and decide the next step.\n---\n\n# Eval gate\n\nOpen `.factory/artifacts/eval-gate.json`. A regression blocks the review.\n');
+add('.claude/settings.json', JSON.stringify({ hooks: { Stop: [{ command: 'node .factory/hooks/engine.mjs' }] } }, null, 2) + '\n');
+add('.githooks/pre-commit', '#!/usr/bin/env sh\n# Refuse a commit that stages the credentials file.\nif git diff --cached --name-only | grep -q "^.factory/credentials.md$"; then\n  echo "credentials.md is staged. Unstage it."\n  exit 1\nfi\n');
+add('.gitignore', '.venv/\nnode_modules/\n__pycache__/\n.factory/credentials.md\n.factory/state/\ndist/\n*.pyc\n');
+add('.gitleaks.toml', 'title = "forge"\n\n[allowlist]\npaths = ["agents/worker/golden", "test/fixtures"]\n\n[[rules]]\nid = "forge-gateway-key"\nregex = "fgk_[a-z0-9]{32}"\n');
+add('AGENTS.md', '# Working Agreement\n\nRead the project rules in `.factory/project.md`.\n\n## Git commits\n\nStart the commit subject with the ticket id.\n');
+add('test/fixtures/plan-small-ticket.md', '# Fixture: a small ticket\n\nAdd a `--json` flag to `forge status`.\n');
+add('tools/backup.sh', '#!/usr/bin/env bash\nset -euo pipefail\npg_dump "$DATABASE_URL" | gzip > "backups/forge-$(date +%F).sql.gz"\n');
+
+/* shared facts used by the variants */
+window.PROJECT = { name: 'forge', branch: 'main', color: '#17C4A0' };
+window.PROBLEMS = [
+  { path: 'agents/worker/eval_gate.py', find: 'elapsed = time.monotonic() - started', len: 7, sev: 'warn', msg: "'elapsed' is assigned but never used", src: 'ruff F841' },
+  { path: 'platform/api/src/routes/runs.ts', find: 'query.ticket!', len: 13, sev: 'warn', msg: 'Forbidden non-null assertion', src: 'eslint no-non-null-assertion' },
+  { path: 'platform/api/src/routes/runs.ts', find: 'req.user.orgId', len: 8, sev: 'err', msg: "Property 'user' does not exist on type 'Request'", src: 'ts 2339' },
+];
+window.TICKETS = {
+  F042: { title: 'Retry gate for flaky evals', status: 'In progress', agent: 'builder-2', when: '14 min ago' },
+  F039: { title: 'Runs API: cursor pagination', status: 'In review', agent: 'builder-1', when: '1 h ago' },
+  B017: { title: 'Worker image runs as root', status: 'In review', agent: 'builder-3', when: '3 h ago' },
+};
+window.AGENTS = { 'builder-1': { tag: 'B1', hue: 'a1' }, 'builder-2': { tag: 'B2', hue: 'a2' }, 'builder-3': { tag: 'B3', hue: 'a3' } };
+/* what each agent changed: [path, ticket, [[now, before], ...]] - "before" text is rebuilt by swapping blocks back */
+window.AGENT_CHANGES = [
+  ['agents/worker/eval_gate.py', 'F042', [
+    ['    retries: int = 2\n    retry_backoff_seconds: float = 5.0\n    flaky_after: int = 3\n', ''],
+    ['    flaky: list[str] = field(default_factory=list)\n    retried: dict[str, int] = field(default_factory=dict)\n', ''],
+    [C['eval_gate.py'].slice(C['eval_gate.py'].indexOf('def run_with_retry'), C['eval_gate.py'].indexOf('def evaluate(')), ''],
+    ['def evaluate(case_ids: list[str], config: GateConfig, history: dict[str, list[bool]]) -> GateReport:', 'def evaluate(case_ids: list[str], config: GateConfig) -> GateReport:'],
+    ['    flaky: list[str] = []\n    retried: dict[str, int] = {}\n', ''],
+    ['        result, attempts = run_with_retry(case_id, config)\n        if attempts > 1:\n            retried[case_id] = attempts\n        if result.passed:\n            passed_count += 1\n            continue\n        if is_flaky(case_id, history, config):\n            flaky.append(case_id)\n            continue\n', '        result = run_case(case_id)\n        if result.passed:\n            passed_count += 1\n            continue\n'],
+    ['    counted = len(case_ids) - len(flaky)\n    pass_rate = passed_count / counted if counted else 0.0\n', '    pass_rate = passed_count / len(case_ids) if case_ids else 0.0\n'],
+    ['        flaky=sorted(flaky),\n        retried=retried,\n', ''],
+    ['    report = evaluate(case_ids, GateConfig(), history)', '    report = evaluate(case_ids, GateConfig())'],
+    ["    if report.flaky:\n        print(f\"  flaky, not counted: {', '.join(report.flaky)}\")\n", ''],
+  ]],
+  ['agents/worker/worker.yaml', 'F042', [['  retries: 2\n  retry_backoff_seconds: 5\n  flaky_after: 3\n', '']]],
+  ['agents/worker/tests/test_eval_gate.py', 'F042', null],
+  ['platform/api/src/routes/runs.ts', 'F039', [
+    ["import { decodeCursor, encodeCursor } from '../lib/cursor'\n", ''],
+    ['  cursor: z.string().optional(),\n', '  offset: z.coerce.number().int().min(0).default(0),\n'],
+    ['  nextCursor: string | null\n', '  total: number\n'],
+    ['// List runs, newest first. The cursor is the (startedAt, id) of the last row,\n// so a new run that arrives between two pages does not shift the next page.\n', '// List runs, newest first.\n'],
+    ["  const after = query.cursor ? decodeCursor(query.cursor) : null\n", ''],
+    ["    .$if(after !== null, (q) =>\n      q.where((eb) =>\n        eb.or([\n          eb('startedAt', '<', after!.startedAt),\n          eb.and([eb('startedAt', '=', after!.startedAt), eb('id', '<', after!.id)]),\n        ]),\n      ),\n    )\n", ''],
+    ["    .limit(query.limit + 1)\n    .execute()\n\n  const hasMore = rows.length > query.limit\n  const items = hasMore ? rows.slice(0, query.limit) : rows\n  const last = items[items.length - 1]\n  return {\n    items: items.map(toSummary),\n    nextCursor: hasMore && last ? encodeCursor({ startedAt: last.startedAt, id: last.id }) : null,\n  }\n", "    .limit(query.limit)\n    .offset(query.offset)\n    .execute()\n\n  const total = await countRuns(query, orgId)\n  return { items: rows.map(toSummary), total }\n"],
+  ]],
+  ['README.md', 'F039', [
+    ['`GET /runs` returns the newest runs first, one page at a time.\n\n```sh\ncurl "localhost:8080/runs?project=forge&limit=50"\ncurl "localhost:8080/runs?project=forge&cursor=eyJzdGFydGVkQXQiOiIyMDI2LTExLTA5In0"\n```\n\nThe response has `items` and `nextCursor`. Pass `nextCursor` back as `cursor` to\nget the next page. `nextCursor` is `null` on the last page.\n', '`GET /runs` returns the newest runs first. Use `limit` and `offset` to page.\n\n```sh\ncurl "localhost:8080/runs?project=forge&limit=50&offset=100"\n```\n'],
+  ]],
+  ['agents/worker/Dockerfile', 'B017', [
+    ["ARG WORKER_UID=10001\nARG WORKER_GID=10001\n\n# The worker runs the code of a ticket. It must not be root in the pod.\nRUN groupadd --gid ${WORKER_GID} worker \\\n && useradd --uid ${WORKER_UID} --gid worker --create-home --shell /usr/sbin/nologin worker \\\n && mkdir -p /workspace /opt/worker \\\n && chown -R worker:worker /workspace /opt/worker\n", 'RUN mkdir -p /workspace /opt/worker\n'],
+    ['COPY --chown=worker:worker worker.yaml', 'COPY worker.yaml'],
+    ['COPY --chown=worker:worker hooks/', 'COPY hooks/'],
+    ['COPY --chown=worker:worker instructions/', 'COPY instructions/'],
+    ['    FORGE_WORKDIR=/workspace \\\n    HOME=/home/worker\n\nUSER worker\n', '    FORGE_WORKDIR=/workspace\n\n'],
+  ]],
+];
+})();
+</script>
+<script>/* Shared mock engine: documents, windowed editor, tabs, tree, palette, search. No dependencies. */
+window.H = (() => {
+const H = { hooks: {}, cmds: [], groups: [], active: null, wrap: false, filter: 'all', pathFilter: null, docs: new Map(), log: [], recent: [], expanded: new Set(['agents', 'agents/worker']), showProblems: false };
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const num = (n) => n.toLocaleString('en-US');
+const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+const K = (s) => (mac ? s : s.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+').replace('⌥', 'Alt+').replace('⌃', 'Ctrl+'));
+Object.assign(H, { $, $$, el, esc, K, num });
+const FILES = window.FILES;
+let LH = 20, CW = 7.5;
+
+/* ---------- icons ---------- */
+const IC = {
+  chev: '<path d="M6 3.5 10.5 8 6 12.5"/>', down: '<path d="M3.5 6 8 10.5 12.5 6"/>', up: '<path d="M3.5 10 8 5.5l4.5 4.5"/>',
+  folder: '<path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.5 1.6H13c.7 0 1.2.5 1.2 1.2v5.9c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z"/>',
+  file: '<path d="M4 1.8h5l3 3v9.4H4z"/><path d="M9 1.8v3h3"/>', files: '<path d="M5.5 4.5V2h5l3 3v7h-3"/><path d="M2.5 4.5h5l3 3V14h-8z"/>',
+  search: '<circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/>', x: '<path d="m4 4 8 8M12 4l-8 8"/>', check: '<path d="m3 8.5 3.2 3L13 4.5"/>',
+  sun: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
+  moon: '<path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8z"/>',
+  board: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11M10 2.5v11"/>',
+  art: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="m2.5 11 3.5-3.5 3 3 2-2 2.5 2.5"/>',
+  globe: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/>',
+  term: '<rect x="1.8" y="2.5" width="12.4" height="11" rx="1.5"/><path d="m4.5 6 2.2 2-2.2 2M8.5 10.5h3"/>',
+  branch: '<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 2.5-7 1.5-7 4"/>',
+  split: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M8 2.5v11"/>', side: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11"/>',
+  panel: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 9.5h12"/>', outline: '<path d="M2.5 4h11M5.5 8h8M5.5 12h8"/>',
+  warn: '<path d="M8 2.2 14.2 13H1.8z"/><path d="M8 6.5v3M8 11.2v.2"/>', err: '<circle cx="8" cy="8" r="6"/><path d="m5.8 5.8 4.4 4.4M10.2 5.8l-4.4 4.4"/>',
+  wrap: '<path d="M2.5 4h11M2.5 8h8.7a2 2 0 0 1 0 4H9m1.4-1.5L9 12l1.4 1.5M2.5 12H6"/>', lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
+  more: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>', diff: '<path d="M5 2.5v7M2.5 6h5M9 12.5h4.5"/><rect x="1.5" y="1.5" width="13" height="13" rx="1.5" opacity=".0"/>',
+  undo: '<path d="M4 6.5h5.5a3 3 0 0 1 0 6H6M4 6.5 6.5 4M4 6.5 6.5 9"/>', pin: '<path d="M9.5 2 14 6.5l-2 .5-2.5 2.5.3 3L6.5 9.2 2.5 13.5M6.5 9.2 3.5 6.2l3-.2L9 3.5z"/>',
+  bot: '<rect x="3" y="5.5" width="10" height="7.5" rx="2"/><path d="M8 5.5V3M6 9v1M10 9v1"/><circle cx="8" cy="2.4" r=".8"/>', cmd: '<path d="M4 9.5 6.5 7 4 4.5M8 10.5h4"/>',
+  eye: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.8"/>', flag: '<path d="M3.5 14V2.5h8l-1.5 3 1.5 3h-8"/>',
+};
+const ic = (H.ic = (n, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`);
+
+/* ---------- languages ---------- */
+const langOf = (p) => { const n = p.split('/').pop(); if (/^Dockerfile$/.test(n)) return 'docker'; const e = (n.match(/\.([^.]+)$/) || [])[1] || ''; return { py: 'python', ts: 'ts', tsx: 'ts', js: 'ts', json: 'json', jsonl: 'json', yaml: 'yaml', yml: 'yaml', md: 'md', sh: 'sh', toml: 'toml' }[e] || (/pre-commit$/.test(n) ? 'sh' : 'text'); };
+const LANG = { python: ['Python', 'py'], ts: ['TypeScript', 'ts'], json: ['JSON', '{}'], yaml: ['YAML', 'ym'], md: ['Markdown', 'md'], docker: ['Dockerfile', 'dk'], sh: ['Shell', 'sh'], toml: ['TOML', 'tm'], text: ['Plain text', ''] };
+const ft = (H.ft = (path) => { const f = FILES[path]; if (f && f.binary) return '<span class="ft ft-bin" aria-hidden="true">01</span>'; const l = langOf(path); return LANG[l][1] ? `<span class="ft ft-${l}" aria-hidden="true">${LANG[l][1]}</span>` : `<span class="ft ft-text" aria-hidden="true">${ic('file', 13)}</span>`; });
+const set = (s) => new Set(s.split(' '));
+const KW = {
+  python: set('def class return if elif else for while in not and or is import from as with try except finally raise pass break continue lambda yield async await None True False global nonlocal assert del'),
+  ts: set('const let var function return if else for while of in new class extends implements interface type enum import from export default async await try catch finally throw switch case break continue typeof instanceof void null undefined true false this super as readonly public private protected static satisfies keyof is unknown string number boolean'),
+  sh: set('if then else fi for do done while case esac function set export local return exit echo cd'),
+};
+const word = (kw) => (w, line, end) => (kw.has(w) ? 'k' : line[end] === '(' ? 'f' : /^[A-Z]/.test(w) ? 't' : '');
+const STR = /"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?/y, NUM = /\b\d[\d_]*(?:\.\d+)?(?:e[+-]?\d+)?\b/y;
+const RULES = {
+  python: [[/#.*/y, 'c'], [/[rbfRBF]{0,2}(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?)/y, 's'], [/@[\w.]+/y, 'g'], [NUM, 'n'], [/[A-Za-z_]\w*/y, word(KW.python)]],
+  ts: [[/\/\/.*/y, 'c'], [/\/\*.*?(?:\*\/|$)/y, 'c'], [/`(?:\\.|[^`\\])*`?/y, 's'], [STR, 's'], [NUM, 'n'], [/[A-Za-z_$][\w$]*/y, word(KW.ts)]],
+  json: [[/"(?:\\.|[^"\\])*"(?=\s*:)/y, 'p'], [STR, 's'], [/-?\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b/y, 'n'], [/\b(?:true|false|null)\b/y, 'k']],
+  yaml: [[/(?:^|(?<=\s))#.*/y, 'c'], [STR, 's'], [/\b(?:true|false|null|yes|no)\b/y, 'k'], [/(?<![\w.\-/:])-?\d+(?:\.\d+)?(?![\w.\-:/])/y, 'n'], [/[A-Za-z_][\w.\-]*(?=:\s)/y, 'p'], [/[A-Za-z_][\w]*/y, '']],
+  docker: [[/^\s*#.*/y, 'c'], [/^\s*(?:FROM|RUN|COPY|ADD|CMD|ENTRYPOINT|ENV|ARG|WORKDIR|EXPOSE|USER|VOLUME|LABEL|HEALTHCHECK|SHELL)\b/y, 'k'], [/\b(?:AS|CMD)\b/y, 'k'], [STR, 's'], [/\$\{?\w+\}?/y, 'v'], [/--[\w-]+/y, 'p'], [NUM, 'n'], [/[A-Za-z_][\w]*/y, '']],
+  sh: [[/#.*/y, 'c'], [STR, 's'], [/\$\{?\w+\}?/y, 'v'], [/[A-Za-z_]\w*/y, (w) => (KW.sh.has(w) ? 'k' : '')]],
+  toml: [[/#.*/y, 'c'], [/^\s*\[+[^\]]*\]+/y, 'h'], [STR, 's'], [/^\s*[\w.-]+(?=\s*=)/y, 'p'], [NUM, 'n'], [/\b(?:true|false)\b/y, 'k']],
+  md: [[/`[^`]*`/y, 's'], [/\*\*[^*]+\*\*/y, 'b'], [/\[[^\]]*\]\([^)]*\)/y, 'p'], [/^\s*(?:[-*]|\d+\.)\s/y, 'k'], [/\*[^*\s][^*]*\*/y, 'e']],
+};
+function scan(line, rules) {
+  let i = 0, out = '', plain = '';
+  outer: while (i < line.length) {
+    for (const [re, cls] of rules) {
+      re.lastIndex = i; const m = re.exec(line);
+      if (m && m[0].length) { const c = typeof cls === 'function' ? cls(m[0], line, i + m[0].length) : cls; if (plain) { out += esc(plain); plain = ''; } out += c ? `<i class="${c}">${esc(m[0])}</i>` : esc(m[0]); i += m[0].length; continue outer; }
+    }
+    plain += line[i++];
+  }
+  return out + esc(plain);
+}
+const tcache = new Map();
+const CAP = 10000;
+function tok(lang, line, st) {
+  if (!line) return '';
+  const key = lang + st + line; let h = tcache.get(key); if (h != null) return h;
+  let head = line, tail = '';
+  if (line.length > CAP) { head = line.slice(0, CAP); tail = esc(line.slice(CAP)); }
+  if (lang === 'text') h = esc(head);
+  else if (lang === 'python' && st) h = `<i class="s">${esc(head)}</i>`;
+  else if (lang === 'md') h = st === 2 ? `<i class="g">${esc(head)}</i>` : st === 1 ? `<i class="v">${esc(head)}</i>` : /^#{1,6}\s/.test(head) ? `<i class="h">${esc(head)}</i>` : /^\s*>/.test(head) ? `<i class="c">${esc(head)}</i>` : scan(head, RULES.md);
+  else if (lang === 'yaml') { const m = /^(\s*(?:- )?)([A-Za-z_][\w.\-]*)(:)(?=\s|$)/.exec(head); h = m ? esc(m[1]) + `<i class="p">${esc(m[2])}</i>:` + scan(head.slice(m[0].length), RULES.yaml) : scan(head, RULES.yaml); }
+  else h = scan(head, RULES[lang]);
+  h += tail;
+  if (tcache.size > 9000) tcache.clear();
+  tcache.set(key, h); return h;
+}
+H.tok = (doc, i) => tok(doc.lang, doc.lines[i], doc.st ? doc.st[i] : 0);
+H.tokLine = tok;
+
+/* ---------- documents ---------- */
+class Doc {
+  constructor(path) {
+    const f = FILES[path];
+    this.path = path; this.name = path.split('/').pop(); this.lang = langOf(path); this.f = f; this.binary = !!f.binary; this.loaded = !f.big; this.saved = f.text; this.ver = 0;
+    this.indent = this.lang === 'python' || this.lang === 'docker' ? 4 : 2; this.set(f.text);
+  }
+  set(t) {
+    this.text = t; const L = (this.lines = t.split('\n')), n = L.length, s = (this.starts = new Array(n)); let o = 0, mx = 0;
+    for (let i = 0; i < n; i++) { s[i] = o; const l = L[i].length; o += l + 1; if (l > mx) mx = l; }
+    this.maxLen = mx; this.dirty = t !== this.saved; this.ver++;
+    if (this.lang === 'md' || this.lang === 'python') {
+      const st = (this.st = new Uint8Array(n)); let on = 0;
+      for (let i = 0; i < n; i++) {
+        if (this.lang === 'md') { const fence = /^\s*```/.test(L[i]); st[i] = fence ? 2 : on; if (fence) on ^= 1; }
+        else { st[i] = on; const k = L[i].split('"""').length - 1; if (k % 2) on ^= 1; }
+      }
+    }
+  }
+  get size() { return this.f.size || this.text.length; }
+}
+H.doc = (p) => { let d = H.docs.get(p); if (!d) { d = new Doc(p); H.docs.set(p, d); } return d; };
+H.fmtSize = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB' : (b / 1048576).toFixed(1) + ' MB');
+H.problems = [];
+function resolveProblems() { H.problems = (window.PROBLEMS || []).map((p) => { const d = H.doc(p.path), o = d.text.indexOf(p.find); if (o < 0) return null; let l = 0; while (l + 1 < d.starts.length && d.starts[l + 1] <= o) l++; return { ...p, line: l, col: o - d.starts[l] }; }).filter(Boolean); }
+
+/* ---------- editor view (windowed) ---------- */
+class EditorView {
+  constructor(host, group) {
+    this.g = group; this.host = host; this.line = 0; this.col = 0; this.sel = 0; this.find = null; this.findIdx = -1; this.scrolls = new Map(); this.carets = new Map(); this.drawn = 0;
+    host.innerHTML = '<div class="ev-scroll scroll"><div class="ev-size"><div class="ev-gut" aria-hidden="true"></div><div class="ev-body"><div class="ev-dec"></div><div class="ev-lines" aria-hidden="true"></div><textarea class="ev-ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="File contents"></textarea></div></div></div>';
+    this.sc = $('.ev-scroll', host); this.size = $('.ev-size', host); this.gut = $('.ev-gut', host); this.body = $('.ev-body', host); this.dec = $('.ev-dec', host); this.lines = $('.ev-lines', host); this.ta = $('.ev-ta', host);
+    this.sc.addEventListener('scroll', () => { if (this.doc) this.scrolls.set(this.doc.path, [this.sc.scrollTop, this.sc.scrollLeft]); this.queue(); }, { passive: true });
+    this.ta.addEventListener('input', () => this.onInput());
+    this.ta.addEventListener('keydown', (e) => this.onKey(e));
+    this.ta.addEventListener('focus', () => { H.setActive(this.g); this.caret(); });
+    for (const ev of ['keyup', 'mouseup', 'select']) this.ta.addEventListener(ev, () => this.caret());
+    new ResizeObserver(() => { if (this.doc && this.host.offsetParent) { this.layout(); this.render(); } }).observe(this.sc);
+  }
+  queue() { if (this.raf) return; this.raf = requestAnimationFrame(() => { this.raf = 0; this.render(); }); }
+  setDoc(doc) {
+    const same = this.doc === doc && this.ver === doc.ver; this.doc = doc; this.ver = doc.ver;
+    if (!same) { this.find = null; this.ta.value = doc.text; const c = this.carets.get(doc.path) || 0; this.ta.setSelectionRange(c, c); }
+    this.ta.readOnly = !!doc.ro; this.layout();
+    const s = this.scrolls.get(doc.path) || [0, 0]; this.sc.scrollTop = s[0]; this.sc.scrollLeft = s[1];
+    this.caret(true); this.bracket(); this.render();
+  }
+  sync() { const p = Math.min(this.ta.selectionStart, this.doc.text.length); this.ta.value = this.doc.text; this.ver = this.doc.ver; this.ta.setSelectionRange(p, p); this.layout(); this.caret(true); if (this.fq) this.setFind(this.fq, this.fcs, true); this.render(); }
+  layout() {
+    const d = this.doc, n = d.lines.length;
+    this.gw = Math.ceil(String(n).length * CW) + 36; this.gut.style.width = this.gw + 'px'; this.sc.style.scrollPaddingLeft = this.gw + 'px';
+    this.host.classList.toggle('wrap', H.wrap); this.ta.setAttribute('wrap', H.wrap ? 'soft' : 'off');
+    if (H.wrap) {
+      const cols = (this.cols = Math.max(20, Math.floor((this.sc.clientWidth - this.gw - 20) / CW))), tops = (this.tops = new Float64Array(n + 1)); let y = 0;
+      for (let i = 0; i < n; i++) { tops[i] = y; y += Math.max(1, Math.ceil(d.lines[i].length / cols)) * LH; }
+      tops[n] = y; this.total = y; this.body.style.width = cols * CW + 0.5 + 'px'; this.body.style.flex = 'none';
+    } else { this.tops = null; this.total = n * LH; this.body.style.width = d.maxLen * CW + 90 + 'px'; this.body.style.flex = '1 0 auto'; }
+    const h = this.total + Math.max(60, (this.sc.clientHeight || 500) * 0.4);
+    this.size.style.height = h + 'px'; this.ta.style.height = h + 'px';
+  }
+  top(i) { return this.tops ? this.tops[i] : i * LH; }
+  lineAt(y) { const n = this.doc.lines.length; if (!this.tops) return clamp(Math.floor(y / LH), 0, n - 1); let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.tops[m] <= y) lo = m; else hi = m - 1; } return lo; }
+  boxes(l, c0, c1, cls, extra = '') {
+    if (!this.tops) return `<div class="${cls}" style="top:${l * LH}px;left:${c0 * CW}px;width:${Math.max(2, (c1 - c0) * CW)}px;height:${LH}px"${extra}></div>`;
+    let out = ''; const cols = this.cols;
+    for (let r = Math.floor(c0 / cols); r <= Math.floor(Math.max(c0, c1 - 1) / cols); r++) { const a = Math.max(c0, r * cols), b = Math.min(c1, (r + 1) * cols); out += `<div class="${cls}" style="top:${this.tops[l] + r * LH}px;left:${(a - r * cols) * CW}px;width:${Math.max(2, (b - a) * CW)}px;height:${LH}px"${extra}></div>`; }
+    return out;
+  }
+  render() {
+    const d = this.doc; if (!d) return;
+    const n = d.lines.length, st = this.sc.scrollTop, vh = this.sc.clientHeight || 600;
+    const a = Math.max(0, this.lineAt(st) - 3), b = Math.min(n, this.lineAt(st + vh) + 4);
+    const iw = d.indent, mark = H.hooks.lineMark, guides = !this.tops && d.lang !== 'md' && d.lang !== 'text';
+    let g = '', L = '', D = '';
+    for (let i = a; i < b; i++) {
+      const y = this.top(i), h = this.top(i + 1) - y, line = d.lines[i], m = mark ? mark(d, i) : '';
+      g += `<div class="gn${i === this.line ? ' cur' : ''}${m ? ' ' + m : ''}" style="top:${y}px">${i + 1}</div>`;
+      let ig = '';
+      if (guides) { let src = line, j = i; while (!src.trim() && j + 1 < n && j < i + 30) src = d.lines[++j]; const lead = src.trim() ? src.length - src.trimStart().length : 0, lv = Math.floor(lead / iw); if (lv > 0) ig = `<u class="ig" style="width:${lv * iw * CW}px;background-size:${iw * CW}px 100%"></u>`; }
+      L += `<div class="ln" style="top:${y}px;height:${h}px">${ig}${H.tok(d, i)}</div>`;
+    }
+    if (!this.sel) D += `<div class="d-cur" style="top:${this.top(this.line)}px;height:${this.top(this.line + 1) - this.top(this.line) || LH}px"></div>`;
+    if (this.find && this.find.length) {
+      const F = this.find; let lo = 0, hi = F.length; while (lo < hi) { const m = (lo + hi) >> 1; if (F[m][0] < a) lo = m + 1; else hi = m; }
+      for (let k = lo; k < F.length && F[k][0] < b; k++) D += this.boxes(F[k][0], F[k][1], F[k][1] + this.flen, k === this.findIdx ? 'd-find on' : 'd-find');
+    }
+    if (this.br) for (const [l, c] of this.br) if (l >= a && l < b) D += this.boxes(l, c, c + 1, 'd-br');
+    if (H.showProblems) for (const p of H.problems) if (p.path === d.path && p.line >= a && p.line < b) D += this.boxes(p.line, p.col, p.col + p.len, 'd-sq ' + p.sev);
+    if (H.hooks.lineNote && !this.tops && !this.sel) { const t = H.hooks.lineNote(d, this.line); if (t) D += `<div class="d-note" style="top:${this.line * LH}px;left:${(d.lines[this.line].length + 4) * CW}px">${t}</div>`; }
+    if (this.flash != null && this.flash >= a && this.flash < b) D += `<div class="d-flash" style="top:${this.top(this.flash)}px;height:${LH}px"></div>`;
+    this.dec.innerHTML = D; this.gut.innerHTML = g; this.lines.innerHTML = L; this.drawn = b - a; this.first = a; this.last = b;
+    if (H.active === this.g) H.status();
+    if (H.hooks.rendered) H.hooks.rendered(this);
+  }
+  caret(force) {
+    const d = this.doc; if (!d) return;
+    const p = this.ta.selectionStart, e = this.ta.selectionEnd; let lo = 0, hi = d.starts.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (d.starts[m] <= p) lo = m; else hi = m - 1; }
+    const col = p - d.starts[lo], ch = lo !== this.line || col !== this.col || e - p !== this.sel;
+    this.line = lo; this.col = col; this.sel = e - p; this.carets.set(d.path, p);
+    if (ch && !force) { this.bracket(); this.render(); }
+  }
+  bracket() {
+    this.br = null; const d = this.doc, L = d.lines, O = '([{', C = ')]}'; if (d.lines[this.line].length > CAP) return;
+    for (const c of [this.col, this.col - 1]) {
+      const ch = L[this.line][c]; if (!ch) continue; const o = O.indexOf(ch), q = C.indexOf(ch); if (o < 0 && q < 0) continue;
+      const open = o >= 0 ? ch : O[q], close = o >= 0 ? C[o] : ch, dir = o >= 0 ? 1 : -1; let depth = 0, l = this.line, k = c, steps = 0;
+      while (l >= 0 && l < L.length && steps < 60000) {
+        const x = L[l][k]; if (x === open) depth += dir; else if (x === close) depth -= dir;
+        if (depth === 0 && (x === open || x === close)) { this.br = [[this.line, c], [l, k]]; return; }
+        k += dir; steps++;
+        while (l >= 0 && l < L.length && (k < 0 || k >= L[l].length)) { l += dir; if (l < 0 || l >= L.length) break; k = dir > 0 ? 0 : L[l].length - 1; }
+      }
+      return;
+    }
+  }
+  onInput() { const d = this.doc; d.set(this.ta.value); this.ver = d.ver; this.layout(); this.caret(true); this.bracket(); if (this.fq) this.setFind(this.fq, this.fcs, true); this.render(); H.docChanged(d, this); }
+  onKey(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || this.ta.readOnly) return;
+    const d = this.doc;
+    if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, ' '.repeat(d.indent - (this.col % d.indent))); }
+    else if (e.key === 'Enter') { const line = d.lines[this.line], ws = line.match(/^\s*/)[0].slice(0, this.col), more = /[:{[(]\s*$/.test(line.slice(0, this.col)) ? ' '.repeat(d.indent) : ''; e.preventDefault(); document.execCommand('insertText', false, '\n' + ws + more); }
+    else if (e.key === 'Escape') { e.preventDefault(); const t = $('.etab[aria-selected="true"]', this.g.el); if (t) t.focus(); }
+  }
+  reveal(line, col = 0, len = 0, focus = true) {
+    const d = this.doc; line = clamp(line, 0, d.lines.length - 1); col = Math.min(col, d.lines[line].length);
+    const p = d.starts[line] + col; this.ta.setSelectionRange(p, p + len); if (focus) this.ta.focus({ preventScroll: true });
+    const y = this.top(line), vh = this.sc.clientHeight;
+    if (y < this.sc.scrollTop + LH || y > this.sc.scrollTop + vh - LH * 4) this.sc.scrollTop = Math.max(0, y - vh * 0.35);
+    if (!this.tops) { const x = col * CW, vw = this.sc.clientWidth - this.gw; if (x < this.sc.scrollLeft || x > this.sc.scrollLeft + vw - 120) this.sc.scrollLeft = Math.max(0, x - vw * 0.3); }
+    this.caret(true); this.bracket(); this.render();
+  }
+  setFind(q, cs, keep) {
+    this.fq = q; this.fcs = cs; this.flen = q.length; const m = []; const d = this.doc;
+    if (q) { const nd = cs ? q : q.toLowerCase(); for (let i = 0; i < d.lines.length && m.length < 20000; i++) { const hay = cs ? d.lines[i] : d.lines[i].toLowerCase(); let k = -1; while ((k = hay.indexOf(nd, k + 1)) >= 0) m.push([i, k]); } }
+    this.find = m;
+    if (!keep) { this.findIdx = m.findIndex((x) => x[0] > this.line || (x[0] === this.line && x[1] >= this.col)); if (this.findIdx < 0) this.findIdx = m.length ? 0 : -1; if (this.findIdx >= 0) this.reveal(m[this.findIdx][0], m[this.findIdx][1], 0, false); }
+    else if (this.findIdx >= m.length) this.findIdx = m.length - 1;
+    this.render();
+  }
+  findStep(dir) { const m = this.find; if (!m || !m.length) return; this.findIdx = (this.findIdx + dir + m.length) % m.length; this.reveal(m[this.findIdx][0], m[this.findIdx][1], 0, false); }
+  clearFind() { this.fq = ''; this.find = null; this.findIdx = -1; this.render(); }
+}
+
+/* ---------- editor group: tabs + crumbs + notice + view + states ---------- */
+class Group {
+  constructor(host) {
+    this.tabs = []; this.cur = null; this.modes = new Map();
+    const e = (this.el = el('section', 'grp')); e.setAttribute('aria-label', 'Editor');
+    e.innerHTML = `<div class="g-head"><div class="g-lead"></div><div class="g-tabs" role="tablist" aria-label="Open files"></div><button class="g-more iconbtn" hidden aria-label="Show all open files" title="All open files">${ic('down', 13)}</button><div class="g-acts"></div></div>
+<div class="g-crumbs" role="navigation" aria-label="File path"></div><div class="g-bar"></div><div class="g-notice" role="alert" hidden></div>
+<div class="g-main"><div class="g-view"></div><div class="g-over" hidden></div><div class="g-state" hidden></div>
+<div class="g-find" role="search" hidden><input class="f-in" type="text" placeholder="Find in file" aria-label="Find in file" spellcheck="false"><span class="f-count mono" aria-live="polite"></span><button class="iconbtn f-case" aria-pressed="false" title="Match case" aria-label="Match case">Aa</button><button class="iconbtn f-prev" title="Previous match (Shift+Enter)" aria-label="Previous match">${ic('up', 13)}</button><button class="iconbtn f-next" title="Next match (Enter)" aria-label="Next match">${ic('down', 13)}</button><button class="iconbtn f-x" title="Close (Esc)" aria-label="Close find">${ic('x', 12)}</button></div></div>`;
+    host.append(e);
+    this.tabsEl = $('.g-tabs', e); this.view = new EditorView($('.g-view', e), this);
+    e.addEventListener('focusin', () => H.setActive(this)); e.addEventListener('mousedown', () => H.setActive(this));
+    this.wireTabs(); this.wireFind();
+    $('.g-more', e).onclick = (ev) => H.menu(ev.currentTarget, this.tabs.map((p) => ({ html: ft(p) + `<span>${esc(H.doc(p).name)}</span>`, detail: (H.doc(p).dirty ? 'unsaved · ' : '') + p.split('/').slice(0, -1).join('/'), run: () => H.open(p, { group: this }) })));
+    new ResizeObserver(() => this.overflow()).observe(this.tabsEl);
+    if (H.hooks.group) H.hooks.group(this);
+    this.show();
+  }
+  doc() { return this.cur ? H.doc(this.cur) : null; }
+  wireTabs() {
+    const T = this.tabsEl;
+    T.addEventListener('click', (e) => { const t = e.target.closest('.etab'); if (!t) return; if (e.target.closest('.etab-x')) H.closeTab(this, t.dataset.path); else H.open(t.dataset.path, { group: this }); });
+    T.addEventListener('auxclick', (e) => { const t = e.target.closest('.etab'); if (t && e.button === 1) H.closeTab(this, t.dataset.path); });
+    T.addEventListener('keydown', (e) => {
+      const t = e.target.closest('.etab'); if (!t) return; const all = $$('.etab', T), i = all.indexOf(t);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = all[(i + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]; H.open(n.dataset.path, { group: this, focus: false }); $(`.etab[data-path="${CSS.escape(n.dataset.path)}"]`, T).focus(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); H.open(t.dataset.path, { group: this }); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); H.closeTab(this, t.dataset.path); }
+    });
+    T.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { T.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    T.addEventListener('dragstart', (e) => { const t = e.target.closest('.etab'); if (t) { this.drag = t.dataset.path; e.dataTransfer.effectAllowed = 'move'; } });
+    T.addEventListener('dragover', (e) => { if (this.drag) e.preventDefault(); });
+    T.addEventListener('drop', (e) => { const t = e.target.closest('.etab'); if (!this.drag || !t || t.dataset.path === this.drag) return; e.preventDefault(); const a = this.tabs.indexOf(this.drag), b = this.tabs.indexOf(t.dataset.path); this.tabs.splice(b, 0, this.tabs.splice(a, 1)[0]); this.drag = null; this.renderTabs(); });
+  }
+  wireFind() {
+    const F = (this.findEl = $('.g-find', this.el)), inp = $('.f-in', F), cs = $('.f-case', F);
+    const run = () => { this.view.setFind(inp.value, cs.getAttribute('aria-pressed') === 'true'); this.findCount(); };
+    inp.addEventListener('input', run);
+    cs.onclick = () => { cs.setAttribute('aria-pressed', cs.getAttribute('aria-pressed') !== 'true'); run(); };
+    $('.f-next', F).onclick = () => { this.view.findStep(1); this.findCount(); };
+    $('.f-prev', F).onclick = () => { this.view.findStep(-1); this.findCount(); };
+    $('.f-x', F).onclick = () => this.closeFind();
+    F.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); this.view.findStep(e.shiftKey ? -1 : 1); this.findCount(); } if (e.key === 'Escape') { e.preventDefault(); this.closeFind(); } });
+  }
+  findCount() { const v = this.view, n = v.find ? v.find.length : 0, c = $('.f-count', this.findEl); c.textContent = !v.fq ? '' : n ? `${num(v.findIdx + 1)} of ${num(n)}` : 'No matches'; c.classList.toggle('none', !!v.fq && !n); }
+  openFind() { const d = this.doc(); if (!d || d.binary || !d.loaded) return; if (this.mode() !== 'edit' && H.hooks.leaveOverride) H.hooks.leaveOverride(this); this.findEl.hidden = false; const inp = $('.f-in', this.findEl), s = this.view.ta; const pick = s.value.slice(s.selectionStart, s.selectionEnd); if (pick && !pick.includes('\n')) inp.value = pick; inp.focus(); inp.select(); if (inp.value) { this.view.setFind(inp.value, false); this.findCount(); } }
+  closeFind() { if (this.findEl.hidden) return; this.findEl.hidden = true; this.view.clearFind(); if (this.doc()) this.view.ta.focus({ preventScroll: true }); }
+  mode() { return (this.cur && this.modes.get(this.cur)) || 'edit'; }
+  renderTabs() {
+    const T = this.tabsEl, had = T.contains(document.activeElement);
+    T.innerHTML = this.tabs.map((p) => { const d = H.doc(p), sel = p === this.cur, b = H.hooks.badge ? H.hooks.badge(p, 'tab') : ''; return `<div class="etab${d.dirty ? ' dirty' : ''}" role="tab" tabindex="${sel ? 0 : -1}" aria-selected="${sel}" data-path="${esc(p)}" draggable="true" title="${esc(p)}${d.dirty ? ' · unsaved changes' : ''}">${ft(p)}<span class="etab-name">${esc(d.name)}</span>${b}<button class="etab-x" tabindex="-1" aria-label="Close ${esc(d.name)}${d.dirty ? ', unsaved changes' : ''}"><span class="udot"></span>${ic('x', 11)}</button></div>`; }).join('');
+    const s = $('.etab[aria-selected="true"]', T); if (s) { s.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (had) s.focus(); }
+    $('.g-acts', this.el).innerHTML = H.hooks.groupActs ? H.hooks.groupActs(this) : ''; $('.g-lead', this.el).innerHTML = H.hooks.groupLead ? H.hooks.groupLead(this) : '';
+    this.overflow();
+  }
+  overflow() { const T = this.tabsEl, m = $('.g-more', this.el), over = T.scrollWidth > T.clientWidth + 2; m.hidden = !over; if (over) m.title = `All ${this.tabs.length} open files`; }
+  show() {
+    const d = this.doc(), e = this.el, V = $('.g-view', e), S = $('.g-state', e), O = $('.g-over', e), N = $('.g-notice', e);
+    this.renderTabs();
+    $('.g-crumbs', e).innerHTML = d ? d.path.split('/').map((seg, i, a) => i < a.length - 1 ? `<button class="crumb" data-dir="${esc(a.slice(0, i + 1).join('/'))}" title="Show ${esc(seg)} in the file tree">${esc(seg)}</button><span class="csep">${ic('chev', 10)}</span>` : `<span class="crumb last">${ft(d.path)}${esc(seg)}</span>`).join('') : '';
+    $$('.crumb[data-dir]', e).forEach((b) => (b.onclick = () => H.revealInTree(b.dataset.dir)));
+    e.classList.toggle('empty', !d);
+    const kind = !d ? 'empty' : d.binary ? 'binary' : !d.loaded ? 'loading' : 'text';
+    $('.g-bar', e).innerHTML = d && kind === 'text' && H.hooks.bar ? H.hooks.bar(this, d) : '';
+    if (d && d.notice) { N.hidden = false; N.className = 'g-notice ' + d.notice.kind; N.innerHTML = `<span class="n-ic">${ic(d.notice.kind === 'err' ? 'err' : 'warn', 15)}</span><div class="n-text"><b>${esc(d.notice.title)}</b><span>${esc(d.notice.text)}</span></div><div class="n-acts">${d.notice.actions.map((a, i) => `<button class="btn btn-sm${a.primary ? ' btn-primary' : ''}" data-i="${i}">${esc(a.label)}</button>`).join('')}</div>`; $$('button', N).forEach((b) => (b.onclick = () => d.notice.actions[+b.dataset.i].run())); } else N.hidden = true;
+    let over = null; if (kind === 'text' && H.hooks.override) over = H.hooks.override(this, d);
+    V.hidden = kind !== 'text' || !!over; S.hidden = kind === 'text'; O.hidden = !over;
+    if (over) { O.innerHTML = ''; O.append(over); }
+    if (kind !== 'text' || over) this.findEl.hidden = true;
+    if (kind === 'text' && !over) this.view.setDoc(d);
+    else if (kind === 'empty') S.innerHTML = emptyHtml();
+    else if (kind === 'loading') S.innerHTML = loadingHtml(d);
+    else if (kind === 'binary') { S.innerHTML = `<div class="state"><div class="state-glyph">${ic('lock', 20)}</div><h3>Can't show ${esc(d.name)} as text</h3><p>${esc(d.f.binary)}, ${H.fmtSize(d.size)}. It is a binary file, so an editor shows unreadable characters.</p><div class="state-acts"><button class="btn btn-primary" data-act="ext">Open in its own app</button><button class="btn" data-act="rev">Reveal in Finder</button><button class="btn btn-ghost" data-act="txt">Open as text anyway</button></div></div>`; $$('[data-act]', S).forEach((b) => (b.onclick = () => { if (b.dataset.act === 'txt') { d.binary = false; d.ro = true; this.show(); H.toast(`${d.name} is open as read-only text`); } else H.toast(b.dataset.act === 'ext' ? `Opened ${d.name} in its own app` : `Revealed ${d.name} in Finder`); })); }
+    if (H.active === this) H.status();
+    if (H.hooks.shown) H.hooks.shown(this);
+  }
+  focus() { const d = this.doc(); if (d && d.loaded && !d.binary && !$('.g-view', this.el).hidden) this.view.ta.focus({ preventScroll: true }); else { const b = $('.g-state button, .g-over button', this.el) || $('.etab[aria-selected="true"]', this.el); if (b) b.focus(); } }
+}
+H.Group = Group;
+const SHORT = () => [['Go to file', '⌘P', 'quick'], ['Search in all files', '⇧⌘F', 'searchAll'], ['Run a command', '⇧⌘P', 'commands']];
+function emptyHtml() {
+  const rec = (H.recent.length ? H.recent : ['agents/worker/worker.yaml', 'agents/worker/eval_gate.py', 'platform/api/src/routes/runs.ts', 'README.md']).slice(0, 5);
+  return `<div class="state state-empty"><div class="state-glyph">${ic('files', 20)}</div><h3>No file open</h3><p>Pick a file from the tree, or go to one by name.</p><div class="launch">${SHORT().map(([l, k, c]) => `<button class="launch-row" data-cmd="${c}"><span>${l}</span><kbd class="kbd">${K(k)}</kbd></button>`).join('')}</div><div class="eyebrow"><span>Recent</span><span class="rule"></span></div><div class="launch recent">${rec.map((p) => `<button class="launch-row" data-open="${esc(p)}">${ft(p)}<span>${esc(p.split('/').pop())}</span><em>${esc(p.split('/').slice(0, -1).join('/'))}</em></button>`).join('')}</div></div>`;
+}
+function loadingHtml(d) {
+  const n = d.lines.length; let rows = '';
+  for (let i = 0; i < 26; i++) rows += `<div class="sk-row"><span class="sk-n">${i + 1}</span><span class="sk-b" style="width:${[38, 62, 20, 0, 48, 30, 30, 44, 12, 0, 56, 34, 34, 26, 12, 0][i % 16]}%;margin-left:${[0, 0, 0, 0, 0, 16, 16, 16, 0, 0, 0, 16, 16, 16, 0, 0][i % 16]}px"></span></div>`;
+  return `<div class="loading" aria-busy="true"><div class="load-bar"><div class="load-text"><b>Reading ${esc(d.name)}</b><span class="mono">${num(n)} lines · ${H.fmtSize(d.size)}</span></div><div class="load-track"><i></i></div></div><div class="sk">${rows}</div></div>`;
+}
+
+/* ---------- app actions ---------- */
+H.newGroup = (host) => { const g = new Group(host); H.groups.push(g); if (!H.active) H.active = g; return g; };
+H.setActive = (g) => { if (H.active === g) return; H.active = g; H.groups.forEach((x) => x.el.classList.toggle('active', x === g)); H.status(); if (H.hooks.active) H.hooks.active(g); };
+H.open = (path, o = {}) => {
+  if (!FILES[path]) return; const g = o.group || H.active || H.groups[0], d = H.doc(path);
+  if (!g.tabs.includes(path)) g.tabs.splice(g.cur ? g.tabs.indexOf(g.cur) + 1 : g.tabs.length, 0, path);
+  g.cur = path; if (o.mode) g.modes.set(path, o.mode);
+  H.recent = [path, ...H.recent.filter((p) => p !== path)].slice(0, 8);
+  if (!d.loaded && !d.loading) { d.loading = true; d.pending = o; setTimeout(() => { d.loaded = true; d.loading = false; H.groups.forEach((x) => { if (x.cur === path) { x.show(); if (d.pending && d.pending.line != null) x.view.reveal(d.pending.line, d.pending.col || 0, d.pending.len || 0); else if (x === H.active) x.focus(); } }); H.say(`Opened ${d.name} · ${num(d.lines.length)} lines`); }, 1500); }
+  else if (!d.loaded) d.pending = o;
+  H.setActive(g); g.show();
+  if (d.loaded && !d.binary && g.mode() === 'edit' && o.line != null) g.view.reveal(o.line, o.col || 0, o.len || 0, o.focus !== false); else if (o.focus !== false) g.focus();
+  H.refresh(true);
+  if (H.hooks.opened) H.hooks.opened(path, g);
+};
+H.docChanged = (d, from) => {
+  H.groups.forEach((g) => { if (g.cur === d.path && g.view !== from && g.view.doc === d && !$('.g-view', g.el).hidden) g.view.sync(); });
+  if (d._dirty !== d.dirty) { d._dirty = d.dirty; H.refresh(); } else H.status();
+  if (H.hooks.changed) H.hooks.changed(d);
+};
+H.setText = (d, text, saved) => { if (saved) d.saved = text; d.set(text); H.groups.forEach((g) => { if (g.cur === d.path) g.show(); }); d._dirty = d.dirty; H.refresh(); };
+H.save = (g = H.active) => {
+  const d = g && g.doc(); if (!d || d.binary || !d.loaded) return false;
+  if (!d.dirty) { H.say(`${d.name} has no changes to save`); return true; }
+  if (d.ro && !d.f.readonly) { H.toast(`${d.name} is read-only`); return false; }
+  if (d.f.readonly && !d.writable) {
+    d.notice = { kind: 'err', title: `Couldn't save ${d.name}`, text: 'The file is read-only on disk (permission denied). Your changes are still in this tab.', actions: [
+      { label: 'Make writable and save', primary: true, run: () => { d.writable = true; d.notice = null; H.save(g); } },
+      { label: 'Save a copy', run: () => { const p = d.path.replace(/(\.[^./]+)?$/, '.copy$1'); FILES[p] = { text: d.text, mod: 'U' }; d.notice = null; d.set(d.saved); d._dirty = false; H.open(p, { group: g }); H.toast(`Saved a copy as ${p.split('/').pop()}`); } },
+      { label: 'Discard changes', run: () => { d.notice = null; H.setText(d, d.saved); H.say(`Discarded changes in ${d.name}`); } }] };
+    H.logLine('error', `Save failed: ${d.path} (EACCES, read-only)`); g.show(); H.refresh(); H.say(`Couldn't save ${d.name}`); return false;
+  }
+  if (H.hooks.beforeSave && H.hooks.beforeSave(d, g) === false) return false;
+  d.saved = d.text; d.dirty = false; d._dirty = false; d.notice = null; if (!d.f.mod) d.f.mod = 'M';
+  H.logLine('info', `Saved ${d.path} · ${H.fmtSize(d.text.length)}`); H.say(`Saved ${d.name}`); g.show(); H.refresh(); g.focus(); return true;
+};
+H.closeTab = (g, path, force) => {
+  const d = H.doc(path), others = H.groups.some((x) => x !== g && x.tabs.includes(path));
+  if (d.dirty && !others && !force) {
+    return H.dialog({ title: `Save changes to ${d.name}?`, body: 'Your changes are lost if you close the tab without saving.', actions: [
+      { label: 'Save', primary: true, run: () => { H.open(path, { group: g, focus: false }); if (H.save(g)) H.closeTab(g, path, true); } },
+      { label: "Don't save", run: () => { d.notice = null; d.set(d.saved); d._dirty = false; H.closeTab(g, path, true); } }, { label: 'Cancel' }] });
+  }
+  const i = g.tabs.indexOf(path); if (i < 0) return; g.tabs.splice(i, 1); g.modes.delete(path);
+  if (g.cur === path) g.cur = g.tabs[Math.min(i, g.tabs.length - 1)] || null;
+  if (!g.tabs.length && H.groups.length > 1) { H.groups.splice(H.groups.indexOf(g), 1); g.el.remove(); H.active = null; H.setActive(H.groups[0]); H.groups[0].focus(); H.refresh(true); return; }
+  g.show(); g.focus(); H.refresh(true);
+};
+H.closeAll = (g = H.active) => { const dirty = g.tabs.filter((p) => H.doc(p).dirty && !H.groups.some((x) => x !== g && x.tabs.includes(p))); const go = () => { [...g.tabs].forEach((p) => { const d = H.doc(p); if (dirty.includes(p)) { d.notice = null; d.set(d.saved); d._dirty = false; } H.closeTab(g, p, true); }); }; if (!dirty.length) return go(); H.dialog({ title: `Close ${g.tabs.length} tabs?`, body: `${dirty.length === 1 ? H.doc(dirty[0]).name + ' has' : dirty.length + ' files have'} unsaved changes. They are lost if you close without saving.`, actions: [{ label: 'Save all and close', primary: true, run: () => { let ok = true; dirty.forEach((p) => { H.open(p, { group: g, focus: false }); ok = H.save(g) && ok; }); if (ok) go(); } }, { label: "Don't save", run: go }, { label: 'Cancel' }] }); };
+H.toggleWrap = () => { H.wrap = !H.wrap; H.groups.forEach((g) => { const d = g.doc(); if (d && d.loaded && !d.binary) { g.view.layout(); g.view.render(); } }); H.status(); H.say(H.wrap ? 'Word wrap is on' : 'Word wrap is off'); };
+H.setTheme = (t) => { document.documentElement.dataset.theme = t; try { localStorage.setItem('harness-mock-theme', t); } catch (e) { /* file:// may refuse */ } $('#theme-btn').innerHTML = ic(t === 'dark' ? 'sun' : 'moon', 15); if (H.hooks.theme) H.hooks.theme(t); };
+H.logLine = (lvl, text) => { const t = new Date(); H.log.push({ lvl, text, at: t.toTimeString().slice(0, 8) }); if (H.hooks.logged) H.hooks.logged(); };
+let sayT; H.say = (msg) => { const m = $('.sb-msg'); if (!m) return; m.textContent = msg; m.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => m.classList.remove('on'), 4000); };
+H.setNarrow = (force) => { if (force != null) H.forceNarrow = force; const n = H.forceNarrow || innerWidth < 780; const r = document.documentElement; if ((r.dataset.narrow === '1') !== n) { if (n) r.dataset.narrow = '1'; else delete r.dataset.narrow; if (H.hooks.narrow) H.hooks.narrow(n); } r.classList.toggle('sim-narrow', !!H.forceNarrow); };
+
+/* ---------- commands ---------- */
+H.cmd = (id, label, keys, run, hidden) => { H.cmds = H.cmds.filter((c) => c.id !== id); H.cmds.push({ id, label, keys, run, hidden }); };
+H.run = (id, from) => { const c = H.cmds.find((x) => x.id === id); if (c) c.run(from); };
+
+/* ---------- file tree ---------- */
+const HARNESS = (p) => /^(\.factory|\.claude|\.agents|\.githooks)\//.test(p) || p === 'AGENTS.md' || p === 'CLAUDE.md';
+function treeRows() {
+  const paths = Object.keys(FILES).filter((p) => (H.filter === 'all' || HARNESS(p)) && (!H.pathFilter || H.pathFilter.test(p)));
+  const root = { dirs: new Map(), files: [] };
+  for (const p of paths) { const parts = p.split('/'); let n = root; for (let i = 0; i < parts.length - 1; i++) { if (!n.dirs.has(parts[i])) n.dirs.set(parts[i], { dirs: new Map(), files: [], path: parts.slice(0, i + 1).join('/') }); n = n.dirs.get(parts[i]); } n.files.push(p); }
+  const rows = [], forced = !!H.pathFilter;
+  const walk = (n, depth) => {
+    [...n.dirs.keys()].sort().forEach((k) => { const d = n.dirs.get(k), open = forced || H.expanded.has(d.path); rows.push({ dir: true, path: d.path, name: k, depth, open }); if (open) walk(d, depth + 1); });
+    n.files.sort().forEach((p) => rows.push({ path: p, name: p.split('/').pop(), depth }));
+  };
+  walk(root, 0); return rows;
+}
+const dirHas = (dir, fn) => Object.keys(FILES).some((p) => p.startsWith(dir + '/') && fn(p));
+H.renderTree = () => {
+  const T = H.treeEl; if (!T) return; const body = $('.tree-body', T), had = body.contains(document.activeElement) && document.activeElement.dataset.path, cur = H.active && H.active.cur;
+  $$('.tree-head .seg button', T).forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === H.filter));
+  const note = $('.tree-note', T); note.hidden = !H.pathFilter; if (H.pathFilter) { note.innerHTML = `<span>${H.pathFilter.label}</span><button class="btn-flat" aria-label="Show all files again">Show all</button>`; $('button', note).onclick = () => { H.pathFilter = null; H.renderTree(); }; }
+  const rows = treeRows();
+  body.innerHTML = rows.length ? rows.map((r, i) => {
+    const pad = 6 + r.depth * 13;
+    if (r.dir) { const dirty = !r.open && dirHas(r.path, (p) => H.docs.has(p) && H.docs.get(p).dirty), hb = !r.open && H.hooks.badge ? H.hooks.badge(r.path, 'dir') : ''; return `<button class="tnode" role="treeitem" tabindex="${i ? -1 : 0}" aria-expanded="${r.open}" data-path="${esc(r.path)}" data-dir="1" style="padding-left:${pad}px" title="${esc(r.path)}"><span class="twist">${ic('chev', 11)}</span><span class="ticon">${ic('folder', 14)}</span><span class="tname">${esc(r.name)}</span>${dirty ? '<span class="udot" title="Has unsaved files"></span>' : ''}${hb}</button>`; }
+    const f = FILES[r.path], d = H.docs.get(r.path), dirty = d && d.dirty, hb = H.hooks.badge ? H.hooks.badge(r.path, 'tree') : f.mod ? `<span class="gmark" title="${f.mod === 'U' ? 'New file, not committed' : 'Changed since the last commit'}">${f.mod}</span>` : '';
+    return `<button class="tnode${dirty ? ' dirty' : ''}" role="treeitem" tabindex="${i ? -1 : 0}" ${r.path === cur ? 'aria-current="true"' : ''} data-path="${esc(r.path)}" style="padding-left:${pad + 13}px" title="${esc(r.path)}${dirty ? ' · unsaved changes' : ''}">${ft(r.path)}<span class="tname">${esc(r.name)}</span>${f.readonly ? `<span class="tlock" title="Read-only on disk">${ic('lock', 11)}</span>` : ''}${dirty ? '<span class="udot" title="Unsaved changes"></span>' : ''}${hb}</button>`;
+  }).join('') : '<p class="tree-empty">No files here.</p>';
+  if (had) { const b = $(`.tnode[data-path="${CSS.escape(had)}"]`, body); if (b) b.focus(); }
+};
+H.mountTree = (host) => {
+  host.classList.add('tree');
+  host.innerHTML = '<div class="tree-head"><div class="seg" role="group" aria-label="Which files to show" style="flex:1"><button data-f="harness" style="flex:1;justify-content:center">Harness</button><button data-f="all" style="flex:1;justify-content:center">All files</button></div></div><div class="tree-note" hidden></div><div class="tree-body scroll" role="tree" aria-label="Files"></div>';
+  H.treeEl = host; const body = $('.tree-body', host);
+  $$('.seg button', host).forEach((b) => (b.onclick = () => { H.filter = b.dataset.f; H.renderTree(); }));
+  body.addEventListener('click', (e) => { const b = e.target.closest('.tnode'); if (!b) return; if (b.dataset.dir) { H.expanded.has(b.dataset.path) ? H.expanded.delete(b.dataset.path) : H.expanded.add(b.dataset.path); H.renderTree(); const n = $(`.tnode[data-path="${CSS.escape(b.dataset.path)}"]`, body); if (n) n.focus(); } else { H.open(b.dataset.path, { focus: e.detail !== 0 }); if (H.hooks.picked) H.hooks.picked(); } });
+  body.addEventListener('keydown', (e) => {
+    const b = e.target.closest('.tnode'); if (!b) return; const all = $$('.tnode', body), i = all.indexOf(b); let to = null;
+    if (e.key === 'ArrowDown') to = all[i + 1]; else if (e.key === 'ArrowUp') to = all[i - 1]; else if (e.key === 'Home') to = all[0]; else if (e.key === 'End') to = all[all.length - 1];
+    else if (e.key === 'ArrowRight' && b.dataset.dir) { if (b.getAttribute('aria-expanded') === 'true') to = all[i + 1]; else b.click(); }
+    else if (e.key === 'ArrowLeft') { if (b.dataset.dir && b.getAttribute('aria-expanded') === 'true') b.click(); else { const par = b.dataset.path.split('/').slice(0, -1).join('/'); to = par && $(`.tnode[data-path="${CSS.escape(par)}"]`, body); } }
+    else return;
+    e.preventDefault(); if (to) { all.forEach((x) => (x.tabIndex = -1)); to.tabIndex = 0; to.focus(); }
+  });
+  H.renderTree();
+};
+H.revealInTree = (path) => { if (H.hooks.side) H.hooks.side('explorer'); if (H.filter === 'harness' && !HARNESS(path)) H.filter = 'all'; H.pathFilter = null; const parts = path.split('/'); for (let i = 1; i <= parts.length - (FILES[path] ? 1 : 0); i++) H.expanded.add(parts.slice(0, i).join('/')); H.renderTree(); const b = $(`.tnode[data-path="${CSS.escape(path)}"]`, H.treeEl); if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); } };
+
+/* ---------- search across files ---------- */
+H.searchAll = (q, cs) => { const out = []; let total = 0; if (!q) return { out, total }; const nd = cs ? q : q.toLowerCase(); for (const p of Object.keys(FILES).sort()) { if (FILES[p].binary) continue; const d = H.doc(p), hits = []; let count = 0; for (let i = 0; i < d.lines.length; i++) { const l = d.lines[i], hay = cs ? l : l.toLowerCase(); let k = hay.indexOf(nd); while (k >= 0) { count++; if (hits.length < 40) hits.push({ line: i, col: k }); k = hay.indexOf(nd, k + nd.length); } } if (count) { out.push({ path: p, hits, count }); total += count; } } return { out, total }; };
+const snip = (line, col, len) => { const a = Math.max(0, col - 28), pre = (a ? '…' : '') + line.slice(a, col).trimStart(), post = line.slice(col + len, col + len + 90); return `${esc(pre)}<mark>${esc(line.slice(col, col + len))}</mark>${esc(post)}`; };
+H.mountSearch = (host) => {
+  host.classList.add('srch');
+  host.innerHTML = `<div class="srch-head"><label class="srch-in">${ic('search', 13)}<input type="text" placeholder="Search in all files" aria-label="Search in all files" spellcheck="false"><button class="iconbtn s-case" aria-pressed="false" title="Match case" aria-label="Match case">Aa</button></label><div class="srch-sum mono" aria-live="polite">Type to search ${Object.keys(FILES).length} files.</div></div><div class="srch-body scroll"></div>`;
+  const inp = $('input', host), body = $('.srch-body', host), sum = $('.srch-sum', host), cs = $('.s-case', host); let t;
+  const run = () => { const q = inp.value, { out, total } = H.searchAll(q.length > 1 ? q : '', cs.getAttribute('aria-pressed') === 'true');
+    sum.textContent = q.length < 2 ? `Type to search ${Object.keys(FILES).length} files.` : total ? `${num(total)} results in ${out.length} ${out.length === 1 ? 'file' : 'files'}` : `No results for "${q}"`;
+    body.innerHTML = out.map((f) => `<div class="s-file">${ft(f.path)}<b>${esc(f.path.split('/').pop())}</b><em>${esc(f.path.split('/').slice(0, -1).join('/'))}</em><span class="count">${num(f.count)}</span></div>` + f.hits.map((h) => `<button class="s-hit" data-p="${esc(f.path)}" data-l="${h.line}" data-c="${h.col}"><span class="s-ln mono">${h.line + 1}</span><span class="s-tx mono">${snip(H.doc(f.path).lines[h.line], h.col, q.length)}</span></button>`).join('') + (f.count > f.hits.length ? `<div class="s-more">and ${num(f.count - f.hits.length)} more in this file</div>` : '')).join(''); H.searchQ = q; };
+  inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 110); });
+  cs.onclick = () => { cs.setAttribute('aria-pressed', cs.getAttribute('aria-pressed') !== 'true'); run(); };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'Enter') { clearTimeout(t); run(); const b = $('.s-hit', body); if (b) { e.preventDefault(); b.focus(); } } });
+  body.addEventListener('click', (e) => { const b = e.target.closest('.s-hit'); if (b) { H.open(b.dataset.p, { line: +b.dataset.l, col: +b.dataset.c, len: H.searchQ.length, mode: 'edit', focus: e.detail !== 0 }); if (H.hooks.picked) H.hooks.picked(); } });
+  body.addEventListener('keydown', (e) => { const b = e.target.closest('.s-hit'); if (!b) return; const all = $$('.s-hit', body), i = all.indexOf(b); if (e.key === 'ArrowDown' && all[i + 1]) { e.preventDefault(); all[i + 1].focus(); } if (e.key === 'ArrowUp') { e.preventDefault(); (all[i - 1] || inp).focus(); } });
+  H.searchInput = inp; H.searchRun = (q) => { inp.value = q; run(); };
+};
+
+/* ---------- overlays: palette, menu, dialog, toast ---------- */
+const fuzzy = (q, s) => { let i = 0, score = 0, last = -2; const pos = [], ls = s.toLowerCase(); for (const ch of q.toLowerCase()) { const k = ls.indexOf(ch, i); if (k < 0) return null; score += k === last + 1 ? 3 : /[/._\-]/.test(s[k - 1] || '/') ? 2 : 0; score -= (k - i) * 0.05; pos.push(k); last = k; i = k + 1; } return { score, pos }; };
+const hl = (s, pos) => { let o = '', j = 0; for (let i = 0; i < s.length; i++) { if (pos[j] === i) { o += `<mark>${esc(s[i])}</mark>`; j++; } else o += esc(s[i]); } return o; };
+const MODES = [['', 'Files', 'Go to a file by name'], [':', 'Line', 'Go to a line'], ['#', 'Text', 'Search text in all files'], ['>', 'Commands', 'Run a command']];
+H.palette = (prefix = '') => {
+  H.closeOverlays(); const back = document.activeElement;
+  const o = el('div', 'ov'); o.innerHTML = `<div class="pal${H.palettePreview ? ' with-prev' : ''}" role="dialog" aria-label="Go to file or run a command"><div class="pal-top">${ic('search', 14)}<input class="pal-in" type="text" spellcheck="false" aria-label="Go to file, line, text or command" aria-controls="pal-list" autocomplete="off"></div><div class="pal-modes" role="group" aria-label="What to look for">${MODES.map(([p, n, t]) => `<button data-p="${p}" title="${t}"><kbd class="kbd">${p || 'a'}</kbd>${n}</button>`).join('')}</div><div class="pal-main"><div class="pal-list scroll" id="pal-list" role="listbox"></div><div class="pal-prev" aria-hidden="true"></div></div><div class="pal-foot"><span><kbd class="kbd">↑↓</kbd> move</span><span><kbd class="kbd">↵</kbd> open</span><span><kbd class="kbd">esc</kbd> close</span></div></div>`;
+  $('#overlays').append(o); const inp = $('.pal-in', o), list = $('.pal-list', o), prev = $('.pal-prev', o); let items = [], sel = 0;
+  const close = (refocus = true) => { o.remove(); if (refocus) { if (H.active && H.active.doc()) H.active.focus(); else if (back && back.isConnected) back.focus(); } };
+  o._close = close;
+  const g = H.active, d = g && g.doc();
+  const build = () => {
+    const v = inp.value, m = v[0] === ':' || v[0] === '#' || v[0] === '>' ? v[0] : '', q = v.slice(m.length).trim();
+    $$('.pal-modes button', o).forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === m));
+    inp.placeholder = 'File name. Type : for a line, # for text, > for a command';
+    items = [];
+    if (m === ':') { const n = parseInt(q, 10), max = d && d.loaded && !d.binary ? d.lines.length : 0; items = !max ? [{ label: 'Open a file first, then go to a line.', off: true }] : !n ? [{ label: `Type a line number from 1 to ${num(max)}`, detail: d.name, off: true }] : [{ icon: ic('chev', 13), label: `Go to line ${num(clamp(n, 1, max))}`, detail: d.name + (n > max ? ` has ${num(max)} lines` : ''), prev: [d.path, clamp(n, 1, max) - 1], run: () => { if (g.mode() !== 'edit' && H.hooks.leaveOverride) H.hooks.leaveOverride(g); g.view.reveal(clamp(n, 1, max) - 1); } }]; }
+    else if (m === '>') { items = H.cmds.filter((c) => !c.hidden).map((c) => ({ c, f: q ? fuzzy(q, c.label) : { score: 0, pos: [] } })).filter((x) => x.f).sort((a, b) => b.f.score - a.f.score).map(({ c, f }) => ({ icon: ic('cmd', 13), label: hl(c.label, f.pos), keys: c.keys, run: () => c.run() })); }
+    else if (m === '#') { if (q.length < 2) items = [{ label: 'Type two letters or more to search all files', off: true }]; else { const { out, total } = H.searchAll(q, false); for (const f of out) for (const h of f.hits.slice(0, 6)) { if (items.length >= 60) break; items.push({ icon: ft(f.path), label: `<span class="mono">${snip(H.doc(f.path).lines[h.line], h.col, q.length)}</span>`, detail: `${f.path.split('/').pop()}:${h.line + 1}`, prev: [f.path, h.line], run: () => H.open(f.path, { line: h.line, col: h.col, len: q.length, mode: 'edit' }) }); } if (!items.length) items = [{ label: `No text matches "${esc(q)}"`, off: true }]; else items.total = `${num(total)} results in ${out.length} files`; } }
+    else {
+      const extra = H.hooks.paletteExtra ? H.hooks.paletteExtra(q) : []; const all = Object.keys(FILES);
+      const fl = q ? all.map((p) => { const name = p.split('/').pop(), a = fuzzy(q, name), b = fuzzy(q, p); return a ? { p, score: a.score + 5, np: a.pos } : b ? { p, score: b.score, pp: b.pos } : null; }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 40) : [...H.recent, ...all.filter((p) => !H.recent.includes(p) && FILES[p].mod)].slice(0, 12).map((p) => ({ p }));
+      items = extra.concat(fl.map((x) => { const name = x.p.split('/').pop(), dir = x.p.split('/').slice(0, -1).join('/'), dd = H.docs.get(x.p); return { icon: ft(x.p), label: x.np ? hl(name, x.np) : esc(name), detail: (dd && dd.dirty ? 'unsaved · ' : '') + (x.pp ? hl(dir, x.pp.filter((i) => i < dir.length)) : esc(dir)), rawDetail: true, tag: !q && H.recent.includes(x.p) ? 'recent' : '', prev: [x.p, 0], run: () => H.open(x.p) }; }));
+      if (!items.length) items = [{ label: `No file matches "${esc(q)}"`, detail: 'Try # to search inside files', off: true }];
+    }
+    sel = items.findIndex((x) => !x.off); if (sel < 0) sel = 0; paint();
+  };
+  const paint = () => {
+    list.innerHTML = (items.total ? `<div class="pal-sum mono">${items.total}</div>` : '') + items.map((it, i) => `<div class="pal-item${it.off ? ' off' : ''}" role="option" id="pal-${i}" aria-selected="${i === sel && !it.off}" data-i="${i}"><span class="pal-ic">${it.icon || ''}</span><span class="pal-label">${it.label}</span>${it.detail ? `<span class="pal-detail">${it.rawDetail ? it.detail : esc(it.detail)}</span>` : ''}${it.tag ? `<span class="pal-tag">${it.tag}</span>` : ''}${it.keys ? `<kbd class="kbd">${K(it.keys)}</kbd>` : ''}</div>`).join('');
+    inp.setAttribute('aria-activedescendant', 'pal-' + sel); const s = $('[aria-selected="true"]', list); if (s) s.scrollIntoView({ block: 'nearest' });
+    if (H.palettePreview) { const it = items[sel]; if (it && it.prev) { const pd = H.doc(it.prev[0]); if (pd.binary) prev.innerHTML = `<div class="pv-none">${esc(pd.f.binary)}. No preview.</div>`; else { const a = Math.max(0, it.prev[1] - 6), b = Math.min(pd.lines.length, a + 22); let h = ''; for (let i = a; i < b; i++) h += `<div class="pv-ln${i === it.prev[1] && it.prev[1] ? ' on' : ''}"><span>${i + 1}</span>${tok(pd.lang, pd.lines[i].slice(0, 160), pd.st ? pd.st[i] : 0)}</div>`; prev.innerHTML = `<div class="pv-head">${ft(pd.path)}<b>${esc(pd.name)}</b><em>${num(pd.lines.length)} lines</em></div><div class="pv-code">${h}</div>`; } } else prev.innerHTML = '<div class="pv-none">Nothing to preview.</div>'; }
+  };
+  const go = (i) => { const it = items[i]; if (!it || it.off) return; close(false); it.run(); if (!document.activeElement || document.activeElement === document.body) H.active && H.active.focus(); };
+  inp.addEventListener('input', build);
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const dir = e.key === 'ArrowDown' ? 1 : -1; for (let k = 0; k < items.length; k++) { sel = (sel + dir + items.length) % items.length; if (!items[sel].off) break; } paint(); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(sel); } else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'Tab') { e.preventDefault(); const ms = MODES.map((x) => x[0]), v = inp.value, m = ms.indexOf(':#>'.includes(v[0]) && v ? v[0] : ''); inp.value = ms[(m + (e.shiftKey ? ms.length - 1 : 1)) % ms.length] + v.slice(ms[m].length); build(); }
+  });
+  list.addEventListener('click', (e) => { const it = e.target.closest('.pal-item'); if (it) go(+it.dataset.i); });
+  list.addEventListener('mousemove', (e) => { const it = e.target.closest('.pal-item'); if (it && +it.dataset.i !== sel && !items[+it.dataset.i].off) { sel = +it.dataset.i; paint(); } });
+  $$('.pal-modes button', o).forEach((b) => (b.onclick = () => { const v = inp.value; inp.value = b.dataset.p + (':#>'.includes(v[0]) && v ? v.slice(1) : v); inp.focus(); build(); }));
+  o.addEventListener('mousedown', (e) => { if (e.target === o) close(); });
+  inp.value = prefix; build(); inp.focus();
+};
+H.closeOverlays = () => $$('#overlays > *').forEach((x) => (x._close ? x._close(false) : x.remove()));
+H.menu = (anchor, items, opts = {}) => {
+  H.closeOverlays(); const o = el('div', 'ov ov-clear'), m = el('div', 'menu' + (opts.cls ? ' ' + opts.cls : '')); m.setAttribute('role', 'menu');
+  m.innerHTML = (opts.title ? `<div class="menu-title">${opts.title}</div>` : '') + items.map((it, i) => it.sep ? '<div class="menu-sep"></div>' : it.head ? `<div class="menu-head">${it.head}</div>` : `<button class="menu-item" role="menuitem" data-i="${i}">${it.html || `<span>${esc(it.label)}</span>`}${it.detail ? `<em>${esc(it.detail)}</em>` : ''}${it.keys ? `<kbd class="kbd">${K(it.keys)}</kbd>` : ''}</button>`).join('');
+  o.append(m); $('#overlays').append(o);
+  const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  m.style.left = clamp(opts.right ? r.right - mw : r.left, 8, innerWidth - mw - 8) + 'px'; m.style.top = (r.bottom + mh + 8 > innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4) + 'px';
+  const close = (refocus = true) => { o.remove(); if (refocus && anchor.isConnected) anchor.focus(); }; o._close = close;
+  const btns = $$('.menu-item', m); if (btns[0]) btns[0].focus();
+  m.addEventListener('keydown', (e) => { const i = btns.indexOf(document.activeElement); if (e.key === 'ArrowDown') { e.preventDefault(); btns[(i + 1) % btns.length].focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); btns[(i - 1 + btns.length) % btns.length].focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(); } });
+  m.addEventListener('click', (e) => { const b = e.target.closest('.menu-item'); if (b) { close(false); items[+b.dataset.i].run(); } });
+  o.addEventListener('mousedown', (e) => { if (e.target === o) close(); });
+};
+H.dialog = ({ title, body, actions }) => {
+  H.closeOverlays(); const back = document.activeElement, o = el('div', 'ov');
+  o.innerHTML = `<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-b"><h3 id="dlg-t">${esc(title)}</h3><p id="dlg-b">${esc(body)}</p><div class="dlg-acts">${actions.map((a, i) => `<button class="btn${a.primary ? ' btn-primary' : ''}" data-i="${i}">${esc(a.label)}</button>`).join('')}</div></div>`;
+  $('#overlays').append(o); const btns = $$('button', o); const close = () => { o.remove(); }; o._close = close;
+  btns.forEach((b) => (b.onclick = () => { close(); const a = actions[+b.dataset.i]; if (a.run) a.run(); else if (back && back.isConnected) back.focus(); }));
+  o.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); if (back && back.isConnected) back.focus(); } else if (e.key === 'Tab') { e.preventDefault(); const i = btns.indexOf(document.activeElement); btns[(i + (e.shiftKey ? btns.length - 1 : 1)) % btns.length].focus(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const i = btns.indexOf(document.activeElement); btns[(i + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length].focus(); } });
+  btns[0].focus();
+};
+let toastT; H.toast = (msg, act) => { const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${act ? `<button class="btn btn-sm">${esc(act.label)}</button>` : ''}`; if (act) $('button', t).onclick = () => { t.classList.remove('on'); act.run(); }; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), act ? 7000 : 3200); };
+
+/* ---------- status bar ---------- */
+H.mountStatus = (host) => {
+  host.innerHTML = `<div class="sb-left"><span class="sb-i sb-branch" title="Current branch">${ic('branch', 12)}${window.PROJECT.branch}</span><span class="sb-hook"></span><span class="sb-msg" aria-live="polite"></span></div><div class="sb-right"><span class="sb-i sb-draw" title="Only the lines on screen are drawn. The rest of the file costs no layout."><i class="meter"><b></b></i><span></span></span><button class="sb-i sb-pos" data-cmd="goto" title="Go to line (${K('⌃G')})"></button><span class="sb-i sb-ind"></span><span class="sb-i sb-enc">UTF-8</span><span class="sb-i sb-eol">LF</span><span class="sb-i sb-lang"></span><button class="sb-i sb-wrap" data-cmd="wrap" aria-pressed="false" title="Word wrap (${K('⌥Z')})">${ic('wrap', 12)}Wrap</button></div>`;
+  H.sb = host; H.status();
+};
+H.status = () => {
+  const s = H.sb; if (!s) return; const g = H.active, d = g && g.doc(), text = d && d.loaded && !d.binary, edit = text && !$('.g-view', g.el).hidden;
+  s.classList.toggle('no-doc', !text);
+  $('.sb-pos', s).textContent = edit ? `Ln ${num(g.view.line + 1)}, Col ${g.view.col + 1}${g.view.sel ? ` (${num(g.view.sel)} selected)` : ''}` : '';
+  $('.sb-ind', s).textContent = text ? `Spaces: ${d.indent}` : ''; $('.sb-lang', s).textContent = d ? (d.binary ? d.f.binary : LANG[d.lang][0]) : '';
+  const w = $('.sb-wrap', s); w.setAttribute('aria-pressed', H.wrap);
+  const dr = $('.sb-draw', s); dr.hidden = !edit; if (edit) { const n = d.lines.length; $('span', dr).textContent = `${g.view.drawn} of ${num(n)} lines drawn`; $('b', dr).style.width = Math.max(4, (g.view.drawn / n) * 100) + '%'; }
+  const hk = $('.sb-hook', s); if (H.hooks.statusLeft) { const h = H.hooks.statusLeft(d, g); if (hk._h !== h) { hk.innerHTML = h; hk._h = h; } }
+};
+H.refresh = () => { H.renderTree(); H.groups.forEach((g) => g.renderTabs()); H.status(); if (H.hooks.refresh) H.hooks.refresh(); };
+
+/* ---------- boot ---------- */
+H.start = () => {
+  const probe = el('span', 'ev-probe', 'x'.repeat(200)); document.body.append(probe); CW = probe.getBoundingClientRect().width / 200; probe.remove();
+  LH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ed-lh')) || 20; H.LH = LH; H.CW = CW;
+  resolveProblems();
+  const big = Object.keys(FILES).find((p) => FILES[p].big), longp = 'agents/worker/golden/cases.jsonl', ro = Object.keys(FILES).find((p) => FILES[p].readonly), bin = Object.keys(FILES).find((p) => FILES[p].binary);
+  H.cmd('quick', 'Go to file', '⌘P', () => H.palette(''));
+  H.cmd('commands', 'Show all commands', '⇧⌘P', () => H.palette('>'), true);
+  H.cmd('goto', 'Go to line', '⌃G', () => H.palette(':'));
+  H.cmd('find', 'Find in file', '⌘F', () => H.active && H.active.openFind());
+  H.cmd('searchAll', 'Search in all files', '⇧⌘F', () => { if (H.hooks.side) H.hooks.side('search'); if (H.searchInput && H.searchInput.offsetParent) { H.searchInput.focus(); H.searchInput.select(); } else H.palette('#'); });
+  H.cmd('save', 'Save', '⌘S', () => H.save());
+  H.cmd('wrap', 'Toggle word wrap', '⌥Z', () => H.toggleWrap());
+  H.cmd('theme', 'Switch between dark and light', '', () => H.setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+  H.cmd('close', 'Close tab', '⌃W', () => H.active && H.active.cur && H.closeTab(H.active, H.active.cur));
+  H.cmd('closeAll', 'Close all tabs', '', () => H.closeAll());
+  H.cmd('reveal', 'Show this file in the tree', '', () => H.active && H.active.cur && H.revealInTree(H.active.cur));
+  H.cmd('openBig', `Open the very large file (${num(H.doc(big).lines.length)} lines)`, '', () => H.open(big));
+  H.cmd('openLong', 'Open the file with very long lines', '', () => H.open(longp, { mode: 'edit' }));
+  H.cmd('openBin', 'Open a binary file', '', () => H.open(bin));
+  H.cmd('saveErr', 'Cause a save error (read-only file)', '', () => { const d = H.doc(ro); d.writable = false; H.open(ro); if (!d.dirty) { d.set(d.text.replace('"replicas": {', '"replicas_requested": {')); H.groups.forEach((g) => g.cur === ro && g.show()); d._dirty = true; H.refresh(); } H.save(); });
+  H.cmd('dirtyClose', 'Close a tab with unsaved changes', '', () => { const p = 'agents/worker/worker.yaml', d = H.doc(p); H.open(p, { mode: 'edit' }); if (!d.dirty) { d.set(d.text.replace('timeout_minutes: 90', 'timeout_minutes: 120')); H.groups.forEach((g) => g.cur === p && g.show()); d._dirty = true; H.refresh(); } H.closeTab(H.active, p); });
+  H.cmd('manyTabs', 'Open many tabs', '', () => { Object.keys(FILES).filter((p) => !FILES[p].big && !FILES[p].binary).slice(8, 26).forEach((p) => { const g = H.active; if (!g.tabs.includes(p)) g.tabs.push(p); }); H.active.show(); H.refresh(); });
+  H.cmd('narrow', 'Narrow window on or off', '', () => H.setNarrow(!H.forceNarrow));
+  document.addEventListener('click', (e) => { const c = e.target.closest('[data-cmd]'); if (c) { e.preventDefault(); return H.run(c.dataset.cmd, c); } const o = e.target.closest('[data-open]'); if (o) H.open(o.dataset.open, { focus: e.detail !== 0 }); });
+  document.addEventListener('selectionchange', () => { const g = H.active; if (g && document.activeElement === g.view.ta) g.view.caret(); });
+  window.addEventListener('keydown', (e) => {
+    const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), hit = (id) => { e.preventDefault(); e.stopPropagation(); H.run(id); };
+    if (mod && e.shiftKey && k === 'p') return hit('commands');
+    if (mod && e.shiftKey && k === 'f') return hit('searchAll');
+    if (mod && !e.shiftKey && (k === 'p' || k === 'k')) return hit('quick');
+    if (mod && !e.shiftKey && k === 'f') return hit('find');
+    if (mod && k === 'g') return hit('goto');
+    if (mod && k === 's') return hit('save');
+    if (mod && k === 'b') return hit('side');
+    if (mod && k === 'j') return hit('panel');
+    if (mod && e.key === '\\') return hit('split');
+    if ((e.ctrlKey && k === 'w') || (e.altKey && e.code === 'KeyW')) return hit('close');
+    if (e.altKey && e.code === 'KeyZ') return hit('wrap');
+    if (e.ctrlKey && (e.key === 'PageDown' || e.key === 'PageUp')) { const g = H.active; if (g && g.tabs.length > 1) { e.preventDefault(); const i = g.tabs.indexOf(g.cur); H.open(g.tabs[(i + (e.key === 'PageDown' ? 1 : g.tabs.length - 1)) % g.tabs.length], { group: g }); } return; }
+    if (e.key === 'F7' && H.hooks.nextChange) { e.preventDefault(); H.hooks.nextChange(e.shiftKey ? -1 : 1); }
+    if (e.key === 'Escape' && H.hooks.escape && !$('#overlays > *') && !e.defaultPrevented) H.hooks.escape(e);
+  }, true);
+  let saved = 'dark'; try { saved = localStorage.getItem('harness-mock-theme') || 'dark'; } catch (e) { /* ignore */ }
+  $$('[data-ic]').forEach((e) => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic, +e.dataset.s || 13)));
+  H.setTheme(saved); $('#theme-btn').onclick = () => H.run('theme');
+  $('#tour-btn').onclick = (e) => H.menu(e.currentTarget, ['openBig', 'openLong', 'openBin', 'saveErr', 'dirtyClose', 'closeAll', 'manyTabs', 'narrow'].concat(H.tourExtra || []).map((id) => { const c = H.cmds.find((x) => x.id === id); return { label: c.label, run: c.run }; }), { right: true, title: 'Mock guide: jump to a state', cls: 'tour' });
+  $('#search-btn').onclick = () => H.palette('');
+  $$('.tab[data-off]').forEach((b) => (b.onclick = () => H.toast(`${b.textContent.trim()} is not part of this mock`)));
+  window.addEventListener('resize', () => H.setNarrow()); H.setNarrow();
+  H.groups.forEach((g) => g.el.classList.toggle('active', g === H.active));
+};
+return H;
+})();
+</script>
+<script>/* B - Focus */
+(() => {
+const { $, $$, esc, ic, K } = H;
+H.palettePreview = true;
+$('#files').innerHTML = `<div class="wb">
+<aside class="drawer" hidden aria-label="Files and search"><div class="dr-head"><div class="dr-tabs" role="tablist"><button role="tab" data-v="explorer" aria-selected="true">Files</button><button role="tab" data-v="search" aria-selected="false">Search</button></div><span class="spacer"></span><button class="iconbtn" id="dr-pin" aria-pressed="false" title="Keep the panel open" aria-label="Keep the panel open">${ic('pin', 13)}</button><button class="iconbtn" data-cmd="side" title="Hide (${K('⌘B')})" aria-label="Hide the panel">${ic('x', 12)}</button></div><div class="sv" data-v="explorer"></div><div class="sv" data-v="search" hidden></div></aside>
+<div class="center"><div class="groups"></div></div></div><footer class="sbar"></footer>`;
+const dr = $('.drawer'); let view = 'explorer', pinned = false;
+const paint = () => { $$('.sv', dr).forEach((s) => (s.hidden = s.dataset.v !== view)); $$('.dr-tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.v === view)); dr.classList.toggle('pinned', pinned); $('#dr-pin').setAttribute('aria-pressed', pinned); H.groups.forEach((g) => g.renderTabs()); };
+const show = (v, focus = true) => { if (v) view = v; dr.hidden = false; paint(); if (focus) { const f = view === 'search' ? H.searchInput : $('.tnode[aria-current="true"], .tnode[tabindex="0"]', dr); if (f) f.focus(); } };
+const hide = () => { if (dr.hidden) return; const had = dr.contains(document.activeElement); dr.hidden = true; paint(); if (had && H.active) H.active.focus(); };
+$$('.dr-tabs button').forEach((b) => (b.onclick = () => show(b.dataset.v)));
+$('#dr-pin').onclick = () => { pinned = !pinned; paint(); };
+H.hooks.side = (v) => show(v);
+H.hooks.picked = () => { if (!pinned || document.documentElement.dataset.narrow) hide(); };
+H.hooks.escape = () => { if (!pinned) hide(); };
+H.hooks.narrow = () => { if (!dr.hidden && !pinned) hide(); };
+$('.center').addEventListener('mousedown', (e) => { if (!pinned && !e.target.closest('[data-cmd="side"]')) hide(); });
+H.hooks.groupLead = () => `<button class="iconbtn" data-cmd="side" aria-pressed="${!dr.hidden}" title="Files (${K('⌘B')})" aria-label="Show or hide the files panel">${ic('side', 14)}</button>`;
+H.hooks.groupActs = () => `<button class="jump" data-cmd="quick" title="Go to a file by name">${ic('search', 12)}<span>Go to file</span><kbd class="kbd">${K('⌘P')}</kbd></button><button class="iconbtn" data-cmd="commands" title="All commands (${K('⇧⌘P')})" aria-label="All commands">${ic('cmd', 14)}</button>`;
+H.hooks.statusLeft = (d) => (d ? `<span class="sb-path">${d.path.split('/').map((s, i, a) => (i < a.length - 1 ? `<button data-dir="${esc(a.slice(0, i + 1).join('/'))}" title="Show ${esc(s)} in the files panel">${esc(s)}</button><i>/</i>` : `<b>${esc(s)}</b>${d.dirty ? '<span title="Unsaved changes">· unsaved</span>' : ''}`)).join('')}</span>` : '');
+$('.sbar').addEventListener('click', (e) => { const b = e.target.closest('[data-dir]'); if (b) { show('explorer', false); H.revealInTree(b.dataset.dir); } });
+H.newGroup($('.groups'));
+H.mountTree($('.sv[data-v="explorer"]')); H.mountSearch($('.sv[data-v="search"]')); H.mountStatus($('.sbar'));
+H.start();
+H.cmd('side', 'Show or hide the files panel', '⌘B', () => (dr.hidden ? show() : hide()));
+H.cmd('searchAll', 'Search in all files', '⇧⌘F', () => H.palette('#'));
+H.cmd('searchPanel', 'Search in all files, in the side panel', '', () => show('search'));
+H.tourExtra = ['side', 'searchPanel'];
+['agents/worker/worker.yaml', 'agents/worker/eval_gate.py', 'platform/api/src/routes/runs.ts'].forEach((p) => H.open(p, { focus: false }));
+H.active.view.reveal(51, 4, 0, false);
+})();
+</script>
+</body>
+</html>
