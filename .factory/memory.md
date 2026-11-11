@@ -8,7 +8,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 
 - D001 2026-09-05 - The harness is standalone; the app is optional
 - D002 2026-09-05 - Review-tool overhead includes the extra process and port
-- D003 2026-09-05 - Audit and agree before this broader repair
 - D004 2026-09-05 - Preserve the working host when fixing another host
 - D005 2026-09-05 - Check memory and the working baseline before a fix
 - D006 2026-09-05 - Do not claim prompt changes provide runtime enforcement
@@ -126,6 +125,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D141 2026-11-08 - memory.md has an index, retire and an archive
 - D143 2026-11-08 - Heavy checks run on dev or staging first, else in the laptop queue
 - D144 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
+- D145 2026-11-11 - The new editor follows mock A (classic), with change tracking
 
 ## Entries
 
@@ -136,10 +136,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 ### D002 - 2026-09-05 - Review-tool overhead includes the extra process and port
 
 **Review-tool overhead includes the extra process and port.** The user asked for a lighter alternative to Lavish and called out its local server. Evaluate reuse of the existing harness app's viewer and connection before adding another service. This is a proposed option, not approval to replace Lavish or to require the app for CLI work. A tenfold improvement needs a named measure and a baseline.
-
-### D003 - 2026-09-05 - Audit and agree before this broader repair
-
-**Audit and agree before this broader repair.** The user requested a combined plan for waiting, ownership after restart, instruction conflicts, Claude/Codex/OpenCode support, and unnecessary friction. The user also asked about a lighter Lavish alternative. The current deliverable is `.factory/artifacts/harness-plan-2026-09-05.md`; runtime changes and a review-tool replacement remain proposals. Compare with existing tickets before adding work. Preserve working Claude behavior and keep Orbit changes outside this scope.
 
 ### D004 - 2026-09-05 - Preserve the working host when fixing another host
 
@@ -807,6 +803,10 @@ Supersedes: D142
 ### D144 - 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
 
 On 2026-11-09, after read-only audits of 15 projects, the user chose: (1) plan a harness clean-up mechanism with all 3 parts - ./factory audit (a read-only report), a prune command for old local proof files, and an agreement rule that a ticket that retires a feature also removes its code; (2) add the video idea (Ben Holmes, Warp): grade a sample of past sessions against rubrics and propose skill fixes as tickets; (3) do the project clean-ups now: free disk (show the list first), close stale tickets (the user approves the list), open tickets to remove retired code in orlan and Agentic-lab, commit the half-applied harness updates in atlas, cg-dev and igrafx; (4) archive blueprism-port, factory-todo and marketing-research to an Archive folder, delete nothing. Why: the audits found most decay in the agent setup (stale tickets, retired features in code, 58 GB of old proof files, uncommitted harness updates), and nothing in the harness checks for it.
+
+### D145 - 2026-11-11 - The new editor follows mock A (classic), with change tracking
+
+On 2026-11-11 the user chose mock A (.factory/artifacts/design/editor-a-classic.html) as the direction for the new Files editor: the VS Code-like frame (activity bar, tree, tabs, breadcrumbs, minimap, split, status bar), and memory efficient. The user asked how changes are tracked, so the editor also gets a Changes view. Engine recommendation: CodeMirror 6, because it draws only the visible lines and is much smaller than Monaco. Mocks B and C stay as a record.
 
 # Try it yourself
 
