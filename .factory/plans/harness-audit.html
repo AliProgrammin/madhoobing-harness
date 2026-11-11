@@ -203,6 +203,69 @@
   </div>
 </section>
 
+<section class="space-y-4" id="skills">
+  <h2 class="text-2xl font-semibold">8. Skills and browser tools (added 11 Nov)</h2>
+  <p>Your question: why do agents always call claude-in-chrome, and are the skills in the harness and on this machine in good order? I read both Claude configs, every skill folder, and all session transcripts (10.7 GB). Nothing changed.</p>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">Why agents reach for claude-in-chrome</h3>
+    <ul class="list-disc pl-5">
+      <li>The cause is a Claude Code setting, not the harness: <code>claudeInChromeDefaultEnabled</code> is <code>true</code> in <code>~/.claude.json</code> and <code>~/.claude-work/.claude.json</code>.</li>
+      <li>With it on, each session gets a long "Claude in Chrome" section in its instructions, about 30 Chrome tools and a <code>claude-in-chrome</code> skill.</li>
+      <li>The transcripts hold no completed Chrome tool call. So the agents start to load it and then use something else. It costs context and attention in every session.</li>
+    </ul>
+  </div></div>
+
+  <h3 class="text-xl font-semibold">Five browser and screen tools today</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>Tool</th><th>What it is for</th><th>From</th><th>Use in transcripts</th><th>Proposed</th></tr></thead>
+    <tbody>
+      <tr><td><code>browser</code> skill</td><td><b>Show a page to you.</b> The agent writes a url into <code>.factory/state/browser.url</code>, and the Harness app opens it. The agent does not look at the page.</td><td>Harness</td><td>38 mentions</td><td>Keep</td></tr>
+      <tr><td><code>browser-qa</code> skill</td><td><b>The agent tests the app itself.</b> It drives a hidden browser with <code>playwright-cli</code>: clicks, checks, takes screenshots as proof. You see nothing on your screen.</td><td>Harness</td><td>246 mentions, <code>playwright-cli</code> 934</td><td>Keep. This is the one test path.</td></tr>
+      <tr><td>Playwright MCP, 2 servers (<code>playwright</code>, <code>playwright-headless</code>)</td><td>The same work as <code>browser-qa</code>, as tools.</td><td>Your global setup</td><td>235 calls</td><td>Keep the headless one or none. Remove the headed one: it opens windows on your screen.</td></tr>
+      <tr><td><code>claude-in-chrome</code></td><td>Drives your real Chrome, with your logins.</td><td>Claude Code setting</td><td>0 calls</td><td>Off by default. Start it for one session with <code>claude --chrome</code>.</td></tr>
+      <tr><td><code>agent-desktop</code> skill</td><td>Drives native desktop apps (macOS, Windows, Linux) through the accessibility tree.</td><td>Global, new on 7 Nov</td><td>4 mentions</td><td><b>Not in the harness.</b> See below.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="card card-border bg-base-200"><div class="card-body">
+    <h3 class="card-title">agent-desktop: in the harness or not?</h3>
+    <p><b>Recommended: no.</b> Keep it as a global skill, and let a project that has a desktop app name it in its <code>.factory/project.md</code>.</p>
+    <ul class="list-disc pl-5">
+      <li>Almost all harness projects are web apps. <code>browser-qa</code> covers them. A skill in the harness costs a line in every project's agreement.</li>
+      <li>It acts on the apps of your real desktop while you work. A wrong click lands in your own windows. The harness has no rule for that yet.</li>
+      <li>It depends on a binary that the harness does not install (D015: nothing is installed globally), and its text changes with that binary.</li>
+      <li>The one harness project with a desktop app is the Harness app itself. It already has Electron checks that run a hidden test instance (<code>scripts/*-check.mjs</code>).</li>
+    </ul>
+  </div></div>
+
+  <h3 class="text-xl font-semibold">Global skills</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>Finding</th><th>Detail</th><th>Proposed</th></tr></thead>
+    <tbody>
+      <tr><td>Count and cost</td><td>54 in <code>~/.claude/skills</code>, 48 in <code>~/.claude-work/skills</code>, 26 in <code>~/.agents/skills</code>, 19 in <code>~/.codex/skills</code>. The descriptions cost about 23.5 KB (about 6,000 tokens) in each session, before the Vercel plugin (about 40 skills).</td><td>Archive what is not used</td></tr>
+      <tr><td>Broken links</td><td><code>beyon-doc</code> and <code>beyon-slides</code> (both Claude folders), <code>beyon-doc</code> (Codex), <code>claude-animation</code>.</td><td>Delete the 4 links</td></tr>
+      <tr><td>Copies that differ</td><td><code>hyperframes*</code>, <code>general-video</code>, <code>media-use</code>, <code>orlan*</code>: up to 3 versions across the folders. <code>hyperframes</code> is 6 KB in one and 20 KB in another.</td><td>One source folder, links from the others</td></tr>
+      <tr><td>Same work, several skills</td><td>3 architecture-diagram skills, 4 slide skills, 5 recording skills (<code>app-walkthrough</code>, <code>playwright-video-recorder</code>, <code>record-demo</code>, <code>web-proof-recorder</code>, <code>app-shots</code>).</td><td>You pick one of each group</td></tr>
+      <tr><td>Greedy descriptions</td><td><code>agent-reach</code>: "MUST USE" for any search or url. <code>hyperframes</code>: "Mandatory entry point" for any video. <code>gpt-image-2</code>: any image request.</td><td>Rewrite to say when to use, without "must"</td></tr>
+      <tr><td>Almost never used</td><td>About 25 skills with 0 to 2 mentions in all transcripts, for example <code>tauri-v2</code>, <code>rust-best-practices</code>, <code>shipper</code>, <code>landing-glowup</code>, <code>receipt-reconciliation</code>, <code>composio-cli</code>, <code>data-visualizer</code>, <code>upload-youtube-vm</code>.</td><td>Move to <code>~/.claude/skills-archive/</code>. I show the exact list first.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 class="text-xl font-semibold">Harness skills</h3>
+  <ul class="list-disc pl-5">
+    <li>They are the most used skills on the machine: <code>harness-cli</code> 506 mentions, <code>grill</code> 291, <code>browser-qa</code> 246, <code>verify</code> 160, <code>design-mock</code> 124, <code>parallel-agents</code> 100.</li>
+    <li>Agents called the Skill tool only 33 times. They read the <code>SKILL.md</code> file, as the agreement tells them.</li>
+    <li>The plugin <code>madhoobing-harness-ui</code> lists 12 harness skills a second time in each session. Remove the plugin's copy.</li>
+    <li>From the audit: <code>security-check</code> names the retired <code>secrets</code> skill. <code>harness-cli</code> has 3 false statements. <code>unslop</code> and <code>simple-english</code> both own "docs". Several skills fail the lint. <code>lavish</code> and <code>writing-for-agents</code> are in no list. These go into repair step 1.</li>
+    <li>New for the harness: one line in the agreement that names the browser path. "Show a page with <code>browser</code>. Test a UI with <code>browser-qa</code>. Do not use other browser tools unless <code>project.md</code> names them."</li>
+  </ul>
+</section>
+
 <section class="space-y-4" id="questions">
   <h2 class="text-2xl font-semibold">Questions for you</h2>
   <div class="overflow-x-auto rounded-box border border-base-content/10">
@@ -216,6 +279,10 @@
       <tr><td>Q4</td><td>"Guidelines, not gates" (D016): the harness has 4 refusals now (<code>goal done</code> with open work, <code>memory add</code> at the cap, the command guard after the handoff, <code>verify run</code>). Keep them?</td><td>Keep <code>goal done</code> and <code>verify run</code>. Make the memory cap a warning. Limit the command guard to cloud mode.</td></tr>
       <tr><td>Q5</td><td>Retire the 37 decisions in section 4? The cloud ones rest on D113 ("runner likely destroyed").</td><td>Yes, if the cloud runner is really gone. Tell me if it is not.</td></tr>
       <tr><td>Q6</td><td>Step 4, the design changes: plan them after step 3, or drop?</td><td>Plan after step 3. Start with a small eval set, so each text change is measured.</td></tr>
+      <tr><td>Q8</td><td>Turn claude-in-chrome off by default in both Claude configs? (section 8)</td><td>Yes.</td></tr>
+      <tr><td>Q9</td><td>Browser tools: keep <code>browser</code> and <code>browser-qa</code> as the harness path, add the one agreement line, and remove the headed Playwright MCP server?</td><td>Yes.</td></tr>
+      <tr><td>Q10</td><td><code>agent-desktop</code> in the harness?</td><td>No. Keep it global. A desktop project names it in its <code>project.md</code>.</td></tr>
+      <tr><td>Q11</td><td>Global skills: delete the 4 broken links, make one source folder, soften the 3 greedy descriptions, archive the unused ones (list first), and pick one skill per duplicate group?</td><td>Yes to the first three. I send the archive list and the groups for your choice.</td></tr>
       <tr><td>Q7</td><td>Still open from the earlier page: reinstall the app (artifact zoom F077 is not live), harness F017 (nine Orbit branches), 7 milestones that wait for your acceptance, rollout to the other projects.</td><td>Reinstall now. Drop F017. Accept orlan M27-M30 and Agentic-lab M35. Roll out after step 3.</td></tr>
     </tbody>
   </table>
