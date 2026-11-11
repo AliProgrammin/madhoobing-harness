@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness plan - one page</title>
+<style>
+  :root{
+    --bg:#0e1014; --panel:#161a21; --line:#262c37; --text:#e9ecf1; --dim:#98a2b3;
+    --good:#3ecf8e; --warn:#f5b84b; --bad:#f2695c; --accent:#8b7cf6; --you:#5aa9f7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif}
+  main{max-width:1080px;margin:0 auto;padding:56px 28px 96px}
+  h1{font-size:54px;line-height:1.05;letter-spacing:-.02em;margin:0 0 18px;max-width:17ch}
+  h2{font-size:30px;letter-spacing:-.01em;margin:0 0 6px}
+  .kicker{font:600 13px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:18px}
+  .lead{font-size:21px;color:var(--dim);max-width:60ch;margin:0}
+  section{margin-top:84px}
+  .sub{color:var(--dim);margin:0 0 28px;max-width:70ch}
+  .num{font:700 13px/1 ui-monospace,Menlo,monospace;color:var(--dim);letter-spacing:.1em}
+
+  /* 1 time bar */
+  .bar{display:flex;height:120px;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+  .bar div{display:flex;flex-direction:column;justify-content:center;padding:0 26px}
+  .bar .wait{background:repeating-linear-gradient(135deg,#1b2029 0 14px,#171b23 14px 28px);flex:83}
+  .bar .work{background:var(--good);color:#06281a;flex:17;padding:0 16px}
+  .bar b{font-size:44px;line-height:1;letter-spacing:-.02em}
+  .bar span{font-size:15px;opacity:.85;margin-top:6px}
+  .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+  .fact{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .fact b{display:block;font-size:34px;letter-spacing:-.02em;line-height:1.1}
+  .fact span{color:var(--dim);font-size:15px}
+
+  /* 2 failure chart */
+  .rows{display:grid;gap:10px}
+  .row{display:grid;grid-template-columns:230px 1fr;gap:18px;align-items:center}
+  .row .name{font-weight:600}
+  .row .track{position:relative;height:54px}
+  .row .fill{position:absolute;inset:0 auto 0 0;border-radius:12px;background:var(--bad);opacity:.9}
+  .row.auto .fill{background:var(--warn)}
+  .row q{position:absolute;inset:0;display:flex;align-items:center;padding:0 16px;font-size:15px;color:#fff;quotes:"\201C" "\201D";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .n{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center;font:700 22px ui-monospace,Menlo,monospace;color:var(--dim)}
+  .note{margin-top:18px;padding:18px 22px;border-left:4px solid var(--warn);background:var(--panel);border-radius:0 14px 14px 0;max-width:80ch}
+
+  /* 3 broken */
+  .grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 20px}
+  .card svg{width:64px;height:64px;display:block;margin-bottom:14px}
+  .card b{display:block;font-size:17px;line-height:1.25;margin-bottom:6px}
+  .card p{margin:0;color:var(--dim);font-size:14.5px;line-height:1.4}
+  .ok{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  .ok span{border:1px solid #1f4d3a;background:#10261e;color:#9fe6c5;border-radius:999px;padding:7px 14px;font-size:14.5px}
+
+  /* 4 before after */
+  .ba{display:grid;gap:12px}
+  .pair{display:grid;grid-template-columns:1fr 56px 1fr;align-items:stretch}
+  .pair > div{border-radius:16px;padding:20px 22px;border:1px solid var(--line)}
+  .pair .b{background:#1d1517;border-color:#40262a}
+  .pair .a{background:#10231c;border-color:#1f4d3a}
+  .pair .arrow{border:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:28px;padding:0}
+  .pair small{display:block;font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;color:var(--dim)}
+  .pair b{font-size:18px;line-height:1.3;font-weight:600}
+
+  /* 5 road */
+  .road{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:0;margin-top:8px}
+  .road:before{content:"";position:absolute;left:4%;right:4%;top:27px;height:4px;background:linear-gradient(90deg,var(--good),var(--accent));border-radius:2px}
+  .stop{position:relative;padding:0 8px;text-align:center}
+  .dot{width:58px;height:58px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;font:700 20px ui-monospace,Menlo,monospace;background:var(--bg);border:4px solid var(--accent);position:relative}
+  .stop:first-child .dot{border-color:var(--good);color:var(--good)}
+  .stop b{display:block;font-size:17px;margin-bottom:6px}
+  .stop p{margin:0;color:var(--dim);font-size:14px;line-height:1.4}
+
+  /* 6 decisions */
+  .dec{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .d{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 24px;display:grid;grid-template-columns:44px 1fr;gap:16px}
+  .d .q{width:44px;height:44px;border-radius:12px;background:#221f3d;color:#c4bbff;display:grid;place-items:center;font:700 17px ui-monospace,Menlo,monospace}
+  .d b{font-size:18px;display:block;margin-bottom:4px;line-height:1.3}
+  .d p{margin:0;color:var(--dim);font-size:15px}
+  .d em{font-style:normal;color:var(--good);font-weight:600}
+  footer{margin-top:72px;color:var(--dim);font-size:14.5px;border-top:1px solid var(--line);padding-top:22px}
+  code{font:14px ui-monospace,Menlo,monospace;background:#1b2029;padding:2px 6px;border-radius:6px}
+  @media (max-width:860px){
+    h1{font-size:38px}.facts,.grid5,.dec{grid-template-columns:1fr 1fr}.road{grid-template-columns:1fr 1fr 1fr;row-gap:28px}.road:before{display:none}
+    .row{grid-template-columns:1fr}.pair{grid-template-columns:1fr}.pair .arrow{transform:rotate(90deg);height:30px}
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="kicker">Harness plan - 11 Nov 2026</div>
+  <h1>The harness is good. Three things hold it back.</h1>
+  <p class="lead">Agents wait for you too long. They do less than they can. And a few real bugs can waste work. Here is the proof, and the plan.</p>
+</header>
+
+<section>
+  <div class="num">1 - SPEED</div>
+  <h2>A ticket is fast. The waiting is slow.</h2>
+  <p class="sub">21 days of real sessions, 251 tickets.</p>
+  <div class="bar" role="img" aria-label="83 percent of session time waits for you, 17 percent is work">
+    <div class="wait"><b>83%</b><span>of session time, the agent waits for your next message</span></div>
+    <div class="work"><b>17%</b><span>work</span></div>
+  </div>
+  <div class="facts">
+    <div class="fact"><b>24 min</b><span>to finish one ticket (the middle case)</span></div>
+    <div class="fact"><b>62 h</b><span>blocked on 51 questions to you</span></div>
+    <div class="fact"><b>69%</b><span>of the time, only one agent runs</span></div>
+    <div class="fact"><b>7%</b><span>of work lost to cut-off replies and a sleeping laptop</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="num">2 - BEHAVIOR</div>
+  <h2>Why it sometimes feels like the AI is bad</h2>
+  <p class="sub">I read your 1,627 messages of the last 30 days. 168 of them correct the agent. These are the reasons, with your own words.</p>
+  <div class="rows">
+    <div class="row"><div class="name">It guessed wrong</div><div class="track"><div class="fill" style="width:92%"></div><q>no i mean the sync between the data from igrafx</q><div class="n">34</div></div></div>
+    <div class="row"><div class="name">It said "done". It was not.</div><div class="track"><div class="fill" style="width:76%"></div><q>are we going to make it work or not?</q><div class="n">28</div></div></div>
+    <div class="row"><div class="name">Too long, too much jargon</div><div class="track"><div class="fill" style="width:54%"></div><q>im not gonna read all of that</q><div class="n">20</div></div></div>
+    <div class="row auto"><div class="name">It gave its work to you</div><div class="track"><div class="fill" style="width:43%"></div><q>why u cannot test this with playwright?</q><div class="n">16</div></div></div>
+    <div class="row"><div class="name">The result looked bad</div><div class="track"><div class="fill" style="width:38%"></div><q>we need to fix the whole app man</q><div class="n">14</div></div></div>
+    <div class="row auto"><div class="name">It waited for a "go"</div><div class="track"><div class="fill" style="width:35%"></div><q>which part of ur instructions tells u that u need my go?</q><div class="n">13</div></div></div>
+  </div>
+  <div class="note"><b>The pattern:</b> a rule that has a real check behind it works. Blind review caught 7 real bugs in one session. A rule that is only text is often ignored. So each fix below gets a check, not only a sentence.</div>
+</section>
+
+<section>
+  <div class="num">3 - BUGS</div>
+  <h2>Five real bugs, all reproduced twice</h2>
+  <p class="sub">Nine separate audits and one independent reviewer. The full test suite passes, and the core holds.</p>
+  <div class="grid5">
+    <div class="card">
+      <svg viewBox="0 0 64 64" fill="none" stroke="#f2695c" stroke-width="3" stroke-linecap="round"><rect x="20" y="24" width="24" height="18" rx="3"/><circle cx="10" cy="14" r="6"/><circle cx="54" cy="14" r="6"/><path d="M14 19l8 6M50 19l-8 6"/></svg>
+      <b>Two agents, one ticket</b><p>Both build the same thing. Nobody is told.</p></div>
+    <div class="card">
+      <svg viewBox="0 0 64 64" fill="none" stroke="#f2695c" stroke-width="3" stroke-linecap="round"><path d="M16 8h24l10 10v38H16z"/><path d="M24 30h18M24 40h8" /><path d="M36 36l12 12M48 36L36 48"/></svg>
+      <b>An update deletes your lines</b><p>A project lost 9 of its own skill lines in a test run.</p></div>
+    <div class="card">
+      <svg viewBox="0 0 64 64" fill="none" stroke="#f2695c" stroke-width="3" stroke-linecap="round"><path d="M10 14h44v28H30l-12 10V42h-8z"/><path d="M27 23c0-6 10-6 10 0 0 4-5 4-5 8M32 36v.5"/></svg>
+      <b>It asks, then gets pushed on</b><p>After a question to you, the stop hook tells it to keep going, up to 6 times.</p></div>
+    <div class="card">
+      <svg viewBox="0 0 64 64" fill="none" stroke="#f2695c" stroke-width="3" stroke-linecap="round"><path d="M32 10v36M20 34l12 12 12-12"/><path d="M12 54h40"/></svg>
+      <b>An old version can downgrade a project</b><p>Then its commands stop working.</p></div>
+    <div class="card">
+      <svg viewBox="0 0 64 64" fill="none" stroke="#f2695c" stroke-width="3" stroke-linecap="round"><path d="M10 40l14-14 10 10 20-22"/><path d="M42 14h12v12"/><path d="M10 54h44" stroke-dasharray="4 6"/></svg>
+      <b>A half release passes the tests</b><p>A stale app bundle or a missing version goes through.</p></div>
+  </div>
+  <div class="ok">
+    <span>Board and tickets: solid</span><span>Memory: solid</span><span>Parallel slots: solid</span><span>Stop hook never traps you</span><span>Upgrades lose no tickets or decisions</span><span>500 tickets: still instant</span>
+  </div>
+</section>
+
+<section>
+  <div class="num">4 - THE CHANGE</div>
+  <h2>Before and after</h2>
+  <p class="sub">No check and no review is removed. Quality stays. The order of work changes.</p>
+  <div class="ba">
+    <div class="pair"><div class="b"><small>Now</small><b>The agent has a question. It stops and waits for hours.</b></div><div class="arrow">&rarr;</div><div class="a"><small>After</small><b>It notes the question, does the other work, and asks everything in one batch. You get a notification.</b></div></div>
+    <div class="pair"><div class="b"><small>Now</small><b>It asks you to click through the app and make test data.</b></div><div class="arrow">&rarr;</div><div class="a"><small>After</small><b>It makes its own test account and tries its own tools first. It asks only for your own accounts.</b></div></div>
+    <div class="pair"><div class="b"><small>Now</small><b>"Done" means the command passed.</b></div><div class="arrow">&rarr;</div><div class="a"><small>After</small><b>"Done" means it saw the feature work on the real site, with a screenshot.</b></div></div>
+    <div class="pair"><div class="b"><small>Now</small><b>One agent works. The main agent watches it.</b></div><div class="arrow">&rarr;</div><div class="a"><small>After</small><b>Tickets that do not touch each other run side by side.</b></div></div>
+    <div class="pair"><div class="b"><small>Now</small><b>Long replies full of new names.</b></div><div class="arrow">&rarr;</div><div class="a"><small>After</small><b>The answer first. Short. Each new name explained once.</b></div></div>
+    <div class="pair"><div class="b"><small>Now</small><b>"Go sleep, I do not need you." Then it stops on an expired login.</b></div><div class="arrow">&rarr;</div><div class="a"><small>After</small><b>Before you leave, it shows every login and when it expires.</b></div></div>
+  </div>
+</section>
+
+<section>
+  <div class="num">5 - THE ORDER</div>
+  <h2>Six steps</h2>
+  <p class="sub">Each bug gets a test that fails first. Nothing goes to your projects before step 2 is done.</p>
+  <div class="road">
+    <div class="stop"><div class="dot">1</div><b>Today</b><p>Memory is full: fix. Block downgrades. Chrome off. Reinstall the app.</p></div>
+    <div class="stop"><div class="dot">2</div><b>Safe releases</b><p>One release command. Tests that catch a half release.</p></div>
+    <div class="stop"><div class="dot">3</div><b>Speed and behavior</b><p>Questions, test accounts, "done", side-by-side work, the update fix.</p></div>
+    <div class="stop"><div class="dot">4</div><b>True record</b><p>Retire about 37 old decisions. Fix the text that is wrong.</p></div>
+    <div class="stop"><div class="dot">5</div><b>The rest</b><p>Smaller bugs and security gaps.</p></div>
+    <div class="stop"><div class="dot">6</div><b>Roll out, measure</b><p>All projects. Then the same two studies again: is it faster, are there fewer corrections?</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="num">6 - YOUR CALL</div>
+  <h2>Six decisions</h2>
+  <p class="sub">Comment on any card. <em style="color:var(--good);font-style:normal">Green</em> is what I recommend.</p>
+  <div class="dec">
+    <div class="d"><div class="q">1</div><div><b>Start step 1 today?</b><p><em>Yes.</em> Small and safe.</p></div></div>
+    <div class="d"><div class="q">2</div><div><b>A question does not stop the other work?</b><p><em>Yes.</em> Your idea. It stops only when nothing else can be built.</p></div></div>
+    <div class="d"><div class="q">3</div><div><b>The app notifies you when an agent needs you?</b><p><em>Yes.</em> No new hook is needed.</p></div></div>
+    <div class="d"><div class="q">4</div><div><b>Agents make and use their own test accounts?</b><p><em>Yes.</em> For apps the project built. Never for your own accounts.</p></div></div>
+    <div class="d"><div class="q">5</div><div><b>Is the cloud runner gone for good?</b><p>If yes, I remove its old decisions and its code.</p></div></div>
+    <div class="d"><div class="q">6</div><div><b>Build the new editor from mock A with change tracking?</b><p><em>Yes</em>, as its own project after step 3.</p></div></div>
+  </div>
+</section>
+
+<footer>
+  The long version with every number and every bug: <code>.factory/plans/harness-audit.html</code>. The reports: <code>.factory/artifacts/audit-2026-11-10/</code>. Nothing in the harness is changed yet.
+</footer>
+
+</main>
+</body>
+</html>
