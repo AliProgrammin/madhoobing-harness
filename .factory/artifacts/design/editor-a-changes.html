@@ -1456,14 +1456,15 @@ H.hooks.rendered = (v) => {
 
 /* inline change: opens under the lines, from a gutter click or a key */
 const closePeek = (g) => { if (g && g.peek) { g.peek.remove(); g.peek = null; } };
-function peek(g, idx) {
+function peek(g, idx, at) {
   closePeek(g); const d = g.doc(), v = g.view, m = marks(d), h = m.hs[idx]; if (!h) return;
+  if (at == null) at = h.b0 === h.b1 ? Math.max(0, h.b0 - 1) : h.b0;
   const own = d.dirty && isOwn(m, h), a = lines(HEAD[d.path]), w = whoOf(d.path), k = kindOf(h);
   const row = (kind, text, n) => `<div class="dl ${kind}"><span class="dn">${n}</span><span class="ds">${kind === 'add' ? '+' : '−'}</span><span class="dt">${H.tokLine(d.lang, text, 0) || ' '}</span></div>`;
   let body = ''; for (let i = h.a0; i < h.a1; i++) body += row('del', a[i], i + 1); for (let i = h.b0; i < h.b1; i++) body += row('add', d.lines[i], i + 1);
   const what = k === 'add' ? `${h.b1 - h.b0} ${h.b1 - h.b0 === 1 ? 'line' : 'lines'} added` : k === 'del' ? `${h.a1 - h.a0} ${h.a1 - h.a0 === 1 ? 'line' : 'lines'} removed` : `${h.b1 - h.b0} ${h.b1 - h.b0 === 1 ? 'line' : 'lines'} changed`;
   const who = own ? `${tag('you')}<span>Your edit, not saved</span>` : w.ticket ? `${tag(w.agent)}<span>${w.agent} · ${w.ticket} · ${w.when}</span>` : `${tag('you')}<span>${w.outside ? 'Changed outside Harness' : 'Your saved edit'}, not committed</span>`;
-  const e = document.createElement('div'); e.className = 'pk-wrap'; e.style.top = v.top(Math.min(d.lines.length, Math.max(h.b1, h.b0))) + 'px';
+  const e = document.createElement('div'); e.className = 'pk-wrap'; e.style.top = v.top(Math.min(d.lines.length, at + 1)) + 'px';
   e.innerHTML = `<div class="pk" role="group" aria-label="Change ${idx + 1} of ${m.hs.length}" style="width:${v.sc.clientWidth}px"><div class="pk-head"><b>Change ${idx + 1} of ${m.hs.length}</b><span>${what}</span><span class="who">${who}</span><span class="spacer"></span><button class="iconbtn" data-pk="prev" title="Previous change (Shift+F7)" aria-label="Previous change">${ic('up', 13)}</button><button class="iconbtn" data-pk="next" title="Next change (F7)" aria-label="Next change">${ic('down', 13)}</button><button class="btn btn-sm btn-rev" data-pk="revert">${ic('undo', 12)}${own ? 'Undo my edit' : 'Revert this change'}</button><button class="btn btn-sm" data-pk="diff">Open diff</button><button class="iconbtn" data-pk="x" title="Close (Esc)" aria-label="Close">${ic('x', 12)}</button></div><div class="pk-body scroll">${body}</div></div>`;
   v.size.append(e); g.peek = e; g.peekIdx = idx;
   e.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pk]'); if (!b) return; const act = b.dataset.pk;
@@ -1472,7 +1473,7 @@ function peek(g, idx) {
     else if (own) { const b2 = [...d.lines], s = d.saved.split('\n'); [...m.own].reverse().forEach((o) => { if (o.b0 <= Math.max(h.b1, h.b0 + 1) && Math.max(o.b1, o.b0 + 1) >= h.b0) b2.splice(o.b0, o.b1 - o.b0, ...s.slice(o.a0, o.a1)); }); closePeek(g); H.setText(d, b2.join('\n')); H.say(`Undid your edit in ${d.name}`); g.focus(); }
     else { closePeek(g); revertHunk(d.path, h, true); g.focus(); } });
   e.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePeek(g); g.focus(); } });
-  const y = v.top(h.b0); if (y < v.sc.scrollTop + H.LH || y > v.sc.scrollTop + v.sc.clientHeight - 300) v.sc.scrollTop = Math.max(0, y - 80);
+  const y = v.top(at); if (y < v.sc.scrollTop + H.LH || y > v.sc.scrollTop + v.sc.clientHeight - 320) v.sc.scrollTop = Math.max(0, y - 80);
   $('[data-pk="revert"]', e).focus({ preventScroll: true });
 }
 function step(dir, open) {
@@ -1485,7 +1486,7 @@ function step(dir, open) {
 H.hooks.nextChange = (dir) => step(dir, false);
 document.addEventListener('click', (e) => {
   const n = e.target.closest('.gn.m-add,.gn.m-mod,.gn.m-del,.gn.m-own');
-  if (n) { const g = H.groups.find((x) => x.el.contains(n)), d = g.doc(), l = +n.textContent - 1, m = marks(d); const i = m.hs.findIndex((h) => (h.b0 === h.b1 ? Math.max(0, h.b0 - 1) === l : l >= h.b0 && l < h.b1)); if (i >= 0) peek(g, i); return; }
+  if (n) { const g = H.groups.find((x) => x.el.contains(n)), d = g.doc(), l = +n.textContent - 1, m = marks(d); const i = m.hs.findIndex((h) => (h.b0 === h.b1 ? Math.max(0, h.b0 - 1) === l : l >= h.b0 && l < h.b1)); if (i >= 0) peek(g, i, l); return; }
   const bl = e.target.closest('.bl'); if (bl) { e.preventDefault(); blameGo(bl.dataset.t, bl.dataset.sha); }
 });
 
@@ -1511,7 +1512,7 @@ const cv = $('.sv[data-v="changes"]'); let cvTab = 'changes', loaded = false, hi
 cv.innerHTML = `<div class="cv"><div class="cv-head"><div class="seg" role="group" aria-label="What to show" style="flex:1"><button data-cv="changes" style="flex:1;justify-content:center">Changes</button><button data-cv="history" style="flex:1;justify-content:center">File history</button></div></div><div class="cv-sum" aria-live="polite"></div><div class="cv-body scroll"></div></div>`;
 const visible = () => !cv.hidden && !$('.side').hidden;
 const fileRow = (p) => { const cur = H.active && H.active.cur === p, rev = isReviewed(p), w = whoOf(p), name = p.split('/').pop();
-  return `<div class="cf${cur ? ' cur' : ''}${rev ? ' rev' : ''}"><button class="cf-open" data-diff="${esc(p)}" title="${esc(p)} · open the diff">${gs(p)}${H.ft(p)}<span class="n">${esc(name)}</span>${liveDot(p)}<em>${esc(p.split('/').slice(0, -1).join('/'))}</em>${!w.ticket ? `<span class="src">${w.outside ? 'outside Harness' : 'you'}</span>` : ''}${stat(p)}</button><button class="cf-rev" data-rev="${esc(p)}" aria-pressed="${rev}" title="${rev ? 'Reviewed. Click to undo.' : 'Mark reviewed'}" aria-label="${rev ? `${name} is reviewed. Undo.` : `Mark ${name} reviewed`}">${ic('check', 13)}</button></div>`; };
+  return `<div class="cf${cur ? ' cur' : ''}${rev ? ' rev' : ''}"><button class="cf-open" data-diff="${esc(p)}" title="${esc(p)} · open the diff">${gs(p)}${H.ft(p)}<span class="n">${esc(name)}</span>${liveDot(p)}<em>${esc(p.split('/').slice(0, -1).join('/'))}</em>${!w.ticket ? `<span class="src" title="${w.outside ? 'Changed outside Harness' : 'Saved by you in this editor'}">${w.outside ? 'outside' : 'you'}</span>` : ''}${stat(p)}</button><button class="cf-rev" data-rev="${esc(p)}" aria-pressed="${rev}" title="${rev ? 'Reviewed. Click to undo.' : 'Mark reviewed'}" aria-label="${rev ? `${name} is reviewed. Undo.` : `Mark ${name} reviewed`}">${ic('check', 13)}</button></div>`; };
 const group = (key, head, files) => { const open = more.has(key) || files.length <= 9, shown = open ? files : files.slice(0, 8); return `<section class="tk-card${hitTicket === key ? ' hit' : ''}" data-group="${key}">${head}${shown.map(fileRow).join('')}${open ? '' : `<button class="cf-more" data-more="${key}">Show ${files.length - 8} more files</button>`}</section>`; };
 function renderChanges() {
   loaded = true; $$('[data-cv]', cv).forEach((b) => b.setAttribute('aria-pressed', b.dataset.cv === cvTab));
@@ -1659,7 +1660,7 @@ H.cmd('history', 'File history', '', () => { showChanges('history'); const b = $
 H.cmd('openDiff', 'Open changes of this file', '', () => H.active && H.active.cur && openDiff(H.active.cur));
 H.cmd('nextChange', 'Go to the next change', 'F7', () => step(1, false));
 H.cmd('prevChange', 'Go to the previous change', '⇧F7', () => step(-1, false));
-H.cmd('peek', 'Show the change on this line', '⌥F7', () => { const g = H.active, d = g && g.doc(); if (!d || g.mode() !== 'edit') return; const m = marks(d), l = g.view.line, i = m.hs.findIndex((h) => (h.b0 === h.b1 ? Math.max(0, h.b0 - 1) === l : l >= h.b0 && l < h.b1)); if (i >= 0) peek(g, i); else step(1, true); });
+H.cmd('peek', 'Show the change on this line', '⌥F7', () => { const g = H.active, d = g && g.doc(); if (!d || g.mode() !== 'edit') return; const m = marks(d), l = g.view.line, i = m.hs.findIndex((h) => (h.b0 === h.b1 ? Math.max(0, h.b0 - 1) === l : l >= h.b0 && l < h.b1)); if (i >= 0) peek(g, i, l); else step(1, true); });
 H.cmd('blame', 'Show who changed this line', '', () => { const g = H.active, d = g && g.doc(); if (!d || g.mode() !== 'edit') return; const b = blame(d, g.view.line); if (b) blameGo(b.t, b.sha); });
 window.addEventListener('keydown', (e) => { if (e.altKey && e.key === 'F7') { e.preventDefault(); H.run('peek'); } }, true);
 H.cmd('more', 'More actions', '', (from) => H.menu(from, ['openDiff', 'history', 'peek', 'nextChange', 'prevChange', 'blame', 'find', 'goto', 'wrap', 'minimap', 'outline', 'reveal', 'closeAll'].map((id) => { const c = H.cmds.find((x) => x.id === id); return { label: c.label, keys: c.keys, run: c.run }; }), { right: true }), true);
