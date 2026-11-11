@@ -84,6 +84,45 @@
   </div>
 </section>
 
+<section class="space-y-4" id="behavior">
+  <h2 class="text-2xl font-semibold">1b. Behavior: why agents disappoint at times (added 11 Nov)</h2>
+  <p>Two studies of real sessions: every message you typed in the last 30 days (1,627 messages, 21 projects), and one full session in docker-manged-agent (46 hours, 91 messages). Reports: <code>corrections-study.md</code> and <code>session-22b77fdb.md</code>.</p>
+  <div class="stats stats-vertical lg:stats-horizontal shadow w-full bg-base-200">
+    <div class="stat"><div class="stat-title">Your messages that correct the agent</div><div class="stat-value text-warning">168</div><div class="stat-desc">about 1 in 10, a lower limit</div></div>
+    <div class="stat"><div class="stat-title">Largest group: autonomy</div><div class="stat-value text-warning">23%</div><div class="stat-desc">the agent did less than it could</div></div>
+    <div class="stat"><div class="stat-title">Effect of the harness on the rate</div><div class="stat-value">none yet</div><div class="stat-desc">7-13 per 100 with it, 10-12 without</div></div>
+  </div>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>Failure type</th><th>Count</th><th>Your words</th><th>Cause</th></tr></thead>
+    <tbody>
+      <tr><td>Wrong assumption</td><td>34</td><td>"no i mean the sync between the data from igrafx"</td><td>The rule sits under "Think before coding", and most cases are not code. "Take a default and continue" pushes silent guesses.</td></tr>
+      <tr><td>Said done, was not</td><td>28</td><td>"are we going to make it work or not?"</td><td>"Green" means exit code 0, not the result you see. The first live check goes to you.</td></tr>
+      <tr><td>Poor communication</td><td>20</td><td>"im not gonna read all of that"</td><td>The style limits sentence length, not reply length. Two rules force long reports. No rule on jargon or invented names.</td></tr>
+      <tr><td>Handed work to you</td><td>16</td><td>"why u cannot test this with playwright?"</td><td>A gap, plus the model's own caution ("I do not type passwords into sites": no rule says that). No test login existed.</td></tr>
+      <tr><td>Quality not good enough</td><td>14</td><td>"we need to fix the whole app man, this is bad"</td><td>The UI skills are optional reading. Slides, video and images have no harness rule.</td></tr>
+      <tr><td>Waited for your go</td><td>13</td><td>"which part of ur instructions tells u that u need my go to make mocks?"</td><td><code>~/.claude/CLAUDE.md</code> says "wait for explicit approval" and "Never skip straight to implementation". The harness says "start at once".</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>What the harness did well in the studied session: blind verification found 7 real defects that builders reported green (one was a leak of deploy credentials), the stop hook caught a job that hung for 11 hours, and memory enforced a decision later. So: <b>rules with a mechanism hold, and text-only rules often do not.</b></p>
+  <h3 class="text-xl font-semibold">Behavior changes</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>#</th><th>Change</th><th>Mechanism, not only text</th></tr></thead>
+    <tbody>
+      <tr><td>B1</td><td><b>Try before you hand over.</b> Before a step goes to you, the agent tries its own tools and names what failed. For an app the project built, the agent makes the test account, stores it in <code>credentials.md</code> and signs in headless. It asks you only for your own accounts.</td><td><code>./factory ask</code> and <code>ticket wait</code> take a <code>--tried "&lt;what&gt;"</code> text and warn without it. The report field "needs the user" lists the tried text.</td></tr>
+      <tr><td>B2</td><td><b>"Done" means the agent saw it work.</b> For something a user sees: one real run on the live environment, with an evidence file. After 2 failed fix rounds, change the design, not a third fix.</td><td>A move to done of a ticket whose "Done when" names an environment warns when no evidence file is linked.</td></tr>
+      <tr><td>B3</td><td><b>Restate, then sample.</b> One line of what the agent understood, before work that takes more than a few minutes. One cheap sample before a full build.</td><td>Text in the agreement, at the top of "Questions and defaults", not under coding. Measured by the next corrections study.</td></tr>
+      <tr><td>B4</td><td><b>Short, plain replies.</b> The answer first. A length budget. Each term and invented name explained at first use. Search before you ask for a fact. The two report rules merge into one.</td><td>The lint gets a reply-length check and a "new name with no explanation" check.</td></tr>
+      <tr><td>B5</td><td><b>Access check before you leave.</b> A table of each login: state, expiry, how it renews. No "you can go" until it is green.</td><td>A <code>## Access</code> section in <code>project.md</code>, and the handoff line prints it.</td></tr>
+      <tr><td>B6</td><td><b>One source of work rules.</b> <code>~/.claude/CLAUDE.md</code> keeps your personal preferences. The harness agreement owns approval, plans, verification and memory. Today they contradict each other.</td><td>Your decision: Q10.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="text-sm opacity-80">These go into step 2 of the order of work, with the speed changes. After the rollout, the same two studies run again, so you see the correction rate before and after.</p>
+</section>
+
 <section class="space-y-4">
   <h2 class="text-2xl font-semibold">2. What is proven to work</h2>
   <ul class="list-disc pl-5">
@@ -141,7 +180,7 @@
     <tbody>
       <tr><td><b>0. Today</b></td><td>R7 (the cap as a warning), R2 (the downgrade guard). Chrome off by default. Reinstall the app (F077 zoom).</td><td>Small, safe, and they unblock the rest.</td></tr>
       <tr><td><b>1. Release path</b></td><td>R6: the release command, the mirror tests, the flaky test.</td><td>So each later change ships whole.</td></tr>
-      <tr><td><b>2. Speed and daily pain</b></td><td>R4 with S1 and S2 (questions, the live-host scenarios first). R3 with S3 (claims and parallel work). S4, S5, S6. R1 (update backup). R5 (heavy lock).</td><td>These are what you feel each day.</td></tr>
+      <tr><td><b>2. Speed and daily pain</b></td><td>R4 with S1 and S2 (questions, the live-host scenarios first). R3 with S3 (claims and parallel work). S4, S5, S6. B1 to B6 (behavior). R1 (update backup). R5 (heavy lock).</td><td>These are what you feel each day.</td></tr>
       <tr><td><b>3. Record</b></td><td>Section 4, R9, R10.</td><td>The text and the decisions match the new behavior.</td></tr>
       <tr><td><b>4. Rest</b></td><td>R8, R11.</td><td>Real, but they hurt less often.</td></tr>
       <tr><td><b>5. Roll out</b></td><td>To every project, then a new time study with the same script.</td><td>The before and after numbers.</td></tr>
@@ -166,6 +205,9 @@
       <tr><td>Q6</td><td>Turn claude-in-chrome off by default in both Claude configs?</td><td>Yes. <code>claude --chrome</code> starts it for one session.</td></tr>
       <tr><td>Q7</td><td>Reinstall the app now (artifact zoom, harness v30)? Harness restarts, your agents keep running.</td><td>Yes.</td></tr>
       <tr><td>Q8</td><td>R10: remove the second board in <code>madhoobing-harness-ui/</code>?</td><td>Yes.</td></tr>
+      <tr><td>Q10</td><td>B6: your global <code>~/.claude/CLAUDE.md</code> contradicts the harness on approval ("wait for explicit approval", "Never skip straight to implementation"), verification, plan mode and memory. Can I reduce it to your personal preferences (concise, no emojis, no signature, the shell delete rule, no artifacts) and let the harness own the work rules?</td><td>Yes. I show you the new file before I save it.</td></tr>
+      <tr><td>Q11</td><td>B1 to B5: add the behavior changes to step 2?</td><td>Yes.</td></tr>
+      <tr><td>Q12</td><td>The editor: you chose mock A. Build it with CodeMirror 6 and the change tracking (transcripts for uncommitted agent edits, no new hook), as its own milestone after step 2?</td><td>Yes, after you test <code>editor-a-changes.html</code>.</td></tr>
       <tr><td>Q9</td><td>Still open from before: harness F017 (nine Orbit branches), and 7 milestones that wait for your acceptance (orlan M16, M27-M30, Agentic-lab M35, M46).</td><td>Drop F017. Accept M27-M30 and M35. Keep M16 and M46 open.</td></tr>
     </tbody>
   </table>
