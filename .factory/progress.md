@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-12 12:57 - F079
+You asked for: release guards do not hold, a half release passes the tests
+- One release command and a check in npm test that fails on a half release: live in this repo, used for release 33
+- The app reinstall, then step 3
+
 ## 2026-11-12 12:40 - B060
 You asked for: memory index full, decisions cannot be recorded
 - The memory limit is a warning and an older harness cannot downgrade a newer project: live in this repo as harness version 32, not live yet in other projects or in the installed app
