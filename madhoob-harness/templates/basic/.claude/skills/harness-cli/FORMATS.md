@@ -85,6 +85,8 @@ id: M1
 title: First release
 ---
 
+Runs end to end: npm start
+
 ## Goal
 
 One sentence on what shipping this milestone gets us.
@@ -95,6 +97,10 @@ One sentence on what shipping this milestone gets us.
 ```
 
 A ticket points at a milestone by id. Milestones carry no dates and no estimates.
+
+`Runs end to end:` holds the command or the url of the first path a user can run. The scaffold
+has it empty. While it is empty and the milestone has no done ticket, `next` asks for the
+smallest end-to-end slice first. A milestone file with no such line brings no hint.
 
 A milestone carries a `## Evidence` section the same way a ticket does, for the proof taken at its
 boundary - the verify report, the screenshots. `./factory milestone evidence <id> <path> "<what it

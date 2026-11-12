@@ -82,7 +82,6 @@ my-app/
   bin/factory.mjs         the CLI itself, copied in
   AGENTS.md               working agreement, incl. how to test the work
   memory.md               durable product decisions
-  README.md
   package.json
   .gitignore
   .claude/skills/

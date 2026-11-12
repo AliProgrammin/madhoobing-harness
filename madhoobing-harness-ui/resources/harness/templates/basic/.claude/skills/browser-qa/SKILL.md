@@ -85,13 +85,30 @@ playwright-cli requests
 
 **Done when:** each finding names a screenshot, a trace, or a console line.
 
-## 5. Turn what you found into tests
+## 5. Record the evidence
+
+Exit code 0 proves the command, not the feature. A `curl` that returns 200 does not see a form
+that fails in each browser. For each "Done when" line about something a user sees:
+
+1. Open the named environment, not only the local build.
+2. Submit one real form in the browser, for example the sign-in. For an app that this project
+   built, create the test account yourself and store it in `.factory/credentials.md`.
+3. Take a screenshot or save a log of the result.
+4. Record it: `./factory ticket evidence <id> <path> "<what it shows>"`. A file with the ticket
+   id in its name links itself on the move.
+
+When such a line has no evidence file, `./factory ticket move <id> done` warns. After 2 failed
+fix rounds on the same problem, change the design and say so.
+
+**Done when:** the ticket lists one evidence file for each line that names an environment.
+
+## 6. Turn what you found into tests
 
 A bug you reproduced by hand should become a test this project runs forever.
 
 **Done when:** you have added the test, or listed the tests worth adding and why.
 
-## 6. Stop what you started
+## 7. Stop what you started
 
 When the ticket ends, stop each server, container and browser you started, by its PID or by
 the slot in its name. Leave a stack that other agents use until the last of them is done.

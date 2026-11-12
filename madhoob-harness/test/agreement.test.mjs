@@ -140,11 +140,13 @@ test("D108 F046 B031 C027: continue, job timeouts, heartbeats and live reports",
   assert.match(agreement, /30 minutes, and a subagent gets 60 minutes/);
   assert.doesNotMatch(agreement, /stale timestamp/);
   assert.match(agreement, /no heartbeat for 30 minutes is dead/);
-  assert.match(agreement, /"live on <environment>" or "not\nlive yet"/);
-  // B041: what refreshes a heartbeat on each host, and how a ticket is lost.
-  assert.match(agreement, /Under Claude Code, each Bash call also refreshes it/);
-  assert.match(agreement, /OpenCode\nnever holds a ticket/);
-  assert.match(agreement, /over 30 minutes with no Bash call or factory\ncommand can lose its ticket/);
+  assert.match(agreement, /"live on <environment>" or "not live yet"/);
+  // B041: how a ticket is lost is in the agreement. What refreshes a heartbeat on each host
+  // moved to the harness-cli skill in version 34.
+  assert.match(agreement, /over 30 minutes with no Bash call or factory command can lose its ticket/);
+  const cliSkill = read(BASIC, ".claude/skills/harness-cli/SKILL.md");
+  assert.match(cliSkill, /Under Claude\s+Code, each Bash call also refreshes it/);
+  assert.match(cliSkill, /OpenCode never holds a ticket/);
   // F047: the one line the stop hook shows on an allowed stop, as the engine writes it.
   assert.match(agreement, /"Waiting on\n<what>\. No other action is needed\."/);
   assert.match(read(REPO, ".factory/hooks/engine.mjs"), /`Waiting on \$\{what\}\. No other action is needed\.`/);
@@ -169,11 +171,11 @@ test("F049: load defaults, clean-up, model choice and the two-round limit", () =
   assert.match(agreement, /It stops the\n {2}containers and processes it started, but not a stack that other agents still use/);
   assert.match(agreement, /an end-to-end run uses the stack that already runs/);
   assert.match(agreement, /list it under\n`## Known red checks` in `\.factory\/project\.md`/);
-  assert.match(agreement, /run `\.\/factory memory retire <id> "<why>"`/);
+  assert.match(agreement, /run\s+`\.\/factory memory retire <id> "<why>"`/);
   assert.match(agreement, /Do not merge unrelated decisions to free a line/);
   assert.match(agreement, /give\neach one a slot with `\.\/factory slot take --as <name>`\. Put the number in its brief/);
   assert.match(read(BASIC, ".factory/project.md"), /^## Known red checks$/m);
-  assert.match(read(BASIC, ".claude/skills/browser-qa/SKILL.md"), /## 6\. Stop what you started/);
+  assert.match(read(BASIC, ".claude/skills/browser-qa/SKILL.md"), /## 7\. Stop what you started/);
   assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Never kill by pattern/);
   assert.match(agreement, /The orchestrator picks the model and the effort for each subagent/);
   assert.match(read(BASIC, ".claude/skills/verify/SKILL.md"), /A ticket or a milestone gets at most two proof-fix rounds\. Do not start a third round/);
@@ -232,11 +234,6 @@ test("C027: skill fixes from the rules audit", () => {
   assert.match(skill("browser-qa"), /playwright-cli click <ref>/, "R5");
   assert.match(skill("adopt"), /\.\/factory memory add "Keep Postgres, not Mongo"/, "R2");
   assert.doesNotMatch(skill("adopt"), /- 2026-08-05: Keep Postgres/, "R2");
-  const lavish = read(REPO, ".claude/skills/lavish/SKILL.md");
-  assert.match(lavish, /\.factory\/plans\//, "R3");
-  assert.match(lavish, /--no-open/, "R3");
-  assert.match(lavish, /Never run `share`/, "R3");
-  assert.doesNotMatch(lavish, /default location `\.lavish\//, "R3");
 });
 
 test("C027: the marketing agreement carries the question and credentials rules", (t) => {

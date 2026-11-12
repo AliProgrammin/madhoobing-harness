@@ -4,7 +4,7 @@
   "base": "basic",
   "description": "Company-neutral marketing work with 50 vendored marketing skills.",
   "agreementSections": [
-    "Instruction priority", "Agent runtimes", "The factory CLI", "Questions and defaults", "Git commits",
+    "Instruction priority", "Agent runtimes", "The factory CLI", "Questions and defaults", "Replies", "Git commits",
     "Subagents", "Machine load", "Unrelated defects", "Decision tracking"
   ],
   "upstream": {

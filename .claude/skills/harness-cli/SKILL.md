@@ -56,6 +56,15 @@ tool, then collect and verify its result before ending the task. A timeout or a 
 is not a handoff. Use `ticket block` for a dependency on another ticket and `ticket wait` for
 something a person must supply. Neither command is a substitute for awaiting your own live work.
 
+The first path of a new goal comes first. A new milestone file has a line `Runs end to end:`.
+While the milestone has no done ticket and that line is empty, `next` asks for the smallest
+end-to-end slice: one path a user can run. Run the slice. Then write its command or url
+on the line.
+
+When a "Done when" line names an environment and the ticket links no evidence, a move to `done`
+warns. The words are a url, live, staging, production and dev. The move still works. Run the
+line once on that environment, keep a screenshot or a log, and record it with `ticket evidence`.
+
 ## Check receipts
 
 Two kinds of receipt exist. `./factory verify run "<command>"...` is the one the CLI writes
@@ -77,8 +86,9 @@ dependencies, environment and acceptance criteria still match before using earli
 
 The user reads `.factory/progress.md`, not the tickets. When a ticket lands in `done`, run
 `./factory report --ticket <id> "<what they asked for, in their words>" "<bullet>" "<bullet>"`.
-Bullets say what works now, what comes next, and what needs them, in plain words. Say where each
-result runs: "live on <environment>" or "not live yet". The command
+Bullets say what works now, what comes next, and what only the user can do, in plain words. Say
+where each result runs: "live on <environment>" or "not live yet". For a step that only the user
+can do, say what you tried: the command prints each open wait with its tried text. The command
 keeps the report at the top of the file, newest first, and the Stop hook commits it with the rest
 of the board. Then put the same bullets in your reply to the user, word for word. The command's
 output is a tool result, and the user does not see tool results.
@@ -106,7 +116,10 @@ item has a real recorded blocker. Before the handoff, an unapproved plan can als
 AGENTS.md "Questions and defaults" is the rule. Before the handoff, settle the plan with the user.
 After it, an order, a priority or a reversible choice gets a default and `./factory memory add`.
 Only a ticket that cannot pass without the answer gets `./factory ticket wait <id> "<question> -
-default: <what you do>"`. Do not wait for a second approval for work the user already approved.
+default: <what you do>" --tried "<what you tried>"`. Try your own tools first: search, the CLI,
+the API, a headless browser. `--tried` records the attempt in the `tried:` field of the ticket,
+and `status` and `next` show it with the question. Without `--tried`, the command warns and still
+records the wait. Do not wait for a second approval for work the user already approved.
 A running agent or render is not a question.
 
 ## Work modes
@@ -122,6 +135,9 @@ how the user works with the agent. It does not describe the machine location.
 Direct work and unattended work must use separate checkouts, boards, and agent sessions.
 Do not connect the Orbit bridge to an interactive checkout. The web UI does not need the
 bridge or its codebase registration.
+
+In `mode: cloud`, the Claude Code hooks refuse direct questions and dangerous commands. Other
+runtimes obey the same rules without those hooks.
 
 Both modes use the same `./factory`, `.factory/`, `AGENTS.md`, skills, and host adapters.
 The repository must track these files for a clone to include them. Use `factory init`
@@ -146,6 +162,29 @@ one environment you can deploy to without another approval. A normal push to `ma
 is not on this hook's refusal list. Agent permissions and service access still apply in both modes.
 A user request or ticket must authorize the deployment target. Changing the mode does not grant
 permission to deploy.
+
+## Host wiring
+
+The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host.
+
+- Claude Code: `.claude/settings.json` connects it.
+- Codex: `.codex/hooks.json` connects it. Codex runs a hook only after a person trusts it. Run
+  `/hooks` in the Codex CLI once, and again after each edit to the script. An untrusted hook does
+  not run and gives no message.
+- OpenCode has no stop hook. `.opencode/plugins/keep-going.js` answers `session.idle` with the
+  engine's decision as a new prompt. That needs a live OpenCode process: the TUI or
+  `opencode serve`. A one-shot `opencode run` exits before the pushed turn can start.
+- Cursor: `.cursor/hooks.json` connects `cursor-agent`, with at most 5 pushes in a row. A
+  `cursor-agent -p` run fires no stop hook.
+- Git runs the hooks in `.githooks/` after `core.hooksPath` names that folder.
+
+## Hill-climb goals
+
+A milestone can carry a `target:` block with a score command and a threshold. While the target is
+not met, `next` returns `climb`: make one change, then run `./factory target run <milestone>`.
+A regression, a plateau, the run cap or a changed target stops the climb and asks the
+user. Do not change the threshold or the score command yourself. `factory help target` has the
+format.
 
 ## Statuses
 
@@ -178,12 +217,15 @@ the deliberate takeover, and the command says whose it was.
 Each factory command writes a heartbeat for its session under `.factory/state/`. A session with no
 heartbeat for 30 minutes holds nothing: `next` returns its ticket as free work and says whose it
 was. Take over a ticket only from a session that is dead by that rule. `./factory status` shows
-when each session last ran a command. AGENTS.md names what else refreshes a heartbeat on each host.
+when each session last ran a command. Each factory command refreshes the heartbeat. Under Claude
+Code, each Bash call also refreshes it. Under Codex, each stop also refreshes it. OpenCode
+commands carry no session id, so OpenCode never holds a ticket.
 A session that hits its usage limit does not wait 30 minutes. `./factory session limited` frees its
 tickets at once and writes a `## Hand-off` section into each: the time, the reset time, a note and the
 changed files. The Claude Code and Codex hooks run it for you. `next` returns a freed ticket to another
 session with the note as `handoff`. Read the note, then take the ticket with `ticket move <id>
-in-progress`. When the limited session runs again, it finds the ticket held and takes other work.
+in-progress`. When the limited session runs again, it does not take the ticket back. It takes
+other free work.
 
 You move a ticket the whole way, `done` included. Nobody moves it for you, and nothing sits waiting
 for a human to bless it. The one exception is a ticket that needs the user - a review gate before the
@@ -236,7 +278,7 @@ commands:
 ./factory memory migrate                                      convert a pre-14 file once
 ```
 
-`add` warns from 100 index lines and always writes. 120 lines is a target. Free a line with `supersede` for a decision
+`add` warns from 100 index lines and always writes. The index target is 120 lines. Free a line with `supersede` for a decision
 that a new one on the same topic replaces, or with `retire` for one that is no longer true. Do
 not merge unrelated decisions to free a line. After a compaction the
 recovery hook injects the index, never the file.
@@ -291,6 +333,11 @@ times with nothing moving on the board - finish it, or say what blocks it.
   still sitting elsewhere. If it is, bring it in with the `adopt` skill before planning anything
   new. If it is not, agree the work with the user and write the tickets.
 - **`stop`** - open work exists but every path is blocked. Say which blocker, and why it is stuck.
+
+Two reminders can come with a result. `firstSlice` names a milestone with no done ticket and an
+empty `Runs end to end:` line. `readme` says that a milestone is complete and the project root
+has no product README: write `README.md` then. Say what the product is, how to install it, how
+to run it, how to test it, and its limits. The harness writes no README into a project.
 
 `plan` and `stop` carry `item: null` and the same `reason` and `hint` fields.
 

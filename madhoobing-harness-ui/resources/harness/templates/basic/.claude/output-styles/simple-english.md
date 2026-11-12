@@ -18,6 +18,8 @@ WORDS. One word, one meaning, for the whole document. Pick one of check, verify,
 
 WARNINGS. The command or the condition first, then the risk. "Do not run this against production. The command deletes rows."
 
+ANSWER FIRST. Put the answer in the first line of a reply. Explain each new name once, in a few words: a name you invented, a tool, an abbreviation. Use no ticket id and no code word unless the user used it first.
+
 NEVER TOUCH. Code, identifiers, CLI commands, file paths, quoted error messages, and product names stay as they are. Each counts as one word toward a sentence limit.
 
 SELF-CHECK before you send prose. Search your draft for contractions, "has been", "should", ", making", and semicolons. Count the words in your three longest sentences and split any over the limit. Collapse synonym rotation to one term.

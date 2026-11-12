@@ -32,8 +32,12 @@ Collect all access before the handoff, because the user is gone after it. List e
 step, credential and dev test login the work needs. Check each one with read-only checks.
 Credentials grant access, not scope. Do not spend credits, deploy or change external state merely
 to test access. Check that each access can renew itself: find how long a token or session lives
-and how it refreshes. Put missing access, and access that cannot renew without the user, into the
-user-question list. When the user pastes a secret and tells you to keep it, write it to
+and how it refreshes. Write each login into the `## Access` list of `.factory/project.md`: its
+state, its expiry and how it renews. Show that list to the user before the handoff line. Put
+missing access, and access that cannot renew without the user, into the user-question list. Try
+your own tools before a step goes into that list, and say what you tried. For an app that this
+project built, the test account is your work: create it, store it in `.factory/credentials.md`
+and sign in headless. Ask the user only for the user's own accounts. When the user pastes a secret and tells you to keep it, write it to
 `.factory/credentials.md`. Never print it.
 
 Stop research when each material question has evidence or a specific question for the user.
@@ -52,7 +56,11 @@ first: a mock is local and easy to undo. Open it, then ask the questions with th
 of the user. Skip it only when the user says no mock. Do not build an agreed mock again.
 
 Write observable Done-when lines. Use end-to-end slices that a person can see or run; the
-`harness-cli` skill owns ticket and milestone formats. Record durable user decisions through
+`harness-cli` skill owns ticket and milestone formats. For a new goal with nothing runnable, the
+first ticket is the smallest end-to-end slice: one path a user can run, before any platform,
+pipeline or second service. A slice that runs shows a wrong direction in hours, not days. The
+milestone file has a line `Runs end to end:` for its command or url. While that line is empty,
+`next` asks for the slice. Record durable user decisions through
 `factory memory add` or `supersede`.
 
 Some goals have no end in a test, for example "until it feels like Skate" or "2x faster". Such a

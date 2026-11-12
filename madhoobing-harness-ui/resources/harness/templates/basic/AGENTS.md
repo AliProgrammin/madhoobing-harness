@@ -23,16 +23,10 @@ must say what the user wants now.
 Codex, OpenCode and Cursor read `AGENTS.md`. Claude Code reads it through the import in
 `CLAUDE.md`. When the runtime does not list a skill, read its `SKILL.md` file.
 
-The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host.
-`.claude/settings.json` connects it to Claude Code, and `.codex/hooks.json` connects it to Codex.
-Codex runs a hook only after a person trusts it. Run `/hooks` in the Codex CLI once, and again
-after each edit to the script. An untrusted hook does not run and gives no message. OpenCode has no
-stop hook. `.opencode/plugins/keep-going.js` answers `session.idle` with the engine's decision as a
-new prompt. That needs a live OpenCode process: the TUI or `opencode serve`. A one-shot
-`opencode run` exits before the pushed turn can start. `.cursor/hooks.json` connects
-`cursor-agent`, with at most 5 pushes in a row. A `cursor-agent -p` run fires no stop hook. Git
-runs the hooks in `.githooks/` after `core.hooksPath` names that folder. A markdown rule does not
-enforce a runtime action. Do not say that it does.
+The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host. The
+`harness-cli` skill has the wiring and the heartbeat source of each host. Git runs the hooks in
+`.githooks/` after `core.hooksPath` names that folder. A markdown rule does not enforce a runtime
+action. Do not say that it does.
 
 ## The factory CLI
 `./factory` holds the work of this project and tells you what to do next. It runs checks only for
@@ -51,42 +45,31 @@ Move a ticket to `in-progress` before you build it. Move it to `in-review` after
 a commit. Do not take a ticket that a person owns or that a live session holds. Keep a cancelled
 ticket as a record, with its reason.
 
-A session with no heartbeat for 30 minutes is dead, and its tickets are free work again. Each
-factory command refreshes the heartbeat. Under Claude Code, each Bash call also refreshes it.
-Under Codex, each stop also refreshes it. OpenCode commands carry no session id, so OpenCode
-never holds a ticket. A session that works for over 30 minutes with no Bash call or factory
-command can lose its ticket.
+A session with no heartbeat for 30 minutes is dead, and its tickets are free work again. A session
+that works for over 30 minutes with no Bash call or factory command can lose its ticket.
 
-A session that hits its usage limit frees its tickets at once. The hooks of Claude Code and Codex
-run `./factory session limited`, which writes a `## Hand-off` note into each ticket. `next` gives
-the ticket to another live session with that note. Read the note, then take the ticket with
-`ticket move <id> in-progress`. When the limited session runs again, it does not take the ticket
-back. It takes other free work.
+A session that hits its usage limit frees its tickets at once, each with a `## Hand-off` note.
+When `next` gives you such a ticket, read the note, then take the ticket with
+`ticket move <id> in-progress`.
 
 At `done`, write a project skill for a repeated procedure or a recovered dead end. This needs no
-approval. The `harness-cli` skill has the format. Then run `./factory report` with what works,
-what comes next and what needs the user. Write each result as "live on <environment>" or "not
-live yet". Repeat those bullets in your reply.
+approval. The `harness-cli` skill has the format. Then report, as "Replies" says.
 
 A `stop` result from `next` does not tell you that your jobs and reviews are finished. When the
 goal and its jobs are complete, run `./factory goal done "<what you finished>"` and stop.
 For a stop on a running job or a wait, the stop hook shows the user one line: "Waiting on
 <what>. No other action is needed." Do not repeat that status in your reply.
 
-When the user tells you to stop, run `./factory pause`, then stop. The stop hook stays quiet until
-the next `./factory next`. The user's stop outranks the board. The pause belongs to the user and
-silences every session. Never run it to end a push. A finished goal is `goal done`. A real human
-dependency is `ticket wait`.
+When the user tells you to stop, run `./factory pause`, then stop. The pause belongs to the user
+and silences every session. Never run it to end a push. A finished goal is `goal done`. A real
+human dependency is `ticket wait`.
 
-`.factory/config` sets the work mode. The mode is about how the user works, not where the machine
-is. `mode: local` means direct work with the user, also through the browser-hosted Harness on a
-remote machine. `mode: cloud` means unattended work, for example the optional Orbit factory. Use
-separate checkouts, boards and agent sessions for the two modes. The web UI does not need the
-Orbit bridge. In `mode: cloud`, nobody is at the keyboard. Questions and reports go to
+`.factory/config` sets the work mode. `mode: local` means direct work with the user. `mode: cloud`
+means unattended work: nobody is at the keyboard. Questions and reports go to
 `.factory/state/outbox.jsonl`. There is no approval step: write the plan into the ticket, print
-the handoff line, and build. The Claude Code hooks refuse direct questions and dangerous commands
-there. Other runtimes obey these rules without those hooks. When `.factory/config` has `deploy:
-staging`, you can deploy to the staging of this project, and to nothing else.
+the handoff line, and build. Obey the cloud rules with or without the hooks that refuse direct
+questions and dangerous commands. When `.factory/config` has `deploy: staging`, you can deploy to
+the staging of this project, and to nothing else. The `harness-cli` skill has the detail.
 
 ## Questions and defaults
 This section is the one rule for questions. Other sections point here.
@@ -99,23 +82,38 @@ This section is the one rule for questions. Other sections point here.
 - Bending a stated limit, budget or rule is always a question, never a default.
 - Start the clear part of a request at once. Only the unclear part waits for an answer.
 - A mock is local and easy to undo. Build it at once, without approval.
+- State your assumptions. When a request has several meanings, show all of them and let the user
+  choose. When a simpler approach exists, say so.
+- For over 30 minutes of work, restate the request first: "I understand: ...". A wrong guess is
+  the top cause of rework.
+- Before a step goes to the user, try your own tools: the CLI, the API, a headless browser. A
+  step that you can do costs the user hours.
+- Search before you ask the user for a fact. Propose the value, and ask for a yes.
+- Run a command yourself before you give it to the user.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer. Name your
-  default in it: `./factory ticket wait <id> "<question> - default: <what you do>"`. Then continue
-  the other work in the goal.
+  default and your attempt in it:
+  `./factory ticket wait <id> "<question> - default: <what you do>" --tried "<what you tried>"`.
+  Then continue the other work in the goal.
 - When the user says "decide yourself", that holds for the rest of the session. Take defaults and
   do not ask again.
 - In `mode: cloud`, each question is a `ticket wait`.
+
+## Replies
+The user reads your reply, not the tool output. A long reply or an unknown name costs a question.
+
+- Put the answer in the first line. Detail goes into the ticket or the report.
+- Explain each new name once: a name you invented, a tool, an abbreviation.
+- Use no ticket id and no code word unless the user used it first.
+- Report once, at `done`: run `./factory report`, then give the same bullets in your reply.
+- A bullet says "live on <environment>" or "not live yet". It names each check, its exit code,
+  where it ran and what you did not check. A step for the user names what you tried.
+- Never cut a warning or a risk to keep a reply short.
 
 ## Git commits
 Commit under the user's git identity alone. Add no `Co-Authored-By` line and no Claude or
 Anthropic signature. Start the commit subject with the ticket id. Each ticket gets at least one
 commit. Do not edit generated files. To change `CHANGELOG.md` or a file marked as generated,
 change the source that writes it.
-
-## Think before coding
-State your assumptions. When a request has several meanings, show all of them and let the user
-choose. When a simpler approach exists, say so. When something is unclear, name it, and follow
-"Questions and defaults".
 
 ## Subagents
 A spawned subagent does not follow the orchestrator rules. It does its brief, reports, and spawns
@@ -180,8 +178,10 @@ moment they can leave.
 
 1. **Grill and agree** - while the user is at the keyboard. Use the `grill` skill. It researches
    first, collects the access the work needs, and asks the rest in one batch. Show the plan as a
-   page the user can annotate (the `plan-review` skill), and get one approval. When the user says
-   go, print this line: `Grilling done. Moving to implementing.` After it, the user can leave.
+   page the user can annotate (the `plan-review` skill), and get one approval. Then show the
+   `## Access` list of `.factory/project.md`: each login, its state, its expiry and how it renews.
+   An expired login stops the work for a night. When the user says go, print this line:
+   `Grilling done. Moving to implementing.` After it, the user can leave.
 2. **Implement** - delegate per "Subagents". Give output-based goals ("fix the auth bug so users
    can log in"), not code-level instructions.
 3. **Verification** - at the level the risk of the change asks for. "How much verification"
@@ -196,12 +196,15 @@ Write each "Done when" line as something a person can see pass or fail. "Add val
 "invalid input is rejected with a named error, proved by a test". Nobody can test "make it work",
 you included. A line about something a user sees names the environment where it must be live.
 
+For a new goal with nothing runnable, the first ticket is the smallest end-to-end slice: one path
+a user can run, before any platform, pipeline or second service. Run it, and write its command or
+url on the "Runs end to end:" line of the milestone. A slice that runs shows a wrong direction in
+hours, not days.
+
 ## Hill-climb goals
-A milestone can carry a `target:` block with a score command and a threshold. While the target is
-not met, `next` returns `climb`: make one change, then run `./factory target run <milestone>`.
-A regression, a plateau, the run cap or a changed target stops the climb and asks the
-user. Do not change the threshold or the score command yourself. `factory help target` has the
-format.
+While the target of a milestone is not met, `next` returns `climb`: make one change, then run
+`./factory target run <milestone>`. Do not change the threshold or the score command yourself.
+The `harness-cli` skill has the detail.
 
 ## How much verification
 Match the verification to the risk. There are three levels:
@@ -244,9 +247,8 @@ ticket, use the exact service that the user named, and nothing else.
 A check is green only after you ran the command and saw exit code 0. A guess, an old pass or code
 that looks right is red. Report only what is green.
 
-Find the real checks of the project in the CI workflow and the build files: `package.json`,
-`Makefile`, `pyproject.toml`, `Cargo.toml` or `go.mod`. The CI workflow is the
-authoritative list. Use the command that the project declares, with the package manager that its
+Find the real checks of the project in the CI workflow and the build files, such as
+`package.json`. The CI workflow is the authoritative list. Use the command that the project declares, with the package manager that its
 lockfile implies. When the project declares no check, say so in your report and continue.
 
 Run the checks that can find a defect in the surface you changed: its tests, the lint for the
@@ -255,10 +257,12 @@ unfinished work, not a caveat. Name a check that was red before you started, and
 `## Known red checks` in `.factory/project.md`. A listed check is not a new failure. When it goes
 green, remove it. Fix it only under "Unrelated defects".
 
-Name each command and its result in your report. Quote the real output of each failure. Move a
-ticket to `done` only on checks that you ran and saw.
-Before "ready", "done" or "ship", list each command, its exit code, where it ran and what you did
-not check. Never cut a warning or a risk to keep a reply short.
+Quote the real output of each failure. Move a ticket to `done` only on checks that you ran and
+saw. Exit code 0 proves the command, not the feature. For a "Done when" line about something a
+user sees, run it once on the named environment. Keep a screenshot or a log as evidence, with
+`./factory ticket evidence`. A user-facing change is live only after a real form submit in a
+browser: `curl` does not see a form that fails. After 2 failed fix rounds on the same problem,
+change the design and say so.
 
 Start a bug fix with a reproduction of the bug, end to end, as a user meets it. A fix built on a
 guess solves a bug that nobody had. In an end-to-end test, look hard at the UI. Hold the surface
@@ -294,20 +298,17 @@ that the user can promote. A defect you fix quietly is scope you took without pe
 ## Keep the platform in sync
 Land each change together with the surfaces it touches. Before you build, map what else uses the
 same data, types, UI or flow. For example, a changed field shape means an update to each renderer
-of it. A new creation option goes through IPC, main, scaffold, storage and UI. Update each of
-these surfaces in the same pass. When a related surface stays stale, fix it or say clearly that
-you left it.
+of it. Update each of these surfaces in the same pass. When a related surface stays stale, fix it
+or say clearly that you left it.
 
 ## Decision tracking
 When the user makes a product decision ("remove X", "keep Z"), record it at once, without a
 request: `./factory memory add "<title>" "<the decision and why>"`. `.factory/memory.md` has an
-Index that a session reads at the start, one line for each live decision. The entries
-are below it. For a ticket that touches a decision, open its entry with
-`./factory memory show <id>`. Do not read the file whole. When a new decision replaces an old
-one on the same topic, run `./factory memory supersede <id> "<title>" "<text>"`. When a
-decision is no longer true, run `./factory memory retire <id> "<why>"`. The index target is
-120 lines, and the CLI warns there. Do not merge unrelated decisions to free a line. Before a PR
-merge, read the Index for decisions that affect it.
+Index that a session reads at the start. For a ticket that touches a decision, open its entry
+with `./factory memory show <id>`. Do not read the file whole. When a new decision replaces an
+old one, run `./factory memory supersede`. When a decision is no longer true, run
+`./factory memory retire <id> "<why>"`. Do not merge unrelated decisions to free a line. Before a
+PR merge, read the Index for decisions that affect it.
 
 The same file has a `# Try it yourself` section: the url the project runs on, the account to sign
 in with, and the seeded data. Add a line as soon as you learn one. Write names and urls only.
@@ -318,6 +319,10 @@ the pre-commit hook in `.githooks/` refuses a commit that stages it. When the us
 write a secret they pasted into this file. Without that word, tell the user where it belongs.
 Read a value only to use it. Never print a value, and never copy it into another file, a ticket, a
 commit or a report. Never commit or push the file.
+
+For an app that this project built, create the test account yourself. Store it in
+`.factory/credentials.md` and sign in headless. Ask the user only for the user's own accounts,
+for example GitHub or AWS. No rule forbids you to type a test password.
 
 <!-- factory:skills -->
 <!-- Written by the factory from the skills installed here. Edit a skill, not this region:

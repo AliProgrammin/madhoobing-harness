@@ -20,6 +20,12 @@ Write the command after each label. The slot comes from `./factory slot take`.
   `./factory verify run --heavy "<start> && <e2e>; rc=$?; <stop>; exit $rc"`
 - Slot to ports and names: for example `web = 3000 + slot * 10`, stack `<project>-slot<N>`
 
+## Access
+Each login the work needs: its state, its expiry and how it renews. Show this list before the
+user leaves. Write names only. Values go in `.factory/credentials.md`.
+
+- <login>: <state>, expires <when>, renews by <how>
+
 ## Known red checks
 Each check that was red before the current work: the check, why it fails, and since when.
 When a check goes green, remove its line.

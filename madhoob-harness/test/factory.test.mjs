@@ -126,7 +126,6 @@ test("create writes the whole template", () => {
   for (const f of [
     "AGENTS.md",
     ".factory/memory.md",
-    "README.md",
     "package.json",
     ".gitignore",
     ".factory/hooks/engine.mjs",
@@ -644,7 +643,7 @@ test("the project root stays the project's own", () => {
   // own wiring folder, the git hooks git will not read from anywhere else, the folder Codex
   // reads skills from, and the project's own files
   assert.deepEqual(atRoot, [
-    ".agents", ".claude", ".codex", ".cursor", ".factory", ".githooks", ".gitignore", ".opencode", "AGENTS.md", "CLAUDE.md", "README.md",
+    ".agents", ".claude", ".codex", ".cursor", ".factory", ".githooks", ".gitignore", ".opencode", "AGENTS.md", "CLAUDE.md",
     "factory", "package.json", "test",
   ]);
 });
@@ -883,7 +882,7 @@ test("uninstall refuses without --force and says what it would take", () => {
 test("uninstall leaves a greenfield project with only its own files", () => {
   const dir = project();
   json(["uninstall", dir, "--force"]);
-  assert.deepEqual(fs.readdirSync(dir).sort(), [".gitignore", "README.md", "package.json", "test"].sort());
+  assert.deepEqual(fs.readdirSync(dir).sort(), [".gitignore", "package.json", "test"].sort());
 });
 
 // Uninstall has to take back everything the harness put there. A .githooks folder left
@@ -4542,7 +4541,7 @@ test("create and init write mode: local, and help names the file and the modes",
   assert.equal(help.data.layout.config, ".factory/config");
   assert.deepEqual(help.data.modes.values, ["local", "cloud"]);
   assert.match(run(["help"], { cwd: dir }).stdout, /\.factory\/config holds the mode: `mode: local`.*`mode: cloud`.*Missing means local/);
-  assert.match(json(["help", "ticket"]).data.usage, /ticket wait <id> "<what you need from the user> - default: <what you do>" \[--to requester\|admin\]/);
+  assert.match(json(["help", "ticket"]).data.usage, /ticket wait <id> "<what you need from the user> - default: <what you do>" \[--tried "<what you tried>"\] \[--to requester\|admin\]/);
 });
 
 test("in local mode wait, report and moves write nothing to the outbox", () => {
@@ -4742,7 +4741,7 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   assert.ok(cfg.hooks.PreToolUse[1].hooks[0].command.includes("cloud-guard.mjs"));
   assert.ok(cfg.hooks.Stop.some((e) => e.hooks[0].command === "echo mine"), "their own hook survives");
   assert.equal(r.data.surfaces.agreement, "refreshed", "the prior hash is listed, so the old agreement is recognised as ours");
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` sets the work mode\. The mode is about how the user works, not where the machine/);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` sets the work mode\. `mode: local` means direct work with the user/);
   assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
 });
 

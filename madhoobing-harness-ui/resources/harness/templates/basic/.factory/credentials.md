@@ -1,7 +1,8 @@
 # Credentials
 
 Yours, and never committed. This file is gitignored, and the pre-commit hook in `.githooks/`
-refuses a commit that stages it. An agent writes a secret here only when you tell it to, reads a
+refuses a commit that stages it. An agent writes a secret you pasted here only when you tell it
+to. It also writes the test accounts that it creates for an app this project built. It reads a
 value only to use it, and never prints one. The app shows this file beside the "Try it yourself"
 notes in `memory.md`, so a test login is one click away.
 

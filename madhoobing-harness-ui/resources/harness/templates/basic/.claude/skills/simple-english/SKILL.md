@@ -93,6 +93,19 @@ tenses, `-ing` clauses, semicolons, Latin abbreviations, filler, trailing condit
 synonym rotation. Pass `--type descriptive` for explanation. Pass `-` to read stdin. Pass
 `--json` for the counts alone.
 
+For a reply to the user, add `--reply`:
+
+```
+node .claude/skills/simple-english/lint.mjs --reply --known "GitHub,AWS" reply.md
+```
+
+It adds two counts. `no answer first` is a reply of more than 120 words whose first paragraph
+gives no answer. Such a paragraph is a heading, a table or a list, only announces the text, or
+is over 40 words. `unexplained name` is a name with no explanation at its first use: a ticket id, a
+word of capital letters, or a word with a capital letter inside a sentence. An explanation is
+`Name (...)`, `Name, the ...`, `Name - ...`, `Name: ...`, `Name is ...` or `Name means ...`.
+`--known` lists the names that the user used first.
+
 Then do the judgment pass in `references/checklist.md`. No regex sees classification, voice,
 condition placement, or whether a note carries something the procedure needs.
 
