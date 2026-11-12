@@ -27,3 +27,13 @@ The Files editor shows what changed since the last commit, who changed it and in
 - 2026-11-12 .factory/artifacts/editor/editor-desktop-changes.png - real app screenshot by scripts/editor-check.mjs (local only)
 - 2026-11-12 .factory/artifacts/editor/editor-desktop-peek.png - real app screenshot by scripts/editor-check.mjs (local only)
 - 2026-11-12 .factory/artifacts/editor/editor-web-changes.png - real app screenshot by scripts/editor-check.mjs (local only)
+- 2026-11-12 .factory/artifacts/verify-editor-f087-f088.json
+
+## Commits
+
+- 113a1bc F087 The Files tab is the mock A editor on CodeMirror 6
+- cc7a078 F088 The editor check proves group by author and the image viewer; board
+
+## Checks
+
+- 2026-11-12 green: cd madhoobing-harness-ui && npm run typecheck, cd madhoobing-harness-ui && npx vitest run (32 files, 189 tests), cd madhoobing-harness-ui && node scripts/editor-check.mjs (40 checks, desktop and web), cd madhoobing-harness-ui && node scripts/e2e.mjs (25/25)

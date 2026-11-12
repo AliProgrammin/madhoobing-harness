@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "113a1bc865c40a84d6d975b7759c14c77e3ac838",
+  "worktree": "ff1995ebdadfba49d29b1a0a060d502afcee4c786c8852eaf321933375152153",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T18:48:33.654Z",
+  "durationMs": 9295,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice node scripts/editor-check.mjs > /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/347d217e-32f5-48a6-a14c-c71a3d825e4e/scratchpad/check.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 9294,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}
