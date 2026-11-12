@@ -7,7 +7,6 @@ Decisions that stay true after the task that produced them. Read the Index at th
 One line per live decision, newest last. Generated: `factory memory index` rebuilds it. `factory memory supersede` and `factory memory retire` remove a line.
 
 - D001 2026-09-05 - The harness is standalone; the app is optional
-- D002 2026-09-05 - Review-tool overhead includes the extra process and port
 - D004 2026-09-05 - Preserve the working host when fixing another host
 - D005 2026-09-05 - Check memory and the working baseline before a fix
 - D006 2026-09-05 - Do not claim prompt changes provide runtime enforcement
@@ -126,16 +125,13 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D144 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
 - D145 2026-11-11 - The new editor follows mock A (classic), with change tracking
 - D146 2026-11-12 - Plans and explanations are reviewed in Plannotator, one address per review
+- D147 2026-11-12 - Harness repair and speed plan approved
 
 ## Entries
 
 ### D001 - 2026-09-05 - The harness is standalone; the app is optional
 
 **The harness is standalone; the app is optional.** The user reaffirmed that friends must be able to clone a harness-enabled repo and use its files, CLI, and agent workflow without the app. Any replacement review tool must support the complete standalone review loop. The app may present the same files and commands through an optional interface, but cannot own required state or behavior. This supersedes the app-first review proposal below. Prove the workflow on a clean clone with the app absent.
-
-### D002 - 2026-09-05 - Review-tool overhead includes the extra process and port
-
-**Review-tool overhead includes the extra process and port.** The user asked for a lighter alternative to Lavish and called out its local server. Evaluate reuse of the existing harness app's viewer and connection before adding another service. This is a proposed option, not approval to replace Lavish or to require the app for CLI work. A tenfold improvement needs a named measure and a baseline.
 
 ### D004 - 2026-09-05 - Preserve the working host when fixing another host
 
@@ -808,6 +804,10 @@ On 2026-11-11 the user chose mock A (.factory/artifacts/design/editor-a-classic.
 On 2026-11-12 the user chose Plannotator in place of Lavish for the harness skill plan-review: 'i want everything in 1 localhost ... lets make it as the skill instead of lavish'. Rules: (1) all pages of one review open in ONE Plannotator session at one fixed port (4390, then 4391 to 4399 when busy), never one session per page. (2) The page is a short markdown plan by default, or a visual page made with the visual-explainer skill when a picture explains it better. The user's standard for a page: understood in about 10 seconds, big pictures and few words. (3) The command is 'plannotator annotate <files> --gate --json' with PLANNOTATOR_SHARE=disabled. No Plannotator Inbox, no plugin, no hook. The server runs only during a review. (4) The harness installs nothing: when the plannotator binary is missing, the skill names the install command and hands over the file path. (5) Lavish, the codex-lavish hook and the Lavish panel of the app go away in the same change or a follow-up ticket. Why: the user did not like how pages explained things in Lavish, the Lavish poll broke 5 times in one week, and Plannotator also reviews markdown and diffs. Measured: Lavish 49 MB and Plannotator 117 MB, only while a review is open.
 
 Supersedes: D027
+
+### D147 - 2026-11-12 - Harness repair and speed plan approved
+
+On 2026-11-12 the user approved the plan in one Plannotator review (4 pages: harness-vs-plain, harness-upgrade, the editor mock editor-a-changes, forge-vs-madhoob). The user chose no option in the page decisions, so the page defaults are the plan: (1) the 8 changes in the page order - questions do not stop work and the stop hook sends a macOS notification (harness level, no app needed, the user's words: 'can we keep them at harness level'), a working result on day one, the agent tries before it hands a step over, done means seen working, less record keeping, the stop hook pushes only when it helps, tickets side by side with a claim guard, plain words and a real README; (2) six steps: today (memory cap as a warning, downgrade guard, Chrome off by default, app reinstall), safe releases, speed and behavior, true record, the rest, roll out and measure again; (3) one harness version per step, rolled to orlan-claude and Agentic-lab first, my-marketing last with a folder copy; (4) the editor of mock A with change tracking is built after the 8 changes. Each bug gets a test that fails first. The plan pages are in .factory/plans/.
 
 # Try it yourself
 
