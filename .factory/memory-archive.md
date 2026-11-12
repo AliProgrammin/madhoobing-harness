@@ -29,6 +29,13 @@ Superseded by: D134
 
 Superseded by: D139
 
+### D027 - 2026-08-05 - One Lavish session served at a time
+
+**One Lavish session served at a time.** Write as many artifacts as the work needs,
+  but only one may be open, because a second review surface means the first gets forgotten.
+
+Superseded by: D146
+
 ### D066 - 2026-09-05 - Superseded wait rules
 
 **Superseded wait rules.** The B010 line "shared runtime rules: wait for owned agents and jobs" stands as the common completion rule in the agreement. Two older readings are history now: the verify skill's "never sit blocked on it, a later pass catches a lost result" (replaced by C005: collect the verifier's result before the boundary is done), and the pre-handoff rule "take everything else on the board" (replaced by C005: take the other work in the current goal). The 2026-08-19 "a waiting turn names its wait, once" line still holds.

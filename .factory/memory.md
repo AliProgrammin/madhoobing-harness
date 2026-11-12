@@ -29,7 +29,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D023 2026-08-06 - The agent orchestrates; the harness does not schedule it
 - D024 2026-08-05 - Design and discussion are separate surfaces
 - D026 2026-08-05 - Skills live in .claude/skills/
-- D027 2026-08-05 - One Lavish session served at a time
 - D028 2026-08-22 - Skill-drift reconciliation ships as a copyable prompt, not a runner
 - D029 2026-08-24 - A ticket can wait on a person, and that is the only prose-free stop
 - D030 2026-08-24 - An order that matters lives in blocked-by, never in the body
@@ -126,6 +125,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D143 2026-11-08 - Heavy checks run on dev or staging first, else in the laptop queue
 - D144 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
 - D145 2026-11-11 - The new editor follows mock A (classic), with change tracking
+- D146 2026-11-12 - Plans and explanations are reviewed in Plannotator, one address per review
 
 ## Entries
 
@@ -290,11 +290,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 ### D026 - 2026-08-05 - Skills live in .claude/skills/
 
 **Skills live in `.claude/skills/`.** A bare `skills/` folder is loaded by nothing.
-
-### D027 - 2026-08-05 - One Lavish session served at a time
-
-**One Lavish session served at a time.** Write as many artifacts as the work needs,
-  but only one may be open, because a second review surface means the first gets forgotten.
 
 ### D028 - 2026-08-22 - Skill-drift reconciliation ships as a copyable prompt, not a runner
 
@@ -807,6 +802,12 @@ On 2026-11-09, after read-only audits of 15 projects, the user chose: (1) plan a
 ### D145 - 2026-11-11 - The new editor follows mock A (classic), with change tracking
 
 On 2026-11-11 the user chose mock A (.factory/artifacts/design/editor-a-classic.html) as the direction for the new Files editor: the VS Code-like frame (activity bar, tree, tabs, breadcrumbs, minimap, split, status bar), and memory efficient. The user asked how changes are tracked, so the editor also gets a Changes view. Engine recommendation: CodeMirror 6, because it draws only the visible lines and is much smaller than Monaco. Mocks B and C stay as a record.
+
+### D146 - 2026-11-12 - Plans and explanations are reviewed in Plannotator, one address per review
+
+On 2026-11-12 the user chose Plannotator in place of Lavish for the harness skill plan-review: 'i want everything in 1 localhost ... lets make it as the skill instead of lavish'. Rules: (1) all pages of one review open in ONE Plannotator session at one fixed port (4390, then 4391 to 4399 when busy), never one session per page. (2) The page is a short markdown plan by default, or a visual page made with the visual-explainer skill when a picture explains it better. The user's standard for a page: understood in about 10 seconds, big pictures and few words. (3) The command is 'plannotator annotate <files> --gate --json' with PLANNOTATOR_SHARE=disabled. No Plannotator Inbox, no plugin, no hook. The server runs only during a review. (4) The harness installs nothing: when the plannotator binary is missing, the skill names the install command and hands over the file path. (5) Lavish, the codex-lavish hook and the Lavish panel of the app go away in the same change or a follow-up ticket. Why: the user did not like how pages explained things in Lavish, the Lavish poll broke 5 times in one week, and Plannotator also reviews markdown and diffs. Measured: Lavish 49 MB and Plannotator 117 MB, only while a review is open.
+
+Supersedes: D027
 
 # Try it yourself
 
