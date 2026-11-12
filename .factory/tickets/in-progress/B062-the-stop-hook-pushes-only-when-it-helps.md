@@ -1,0 +1,28 @@
+---
+id: B062
+title: The stop hook pushes only when it helps
+milestone: M19
+blocked-by: []
+waiting-on:
+owner: agent
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
+---
+
+## Goal
+
+The stop hook reads the board before it speaks, counts only its own session, and does not repeat a long text.
+
+## Done when
+
+- [ ] With todo work and a running background job that is not past its timeout, the hook pushes for the todo work. Today it shows only "Waiting on background work" (hooks.md H1). Proved by a test that fails first.
+- [ ] The push budget counts the tickets of this session only. Ticket moves by another session do not reset it (hooks.md H3: 12 pushes in 12 stops). Proved by a test that fails first.
+- [ ] The full push text shows once per board state. Each later push for the same state is one short line (hooks.md M2: the same 890 bytes 6 times).
+- [ ] A job that the agent checked and found healthy is not pushed again for the same reason within its timeout (session-22b77fdb.md: 6 false alarms on a healthy tunnel). Say in your report how the hook knows.
+- [ ] A plain `next` from another session does not lift the user's pause (hooks.md M3). A failed `next --peek` never runs a real `next` (hooks.md M4). Each with a test.
+- [ ] The Codex hook works in a project with no git repository and in a subfolder (hooks.md M6).
+- [ ] Every existing stop-hook test still passes, and the hook still fails open on any error.
+
+## Notes
+
+- Evidence: `.factory/artifacts/audit-2026-11-10/hooks.md` (the decision table and each finding with its repro), compare-process.md (10 of 13 pushes changed no file).
+- The stop hook is the most sensitive part of the harness. Keep each change small and separate.
