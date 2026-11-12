@@ -26,3 +26,9 @@ session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ## Commits
 
 - 6f165a1 C036 B060 B061 F079 board: plan approved, milestone M18, Chrome off by default
+- c6aa0a6 board: progress, B060 to in-progress, B061 to in-progress
+- 36f9665 B060 B061 the memory index target warns and always writes; an older harness refuses update and skills changes on a newer project (version 32)
+
+## Checks
+
+- 2026-11-12 green: my repro in a temp project: v32 harness refuses a v33 project with exit 2 and writes nothing; memory add at 121 lines exits 0 with the warning, ./factory verify run --heavy nice npm test exit 0, 574/574 (agent run 3); app vitest exit 0, 181/181, cmp cli mirror and diff -rq bundle: equal (my run)

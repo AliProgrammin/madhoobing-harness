@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-12 12:40 - B060
+You asked for: memory index full, decisions cannot be recorded
+- The memory limit is a warning and an older harness cannot downgrade a newer project: live in this repo as harness version 32, not live yet in other projects or in the installed app
+- The release command (F079) is next, then the app reinstall
+
 ## 2026-11-12 12:30 - F078
 You asked for: lets make it as the skill instead of lavish, everything in 1 localhost, embed architecture-diagrams
 - The plan-review skill uses Plannotator with one address per review and built-in architecture diagrams: live in this repo as harness version 31, not live yet in other projects

@@ -5,6 +5,7 @@ milestone: M18
 blocked-by: []
 waiting-on:
 owner: agent
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -23,3 +24,7 @@ One command does a harness release, and `npm test` fails when any part of a rele
 
 - Audit finding R6 (tests.md section on release guards, update-rollout.md M5). The audit planted 5 release mistakes, and all 5 passed the tests.
 - The independent review asked for this before any other fix ships.
+
+## Commits
+
+- 6f165a1 C036 B060 B061 F079 board: plan approved, milestone M18, Chrome off by default
