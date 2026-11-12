@@ -13,7 +13,7 @@ Step 3 of the plan approved on 2026-11-12 (`.factory/plans/harness-vs-plain.html
 - [x] Batch A, one version (34, 2026-11-12): a working result on day one, the agent tries before it hands a step over, done means seen working, plain words and the project's own README.
 - [x] Batch B, versions 35 and 36 (2026-11-12): a question does not stop the work (`factory ask`), the stop hook sends a macOS notification, and the stop hook pushes only when it helps. 5 scenarios pass on a live Claude Code session and a live Codex session before it ships.
 - [x] Batch C, version 37 (2026-11-12): less record keeping, tickets side by side, and a claim guard for a live session's ticket.
-- [ ] `nice npm test` exits 0 for each version, made with `release.mjs`. A blind check of the milestone passes.
+- [x] `nice npm test` exits 0 for each version, made with `release.mjs` (646/646 at version 38). A blind check of the milestone passed 9 of 10 requirements, and the one failure is fixed in version 38 with a test that failed first.
 - [ ] The versions are rolled to orlan-claude and Agentic-lab after the user's go, with a backup first.
 
 ## Parked findings

@@ -3,9 +3,10 @@ id: F063
 title: Roll the new harness out to the 8 harness projects
 milestone: M15
 blocked-by: [F062]
-waiting-on: beyonway-surf has version 27, orlan-claude and Agentic-lab have version 30. Roll version 30 out to the other 6 projects? - default: leave them until the user says go
+waiting-on: Harness version 38 is ready in this repo. Roll it out to orlan-claude and Agentic-lab first, then the other projects, and install it in the app? - default: no project and no app gets it until the user says go
 owner: agent
 session: 63b89d87-b743-43c7-8707-a00f9d99062b
+tried: The rollout changes other projects and restarts the app, so it needs the user's go
 ---
 
 ## Goal
