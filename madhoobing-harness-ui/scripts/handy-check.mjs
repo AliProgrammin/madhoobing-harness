@@ -70,7 +70,7 @@ await groups.nth(1).locator('.btn-flat:has-text("Edit")').click()
 await page.waitForTimeout(1200)
 check('Edit opens credentials.md in the Files tab',
   (await page.locator('.tab[aria-selected="true"]').innerText()) === 'Files' &&
-  (await page.locator('.ed-head .chip').innerText().catch(() => '')) === 'credentials.md')
+  (await page.locator('.fx .etab[aria-selected="true"] .etab-name').innerText().catch(() => '')) === 'credentials.md')
 
 await page.locator('.handy .btn-flat:has-text("hide")').click()
 await page.waitForTimeout(300)

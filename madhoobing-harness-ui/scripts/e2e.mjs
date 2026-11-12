@@ -175,19 +175,19 @@ check('no ticket queue in the artifacts panel', (await page.locator('.panel .att
 /* ── files ─────────────────────────────────────────────────────────────── */
 await page.click('.tab:has-text("Files")')
 await page.waitForTimeout(500)
-check('the file tree loads', (await page.locator('.tnode').count()) > 3)
-const md = page.locator('.tnode', { hasText: 'AGENTS.md' }).first()
+check('the file tree loads', (await page.locator('.fx .tnode').count()) > 3)
+const md = page.locator('.fx .tnode', { hasText: 'AGENTS.md' }).first()
 if (await md.count()) {
   await md.click()
   await page.waitForTimeout(500)
   await shot('08-files-markdown')
-  // One pane at a time: a markdown file arrives as a page, and Edit swaps the source in.
-  check('markdown opens as a page, not a split', (await page.locator('.ed-body textarea').count()) === 0)
-  check('the preview renders', (await page.locator('.ed-body .doc h1, .ed-body .doc h2').count()) > 0)
-  await page.click('.ed-head .seg button:has-text("Edit")')
+  // One pane at a time: a markdown file arrives as a page, and the eye button swaps the source in.
+  check('markdown opens as a page, not a split', (await page.locator('.fx .cm-editor').count()) === 0)
+  check('the preview renders', (await page.locator('.fx .md-page .doc h1, .fx .md-page .doc h2').count()) > 0)
+  await page.click('.fx .g-acts [aria-label="Preview"]')
   await page.waitForTimeout(250)
-  check('Edit fills the panel with the source', (await page.locator('.ed-body textarea').count()) === 1)
-  check('and the preview is gone while editing', (await page.locator('.ed-body .doc').count()) === 0)
+  check('Edit fills the panel with the source', (await page.locator('.fx .cm-editor').count()) === 1)
+  check('and the preview is gone while editing', (await page.locator('.fx .md-page').count()) === 0)
 } else {
   check('markdown opens as a page, not a split', false, 'no AGENTS.md in the tree')
 }

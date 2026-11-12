@@ -3,7 +3,8 @@ import { promisify } from 'node:util'
 import { promises as fs, constants } from 'node:fs'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import type { GitChange, GitDiff, GitStatus } from '../shared/git.js'
+import type { ChangedFile, EditorChanges, GitChange, GitDiff, GitStatus, Hunk, LineBlame, RecentCommit } from '../shared/git.js'
+import { realInside } from './files.js'
 
 const exec = promisify(execFile)
 const limit = 256 * 1024
@@ -188,4 +189,165 @@ export async function commit(dir: string, message: string, indexToken: string) {
     await fs.rm(temporary, { force: true })
     await fs.rm(`${temporary}.lock`, { force: true })
   }
+}
+
+/* ── the Files editor: what changed, who changed it, and revert per change ──
+   The project folder can sit below the repository root. Each path here is relative to the
+   project folder; git runs in that folder, and `--relative` keeps its paths the same. */
+const TICKET = /^([FBC]\d{3})\b/
+const ticketOf = (subject: string): string | null => TICKET.exec(subject)?.[1] ?? null
+const MAX_EDITOR_TEXT = 8 * 1024 * 1024
+
+async function where(dir: string): Promise<{ root: string; prefix: string } | null> {
+  try {
+    const root = await repository(dir)
+    return { root, prefix: (await git(dir, ['rev-parse', '--show-prefix'])).replace(/\n$/, '') }
+  } catch (error) {
+    if (error instanceof NotRepositoryError) return null
+    throw error
+  }
+}
+
+function numstat(raw: string): Map<string, { plus: number; minus: number; binary: boolean }> {
+  const out = new Map<string, { plus: number; minus: number; binary: boolean }>()
+  for (const field of raw.split('\0')) {
+    const row = field.replace(/^\n/, '')
+    const tab1 = row.indexOf('\t'), tab2 = row.indexOf('\t', tab1 + 1)
+    if (tab1 < 0 || tab2 < 0) continue
+    const plus = row.slice(0, tab1), minus = row.slice(tab1 + 1, tab2)
+    out.set(row.slice(tab2 + 1), { plus: Number(plus) || 0, minus: Number(minus) || 0, binary: plus === '-' })
+  }
+  return out
+}
+
+/** Lines of a new file, kept by path, mtime and size: the editor asks every few seconds. */
+const counted = new Map<string, { key: string; plus: number; binary: boolean }>()
+async function countLines(full: string): Promise<{ plus: number; binary: boolean }> {
+  const info = await fs.lstat(full).catch(() => null)
+  if (!info || !info.isFile() || info.size > MAX_EDITOR_TEXT) return { plus: 0, binary: !!info && info.size > MAX_EDITOR_TEXT }
+  const key = `${info.mtimeMs}:${info.size}`
+  const hit = counted.get(full)
+  if (hit?.key === key) return { plus: hit.plus, binary: hit.binary }
+  const data = await fs.readFile(full)
+  const text = data.toString('utf8')
+  const out = data.includes(0) ? { plus: 0, binary: true } : { plus: text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0, binary: false }
+  if (counted.size > 5000) counted.clear()
+  counted.set(full, { key, ...out })
+  return out
+}
+
+/** `knownHead` is the HEAD the page has the commits of: when HEAD did not move, the log is
+ *  not read again and `commits` is null. */
+export async function editorChanges(dir: string, knownHead: string | null = null): Promise<EditorChanges> {
+  const at = await where(dir)
+  if (!at) return { repository: false, branch: '', head: null, files: [], commits: [] }
+  const branch = (await git(dir, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '')).trim() || 'Detached HEAD'
+  const current = await head(at.root)
+  const rows = parseChanges(await git(dir, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--', '.']))
+  const stats = current ? numstat(await git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--relative', '--numstat', '-z', 'HEAD', '--', '.'])) : new Map()
+  const files: ChangedFile[] = []
+  for (const row of rows) {
+    if (!row.path.startsWith(at.prefix) || row.path.endsWith('/')) continue
+    const rel = row.path.slice(at.prefix.length)
+    const status: ChangedFile['status'] = row.index === 'D' || row.worktree === 'D' ? 'D' : row.index === '?' || row.index === 'A' || !current ? 'A' : 'M'
+    const stat = stats.get(rel) ?? (status === 'A' ? { ...(await countLines(path.join(dir, rel))), minus: 0 } : { plus: 0, minus: 0, binary: false })
+    if (status === 'M' && !stats.has(rel)) continue // only the index differs from the work tree, not from HEAD
+    files.push({ path: rel, status, ...stat })
+  }
+  const commits: RecentCommit[] | null = current && current === knownHead ? null : []
+  if (current && commits) {
+    const log = await git(dir, ['log', '-n', '40', '--since=30.days', '--no-renames', '--relative', '--numstat', '-z', '--format=%x1e%H%x1f%s%x1f%an%x1f%aI', '--', '.'])
+    for (const record of log.split('\x1e').slice(1)) {
+      const end = record.indexOf('\0')
+      const [hash, subject, author, date] = (end < 0 ? record : record.slice(0, end)).replace(/\n$/, '').split('\x1f')
+      const touched = [...numstat(end < 0 ? '' : record.slice(end + 1))].map(([p, s]) => ({ path: p, ...s }))
+      if (touched.length) commits.push({ hash, subject, author, date, ticket: ticketOf(subject), files: touched })
+    }
+  }
+  return { repository: true, branch, head: current, files: files.sort((a, b) => a.path.localeCompare(b.path)), commits }
+}
+
+/** The text of a file at a revision: HEAD, a commit, or a commit's parent (`<hash>^`). Null
+ *  when the file does not exist there. */
+export async function textAt(dir: string, rel: string, rev: string): Promise<{ text: string | null; binary: boolean }> {
+  validate(rel)
+  if (typeof rev !== 'string' || !/^(HEAD|[0-9a-f]{7,40})\^?$/.test(rev)) throw new Error('Invalid revision.')
+  if (!(await where(dir))) return { text: null, binary: false }
+  const exists = await git(dir, ['cat-file', '-e', `${rev}:./${rel}`]).then(() => true, () => false)
+  if (!exists) return { text: null, binary: false }
+  const size = Number((await git(dir, ['cat-file', '-s', `${rev}:./${rel}`])).trim())
+  if (size > MAX_EDITOR_TEXT) return { text: null, binary: true }
+  const text = await git(dir, ['cat-file', 'blob', `${rev}:./${rel}`])
+  return text.includes('\0') ? { text: null, binary: true } : { text, binary: false }
+}
+
+const LOG_FORMAT = '--format=%x1e%H%x1f%s%x1f%an%x1f%aI'
+function commitsOf(raw: string): LineBlame[] {
+  return raw.split('\x1e').slice(1).map((record) => {
+    const [hash, subject, author, date] = record.split('\n')[0].split('\x1f')
+    return { hash, subject, author, date, ticket: ticketOf(subject) }
+  })
+}
+
+/** The commits that touched a file, newest first. */
+export async function fileHistory(dir: string, rel: string): Promise<LineBlame[]> {
+  validate(rel)
+  const at = await where(dir)
+  if (!at || !(await head(at.root))) return []
+  return commitsOf(await git(dir, ['log', '-n', '100', '--follow', LOG_FORMAT, '--', rel]))
+}
+
+/** Who last changed line `line` (1-based) of the file at HEAD. */
+export async function blameLine(dir: string, rel: string, line: number): Promise<LineBlame | null> {
+  validate(rel)
+  if (!Number.isInteger(line) || line < 1) throw new Error('Invalid line.')
+  const at = await where(dir)
+  if (!at || !(await head(at.root))) return null
+  const raw = await git(dir, ['blame', '--porcelain', '-L', `${line},${line}`, 'HEAD', '--', rel]).catch(() => '')
+  const lines = raw.split('\n')
+  const hash = lines[0]?.split(' ')[0]
+  if (!hash || !/^[0-9a-f]{40}$/.test(hash)) return null
+  const field = (name: string) => lines.find((l) => l.startsWith(name + ' '))?.slice(name.length + 1) ?? ''
+  const subject = field('summary')
+  return { hash, author: field('author'), date: new Date(Number(field('author-time')) * 1000).toISOString(), subject, ticket: ticketOf(subject) }
+}
+
+/** The commits that changed lines [start,end] (1-based, as at HEAD), by `git log -L`. */
+export async function lineHistory(dir: string, rel: string, start: number, end: number): Promise<LineBlame[]> {
+  validate(rel)
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) throw new Error('Invalid line range.')
+  const at = await where(dir)
+  if (!at || !(await head(at.root))) return []
+  // -L names its file from the repository root.
+  return commitsOf(await git(at.root, ['log', '-n', '50', '--no-patch', LOG_FORMAT, '-L', `${start},${end}:${at.prefix}${rel}`]))
+}
+
+const same = (a: string[], b: unknown) => Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i])
+
+/** Put the HEAD lines of one hunk back in the file on disk. It refuses, and writes nothing,
+ *  when HEAD or the file no longer hold the lines the page saw. */
+export async function revertHunk(dir: string, rel: string, hunk: Hunk): Promise<void> {
+  validate(rel)
+  const { a0, a1, b0, b1 } = hunk ?? ({} as Hunk)
+  if (![a0, a1, b0, b1].every((n) => Number.isInteger(n) && n >= 0) || a1 < a0 || b1 < b0) throw new Error('Invalid change.')
+  const full = await realInside(dir, rel)
+  const base = await textAt(dir, rel, 'HEAD')
+  const before = base.text === null ? [] : base.text.split('\n')
+  const disk = (await fs.readFile(full, 'utf8').catch(() => null))
+  if (disk === null) throw new Error('The file is not on disk. Use Restore file.')
+  const now = disk.split('\n')
+  if (!same(before.slice(a0, a1), hunk.old) || !same(now.slice(b0, b1), hunk.now) || b1 > now.length || a1 > before.length)
+    throw new Error('The file changed on disk after the diff was read. Nothing was reverted.')
+  await fs.writeFile(full, [...now.slice(0, b0), ...before.slice(a0, a1), ...now.slice(b1)].join('\n'), 'utf8')
+}
+
+/** The whole file back to HEAD: a changed or deleted file is restored, a new file is deleted.
+ *  The index is not touched. */
+export async function revertFile(dir: string, rel: string): Promise<void> {
+  validate(rel)
+  const at = await where(dir)
+  if (!at) throw new Error('This project is not in a Git repository.')
+  const tracked = await git(dir, ['cat-file', '-e', `HEAD:./${rel}`]).then(() => true, () => false)
+  if (tracked) await git(dir, ['restore', '--source=HEAD', '--worktree', '--', rel])
+  else await fs.rm(await realInside(dir, rel), { force: true })
 }

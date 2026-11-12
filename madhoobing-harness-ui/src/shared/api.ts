@@ -18,7 +18,7 @@ import type {
   UpdateReport,
 } from './types.js'
 
-import type { GitStatus, GitDiff } from './git.js'
+import type { EditorChanges, GitStatus, GitDiff, Hunk, LineBlame } from './git.js'
 import type { ZoomMove } from './zoom.js'
 
 export type Res<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -74,6 +74,16 @@ export function makeApi(call: Call, on: On, platform: string) {
       stage: (id: string, paths: string[]) => call<void>('git:stage', id, paths),
       unstage: (id: string, paths: string[]) => call<void>('git:unstage', id, paths),
       commit: (id: string, message: string, indexToken: string) => call<{ hash: string }>('git:commit', id, message, indexToken),
+      /** The Files editor's view of git: changed files against HEAD and recent commits. */
+      changes: (id: string, knownHead: string | null = null) => call<EditorChanges>('git:changes', id, knownHead),
+      /** A file's text at HEAD, at a commit, or at a commit's parent (`<hash>^`). */
+      textAt: (id: string, rel: string, rev: string) => call<{ text: string | null; binary: boolean }>('git:textAt', id, rel, rev),
+      fileHistory: (id: string, rel: string) => call<LineBlame[]>('git:fileHistory', id, rel),
+      blame: (id: string, rel: string, line: number) => call<LineBlame | null>('git:blame', id, rel, line),
+      lineHistory: (id: string, rel: string, start: number, end: number) =>
+        call<LineBlame[]>('git:lineHistory', id, rel, start, end),
+      revertHunk: (id: string, rel: string, hunk: Hunk) => call<void>('git:revertHunk', id, rel, hunk),
+      revertFile: (id: string, rel: string) => call<void>('git:revertFile', id, rel),
     },
     ticket: {
       move: (id: string, ticket: string, to: Status) => call<unknown>('ticket:move', id, ticket, to),
@@ -81,7 +91,13 @@ export function makeApi(call: Call, on: On, platform: string) {
       evidence: (id: string, ticket: string) => call<Evidence[]>('ticket:evidence', id, ticket),
     },
     files: {
-      tree: (id: string) => call<FileNode[]>('files:tree', id),
+      /** The tree from the project root, or below one folder. A folder with no `children`
+       *  is not read yet. */
+      tree: (id: string, rel = '') => call<FileNode[]>('files:tree', id, rel),
+      stamps: (id: string, rels: string[]) => call<Record<string, number | null>>('files:stamps', id, rels),
+      search: (id: string, query: string, matchCase = false) =>
+        call<{ hits: { path: string; line: number; col: number; text: string }[]; files: number; capped: boolean }>(
+          'files:search', id, query, matchCase),
       read: (id: string, rel: string) =>
         call<{ text: string | null; kind: string; ext: string; url: string }>('files:read', id, rel),
       write: (id: string, rel: string, text: string) => call<void>('files:write', id, rel, text),

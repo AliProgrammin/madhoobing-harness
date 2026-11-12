@@ -88,7 +88,8 @@ export async function tree(root: string, rel = '', depth = 3): Promise<FileNode[
         name: e.name,
         path: childRel,
         dir: true,
-        children: depth > 0 ? await tree(root, childRel, depth - 1) : [],
+        // A folder past the depth has no children list yet: the page asks for it on open.
+        ...(depth > 0 ? { children: await tree(root, childRel, depth - 1) } : {}),
       })
     } else {
       nodes.push({ name: e.name, path: childRel, dir: false })
@@ -241,4 +242,63 @@ export async function artifacts(root: string): Promise<Artifact[]> {
   await Promise.all([walk(base, 3, false), walk('', 8, true)])
   const rank = { design: 0, image: 1, video: 2, other: 3 }
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.mtime - a.mtime)
+}
+
+/** When each file last changed on disk, or null when it is gone. The editor asks for the
+ *  files it shows, to see an agent's write without reading the whole text again. */
+export async function stamps(root: string, rels: string[]): Promise<Record<string, number | null>> {
+  if (!Array.isArray(rels) || rels.length > 1000) throw new Error('Ask for at most 1000 files.')
+  const out: Record<string, number | null> = {}
+  await Promise.all(rels.map(async (rel) => {
+    out[rel] = await realInside(root, rel).then((full) => fs.stat(full)).then((st) => st.mtimeMs, () => null)
+  }))
+  return out
+}
+
+export interface SearchHit { path: string; line: number; col: number; text: string }
+
+/** Every line of the project's text files that holds `query`, case-insensitive unless
+ *  `matchCase`. It reads the same files the tree shows, skips tool output, and stops at
+ *  `max` hits so a common word cannot flood the page. */
+export async function search(root: string, query: string, matchCase = false, max = 2000): Promise<{ hits: SearchHit[]; files: number; capped: boolean }> {
+  if (typeof query !== 'string' || !query || query.length > 500) throw new Error('Type 1 to 500 characters to search.')
+  const needle = matchCase ? query : query.toLowerCase()
+  const hits: SearchHit[] = []
+  let files = 0
+  async function walk(rel: string, depth: number): Promise<void> {
+    if (hits.length >= max) return
+    let entries: import('node:fs').Dirent[]
+    try {
+      entries = await fs.readdir(inside(root, rel), { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (hits.length >= max) return
+      if (e.isSymbolicLink() || OUTPUT.has(e.name)) continue
+      const childRel = path.join(rel, e.name)
+      if (e.isDirectory()) {
+        if (depth > 0) await walk(childRel, depth - 1)
+        continue
+      }
+      if (!TEXT.has(path.extname(e.name).toLowerCase())) continue
+      const full = inside(root, childRel)
+      const st = await fs.stat(full).catch(() => null)
+      if (!st || st.size > 1024 * 1024) continue
+      const text = await fs.readFile(full, 'utf8').catch(() => '')
+      const lines = text.split('\n')
+      let found = false
+      for (let i = 0; i < lines.length && hits.length < max; i++) {
+        const col = (matchCase ? lines[i] : lines[i].toLowerCase()).indexOf(needle)
+        if (col < 0) continue
+        found = true
+        const from = Math.max(0, col - 60)
+        // `col` is where the match starts in `text`, the part of the line sent.
+        hits.push({ path: childRel, line: i + 1, col: col - from, text: lines[i].slice(from, col + 200) })
+      }
+      if (found) files++
+    }
+  }
+  await walk('', 12)
+  return { hits, files, capped: hits.length >= max }
 }

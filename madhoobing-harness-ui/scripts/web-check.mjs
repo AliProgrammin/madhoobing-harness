@@ -262,8 +262,8 @@ await shot('31-web-board')
 await page.click('.tab:has-text("Files")')
 await page.waitForSelector('.tnode', { timeout: 5000 })
 await page.locator('.tnode', { hasText: 'AGENTS.md' }).first().click()
-await page.waitForSelector('.ed-body .doc h1, .ed-body .doc h2', { timeout: 5000 })
-check('a file opens', (await page.locator('.ed-head .chip').innerText()).includes('AGENTS.md'))
+await page.waitForSelector('.fx .md-page .doc h1, .fx .md-page .doc h2', { timeout: 5000 })
+check('a file opens', (await page.locator('.fx .etab[aria-selected="true"] .etab-name').innerText()).includes('AGENTS.md'))
 await shot('32-web-file')
 
 // artifacts, through the content origin

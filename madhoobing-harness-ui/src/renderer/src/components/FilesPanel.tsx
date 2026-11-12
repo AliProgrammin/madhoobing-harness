@@ -1,85 +1,60 @@
-import { useEffect, useMemo, useState } from 'react'
+// The Files tab: the editor of mock A (`.factory/artifacts/design/editor-a-changes.html`) on
+// CodeMirror 6. An activity bar picks the side view (files, search, changes, outline); one or
+// two editor groups hold the tabs; the status bar says where you are. The state of the open
+// files lives in `editor/model.ts`, so it outlives this tab.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { gotoLine, openSearchPanel } from '@codemirror/search'
+import type { FileNode, Project } from '@shared/types'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import { markdown } from '../sanitize'
-import type { FileNode, Project } from '@shared/types'
+import '../editor/editor.css'
+import { EditorPane } from '../editor/Pane'
+import { Review } from '../editor/Review'
+import { ChangesView } from '../editor/Changes'
+import { OutlineView, SearchView, TreeView } from '../editor/Side'
+import { FileTag, Ic, Status } from '../editor/bits'
+import { marksField, reportCursor, stepChange } from '../editor/cm'
+import { mapToOld } from '../editor/diff'
+import { label } from '../editor/lang'
+import {
+  closeTab,
+  curDoc,
+  emit,
+  followDisk,
+  isReviewed,
+  MARKDOWN,
+  modeOf,
+  openFile,
+  refreshChanges,
+  save,
+  save_pref,
+  say,
+  setMode,
+  showLineHistory,
+  split,
+  textOf,
+  unsplit,
+  useCursor,
+  useSession,
+  type Doc,
+  type Session,
+  type Side,
+} from '../editor/model'
 
-const EDITABLE = /\.(md|txt|json|ts|tsx|js|jsx|mjs|css|html|ya?ml|toml|sh|py|rs|go|sql)$/i
-const MARKDOWN = /\.(md|markdown)$/i
-
-/** A folder shows its contents when open, like every file tree anyone already knows.
- *  Everything starts closed except the path to what you are looking at. */
-function Tree({
-  nodes,
-  depth,
-  current,
-  open,
-  toggle,
-  onPick,
-}: {
-  nodes: FileNode[]
-  depth: number
-  current: string | null
-  open: Set<string>
-  toggle: (path: string) => void
-  onPick: (n: FileNode) => void
-}): React.JSX.Element {
-  return (
-    <>
-      {nodes.map((n) => {
-        const isOpen = open.has(n.path)
-        return (
-          <div key={n.path}>
-            <button
-              className="tnode"
-              aria-current={current === n.path}
-              aria-expanded={n.dir ? isOpen : undefined}
-              title={n.name}
-              style={{ paddingLeft: 6 + depth * 12 }}
-              onClick={() => (n.dir ? toggle(n.path) : onPick(n))}
-            >
-              <span className={`twist ${n.dir ? '' : 'leaf'}`}>
-                {n.dir && <Icon name="chev" size={11} />}
-              </span>
-              <span className="ticon">
-                <Icon name={n.dir ? 'folder' : 'file'} size={12.5} />
-              </span>
-              <span className="tname">{n.name}</span>
-            </button>
-            {n.dir && isOpen && n.children?.length ? (
-              <Tree
-                nodes={n.children}
-                depth={depth + 1}
-                current={current}
-                open={open}
-                toggle={toggle}
-                onPick={onPick}
-              />
-            ) : null}
-          </div>
-        )
-      })}
-    </>
-  )
-}
-
-/** Only what the harness owns, or everything. The harness view is the one you want most
- *  days: tickets, milestones, memory and the agreed artifacts. */
-function onlyFactory(nodes: FileNode[]): FileNode[] {
-  const keep = new Set(['.factory', 'AGENTS.md', 'README.md', '.claude'])
-  return nodes.filter((n) => keep.has(n.name))
-}
+const SIDES: [Side, string, string][] = [
+  ['explorer', 'Files', 'files'],
+  ['search', 'Search in all files', 'search'],
+  ['changes', 'Changes', 'branch'],
+  ['outline', 'Outline of this file', 'outline'],
+]
+const mod = (e: KeyboardEvent | React.KeyboardEvent): boolean => e.metaKey || e.ctrlKey
 
 export function FilesPanel({ project }: { project: Project }): React.JSX.Element {
-  const { say, pendingFile, set } = useStore()
+  const s = useSession(project.id)
+  const pendingFile = useStore((x) => x.pendingFile)
+  const set = useStore((x) => x.set)
   const [tree, setTree] = useState<FileNode[]>([])
-  const [scope, setScope] = useState<'harness' | 'all'>('harness')
-  const [open, setOpen] = useState<Set<string>>(new Set(['.factory', '.factory/tickets']))
-  const [file, setFile] = useState<string | null>(null)
-  const [content, setContent] = useState<{ text: string | null; url: string; ext: string } | null>(null)
-  const [draft, setDraft] = useState('')
-  const [dirty, setDirty] = useState(false)
-  const [preview, setPreview] = useState(true)
 
   useEffect(() => {
     void window.harness.files.tree(project.id).then((r) => {
@@ -87,210 +62,479 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
     })
   }, [project.id])
 
-  const shown = useMemo(() => (scope === 'all' ? tree : onlyFactory(tree)), [tree, scope])
+  // Git and the disk change under the editor: agents write while you read.
+  useEffect(() => {
+    void refreshChanges(s)
+    const t = setInterval(() => {
+      if (document.hidden) return
+      void refreshChanges(s)
+      void followDisk(s)
+    }, 3000)
+    return () => clearInterval(t)
+  }, [s])
 
-  const toggle = (path: string): void =>
-    setOpen((s) => {
-      const next = new Set(s)
-      if (next.has(path)) next.delete(path)
-      else next.add(path)
-      return next
-    })
-
-  const openFile = async (rel: string): Promise<void> => {
-    const r = await window.harness.files.read(project.id, rel)
-    if (!r.ok) return say(r.error)
-    setFile(rel)
-    setContent(r.data)
-    setDraft(r.data.text ?? '')
-    setDirty(false)
-    setPreview(true)
-  }
-
-  // The strip's Edit action names a file before this panel shows. Open it once, then let
-  // the panel go back to its own picks.
+  // A file named from outside this tab (the strip's memory and credentials links) opens once.
   useEffect(() => {
     if (!pendingFile) return
     set('pendingFile', null)
-    void openFile(pendingFile)
-  }, [pendingFile])
+    void openFile(s, pendingFile)
+  }, [pendingFile, s, set])
 
-  const save = async (): Promise<void> => {
-    if (!file) return
-    const r = await window.harness.files.write(project.id, file, draft)
-    if (!r.ok) return say(r.error)
-    setDirty(false)
-    say(`Saved ${file.split('/').pop()}`)
-  }
+  useEffect(() => {
+    const keys = (e: KeyboardEvent): void => {
+      if (!mod(e)) return
+      const k = e.key.toLowerCase()
+      if (k === 'b' && !e.shiftKey) {
+        e.preventDefault()
+        s.side = s.side ? null : 'explorer'
+        emit(s)
+      } else if (k === 'f' && e.shiftKey) {
+        e.preventDefault()
+        s.side = 'search'
+        s.focusSearch++
+        emit(s)
+      } else if (e.key === '\\') {
+        e.preventDefault()
+        split(s)
+      }
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [s])
 
-  const html = useMemo(
-    () => (file && MARKDOWN.test(file) ? markdown(draft) : ''),
-    [draft, file],
-  )
-
-  const canEdit = !!file && EDITABLE.test(file) && content?.text !== null
+  const pending = (s.changes?.files ?? []).filter((f) => !isReviewed(s, f.path)).length
 
   return (
-    <div className="panel panel-row">
-      <nav className="tree" aria-label="Files">
-        <div className="tree-head">
-          <div className="seg" style={{ flex: 1 }}>
+    <div className="panel fx">
+      <div className="wb">
+        <nav className="actbar" aria-label="Side views">
+          {SIDES.map(([v, name, icon]) => (
             <button
-              style={{ flex: 1, justifyContent: 'center' }}
-              aria-pressed={scope === 'harness'}
-              onClick={() => setScope('harness')}
+              key={v}
+              className="act"
+              aria-pressed={s.side === v}
+              title={v === 'changes' ? `Changes · ${pending} ${pending === 1 ? 'file' : 'files'} not reviewed` : name}
+              aria-label={name}
+              onClick={() => {
+                s.side = s.side === v ? null : v
+                if (v === 'search') s.focusSearch++
+                emit(s)
+              }}
             >
-              Harness
+              <Ic name={icon} size={18} />
+              {v === 'changes' && pending > 0 && <span className="act-count">{pending}</span>}
             </button>
-            <button
-              style={{ flex: 1, justifyContent: 'center' }}
-              aria-pressed={scope === 'all'}
-              onClick={() => setScope('all')}
-            >
-              All files
-            </button>
-          </div>
-        </div>
-        <div className="tree-body scroll">
-          <Tree
-            nodes={shown}
-            depth={0}
-            current={file}
-            open={open}
-            toggle={toggle}
-            onPick={(n) => void openFile(n.path)}
-          />
-        </div>
-      </nav>
-
-      <div className="editor">
-        {file ? (
-          <>
-            <div className="ed-head">
-              <span className="chip" title={file}>
-                {file.split('/').pop()}
-              </span>
-              {canEdit ? (
-                <>
-                  <span className="dim3" style={{ fontSize: 11.5 }}>
-                    {dirty ? 'Unsaved changes' : 'Saved'}
-                  </span>
-                  {MARKDOWN.test(file) && (
-                    <div className="seg">
-                      <button aria-pressed={preview} onClick={() => setPreview(true)}>
-                        <Icon name="eye" size={12} />
-                        Preview
-                      </button>
-                      <button aria-pressed={!preview} onClick={() => setPreview(false)}>
-                        Edit
-                      </button>
-                    </div>
-                  )}
-                  <div className="spacer" />
-                  <button className="btn btn-sm" disabled={!dirty} onClick={() => void save()}>
-                    <Icon name="check" size={12} />
-                    Save
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="readonly">
-                    <Icon name="eye" size={11} />
-                    Read only
-                  </span>
-                  <div className="spacer" />
-                  <button
-                    className="btn btn-sm"
-                    onClick={() => void window.harness.files.open(project.id, file)}
-                  >
-                    Open elsewhere
-                  </button>
-                </>
-              )}
-            </div>
-
-            <div className="ed-body scroll" style={{ padding: 0, display: 'flex', minHeight: 0 }}>
-              {canEdit ? (
-                <>
-                  {!(MARKDOWN.test(file) && preview) && (
-                  <textarea
-                    className="scroll"
-                    value={draft}
-                    spellCheck={false}
-                    onChange={(e) => {
-                      setDraft(e.target.value)
-                      setDirty(true)
-                    }}
-                    onBlur={() => dirty && void save()}
-                    onKeyDown={(e) => {
-                      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-                        e.preventDefault()
-                        void save()
-                      }
-                    }}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      resize: 'none',
-                      border: 0,
-                      outline: 'none',
-                      background: 'var(--bg)',
-                      color: 'var(--text)',
-                      font: '12.5px/1.75 var(--f-mono)',
-                      padding: '18px 22px',
-                    }}
-                  />
-                  )}
-                  {MARKDOWN.test(file) && preview && (
-                    <div
-                      className="scroll"
-                      style={{ flex: 1, minWidth: 0, padding: '20px 30px' }}
-                    >
-                      <div className="doc" dangerouslySetInnerHTML={{ __html: html }} />
-                    </div>
-                  )}
-                </>
-              ) : (
-                <Viewer url={content?.url ?? ''} ext={content?.ext ?? ''} name={file} />
-              )}
-            </div>
-          </>
-        ) : (
-          <div className="empty" style={{ marginTop: 70 }}>
-            <div className="empty-glyph">
-              <Icon name="file" size={20} />
-            </div>
-            <h3>Pick a file</h3>
-            <p>Markdown opens as a page, with an Edit toggle. Everything else opens to read.</p>
-          </div>
+          ))}
+        </nav>
+        {s.side && (
+          <aside className="side" aria-label="Side panel">
+            {s.side === 'explorer' && <TreeView s={s} tree={tree} setTree={setTree} />}
+            {s.side === 'search' && <SearchView s={s} />}
+            {s.side === 'changes' && <ChangesView s={s} />}
+            {s.side === 'outline' && <OutlineView s={s} />}
+          </aside>
         )}
+        <div className="center">
+          <div className="groups">
+            {s.groups.map((_, i) => (
+              <GroupView key={i} s={s} gi={i} project={project} />
+            ))}
+          </div>
+        </div>
+      </div>
+      <StatusBar s={s} />
+    </div>
+  )
+}
+
+function GroupView({ s, gi, project }: { s: Session; gi: number; project: Project }): React.JSX.Element {
+  const g = s.groups[gi]
+  const doc = g.cur ? (s.docs.get(g.cur) ?? null) : null
+  const mode = doc ? modeOf(s, gi, doc.path) : null
+  const status = useMemo(() => new Map((s.changes?.files ?? []).map((f) => [f.path, f.status])), [s.changes])
+  const [menu, setMenu] = useState<HTMLElement | null>(null)
+  const activate = (): void => {
+    if (s.active !== gi) {
+      s.active = gi
+      emit(s)
+      const v = s.views.get(gi)
+      if (v) reportCursor(s, v)
+    }
+  }
+  const edit = !!doc && doc.text && mode?.kind === 'edit'
+
+  return (
+    <section
+      className={`grp${s.active === gi ? ' active' : ''}${doc ? '' : ' empty'}${s.minimap && edit ? ' has-mini' : ''}`}
+      aria-label="Editor"
+      onMouseDown={activate}
+      onFocus={activate}
+      // Escape belongs to the editor here (find, the inline change, a menu); it must not
+      // also close the project, which is what Escape does elsewhere in the app.
+      onKeyDown={(e) => e.key === 'Escape' && e.stopPropagation()}
+    >
+      <div className="g-head">
+        <div className="g-tabs" role="tablist" aria-label="Open files">
+          {g.tabs.map((p) => {
+            const d = s.docs.get(p)
+            const sel = p === g.cur
+            const st = status.get(p)
+            return (
+              <div
+                key={p}
+                className={`etab${d?.dirty ? ' dirty' : ''}`}
+                role="tab"
+                tabIndex={sel ? 0 : -1}
+                aria-selected={sel}
+                data-path={p}
+                title={p + (d?.dirty ? ' · unsaved changes' : '')}
+                onClick={() => void openFile(s, p, { group: gi })}
+                onAuxClick={(e) => e.button === 1 && closeTab(s, gi, p)}
+              >
+                <FileTag path={p} binary={d ? !d.text : false} />
+                <span className="etab-name">{d?.name ?? p}</span>
+                {st && <Status code={st} />}
+                <button
+                  className="etab-x"
+                  tabIndex={-1}
+                  aria-label={`Close ${d?.name ?? p}${d?.dirty ? ', unsaved changes' : ''}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    closeTab(s, gi, p)
+                  }}
+                >
+                  <span className="udot" />
+                  <Ic name="x" size={11} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+        <div className="g-acts">
+          {doc && MARKDOWN.test(doc.path) && doc.text && !doc.deleted && (
+            <button
+              className="iconbtn"
+              aria-pressed={mode?.kind === 'preview'}
+              title={mode?.kind === 'preview' ? 'Edit the markdown' : 'Show the markdown as a page'}
+              aria-label="Preview"
+              onClick={() => setMode(s, gi, doc.path, { kind: mode?.kind === 'preview' ? 'edit' : 'preview' })}
+            >
+              <Ic name="eye" size={14} />
+            </button>
+          )}
+          <button
+            className="iconbtn"
+            title={s.groups.length > 1 ? 'Close this side' : 'Split editor (Cmd+\\)'}
+            aria-label={s.groups.length > 1 ? 'Close this side' : 'Split editor'}
+            onClick={() => (s.groups.length > 1 ? unsplit(s, gi) : split(s))}
+          >
+            <Ic name={s.groups.length > 1 ? 'x' : 'split'} size={14} />
+          </button>
+          <button className="iconbtn" title="More actions" aria-label="More actions" aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}>
+            <Ic name="more" size={14} />
+          </button>
+        </div>
+      </div>
+      {doc && (
+        <div className="g-crumbs" role="navigation" aria-label="File path">
+          {doc.path.split('/').map((seg, i, a) =>
+            i < a.length - 1 ? (
+              <span key={i} className="crumb-wrap">
+                <button
+                  className="crumb"
+                  title={`Show ${seg} in the file tree`}
+                  onClick={() => {
+                    for (let k = 1; k <= i + 1; k++) s.open.add(a.slice(0, k).join('/'))
+                    s.side = 'explorer'
+                    s.scope = HARNESS_TOP.has(a[0]) ? s.scope : 'all'
+                    emit(s)
+                  }}
+                >
+                  {seg}
+                </button>
+                <span className="csep"><Ic name="chev" size={10} /></span>
+              </span>
+            ) : (
+              <span key={i} className="crumb last">
+                <FileTag path={doc.path} binary={!doc.text} />
+                {seg}
+              </span>
+            ),
+          )}
+          {doc.dirty && <span className="crumb-note">Unsaved changes</span>}
+        </div>
+      )}
+      {doc?.notice && (
+        <div className="g-notice warn" role="alert">
+          <span className="n-text">
+            <b>{doc.notice.title}</b>
+            <span>{doc.notice.text}</span>
+          </span>
+          <span className="n-acts">
+            {doc.notice.actions.map((a) => (
+              <button key={a.label} className={`btn btn-sm${a.primary ? ' btn-primary' : ''}`} onClick={a.run}>
+                {a.label}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+      {!doc ? (
+        <Empty s={s} />
+      ) : !doc.text ? (
+        <div className="g-main">
+          <Viewer doc={doc} project={project} />
+        </div>
+      ) : mode?.kind === 'review' || doc.deleted ? (
+        <Review key={`${doc.path}:${mode?.kind === 'review' ? mode.from + mode.to : ''}`} s={s} group={gi} doc={doc} mode={mode?.kind === 'review' ? mode : { kind: 'review', from: 'HEAD', to: 'disk' }} />
+      ) : mode?.kind === 'preview' ? (
+        <div className="g-main">
+          <Preview doc={doc} />
+        </div>
+      ) : (
+        <div className="g-main">
+          <EditorPane s={s} group={gi} doc={doc} />
+        </div>
+      )}
+      {menu && <Menu anchor={menu} close={() => setMenu(null)} items={menuItems(s, gi, doc, project)} />}
+    </section>
+  )
+}
+
+const HARNESS_TOP = new Set(['.factory', 'AGENTS.md', 'README.md', '.claude'])
+
+function menuItems(s: Session, gi: number, doc: Doc | null, project: Project): { label: string; keys?: string; run: () => void; off?: boolean }[] {
+  const view = s.views.get(gi)
+  const editing = !!doc && !!view && modeOf(s, gi, doc.path).kind === 'edit' && doc.text
+  const changed = !!doc && !!s.changes?.files.some((f) => f.path === doc.path)
+  return [
+    { label: 'Save', keys: 'Cmd+S', off: !doc?.dirty, run: () => doc && void save(s, doc.path) },
+    { label: 'Find in file', keys: 'Cmd+F', off: !editing, run: () => view && openSearchPanel(view) },
+    { label: 'Go to line', keys: 'Cmd+G', off: !editing, run: () => view && gotoLine(view) },
+    { label: 'Open changes of this file', off: !changed, run: () => doc && void openFile(s, doc.path, { group: gi, mode: { kind: 'review', from: 'HEAD', to: 'disk' } }) },
+    { label: 'Go to the next change', keys: 'F7', off: !editing, run: () => view && stepChange(view, 1) },
+    { label: 'Go to the previous change', keys: 'Shift+F7', off: !editing, run: () => view && stepChange(view, -1) },
+    {
+      label: 'Line history',
+      off: !editing || !doc?.headKnown,
+      run: () => {
+        if (!view || !doc) return
+        const l = view.state.doc.lineAt(view.state.selection.main.head).number - 1
+        const old = mapToOld(view.state.field(marksField).m.hunks, l)
+        if (old < 0 || !doc.head) return say('This line is not committed yet, so it has no history.')
+        void showLineHistory(s, doc.path, old + 1)
+      },
+    },
+    { label: 'File history', off: !doc, run: () => { s.side = 'changes'; s.changesTab = 'history'; emit(s) } },
+    { label: s.wrap ? 'Turn word wrap off' : 'Turn word wrap on', run: () => { s.wrap = !s.wrap; save_pref('editor.wrap', s.wrap); emit(s) } },
+    { label: s.minimap ? 'Hide the minimap' : 'Show the minimap', run: () => { s.minimap = !s.minimap; save_pref('editor.minimap', s.minimap); emit(s) } },
+    { label: 'Open elsewhere', off: !doc || doc.deleted, run: () => doc && void window.harness.files.open(project.id, doc.path) },
+    { label: 'Close all tabs', off: !s.groups[gi].tabs.length, run: () => [...s.groups[gi].tabs].forEach((p) => closeTab(s, gi, p)) },
+  ]
+}
+
+function Menu({ anchor, close, items }: { anchor: HTMLElement; close: () => void; items: ReturnType<typeof menuItems> }): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  const r = anchor.getBoundingClientRect()
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>('.menu-item:not(:disabled)')?.focus()
+    const away = (e: MouseEvent): void => {
+      if (!ref.current?.contains(e.target as Node)) close()
+    }
+    addEventListener('mousedown', away, true)
+    return () => removeEventListener('mousedown', away, true)
+  }, [close])
+  return (
+    <div
+      className="menu"
+      role="menu"
+      ref={ref}
+      style={{ position: 'fixed', top: r.bottom + 4, right: Math.max(8, innerWidth - r.right) }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          close()
+          anchor.focus()
+        }
+      }}
+    >
+      {items.map((it) => (
+        <button
+          key={it.label}
+          className="menu-item"
+          role="menuitem"
+          disabled={it.off}
+          onClick={() => {
+            close()
+            it.run()
+          }}
+        >
+          <span>{it.label}</span>
+          {it.keys && <kbd className="kbd">{it.keys}</kbd>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function Empty({ s }: { s: Session }): React.JSX.Element {
+  const recent = [...s.docs.keys()].slice(-5).reverse()
+  return (
+    <div className="g-main">
+      <div className="g-state scroll">
+        <div className="state state-empty">
+          <div className="state-glyph">
+            <Ic name="files" size={20} />
+          </div>
+          <h3>No file open</h3>
+          <p>Pick a file from the tree. Markdown opens as a page, with a switch to edit it.</p>
+          <div className="launch">
+            {(
+              [
+                ['Show the file tree', 'Cmd+B', () => { s.side = 'explorer'; emit(s) }],
+                ['Search in all files', 'Shift+Cmd+F', () => { s.side = 'search'; s.focusSearch++; emit(s) }],
+                ['Show changes', '', () => { s.side = 'changes'; s.changesTab = 'changes'; emit(s) }],
+              ] as const
+            ).map(([l, k, run]) => (
+              <button key={l} className="launch-row" onClick={run}>
+                <span>{l}</span>
+                {k && <kbd className="kbd">{k}</kbd>}
+              </button>
+            ))}
+          </div>
+          {recent.length > 0 && (
+            <>
+              <div className="eyebrow">
+                <span>Recent</span>
+                <span className="rule" />
+              </div>
+              <div className="launch recent">
+                {recent.map((p) => (
+                  <button key={p} className="launch-row" onClick={() => void openFile(s, p)}>
+                    <FileTag path={p} />
+                    <span>{p.split('/').pop()}</span>
+                    <em>{p.split('/').slice(0, -1).join('/')}</em>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
 }
 
-function Viewer({ url, ext, name }: { url: string; ext: string; name: string }): React.JSX.Element {
+function Preview({ doc }: { doc: Doc }): React.JSX.Element {
+  const text = doc.state ? textOf(doc.state) : doc.saved.sliceString(0, doc.saved.length, doc.eol)
+  const html = useMemo(() => markdown(text), [text])
+  return (
+    <div className="g-state scroll md-page">
+      <div className="doc" dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  )
+}
+
+/** A file with no text: the image, video or pdf itself, or a way to open it elsewhere. */
+function Viewer({ doc, project }: { doc: Doc; project: Project }): React.JSX.Element {
+  const { url, name } = doc
+  const elsewhere = (
+    <button className="btn btn-sm" onClick={() => void window.harness.files.open(project.id, doc.path)}>
+      Open elsewhere
+    </button>
+  )
+  let body: React.JSX.Element
   if (/\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name))
-    return (
+    body = (
       <div className="scroll" style={{ flex: 1, display: 'grid', placeItems: 'center', padding: 24 }}>
         <img src={url} alt={name} style={{ maxWidth: '100%', borderRadius: 8 }} />
       </div>
     )
-  if (/\.(mp4|webm|mov|m4v)$/i.test(name))
-    return (
+  else if (/\.(mp4|webm|mov|m4v)$/i.test(name))
+    body = (
       <div style={{ flex: 1, display: 'grid', placeItems: 'center', padding: 24 }}>
         <video src={url} controls style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8 }} />
       </div>
     )
-  if (/\.pdf$/i.test(name))
-    return <iframe src={url} title={name} style={{ flex: 1, border: 0, background: '#fff' }} />
-  return (
-    <div className="empty" style={{ marginTop: 60 }}>
-      <div className="empty-glyph">
-        <Icon name="file" size={20} />
+  else if (/\.pdf$/i.test(name)) body = <iframe src={url} title={name} style={{ flex: 1, border: 0, background: '#fff' }} />
+  else
+    body = (
+      <div className="state">
+        <div className="state-glyph">
+          <Ic name="file" size={20} />
+        </div>
+        <h3>No viewer for {doc.ext || 'this file'} yet</h3>
+        <p>Open it in the app that owns it, and it stays where it is on disk.</p>
+        <div className="state-acts">{elsewhere}</div>
       </div>
-      <h3>No viewer for {ext || 'this file'} yet</h3>
-      <p>Open it in the app that owns it, and it stays where it is on disk.</p>
+    )
+  return (
+    <div className="g-state viewer">
+      <div className="cbar">
+        <div className="who">
+          <span className="readonly">
+            <Icon name="eye" size={11} />
+            Read only
+          </span>
+        </div>
+        <div className="acts">{elsewhere}</div>
+      </div>
+      {body}
     </div>
+  )
+}
+
+function StatusBar({ s }: { s: Session }): React.JSX.Element {
+  const c = useCursor(s)
+  const g = s.groups[s.active]
+  const doc = curDoc(s)
+  const edit = !!doc && doc.text && !!g.cur && modeOf(s, s.active, g.cur).kind === 'edit' && !doc.deleted
+  return (
+    <footer className={`sbar${doc?.text ? '' : ' no-doc'}`}>
+      <div className="sb-left">
+        {s.changes?.repository && (
+          <span className="sb-i sb-branch" title="Current branch">
+            <Ic name="branch" size={12} />
+            {s.changes.branch}
+          </span>
+        )}
+      </div>
+      <div className="sb-right">
+        {edit && c.total > 0 && (
+          <span className="sb-i sb-draw" title="Only the lines on screen are drawn. The rest of the file costs no layout.">
+            <i className="meter">
+              <b style={{ width: `${Math.max(4, Math.min(100, (c.drawn / c.total) * 100))}%` }} />
+            </i>
+            <span>
+              {Math.min(c.drawn, c.total).toLocaleString()} of {c.total.toLocaleString()} lines drawn
+            </span>
+          </span>
+        )}
+        {edit && (
+          <button className="sb-i sb-pos" title="Go to line (Cmd+G)" onClick={() => { const v = s.views.get(s.active); if (v) gotoLine(v) }}>
+            Ln {c.line.toLocaleString()}, Col {c.col}
+            {c.selected ? ` (${c.selected.toLocaleString()} selected)` : ''}
+          </button>
+        )}
+        {edit && <span className="sb-i sb-ind">{c.indent}</span>}
+        {doc?.text && <span className="sb-i sb-enc">UTF-8</span>}
+        {doc?.text && <span className="sb-i sb-eol">{doc.eol === '\r\n' ? 'CRLF' : 'LF'}</span>}
+        {doc && <span className="sb-i sb-lang">{doc.text ? label(doc.path) : doc.ext.replace('.', '').toUpperCase() || 'File'}</span>}
+        {doc?.text && (
+          <button
+            className="sb-i sb-wrap"
+            aria-pressed={s.wrap}
+            title="Word wrap"
+            onClick={() => {
+              s.wrap = !s.wrap
+              save_pref('editor.wrap', s.wrap)
+              emit(s)
+            }}
+          >
+            <Ic name="wrap" size={12} />
+            Wrap
+          </button>
+        )}
+      </div>
+    </footer>
   )
 }

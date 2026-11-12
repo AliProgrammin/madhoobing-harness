@@ -42,14 +42,18 @@ it('previews a markdown file through the sanitizer', async () => {
     files: {
       tree: async () => ({ ok: true, data: [] }),
       read: async () => ({ ok: true, data: { url: '/files/one/notes.md', kind: 'text', ext: '.md', text } }),
+      stamps: async () => ({ ok: true, data: {} }),
     },
+    git: { changes: async () => ({ ok: true, data: { repository: false, branch: '', head: null, files: [], commits: [] } }) },
   })
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   useStore.setState({ pendingFile: 'notes.md' })
   await act(async () => root.render(<FilesPanel project={project} />))
-  const doc = container.querySelector('.doc')!
+  // The file opens after its read: let the promises settle.
+  await act(async () => new Promise((r) => setTimeout(r, 30)))
+  const doc = container.querySelector('.md-page .doc')!
   expect(doc.querySelector('h1')?.textContent).toBe('Report')
   expect(doc.innerHTML).not.toMatch(/<script|onerror|<iframe|<form/)
   act(() => root.unmount())

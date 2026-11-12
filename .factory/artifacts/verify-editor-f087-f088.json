@@ -1,0 +1,32 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "5c0807506427c5246db8d7b3edb91bdd4965daf0",
+  "worktree": "860ea3594546e873d9b6ba91300c7185a8161320587069c50a81af1ed2f8da8b",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T18:47:05.026Z",
+  "durationMs": 22518,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npx electron-vite build > /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/347d217e-32f5-48a6-a14c-c71a3d825e4e/scratchpad/build.log 2>&1 && nice npm run -s build:web >> /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/347d217e-32f5-48a6-a14c-c71a3d825e4e/scratchpad/build.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 5019,
+      "tail": ""
+    },
+    {
+      "command": "cd madhoobing-harness-ui && nice node scripts/editor-check.mjs > /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/347d217e-32f5-48a6-a14c-c71a3d825e4e/scratchpad/check.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 9833,
+      "tail": ""
+    },
+    {
+      "command": "cd madhoobing-harness-ui && nice node scripts/e2e.mjs > /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/347d217e-32f5-48a6-a14c-c71a3d825e4e/scratchpad/e2e.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 7660,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

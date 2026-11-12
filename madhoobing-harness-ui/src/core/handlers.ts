@@ -13,6 +13,7 @@ import { watch, unwatch } from './watch.js'
 import { host } from './host.js'
 import type { Attention, BackupAgent, Behind, Project, Status } from '../shared/types.js'
 import { attentionOf } from '../shared/attention.js'
+import type { Hunk } from '../shared/git.js'
 
 export type Handler = (...args: any[]) => unknown
 
@@ -126,8 +127,18 @@ export function handlers(): Record<string, Handler> {
     'git:stage': async (id: string, paths: string[]) => git.stage((await project(id)).path, paths),
     'git:unstage': async (id: string, paths: string[]) => git.unstage((await project(id)).path, paths),
     'git:commit': async (id: string, message: string, token: string) => git.commit((await project(id)).path, message, token),
+    'git:changes': async (id: string, knownHead: string | null = null) => git.editorChanges((await project(id)).path, knownHead),
+    'git:textAt': async (id: string, rel: string, rev: string) => git.textAt((await project(id)).path, rel, rev),
+    'git:fileHistory': async (id: string, rel: string) => git.fileHistory((await project(id)).path, rel),
+    'git:blame': async (id: string, rel: string, line: number) => git.blameLine((await project(id)).path, rel, line),
+    'git:lineHistory': async (id: string, rel: string, start: number, end: number) =>
+      git.lineHistory((await project(id)).path, rel, start, end),
+    'git:revertHunk': async (id: string, rel: string, hunk: Hunk) => git.revertHunk((await project(id)).path, rel, hunk),
+    'git:revertFile': async (id: string, rel: string) => git.revertFile((await project(id)).path, rel),
 
-    'files:tree': async (id: string) => files.tree((await project(id)).path),
+    'files:tree': async (id: string, rel = '') => files.tree((await project(id)).path, rel),
+    'files:stamps': async (id: string, rels: string[]) => files.stamps((await project(id)).path, rels),
+    'files:search': async (id: string, query: string, matchCase = false) => files.search((await project(id)).path, query, matchCase),
     'files:read': async (id: string, rel: string) => files.read((await project(id)).path, rel),
     'files:write': async (id: string, rel: string, text: string) =>
       files.write((await project(id)).path, rel, text),

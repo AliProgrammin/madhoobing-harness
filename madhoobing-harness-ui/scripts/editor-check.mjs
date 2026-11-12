@@ -1,0 +1,254 @@
+// The Files editor, end to end: the built app on a temp project with a real git history.
+// It opens a file in a tab, edits it and sees the change mark, saves it to disk, finds the
+// change in the Changes view, reverts one change in the diff tab, and follows the blame note
+// of a line to its real commit in the line history. It runs the desktop app, then the web
+// host on the same flow (HARNESS_EDITOR_PORT, 3013 by default). Screenshots of the real app
+// go to the repository's .factory/artifacts/editor/.
+import { _electron as electron, chromium, expect } from 'playwright/test'
+import { promises as fs } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import assert from 'node:assert/strict'
+import { makeFixture, removeFixture } from './_fixture.mjs'
+
+const root = process.cwd()
+const shots = path.join(root, '..', '.factory', 'artifacts', 'editor')
+await fs.mkdir(shots, { recursive: true })
+let count = 0
+const check = (name, result, detail = '') => {
+  assert.ok(result, `${name}${detail ? ` (${detail})` : ''}`)
+  count++
+  console.log(`PASS ${name}${detail ? ` - ${detail}` : ''}`)
+}
+
+const GATE = Array.from({ length: 40 }, (_, i) =>
+  i === 0 ? 'from dataclasses import dataclass' :
+  i === 2 ? 'MIN_PASS_RATE = 0.92' :
+  i === 9 ? 'RETRIES = 1' :
+  i === 19 ? 'def evaluate(case_ids):' :
+  i === 20 ? '    return [run(c) for c in case_ids]' :
+  `# line ${i + 1} of the gate`,
+)
+const text = (lines) => lines.join('\n') + '\n'
+
+async function project() {
+  const fx = await makeFixture(root)
+  const git = (...args) => execFileSync('git', args, { cwd: fx.dir, encoding: 'utf8' }).trim()
+  git('init', '-b', 'main')
+  git('config', 'user.name', 'Editor Check')
+  git('config', 'user.email', 'editor-check@example.test')
+  git('config', 'commit.gpgsign', 'false')
+  git('config', 'core.hooksPath', '/dev/null')
+  await fs.mkdir(path.join(fx.dir, 'src'))
+  await fs.writeFile(path.join(fx.dir, 'src', 'gate.py'), text(GATE))
+  await fs.writeFile(path.join(fx.dir, 'src', 'big.ts'), Array.from({ length: 20000 }, (_, i) => `export const value${i} = ${i} // needle ${i}`).join('\n') + '\n')
+  await fs.writeFile(path.join(fx.dir, 'notes.md'), '# Notes\n\nA page in the editor.\n')
+  git('add', '-A')
+  git('commit', '-m', 'F031 Eval gate: first version')
+  const v2 = [...GATE]
+  v2[9] = 'RETRIES = 2'
+  await fs.writeFile(path.join(fx.dir, 'src', 'gate.py'), text(v2))
+  git('commit', '-am', 'F042 Retry gate for flaky evals')
+  const f042 = git('rev-parse', '--short', 'HEAD')
+  // Work an agent left uncommitted: one changed line and two new lines at the end.
+  const work = [...v2]
+  work[2] = 'MIN_PASS_RATE = 0.95'
+  work.push('def is_flaky(runs):', '    return len(set(runs)) > 1')
+  await fs.writeFile(path.join(fx.dir, 'src', 'gate.py'), text(work))
+  return { fx, git, f042, v2, work }
+}
+
+async function flow(page, label, p) {
+  const gate = path.join(p.fx.dir, 'src', 'gate.py')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('.lane-head').first().click()
+  await page.getByRole('button', { name: 'Open project', exact: true }).click()
+  await page.waitForSelector('.pj', { timeout: 15000 })
+  const fold = page.locator('.fold-btn[title="Fold the terminal"]')
+  if (await fold.count()) await fold.click()
+  await page.click('.tab:has-text("Files")')
+  await page.waitForSelector('.fx .actbar')
+  check(`${label}: the Files tab shows the activity bar, the tree and the status bar`,
+    (await page.locator('.fx .act').count()) === 4 && (await page.locator('.fx .tree-body').count()) === 1 && (await page.locator('.fx .sbar').count()) === 1)
+
+  // A file opens in a tab, a second file in a second tab.
+  await page.locator('.fx .tree-head button:has-text("All files")').click()
+  await page.locator('.fx .tnode:has-text("src")').first().click()
+  await page.locator('.fx .tnode[title="src/gate.py"]').click()
+  await expect(page.locator('.fx .etab[aria-selected="true"] .etab-name')).toHaveText('gate.py')
+  await expect(page.locator('.fx .cm-content')).toContainText('MIN_PASS_RATE = 0.95')
+  await page.locator('.fx .tnode[title="notes.md"]').click()
+  await expect(page.locator('.fx .md-page .doc h1')).toHaveText('Notes')
+  check(`${label}: a file opens in a tab, a second file in a second tab, markdown as a page`, (await page.locator('.fx .etab').count()) === 2)
+  await page.locator('.fx .etab[data-path="src/gate.py"]').click()
+  await expect(page.locator('.fx .cm-content')).toContainText('MIN_PASS_RATE')
+  const crumbs = (await page.locator('.fx .g-crumbs').innerText()).replace(/\s+/g, ' ')
+  check(`${label}: the breadcrumbs name the path`, crumbs.startsWith('src') && crumbs.endsWith('gate.py'), crumbs)
+
+  // The work tree change shows in the gutter before any edit.
+  await expect(page.locator('.fx .cm-gutterElement.m-mod')).toHaveCount(1, { timeout: 10000 })
+  await expect(page.locator('.fx .cm-gutterElement.m-add')).toHaveCount(2)
+  check(`${label}: lines that differ from HEAD carry a mark in the gutter`, true)
+
+  // An edit: its own mark, the tab says unsaved, Cmd+S writes the file.
+  await page.locator('.fx .cm-line', { hasText: 'line 18 of the gate' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('  # edited in the editor')
+  await expect(page.locator('.fx .cm-gutterElement.m-own')).toHaveCount(1, { timeout: 5000 })
+  check(`${label}: an edit shows an unsaved-change mark and the tab says unsaved`, (await page.locator('.fx .etab.dirty').count()) === 1)
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(page.locator('.fx .etab.dirty')).toHaveCount(0, { timeout: 5000 })
+  const saved = await fs.readFile(gate, 'utf8')
+  check(`${label}: Cmd+S writes the text to the file on disk`, saved.includes('# line 18 of the gate  # edited in the editor'))
+  await expect(page.locator('.fx .cm-gutterElement.m-mod')).toHaveCount(2, { timeout: 5000 })
+  await page.screenshot({ path: path.join(shots, `editor-${label}-classic.png`) })
+
+  // The status bar: only the lines on screen are drawn, even for a 20 000 line file.
+  await page.locator('.fx .tnode[title="src/big.ts"]').click()
+  await expect(page.locator('.fx .sb-draw')).toContainText('of 20,001 lines drawn', { timeout: 10000 })
+  const drawn = await page.locator('.fx .cm-line').count()
+  const heap = await page.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : -1))
+  check(`${label}: a 20 000 line file draws only the lines in view`, drawn < 200, `${drawn} lines in the DOM, JS heap ${heap} MB`)
+  check(`${label}: three tabs, one CodeMirror view`, (await page.locator('.fx .etab').count()) === 3 && (await page.locator('.fx .cm-editor').count()) === 1)
+  await page.locator('.fx .etab[data-path="src/big.ts"] .etab-x').click()
+
+  // Search in all files, and a hit opens the file at its line.
+  await page.locator('.fx .act[aria-label="Search in all files"]').click()
+  await page.locator('.fx .srch-in input').fill('is_flaky')
+  await expect(page.locator('.fx .s-hit').first()).toBeVisible({ timeout: 10000 })
+  await page.locator('.fx .s-hit').first().click()
+  await expect(page.locator('.fx .cm-activeLine')).toContainText('def is_flaky')
+  check(`${label}: search in all files finds a real line and opens it`, true)
+
+  // The Changes view lists the change, with git's counts, and the commits by ticket.
+  await page.locator('.fx .act[aria-label="Changes"]').click()
+  const work = page.locator('.fx .tk-card[data-group="work"]')
+  await expect(work).toContainText('gate.py', { timeout: 10000 })
+  check(`${label}: the Changes view lists the changed file with git's counts`, (await work.innerText()).includes('+4') && (await work.innerText()).includes('−2'))
+  check(`${label}: an uncommitted change says the agent is unknown`, (await work.innerText()).includes('Agent unknown'))
+  await expect(page.locator('.fx .tk-card[data-group="F042"]')).toContainText('Retry gate for flaky evals')
+  check(`${label}: recent commits group by the ticket id of the subject`, (await page.locator('.fx .tk-card[data-group="F031"]').count()) === 1)
+
+  // The diff tab: three changes; the first reverts on disk, the others stay.
+  await work.locator('.cf-open:has-text("gate.py")').click()
+  await expect(page.locator('.fx .dh')).toHaveCount(3, { timeout: 10000 })
+  await page.screenshot({ path: path.join(shots, `editor-${label}-changes.png`) })
+  await page.locator('.fx .dh').first().locator('button:has-text("Revert this change")').click()
+  await expect(page.locator('.fx .dh')).toHaveCount(2, { timeout: 10000 })
+  const after = (await fs.readFile(gate, 'utf8')).split('\n')
+  check(`${label}: Revert this change puts the HEAD line back on disk and keeps the other changes`,
+    after[2] === p.v2[2] && after[17].endsWith('# edited in the editor') && after.includes('def is_flaky(runs):'))
+  // A revert that comes too late: the file changed after the diff was read.
+  await fs.writeFile(gate, (await fs.readFile(gate, 'utf8')).replace('# edited in the editor', '# edited by an agent'))
+  await page.locator('.fx .dh').first().locator('button:has-text("Revert this change")').click()
+  await expect(page.locator('.fx .g-notice')).toContainText("Couldn't revert this change", { timeout: 10000 })
+  check(`${label}: a revert of lines that changed on disk is refused, and nothing is written`, (await fs.readFile(gate, 'utf8')).includes('# edited by an agent'))
+  await page.locator('.fx .g-notice button:has-text("Dismiss")').click()
+
+  // Blame on the current line, and its history from git log -L.
+  await page.locator('.fx .cbar button:has-text("Edit file")').click()
+  await page.waitForSelector('.fx .cm-editor')
+  await page.waitForTimeout(400)
+  await page.locator('.fx .cm-content').focus()
+  await page.keyboard.press('ControlOrMeta+Home')
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowDown')
+  await expect(page.locator('.fx .cm-activeLine')).toHaveText('RETRIES = 2')
+  await expect(page.locator('.fx .bl')).toContainText('F042', { timeout: 10000 })
+  check(`${label}: the current line names its last commit`, (await page.locator('.fx .bl').innerText()).includes('Retry gate for flaky evals'))
+  await page.locator('.fx .bl').click()
+  await expect(page.locator('.fx .lh .hs').first()).toContainText(p.f042, { timeout: 10000 })
+  check(`${label}: line history lists the real commits of the line`, (await page.locator('.fx .lh .hs').count()) === 2 && (await page.locator('.fx .lh').innerText()).includes('F031'))
+
+  // The inline change from a gutter mark.
+  await page.locator('.fx .cm-gutterElement.m-add').first().click()
+  await expect(page.locator('.fx .pk')).toContainText('Change 2 of 2')
+  await page.screenshot({ path: path.join(shots, `editor-${label}-peek.png`) })
+  await page.keyboard.press('Escape')
+
+  // Split: two panes, two views; a tab switch keeps two.
+  await page.locator('.fx .act[aria-label="Files"]').click()
+  await page.locator('.fx .g-acts [aria-label="Split editor"]').click()
+  await expect(page.locator('.fx .grp')).toHaveCount(2)
+  await page.locator('.fx .tnode[title="notes.md"]').click()
+  await page.locator('.fx .grp').nth(1).locator('.g-acts [aria-label="Preview"]').click()
+  check(`${label}: split shows two groups, each with its own CodeMirror view`, (await page.locator('.fx .cm-editor').count()) === 2)
+  await page.screenshot({ path: path.join(shots, `editor-${label}-split.png`) })
+  await page.locator('.fx .grp').nth(1).locator('.g-acts [aria-label="Close this side"]').click()
+  await expect(page.locator('.fx .grp')).toHaveCount(1)
+}
+
+async function desktop() {
+  const p = await project()
+  const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'editor-check-'))
+  let app
+  try {
+    const id = crypto.createHash('sha1').update(p.fx.dir).digest('hex').slice(0, 10)
+    await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{ id, name: p.fx.name, path: p.fx.dir, kind: 'develop', color: '#6B5CFF', addedAt: Date.now() }]))
+    app = await electron.launch({ args: [root], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
+    const page = await app.firstWindow()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.stack || e.message))
+    await page.waitForSelector('.lane-head', { timeout: 20000 })
+    await page.evaluate(() => document.documentElement.dataset.theme !== 'dark' && document.querySelector('[aria-label="Switch theme"]')?.click())
+    await flow(page, 'desktop', p).catch(async (e) => {
+      await page.screenshot({ path: path.join(os.tmpdir(), 'editor-check-desktop-failure.png') }).catch(() => {})
+      throw e
+    })
+    check('desktop: no runtime errors in the page', errors.length === 0, errors.join(' | '))
+  } finally {
+    if (app) await app.close().catch(() => app.process().kill('SIGKILL'))
+    await removeFixture(p.fx)
+    await fs.rm(ud, { recursive: true, force: true })
+  }
+}
+
+async function web() {
+  const p = await project()
+  const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'editor-check-web-'))
+  let server
+  let browser
+  try {
+    const id = crypto.createHash('sha1').update(p.fx.dir).digest('hex').slice(0, 10)
+    await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{ id, name: p.fx.name, path: p.fx.dir, kind: 'develop', color: '#6B5CFF', addedAt: Date.now() }]))
+    const port = Number(process.env.HARNESS_EDITOR_PORT || 3013)
+    server = spawn(process.execPath, ['out/server/index.mjs', '--projects', p.fx.parent, '--port', String(port)], { cwd: root, env: { ...process.env, HARNESS_USER_DATA: ud }, stdio: ['ignore', 'pipe', 'pipe'] })
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Web host start timed out')), 20000)
+      server.stdout.on('data', (chunk) => { if (chunk.toString().includes('harness web:')) { clearTimeout(timer); resolve() } })
+      server.once('exit', (code) => { clearTimeout(timer); reject(new Error(`Web host exited ${code}`)) })
+    })
+    browser = await chromium.launch()
+    const page = await browser.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.stack || e.message))
+    await page.goto(`http://127.0.0.1:${port}`)
+    await page.locator('input[name="token"]').fill((await fs.readFile(path.join(ud, 'setup-token'), 'utf8')).trim())
+    await page.locator('input[name="password"]').fill('editor-check-test-password')
+    await page.locator('button[type="submit"]').click()
+    await page.waitForSelector('.lane-head', { timeout: 20000 })
+    await page.evaluate(() => document.documentElement.dataset.theme !== 'dark' && document.querySelector('[aria-label="Switch theme"]')?.click())
+    await flow(page, 'web', p).catch(async (e) => {
+      await page.screenshot({ path: path.join(os.tmpdir(), 'editor-check-web-failure.png') }).catch(() => {})
+      throw e
+    })
+    // xterm's own requestMode throws "i is not defined" in the web build when the shell asks
+    // for a terminal mode. It is in the terminal dock, not the editor: parked in M20.
+    const own = errors.filter((e) => !e.includes('requestMode'))
+    check('web: no runtime errors in the page', own.length === 0, own.join(' | '))
+  } finally {
+    if (browser) await browser.close()
+    if (server && server.exitCode === null) {
+      const ended = new Promise((resolve) => server.once('exit', resolve))
+      server.kill()
+      await ended
+    }
+    await removeFixture(p.fx)
+    await fs.rm(ud, { recursive: true, force: true })
+  }
+}
+
+if (!process.env.HARNESS_EDITOR_WEB_ONLY) await desktop()
+await web()
+console.log(`${count} editor checks passed`)

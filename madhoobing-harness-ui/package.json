@@ -17,11 +17,12 @@
     "dist": "npm run build && electron-builder --mac && node scripts/signing-check.mjs && node scripts/packaged-check.mjs",
     "e2e": "npm run build && node scripts/e2e.mjs",
     "embed": "node scripts/embed-harness.mjs",
-    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs && node scripts/overlay-check.mjs && node scripts/browser-zoom-check.mjs && node scripts/artifact-zoom-check.mjs && node scripts/handy-check.mjs && node scripts/skills-check.mjs && node scripts/review-check.mjs && node scripts/update-check.mjs && node scripts/evidence-check.mjs && node scripts/source-control-check.mjs && node scripts/context-menu-check.mjs && node scripts/paste-check.mjs && node scripts/web-check.mjs",
+    "check": "npm run build && node scripts/e2e.mjs && node scripts/herdr-check.mjs && node scripts/create-check.mjs && node scripts/dock-check.mjs && node scripts/lavish-check.mjs && node scripts/overlay-check.mjs && node scripts/browser-zoom-check.mjs && node scripts/artifact-zoom-check.mjs && node scripts/handy-check.mjs && node scripts/skills-check.mjs && node scripts/review-check.mjs && node scripts/update-check.mjs && node scripts/evidence-check.mjs && node scripts/source-control-check.mjs && node scripts/editor-check.mjs && node scripts/context-menu-check.mjs && node scripts/paste-check.mjs && node scripts/web-check.mjs",
     "dist:all": "npm run build && electron-builder -mwl",
     "check:signing": "node scripts/signing-check.mjs",
     "check:packaged": "node scripts/packaged-check.mjs",
     "check:source-control": "node scripts/source-control-check.mjs",
+    "check:editor": "node scripts/editor-check.mjs",
     "check:milestones": "npm run build:web && npm run check:milestones:built",
     "check:milestones:built": "node scripts/build-proof.mjs check && node scripts/milestone-check.mjs"
   },
@@ -34,6 +35,13 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@lezer/highlight": "^1.2.5",
     "@tailwindcss/vite": "^4.0.0",
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.7",
