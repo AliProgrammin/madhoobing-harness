@@ -17,7 +17,7 @@ Steps 1 and 2 of the plan that the user approved on 2026-11-12 (`.factory/plans/
 - [x] One release command sets the version, the hashes, the mirrors, the template lock and the app bundle. A read-only check runs in `npm test` and fails on a stale bundle, a stale mirror, a change with no new version, and a version with no note.
 - [x] The flaky test "verify run uses caffeinate" passes 20 of 20 runs.
 - [x] `nice npm test` exits 0 through the heavy queue (589/589 at version 33), and a blind check of this milestone passes (2026-11-12: 13 of 13 lines pass).
-- [ ] The app is reinstalled with the new harness version and the artifact zoom, and the user's agents keep running.
+- [x] The app is reinstalled with the new harness version and the artifact zoom, and the user's agents keep running. (2026-11-12: version 33 in /Applications/Harness.app, 14/14 packaged checks, signature valid, the same 6 herdr servers run after the restart.)
 
 ## Parked findings
 

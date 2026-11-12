@@ -38,6 +38,10 @@ In the app's Artifacts view, the user can zoom each artifact in and out with but
 - 540dda0 F077 board: hygiene plan page, artifact zoom ticket, D066 retired
 - 67103f4 F077 board: the hygiene plan page records the clean-ups
 - 0ff7876 F077 Zoom artifacts with buttons, keys, the wheel and a trackpad pinch
+- 127a742 F077 board: in review, xterm error parked
+- f96d291 F077 board: park the xterm error under Parked findings
+- a112df0 F077 board: the plan page records the artifact zoom
+- 34958a2 F077 board: the plan page lists each open question
 
 ## Evidence
 
