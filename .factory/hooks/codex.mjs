@@ -39,7 +39,7 @@ function tookWork(transcriptPath) {
     if (item?.type !== "CommandExecution") return false;
     const cmd = Array.isArray(item.command) ? item.command.join(" ") : String(item.command || "");
     // ./factory, factory.mjs, or the vendored .factory/cli.mjs, quoted or not.
-    took = /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +move)/.test(cmd);
+    took = /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +(?:move|done))/.test(cmd);
     return took;
   });
   return took;

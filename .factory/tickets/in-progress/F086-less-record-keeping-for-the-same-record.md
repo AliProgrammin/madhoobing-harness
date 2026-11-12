@@ -21,6 +21,18 @@ The agent spends fewer calls and commits on the board, and the decisions, ticket
 - [ ] The ticket scaffold is shorter: the goal line and the done-when list, with no empty sections.
 - [ ] The same journey after the change needs at least 30% fewer `factory` calls and at least 50% fewer board commits. Record the after numbers.
 
+## Measurements
+
+- Script: `node madhoob-harness/scripts/measure-records.mjs --journey classic|short [--harness <dir>]`.
+- Before, version 36, classic journey: 20 `factory` calls, 14 commits, 11 board commits.
+- After, version 37, short journey (`ticket done`, one report): 12 `factory` calls (40% fewer),
+  7 commits, 4 board commits (64% fewer).
+- After, version 37, classic journey: 20 calls, 4 board commits. The fold of the board-commit hook
+  alone removes the board commits; `ticket done` and one report remove the calls.
+- The journey: 1 decision, then for each of 3 tickets `next`, a move to in-progress, a stop, a
+  code commit, the checks and the review with a stop, the move to done with a stop; then the
+  report and `goal done` with a stop. The 3 `ticket new` calls are setup and do not count.
+
 ## Notes
 
 - Evidence: `compare-process.md` (30% of the main agent's calls go to records, against 7% with plain Claude; 94 of 322 commits are automatic board commits), `design-review.md`.

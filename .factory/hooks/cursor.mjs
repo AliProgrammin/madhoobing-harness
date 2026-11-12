@@ -52,7 +52,7 @@ function tookWork(transcriptPath) {
     }
     const blocks = entry?.message?.content;
     if (!Array.isArray(blocks)) return false;
-    took = blocks.some((b) => b?.type === "tool_use" && /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +move)/.test(String(b.input?.command || "")));
+    took = blocks.some((b) => b?.type === "tool_use" && /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +(?:move|done))/.test(String(b.input?.command || "")));
     return took;
   });
   return took;
