@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-12 15:58 - goal done
+Session 347d217e-32f5-48a6-a14c-c71a3d825e4e finished its goal: Steps 1 to 3 of the approved plan are built and checked as harness version 38; the rollout waits for the user
+
+## 2026-11-12 15:58
+You asked for: make the harness more efficient, better quality and good at speed
+- The 8 changes, the release command and the review skill work as harness version 38: live in this repo, not live yet in other projects; the installed app has version 33
+- Your go for the rollout to orlan-claude and Agentic-lab, then the other projects, and for a new app install
+
 ## 2026-11-12 15:05
 You asked for: what if the agent can work while it needs me ask, like it is not a full blocker; keep the notification at harness level
 - Questions do not stop the work, the stop hook sends one macOS notification, and it pushes only when it helps: live in this repo as harness version 36, not live yet in other projects or the installed app
