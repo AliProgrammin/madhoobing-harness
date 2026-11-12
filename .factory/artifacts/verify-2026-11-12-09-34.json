@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "fail",
+  "revision": "39d46163a475a41a5042f4d23d438359a9aaa19a",
+  "worktree": "dabd107e07af3ed0fe72adee9123902c61857259b6260504f32353c45ba6240f",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T09:34:55.114Z",
+  "durationMs": 98682,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "nice npm test > /tmp/b060-suite-2.out 2>&1",
+      "exitCode": 1,
+      "durationMs": 98680,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}
