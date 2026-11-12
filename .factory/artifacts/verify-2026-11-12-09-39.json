@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "08f6faeae218c64dc00207c32b11fa9a468021d6",
+  "worktree": "53c16d7863e3f4be5205299d36672bbbfe2eb67a815c75c86c7b14b2a24274ba",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T09:39:51.463Z",
+  "durationMs": 8983,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npx vitest run --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=1 > /tmp/b060-app.out 2>&1",
+      "exitCode": 0,
+      "durationMs": 8982,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}
