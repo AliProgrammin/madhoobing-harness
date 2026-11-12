@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" data-register="instrument">
+<head>
+<title>The harness is safer and remembers more. Plain Claude starts faster. Eight changes close the gap.</title>
+<link rel="stylesheet" href="kit.css" data-ve-kit>
+<style>
+  .sources code{overflow-wrap:anywhere}
+  .ve-table td:first-child{white-space:nowrap}
+  .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-5)}
+  .duo > div{border:1px solid var(--border);border-radius:var(--r-2);padding:var(--s-4)}
+  .duo h3{margin:0 0 var(--s-3)}
+  .duo ul{margin:0;padding-left:1.1em}
+  .duo li{margin-bottom:var(--s-2)}
+  @media (max-width:760px){.duo{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav class="ve-toc" aria-label="Sections"><div><a href="#ways">Two ways of working</a><a href="#score">The score</a><a href="#think">What we think</a><a href="#impact">Changes with impact</a><a href="#also">Also in the plan</a><a href="#decide">Your call</a></div><span class="pos"></span></nav>
+<main>
+  <header>
+    <p class="eyebrow">Harness against plain Claude · the way of working</p>
+    <h1>The harness is safer and remembers more. Plain Claude starts faster.</h1>
+    <p class="lead">Same brief, same owner, same week. The harness won on <b>4 of 7</b> measures of the way of working, and plain Claude on 1. Eight changes take the best of both.</p>
+    <p class="meta">2 projects, 1,627 of your messages, 251 tickets, 15 audit reports · 9 to 12 Nov 2026</p>
+  </header>
+
+  <section id="ways">
+    <div class="sec-head"><p class="ve-label caps">Two ways of working</p><h2>The harness adds a board, helper agents, a second check and a record</h2></div>
+    <figure>
+      <ve-flow label="Plain Claude. You ask, one agent plans and builds, and you check the result yourself.">
+        <ve-node id="pyou" at="1 1" sub="asks">You</ve-node>
+        <ve-node id="pag" at="2 1" sub="plans and builds" key>One agent</ve-node>
+        <ve-node id="pres" at="3 1" sub="you check it">Result</ve-node>
+        <ve-edge from="pyou" to="pag" label="asks"/>
+        <ve-edge from="pag" to="pres" label="builds"/>
+      </ve-flow>
+      <figcaption><span class="fig-n">Fig. 1</span>Plain Claude: three parts. Fast to start, and you are the only check.</figcaption>
+    </figure>
+    <figure>
+      <ve-flow label="The harness. You ask. The work becomes tickets on a board. Several agents build side by side. A second agent that never saw the work checks it. Decisions go into a record that the next session reads. A stop hook pushes an agent that stops with work left.">
+        <ve-node id="hyou" at="1 1" sub="asks">You</ve-node>
+        <ve-node id="hboard" at="2 1" sub="tickets" new>Board</ve-node>
+        <ve-node id="hag" at="3 1" sub="side by side" new key>Agents</ve-node>
+        <ve-node id="hcheck" at="3 2" sub="second agent" new>Blind check</ve-node>
+        <ve-node id="hres" at="2 2" sub="checked">Result</ve-node>
+        <ve-node id="hrec" at="1 2" sub="decisions kept" new>Record</ve-node>
+        <ve-edge from="hyou" to="hboard" label="asks"/>
+        <ve-edge from="hboard" to="hag" label="next ticket"/>
+        <ve-edge from="hag" to="hcheck" label="builds"/>
+        <ve-edge from="hcheck" to="hres" label="passes"/>
+        <ve-edge from="hres" to="hrec" label="writes"/>
+      </ve-flow>
+      <figcaption><span class="fig-n">Fig. 2</span>The harness: four added parts (dashed). Each one buys safety or memory, and each one costs time and tokens.</figcaption>
+    </figure>
+  </section>
+
+  <section id="score">
+    <div class="sec-head"><p class="ve-label caps">The score</p><h2>Harness 45, plain Claude 40, out of 70</h2></div>
+    <figure>
+      <div class="frame"><ve-stack unit="" label="Of 7 measures, the harness wins 4, 2 are equal, and plain Claude wins 1."><ve-bar value="4" hot>harness wins</ve-bar><ve-bar value="2">equal</ve-bar><ve-bar value="1">plain wins</ve-bar></ve-stack></div>
+      <figcaption><span class="fig-n">Fig. 3</span>The harness wins where a mechanism does the work: memory, checks, parallel agents.</figcaption>
+    </figure>
+    <div class="ve-table"><table>
+      <thead><tr><th>Measure</th><th class="num">Harness</th><th class="num">Plain</th><th>The fact behind it</th></tr></thead>
+      <tbody>
+        <tr><td>Memory between sessions</td><td class="num">8</td><td class="num">6</td><td>138 decisions kept, none lost. Plain: you pasted the old conversation back in.</td></tr>
+        <tr><td>Works without you</td><td class="num">7</td><td class="num">5</td><td>68% of its time in long runs with no action from you, against 45%.</td></tr>
+        <tr><td>False "done", rework</td><td class="num">6</td><td class="num">5</td><td>The second check caught 8 bugs before you saw them. Plain: you found 4 yourself.</td></tr>
+        <tr><td>Clear messages to you</td><td class="num">6</td><td class="num">5</td><td>Half the status questions from you. But it used ticket words you had to ask about.</td></tr>
+        <tr><td>Your time</td><td class="num">6</td><td class="num">6</td><td>3.8 h and 3.6 h at the keyboard. The harness gave about 4 times the code for it.</td></tr>
+        <tr><td>Token cost</td><td class="num">6</td><td class="num">6</td><td>Same cost per line. 3.65 times the total, because it built more.</td></tr>
+        <tr><td>Speed to a first result</td><td class="num">6</td><td class="num">7</td><td>First working app: 15 h with the harness, 2 h with plain Claude.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The product judge agrees: 75 against 66 out of 100, with the harness ahead on security, operation and tests, and plain Claude ahead on documentation and simplicity.</p>
+  </section>
+
+  <section id="think">
+    <div class="sec-head"><p class="ve-label caps">What we think</p><h2>Keep the harness. Its gains are real, and its costs can be cut.</h2></div>
+    <div class="duo">
+      <div><h3>Where the harness earns its cost</h3><ul>
+        <li><b>The second check.</b> 8 bugs caught for about 2.5% of the tokens.</li>
+        <li><b>The record.</b> Nothing forgotten across sessions and context resets.</li>
+        <li><b>Agents side by side.</b> 58 helper agents against 11.</li>
+        <li><b>A safer product.</b> Security 8 against 6, operation 8 against 6.</li>
+      </ul></div>
+      <div><h3>Where it loses to plain Claude</h3><ul>
+        <li><b>Slow start.</b> 15 hours to a first working app, against 2.</li>
+        <li><b>Record keeping.</b> 30% of the agent's actions, against 7%.</li>
+        <li><b>Noise.</b> 10 of 13 stop hook pushes changed nothing.</li>
+        <li><b>Your manual steps.</b> 18, against 6 to 8.</li>
+      </ul></div>
+    </div>
+    <p><b>One more fact:</b> the harness does not yet lower how often you correct the agent. It is about 10 corrections per 100 messages with it and without it. The parts with a mechanism work. The parts that are only text are often ignored. So each change below is a mechanism.</p>
+  </section>
+
+  <section id="impact">
+    <div class="sec-head"><p class="ve-label caps">Changes with impact</p><h2>Eight changes, in order of how much they give you</h2></div>
+    <div class="ve-table"><table>
+      <thead><tr><th>#</th><th>Change</th><th>The number it moves</th><th>Size</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><b>A question does not stop the work, and you get a notification.</b> The agent notes the question, does the other work, and asks in one batch.</td><td>62 h blocked on 51 questions. 83% of session time waits for you.</td><td><span class="chip warn">medium</span></td></tr>
+        <tr><td>2</td><td><b>A working result on day one.</b> The first ticket of a project is the smallest version that runs end to end.</td><td>15 h to a first working app, against 2 h.</td><td><span class="chip ok">small</span></td></tr>
+        <tr><td>3</td><td><b>The agent tries before it hands a step to you.</b> It makes its own test accounts and test data.</td><td>18 manual steps. 16 of your corrections.</td><td><span class="chip warn">medium</span></td></tr>
+        <tr><td>4</td><td><b>"Done" means the agent saw it work</b> on the real site, with a screenshot or a log.</td><td>28 corrections: it said done, and it was not.</td><td><span class="chip ok">small</span></td></tr>
+        <tr><td>5</td><td><b>Less record keeping.</b> Shorter tickets, fewer board commits, one report per goal.</td><td>30% of actions, against 7%. 94 of 322 commits are board commits.</td><td><span class="chip warn">medium</span></td></tr>
+        <tr><td>6</td><td><b>The stop hook pushes only when it helps.</b> It reads the board first and counts its own session only.</td><td>10 of 13 pushes changed nothing.</td><td><span class="chip warn">medium</span></td></tr>
+        <tr><td>7</td><td><b>Tickets that do not touch each other run side by side,</b> and two agents cannot take one ticket.</td><td>69% of agent time, only one agent runs.</td><td><span class="chip risk">large</span></td></tr>
+        <tr><td>8</td><td><b>Plain words and a real README.</b> The answer first, each new name explained once, no ticket ids in text for you.</td><td>20 corrections on long or unclear replies. "what is forge?" 3 times.</td><td><span class="chip ok">small</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>Under these sit two safety changes that you will not notice: one release command, and a backup before each project update. They come first, so the eight changes ship whole.</p>
+  </section>
+
+  <section id="also">
+    <div class="sec-head"><p class="ve-label caps">Also in the plan</p><h2>Two things you asked for this week</h2></div>
+    <div class="ve-table"><table>
+      <thead><tr><th>Item</th><th>What it is</th><th>State</th></tr></thead>
+      <tbody>
+        <tr><td>New review skill</td><td>Plans and explanations open in Plannotator, all pages at one address. Pictures first, few words. Architecture diagrams with real cloud icons are built in. It takes the place of Lavish.</td><td><span class="chip warn">in work</span> an agent builds it now</td></tr>
+        <tr><td>New editor in the app</td><td>The editor of mock A, like VS Code and light on memory, with change tracking: marks for changed lines, a Changes view by ticket and agent, revert per change, line history. It is the next document in this review.</td><td><span class="chip ok">mock ready</span> build after the eight changes</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="decide">
+    <div class="sec-head"><p class="ve-label caps">Your call</p><h2>Four decisions</h2></div>
+    <ve-ask id="go" q="Start the work on these changes?">
+      <ve-opt value="yes" default>Yes, in this order</ve-opt>
+      <ve-opt value="reorder">Yes, but I change the order in a comment</ve-opt>
+      <ve-opt value="no">Not yet</ve-opt>
+    </ve-ask>
+    <ve-ask id="first" q="Which change matters most to you?" multi>
+      <ve-opt value="1" default>1 Questions and notification</ve-opt>
+      <ve-opt value="2" default>2 Result on day one</ve-opt>
+      <ve-opt value="3">3 Agent tries first</ve-opt>
+      <ve-opt value="4">4 Done means seen</ve-opt>
+      <ve-opt value="5">5 Less record keeping</ve-opt>
+      <ve-opt value="6">6 Stop hook</ve-opt>
+      <ve-opt value="7">7 Side by side</ve-opt>
+      <ve-opt value="8">8 Plain words</ve-opt>
+    </ve-ask>
+    <ve-ask id="notify" q="Where does the notification reach you?">
+      <ve-opt value="mac" default>In the app and as a macOS notification</ve-opt>
+      <ve-opt value="phone">Also on my phone</ve-opt>
+    </ve-ask>
+    <ve-ask id="editor" q="The editor of mock A with change tracking?">
+      <ve-opt value="yes" default>Yes, build it after the eight changes</ve-opt>
+      <ve-opt value="now">Yes, and start it now beside them</ve-opt>
+      <ve-opt value="change">I want changes to the mock first</ve-opt>
+    </ve-ask>
+    <p>The limits: one project per way of working, and your choices gave the two projects a different shape. The numbers show a direction. After the changes, the same measures run again.</p>
+  </section>
+
+  <section class="sources" aria-label="Sources"><p class="ve-label caps">Sources</p>
+    <p><code>.factory/artifacts/audit-2026-11-10/</code>: <code>compare-process.md</code>, <code>compare-product.md</code>, <code>compare-features.md</code>, <code>time-study.md</code>, <code>corrections-study.md</code>, <code>session-22b77fdb.md</code>, <code>independent-review.md</code>. Every bug and every number: <code>.factory/plans/harness-audit.html</code>.</p>
+  </section>
+</main></body>
+</html>
