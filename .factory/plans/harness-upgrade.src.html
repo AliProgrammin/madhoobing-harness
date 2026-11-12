@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" data-register="blueprint">
+<head>
+<title>Each harness change takes the same safe path to your projects</title>
+<link rel="stylesheet" href="kit.css" data-ve-kit>
+<style>
+  .sources code{overflow-wrap:anywhere}
+  .ve-table td:first-child{white-space:nowrap}
+</style>
+</head>
+<body>
+<nav class="ve-toc" aria-label="Sections"><div><a href="#path">One change</a><a href="#steps">Six steps</a><a href="#rollout">Your projects</a><a href="#measure">Measure</a><a href="#safe">Safety</a></div><span class="pos"></span></nav>
+<main>
+  <header>
+    <p class="eyebrow">Harness upgrade · version 30 to 33</p>
+    <h1>Each harness change takes the same safe path to your projects</h1>
+    <p class="lead">A test fails first, the fix makes it pass, a second agent checks it, and one command releases it. <b>Your projects get a backup before any update.</b></p>
+    <p class="meta">plan of 12 Nov 2026 · nothing is changed yet</p>
+  </header>
+
+  <figure class="ve-steps" id="path">
+    <ve-flow label="A bug gets a test that fails. The fix makes the test pass. The full suite runs. A second agent that never saw the fix checks it. One release command builds the version. Each project gets a backup and then the update. Then the same studies run again.">
+      <ve-node id="bug" at="1 1" sub="from the audit" data-s="0 1" data-ref="bug">Bug</ve-node>
+      <ve-node id="test" at="2 1" sub="fails first" key data-s="0 2" data-ref="test">Test</ve-node>
+      <ve-node id="fix" at="3 1" sub="test passes" data-s="0 3" data-ref="fix">Fix</ve-node>
+      <ve-node id="suite" at="3 2" sub="all tests" data-s="0 4" data-ref="suite">Full suite</ve-node>
+      <ve-node id="blind" at="2 2" sub="second agent" data-s="0 5" data-ref="blind">Blind check</ve-node>
+      <ve-node id="rel" at="1 2" sub="one command" new data-s="0 6" data-ref="rel">Release</ve-node>
+      <ve-node id="proj" at="1 3" sub="backup first" data-s="0 7" data-ref="proj">Your project</ve-node>
+      <ve-node id="meas" at="2 3" sub="before and after" data-s="0 8" data-ref="meas">Measure</ve-node>
+      <ve-edge from="bug" to="test" label="write" data-s="0 2"/>
+      <ve-edge from="test" to="fix" label="fix" data-s="0 3"/>
+      <ve-edge from="fix" to="suite" label="run" data-s="0 4"/>
+      <ve-edge from="suite" to="blind" label="exit 0" data-s="0 5"/>
+      <ve-edge from="blind" to="rel" label="passes" data-s="0 6"/>
+      <ve-edge from="rel" to="proj" label="update" hot data-s="0 7"/>
+      <ve-edge from="proj" to="meas" label="study" data-s="0 8"/>
+    </ve-flow>
+    <div class="ve-player">
+      <ol class="ve-cap">
+        <li data-n="1/8">Each change starts from a bug or a finding with proof. The audits gave about 40.</li>
+        <li data-n="2/8">First a test that shows the bug. It must fail. A fix with no failing test is a guess.</li>
+        <li data-n="3/8">The fix is the smallest change that makes the test pass.</li>
+        <li data-n="4/8">The full test suite runs in the heavy queue. Today it has about 620 tests.</li>
+        <li data-n="5/8">At the end of each step, a second agent checks the result. It gets the goal and never the fix.</li>
+        <li data-n="6/8">One release command sets the version, the file hashes, the copies and the app bundle. Today this is 6 manual steps.</li>
+        <li data-n="7/8">Each project: a dry run, a backup of every file the update touches, the update, then a commit of harness files only.</li>
+        <li data-n="8/8">After the rollout, the time study and the corrections study run again on new sessions.</li>
+      </ol>
+      <button data-go="-1" aria-label="Previous step">←</button>
+      <button data-play>Play</button>
+      <input type="range" aria-label="Step">
+      <button data-go="1" aria-label="Next step">→</button>
+    </div>
+    <figcaption><span class="fig-n">Fig. 1</span>One change, eight stops. The release stop is new: step 2 builds it before anything else ships.</figcaption>
+  </figure>
+
+  <section id="steps">
+    <div class="sec-head"><p class="ve-label caps">Six steps</p><h2>Each step is one harness version with a clear effect</h2></div>
+    <div class="ve-table"><table>
+      <thead><tr><th>Step</th><th>What changes in the harness</th><th>What you notice</th><th>Proof before it ships</th></tr></thead>
+      <tbody>
+        <tr><td><b>1 · Today</b><br><span class="chip ok">small</span></td>
+          <td>The memory limit of 120 becomes a warning. An older harness cannot downgrade a newer project. Chrome tools are off by default. The app is reinstalled.</td>
+          <td>Decisions can be saved again. Artifact zoom works in the app. Each session loads about 30 tools less.</td>
+          <td>2 new tests. A v26 harness is refused on a v30 project.</td></tr>
+        <tr><td><b>2 · Safe releases</b><br><span class="chip ok">v31</span></td>
+          <td>One command, <code>release.mjs</code>, replaces 6 manual steps. The tests fail on a stale app bundle, a missing version or a missing note. One flaky test is fixed.</td>
+          <td>Nothing. This step protects the next ones.</td>
+          <td>5 planted release mistakes pass the tests today. All 5 must fail them.</td></tr>
+        <tr><td><b>3 · Speed and behavior</b><br><span class="chip warn">v32, the big one</span></td>
+          <td>Questions: <code>factory ask</code>, and the stop hook reads the board. The app notifies you. A live session's ticket cannot be taken. Test accounts belong to the agent. "Done" needs a real run. A working result on day one. Less record keeping. The update keeps a backup. The heavy lock is fixed.</td>
+          <td>Agents work while a question waits. You get a notification. Fewer "do this by hand" requests. Fewer false "done". A new project runs on its first day.</td>
+          <td>Each item has its test. The stop hook changes run 5 cases on a live Claude Code and a live Codex session first.</td></tr>
+        <tr><td><b>4 · True record</b><br><span class="chip ok">text only</span></td>
+          <td>About 37 old decisions are retired. 4 are rewritten to match the harness. Wrong lines in the agreement and 3 skills are fixed. The second board in the app folder goes.</td>
+          <td>Agents no longer read rules that are false. The memory has room.</td>
+          <td>The agreement tests and the wording check pass.</td></tr>
+        <tr><td><b>5 · The rest</b><br><span class="chip ok">v33</span></td>
+          <td>Security gaps: the hand-off note, ticket titles in hook text, a list of edited hooks, a pinned review tool. About 10 smaller bugs.</td>
+          <td>Little. These are rare cases.</td>
+          <td>One test per bug.</td></tr>
+        <tr><td><b>6 · Roll out, measure</b></td>
+          <td>Every project gets the new version, one at a time.</td>
+          <td>All projects behave the same.</td>
+          <td>The two studies run again. See "Measure".</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="rollout">
+    <div class="sec-head"><p class="ve-label caps">Your projects</p><h2>A project update is five moves, and running agents keep running</h2></div>
+    <figure>
+      <ve-flow label="For each project: a dry run shows what will change. A backup copies every file the update will touch. The update replaces harness files only. The harness files are committed alone. Agents read the new rules at their next session.">
+        <ve-node id="dry" at="1 1" sub="shows changes">Dry run</ve-node>
+        <ve-node id="bak" at="2 1" sub="copies files" new key>Backup</ve-node>
+        <ve-node id="upd" at="3 1" sub="harness only">Update</ve-node>
+        <ve-node id="com" at="3 2" sub="by path">Commit</ve-node>
+        <ve-node id="next" at="2 2" sub="new rules">Next session</ve-node>
+        <ve-node id="keep" at="1 2" sub="board, memory">Untouched</ve-node>
+        <ve-edge from="dry" to="bak" label="ok"/>
+        <ve-edge from="bak" to="upd" label="then"/>
+        <ve-edge from="upd" to="com" label="then"/>
+        <ve-edge from="com" to="next" label="read"/>
+      </ve-flow>
+      <figcaption><span class="fig-n">Fig. 2</span>The backup is new. Today an update can delete a project's own skill lines with no copy.</figcaption>
+    </figure>
+    <div class="ve-table"><table>
+      <thead><tr><th>Order</th><th>Projects</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>This harness repo</td><td>The harness runs on itself first.</td></tr>
+        <tr><td>2</td><td>orlan-claude, Agentic-lab</td><td>Most active. They have version 30 already.</td></tr>
+        <tr><td>3</td><td>igrafx-trial, docker-manged-agent, beyonway-surf</td><td>Active, on versions 27 and 28.</td></tr>
+        <tr><td>4</td><td>atlas-platform, cg-dev, orlan-codex</td><td>Quiet, on versions 23 to 26.</td></tr>
+        <tr><td>5</td><td>my-marketing</td><td>Last. It has no git, so it gets a full folder copy first.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="measure">
+    <div class="sec-head"><p class="ve-label caps">Measure</p><h2>Four numbers say if the upgrade worked</h2></div>
+    <div class="kpis">
+      <div class="kpi">
+        <span class="ve-label">Your messages that correct the agent</span>
+        <span class="val"><span data-count="10">10</span><span class="unit">per 100</span></span>
+        <ve-bars unit="" max="12" label="About 10 of 100 messages are corrections, with or without the harness."><ve-bar value="10" hot>harness</ve-bar><ve-bar value="11">plain</ve-bar></ve-bars>
+      </div>
+      <div class="kpi">
+        <span class="ve-label">Time to a first working app</span>
+        <span class="val"><span data-count="15">15</span><span class="unit">h</span></span>
+        <ve-bars unit="h" max="15" label="The harness project took 15 hours to a first working app. The plain project took 2 hours."><ve-bar value="15" hot>harness</ve-bar><ve-bar value="2">plain</ve-bar></ve-bars>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi">
+        <span class="ve-label">Agent actions spent on records</span>
+        <span class="val"><span data-count="30">30</span><span class="unit">%</span></span>
+        <ve-bars unit="%" max="30" label="30 percent of the main agent's actions go to record keeping with the harness, 7 percent without."><ve-bar value="30" hot>harness</ve-bar><ve-bar value="7">plain</ve-bar></ve-bars>
+      </div>
+      <div class="kpi">
+        <span class="ve-label">Hours blocked on a question</span>
+        <span class="val"><span data-count="62">62</span><span class="unit">h</span></span>
+        <ve-waffle value="83" note="17 work" label="83 of 100 session hours wait for your next message."></ve-waffle>
+      </div>
+    </div>
+    <p>These are the numbers of today. The same studies run again 2 weeks after the rollout. A number that does not move means its fix did not work, and that fix gets a second look.</p>
+  </section>
+
+  <section id="safe">
+    <div class="sec-head"><p class="ve-label caps">Safety</p><h2>What cannot happen during the upgrade</h2></div>
+    <ol>
+      <li>No version reaches a project before step 2 is done.</li>
+      <li>No project is updated without a backup of the files the update touches.</li>
+      <li>No running agent is stopped. An agent reads the new rules at its next session.</li>
+      <li>No version ships without your yes.</li>
+      <li>A bad version is undone with the backup and the version before it.</li>
+    </ol>
+    <ve-ask id="start" q="Start step 1 today?">
+      <ve-opt value="yes" default>Yes</ve-opt>
+      <ve-opt value="later">Not yet</ve-opt>
+    </ve-ask>
+    <ve-ask id="versions" q="How do the versions ship?">
+      <ve-opt value="steps" default>One version per step, each rolled to the two active projects first</ve-opt>
+      <ve-opt value="one">One big version at the end</ve-opt>
+    </ve-ask>
+    <ve-ask id="order" q="Is the project order right?">
+      <ve-opt value="yes" default>Yes, as in the table</ve-opt>
+      <ve-opt value="active">Only the active projects for now</ve-opt>
+    </ve-ask>
+  </section>
+
+  <section class="sources" aria-label="Sources"><p class="ve-label caps">Sources</p>
+    <p><code>.factory/plans/harness-audit.html</code> (all findings), <code>.factory/artifacts/audit-2026-11-10/</code> (15 reports: tests.md for the release mistakes, update-rollout.md for the update, time-study.md, corrections-study.md, compare-process.md).</p>
+  </section>
+</main></body>
+</html>
