@@ -127,6 +127,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D148 2026-11-12 - Subagents run on Opus 5.5, not on Fable 5.2
 - D149 2026-11-12 - Defaults of the stop hook in harness version 35
 - D150 2026-11-12 - Version 39 goes to every active project and into the installed app
+- D151 2026-11-12 - Plannotator plans open in the Clean look, with no dialog
 
 ## Entries
 
@@ -813,6 +814,10 @@ Agent defaults, to confirm. (1) Todo work behind running background jobs is push
 ### D150 - 2026-11-12 - Version 39 goes to every active project and into the installed app
 
 On 2026-11-12 the user said: update all and install the new version. Scope: the 9 active projects (Agentic-lab, orlan-claude, docker-manged-agent, igrafx-trial, beyonway-surf, atlas-platform, cg-dev, orlan-codex, my-marketing) and the app in /Applications. The archived projects stay as they are. Why: the agents in the old projects did not know the try-first rule and asked for a browser extension.
+
+### D151 - 2026-11-12 - Plannotator plans open in the Clean look, with no dialog
+
+On 2026-11-12 the user chose Clean for 'Choose how plans look' and wants it always. Plannotator keeps the choice in cookies of the localhost host, so the app browser sets these cookies itself. Why: the dialog came back in the app browser and stopped the review.
 
 # Try it yourself
 
