@@ -1,0 +1,22 @@
+{
+  "scope": [
+    "madhoobing-harness-ui"
+  ],
+  "result": "pass",
+  "revision": "5a4d0ebc0cf080d4d47a6c44aab7e04063591037",
+  "worktree": "27de37d2e89b17c6ac23a5df7d1a89b1af9b6c29d0591de9b24f59d7a830e583",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T10:18:53.155Z",
+  "durationMs": 9167,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npx vitest run --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=1 > /tmp/batch-a-app-full.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 9167,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

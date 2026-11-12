@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "5a4d0ebc0cf080d4d47a6c44aab7e04063591037",
+  "worktree": "30803e9d9d35b68cabf425414cdadefa1ff5a1bf75c0aab995f17401d80e4f97",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T10:17:19.959Z",
+  "durationMs": 84699,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "nice npm test > /tmp/batch-a-npm-full.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 84698,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}
