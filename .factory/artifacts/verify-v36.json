@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "a49e040575ad20e0244f656a7443441f0343e665",
+  "worktree": "7c1bb70a9395cd54f47f09f1f4134b9eac58a79f20c15f97e05c95b953c9347d",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T12:04:07.548Z",
+  "durationMs": 82317,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "nice npm test > /private/tmp/claude-501/-Users-alihussain-Documents-Projects-Madhoobing-harness/347d217e-32f5-48a6-a14c-c71a3d825e4e/scratchpad/v36-npm-test.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 82316,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

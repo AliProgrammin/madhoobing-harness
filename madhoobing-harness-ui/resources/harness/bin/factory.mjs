@@ -1749,13 +1749,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "35";
+const VERSION = "36";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  36: "The stop hook asks about a checked background job again only after twice as long, so a job that hangs later is still found.",
   35: "factory ask records a question that belongs to no ticket; next then hands out only free work in the goal, and --blocks-goal leaves nothing to build; the stop hook pushes free work once for a batch of questions, shows the question when nothing else is free and sends one system notification (notify: off turns it off); the stop hook pushes todo work behind a running job, counts only the moves of its own session, says the full push once for each board state, does not ask again about a job the agent checked, never runs a real next when the peek fails, and allows the stop on any error; only the session that set a pause, a person or goal continue lifts it; the Codex hook needs no git repository",
   34: "a new milestone file has a Runs end to end line and next asks for the smallest end-to-end slice first; ticket wait --tried records what the agent tried, and status, next and report show it; a move to done warns when a Done-when line names an environment and the ticket links no evidence; the simple-english lint has --reply for a reply with no answer first and a name with no explanation; create writes no README and next reminds the agent to write a product README after the first milestone end; the agreement is shorter, with the host wiring and the hill-climb detail in the harness-cli skill",
   33: "one release command, madhoob-harness/scripts/release.mjs, makes a harness release, and its --check fails on a half release; the pre-push hook prints what the check finds in the harness repository",
@@ -2300,6 +2301,7 @@ const SHIPPED_HOOK_HASHES = [
   "bd770acae4b9b644c2fd251e06b0684b8135b4d57627bb5e5d3cfa1186cdb562", // .factory/hooks/engine.mjs
   "cdddae08aded3c71010368b13879bbe40b2c120109e3488b47511fc9ccd5895d", // .factory/hooks/engine.mjs
   "d32395c657e8730f5ff60bad12d3550dce42dfccfc23a334f112d37a2bf5ad48", // .factory/hooks/engine.mjs
+  "e4a0c7597a6240b4f7c27358fcb8e268ea79fd890a5cc5d9f4a39724e6044ec8", // .factory/hooks/engine.mjs
   "f625d27461919c7260395e6826db59a962407f8b1785fea6758254c4b433a25d", // .factory/hooks/engine.mjs
   "13bafc31fcd601e33e1d233b3048d3c1c1126f9b61a976ccbc80857868eeceb2", // .factory/hooks/verify-reminder.mjs
   "33dfd3c12360e1887c6472de8e621add221720ac78eb57daea64667c87809905", // .factory/hooks/verify-reminder.mjs

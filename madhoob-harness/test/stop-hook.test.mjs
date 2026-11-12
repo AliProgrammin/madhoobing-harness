@@ -805,7 +805,7 @@ test("B062: todo work behind a running background job that is not late is still 
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work: dev server/);
 });
 
-test("B062: a job the agent checked after a late push and left running is not pushed again for its timeout", () => {
+test("B062: a job the agent checked and left running is asked about again only after twice as long", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   const started = JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "ssm tunnel", run_in_background: true, timeout: 600_000 } }] } });
@@ -817,9 +817,16 @@ test("B062: a job the agent checked after a late push and left running is not pu
   assert.equal(hook(dir, bg)?.decision, "block", "past its timeout: check it");
   // The agent checked it and left it running: that turn ends with the job still there.
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/);
+  // 11 minutes after the check: inside the doubled wait of 20 minutes, so no false alarm.
+  backdate(dir, "test", 11 * 60_000);
+  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "a healthy job is not a false alarm");
+  // 22 minutes after the check: a job that hangs later is still found.
+  backdate(dir, "test", 11 * 60_000);
+  assert.equal(hook(dir, bg)?.decision, "block", "asked again after twice the timeout");
+  // The next wait is 40 minutes: 33 minutes after the second check is still quiet.
   for (let i = 0; i < 3; i++) {
     backdate(dir, "test", 11 * 60_000);
-    assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "a healthy job is not a false alarm");
+    assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "the wait doubles after each check");
   }
   // A new job still gets its own timeout check.
   const build = { id: "b2", type: "subagent", status: "running", description: "build" };
@@ -828,7 +835,8 @@ test("B062: a job the agent checked after a late push and left running is not pu
   const r = hook(dir, { transcript_path, background_tasks: [tunnel, build] });
   assert.equal(r?.decision, "block");
   assert.match(r.reason, /Background job build has run past/);
-  assert.doesNotMatch(r.reason, /tunnel/);
+  // 61 more minutes also pass the tunnel's doubled wait of 40 minutes, so it is named too.
+  assert.match(r.reason, /Background job tunnel has run past/);
 });
 
 test("B062: .codex/hooks.json runs the hook in a project with no git repository, and in its subfolder", () => {

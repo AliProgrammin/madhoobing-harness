@@ -316,7 +316,8 @@ function decideBoard(input) {
   //
   // The push asks the agent to check the job and to stop it when it hangs. A job that still
   // runs at the end of that turn is one the agent checked and kept: a healthy server or
-  // tunnel. It is not pushed for its timeout again, so a long-lived job is no false alarm.
+  // tunnel. Each check doubles the time to the next one, so a long-lived job is asked about
+  // rarely, and a job that hangs later is still found.
   const jobs = Array.isArray(input.backgroundJobs) ? input.backgroundJobs : [];
   const jobClock = path.join(stateDir, `keep-going-jobs-${session}`);
   const jobChecks = path.join(stateDir, `keep-going-checked-${session}`);
@@ -334,13 +335,14 @@ function decideBoard(input) {
     try {
       pushed = JSON.parse(fs.readFileSync(jobChecks, "utf8")) || {};
     } catch {}
+    // The number of checks each job had. Each one doubles the wait for the next.
     const checks = {};
-    for (const job of jobs) if (pushed[job.id]) checks[job.id] = "healthy";
+    for (const job of jobs) if (Number(pushed[job.id]) > 0) checks[job.id] = Number(pushed[job.id]);
     const limit = (job) => Number(job.timeoutMs) || JOB_TIMEOUT_MS;
-    const late = jobs.filter((job) => !checks[job.id] && now - clock[job.id] >= limit(job));
+    const late = jobs.filter((job) => now - clock[job.id] >= limit(job) * 2 ** (checks[job.id] || 0));
     for (const job of late) {
       clock[job.id] = now;
-      checks[job.id] = "pushed";
+      checks[job.id] = (checks[job.id] || 0) + 1;
     }
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(jobClock, JSON.stringify(clock));
@@ -350,7 +352,7 @@ function decideBoard(input) {
         kind: "push",
         reason: late
           .map((job) => `Background job ${job.description || job.id} has run past its timeout of ${Math.round(limit(job) / 60_000)} min.`)
-          .concat("Check its output now. If it hangs, stop it, fix the cause and run it again. If it is healthy, leave it running: this hook does not ask about it again.")
+          .concat("Check its output now. If it hangs, stop it, fix the cause and run it again. If it is healthy, leave it running: this hook asks again only after twice as long.")
           .join("\n"),
       };
     }
