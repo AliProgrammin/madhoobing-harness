@@ -1,0 +1,22 @@
+---
+id: F080
+title: A new project has a working result on its first day
+milestone: M19
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+The first work of a new project is the smallest version that runs end to end, and the agent runs it. The project grows from there.
+
+## Done when
+
+- [ ] The agreement and the `grill` skill say: the first ticket of a new goal with nothing runnable is the smallest end-to-end slice (one path a user can run), before any platform, pipeline or second service. The reason is in the text.
+- [ ] A mechanism backs it: a milestone file has a line "Runs end to end: <command or url>" in its scaffold, and `./factory next` on a milestone with no done ticket and an empty line says so in its hint. Proved by a test.
+- [ ] The agreement byte cap test and the lint pass.
+
+## Notes
+
+- Evidence: compare-process.md. First working app after 15 h with the harness, 2 h with plain Claude, from the same brief.
