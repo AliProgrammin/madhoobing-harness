@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-12 13:20
+You asked for: the 8 changes: a result on day one, the agent tries first, done means seen, plain words
+- Batch A works as harness version 34: live in this repo, not live yet in other projects or the installed app
+- Batch B: questions that do not stop the work, the notification and the stop hook
+
 ## 2026-11-12 12:59 - F077
 You asked for: i want ability to zoom in and out in artifacts and use mouse gestures
 - Artifact zoom with buttons, keys, wheel and pinch: live in the installed Harness app, with harness version 33

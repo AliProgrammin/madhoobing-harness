@@ -26,3 +26,9 @@ The user reads short replies in plain words, and a project keeps a real README.
 ## Commits
 
 - 1c2acfa F080 F081 F082 F083 board: milestone M19, batch A tickets
+- 7fd077b F080 F081 F082 F083 Harness version 34: guidelines with a mechanism behind each one
+- f7b746e F080 F081 F082 F083 Record the verification receipts of harness version 34
+
+## Checks
+
+- 2026-11-12 green: my test in a temp project: the mechanism prints its hint or warning and the command still works, ./factory verify run --heavy nice npm test exit 0, 614 tests (agent run); app vitest exit 0, 181, node madhoob-harness/scripts/release.mjs --check exit 0 at version 34 (my run)
