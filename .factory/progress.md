@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-12 12:59 - F077
+You asked for: i want ability to zoom in and out in artifacts and use mouse gestures
+- Artifact zoom with buttons, keys, wheel and pinch: live in the installed Harness app, with harness version 33
+- Step 3 of the plan: the 8 changes
+
 ## 2026-11-12 12:57 - F079
 You asked for: release guards do not hold, a half release passes the tests
 - One release command and a check in npm test that fails on a half release: live in this repo, used for release 33
