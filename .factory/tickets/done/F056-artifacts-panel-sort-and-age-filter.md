@@ -5,6 +5,7 @@ milestone:
 blocked-by: []
 waiting-on:
 owner: agent
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -31,7 +32,10 @@ You can order the artifacts panel by date, name or size, each way, and narrow it
 ## Commits
 
 - fbc23e8 F056 Artifacts panel: sort by date, name or size, and filter by age
+- 04ecaff F056 board: in review
+- db21aea C033 Install the Harness app with F054, F056, F057 and F058
 
 ## Checks
 
 - 2026-10-23 green: nice npx vitest run --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=1 (madhoobing-harness-ui) 162/162, nice npm run typecheck (madhoobing-harness-ui)
+- 2026-11-12 green: app vitest exit 0, 181/181 on 2026-11-12 (the suite holds this ticket's tests), each Done-when line is checked, and the feature is live in the installed app since 2026-10-25; the app was installed again on 2026-11-12

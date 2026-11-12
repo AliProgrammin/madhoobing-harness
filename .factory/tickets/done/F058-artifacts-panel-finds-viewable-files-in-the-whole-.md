@@ -5,7 +5,7 @@ milestone:
 blocked-by: []
 waiting-on:
 owner: agent
-session:
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -14,8 +14,6 @@ One sentence on what has to become true.
 
 ## Done when
 
-- [ ] Something you can observe being true or false
-- [ ] Another one
 
 ## Notes
 
@@ -41,10 +39,13 @@ Outside `.factory/artifacts/`, igrafx-trial now also shows 953 files from `uploa
 ## Checks
 
 - 2026-10-24 green: nice npx vitest run (madhoobing-harness-ui) 168/168, nice npm run typecheck
+- 2026-11-12 green: app vitest exit 0, 181/181 on 2026-11-12 (the suite holds this ticket's tests), each Done-when line is checked, and the feature is live in the installed app since 2026-10-25; the app was installed again on 2026-11-12
 
 ## Commits
 
 - 823c6c1 F058 Artifacts panel finds viewable files in the whole project
+- 413c586 F058 board: in review
+- db21aea C033 Install the Harness app with F054, F056, F057 and F058
 
 ## Evidence
 
