@@ -15,6 +15,8 @@ The harness skill `plan-review` shows plans and explanations in Plannotator, wit
 ## Done when
 
 - [ ] `templates/basic/.claude/skills/plan-review/SKILL.md` is rewritten for Plannotator: one session per review with every page in it (`plannotator annotate <files> --gate --json`), a fixed port (4390, then 4391 to 4399 when busy) through `PLANNOTATOR_PORT`, `PLANNOTATOR_SHARE=disabled`, no Inbox, no plugin, no hook. A short markdown plan is the default page. A visual page uses the `visual-explainer` skill when it is installed. The standard: the reader understands the page in about 10 seconds.
+- [ ] The skill routes by content. A plan: a short markdown plan. An explanation of how something works: a visual page with the `visual-explainer` skill. A system, cloud or network architecture: a diagram with real provider icons from the embedded `architecture-diagrams` tool, placed in the page as an SVG. Each route ends in the same single Plannotator session.
+- [ ] The user's `architecture-diagrams` skill (`~/.claude/skills/architecture-diagrams`, the user's own, from beyon-graphify) is embedded in the skill folder as `plan-review/architecture-diagrams/` without its `.venv`: `SKILL.md` as a reference file, `scripts/`, `src/` and `docs/`. Its Python environment is made on first use inside the project at `.factory/state/architecture-diagrams/.venv` (gitignored), never globally. When `dot` (Graphviz) is missing, the skill names `brew install graphviz` and falls back to a `visual-explainer` flow drawing. Proved by one real diagram rendered in a temp project.
 - [ ] When the `plannotator` binary is missing, the skill names the install command (`curl -fsSL https://plannotator.ai/install.sh | bash -s -- --minimal`) and hands over the file path. The harness installs nothing (D015).
 - [ ] The agent reads the JSON result of the command: `approved` means go, `annotated` means apply each comment and open the same session again. The skill says how to run it under Claude Code (background job with a timeout) and under Codex (foreground).
 - [ ] `AGENTS.md` ("Pages stay on this machine" and the skills list), the `browser` skill, the `grill` skill, the marketing template and the CLI help name Plannotator and no longer name Lavish.
@@ -24,6 +26,8 @@ The harness skill `plan-review` shows plans and explanations in Plannotator, wit
 - [ ] A dry run of `factory update` on a clone of orlan-codex (v23) and of beyonway-surf (v27) shows the hook removal and no loss of project content.
 
 ## Notes
+
+- 2026-11-12 The user added: "i think it is also great to embed this skill /architecture-diagrams in the skill that we are creating instead of lavish".
 
 - Decision: the entry that superseded D027 on 2026-11-12. Read it first: `./factory memory list | tail -3`.
 - Not in this ticket: the Lavish panel of the app (`madhoobing-harness-ui/src/core/lavish.ts`, Dashboard, store). The app keeps working with no Lavish session. A follow-up ticket replaces the panel.
