@@ -5,6 +5,7 @@ milestone: M19
 blocked-by: []
 waiting-on:
 owner: agent
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -21,3 +22,7 @@ The user reads short replies in plain words, and a project keeps a real README.
 ## Notes
 
 - Evidence: corrections-study.md (20 corrections on long or unclear replies), session-22b77fdb.md ("what is forge" 3 times), compare-product.md (the root README of the harness project is the harness template).
+
+## Commits
+
+- 1c2acfa F080 F081 F082 F083 board: milestone M19, batch A tickets

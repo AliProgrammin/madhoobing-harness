@@ -5,6 +5,7 @@ milestone: M19
 blocked-by: []
 waiting-on:
 owner: agent
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -21,3 +22,7 @@ Before a step goes to the user, the agent tries its own tools and says what fail
 ## Notes
 
 - Evidence: session-22b77fdb.md (the agent asked the user 5 times in 7 hours to make test data: "I do not type passwords into sites" was no rule), corrections-study.md (16 corrections), compare-process.md (18 manual steps against 6 to 8).
+
+## Commits
+
+- 1c2acfa F080 F081 F082 F083 board: milestone M19, batch A tickets

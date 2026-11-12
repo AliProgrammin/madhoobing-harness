@@ -5,6 +5,7 @@ milestone: M19
 blocked-by: []
 waiting-on:
 owner: agent
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -20,3 +21,7 @@ The first work of a new project is the smallest version that runs end to end, an
 ## Notes
 
 - Evidence: compare-process.md. First working app after 15 h with the harness, 2 h with plain Claude, from the same brief.
+
+## Commits
+
+- 1c2acfa F080 F081 F082 F083 board: milestone M19, batch A tickets

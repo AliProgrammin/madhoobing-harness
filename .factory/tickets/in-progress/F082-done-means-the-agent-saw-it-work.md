@@ -5,6 +5,7 @@ milestone: M19
 blocked-by: []
 waiting-on:
 owner: agent
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -20,3 +21,7 @@ A ticket for something a user sees is done only after the agent saw it work on t
 ## Notes
 
 - Evidence: corrections-study.md (28 corrections: it said done and it was not), session-22b77fdb.md (the live app was checked with curl only; the user found that every browser form failed).
+
+## Commits
+
+- 1c2acfa F080 F081 F082 F083 board: milestone M19, batch A tickets
