@@ -8,7 +8,6 @@
 // (openai/codex#37937). The budget below is the only guard against the second.
 import fs from "node:fs";
 import { beat, decide, findRoot, markLimited, scanLines } from "./engine.mjs";
-import { lavishDecision } from "./codex-lavish.mjs";
 
 // Codex has no cap of its own on continuations, so this budget is load-bearing here, not a
 // politeness before a forced hand-back.
@@ -69,7 +68,6 @@ if (limits?.rate_limit_reached_type) {
 }
 
 const decision = decide({
-  ownedWait: await lavishDecision(input, findRoot(input.cwd)),
   // Codex raises SubagentStop for a subagent's end, never Stop, so a Stop here is the main
   // thread's and never a child's. Recorded rather than assumed: if that changes, a subagent
   // could be held open here.

@@ -18,7 +18,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 
 // How many stops in a row may pass silently on background work before an unmoved board
@@ -133,36 +132,16 @@ export function decide(input) {
   // A session that never took work is not abandoning any. Questions and read-only looks end
   // when they end - another session may hold the same board. Only a session that ran `next`
   // or moved a ticket has a loop to be held to. The adapter answers this from its host.
-  if (!input.tookWork && !input.ownedWait) return ALLOW;
+  if (!input.tookWork) return ALLOW;
 
   const root = findRoot(input.cwd);
-  if (!root && !input.waitStateDir) return ALLOW;
-  if (root && !input.waitStateDir && !fs.existsSync(path.join(root, ".factory", "cli.mjs"))) return ALLOW;
+  if (!root) return ALLOW;
+  const cli = path.join(root, ".factory", "cli.mjs");
+  if (!fs.existsSync(cli)) return ALLOW;
 
   // The user's stop wins over the board, every time. `factory pause` writes this file and the
   // next `factory next` clears it - the loop stays quiet in between.
-  if (root && fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) return ALLOW;
-
-  // A host with no background wake path must collect its owned wait before Stop.
-  // This is independent of board work: a plan review can precede every ticket.
-  if (input.ownedWait) {
-    const key = createHash("sha256").update(String(input.sessionId)).digest("hex");
-    const file = path.join(input.waitStateDir || path.join(root, ".factory", "state"), `owned-wait-${key}.json`);
-    let saved = {};
-    try { saved = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
-    const signature = input.ownedWait.signature;
-    const count = saved.signature === signature ? Number(saved.count) || 0 : 0;
-    // A fresh receipt resets the fuse. An unavailable handle cannot loop forever. A wait with
-    // one thing left to collect says so with tries.
-    if (count >= (Number(input.ownedWait.tries) || 3)) return ALLOW;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ signature, count: count + 1 }));
-    return { kind: "push", reason: input.ownedWait.reason };
-  }
-
-  if (!root || !input.tookWork) return ALLOW;
-  const cli = path.join(root, ".factory", "cli.mjs");
-  if (!fs.existsSync(cli)) return ALLOW;
+  if (fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) return ALLOW;
 
   // Runtime scratch belongs to the harness, not to any host's own directory.
   const stateDir = path.join(root, ".factory", "state");

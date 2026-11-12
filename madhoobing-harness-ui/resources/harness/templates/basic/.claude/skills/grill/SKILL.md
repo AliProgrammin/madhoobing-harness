@@ -66,7 +66,8 @@ the milestone (`factory help target`):
 - the tools and the access: GPU, Blender, a browser;
 - the plateau limit (default 5 runs) and a run cap.
 
-Use `plan-review` to show the plan locally and get one approval. Keep pages on this machine.
+Use `plan-review` to show the plan in one Plannotator review and get one approval. Keep pages
+on this machine.
 In unattended cloud mode, write the plan into the ticket, record questions with `ticket wait`,
 and follow the approved scope; there is no person present to approve.
 

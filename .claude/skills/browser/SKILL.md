@@ -1,6 +1,6 @@
 ---
 name: browser
-description: Put a page in front of the user - a review session, the running app, a report - by handing the url to whatever is showing this project rather than launching a browser yourself. Use when a tool prints a url, when opening Lavish, when showing the app you just built, or any time the user should look at something.
+description: Put a page in front of the user - a review session, the running app, a report - by handing the url to whatever is showing this project rather than launching a browser yourself. Use when a tool prints a url, when opening a Plannotator review, when showing the app you just built, or any time the user should look at something.
 menu: putting a page in front of the user instead of printing its url
 order: 7
 harness: true
@@ -22,7 +22,7 @@ safe to do every time, and there is no environment to check first.
 
 ## Do it whenever a url is worth looking at
 
-- A **Lavish** session you just opened or reopened.
+- A **Plannotator** review you just opened. The `plan-review` command does this for you.
 - The **app you are building**, once it serves something.
 - A report, a coverage page, a rendered diagram, a preview build.
 
@@ -41,7 +41,7 @@ somewhere else, which is how a review session ends up in a window nobody is look
 Where the tool insists on launching one, tell it to stop:
 
 ```
-lavish-axi <file> --no-open        # and it prints the url to hand over
+plannotator annotate <file> --browser none   # and it prints the url to hand over
 ```
 
 **Done when:** the page opened where the user is already looking.

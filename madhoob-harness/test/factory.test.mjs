@@ -1216,7 +1216,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 16, "the template ships sixteen hook files");
+  assert.equal(hooks.length, 15, "the template ships fifteen hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
@@ -3529,6 +3529,71 @@ test("uninstall takes the retired stop hook out too", () => {
   json(["uninstall", dir, "--force"]);
   assert.ok(!fs.existsSync(path.join(dir, ".claude")), "nothing of the harness is left under .claude");
   assert.ok(!fs.existsSync(path.join(dir, ".factory")));
+});
+
+// The layout through version 30: codex.mjs imported codex-lavish.mjs, which held a Codex stop
+// open for a Lavish review. F078 retired it with Lavish. update takes the helper and the import
+// out together, and touches nothing the project wrote.
+function lavishLayout(dir) {
+  const fixtures = path.join(path.dirname(CLI), "../test/fixtures");
+  fs.copyFileSync(path.join(fixtures, "codex-lavish-v30.mjs"), path.join(dir, ".factory/hooks/codex-lavish.mjs"));
+  fs.copyFileSync(path.join(fixtures, "codex-v30.mjs"), path.join(dir, ".factory/hooks/codex.mjs"));
+  return dir;
+}
+
+function codexStopRuns(dir) {
+  try {
+    execFileSync(process.execPath, [path.join(dir, ".factory/hooks/codex.mjs")], {
+      cwd: dir, env: cleanEnv(), stdio: ["pipe", "pipe", "pipe"],
+      input: JSON.stringify({ session_id: "cx", cwd: dir, hook_event_name: "Stop", transcript_path: path.join(dir, "none.jsonl") }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test("F078: update removes the Codex Lavish hook and its import, and leaves the project's own hooks alone", () => {
+  const dir = lavishLayout(project());
+  const mine = path.join(dir, ".factory/hooks/mine.mjs");
+  fs.writeFileSync(mine, "// the project's own hook\n");
+  const codexHooks = path.join(dir, ".codex/hooks.json");
+  const own = JSON.parse(fs.readFileSync(codexHooks, "utf8"));
+  own.hooks.Stop.push({ hooks: [{ type: "command", command: "echo mine" }] });
+  fs.writeFileSync(codexHooks, JSON.stringify(own, null, 2) + "\n");
+  const ownText = fs.readFileSync(codexHooks, "utf8");
+
+  const dry = json(["update", dir, "--dry-run"]);
+  assert.deepEqual(dry.data.retired, [".factory/hooks/codex-lavish.mjs"], "a dry run names the removal");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/hooks/codex-lavish.mjs")), "and removes nothing");
+
+  const text = run(["update", dir]).stdout;
+  assert.match(text, /\.factory\/hooks\/codex-lavish\.mjs removed - plan-review uses Plannotator, which needs no hook/);
+  assert.ok(!fs.existsSync(path.join(dir, ".factory/hooks/codex-lavish.mjs")), "the old file is gone");
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, ".factory/hooks/codex.mjs"), "utf8"), /lavish/i, "and so is its import");
+  assert.ok(codexStopRuns(dir), "the Codex stop hook runs without the file");
+  assert.equal(fs.readFileSync(mine, "utf8"), "// the project's own hook\n", "the project's own hook file is untouched");
+  assert.equal(fs.readFileSync(codexHooks, "utf8"), ownText, "the project's own Codex wiring is untouched");
+  assert.equal(json(["update", dir]).data.updated, false, "a second update finds nothing to do");
+});
+
+test("F078: update keeps an edited Codex Lavish hook and says so", () => {
+  const dir = lavishLayout(project());
+  fs.appendFileSync(path.join(dir, ".factory/hooks/codex-lavish.mjs"), "\n// mine\n");
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.hooks[".factory/hooks/codex-lavish.mjs"], "kept-yours");
+  assert.ok(r.data.kept.includes(".factory/hooks/codex-lavish.mjs"));
+  assert.ok(fs.existsSync(path.join(dir, ".factory/hooks/codex-lavish.mjs")));
+});
+
+test("F078: update keeps the Codex Lavish hook that an edited codex.mjs still imports", () => {
+  const dir = lavishLayout(project());
+  fs.appendFileSync(path.join(dir, ".factory/hooks/codex.mjs"), "\n// mine\n");
+  const r = json(["update", dir]);
+  assert.equal(r.data.surfaces.hooks[".factory/hooks/codex.mjs"], "kept-yours");
+  assert.equal(r.data.surfaces.hooks[".factory/hooks/codex-lavish.mjs"], "kept-yours", "the import of the project's hook still resolves");
+  assert.ok(r.data.kept.includes(".factory/hooks/codex-lavish.mjs"));
+  assert.ok(codexStopRuns(dir), "the project's edited Codex hook still runs");
 });
 
 test("update merges settings additively", () => {

@@ -21,7 +21,6 @@
     "dist:all": "npm run build && electron-builder -mwl",
     "check:signing": "node scripts/signing-check.mjs",
     "check:packaged": "node scripts/packaged-check.mjs",
-    "check:codex-lavish": "node scripts/codex-lavish-check.mjs",
     "check:source-control": "node scripts/source-control-check.mjs",
     "check:milestones": "npm run build:web && npm run check:milestones:built",
     "check:milestones:built": "node scripts/build-proof.mjs check && node scripts/milestone-check.mjs"

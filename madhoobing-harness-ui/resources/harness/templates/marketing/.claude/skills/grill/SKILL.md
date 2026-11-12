@@ -32,7 +32,7 @@ Resolve conflicting claims before using them. Missing data stays unknown. Keep c
 separate from examples and assumptions. Save durable decisions with `factory memory add`.
 
 Agree the brief in chat. Save it in the ticket or campaign folder. For creative work, show a local
-preview or concept when it will help the user choose. No hosted review page or Lavish setup is required.
+preview or concept when it will help the user choose. No hosted review page or Plannotator setup is required.
 
 Write observable Done-when lines with the deliverable and its check. A plan needs supported
 assumptions and valid totals. A live campaign also needs the named account, limits, and execution scope.

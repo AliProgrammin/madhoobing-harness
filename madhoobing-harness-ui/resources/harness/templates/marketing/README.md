@@ -6,7 +6,7 @@ Open this folder in Codex, Claude Code, OpenCode, Cursor, or another agent. Ask:
 
 Run `marketing-setup` before the first task that needs product or audience facts. It creates `.agents/product-marketing.md` after the user provides the facts. Run `marketing-work` for each request. Use `marketing-operations` when the work includes spend, suppliers, events, public relations, sponsorships, or internal communications.
 
-No company details are prefilled. Setup reads existing material when available and asks for the missing facts. It can start from conversation alone. No account or secret is required. Plans and reviews stay in the project and chat. Lavish is not required.
+No company details are prefilled. Setup reads existing material when available and asks for the missing facts. It can start from conversation alone. No account or secret is required. Plans and reviews stay in the project and chat. Plannotator is not required.
 
 The factory CLI needs Node.js 18 or later. Run `./factory help` for board commands. Company facts go in `.agents/product-marketing.md`, decisions in `.factory/memory.md`, plans in `plans/`, brand files in `brand/`, and campaign work in `campaigns/<name>/`. The agent creates these folders as needed.
 

@@ -223,14 +223,14 @@ implementation plan. The orchestrator sends it. A subagent never spawns its own 
 A required outcome that still fails must be reported as incomplete.
 
 ## Pages stay on this machine
-Serve each page for the user locally. Plans and comparisons go through Lavish
-(`npx -y lavish-axi`). Mocks are files under `.factory/artifacts/`. The `browser` skill hands
+Serve each page locally. Plans and explanations go through Plannotator
+(`plannotator annotate`). Mocks are files under `.factory/artifacts/`. The `browser` skill hands
 over the url. The user
 annotates the page, the project keeps it, and no project content leaves the machine.
 
 Do not publish a page to a host: not to claude.ai as an Artifact, not to a gist, and not to a
 share service. That sends project content to a third party. This rule holds with or without the
-review gates. It also holds for a missing skill. Without `plan-review`, still use Lavish, and tell
+review gates. It also holds for a missing skill. Without `plan-review`, still use Plannotator, and tell
 the user that the skill is missing.
 
 ## External state
