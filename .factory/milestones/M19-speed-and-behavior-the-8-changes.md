@@ -32,3 +32,5 @@ Step 3 of the plan approved on 2026-11-12 (`.factory/plans/harness-vs-plain.html
 - 2026-11-12 (blind check, low) `status` shows "in progress: nothing" while a ticket is in in-review.
 - 2026-11-12 (blind check, note) The `AGENTS.md` that `init` writes is 21,605 bytes with its skills list, over the 19,930 that the test holds for the template body.
 - 2026-11-12 (blind check, note) The kill guard and the board commit hook run under Claude Code only. Cursor has its own limit of 4 pushes.
+- 2026-11-12 The user's go ("plz fix that"): version 39 is in orlan-claude (commit d59ce76c there, backup in its `.factory/state/update-backup-2026-11-12`). `--chrome` is removed from the `ccw` function in `~/.zshrc` (backup `~/.zshrc.bak-2026-11-12-chrome`). Agentic-lab and the other projects still wait for the user's go.
+- 2026-11-12 orlan-claude had the version 33 update in its files with no commit. The app carries version 33, so the app or an agent there ran the update. The "update applied but not committed" pattern is still open: the update must commit its own files or `next` must warn.
