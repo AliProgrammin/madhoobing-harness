@@ -6,8 +6,10 @@
 export interface Range { a0: number; a1: number; b0: number; b1: number }
 export type Kind = 'add' | 'del' | 'mod'
 
-/** A missing file has no lines; an empty file has one empty line, as git counts it. */
-export const lines = (text: string | null): string[] => (text === null ? [] : text.split('\n'))
+import { gitLines } from '../../../shared/lines'
+
+/** The lines of a text as git counts them: see shared/lines.ts. */
+export const lines = gitLines
 export const kindOf = (h: Range): Kind => (h.a0 === h.a1 ? 'add' : h.b0 === h.b1 ? 'del' : 'mod')
 
 /** Past this many edits the diff stops looking for the shortest script and shows the rest as

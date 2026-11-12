@@ -421,3 +421,8 @@
 /* the app's .stat is a dashboard tile: here it is a pair of counts */
 .fx .stat{padding:0;border:0;background:none;border-radius:0;min-width:0}
 .fx .cv-eyebrow .cv-by{letter-spacing:0;text-transform:none}
+/* An icon is never the target of a click: a re-render can replace the paths inside it
+   between mousedown and mouseup, and then the browser drops the click on its button. */
+.fx svg{pointer-events:none}
+.fx .cv-tools{flex:none;display:flex;justify-content:flex-end;padding:6px 8px 0}
+.fx .sb-live{color:var(--text-2)}

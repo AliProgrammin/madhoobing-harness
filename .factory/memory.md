@@ -128,8 +128,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D149 2026-11-12 - Defaults of the stop hook in harness version 35
 - D150 2026-11-12 - Version 39 goes to every active project and into the installed app
 - D151 2026-11-12 - Plannotator plans open in the Clean look, with no dialog
-- D152 2026-11-12 - The Files editor shows an uncommitted edit as agent unknown
 - D153 2026-11-12 - The Files editor saves on Cmd+S, not on blur
+- D154 2026-11-12 - The Files editor names the agent of an uncommitted edit from its transcript
 
 ## Entries
 
@@ -821,13 +821,15 @@ On 2026-11-12 the user said: update all and install the new version. Scope: the 
 
 On 2026-11-12 the user chose Clean for 'Choose how plans look' and wants it always. Plannotator keeps the choice in cookies of the localhost host, so the app browser sets these cookies itself. Why: the dialog came back in the app browser and stopped the review.
 
-### D152 - 2026-11-12 - The Files editor shows an uncommitted edit as agent unknown
-
-Git records no agent for an edit before commit, and the board records no file per ticket. So the Changes view groups uncommitted files under 'Agent unknown'. Committed changes group by the ticket id at the start of the commit subject, or by git author. Default taken by the M20 build on 2026-11-12; change it only with a real record of which session wrote which file.
-
 ### D153 - 2026-11-12 - The Files editor saves on Cmd+S, not on blur
 
 The old Files panel saved a text file when the text box lost focus. The mock A editor keeps unsaved edits per tab (dirty dot, its own gutter mark) and saves on Cmd+S or the Save menu item, as VS Code does by default. A tab with unsaved edits asks before it closes. Default taken by the M20 build on 2026-11-12.
+
+### D154 - 2026-11-12 - The Files editor names the agent of an uncommitted edit from its transcript
+
+Each uncommitted changed file goes to the agent session whose last successful Edit, Write, MultiEdit or NotebookEdit (Claude Code) or apply_patch (Codex) wrote it, read from the session transcripts of the open project, when the file did not change after that write. Its ticket is the last ticket that session moved to in-progress before the write, when the board still gives the ticket to that session. Other edits go to 'Not from a ticket'. Attribution is per file, not per hunk; an edit made through a shell command is not seen. Decided in M20 fix round 1 on 2026-11-12.
+
+Supersedes: D152
 
 # Try it yourself
 

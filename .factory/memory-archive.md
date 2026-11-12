@@ -191,3 +191,9 @@ Superseded by: D138
 2026-11-08: the user wants the full e2e suite to run on the laptop and the stack to close after the run. It must wait its turn with the heavy checks of the other projects on the laptop. So an agent runs the stack start, the full e2e and the stack stop as one ./factory verify run --heavy command. While it waits, it runs the light checks and continues other work. Applies to every harness project from version 30.
 
 Superseded by: D143
+
+### D152 - 2026-11-12 - The Files editor shows an uncommitted edit as agent unknown
+
+Git records no agent for an edit before commit, and the board records no file per ticket. So the Changes view groups uncommitted files under 'Agent unknown'. Committed changes group by the ticket id at the start of the commit subject, or by git author. Default taken by the M20 build on 2026-11-12; change it only with a real record of which session wrote which file.
+
+Superseded by: D154

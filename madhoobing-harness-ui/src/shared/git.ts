@@ -21,7 +21,17 @@ export interface GitStatus {
 export interface GitDiff { text: string; binary: boolean; truncated: boolean }
 
 /** One file that differs from HEAD in the working tree, with git's own line counts. */
-export interface ChangedFile { path: string; status: 'M' | 'A' | 'D'; plus: number; minus: number; binary: boolean }
+export interface ChangedFile {
+  path: string
+  status: 'M' | 'A' | 'D'
+  plus: number
+  minus: number
+  binary: boolean
+  /** The agent session whose write is on disk now, from its transcript, and its ticket. */
+  by?: Writer
+}
+/** An agent that wrote a file: see src/core/agents.ts. */
+export interface Writer { agent: string; session: string; ticket: string | null; at: string; live: boolean }
 /** A recent commit. `ticket` is the ticket id at the start of its subject, if any. */
 export interface RecentCommit {
   hash: string

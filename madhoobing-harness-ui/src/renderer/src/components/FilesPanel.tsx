@@ -25,6 +25,7 @@ import {
   isReviewed,
   MARKDOWN,
   modeOf,
+  openAsText,
   openFile,
   refreshChanges,
   save,
@@ -262,6 +263,7 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
             ),
           )}
           {doc.dirty && <span className="crumb-note">Unsaved changes</span>}
+          {doc.text && !doc.editable && !doc.deleted && <span className="crumb-note">Read only</span>}
         </div>
       )}
       {doc?.notice && (
@@ -283,7 +285,7 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
         <Empty s={s} />
       ) : !doc.text ? (
         <div className="g-main">
-          <Viewer doc={doc} project={project} />
+          <Viewer s={s} doc={doc} project={project} />
         </div>
       ) : mode?.kind === 'review' || doc.deleted ? (
         <Review key={`${doc.path}:${mode?.kind === 'review' ? mode.from + mode.to : ''}`} s={s} group={gi} doc={doc} mode={mode?.kind === 'review' ? mode : { kind: 'review', from: 'HEAD', to: 'disk' }} />
@@ -329,6 +331,12 @@ function menuItems(s: Session, gi: number, doc: Doc | null, project: Project): {
     { label: s.wrap ? 'Turn word wrap off' : 'Turn word wrap on', run: () => { s.wrap = !s.wrap; save_pref('editor.wrap', s.wrap); emit(s) } },
     { label: s.minimap ? 'Hide the minimap' : 'Show the minimap', run: () => { s.minimap = !s.minimap; save_pref('editor.minimap', s.minimap); emit(s) } },
     { label: 'Open elsewhere', off: !doc || doc.deleted, run: () => doc && void window.harness.files.open(project.id, doc.path) },
+    ...(canReveal() ? [{ label: 'Reveal in Finder', off: !doc || doc.deleted, run: () => doc && void window.harness.files.reveal(project.id, doc.path).then((r) => !r.ok && say(r.error)) }] : []),
+    {
+      label: 'Copy path',
+      off: !doc,
+      run: () => doc && void navigator.clipboard.writeText(`${project.path}/${doc.path}`).then(() => say('Path copied'), () => say('The clipboard is not available here.')),
+    },
     { label: 'Close all tabs', off: !s.groups[gi].tabs.length, run: () => [...s.groups[gi].tabs].forEach((p) => closeTab(s, gi, p)) },
   ]
 }
@@ -435,7 +443,9 @@ function Preview({ doc }: { doc: Doc }): React.JSX.Element {
 }
 
 /** A file with no text: the image, video or pdf itself, or a way to open it elsewhere. */
-function Viewer({ doc, project }: { doc: Doc; project: Project }): React.JSX.Element {
+export const canReveal = (): boolean => window.harness.platform !== 'web'
+
+function Viewer({ s, doc, project }: { s: Session; doc: Doc; project: Project }): React.JSX.Element {
   const { url, name } = doc
   const elsewhere = (
     <button className="btn btn-sm" onClick={() => void window.harness.files.open(project.id, doc.path)}>
@@ -443,7 +453,32 @@ function Viewer({ doc, project }: { doc: Doc; project: Project }): React.JSX.Ele
     </button>
   )
   let body: React.JSX.Element
-  if (/\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name))
+  if (doc.binary)
+    body = (
+      <div className="state">
+        <div className="state-glyph">
+          <Ic name="lock" size={20} />
+        </div>
+        <h3>Can&apos;t show {name} as text</h3>
+        <p>
+          {(doc.ext.replace('.', '').toUpperCase() || 'A file') + ', ' + size(doc.size)}. It is a binary file, so an editor shows unreadable characters.
+        </p>
+        <div className="state-acts">
+          <button className="btn btn-primary" onClick={() => void window.harness.files.open(project.id, doc.path)}>
+            Open in its own app
+          </button>
+          {canReveal() && (
+            <button className="btn" onClick={() => void window.harness.files.reveal(project.id, doc.path)}>
+              Reveal in Finder
+            </button>
+          )}
+          <button className="btn btn-ghost" onClick={() => void openAsText(s, doc.path)}>
+            Open as text anyway
+          </button>
+        </div>
+      </div>
+    )
+  else if (/\.(png|jpe?g|gif|webp|svg|avif|ico)$/i.test(name))
     body = (
       <div className="scroll" style={{ flex: 1, display: 'grid', placeItems: 'center', padding: 24 }}>
         <img src={url} alt={name} style={{ maxWidth: '100%', borderRadius: 8 }} />
@@ -483,9 +518,13 @@ function Viewer({ doc, project }: { doc: Doc; project: Project }): React.JSX.Ele
   )
 }
 
+const size = (n: number): string => (n < 1024 ? `${n} bytes` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`)
+
 function StatusBar({ s }: { s: Session }): React.JSX.Element {
   const c = useCursor(s)
   const g = s.groups[s.active]
+  // The newest write of an agent session in the last minute, from its transcript.
+  const live = (s.changes?.files ?? []).filter((f) => f.by?.live).sort((a, b) => b.by!.at.localeCompare(a.by!.at))[0]
   const doc = curDoc(s)
   const edit = !!doc && doc.text && !!g.cur && modeOf(s, s.active, g.cur).kind === 'edit' && !doc.deleted
   return (
@@ -496,6 +535,12 @@ function StatusBar({ s }: { s: Session }): React.JSX.Element {
             <Ic name="branch" size={12} />
             {s.changes.branch}
           </span>
+        )}
+        {live && (
+          <button className="sb-i sb-live" title="Open the file and watch" onClick={() => void openFile(s, live.path)}>
+            <span className="live" />
+            {live.by!.agent} is writing {live.path.split('/').pop()}
+          </button>
         )}
       </div>
       <div className="sb-right">

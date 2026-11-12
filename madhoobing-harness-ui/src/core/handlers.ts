@@ -139,7 +139,7 @@ export function handlers(): Record<string, Handler> {
     'files:tree': async (id: string, rel = '') => files.tree((await project(id)).path, rel),
     'files:stamps': async (id: string, rels: string[]) => files.stamps((await project(id)).path, rels),
     'files:search': async (id: string, query: string, matchCase = false) => files.search((await project(id)).path, query, matchCase),
-    'files:read': async (id: string, rel: string) => files.read((await project(id)).path, rel),
+    'files:read': async (id: string, rel: string, asText = false) => files.read((await project(id)).path, rel, asText),
     'files:write': async (id: string, rel: string, text: string) =>
       files.write((await project(id)).path, rel, text),
     'files:pasteImage': async (id: string, dataUrl: string) => files.savePastedImage((await project(id)).path, dataUrl),

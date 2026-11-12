@@ -3,9 +3,9 @@
 // group says "agent unknown" instead of a guess. File history lists the commits of the open
 // file, and the history of one line from `git log -L`.
 import { useEffect, useMemo, useState } from 'react'
-import type { LineBlame, RecentCommit } from '@shared/git'
+import type { ChangedFile, LineBlame, RecentCommit } from '@shared/git'
 import { useStore } from '../store'
-import { FileTag, Ic, Stat, Status } from './bits'
+import { FileTag, Ic, Stat, Status, initials } from './bits'
 import { bare } from './cm'
 import { ago, curDoc, emit, isReviewed, openFile, setReviewed, type Session } from './model'
 
@@ -57,6 +57,23 @@ function cards(commits: RecentCommit[], by: 'ticket' | 'author', titles: Record<
   })
 }
 
+/** Uncommitted files as cards: by the ticket of the agent that wrote each one (or by the
+ *  agent), with the files no agent session wrote last in "Not from a ticket". */
+function workCards(files: ChangedFile[], by: 'ticket' | 'author') {
+  const groups = new Map<string, { key: string; ticket: string | null; agents: string[]; when: string; files: ChangedFile[] }>()
+  for (const f of files) {
+    const w = f.by
+    const key = !w ? 'none' : by === 'ticket' ? (w.ticket ?? `agent:${w.agent}`) : `agent:${w.agent}`
+    const g = groups.get(key) ?? { key, ticket: w && by === 'ticket' ? w.ticket : null, agents: [], when: '', files: [] }
+    g.files.push(f)
+    if (w && !g.agents.includes(w.agent)) g.agents.push(w.agent)
+    if (w && w.at > g.when) g.when = w.at
+    groups.set(key, g)
+  }
+  return [...groups.values()].sort((a, b) => (a.key === 'none' ? 1 : b.key === 'none' ? -1 : b.when.localeCompare(a.when)))
+}
+
+
 const STATUS: Record<string, string> = { todo: 'To do', 'in-progress': 'In progress', 'in-review': 'In review', done: 'Done' }
 
 export function ChangesView({ s }: { s: Session }): React.JSX.Element {
@@ -92,7 +109,7 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
   const groups = cards(ch.commits ?? [], s.groupBy, titles)
   const open = (path: string, from: string, to: string, extra: Partial<{ title: string; ticket: string | null; author: string; date: string }> = {}): void =>
     void openFile(s, path, { mode: { kind: 'review', from, to, ...extra } })
-  const fileRows = (key: string, list: { path: string; plus: number; minus: number; status?: 'M' | 'A' | 'D' }[], diff: (p: string) => void, review: boolean) => {
+  const fileRows = (key: string, list: { path: string; plus: number; minus: number; binary?: boolean; status?: 'M' | 'A' | 'D' }[], diff: (p: string) => void, review: boolean) => {
     const shown = more.has(key) || list.length <= 9 ? list : list.slice(0, 8)
     return (
       <>
@@ -105,7 +122,7 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
                 <FileTag path={f.path} />
                 <span className="n">{nameOf(f.path)}</span>
                 <em>{dirOf(f.path)}</em>
-                <Stat plus={f.plus} minus={f.minus} />
+                {f.binary ? <span className="stat" title="Binary file: git counts no lines">bin</span> : <Stat plus={f.plus} minus={f.minus} />}
               </button>
               {review && (
                 <button
@@ -129,13 +146,21 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
       </>
     )
   }
-  const plus = files.reduce((n, f) => n + f.plus, 0)
-  const minus = files.reduce((n, f) => n + f.minus, 0)
+  const work = workCards(files, s.groupBy)
   const allRev = files.length > 0 && !left.length
 
   return (
     <div className="cv">
       {tab}
+      <div className="cv-tools">
+        <span className="cv-by" role="group" aria-label="Group changes by">
+          {(['ticket', 'author'] as const).map((b) => (
+            <button key={b} aria-pressed={s.groupBy === b} onClick={() => { s.groupBy = b; emit(s) }}>
+              {b === 'ticket' ? 'By ticket' : 'By agent'}
+            </button>
+          ))}
+        </span>
+      </div>
       <div className="cv-sum" aria-live="polite">
         {files.length ? `${files.length} changed ${files.length === 1 ? 'file' : 'files'} · ${left.length} not reviewed` : 'No uncommitted changes'}
       </div>
@@ -167,31 +192,46 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
             ))}
           </section>
         )}
-        {files.length > 0 && (
-          <section className="tk-card" data-group="work">
-            <div className="tk-head">
-              <div className="tk-top">
-                <span className="ag a3" title="Git does not record which agent made an edit that is not committed.">?</span>
-                <span>Agent unknown</span>
-                <span className="tk-st">Not committed</span>
+        {work.map((g) => {
+          const rev = g.files.every((f) => isReviewed(s, f.path))
+          return (
+            <section key={g.key} className="tk-card" data-group={g.key}>
+              <div className="tk-head">
+                <div className="tk-top">
+                  {g.ticket && <span className="tk-id">{g.ticket}</span>}
+                  {g.agents.length ? (
+                    g.agents.map((a) => (
+                      <span key={a} className="ag a1" title={a}>
+                        {initials(a)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="ag a0">you</span>
+                  )}
+                  <span className="tk-who">{g.agents.length ? g.agents.join(', ') : 'Not from a ticket'}</span>
+                  <span className="tk-st">{g.ticket ? (titles[g.ticket]?.status ?? 'Not committed') : `${g.files.length} ${g.files.length === 1 ? 'file' : 'files'}`}</span>
+                </div>
+                {g.ticket && <div className="tk-title">{titles[g.ticket]?.title ?? g.ticket}</div>}
+                {!g.ticket && g.agents.length > 0 && <div className="tk-title">No ticket</div>}
+                {!g.agents.length && <div className="tk-note">Your own edits, and edits made outside Harness.</div>}
+                {g.agents.length > 0 && (
+                  <div className="tk-meta">
+                    <span>
+                      {g.files.length} {g.files.length === 1 ? 'file' : 'files'} · {ago(g.when)}
+                    </span>
+                    <Stat plus={g.files.reduce((n, f) => n + f.plus, 0)} minus={g.files.reduce((n, f) => n + f.minus, 0)} />
+                  </div>
+                )}
+                <div className="tk-act">
+                  <button className="btn-flat" aria-pressed={rev} onClick={() => setReviewed(s, g.files.map((f) => f.path), !rev)}>
+                    {rev ? 'All reviewed. Undo' : 'Mark all reviewed'}
+                  </button>
+                </div>
               </div>
-              <div className="tk-title">Changes in the work tree</div>
-              <div className="tk-note">Git records an author only at commit time. Commit with the ticket id first in the subject to group the change by ticket.</div>
-              <div className="tk-meta">
-                <span>
-                  {files.length} {files.length === 1 ? 'file' : 'files'}
-                </span>
-                <Stat plus={plus} minus={minus} />
-              </div>
-              <div className="tk-act">
-                <button className="btn-flat" aria-pressed={allRev} onClick={() => setReviewed(s, files.map((f) => f.path), !allRev)}>
-                  {allRev ? 'All reviewed. Undo' : 'Mark all reviewed'}
-                </button>
-              </div>
-            </div>
-            {fileRows('work', files, (p) => open(p, 'HEAD', 'disk'), true)}
-          </section>
-        )}
+              {fileRows(g.key, g.files, (p) => open(p, 'HEAD', 'disk'), true)}
+            </section>
+          )
+        })}
         {!files.length && !unsaved.length && (
           <div className="cv-none">
             <div className="state-glyph">
@@ -204,13 +244,6 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
           <div className="eyebrow cv-eyebrow">
             <span>Recent commits</span>
             <span className="rule" />
-            <span className="cv-by" role="group" aria-label="Group commits by">
-              {(['ticket', 'author'] as const).map((b) => (
-                <button key={b} aria-pressed={s.groupBy === b} onClick={() => { s.groupBy = b; emit(s) }}>
-                  {b === 'ticket' ? 'By ticket' : 'By author'}
-                </button>
-              ))}
-            </span>
           </div>
         )}
         {groups.map((g) => (
@@ -327,11 +360,12 @@ function HistoryView({ s }: { s: Session }): React.JSX.Element {
             {status && (
               <button className="hs" onClick={() => void openFile(s, path, { mode: { kind: 'review', from: 'HEAD', to: 'disk' } })}>
                 <span className="hs-top">
-                  <span className="ag a3">?</span>
-                  <span>Agent unknown</span>
-                  <em>not committed</em>
+                  {status.by?.ticket && <span className="tk-id">{status.by.ticket}</span>}
+                  <span className={`ag ${status.by ? 'a1' : 'a0'}`}>{status.by ? initials(status.by.agent) : 'you'}</span>
+                  <span>{status.by ? status.by.agent : 'Not from a ticket'}</span>
+                  <em>{status.by ? ago(status.by.at) : 'not committed'}</em>
                 </span>
-                <span className="hs-sub">Changes in the work tree</span>
+                <span className="hs-sub">{status.by ? 'Changes not committed' : 'Your own edits, and edits made outside Harness'}</span>
                 <span className="hs-meta">
                   <span>not committed</span>
                   <Stat plus={status.plus} minus={status.minus} />

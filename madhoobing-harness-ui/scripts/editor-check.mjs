@@ -32,6 +32,7 @@ const GATE = Array.from({ length: 40 }, (_, i) =>
   `# line ${i + 1} of the gate`,
 )
 const text = (lines) => lines.join('\n') + '\n'
+const SESSION = '7f3c2a10-5b4e-4c1d-9a8e-2d6f0b1c3e57'
 
 async function project() {
   const fx = await makeFixture(root)
@@ -45,6 +46,13 @@ async function project() {
   await fs.writeFile(path.join(fx.dir, 'src', 'gate.py'), text(GATE))
   await fs.writeFile(path.join(fx.dir, 'src', 'big.ts'), Array.from({ length: 20000 }, (_, i) => `export const value${i} = ${i} // needle ${i}`).join('\n') + '\n')
   await fs.writeFile(path.join(fx.dir, 'notes.md'), '# Notes\n\nA page in the editor.\n')
+  await fs.writeFile(path.join(fx.dir, 'Dockerfile'), 'FROM node:22\nRUN npm ci\n')
+  await fs.writeFile(path.join(fx.dir, 'gone.txt'), 'bye\n')
+  // The board: the agent session holds F001.
+  const tickets = path.join(fx.dir, '.factory', 'tickets', 'todo')
+  const f001 = (await fs.readdir(tickets)).find((f) => f.startsWith('F001'))
+  const t = await fs.readFile(path.join(tickets, f001), 'utf8')
+  await fs.writeFile(path.join(tickets, f001), t.replace(/^---\n/, `---\nsession: ${SESSION}\n`))
   git('add', '-A')
   git('commit', '-m', 'F031 Eval gate: first version')
   const v2 = [...GATE]
@@ -57,6 +65,26 @@ async function project() {
   work[2] = 'MIN_PASS_RATE = 0.95'
   work.push('def is_flaky(runs):', '    return len(set(runs)) > 1')
   await fs.writeFile(path.join(fx.dir, 'src', 'gate.py'), text(work))
+  // Files of the round-1 defects: text with no known extension, a binary file, an ignored file,
+  // a new one-line file and a deleted one-line file.
+  await fs.appendFile(path.join(fx.dir, '.gitignore'), 'scratch.txt\n')
+  await fs.writeFile(path.join(fx.dir, 'scratch.txt'), 'ignored one\nignored two\n')
+  await fs.writeFile(path.join(fx.dir, 'src', 'one.txt'), 'hello\n')
+  await fs.rm(path.join(fx.dir, 'gone.txt'))
+  await fs.writeFile(path.join(fx.dir, 'blob.bin'), Buffer.from([0x89, 0, 1, 2, 3, 0, 255]))
+  // Agent transcripts, as Claude Code writes them, in a folder of this check alone: the
+  // session holds F001 and wrote gate.py; its subagent wrote one.txt.
+  const claude = path.join(fx.parent, 'transcripts', 'claude')
+  const folder = path.join(claude, fx.dir.replace(/[^a-zA-Z0-9]/g, '-'))
+  await fs.mkdir(path.join(folder, SESSION, 'subagents'), { recursive: true })
+  const at = () => new Date().toISOString()
+  const use = (id, name, input, extra = {}) => JSON.stringify({ type: 'assistant', sessionId: SESSION, slug: 'brave-quiet-otter', timestamp: at(), message: { content: [{ type: 'tool_use', id, name, input }] }, ...extra })
+  const done = (id) => JSON.stringify({ type: 'user', sessionId: SESSION, timestamp: at(), message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } })
+  await fs.writeFile(path.join(folder, `${SESSION}.jsonl`), [use('b1', 'Bash', { command: './factory ticket move F001 in-progress' }), use('e1', 'Edit', { file_path: path.join(fx.dir, 'src', 'gate.py') }), done('e1'), ''].join('\n'))
+  const sub = { agentId: 'a5eadf4ca875881ce', attributionAgent: 'general-purpose' }
+  await fs.writeFile(path.join(folder, SESSION, 'subagents', 'agent-a5eadf4ca875881ce.jsonl'), [use('w1', 'Write', { file_path: path.join(fx.dir, 'src', 'one.txt') }, sub), done('w1'), ''].join('\n'))
+  process.env.HARNESS_CLAUDE_PROJECTS = claude
+  process.env.HARNESS_CODEX_SESSIONS = path.join(fx.parent, 'transcripts', 'codex')
   return { fx, git, f042, v2, work }
 }
 
@@ -73,9 +101,39 @@ async function flow(page, label, p) {
   check(`${label}: the Files tab shows the activity bar, the tree and the status bar`,
     (await page.locator('.fx .act').count()) === 4 && (await page.locator('.fx .tree-body').count()) === 1 && (await page.locator('.fx .sbar').count()) === 1)
 
-  // A file opens in a tab, a second file in a second tab.
+  // The live note: the session wrote gate.py and its subagent one.txt in the last minute.
+  // Both transcript writes are seconds old: the newest of the two shows.
+  await expect(page.locator('.fx .sb-live')).toContainText(/(brave-quiet-otter is writing gate\.py|general-purpose a5eadf is writing one\.txt)/, { timeout: 10000 })
+  check(`${label}: the status bar names the agent that is writing a file now`, true)
+
+  // Round 1, defects 2 to 4: text by content, binary as text on request, no marks on an
+  // ignored file, and marks that equal git's counts.
   await page.locator('.fx .tree-head button:has-text("All files")').click()
+  await page.locator('.fx .tnode[title="Dockerfile"]').click()
+  await expect(page.locator('.fx .cm-content')).toContainText('FROM node:22')
+  check(`${label}: a Dockerfile, with no known extension, opens as text`, true)
+  await page.locator('.fx .tnode[title=".gitignore"]').click()
+  await expect(page.locator('.fx .cm-content')).toContainText('scratch.txt')
+  await expect(page.locator('.fx .cm-gutterElement.m-add')).toHaveCount(1, { timeout: 10000 })
+  check(`${label}: .gitignore opens as text with its added line marked`, true)
+  await page.locator('.fx .tnode[title="blob.bin"]').click()
+  await expect(page.locator('.fx .g-state')).toContainText("Can't show blob.bin as text")
+  check(`${label}: a binary file offers Reveal in Finder only in the desktop app`, (await page.locator('.fx .g-state button:has-text("Reveal in Finder")').count()) === (label === 'desktop' ? 1 : 0))
+  await page.locator('.fx .g-state button:has-text("Open as text anyway")').click()
+  await expect(page.locator('.fx .cm-editor')).toHaveCount(1)
+  check(`${label}: Open as text anyway shows a binary file as read-only text`, (await page.locator('.fx .g-crumbs').innerText()).includes('Read only'))
+  await page.locator('.fx .tnode[title="scratch.txt"]').click()
+  await expect(page.locator('.fx .cm-content')).toContainText('ignored two')
+  await page.waitForTimeout(1500)
+  check(`${label}: a file git ignores shows no change marks`, (await page.locator('.fx .cm-gutterElement.m-add, .fx .cm-gutterElement.m-mod').count()) === 0)
   await page.locator('.fx .tnode:has-text("src")').first().click()
+  await page.locator('.fx .tnode[title="src/one.txt"]').click()
+  await expect(page.locator('.fx .cm-content')).toContainText('hello')
+  await page.waitForTimeout(1500)
+  check(`${label}: a new one-line file has one added mark, as git counts +1`, (await page.locator('.fx .cm-gutterElement.m-add').count()) === 1)
+  for (const p of ['Dockerfile', '.gitignore', 'blob.bin', 'scratch.txt', 'src/one.txt']) await page.locator(`.fx .etab[data-path="${p}"] .etab-x`).click()
+
+  // A file opens in a tab, a second file in a second tab.
   await page.locator('.fx .tnode[title="src/gate.py"]').click()
   await expect(page.locator('.fx .etab[aria-selected="true"] .etab-name')).toHaveText('gate.py')
   await expect(page.locator('.fx .cm-content')).toContainText('MIN_PASS_RATE = 0.95')
@@ -124,13 +182,31 @@ async function flow(page, label, p) {
 
   // The Changes view lists the change, with git's counts, and the commits by ticket.
   await page.locator('.fx .act[aria-label="Changes"]').click()
-  const work = page.locator('.fx .tk-card[data-group="work"]')
+  const work = page.locator('.fx .tk-card[data-group="none"]')
   await expect(work).toContainText('gate.py', { timeout: 10000 })
-  check(`${label}: the Changes view lists the changed file with git's counts`, (await work.innerText()).includes('+4') && (await work.innerText()).includes('−2'))
-  check(`${label}: an uncommitted change says the agent is unknown`, (await work.innerText()).includes('Agent unknown'))
+  const gateRow = (await work.locator('.cf:has-text("gate.py")').innerText())
+  check(`${label}: the Changes view lists the changed file with git's counts`, gateRow.includes('+4') && gateRow.includes('−2'), gateRow.replace(/\s+/g, ' '))
+  check(`${label}: a file changed after the agent's write is in "Not from a ticket"`, (await work.innerText()).includes('Not from a ticket'))
+  const agent = page.locator('.fx .tk-card[data-group="F001"]')
+  await expect(agent).toContainText('one.txt')
+  check(`${label}: a file an agent session wrote is in the card of its ticket, with the agent`, (await agent.innerText()).includes('general-purpose a5eadf') && (await agent.innerText()).includes('Fixture ticket one'))
+  await agent.locator('.cf-open:has-text("one.txt")').click()
+  await expect(page.locator('.fx .cbar')).toContainText('general-purpose a5eadf')
+  check(`${label}: the diff bar says which agent changed the file, for which ticket`, (await page.locator('.fx .cbar').innerText()).includes('F001'))
+  check(`${label}: a new one-line file is one added line in the diff`, (await page.locator('.fx .dl.add').count()) === 1)
+  await work.locator('.cf-open:has-text("gone.txt")').click()
+  await expect(page.locator('.fx .dh em')).toHaveText('1 line removed')
+  check(`${label}: a deleted one-line file is one removed line, as git counts -1`, (await page.locator('.fx .dl.del').count()) === 1)
+  await work.locator('.cf-open:has-text(".gitignore")').click()
+  await expect(page.locator('.fx .dh')).toHaveCount(1)
+  check(`${label}: the diff of a changed .gitignore shows`, (await page.locator('.fx .dl.add').innerText()).includes('scratch.txt'))
+  await page.locator('.fx .cv-by button:has-text("By agent")').click()
+  await expect(page.locator('.fx .tk-card[data-group="agent:general-purpose a5eadf"]')).toContainText('one.txt')
+  check(`${label}: uncommitted changes group by agent`, true)
+  await page.locator('.fx .cv-by button:has-text("By ticket")').click()
   await expect(page.locator('.fx .tk-card[data-group="F042"]')).toContainText('Retry gate for flaky evals')
   check(`${label}: recent commits group by the ticket id of the subject`, (await page.locator('.fx .tk-card[data-group="F031"]').count()) === 1)
-  await page.locator('.fx .cv-by button:has-text("By author")').click()
+  await page.locator('.fx .cv-by button:has-text("By agent")').click()
   await expect(page.locator('.fx .tk-card[data-group="Editor Check"]')).toContainText('2 commits')
   check(`${label}: recent commits group by author`, (await page.locator('.fx .tk-card[data-group="F042"]').count()) === 0)
   await page.locator('.fx .cv-by button:has-text("By ticket")').click()
@@ -190,6 +266,23 @@ async function flow(page, label, p) {
   await page.screenshot({ path: path.join(shots, `editor-${label}-split.png`) })
   await page.locator('.fx .grp').nth(1).locator('.g-acts [aria-label="Close this side"]').click()
   await expect(page.locator('.fx .grp')).toHaveCount(1)
+  // Round 1, defect 1: the X of the left side closes it too, and the right one after it.
+  await page.locator('.fx .g-acts [aria-label="Split editor"]').click()
+  await expect(page.locator('.fx .grp')).toHaveCount(2)
+  await page.locator('.fx .grp').nth(0).locator('.g-acts [aria-label="Close this side"]').click()
+  await expect(page.locator('.fx .grp')).toHaveCount(1, { timeout: 3000 })
+  await page.locator('.fx .g-acts [aria-label="Split editor"]').click()
+  await page.locator('.fx .grp').nth(0).locator('.etab').first().click()
+  await page.locator('.fx .grp').nth(1).locator('.g-acts [aria-label="Close this side"]').click()
+  await expect(page.locator('.fx .grp')).toHaveCount(1, { timeout: 3000 })
+  check(`${label}: the X of either side closes it, the left one first`, true)
+
+  // Round 1, item 5: Reveal in Finder in the desktop app; the web page copies the path.
+  await page.locator('.fx .g-acts [aria-label="More actions"]').click()
+  const items = await page.locator('.fx .menu-item').allInnerTexts()
+  check(`${label}: More actions offers ${label === 'desktop' ? 'Reveal in Finder' : 'Copy path and no Reveal in Finder'}`,
+    items.some((t) => t.includes('Copy path')) && items.some((t) => t.includes('Reveal in Finder')) === (label === 'desktop'))
+  await page.locator('.fx .menu-item:has-text("Copy path")').click()
 }
 
 async function desktop() {

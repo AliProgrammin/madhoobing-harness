@@ -31,6 +31,9 @@ export interface Doc {
   editable: boolean
   /** In HEAD but gone from disk. */
   deleted: boolean
+  /** The bytes are not text. With `text` false the editor offers "Open as text anyway". */
+  binary: boolean
+  size: number
   url: string
   ext: string
   /** The text on disk, as last read or written. */
@@ -42,6 +45,8 @@ export interface Doc {
   /** The lines at HEAD. `null` when the file is not in HEAD; unknown outside a repository. */
   head: string[] | null
   headKnown: boolean
+  /** Git ignores the file. */
+  ignored: boolean
   dirty: boolean
   notice: Notice | null
 }
@@ -192,27 +197,30 @@ function textToDoc(text: string, eol: string): Text {
   return Text.of(text.split(eol))
 }
 
-async function loadDoc(s: Session, path: string): Promise<Doc | null> {
+async function loadDoc(s: Session, path: string, asText = false): Promise<Doc | null> {
   const name = path.split('/').pop() ?? path
-  const r = await window.harness.files.read(s.id, path)
+  const r = await window.harness.files.read(s.id, path, asText)
   if (!r.ok) {
     if (s.changes?.files.some((f) => f.path === path && f.status === 'D')) {
-      const d: Doc = { path, name, text: true, editable: false, deleted: true, url: '', ext: '', saved: Text.empty, stamp: null, eol: '\n', state: null, head: null, headKnown: false, dirty: false, notice: null }
+      const d: Doc = { path, name, text: true, editable: false, deleted: true, binary: false, size: 0, url: '', ext: '', saved: Text.empty, stamp: null, eol: '\n', state: null, head: null, headKnown: false, ignored: false, dirty: false, notice: null }
       await loadHead(s, d)
       return d
     }
     say(r.error)
     return null
   }
-  const { text, url, ext } = r.data
+  const { text, url, ext, size } = r.data
   const eol = text?.includes('\r\n') ? '\r\n' : '\n'
   const stamp = (await window.harness.files.stamps(s.id, [path]).catch(() => null))
   const d: Doc = {
     path,
     name,
     text: text !== null,
-    editable: text !== null,
+    // A binary file opened as text anyway is for reading only.
+    editable: text !== null && !r.data.binary,
     deleted: false,
+    binary: r.data.kind === 'binary' || !!r.data.binary,
+    size,
     url,
     ext,
     saved: text === null ? Text.empty : textToDoc(text, eol),
@@ -221,6 +229,7 @@ async function loadDoc(s: Session, path: string): Promise<Doc | null> {
     state: null,
     head: null,
     headKnown: false,
+    ignored: false,
     dirty: false,
     notice: null,
   }
@@ -239,14 +248,25 @@ export async function loadHead(s: Session, d: Doc): Promise<void> {
     d.headKnown = false
     return
   }
-  d.head = r.data.text === null ? null : r.data.text.split('\n')
-  d.headKnown = true
+  // A file git ignores has no last commit to compare with: no marks, no diff.
+  d.ignored = !!r.data.ignored
+  d.head = r.data.text === null ? null : lines(r.data.text)
+  d.headKnown = !d.ignored
+}
+
+/** Read a binary file as text, for reading only: the mock's "Open as text anyway". */
+export async function openAsText(s: Session, path: string): Promise<void> {
+  const d = await loadDoc(s, path, true)
+  if (!d) return
+  s.docs.set(path, d)
+  say(`${d.name} is open as read-only text`)
+  emit(s)
 }
 
 /** HEAD lines against the text in the tab: what the gutter marks and the diff use. */
 export function hunksOf(d: Doc, state: EditorState | null = d.state): Range[] {
   if (!d.headKnown) return []
-  const now = state ? textOf(state).split('\n') : savedLines(d)
+  const now = state ? lines(textOf(state)) : savedLines(d)
   return diffLines(d.head ?? [], now)
 }
 

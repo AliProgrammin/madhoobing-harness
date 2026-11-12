@@ -238,10 +238,14 @@ function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string
       return { project: await registry.add(made), skipped: [], workspace: '' }
     },
     'project:reveal': () => undefined,
-    'files:read': async (id: string, rel: string) => {
+    // A browser has no Finder: the page hides the action, and a stray call says why.
+    'files:reveal': () => {
+      throw new Error('Reveal in Finder works in the desktop app.')
+    },
+    'files:read': async (id: string, rel: string, asText = false) => {
       const root = (await project(id)).path
       await realInside(root, rel)
-      const r = await files.read(root, rel)
+      const r = await files.read(root, rel, asText)
       return { ...r, url: fileUrl(base, id, rel) }
     },
     'files:open': async (id: string, rel: string) => {

@@ -12,7 +12,11 @@ describe('the editor line diff', () => {
     expect(h).toEqual([{ a0: 1, a1: 2, b0: 1, b1: 2 }, { a0: 3, a1: 4, b0: 3, b1: 4 }])
     expect(h.map(kindOf)).toEqual(['mod', 'mod'])
     expect(diffLines(a, a)).toEqual([])
-    expect(diffLines(lines(null), lines('x\n'))).toEqual([{ a0: 0, a1: 0, b0: 0, b1: 2 }])
+    // git counts: a new one-line file is +1, a deleted one -1, a lost final break is a change.
+    expect(diffLines(lines(null), lines('x\n'))).toEqual([{ a0: 0, a1: 0, b0: 0, b1: 1 }])
+    expect(diffLines(lines('x\n'), lines(null))).toEqual([{ a0: 0, a1: 1, b0: 0, b1: 0 }])
+    expect(diffLines(lines('a\nb\n'), lines('a\nb'))).toEqual([{ a0: 1, a1: 2, b0: 1, b1: 2 }])
+    expect(lines('')).toEqual([])
   })
 
   it('reverting every hunk gives back the old text, and one hunk leaves the others', () => {

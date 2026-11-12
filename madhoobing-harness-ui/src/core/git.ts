@@ -3,8 +3,10 @@ import { promisify } from 'node:util'
 import { promises as fs, constants } from 'node:fs'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import type { ChangedFile, EditorChanges, GitChange, GitDiff, GitStatus, Hunk, LineBlame, RecentCommit } from '../shared/git.js'
+import { writers } from './agents.js'
+import type { Writer, ChangedFile, EditorChanges, GitChange, GitDiff, GitStatus, Hunk, LineBlame, RecentCommit } from '../shared/git.js'
 import { realInside } from './files.js'
+import { gitLines, joinLines } from '../shared/lines.js'
 
 const exec = promisify(execFile)
 const limit = 256 * 1024
@@ -254,6 +256,9 @@ export async function editorChanges(dir: string, knownHead: string | null = null
     if (status === 'M' && !stats.has(rel)) continue // only the index differs from the work tree, not from HEAD
     files.push({ path: rel, status, ...stat })
   }
+  // Who wrote each change, from the agents' transcripts. A failure here costs the names only.
+  const by = await writers(dir, files.map((f) => f.path)).catch(() => ({} as Record<string, Writer>))
+  for (const f of files) if (by[f.path]) f.by = by[f.path]
   const commits: RecentCommit[] | null = current && current === knownHead ? null : []
   if (current && commits) {
     const log = await git(dir, ['log', '-n', '40', '--since=30.days', '--no-renames', '--relative', '--numstat', '-z', '--format=%x1e%H%x1f%s%x1f%an%x1f%aI', '--', '.'])
@@ -269,12 +274,13 @@ export async function editorChanges(dir: string, knownHead: string | null = null
 
 /** The text of a file at a revision: HEAD, a commit, or a commit's parent (`<hash>^`). Null
  *  when the file does not exist there. */
-export async function textAt(dir: string, rel: string, rev: string): Promise<{ text: string | null; binary: boolean }> {
+export async function textAt(dir: string, rel: string, rev: string): Promise<{ text: string | null; binary: boolean; ignored?: boolean }> {
   validate(rel)
   if (typeof rev !== 'string' || !/^(HEAD|[0-9a-f]{7,40})\^?$/.test(rev)) throw new Error('Invalid revision.')
   if (!(await where(dir))) return { text: null, binary: false }
   const exists = await git(dir, ['cat-file', '-e', `${rev}:./${rel}`]).then(() => true, () => false)
-  if (!exists) return { text: null, binary: false }
+  // Not in HEAD: a new file, or one git ignores. An ignored file has no change to show.
+  if (!exists) return { text: null, binary: false, ignored: rev === 'HEAD' && (await git(dir, ['ls-files', '--others', '--ignored', '--exclude-standard', '--', rel]).then((o) => o.trim().length > 0, () => false)) }
   const size = Number((await git(dir, ['cat-file', '-s', `${rev}:./${rel}`])).trim())
   if (size > MAX_EDITOR_TEXT) return { text: null, binary: true }
   const text = await git(dir, ['cat-file', 'blob', `${rev}:./${rel}`])
@@ -332,13 +338,13 @@ export async function revertHunk(dir: string, rel: string, hunk: Hunk): Promise<
   if (![a0, a1, b0, b1].every((n) => Number.isInteger(n) && n >= 0) || a1 < a0 || b1 < b0) throw new Error('Invalid change.')
   const full = await realInside(dir, rel)
   const base = await textAt(dir, rel, 'HEAD')
-  const before = base.text === null ? [] : base.text.split('\n')
+  const before = gitLines(base.text)
   const disk = (await fs.readFile(full, 'utf8').catch(() => null))
   if (disk === null) throw new Error('The file is not on disk. Use Restore file.')
-  const now = disk.split('\n')
+  const now = gitLines(disk)
   if (!same(before.slice(a0, a1), hunk.old) || !same(now.slice(b0, b1), hunk.now) || b1 > now.length || a1 > before.length)
     throw new Error('The file changed on disk after the diff was read. Nothing was reverted.')
-  await fs.writeFile(full, [...now.slice(0, b0), ...before.slice(a0, a1), ...now.slice(b1)].join('\n'), 'utf8')
+  await fs.writeFile(full, joinLines([...now.slice(0, b0), ...before.slice(a0, a1), ...now.slice(b1)]), 'utf8')
 }
 
 /** The whole file back to HEAD: a changed or deleted file is restored, a new file is deleted.

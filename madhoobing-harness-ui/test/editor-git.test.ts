@@ -92,3 +92,27 @@ it('searches the project text files and loads a deep folder on request', async (
   expect((await files.tree(dir, 'a/b/c/d'))[0].children).toEqual([{ name: 'deep.ts', path: 'a/b/c/d/e/deep.ts', dir: false }])
   expect(Object.values(await files.stamps(dir, ['gate.py', 'missing']))[1]).toBeNull()
 })
+
+it('marks no change on an ignored file, and reverts the last line of a file with no final break', async () => {
+  await fs.writeFile(path.join(repo, '.gitignore'), 'app/scratch.txt\n')
+  await put('scratch.txt', 'one\ntwo\n')
+  expect(await source.textAt(dir, 'scratch.txt', 'HEAD')).toEqual({ text: null, binary: false, ignored: true })
+  expect((await source.textAt(dir, 'new.txt', 'HEAD')).ignored).toBe(false)
+  await put('gate.py', 'a\nB\nc\nd\ne\nf')
+  const head = lines((await source.textAt(dir, 'gate.py', 'HEAD')).text)
+  const now = lines(await read('gate.py'))
+  const [h] = diffLines(head, now)
+  await source.revertHunk(dir, 'gate.py', { ...h, old: head.slice(h.a0, h.a1), now: now.slice(h.b0, h.b1) })
+  expect(await read('gate.py')).toBe('a\nB\nc\nd\ne\nf\n')
+})
+
+it('decides text by content: a Dockerfile is text, NUL bytes are binary, and a binary file is not written', async () => {
+  await put('Dockerfile', 'FROM node:22\n')
+  await fs.writeFile(path.join(dir, 'blob.bin'), Buffer.from([1, 0, 2, 3]))
+  expect((await files.read(dir, 'Dockerfile')).text).toBe('FROM node:22\n')
+  expect(await files.read(dir, 'blob.bin')).toMatchObject({ text: null, kind: 'binary', size: 4 })
+  expect(await files.read(dir, 'blob.bin', true)).toMatchObject({ binary: true })
+  await expect(files.write(dir, 'blob.bin', 'x')).rejects.toThrow('not text')
+  await files.write(dir, 'Dockerfile', 'FROM node:24\n')
+  expect(await read('Dockerfile')).toBe('FROM node:24\n')
+})

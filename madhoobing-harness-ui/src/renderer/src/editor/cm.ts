@@ -44,9 +44,10 @@ import {
   setSearchQuery,
 } from '@codemirror/search'
 import { classHighlighter } from '@lezer/highlight'
-import { diffLines, kindOf, mapToOld, type Range } from './diff'
+import { diffLines, kindOf, lines, mapToOld, type Range } from './diff'
+import { joinLines, shown } from '../../../shared/lines'
 import { load } from './lang'
-import { IC } from './bits'
+import { IC, initials } from './bits'
 import {
   ago,
   emit,
@@ -92,7 +93,7 @@ const MARK: Record<string, LineMark> = Object.fromEntries(['m-add', 'm-mod', 'm-
 
 export function computeMarks(d: Doc, state: EditorState): Marks {
   if (!d.headKnown) return noMarks
-  const now = textOf(state).split('\n')
+  const now = lines(textOf(state))
   const hunks = diffLines(d.head ?? [], now)
   const own = state.doc.eq(d.saved) ? [] : diffLines(savedLines(d), now)
   const cls = new Map<number, string>()
@@ -170,6 +171,7 @@ class PeekWidget extends WidgetType {
     const m = view.state.field(marksField).m
     const h = m.hunks[this.index]
     const own = m.own.some((o) => o.b0 <= Math.max(h.b1, h.b0 + 1) && Math.max(o.b1, o.b0 + 1) >= h.b0)
+    const writer = r.s.changes?.files.find((f) => f.path === r.path)?.by
     const k = kindOf(h)
     const n = k === 'del' ? h.a1 - h.a0 : h.b1 - h.b0
     const what = `${n} ${n === 1 ? 'line' : 'lines'} ${k === 'add' ? 'added' : k === 'del' ? 'removed' : 'changed'}`
@@ -181,7 +183,11 @@ class PeekWidget extends WidgetType {
     head.append(
       el('b', '', `Change ${this.index + 1} of ${m.hunks.length}`),
       el('span', '', what),
-      who(own ? 'Your edit, not saved' : 'Not committed', own ? 'you' : '?'),
+      own
+        ? who('Your edit, not saved', 'you')
+        : writer
+          ? who(`${writer.agent}${writer.ticket ? ` · ${writer.ticket}` : ''} · ${ago(writer.at)}`, writer.agent)
+          : who('Not from a ticket, not committed', 'you'),
       el('span', 'spacer'),
     )
     const btn = (label: string, cls: string, run: () => void, title = '', icon = ''): HTMLButtonElement => {
@@ -202,12 +208,12 @@ class PeekWidget extends WidgetType {
       btn('', 'iconbtn', () => stepChange(view, 1, true), 'Next change (F7)', 'down'),
       btn(own ? 'Undo my edit' : 'Revert this change', 'btn btn-sm btn-rev', () => {
         if (own) {
-          const cur = textOf(view.state).split('\n')
+          const cur = lines(textOf(view.state))
           const saved = savedLines(d)
           const mine = diffLines(saved, cur).filter((o) => o.b0 <= Math.max(h.b1, h.b0 + 1) && Math.max(o.b1, o.b0 + 1) >= h.b0)
           const out = [...cur]
           for (const o of [...mine].reverse()) out.splice(o.b0, o.b1 - o.b0, ...saved.slice(o.a0, o.a1))
-          view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: out.join('\n') }, effects: openPeek.of(null) })
+          view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: joinLines(out).split(d.eol).join('\n') }, effects: openPeek.of(null) })
           say(`Undid your edit in ${d.name}`)
         } else {
           view.dispatch({ effects: openPeek.of(null) })
@@ -225,10 +231,10 @@ class PeekWidget extends WidgetType {
     )
     const body = el('div', 'pk-body')
     const before = d.head ?? []
-    const now = textOf(view.state).split('\n')
+    const now = lines(textOf(view.state))
     const row = (kind: string, text: string, num: number): HTMLElement => {
       const line = el('div', `dl ${kind}`)
-      line.append(el('span', 'dn', String(num)), el('span', 'ds', kind === 'add' ? '+' : '−'), el('span', 'dt', text || ' '))
+      line.append(el('span', 'dn', String(num)), el('span', 'ds', kind === 'add' ? '+' : '−'), el('span', 'dt', shown(text ?? '') || ' '))
       return line
     }
     for (let i = h.a0; i < h.a1; i++) body.append(row('del', before[i], i + 1))
@@ -351,7 +357,10 @@ const blamer = ViewPlugin.fromClass(
       let text: string | null
       let head = 0
       if (k === 'm-own') text = 'You · not saved'
-      else if (k && k !== 'm-del') text = 'Not committed · agent unknown'
+      else if (k && k !== 'm-del') {
+        const w = r.s.changes?.files.find((f) => f.path === r.path)?.by
+        text = w ? `${w.ticket ? w.ticket + ' · ' : ''}${w.agent} · not committed` : 'Not committed · not from a ticket'
+      }
       else {
         const old = mapToOld(m.hunks, line - 1)
         if (old < 0 || !d.head) return
@@ -594,9 +603,9 @@ function el(tag: string, cls = '', text = ''): HTMLElement {
   return e
 }
 
-function who(text: string, tagText: string): HTMLElement {
+function who(text: string, agent: string): HTMLElement {
   const w = el('span', 'who')
-  w.append(el('span', `ag ${tagText === 'you' ? 'a0' : 'a3'}`, tagText), el('span', '', text))
+  w.append(el('span', `ag ${agent === 'you' ? 'a0' : 'a1'}`, agent === 'you' ? 'you' : initials(agent)), el('span', '', text))
   return w
 }
 

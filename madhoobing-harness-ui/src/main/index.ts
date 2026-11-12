@@ -316,6 +316,13 @@ function electronHandlers(): Record<string, Handler> {
       if (!p) throw new Error('Unknown project')
       return shell.openPath(files.inside(p.path, rel))
     },
+    // Finder opens the folder of the file with the file selected.
+    'files:reveal': async (id: string, rel: string) => {
+      const p = await registry.get(id)
+      if (!p) throw new Error('Unknown project')
+      shell.showItemInFolder(await files.realInside(p.path, rel))
+      return true
+    },
     'files:frame': async (id: string, rel: string) => {
       const p = await registry.get(id)
       if (!p) throw new Error('Unknown project')

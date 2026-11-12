@@ -6,6 +6,7 @@ import { highlightCode, classHighlighter } from '@lezer/highlight'
 import { useWindow } from '../window'
 import { diffLines, kindOf, lines, type Range } from './diff'
 import { load } from './lang'
+import { joinLines, shown } from '../../../shared/lines'
 import {
   ago,
   emit,
@@ -20,7 +21,8 @@ import {
   type Mode,
   type Session,
 } from './model'
-import { Ic, Stat, Status } from './bits'
+import { Ic, Stat, Status, initials } from './bits'
+import { useStore } from '../store'
 
 type Row =
   | { t: 'line'; kind: 'ctx' | 'add' | 'del'; an: number; bn: number }
@@ -64,7 +66,8 @@ export function Review({ s, group, doc, mode }: { s: Session; group: number; doc
     setError('')
     if (work) {
       setTexts(doc.headKnown || doc.deleted ? { a: doc.head ?? [], b: savedLines(doc) } : null)
-      if (!doc.headKnown && !doc.deleted) setError('This project is not in a Git repository, so the file has no last commit to compare with.')
+      if (!doc.headKnown && !doc.deleted)
+        setError(doc.ignored ? 'Git ignores this file, so it has no last commit to compare with.' : 'This project is not in a Git repository, so the file has no last commit to compare with.')
       return
     }
     void Promise.all([window.harness.git.textAt(s.id, doc.path, mode.from), window.harness.git.textAt(s.id, doc.path, mode.to)]).then(([a, b]) => {
@@ -83,8 +86,8 @@ export function Review({ s, group, doc, mode }: { s: Session; group: number; doc
     setPaintA(null)
     setPaintB(null)
     if (!texts) return
-    void paint(doc.path, texts.a.join('\n')).then((p) => live && setPaintA(p))
-    void paint(doc.path, texts.b.join('\n')).then((p) => live && setPaintB(p))
+    void paint(doc.path, joinLines(texts.a)).then((p) => live && setPaintA(p))
+    void paint(doc.path, joinLines(texts.b)).then((p) => live && setPaintB(p))
     return () => {
       live = false
     }
@@ -139,9 +142,10 @@ export function Review({ s, group, doc, mode }: { s: Session; group: number; doc
   const cell = (side: 'a' | 'b', n: number): string => {
     const p = side === 'a' ? paintA : paintB
     const t = side === 'a' ? a[n] : b[n]
-    return (p && p[n] !== undefined ? p[n] : esc(t ?? '')) || ' '
+    return (p && p[n] !== undefined ? p[n] : esc(shown(t ?? ''))) || ' '
   }
   const status = s.changes?.files.find((f) => f.path === doc.path)
+  const ticketTitle = useStore((x) => x.states[s.id]?.tickets.find((t) => t.id === status?.by?.ticket)?.title)
   const reviewed = isReviewed(s, doc.path)
 
   return (
@@ -153,9 +157,25 @@ export function Review({ s, group, doc, mode }: { s: Session; group: number; doc
               {status && <Status code={status.status} />}
               {status ? (
                 <>
-                  <span className="ag a3" title="Git does not record which agent made an edit that is not committed.">?</span>
-                  <b>Agent unknown</b>
-                  <span>{status.status === 'A' ? 'created' : status.status === 'D' ? 'deleted' : 'changed'} this file. Not committed.</span>
+                  {status.by ? (
+                    <>
+                      <span className="ag a1">{initials(status.by.agent)}</span>
+                      <b>{status.by.agent}</b>
+                      <span>{status.status === 'A' ? 'created' : status.status === 'D' ? 'deleted' : 'changed'} this file{status.by.ticket ? ' for' : ''}</span>
+                      {status.by.ticket && (
+                        <span className="tk-id">
+                          <i>{status.by.ticket}</i>
+                          {ticketTitle && <span>{ticketTitle}</span>}
+                        </span>
+                      )}
+                      <span className="when">{ago(status.by.at)}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="ag a0">you</span>
+                      <span>Not from a ticket: your own edits, or edits made outside Harness.</span>
+                    </>
+                  )}
                   <Stat plus={status.plus} minus={status.minus} />
                 </>
               ) : (

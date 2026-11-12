@@ -77,7 +77,8 @@ export function makeApi(call: Call, on: On, platform: string) {
       /** The Files editor's view of git: changed files against HEAD and recent commits. */
       changes: (id: string, knownHead: string | null = null) => call<EditorChanges>('git:changes', id, knownHead),
       /** A file's text at HEAD, at a commit, or at a commit's parent (`<hash>^`). */
-      textAt: (id: string, rel: string, rev: string) => call<{ text: string | null; binary: boolean }>('git:textAt', id, rel, rev),
+      textAt: (id: string, rel: string, rev: string) =>
+        call<{ text: string | null; binary: boolean; ignored?: boolean }>('git:textAt', id, rel, rev),
       fileHistory: (id: string, rel: string) => call<LineBlame[]>('git:fileHistory', id, rel),
       blame: (id: string, rel: string, line: number) => call<LineBlame | null>('git:blame', id, rel, line),
       lineHistory: (id: string, rel: string, start: number, end: number) =>
@@ -98,14 +99,18 @@ export function makeApi(call: Call, on: On, platform: string) {
       search: (id: string, query: string, matchCase = false) =>
         call<{ hits: { path: string; line: number; col: number; text: string }[]; files: number; capped: boolean }>(
           'files:search', id, query, matchCase),
-      read: (id: string, rel: string) =>
-        call<{ text: string | null; kind: string; ext: string; url: string }>('files:read', id, rel),
+      /** `text` is null for a viewer file and for a binary one (`kind: 'binary'`). `asText`
+       *  reads a binary file as text, for reading only (`binary: true`). */
+      read: (id: string, rel: string, asText = false) =>
+        call<{ text: string | null; kind: string; ext: string; url: string; size: number; binary?: boolean }>('files:read', id, rel, asText),
       write: (id: string, rel: string, text: string) => call<void>('files:write', id, rel, text),
       /** Saves an image pasted or dropped on the terminal and returns its absolute path. */
       pasteImage: (id: string, dataUrl: string) => call<string>('files:pasteImage', id, dataUrl),
       artifacts: (id: string) => call<Artifact[]>('files:artifacts', id),
       createCredentials: (id: string) => call<void>('files:createCredentials', id),
       open: (id: string, rel: string) => call<string>('files:open', id, rel),
+      /** Desktop only: show the file in Finder. The web page hides the action. */
+      reveal: (id: string, rel: string) => call<boolean>('files:reveal', id, rel),
       /** A url a frame in the page may load: a pdf or an html page from the project. */
       frame: (id: string, rel: string) => call<string>('files:frame', id, rel),
       /** Electron: while on, Cmd +, Cmd - and Cmd 0 zoom the artifact (`artifact:zoom`), not the app. */

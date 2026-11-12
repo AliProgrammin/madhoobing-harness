@@ -82,3 +82,12 @@ export function Ic({ name, size = 14 }: { name: string; size?: number }): React.
     />
   )
 }
+
+/** Two letters for an agent's tag: "glowing-wibbling-flurry" is GW. */
+export const initials = (agent: string): string =>
+  agent
+    .split(/[\s-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('')

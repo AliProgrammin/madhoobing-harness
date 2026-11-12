@@ -8,10 +8,22 @@ const SKIP = new Set(['node_modules', '.git', 'dist', 'out', '.next', 'build', '
 const DESIGN = new Set(['.html', '.htm'])
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.avif'])
 const VIDEO = new Set(['.mp4', '.webm', '.mov', '.m4v'])
-const TEXT = new Set([
-  '.md', '.txt', '.json', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.css', '.html', '.yml',
-  '.yaml', '.toml', '.sh', '.py', '.rs', '.go', '.sql', '.env', '.gitignore', '.log', '.csv', '.xml',
-])
+/** Files a viewer shows as what they are, not as text. Any other file is text when its
+ *  bytes say so: see `looksText`. */
+const VIEWED = new Set(['.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.mp4', '.webm', '.mov', '.m4v', '.pdf', '.docx', '.xlsx'])
+
+/** Text by content: no NUL byte in the first 8000 bytes, and the first 64 KB decode as UTF-8.
+ *  This is how git and most editors decide; an extension list misses Dockerfile, Makefile and
+ *  every dotfile. */
+export function looksText(bytes: Uint8Array): boolean {
+  if (bytes.subarray(0, 8000).includes(0)) return false
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, 64 * 1024), { stream: true })
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** What a file is called on the wire, by extension. Both hosts serve project files: the
  *  web server over http, the desktop app over its own scheme for a frame. */
@@ -106,23 +118,30 @@ export function kindOf(file: string): Artifact['kind'] {
   return 'other'
 }
 
-export function editable(file: string): boolean {
-  return TEXT.has(path.extname(file).toLowerCase())
-}
 
 /** The most text the page is handed at once. A bigger file belongs to the app that owns it. */
 export const MAX_TEXT = 8 * 1024 * 1024
 
-export async function read(root: string, rel: string): Promise<{ text: string | null; kind: string; ext: string; url: string }> {
+/** A file for the editor. `text` is null for a file a viewer shows (an image, a pdf) and for a
+ *  file whose bytes are not text (`kind: 'binary'`). `asText` reads a binary file as text
+ *  anyway, for reading only. */
+export async function read(
+  root: string,
+  rel: string,
+  asText = false,
+): Promise<{ text: string | null; kind: string; ext: string; url: string; size: number; binary?: boolean }> {
   const full = await realInside(root, rel)
   const ext = path.extname(full).toLowerCase()
-  const kind = kindOf(full)
   const url = 'file://' + full
-  if (!TEXT.has(ext)) return { text: null, kind, ext, url }
   const st = await fs.stat(full)
+  if (VIEWED.has(ext) && !asText) return { text: null, kind: kindOf(full), ext, url, size: st.size }
+  if (st.size > MAX_TEXT && !asText && !(await headLooksText(full))) return { text: null, kind: 'binary', ext, url, size: st.size }
   if (st.size > MAX_TEXT)
     throw new Error(`${path.basename(full)} is ${(st.size / 1048576).toFixed(1)} MB, too big to show here. Use Open elsewhere.`)
-  return { text: await fs.readFile(full, 'utf8'), kind, ext, url }
+  const bytes = await fs.readFile(full)
+  const text = looksText(bytes)
+  if (!text && !asText) return { text: null, kind: 'binary', ext, url, size: st.size }
+  return { text: bytes.toString('utf8'), kind: kindOf(full), ext, url, size: st.size, ...(text ? {} : { binary: true }) }
 }
 
 /** A Word or Excel file as something the page can draw: docx as html, xlsx as rows per
@@ -155,9 +174,25 @@ export async function office(root: string, rel: string): Promise<OfficeDoc> {
   return doc
 }
 
+/** The first 64 KB of a file, or null when it does not exist. */
+async function head(full: string): Promise<Buffer | null> {
+  return fs.open(full, 'r').then(async (f) => {
+    try {
+      const b = Buffer.alloc(64 * 1024)
+      const { bytesRead } = await f.read(b, 0, b.length, 0)
+      return b.subarray(0, bytesRead)
+    } finally {
+      await f.close()
+    }
+  }, () => null)
+}
+const headLooksText = async (full: string): Promise<boolean> => looksText((await head(full)) ?? Buffer.alloc(0))
+
 export async function write(root: string, rel: string, text: string): Promise<void> {
   const full = await realInside(root, rel)
-  if (!editable(full)) throw new Error('That file is read only here.')
+  // A binary file opened as text shows replacement characters: saving them would break it.
+  const now = await head(full)
+  if (VIEWED.has(path.extname(full).toLowerCase()) || (now && !looksText(now))) throw new Error('That file is not text. It is read only here.')
   await fs.writeFile(full, text, 'utf8')
 }
 
@@ -281,11 +316,13 @@ export async function search(root: string, query: string, matchCase = false, max
         if (depth > 0) await walk(childRel, depth - 1)
         continue
       }
-      if (!TEXT.has(path.extname(e.name).toLowerCase())) continue
+      if (VIEWED.has(path.extname(e.name).toLowerCase())) continue
       const full = inside(root, childRel)
       const st = await fs.stat(full).catch(() => null)
       if (!st || st.size > 1024 * 1024) continue
-      const text = await fs.readFile(full, 'utf8').catch(() => '')
+      const bytes = await fs.readFile(full).catch(() => null)
+      if (!bytes || !looksText(bytes)) continue
+      const text = bytes.toString('utf8')
       const lines = text.split('\n')
       let found = false
       for (let i = 0; i < lines.length && hits.length < max; i++) {
