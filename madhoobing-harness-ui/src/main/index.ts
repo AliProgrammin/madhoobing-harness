@@ -170,6 +170,16 @@ function ensurePreview(): WebContentsView {
       preload: path.join(dir, '../preload/preview.cjs'),
     },
   })
+  // Plannotator keeps its settings in cookies and asks "Choose how plans look" when they are
+  // missing. The user's choice is Clean, so the answer is here before the first page loads.
+  const year = Date.now() / 1000 + 365 * 24 * 3600
+  for (const host of ['localhost', '127.0.0.1'])
+    for (const [name, value] of [
+      ['plannotator-plan-look-v2', 'resolved'],
+      ['plannotator-plan-look-choice-resolved', 'true'],
+      ['plannotator-grid-enabled', 'false'],
+    ])
+      void preview.webContents.session.cookies.set({ url: `http://${host}`, name, value, path: '/', sameSite: 'lax', expirationDate: year })
   preview.webContents.on('console-message', (_e, level, message, line, sourceId) => {
     // Chromium's levels are 0 verbose, 1 info, 2 warning, 3 error. Getting this order
     // wrong labels every error as info, which is worse than showing nothing.
