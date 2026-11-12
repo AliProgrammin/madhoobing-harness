@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.factory/hooks/codex.mjs\"",
+            "command": "d=\"$PWD\"; while [ ! -f \"$d/.factory/hooks/codex.mjs\" ] && [ \"$d\" != / ]; do d=\"$(dirname \"$d\")\"; done; [ -f \"$d/.factory/hooks/codex.mjs\" ] || exit 0; exec node \"$d/.factory/hooks/codex.mjs\"",
             "timeout": 20,
             "statusMessage": "Checking the board"
           }

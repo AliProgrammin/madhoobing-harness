@@ -20,6 +20,7 @@ try {
 } catch {
   process.exit(0);
 }
+if (!input || typeof input !== "object") process.exit(0);
 
 // The stop payload has no cwd. Cursor runs a project hook in the workspace root.
 const cwd = (Array.isArray(input.workspace_roots) && input.workspace_roots[0]) || process.cwd();

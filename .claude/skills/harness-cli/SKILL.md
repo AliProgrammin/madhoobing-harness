@@ -122,6 +122,16 @@ and `status` and `next` show it with the question. Without `--tried`, the comman
 records the wait. Do not wait for a second approval for work the user already approved.
 A running agent or render is not a question.
 
+A wait is a hard stop for its ticket. Do not build a waiting ticket with its default. Some
+questions belong to no ticket: a plan that waits for approval, or a product choice. Record each one
+with `./factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"]`. Add
+`--blocks-goal` for a question that the goal itself waits on. While a question is open, `next`
+hands out only free work in the goal. The stop hook pushes that work once, not 6 times. Is
+nothing else in the goal free? Then ask all open questions in one batch, and stop. The stop hook then
+shows the question and sends the user one system notification for the batch. `notify: off` in
+`.factory/config` turns the notification off. Record the answer with
+`./factory ask --answer <n> "<answer>"`. `./factory ask --list` shows each open question.
+
 ## Work modes
 
 `.factory/config` holds the harness switches, one `key: value` per line. The mode describes
@@ -168,7 +178,8 @@ permission to deploy.
 The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host.
 
 - Claude Code: `.claude/settings.json` connects it.
-- Codex: `.codex/hooks.json` connects it. Codex runs a hook only after a person trusts it. Run
+- Codex: `.codex/hooks.json` connects it. It finds the project from the folder Codex runs in, so
+  it needs no git repository. Codex runs a hook only after a person trusts it. Run
   `/hooks` in the Codex CLI once, and again after each edit to the script. An untrusted hook does
   not run and gives no message.
 - OpenCode has no stop hook. `.opencode/plugins/keep-going.js` answers `session.idle` with the
@@ -289,7 +300,8 @@ The CLI reports the state of the board and hands back an instruction. It never r
 never guesses what your project is, and has no opinion baked into it: the judging is yours.
 
 Plain `next` also resumes: it clears a pause set by `./factory pause` and reports `resumed: true`
-when it did, with `pausedBy` when a session set the pause. It also clears this session's `goal done`
+when it did, with `pausedBy` when a session set the pause. Only the session that set the pause, or
+a person's own shell, resumes it this way. `goal continue` also clears the pause. It also clears this session's `goal done`
 marker, because asking for work starts the next goal. `next --peek` is the read-only form - use it
 to look at the board without resuming.
 

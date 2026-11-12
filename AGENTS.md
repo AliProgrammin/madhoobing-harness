@@ -74,8 +74,8 @@ the staging of this project, and to nothing else. The `harness-cli` skill has th
 ## Questions and defaults
 This section is the one rule for questions. Other sections point here.
 
-- Before the handoff line, the user is at the keyboard. Do the other work in the goal first. Then
-  ask all remaining questions in one batch, and stop.
+- Before the handoff line, the user is at the keyboard. Record each question, do the other work
+  in the goal, then ask them all in one batch, and stop.
 - After the handoff line, the user is gone. Do not stop to ask.
 - Order, priority and reversible choices are not questions. Take a default, record it with
   `./factory memory add`, and continue.
@@ -93,7 +93,7 @@ This section is the one rule for questions. Other sections point here.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer. Name your
   default and your attempt in it:
   `./factory ticket wait <id> "<question> - default: <what you do>" --tried "<what you tried>"`.
-  Then continue the other work in the goal.
+  Only that ticket stops. A question with no ticket goes to `./factory ask`.
 - When the user says "decide yourself", that holds for the rest of the session. Take defaults and
   do not ask again.
 - In `mode: cloud`, each question is a `ticket wait`.

@@ -14,7 +14,9 @@
 //          | { kind: "push", reason }     // hard, steers the next turn; a target climb is
 //                                           // pushed once per new scored run
 //
-// It decides nothing about the project: it asks ./factory next and relays the answer.
+// It decides nothing about the project: it asks ./factory next and relays the answer. A stop
+// that ends on open questions (factory ask) also sends the user one system notification for
+// each batch.
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -58,6 +60,61 @@ export function beat(root, id) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, new Date().toISOString() + "\n");
   } catch {}
+}
+
+// One line the user reads at a glance for the waits of the board. The questions live on the
+// tickets, on the milestones (a target that stopped, kind target) and in factory ask (kind
+// question). Board text is cut short and has no control characters.
+function waitingLine(waiting) {
+  const clean = (t) => String(t ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
+  if (waiting.length === 1) {
+    const w = waiting[0];
+    let on = clean(w.on);
+    // A target question starts with its milestone id. Say the id once.
+    if (on.startsWith(`${w.item} `)) on = on.slice(w.item.length + 1);
+    return waitLine(`your answer: ${w.kind === "target" ? "milestone " : ""}${clean(w.item)} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
+  }
+  const count = (n, word) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : "");
+  const kinds = (k) => waiting.filter((w) => (w.kind || "ticket") === k).length;
+  const what = [count(kinds("ticket"), "ticket"), count(kinds("target"), "milestone"), count(kinds("question"), "question")].filter(Boolean).join(" and ");
+  const ids = waiting.slice(0, 3).map((w) => clean(w.item)).join(", ");
+  const more = waiting.length > 3 ? ` and ${waiting.length - 3} more` : "";
+  return waitLine(`your answers to ${what}: ${ids}${more}. ./factory status lists them`);
+}
+
+// The user hears about a batch of open questions (factory ask) once, from the stop that ends
+// with nothing left to build. A new question makes a new batch. The text goes to the notifier
+// as an argument and never as script source. `notify: off` in .factory/config turns it off. A
+// notifier that is missing or fails changes nothing.
+function notify(root, session, waiting) {
+  const questions = waiting.filter((w) => w.kind === "question");
+  if (!questions.length) return;
+  const stateDir = path.join(root, ".factory", "state");
+  try {
+    if (/^notify:[ \t]*off[ \t]*$/m.test(fs.readFileSync(path.join(root, ".factory", "config"), "utf8"))) return;
+  } catch {}
+  const batch = path.join(stateDir, `notified-${session}`);
+  const key = questions.map((w) => w.item).join(",");
+  try {
+    if (fs.readFileSync(batch, "utf8") === key) return;
+  } catch {}
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(batch, key);
+  const title = `Harness: ${quote(path.basename(root), 60).slice(1, -1)}`;
+  const text = `Asks: ${quote(questions[0].on, 160)}${waiting.length > 1 ? ` and ${waiting.length - 1} more` : ""}`;
+  const opts = { stdio: "ignore", timeout: 5_000 };
+  if (process.platform === "darwin") {
+    spawnSync("osascript", ["-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", title, text], opts);
+  } else if (process.platform === "linux") {
+    spawnSync("notify-send", [title, text], opts);
+  }
+}
+
+// Board text is data: a ticket title or a question goes into a push or a notification in
+// quotes, on one line, with no control characters, and cut to a short length.
+export function quote(text, max = 120) {
+  const s = String(text ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/"/g, "'").replace(/\s+/g, " ").trim();
+  return `"${s.length > max ? s.slice(0, max).trimEnd() + "\u2026" : s}"`;
 }
 
 // An allowed stop that waits on something says so in one fixed line. It goes to the user
@@ -118,7 +175,17 @@ export function scanLines(file, visit) {
   }
 }
 
+// The stop hook is supportive and never traps the user, so any error in the decision allows
+// the stop.
 export function decide(input) {
+  try {
+    return decideBoard(input);
+  } catch {
+    return ALLOW;
+  }
+}
+
+function decideBoard(input) {
   // Anything said at all wakes the agent again: a soft note is softer than a push, but it is
   // still a continuation. Saying the same thing every turn therefore loops forever, so
   // anything said once is remembered and the repeat is silence.
@@ -162,7 +229,9 @@ export function decide(input) {
   // The budget is a fuse against a stuck agent, not a ceiling on a big build. Progress resets
   // it: a push that moved the board was a push that worked, and only pushes that move nothing
   // count toward the cut-off. The board's shape is its files. todo is left out on purpose -
-  // filing a ticket is planning, not movement, so new tickets do not reset the fuse.
+  // filing a ticket is planning, not movement, so new tickets do not reset the fuse. Only this
+  // session's tickets and tickets with no session count: a move by another session is not
+  // this session's progress, and with it in the shape the fuse never burns.
   const boardFiles = {};
   for (const status of ["in-progress", "in-review", "done"]) {
     const dir = path.join(root, ".factory", "tickets", status);
@@ -172,8 +241,16 @@ export function decide(input) {
       boardFiles[status] = [];
     }
   }
+  const ownerOf = (status, file) => {
+    try {
+      const head = fs.readFileSync(path.join(root, ".factory", "tickets", status, file), "utf8").slice(0, 2048);
+      return (head.match(/^session:[ \t]*(\S*)[ \t]*$/m) || [])[1] || "";
+    } catch {
+      return "";
+    }
+  };
   const signature = Object.entries(boardFiles)
-    .map(([status, files]) => status + ":" + files.join(","))
+    .map(([status, files]) => status + ":" + files.filter((f) => [session, ""].includes(ownerOf(status, f))).join(","))
     .join("|");
 
   let lastSignature = "";
@@ -194,29 +271,57 @@ export function decide(input) {
   // Speak when the situation has changed since the last thing said, and stay quiet while it
   // holds. The store is a small per-session map of keys already said, so situations that
   // alternate are each said exactly once.
-  const sayOnce = (key, text, kind = "say") => {
+  // remember(key) is true the first time a key is said, and false after.
+  const remember = (key) => {
     let said = {};
     try {
       said = JSON.parse(fs.readFileSync(spoken, "utf8")) || {};
     } catch {}
-    if (said[key]) return ALLOW;
+    if (said[key]) return false;
     said[key] = true;
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(spoken, JSON.stringify(said));
+    return true;
+  };
+  const sayOnce = (key, text, kind = "say") => {
+    if (!remember(key)) return ALLOW;
     return kind === "push" ? { kind: "push", reason: text } : { kind: "say", key, text };
+  };
+
+  // --peek is the read-only look: plain `next` clears a pause, and this decision must never
+  // resume a loop the user paused. --session says who is asking, so a ticket another session
+  // is building is walked past rather than nagged about. A failed peek allows the stop: a
+  // plain `next` here would write state and lift the user's pause.
+  const peek = () => {
+    const who = [...(input.sessionId ? ["--session", String(input.sessionId)] : []), ...(input.sharedGoalMarker ? ["--shared"] : [])];
+    const run = spawnSync(jsRuntime(), [cli, "next", "--json", "--peek", ...who], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    if (run.status !== 0 || !run.stdout) return null;
+    try {
+      return JSON.parse(run.stdout);
+    } catch {
+      return null;
+    }
   };
 
   // A turn that ends while background work runs is a pause, not a stop: the job's own report
   // is the wake-up, and waking the agent here buys a status message and nothing else. So these
   // stops pass silently - except when the board has open work and has not moved across several
-  // of them in a row, which earns one quiet mention. The board's shape above is a folder
-  // listing, so this path never spawns the CLI.
+  // of them in a row, which earns one quiet mention. Unstarted work is no pause: each job can
+  // hold one ticket, and a todo ticket beyond them is pushed like any other work, so a dev
+  // server never hides the board.
   //
   // A job is owned work with a timeout, though. Each job's clock starts the first time a stop
   // sees it. A job past its timeout may hang, so the agent is pushed to check it, and the push
   // restarts that job's clock: a slow job is checked once per timeout, never in a loop.
+  //
+  // The push asks the agent to check the job and to stop it when it hangs. A job that still
+  // runs at the end of that turn is one the agent checked and kept: a healthy server or
+  // tunnel. It is not pushed for its timeout again, so a long-lived job is no false alarm.
   const jobs = Array.isArray(input.backgroundJobs) ? input.backgroundJobs : [];
   const jobClock = path.join(stateDir, `keep-going-jobs-${session}`);
+  const jobChecks = path.join(stateDir, `keep-going-checked-${session}`);
+  let next = null;
+  let unstarted = false;
   if (jobs.length) {
     let seen = {};
     try {
@@ -225,21 +330,35 @@ export function decide(input) {
     const now = Date.now();
     const clock = {};
     for (const job of jobs) clock[job.id] = Number(seen[job.id]) || now;
+    let pushed = {};
+    try {
+      pushed = JSON.parse(fs.readFileSync(jobChecks, "utf8")) || {};
+    } catch {}
+    const checks = {};
+    for (const job of jobs) if (pushed[job.id]) checks[job.id] = "healthy";
     const limit = (job) => Number(job.timeoutMs) || JOB_TIMEOUT_MS;
-    const late = jobs.filter((job) => now - clock[job.id] >= limit(job));
-    for (const job of late) clock[job.id] = now;
+    const late = jobs.filter((job) => !checks[job.id] && now - clock[job.id] >= limit(job));
+    for (const job of late) {
+      clock[job.id] = now;
+      checks[job.id] = "pushed";
+    }
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(jobClock, JSON.stringify(clock));
+    fs.writeFileSync(jobChecks, JSON.stringify(checks));
     if (late.length) {
       return {
         kind: "push",
         reason: late
           .map((job) => `Background job ${job.description || job.id} has run past its timeout of ${Math.round(limit(job) / 60_000)} min.`)
-          .concat("Check its output now. If it hangs, stop it, fix the cause and run it again. If it is healthy, wait for it with the runtime's wait or result tool.")
+          .concat("Check its output now. If it hangs, stop it, fix the cause and run it again. If it is healthy, leave it running: this hook does not ask about it again.")
           .join("\n"),
       };
     }
 
+    next = peek();
+    unstarted = next?.action === "implement" && next.status === "todo" && Number(next.ready) > jobs.length;
+  }
+  if (jobs.length && !unstarted) {
     let stops = 0;
     try {
       stops = Number(fs.readFileSync(bgStops, "utf8")) || 0;
@@ -255,27 +374,14 @@ export function decide(input) {
     }
     return waitLine(`background work: ${jobs.map((job) => job.description || job.id).join(", ")}`);
   }
-  // A stop with no background work breaks the run this counter measures.
-  fs.rmSync(bgStops, { force: true });
-  fs.rmSync(jobClock, { force: true });
-
-  // --peek is the read-only look: plain `next` clears a pause, and this decision must never
-  // resume a loop the user paused. --session says who is asking, so a ticket another session
-  // is building is walked past rather than nagged about. An older vendored CLI knows neither
-  // flag, so a failure retries bare - the pause file was already checked above.
-  const opts = { cwd: root, encoding: "utf8", timeout: 10_000 };
-  const who = input.sessionId ? ["--session", String(input.sessionId)] : [];
-  const node = jsRuntime();
-  let run = spawnSync(node, [cli, "next", "--json", "--peek", ...who], opts);
-  if (run.status !== 0) run = spawnSync(node, [cli, "next", "--json"], opts);
-  if (run.status !== 0 || !run.stdout) return ALLOW;
-
-  let next;
-  try {
-    next = JSON.parse(run.stdout);
-  } catch {
-    return ALLOW;
+  if (!jobs.length) {
+    // A stop with no background work breaks the run this counter measures.
+    fs.rmSync(bgStops, { force: true });
+    fs.rmSync(jobClock, { force: true });
+    fs.rmSync(jobChecks, { force: true });
+    next = peek();
   }
+  if (!next) return ALLOW;
 
   // A milestone target that is not met is work with no ticket: one change, then one scored
   // run. The push is keyed to the ledger, so it is said once per new run (D022). An agent
@@ -301,23 +407,31 @@ export function decide(input) {
     fs.rmSync(spoken, { force: true });
     const waiting = Array.isArray(next.waiting) ? next.waiting : [];
     if (!waiting.length) return ALLOW;
-    // One line the user reads at a glance. The questions live on the tickets and the
-    // milestones: a target that stopped waits as its milestone (kind target).
-    const isTarget = (w) => w.kind === "target";
-    if (waiting.length === 1) {
-      const w = waiting[0];
-      let on = String(w.on);
-      // A target question starts with its milestone id. Say the id once.
-      if (on.startsWith(`${w.item} `)) on = on.slice(w.item.length + 1);
-      return waitLine(`your answer: ${isTarget(w) ? "milestone " : ""}${w.item} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
+    notify(root, session, waiting);
+    return waitingLine(waiting);
+  }
+
+  // An open question of this session (factory ask) is a real wait. next hands out only work
+  // in the goal that needs no answer, and that ticket is pushed once, in one short line, for
+  // each batch of questions. A question never earns 6 pushes. After that one push, or with the
+  // budget spent, the stop is allowed and the user hears about the questions.
+  const asked = Array.isArray(next.questions) ? next.questions : [];
+  if (asked.length) {
+    const waiting = asked.map((q) => ({ item: `Q${q.n}`, on: q.text, kind: "question" }));
+    let spent = 0;
+    try {
+      spent = Number(fs.readFileSync(counter, "utf8")) || 0;
+    } catch {}
+    if (spent < maxContinuations && remember(`ask:${waiting.map((w) => w.item).join(",")}:${next.item}`)) {
+      fs.writeFileSync(counter, String(spent + 1));
+      const more = asked.length > 1 ? ` and ${asked.length - 1} more` : "";
+      return {
+        kind: "push",
+        reason: `Your question waits on the user: ${quote(asked[0].text)}${more}. ${next.item}${next.title ? ` - ${quote(next.title)}` : ""} needs no answer: build it now. If it is not in your goal, stop: the user gets your questions. When the user answers, run ./factory ask --answer <n> "<answer>".`,
+      };
     }
-    const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-    const targets = waiting.filter(isTarget).length;
-    const tickets = waiting.length - targets;
-    const what = [tickets ? count(tickets, "ticket") : "", targets ? count(targets, "milestone") : ""].filter(Boolean).join(" and ");
-    const ids = waiting.slice(0, 3).map((w) => w.item).join(", ");
-    const more = waiting.length > 3 ? ` and ${waiting.length - 3} more` : "";
-    return waitLine(`your answers to ${what}: ${ids}${more}. ./factory status lists them`);
+    notify(root, session, waiting);
+    return waitingLine(waiting);
   }
 
   // The review gates are a per-project switch (the review-gates skill), and they decide who
@@ -354,17 +468,26 @@ export function decide(input) {
   fs.mkdirSync(path.dirname(counter), { recursive: true });
   fs.writeFileSync(counter, String(count + 1));
 
+  // The full text is said once for each board state. A repeat for the same state is one line:
+  // the agent already has the rest, and 6 copies of it only fill its context.
+  const work = `The board still has unblocked work: ${next.item}${next.title ? ` - ${quote(next.title)}` : ""}.`;
+  if (!remember(`full:${next.item}:${next.status}:${signature}`)) {
+    return {
+      kind: "push",
+      reason: `${work} Build it. Record what only the user can give with ./factory ticket wait or ./factory ask. A finished goal is ./factory goal done "<what you finished>".`,
+    };
+  }
   return {
     kind: "push",
     reason: [
-      `The board still has unblocked work: ${next.item}${next.title ? ` - ${next.title}` : ""}. ${next.reason}`,
+      `${work} ${next.reason}`,
       `If this item belongs to the current goal: ${next.hint}`,
       "",
       gates
         ? "Stop only when the goal is verified, an unapproved plan or review gate needs the user, or nothing left in the goal can be built. Collect each running child or render first."
         : "Stop only when the goal is verified, a plan awaits approval, or nothing left in the goal can be built. Collect each running child or render first.",
       "Order, priority and reversible choices are not blockers: pick a default, record it with ./factory memory add, and continue.",
-      `Wait only on a ticket that cannot pass without the user's answer, with your default: ./factory ticket wait ${next.item} "<question> - default: <what you do>". Then do the other work.`,
+      `Wait only on a ticket that cannot pass without the user's answer, with your default: ./factory ticket wait ${next.item} "<question> - default: <what you do>". A question with no ticket, such as a plan approval: ./factory ask "<question>" --tried "<what you tried>" --blocks-goal. Then do the other work.`,
       `If the goal is finished and ${next.item} belongs to another goal: ./factory goal done "<what you finished>". ./factory pause is the user's stop, not an answer to this push.`,
     ].join("\n"),
   };

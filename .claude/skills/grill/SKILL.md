@@ -75,7 +75,9 @@ the milestone (`factory help target`):
 - the plateau limit (default 5 runs) and a run cap.
 
 Use `plan-review` to show the plan in one Plannotator review and get one approval. Keep pages
-on this machine.
+on this machine. While the plan waits for the approval, record it with
+`./factory ask "<question>" --tried "<what you tried>" --blocks-goal`. Then the stop hook lets the
+session stop and tells the user.
 In unattended cloud mode, write the plan into the ticket, record questions with `ticket wait`,
 and follow the approved scope; there is no person present to approve.
 

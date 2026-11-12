@@ -19,6 +19,7 @@ try {
 } catch {
   process.exit(0);
 }
+if (!input || typeof input !== "object") process.exit(0);
 
 // Did this session run `next` or move a ticket? Codex's rollout transcript records every
 // executed command as an item_completed event whose item is a CommandExecution carrying the

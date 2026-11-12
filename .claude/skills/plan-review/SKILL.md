@@ -100,7 +100,8 @@ curl -fsSL https://plannotator.ai/install.sh | bash -s -- --minimal
 
 The command prints one JSON object. Read its `decision`:
 
-- `approved` - go. The review is closed.
+- `approved` - go. The review is closed. Close its question with
+  `./factory ask --answer <n> "approved"`.
 - `annotated` - `feedback` holds the comments as markdown. Apply each comment to the pages.
   Then run the same command again with the same pages, and tell the user what changed.
 
