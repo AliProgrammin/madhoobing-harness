@@ -52,6 +52,18 @@
   .ok{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
   .ok span{border:1px solid #1f4d3a;background:#10261e;color:#9fe6c5;border-radius:999px;padding:7px 14px;font-size:14.5px}
 
+  /* compare */
+  .vs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .vsc{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 24px}
+  .vsc h3{margin:0 0 14px;font-size:15px;color:var(--dim);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+  .sc{display:grid;grid-template-columns:110px 1fr 48px;gap:12px;align-items:center;margin:8px 0}
+  .sc i{display:block;height:26px;border-radius:8px;background:var(--accent)}
+  .sc.p i{background:#55606f}
+  .sc b{font:700 20px ui-monospace,Menlo,monospace;text-align:right}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .two ul{margin:8px 0 0;padding-left:18px;color:var(--dim);font-size:15.5px}
+  .two li{margin:5px 0}
+  .two b{color:var(--text)}
   /* 4 before after */
   .ba{display:grid;gap:12px}
   .pair{display:grid;grid-template-columns:1fr 56px 1fr;align-items:stretch}
@@ -80,7 +92,7 @@
   .d em{font-style:normal;color:var(--good);font-weight:600}
   footer{margin-top:72px;color:var(--dim);font-size:14.5px;border-top:1px solid var(--line);padding-top:22px}
   code{font:14px ui-monospace,Menlo,monospace;background:#1b2029;padding:2px 6px;border-radius:6px}
-  @media (max-width:860px){
+  @media (max-width:860px){.vs,.two{grid-template-columns:1fr}
     h1{font-size:38px}.facts,.grid5,.dec{grid-template-columns:1fr 1fr}.road{grid-template-columns:1fr 1fr 1fr;row-gap:28px}.road:before{display:none}
     .row{grid-template-columns:1fr}.pair{grid-template-columns:1fr}.pair .arrow{transform:rotate(90deg);height:30px}
   }
@@ -150,6 +162,37 @@
   <div class="ok">
     <span>Board and tickets: solid</span><span>Memory: solid</span><span>Parallel slots: solid</span><span>Stop hook never traps you</span><span>Upgrades lose no tickets or decisions</span><span>500 tickets: still instant</span>
   </div>
+</section>
+
+<section>
+  <div class="num">3B - THE TEST</div>
+  <h2>Harness against plain Claude, on two real projects</h2>
+  <p class="sub">Same brief, same day. One project used the harness, one used plain Claude. Two neutral judges scored both.</p>
+  <div class="vs">
+    <div class="vsc"><h3>The product, out of 100</h3>
+      <div class="sc"><span>Harness</span><i style="width:75%"></i><b>75</b></div>
+      <div class="sc p"><span>Plain Claude</span><i style="width:66%"></i><b>66</b></div>
+    </div>
+    <div class="vsc"><h3>The way of working, out of 70</h3>
+      <div class="sc"><span>Harness</span><i style="width:64%"></i><b>45</b></div>
+      <div class="sc p"><span>Plain Claude</span><i style="width:57%"></i><b>40</b></div>
+    </div>
+  </div>
+  <div class="two">
+    <div class="vsc"><h3>The harness gave you</h3><ul>
+      <li><b>Safer, better tested</b> product: security 8 against 6</li>
+      <li><b>8 bugs caught</b> before you saw them</li>
+      <li><b>Nothing forgotten</b>: 138 decisions kept across sessions</li>
+      <li><b>More work per hour</b> of your time: agents ran side by side</li>
+    </ul></div>
+    <div class="vsc"><h3>The harness cost you</h3><ul>
+      <li><b>15 hours</b> to the first working app. Plain: 2 hours</li>
+      <li><b>3.65 times</b> the tokens in total</li>
+      <li><b>30%</b> of the agent's actions went to record keeping. Plain: 7%</li>
+      <li><b>10 of 13</b> stop hook pushes changed nothing</li>
+    </ul></div>
+  </div>
+  <div class="note"><b>So the plan adds three things from plain Claude:</b> a working result on day one, less record keeping, and the project's own README. One project each is a direction, not proof.</div>
 </section>
 
 <section>

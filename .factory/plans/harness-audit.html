@@ -123,6 +123,66 @@
   <p class="text-sm opacity-80">These go into step 2 of the order of work, with the speed changes. After the rollout, the same two studies run again, so you see the correction rate before and after.</p>
 </section>
 
+<section class="space-y-4" id="compare">
+  <h2 class="text-2xl font-semibold">1c. Harness against plain Claude: two real projects (added 12 Nov)</h2>
+  <p>Two projects you started on 9 Nov with the same 538-word brief. <code>docker-manged-agent</code> used the harness (v28). <code>managed-madhoob-software</code> used plain Claude Code. Your plan answers moved the scopes apart in the first 20 minutes: the harness project became an AWS platform (25,700 lines), the plain one a local tool (7,200 lines). Two neutral judges scored both with one bar. Reports: <code>compare-product.md</code>, <code>compare-process.md</code>.</p>
+  <div class="stats stats-vertical lg:stats-horizontal shadow w-full bg-base-200">
+    <div class="stat"><div class="stat-title">Product, out of 100</div><div class="stat-value">75 <span class="text-base opacity-60">harness</span> / 66 <span class="text-base opacity-60">plain</span></div><div class="stat-desc">10 criteria</div></div>
+    <div class="stat"><div class="stat-title">Process, out of 70</div><div class="stat-value">45 <span class="text-base opacity-60">harness</span> / 40 <span class="text-base opacity-60">plain</span></div><div class="stat-desc">7 criteria</div></div>
+    <div class="stat"><div class="stat-title">Tokens in total</div><div class="stat-value text-warning">3.65x</div><div class="stat-desc">harness against plain. Per line: the same</div></div>
+    <div class="stat"><div class="stat-title">First working app</div><div class="stat-value text-warning">15 h / 2 h</div><div class="stat-desc">harness / plain</div></div>
+  </div>
+  <div class="grid lg:grid-cols-2 gap-4">
+    <div class="overflow-x-auto rounded-box border border-base-content/10">
+    <table class="table table-zebra table-sm">
+      <thead><tr><th>Product</th><th>Harness</th><th>Plain</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Completeness</td><td>8</td><td>7</td><td>38 tickets done and a live API. Plain: phase 0 met, database deploy not proved</td></tr>
+        <tr><td>It runs</td><td>7</td><td>7</td><td>Both pass their offline tests, each with a small test-setup gap</td></tr>
+        <tr><td>Code quality</td><td>7</td><td>6</td><td>Both have one file over 1,100 lines. Harness: ticket ids in 219 code lines</td></tr>
+        <tr><td>Architecture</td><td>8</td><td>7</td><td>Harness: clear borders, many services. Plain: small, safety rests on a text check</td></tr>
+        <tr><td>Tests</td><td>8</td><td>7</td><td>About 470 tests against 321 guard cases and 73 attack replays</td></tr>
+        <tr><td>Security</td><td>8</td><td>6</td><td>Sandboxed pods and signed images against agents with the Docker socket</td></tr>
+        <tr><td>Operation</td><td>8</td><td>6</td><td>Backup, rebuild drill, rollback against no rollback and no CI</td></tr>
+        <tr><td>Documentation</td><td>6</td><td>8</td><td>Harness: the root README is the harness template. Plain: one complete README</td></tr>
+        <tr><td>Record</td><td>8</td><td>6</td><td>About 130 decisions with reasons and tickets against one good <code>memory.md</code></td></tr>
+        <tr><td>Robustness</td><td>7</td><td>6</td><td>Fail-closed hooks, locks, retries against a guard whose result changes with the path</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="overflow-x-auto rounded-box border border-base-content/10">
+    <table class="table table-zebra table-sm">
+      <thead><tr><th>Process</th><th>Harness</th><th>Plain</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Your time</td><td>6</td><td>6</td><td>3.8 h and 3.6 h at the keyboard. Harness: about 4x the lines, but 18 manual steps against 6 to 8</td></tr>
+        <tr><td>Autonomy</td><td>7</td><td>5</td><td>68% of active time in long runs without you, against 45%. Plain lost 11 h to a hung command</td></tr>
+        <tr><td>Speed to a result</td><td>6</td><td>7</td><td>Plain: a working app after 2 h. Harness: 15 h, it built the platform first</td></tr>
+        <tr><td>Rework, false "done"</td><td>6</td><td>5</td><td>Blind verification made 8 bug tickets before you saw them. Plain: you found 4 faults</td></tr>
+        <tr><td>Token cost</td><td>6</td><td>6</td><td>Same cost per line. About 19% of the harness cost is board work and verification</td></tr>
+        <tr><td>Communication</td><td>6</td><td>5</td><td>Plain: 2x the status questions per active hour. Harness: ticket ids you had to ask about</td></tr>
+        <tr><td>Memory between sessions</td><td>8</td><td>6</td><td>138 decisions, 44 tickets, none lost after 2 compactions. Plain: you pasted the old transcript</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <p><b>Limits:</b> one project per way of working, different scope after 20 minutes, and lines are not value. The judges' confidence is medium. Plain Claude was not free of process: your global <code>CLAUDE.md</code> gave it plan mode, a <code>memory.md</code> and one blind verification.</p>
+  <h3 class="text-xl font-semibold">What the harness must learn from plain Claude</h3>
+  <div class="overflow-x-auto rounded-box border border-base-content/10">
+  <table class="table table-zebra">
+    <thead><tr><th>#</th><th>Change</th><th>Proof</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td><b>A working result on day one.</b> The first ticket of a new project is the smallest end-to-end version, run by the agent. Then it grows.</td><td>First working app: 2 h plain, 15 h harness</td></tr>
+      <tr><td>P2</td><td><b>Less record work.</b> Batch board commits, shorter tickets, no report per ticket. Target: near plain's share.</td><td>30% of the main agent's calls go to records, against 7%. 94 of 322 commits are automatic board commits</td></tr>
+      <tr><td>P3</td><td><b>The project's own README stays.</b> The scaffold never takes its place, and a harness project gets a product README at its first milestone.</td><td>The root README of the harness project is the harness template</td></tr>
+      <tr><td>P4</td><td><b>No ticket ids in code or in text for you.</b> Same as B4.</td><td>Ticket ids in 219 code lines. "what is forge?" 3 times</td></tr>
+      <tr><td>P5</td><td><b>The stop hook pushes only when it helps.</b> Same as R4.</td><td>10 of 13 pushes changed no file. 6 were one false alarm about a healthy tunnel</td></tr>
+      <tr><td>P6</td><td><b>Fewer manual steps for you.</b> Same as B1 and B5.</td><td>18 manual steps and 4 sign-in renewals, against 6 to 8</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="text-sm opacity-80">P1 to P3 are new and go into step 2 of the order of work. After the rollout, the next pair of similar projects gets the same two judges.</p>
+</section>
+
 <section class="space-y-4">
   <h2 class="text-2xl font-semibold">2. What is proven to work</h2>
   <ul class="list-disc pl-5">
