@@ -28,3 +28,13 @@ One command does a harness release, and `npm test` fails when any part of a rele
 ## Commits
 
 - 6f165a1 C036 B060 B061 F079 board: plan approved, milestone M18, Chrome off by default
+- c13ca58 B060 B061 F079 board: version 32 done, release command started
+- 195efc4 F079 one release command and a check that fails on a half release; release 33 made with it; the caffeinate test uses a PATH stub
+
+## Checks
+
+- 2026-11-12 green: node madhoob-harness/scripts/release.mjs --check exit 0 (my run), my two planted mistakes in a clone (template change with no new version, stale app bundle): the check lists each one, ./factory verify run --heavy nice npm test exit 0, 589/589 (agent run)
+
+## Evidence
+
+- 2026-11-12 .factory/artifacts/verify-f079.json
