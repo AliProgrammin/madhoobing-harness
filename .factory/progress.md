@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-12 12:30 - F078
+You asked for: lets make it as the skill instead of lavish, everything in 1 localhost, embed architecture-diagrams
+- The plan-review skill uses Plannotator with one address per review and built-in architecture diagrams: live in this repo as harness version 31, not live yet in other projects
+- The memory cap fix and the downgrade guard are next
+
 ## 2026-11-12 12:29 - C036
 You asked for: why is the agents always using claude-in-chrome
 - Chrome tools are off by default in both Claude configs: live on this machine for new sessions

@@ -5,6 +5,7 @@ milestone: M18
 blocked-by: []
 waiting-on:
 owner: agent
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -21,3 +22,7 @@ An agent can always record a decision. At 120 index lines the CLI warns and stil
 
 - Audit finding R7. The index of this repo is at 120, and `memory add` refuses (factory.mjs near line 5280).
 - Shipped-file change: follow the `harness-version-change` skill. One version for this ticket and the downgrade guard together.
+
+## Commits
+
+- 6f165a1 C036 B060 B061 F079 board: plan approved, milestone M18, Chrome off by default
