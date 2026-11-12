@@ -124,6 +124,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D145 2026-11-11 - The new editor follows mock A (classic), with change tracking
 - D146 2026-11-12 - Plans and explanations are reviewed in Plannotator, one address per review
 - D147 2026-11-12 - Harness repair and speed plan approved
+- D148 2026-11-12 - Subagents run on Opus 5.5, not on Fable 5.2
 
 ## Entries
 
@@ -798,6 +799,10 @@ Supersedes: D027
 ### D147 - 2026-11-12 - Harness repair and speed plan approved
 
 On 2026-11-12 the user approved the plan in one Plannotator review (4 pages: harness-vs-plain, harness-upgrade, the editor mock editor-a-changes, forge-vs-madhoob). The user chose no option in the page decisions, so the page defaults are the plan: (1) the 8 changes in the page order - questions do not stop work and the stop hook sends a macOS notification (harness level, no app needed, the user's words: 'can we keep them at harness level'), a working result on day one, the agent tries before it hands a step over, done means seen working, less record keeping, the stop hook pushes only when it helps, tickets side by side with a claim guard, plain words and a real README; (2) six steps: today (memory cap as a warning, downgrade guard, Chrome off by default, app reinstall), safe releases, speed and behavior, true record, the rest, roll out and measure again; (3) one harness version per step, rolled to orlan-claude and Agentic-lab first, my-marketing last with a folder copy; (4) the editor of mock A with change tracking is built after the 8 changes. Each bug gets a test that fails first. The plan pages are in .factory/plans/.
+
+### D148 - 2026-11-12 - Subagents run on Opus 5.5, not on Fable 5.2
+
+On 2026-11-12 the user said: 'can u spin opus 5.5 agents to do the work' and 'don't use fable 5.2 subagents'. Each subagent that the orchestrator starts in this project uses the model Opus 5.5. Why: Fable 5.2 agents hit the usage limits (a weekly limit on 2026-11-11 and a 5-hour limit on 2026-11-12) and stopped in the middle of the work.
 
 # Try it yourself
 
