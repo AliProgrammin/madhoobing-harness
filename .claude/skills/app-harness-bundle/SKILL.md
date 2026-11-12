@@ -12,17 +12,16 @@ The app creates and updates projects from its own copy of the harness in
 `madhoobing-harness-ui/resources/harness`. A harness change that is not copied there does not
 reach a project made by the app. Copy it in the same pass as each version bump.
 
-The bundle holds only `bin/` and `templates/`. Copy both, then compare them:
+The bundle holds only `bin/` and `templates/`. The release command copies both and removes a file
+that is only in the bundle. It prints each removed file:
 
 ```
-rsync -a madhoob-harness/bin/ madhoobing-harness-ui/resources/harness/bin/
-rsync -a madhoob-harness/templates/ madhoobing-harness-ui/resources/harness/templates/
-diff -rq madhoob-harness/bin madhoobing-harness-ui/resources/harness/bin
-diff -rq madhoob-harness/templates madhoobing-harness-ui/resources/harness/templates
+node madhoob-harness/scripts/release.mjs <version> "<what this version brings>"
+node madhoob-harness/scripts/release.mjs --check
 ```
 
-Both `diff` commands must print nothing. Before the copy, run the same `diff` once. A file that
-is only in the bundle needs a decision, not a silent `--delete`.
+The check exits 1 and names each bundle file that is missing, different or extra. `npm test` at
+the root runs it. Do not copy the bundle by hand.
 
 Then run the app tests from `madhoobing-harness-ui`. Several app scripts create projects through
 `resources/harness/bin/factory.mjs`, so a broken copy shows there:

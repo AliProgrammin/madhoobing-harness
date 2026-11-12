@@ -11,7 +11,9 @@ menu: roll a harness version into a project that kept its own agreement or hooks
 `factory update` keeps an agreement or hook whose hash it does not know. Often the file is an older
 harness copy with no user edits, not the user's own words.
 
-1. Run `node madhoob-harness/bin/factory.mjs update <project> --dry-run`. Note each "kept as yours" file.
+1. Make the release first: `node madhoob-harness/scripts/release.mjs <version> "<note>"`, then
+   commit. Roll out only when `node madhoob-harness/scripts/release.mjs --check` exits 0.
+   Then run `node madhoob-harness/bin/factory.mjs update <project> --dry-run`. Note each "kept as yours" file.
 2. For each kept file, find the closest template commit:
    `git log --format=%h -- madhoob-harness/templates/basic/<file>`, then diff each version with the
    project copy. For AGENTS.md, compare only the text before `<!-- factory:skills`.
@@ -24,6 +26,6 @@ harness copy with no user edits, not the user's own words.
 6. Stage only harness paths. Leave the user's own changes unstaged. Commit, then run
    `./factory next --peek` and the stop hook once in the project.
 
-Trap: `update` also adds a template hash to its known list only when the CLI carries it in
-`PRIOR_AGREEMENT_HASHES` or `PRIOR_HOOK_HASHES`. Add the old hash there when a released version
-changes a shipped file, or every unedited project reports "kept as yours".
+Trap: `update` replaces a file only when the CLI knows its hash. The release command writes the
+hash of each committed template version. A copy that reached a project between two commits has
+no hash: add it to `PRIOR_AGREEMENT_HASHES` or `PRIOR_HOOK_HASHES` by hand.

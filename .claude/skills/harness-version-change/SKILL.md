@@ -8,21 +8,26 @@ menu: change a shipped harness file and keep hashes, mirrors and the template lo
 
 # Harness version change
 
-A change to a file that the harness ships breaks tests in four quiet ways. Do these steps after
-each change, in this order.
+A change to a file that the harness ships needs a new version. One command makes the release:
 
-1. **Version.** A changed template needs a higher `VERSION` in `madhoob-harness/bin/factory.mjs`
-   and one `VERSION_NOTES` line. If the current version has not shipped to a project yet, extend
-   its note. Do not add a version.
-2. **Hashes.** After a change to a hook, the agreement or a shipped agent, run
-   `node madhoob-harness/scripts/shipped-hashes.mjs`.
-3. **Mirrors.** Copy `madhoob-harness/bin/factory.mjs` to `.factory/cli.mjs` and check with
-   `cmp`. Copy a changed template skill to `.claude/skills/` of this repo. Put each agreement edit
-   into `AGENTS.md`, `madhoobing-harness-ui/AGENTS.md` and the template `AGENTS.md`.
-4. **Lock.** Run `node test/template-lock.mjs` inside `madhoob-harness`. It always rewrites
-   `test/template.lock`, also with `--check`.
-5. **Tests.** Run `nice npm test` at the root. Do not run it under `verify run --heavy` from a
-   CLI older than version 27: a nested heavy check waits for its parent there.
+```
+node madhoob-harness/scripts/release.mjs <version> "<what this version brings>"
+```
+
+It sets `VERSION` and the `VERSION_NOTES` line, writes the shipped hashes, the template lock and
+`test/release.lock`, runs `factory update` on this repo (CLI mirror, hooks, agreement, skills,
+subagents, `.factory/version`) and copies the app bundle. It prints each step. Then it runs the
+check. A second run of the same release changes nothing.
+
+1. Change the shipped file in `madhoob-harness/`. Do not edit a mirror in this repo.
+2. Run the release command with the next version. A committed version does not change: a later
+   edit needs the next version.
+3. Run `node madhoob-harness/scripts/release.mjs --check`. It writes nothing and exits 1 with one
+   line for each stale part. `npm test` and the pre-push hook run it too.
+4. Run `nice npm test` at the root through `./factory verify run --heavy`.
+5. Commit the release before a project or the app gets it. The hash script reads git history.
+
+The command does not update `madhoobing-harness-ui/AGENTS.md` or the installed app.
 
 Known traps:
 
@@ -30,10 +35,8 @@ Known traps:
   approved rule, and name the ticket in the comment.
 - The simple-english lint runs on the agreement. A procedural sentence has 20 words at most.
 - A session hook can write a heartbeat file into
-  `madhoob-harness/templates/basic/.factory/state/heartbeat/`. Then the version test fails.
-  Delete only that file.
+  `madhoob-harness/templates/basic/.factory/state/heartbeat/`. Then the check fails. Delete only
+  that file.
 - A word in the `keywords:` line of a skill can also be in a shipped hook, for example "judge" in
   "judged". Then `skills drift` reports the skill in every project. Use specific phrases.
 - No shipped file names a model (D109). An example file name such as `claude-1.json` counts.
-
-Then use the `app-harness-bundle` skill to copy the version into the app.

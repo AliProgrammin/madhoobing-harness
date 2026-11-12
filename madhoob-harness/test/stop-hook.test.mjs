@@ -211,9 +211,16 @@ test("verify run uses caffeinate -i on macOS and runs the command unchanged else
   const dir = project();
   gitRepo(dir);
   if (process.platform === "darwin") {
-    // caffeinate runs the command in its own process and holds a sleep assertion on its behalf.
-    const r = json(["verify", "run", "--label", "awake", `pmset -g assertions | grep "caffeinate asserting on behalf of '/bin/sh' (pid $$)"`], { cwd: dir });
-    assert.equal(r.code, 0, "the check shell is kept awake");
+    // A stub named caffeinate, first on PATH, records its arguments and runs the command. The
+    // real caffeinate registers its sleep assertion after the shell starts, so a read of
+    // `pmset -g assertions` from inside the check failed by chance under load (audit R6).
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "stop-hook-caffeinate-"));
+    const record = path.join(bin, "args");
+    fs.writeFileSync(path.join(bin, "caffeinate"), `#!/bin/sh\nprintf '%s\\n' "$@" > "${record}"\nshift\nexec "$@"\n`, { mode: 0o755 });
+    const r = json(["verify", "run", "--label", "awake", "echo $0"], { cwd: dir, env: { PATH: `${bin}:${process.env.PATH}` } });
+    assert.equal(r.code, 0);
+    assert.deepEqual(fs.readFileSync(record, "utf8").trimEnd().split("\n"), ["-i", "/bin/sh", "-c", "echo $0"], "the check runs under caffeinate -i");
+    assert.equal(r.data.receipt.checks[0].tail, "/bin/sh", "and the command runs unchanged");
   } else {
     const r = json(["verify", "run", "--label", "plain", "echo $0"], { cwd: dir });
     assert.equal(r.code, 0);

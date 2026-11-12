@@ -1720,13 +1720,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "32";
+const VERSION = "33";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  33: "one release command, madhoob-harness/scripts/release.mjs, makes a harness release, and its --check fails on a half release; the pre-push hook prints what the check finds in the harness repository",
   32: "the memory index target of 120 lines is a warning and `memory add` always writes, and an older harness refuses `update` and `skills` changes on a newer project",
   31: "plan-review shows each review in Plannotator, with all its pages at one address (port 4390), and draws an architecture with real provider icons from the embedded architecture-diagrams tool; Lavish and the Codex Lavish hook are gone, and update removes .factory/hooks/codex-lavish.mjs; the harness installs nothing, and the skill names the install command of Plannotator; trust the changed Codex hook with /hooks",
   28: "grill builds the local mock of a new visible interface at once, without approval, and asks its questions with the mock open; the clear part of a request starts at once, and only the unclear part waits for an answer",
@@ -2273,6 +2274,7 @@ const SHIPPED_HOOK_HASHES = [
   "ea19697ce4fc6831dee7a0f7f1ee2666534a8bb335639ac4a483861c8f724294", // .githooks/commit-msg
   "6330cae927ef5ac8bdbc063f87728cc34970ca3e1638bfc535cd5c57b897dfa8", // .githooks/pre-commit
   "cf90ec67b85843e65fa9a08421fdd95abbb3fbd23de90517b9cfa6b6495e1ada", // .githooks/pre-commit
+  "5603060ae64d03083bb9faa0e63bf87547a8b457fbef9d82c406b9512c67c338", // .githooks/pre-push
   "73e93e7829dfc57b16baec0b7cc19bb0d09975dd0e97b3d35421cd34687ca568", // .githooks/pre-push
   "2b188d828b7b5fa717e16622ee2d29a14131b8f56f177cb9353c7b8576abd396", // .opencode/plugins/keep-going.js
   "30acb139ef80eb51c6fe1ac3149be3c2a72b8b49249da72542f41dfa22bc0c06", // .opencode/plugins/keep-going.js
