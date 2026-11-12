@@ -16,7 +16,7 @@
 </style>
 </head>
 <body>
-<nav class="ve-toc" aria-label="Sections"><div><a href="#how">How each works</a><a href="#features">Feature by feature</a><a href="#want">Is it what you want</a><a href="#why">Why they differ</a><a href="#next">What next</a></div><span class="pos"></span></nav>
+<nav class="ve-toc" aria-label="Sections"><div><a href="#how">How each works</a><a href="#features">Feature by feature</a><a href="#cli">Command line</a><a href="#want">Is it what you want</a><a href="#why">Why they differ</a><a href="#next">What next</a></div><span class="pos"></span></nav>
 <main>
   <header>
     <p class="eyebrow">Same brief, two ways of working · 9 to 12 Nov 2026</p>
@@ -91,6 +91,33 @@
         <tr><td>Runs anywhere: local,<br>other clouds, a VPS</td><td><span class="chip risk">AWS only</span> no local mode</td><td><span class="chip risk">AWS only</span> but it runs on your Mac</td><td>neither</td></tr>
       </tbody>
     </table></div>
+  </section>
+
+  <section id="cli">
+    <div class="sec-head"><p class="ve-label caps">The command line</p><h2>Madhoob is easier to start. Forge can do more.</h2></div>
+    <figure>
+      <ve-bars unit="" max="80" label="Out of 80 points, the Madhoob command line scores 56 and the Forge command line 55."><ve-bar value="56">madhoob</ve-bar><ve-bar value="55">forge</ve-bar></ve-bars>
+      <figcaption><span class="fig-n">Fig. 4</span>A tie in points, with opposite strengths: 10 commands against about 30.</figcaption>
+    </figure>
+    <div class="ve-table"><table>
+      <thead><tr><th>Criterion</th><th class="num">forge</th><th class="num">madhoob</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Install</td><td class="num">4</td><td class="num">9</td><td>madhoob is in Homebrew and on your path. forge is a file inside the repo and not on your path.</td></tr>
+        <tr><td>First use</td><td class="num">5</td><td class="num">9</td><td><code>madhoob &lt;project&gt; [prompt]</code> is the whole idea. forge shows about 30 commands on its first screen.</td></tr>
+        <tr><td>Help text</td><td class="num">5</td><td class="num">8</td><td>madhoob: 10 short lines. forge: long lines with ticket ids (F017, F019, F020) and internal words.</td></tr>
+        <tr><td>What it can do</td><td class="num">9</td><td class="num">6</td><td>forge: live view of a run, logs, audit record, preview, secrets, approve, rollback, CI, users and budgets. madhoob: run, resume, report, destroy.</td></tr>
+        <tr><td>Scripts</td><td class="num">9</td><td class="num">6</td><td>forge: <code>-p</code> with json and stream output, <code>--json</code> on most commands. madhoob: one headless mode.</td></tr>
+        <tr><td>Find a problem</td><td class="num">6</td><td class="num">7</td><td>madhoob has <code>doctor</code>. forge has <code>whoami</code>, run logs and gate reports, but no doctor.</td></tr>
+        <tr><td>Safety</td><td class="num">8</td><td class="num">6</td><td>forge: hidden prompt for secrets, token in the keychain, approve before deploy. madhoob: a safety mode flag.</td></tr>
+        <tr><td>Works while the Mac sleeps</td><td class="num">9</td><td class="num">5</td><td>A forge run lives in the cluster, and <code>forge watch</code> sends a macOS notification. madhoob runs on your Mac unless you use <code>--host</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>I read both help screens and the forge README. I ran no command that reaches a server. The newest forge build has <code>forge login</code> with GitHub and says "no AWS login needed" for run, approve and gate. That is newer than the feature review above, and I did not test it.</p>
+    <ve-ask id="cli" q="What should the one command line be?">
+      <ve-opt value="mix" default>The power of forge behind the front door of madhoob: one start command, Homebrew, short help</ve-opt>
+      <ve-opt value="forge">forge as it is</ve-opt>
+      <ve-opt value="madhoob">madhoob as it is</ve-opt>
+    </ve-ask>
   </section>
 
   <section id="want">
