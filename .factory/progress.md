@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-12 15:05
+You asked for: what if the agent can work while it needs me ask, like it is not a full blocker; keep the notification at harness level
+- Questions do not stop the work, the stop hook sends one macOS notification, and it pushes only when it helps: live in this repo as harness version 36, not live yet in other projects or the installed app
+- Batch C: less record keeping, tickets side by side, the claim guard and the pkill guard
+
 ## 2026-11-12 13:20
 You asked for: the 8 changes: a result on day one, the agent tries first, done means seen, plain words
 - Batch A works as harness version 34: live in this repo, not live yet in other projects or the installed app

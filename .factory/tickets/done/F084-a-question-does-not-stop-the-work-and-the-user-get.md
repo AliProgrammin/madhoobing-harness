@@ -36,3 +36,13 @@ An agent with a question records it on the board, continues the work that needs 
 ## Evidence
 
 - 2026-11-12 .factory/artifacts/F084-live.md - live runs of the 5 scenarios on Claude Code and Codex
+
+## Checks
+
+- 2026-11-12 green: ./factory verify run --heavy nice npm test exit 0, 627/627 at version 36 (my run), nice node --test test/stop-hook.test.mjs exit 0, 50/50 (my run), node madhoob-harness/scripts/release.mjs --check exit 0 (my run), 5 live scenarios on Claude Code and Codex in .factory/artifacts/F084-live.md (agent run at version 35)
+
+## Commits
+
+- 07c9c3f F084 B062 board: batch B tickets
+- 1ed364c F084 B062 Questions wait on the board, and the stop hook pushes only when it helps (harness version 35)
+- a49e040 F084 B062 Record the verification receipt of harness version 35

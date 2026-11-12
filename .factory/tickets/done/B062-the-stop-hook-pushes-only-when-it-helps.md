@@ -33,3 +33,14 @@ The stop hook reads the board before it speaks, counts only its own session, and
 - The limit resets at 2026-11-15T09:00:00.000Z.
 - Note: Batch A is done and verified. An agent builds batch B now. ## Batch A is done: harness version 34 - the 8 changes: a result on day one, the agent tries first, done means seen, plain words - Batch A works as harness version 34: live in this repo, not live yet in other projects or the installed app -
 - Changed files (git status): none.
+
+## Checks
+
+- 2026-11-12 green: ./factory verify run --heavy nice npm test exit 0, 627/627 at version 36 (my run), nice node --test test/stop-hook.test.mjs exit 0, 50/50 (my run), node madhoob-harness/scripts/release.mjs --check exit 0 (my run), 5 live scenarios on Claude Code and Codex in .factory/artifacts/F084-live.md (agent run at version 35)
+
+## Commits
+
+- 07c9c3f F084 B062 board: batch B tickets
+- 1ed364c F084 B062 Questions wait on the board, and the stop hook pushes only when it helps (harness version 35)
+- a49e040 F084 B062 Record the verification receipt of harness version 35
+- efa4323 B062 The stop hook asks about a checked background job again after twice as long (version 36)
