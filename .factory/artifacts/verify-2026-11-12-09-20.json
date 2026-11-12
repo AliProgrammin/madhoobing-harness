@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "fail",
+  "revision": "1c5a328dbc78214a6860967fb445220c8cdee57a",
+  "worktree": "22e08e0c170ec0aacdb4f7c5babb6f54483058908505d08185974ea37477194b",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T09:20:04.657Z",
+  "durationMs": 81699,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "nice npm test > /tmp/f078-pl/npm-test.log 2>&1",
+      "exitCode": 1,
+      "durationMs": 81698,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

@@ -2,6 +2,11 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-12 12:29 - C036
+You asked for: why is the agents always using claude-in-chrome
+- Chrome tools are off by default in both Claude configs: live on this machine for new sessions
+- The memory cap and the downgrade guard start when F078 lands
+
 ## 2026-11-10 11:22 - goal done
 Session 347d217e-32f5-48a6-a14c-c71a3d825e4e finished its goal: Harness audit of 2026-11-10: 8 reports and the combined page, awaiting the user's approval of the repair plan
 

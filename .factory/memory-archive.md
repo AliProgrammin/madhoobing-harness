@@ -78,11 +78,23 @@ Decided 2026-09-07. The session on the runner builds Orbit's image and restarts 
 
 Superseded by: D083
 
+### D086 - 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
+
+The user approved the Codex feedback repair. Keep the existing Lavish review page, buttons, terminal conversation, and Claude Code behavior. Do not start a second agent against an active conversation or change the user workflow.
+
+Retired: 2026-11-12 - Plannotator replaced Lavish in harness version 31 (F078). The Codex Lavish hook is gone.
+
 ### D087 - 2026-09-08 - Contracts uses its existing production environment
 
 The user chose the existing Beyon Contracts production environment for cloud Harness setup. Configure the existing runner to edit, test, and deploy Beyon-TeamAI/beyon-contracts. Do not create staging. Production deployment requires the user's explicit ship instruction.
 
 Superseded by: D091
+
+### D088 - 2026-09-08 - Global Codex Lavish repair preserves Claude
+
+The user requested a global Codex Lavish repair on this Mac. Apply personal Codex wiring and the shared Harness helper. Preserve Claude Code, existing sessions, and review controls. Do not bypass hook trust or claim that opening a page starts a listener.
+
+Retired: 2026-11-12 - Plannotator replaced Lavish in harness version 31 (F078). The global Codex Lavish script is a no-op now.
 
 ### D104 - 2026-09-12 - Speed up the harness without weaker proof
 

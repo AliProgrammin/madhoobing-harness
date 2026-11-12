@@ -34,3 +34,13 @@ The harness skill `plan-review` shows plans and explanations in Plannotator, wit
 - Not in this ticket: the rollout to projects. The user gives the go for each rollout.
 - D086 and D088 (Lavish and Codex) are retired when this ticket is done.
 - Touch points found by grep on 2026-11-12: `plan-review/SKILL.md` (14 hits), `codex-lavish.mjs` (18), `factory.mjs` (9), `stop-hook.test.mjs` (7), `agreement.test.mjs` (5), `codex-lavish-global.test.mjs` (4), `AGENTS.md` (3), `browser/SKILL.md` (3), `codex.mjs` (2), the marketing template (2), `fixtures/agreement-v11.md` (an old fixture: leave it).
+
+## Checks
+
+- 2026-11-12 green: nice node --test test/plan-review.test.mjs exit 0, 9/9 (my run), nice node --test test/stop-hook.test.mjs exit 0, 37/37 (my run), cmp cli mirror equal, bundle diff only the excluded files (my run), ./factory verify run --heavy nice npm test exit 0, 571 pass (agent run; caffeinate test flaky, F079 fixes it)
+
+## Commits
+
+- a3809dc F078 board: Plannotator replaces Lavish, decision and ticket
+- 05d0d66 F078 board: the skill embeds the architecture diagrams
+- e1a1239 F078 plan-review uses Plannotator at one address and embeds architecture-diagrams; Lavish and the Codex Lavish hook are removed (version 31)

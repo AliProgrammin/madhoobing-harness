@@ -80,8 +80,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D083 2026-09-07 - The runner ships Orbit to production from main on the user's ship
 - D084 2026-09-08 - Optional project panels start closed
 - D085 2026-09-08 - Source Control starts closed beside the board
-- D086 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
-- D088 2026-09-08 - Global Codex Lavish repair preserves Claude
 - D089 2026-09-08 - Show full URLs in Codex replies
 - D090 2026-09-08 - Cloud work account and production trial are approved
 - D091 2026-09-08 - Contracts production setup is approved
@@ -606,14 +604,6 @@ Source Control and the Try it yourself and credentials box start closed by defau
 Source Control remains a toggleable panel between the board and terminal with changes, diffs, staging, commits, and outgoing commits. The user now wants it closed whenever a project opens, instead of restoring saved visibility. The commit graph remains a later extension.
 
 Supersedes: D078
-
-### D086 - 2026-09-08 - Keep the Lavish experience while fixing Codex feedback
-
-The user approved the Codex feedback repair. Keep the existing Lavish review page, buttons, terminal conversation, and Claude Code behavior. Do not start a second agent against an active conversation or change the user workflow.
-
-### D088 - 2026-09-08 - Global Codex Lavish repair preserves Claude
-
-The user requested a global Codex Lavish repair on this Mac. Apply personal Codex wiring and the shared Harness helper. Preserve Claude Code, existing sessions, and review controls. Do not bypass hook trust or claim that opening a page starts a listener.
 
 ### D089 - 2026-09-08 - Show full URLs in Codex replies
 
