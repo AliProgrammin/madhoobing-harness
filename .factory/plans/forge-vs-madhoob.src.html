@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en" data-register="instrument">
+<head>
+<title>Forge is closer to your brief. Neither is what you want today.</title>
+<link rel="stylesheet" href="kit.css" data-ve-kit>
+<style>
+  .sources code{overflow-wrap:anywhere}
+  .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-5)}
+  .duo > div{border:1px solid var(--border);border-radius:var(--r-2);padding:var(--s-4)}
+  .duo h3{margin:0 0 var(--s-3)}
+  .duo ul{margin:0;padding-left:1.1em}
+  .duo li{margin-bottom:var(--s-2)}
+  .q{color:var(--text-dim);font-style:italic}
+  @media (max-width:760px){.duo{grid-template-columns:1fr}}
+  .ve-table td:first-child{white-space:nowrap}
+</style>
+</head>
+<body>
+<nav class="ve-toc" aria-label="Sections"><div><a href="#how">How each works</a><a href="#features">Feature by feature</a><a href="#want">Is it what you want</a><a href="#why">Why they differ</a><a href="#next">What next</a></div><span class="pos"></span></nav>
+<main>
+  <header>
+    <p class="eyebrow">Same brief, two ways of working · 9 to 12 Nov 2026</p>
+    <h1>Forge is closer to your brief. Neither is what you want today.</h1>
+    <p class="lead">You gave both projects the same 538 words. The harness built <b>Forge</b>, a server in AWS. Plain Claude built <b>Madhoob Harness</b>, one program on your machine.</p>
+    <p class="meta">docker-manged-agent (harness) · managed-madhoob-software (plain Claude) · neither product was started for this review</p>
+  </header>
+
+  <section id="how">
+    <div class="sec-head"><p class="ve-label caps">How each works</p><h2>Forge builds in AWS. Madhoob Harness builds where you start it.</h2></div>
+    <figure>
+      <ve-flow label="Forge. You type a request in the forge command line. It sends a run to the Forge API in AWS. The API starts a run pod with nine agents inside a sandbox. The pod asks models through a gateway and hands the code to a deploy gate. You approve with an AWS login. The gate checks and deploys the app.">
+        <ve-node id="ayou" at="1 1" sub="types a request">You</ve-node>
+        <ve-node id="acli" at="2 1" sub="on your Mac">forge CLI</ve-node>
+        <ve-node id="aapi" at="3 1" sub="in AWS">Forge API</ve-node>
+        <ve-node id="apod" at="3 2" sub="9 agents, safe" key>Run pod</ve-node>
+        <ve-node id="amod" at="3 3" sub="with a budget">Models</ve-node>
+        <ve-node id="agate" at="2 2" sub="checks the code">Deploy gate</ve-node>
+        <ve-node id="aok" at="1 2" sub="needs AWS login">You approve</ve-node>
+        <ve-node id="aapp" at="2 3" sub="Lambda">Your app</ve-node>
+        <ve-edge from="ayou" to="acli" label="asks"/>
+        <ve-edge from="acli" to="aapi" label="sends run"/>
+        <ve-edge from="aapi" to="apod" label="starts"/>
+        <ve-edge from="apod" to="amod" label="asks"/>
+        <ve-edge from="apod" to="agate" label="hands code"/>
+        <ve-edge from="aok" to="agate" label="approves" hot/>
+        <ve-edge from="agate" to="aapp" label="deploys"/>
+      </ve-flow>
+      <figcaption><span class="fig-n">Fig. 1</span>Forge: your Mac is a remote control. The build is sandboxed in AWS, and each deploy waits for you with an AWS login.</figcaption>
+    </figure>
+    <figure>
+      <ve-flow label="Madhoob Harness. You type a project and a request in the madhoob command line. It starts a team of six agents in a container on your Mac or on one server. A text guard checks each tool call. The team asks models, pushes the code to GitHub, and deploys the app itself.">
+        <ve-node id="byou" at="1 1" sub="types a request">You</ve-node>
+        <ve-node id="bcli" at="2 1" sub="one command">madhoob CLI</ve-node>
+        <ve-node id="bteam" at="2 2" sub="6 agents, guard" key>Agent team</ve-node>
+        <ve-node id="bmod" at="3 2" sub="OpenRouter">Models</ve-node>
+        <ve-node id="bgit" at="1 2" sub="one repo each">GitHub</ve-node>
+        <ve-node id="bapp" at="2 3" sub="Lambda">Your app</ve-node>
+        <ve-edge from="byou" to="bcli" label="asks"/>
+        <ve-edge from="bcli" to="bteam" label="starts"/>
+        <ve-edge from="bteam" to="bmod" label="asks"/>
+        <ve-edge from="bteam" to="bgit" label="pushes"/>
+        <ve-edge from="bteam" to="bapp" label="deploys" hot/>
+      </ve-flow>
+      <figcaption><span class="fig-n">Fig. 2</span>Madhoob Harness: fewer parts, and one command reaches a live app. No sandbox: the agents run where you start them.</figcaption>
+    </figure>
+  </section>
+
+  <section id="features">
+    <div class="sec-head"><p class="ve-label caps">Feature by feature</p><h2>Of your 26 requirements, Forge is closer in 12 and Madhoob Harness in 4</h2></div>
+    <figure>
+      <div class="frame"><ve-stack unit="" label="Of 26 requirements, Forge is closer in 12, Madhoob Harness in 4, and 10 are equal or split."><ve-bar value="12" hot>Forge</ve-bar><ve-bar value="10">equal</ve-bar><ve-bar value="4">Madhoob</ve-bar></ve-stack></div>
+      <figcaption><span class="fig-n">Fig. 3</span>Forge leads on the safety and operation requirements. Madhoob Harness leads on ease of use.</figcaption>
+    </figure>
+    <div class="ve-table"><table>
+      <thead><tr><th>What you asked for</th><th>Forge (harness)</th><th>Madhoob Harness (plain)</th><th>Closer</th></tr></thead>
+      <tbody>
+        <tr><td>An agent on AWS,<br>one command</td><td><span class="chip ok">live</span> on a small Kubernetes server</td><td><span class="chip warn">partly</span> server mode is the weakest part</td><td>Forge</td></tr>
+        <tr><td>Sandboxed agent</td><td><span class="chip ok">live</span> each run in its own sandbox</td><td><span class="chip risk">missing</span> a text check only. Your choice for the laptop</td><td>Forge</td></tr>
+        <tr><td>Isolation, an incident<br>stays contained</td><td><span class="chip ok">live</span> per run</td><td><span class="chip warn">partly</span> a boundary in AWS only</td><td>Forge</td></tr>
+        <tr><td>Backups, no full outage</td><td><span class="chip ok">live</span> restore drill and rollback</td><td><span class="chip warn">partly</span> 1-day backup, no rollback</td><td>Forge</td></tr>
+        <tr><td>Secret input apart<br>from the chat</td><td><span class="chip ok">works</span> <code>forge secret set</code></td><td><span class="chip risk">missing</span></td><td>Forge</td></tr>
+        <tr><td>MCP and connectors</td><td><span class="chip warn">partly</span> Forge is an MCP server. No Composio</td><td><span class="chip risk">missing</span></td><td>Forge</td></tr>
+        <tr><td>Evals and tracking</td><td><span class="chip ok">live</span> CI, traces, audit record</td><td><span class="chip warn">partly</span> scripts and a cost report</td><td>Forge</td></tr>
+        <tr><td>Jira clone</td><td><span class="chip ok">live</span> Jira-lite. Not from the Jira API</td><td><span class="chip warn">local</span> a Jira-like tracker</td><td>Forge</td></tr>
+        <tr><td>Everything in one place</td><td><span class="chip warn">partly</span> a deploy needs you with an AWS login</td><td><span class="chip ok">works</span> one command to a live URL</td><td>Madhoob</td></tr>
+        <tr><td>Code in git</td><td><span class="chip warn">partly</span> versions in storage, no GitHub for apps</td><td><span class="chip ok">works</span> a GitHub repo per project</td><td>Madhoob</td></tr>
+        <tr><td>Frontend later</td><td><span class="chip warn">drifted</span> a dashboard was built early</td><td><span class="chip ok">as asked</span> none yet</td><td>Madhoob</td></tr>
+        <tr><td>Serverless deploy on AWS</td><td><span class="chip ok">live</span></td><td><span class="chip ok">live</span></td><td>equal</td></tr>
+        <tr><td>Tool audit and skills</td><td><span class="chip ok">works</span> 12 skills</td><td><span class="chip ok">works</span> 7 skills</td><td>equal</td></tr>
+        <tr><td>Guardrail levels</td><td><span class="chip ok">works</span> block and warn, many layers</td><td><span class="chip ok">works</span> one file: 26 block, 10 warn</td><td>equal</td></tr>
+        <tr><td>Runs anywhere: local,<br>other clouds, a VPS</td><td><span class="chip risk">AWS only</span> no local mode</td><td><span class="chip risk">AWS only</span> but it runs on your Mac</td><td>neither</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="want">
+    <div class="sec-head"><p class="ve-label caps">Is it what you want</p><h2>By 11 Nov you wanted the same four things in both, and neither has them all</h2></div>
+    <div class="kpis">
+      <div class="kpi"><span class="ve-label">Build runs in AWS</span><span class="val">Forge</span></div>
+      <div class="kpi"><span class="ve-label">No AWS login for you</span><span class="val">neither</span></div>
+      <div class="kpi"><span class="ve-label">No GitHub Actions</span><span class="val">Madhoob</span></div>
+      <div class="kpi"><span class="ve-label">The name "Madhoob Agent"</span><span class="val">in work</span></div>
+    </div>
+    <div class="duo">
+      <div>
+        <h3>Forge</h3>
+        <ul>
+          <li><b>Matches:</b> the agent on AWS, the sandbox, backups, tracking.</li>
+          <li><b>Grew past the brief:</b> an API, a dashboard, a domain and CI. You said yes to each.</li>
+          <li><b>Not as you want:</b> each deploy needs your AWS login and one gate command.</li>
+          <li class="q">"yes lets do it go all in finish it and get the job done!" (10 Nov)</li>
+          <li class="q">"why u cannot test this with playwright ? why do u need me/" (11 Nov)</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Madhoob Harness</h3>
+        <ul>
+          <li><b>Matches:</b> one command, code in GitHub, runs locally, no frontend yet.</li>
+          <li><b>Skipped:</b> the sandbox, Kubernetes, MCP, rollback and CI.</li>
+          <li><b>Not as you want:</b> it builds on your Mac, and server mode reached you with no proof.</li>
+          <li class="q">"alright perfect" (11 Nov)</li>
+          <li class="q">"madhoob: unknown option --host" (11 Nov)</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="why">
+    <div class="sec-head"><p class="ve-label caps">Why they differ</p><h2>Your choices set the shape. The harness set the safety.</h2></div>
+    <div class="ve-table"><table>
+      <thead><tr><th>Difference</th><th>Cause</th><th>How we know</th></tr></thead>
+      <tbody>
+        <tr><td>Server in AWS against<br>a program on the Mac</td><td><span class="chip warn">chance, then you</span></td><td>You gave the same answer in both first dialogs. Each agent recommended a different shape, and you took each.</td></tr>
+        <tr><td>No sandbox in Madhoob</td><td><span class="chip warn">you</span></td><td>Your choice for a laptop tool. It is still missing on the server.</td></tr>
+        <tr><td>A hardened deploy gate</td><td><span class="chip ok">harness</span></td><td>Blind checks and failed proofs became bug tickets, and each was fixed.</td></tr>
+        <tr><td>6 blind checks against 1</td><td><span class="chip ok">harness</span></td><td>In Madhoob the second check was named 4 times and never ran.</td></tr>
+        <tr><td>A full record, 58 helper<br>agents against 11</td><td><span class="chip ok">harness</span></td><td>138 decisions and 44 tickets, none lost after two context resets.</td></tr>
+        <tr><td>CI stayed after your<br>"no github actions"</td><td><span class="chip risk">harness side effect</span></td><td>A ticket stayed open, so the work went on.</td></tr>
+        <tr><td>No product README,<br>ticket words in messages</td><td><span class="chip risk">harness side effect</span></td><td>The harness template sits in the README's place.</td></tr>
+        <tr><td>Server mode came<br>to you unproved</td><td><span class="chip risk">no harness</span></td><td>No check ran before the hand-over.</td></tr>
+        <tr><td>The lost nights</td><td>neither</td><td>Both stopped on logins and a sleeping laptop.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="next">
+    <div class="sec-head"><p class="ve-label caps">What next</p><h2>Forge is the better base. It must take the ease of Madhoob Harness.</h2></div>
+    <div class="duo">
+      <div><h3>Forge takes from Madhoob</h3><ul>
+        <li>Deploy with no AWS login</li><li>Install with one command</li><li>A product README</li><li>A GitHub repo for each app</li><li>Questions with a mock</li></ul></div>
+      <div><h3>Madhoob takes from Forge</h3><ul>
+        <li>A sandbox</li><li>A blind check before each hand-over</li><li>Rollback</li><li>A command for secrets</li><li>A list of known defects</li></ul></div>
+    </div>
+    <ve-ask id="base" q="Which project do you continue?">
+      <ve-opt value="forge" default>Forge, and add the ease of Madhoob Harness</ve-opt>
+      <ve-opt value="madhoob">Madhoob Harness, and add the safety of Forge</ve-opt>
+      <ve-opt value="both">Keep both for now</ve-opt>
+    </ve-ask>
+    <ve-ask id="pain" q="What must be fixed first in the one you continue?">
+      <ve-opt value="login" default>Deploy with no AWS login for me</ve-opt>
+      <ve-opt value="name">The name: Madhoob Agent</ve-opt>
+      <ve-opt value="readme">A clear README and diagrams</ve-opt>
+    </ve-ask>
+    <p>One project per way of working is a direction, not proof. The scores: product 75 against 66, way of working 45 against 40.</p>
+  </section>
+
+  <section class="sources" aria-label="Sources"><p class="ve-label caps">Sources</p>
+    <p><code>.factory/artifacts/audit-2026-11-10/compare-features.md</code>, <code>compare-product.md</code>, <code>compare-process.md</code>. The 26 requirements and your quotes are from the first session of each project.</p>
+  </section>
+</main></body>
+</html>
