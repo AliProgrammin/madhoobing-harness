@@ -290,13 +290,13 @@ you left it.
 ## Decision tracking
 When the user makes a product decision ("remove X", "keep Z"), record it at once, without a
 request: `./factory memory add "<title>" "<the decision and why>"`. `.factory/memory.md` has an
-Index that a session reads at the start, with one line for each live decision. The full entries
+Index that a session reads at the start, one line for each live decision. The entries
 are below it. For a ticket that touches a decision, open its entry with
 `./factory memory show <id>`. Do not read the file whole. When a new decision replaces an old
 one on the same topic, run `./factory memory supersede <id> "<title>" "<text>"`. When a
-decision is no longer true, run `./factory memory retire <id> "<why>"`. The index has a limit of
-120 lines. Do not merge unrelated decisions to free a line. Before you merge a PR, read the Index for
-decisions that affect the merge.
+decision is no longer true, run `./factory memory retire <id> "<why>"`. The index target is
+120 lines, and the CLI warns there. Do not merge unrelated decisions to free a line. Before a PR
+merge, read the Index for decisions that affect it.
 
 The same file has a `# Try it yourself` section: the url the project runs on, the account to sign
 in with, and the seeded data. Add a line as soon as you learn one. Write names and urls only.

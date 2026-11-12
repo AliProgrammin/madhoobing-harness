@@ -1734,6 +1734,50 @@ test("a project with no version file is told it predates version 1", () => {
   assert.match(r.behind.message, /no \.factory\/version/);
 });
 
+// Audit H1: versions are numbers. As text, 10 sorts before 2.
+test("what is behind is listed in version order, not in text order", () => {
+  const dir = project();
+  fs.writeFileSync(path.join(dir, ".factory/version"), "1\n");
+  const since = json(["next"], { cwd: dir }).data.behind.since;
+  assert.ok(since.length > 9);
+  assert.match(since[0], /durability hooks/, "version 2 comes first");
+});
+
+// B061 (audit H1): a version 26 harness set a version 30 project to 26 with exit 0, and then
+// commands that the agreement names were gone.
+test("an older harness refuses update and skills changes on a newer project, and writes nothing", () => {
+  const dir = project();
+  const newer = String(Number(VERSION) + 1);
+  fs.writeFileSync(path.join(dir, ".factory/version"), newer + "\n");
+  fs.rmSync(path.join(dir, ".factory/hooks/board-commit.mjs"));
+  const before = hashTree(dir);
+  for (const args of [["update", dir], ["update", dir, "--dry-run"], ["skills", "sync", "--project", dir], ["skills", "enable", "judge", "--project", dir], ["skills", "disable", "judge", "--project", dir]]) {
+    const r = json(args);
+    assert.equal(r.code, 2, args.join(" "));
+    assert.equal(r.data.error.code, "harness-older");
+    assert.match(r.data.error.message, new RegExp(`version ${newer}\\b.*version ${VERSION}\\b`), "names both versions");
+    assert.match(r.data.error.message, /newer harness/, "and says what to do");
+    assert.equal(hashTree(dir), before, `${args.join(" ")} wrote nothing`);
+  }
+  assert.match(run(["update", dir]).stderr, /newer harness/);
+  assert.equal(json(["skills", "list", "--project", dir]).code, 0, "reading is not refused");
+});
+
+test("a project on the same or a lower version updates as before", () => {
+  for (const version of [VERSION, String(Number(VERSION) - 1)]) {
+    const dir = project();
+    fs.writeFileSync(path.join(dir, ".factory/version"), version + "\n");
+    fs.rmSync(path.join(dir, ".factory/hooks/board-commit.mjs"));
+    const r = json(["update", dir]);
+    assert.equal(r.code, 0);
+    assert.equal(r.data.updated, true);
+    assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8"), VERSION + "\n");
+    assert.ok(fs.existsSync(path.join(dir, ".factory/hooks/board-commit.mjs")));
+    assert.equal(json(["skills", "sync", "--project", dir]).code, 0);
+    assert.equal(json(["skills", "enable", "judge", "--project", dir]).code, 0);
+  }
+});
+
 test("a current project says nothing about being behind", () => {
   const dir = project();
   assert.equal(json(["next"], { cwd: dir }).data.behind, undefined);
@@ -2711,11 +2755,12 @@ test("memory retire takes a decision out of the index, keeps its text in the arc
   const dir = project();
   for (let i = 1; i <= 120; i++) json(["memory", "add", `Decision ${i}`, `Body ${i}.`], { cwd: dir });
   const full = run(["memory", "add", "One more", "--json"], { cwd: dir });
-  assert.match(full.stdout, /memory retire/, "the full index names retire");
+  assert.equal(full.code, 0, "an add above the target still writes");
+  assert.match(full.stdout, /memory retire/, "the warning names retire");
   assert.notEqual(run(["memory", "retire", "D007"], { cwd: dir }).code, 0, "a reason is required");
   const r = json(["memory", "retire", "d007", "The M7 work is finished."], { cwd: dir });
   assert.equal(r.data.id, "D007");
-  assert.equal(r.data.index, 119);
+  assert.equal(r.data.index, 120);
   const text = fs.readFileSync(path.join(dir, ".factory/memory.md"), "utf8");
   assert.doesNotMatch(text, /D007/);
   const archive = fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8");
@@ -2725,7 +2770,7 @@ test("memory retire takes a decision out of the index, keeps its text in the arc
   assert.notEqual(run(["memory", "retire", "D007", "again"], { cwd: dir }).code, 0, "an entry is retired once");
   assert.notEqual(run(["memory", "supersede", "D007", "Revived"], { cwd: dir }).code, 0, "a retired entry is not superseded");
   assert.notEqual(run(["memory", "retire", "D999", "missing"], { cwd: dir }).code, 0);
-  assert.equal(json(["memory", "add", "One more"], { cwd: dir }).data.id, "D121", "the freed line takes a new decision, and ids keep counting");
+  assert.equal(json(["memory", "add", "And one more"], { cwd: dir }).data.id, "D122", "ids keep counting after a retire");
   json(["memory", "index"], { cwd: dir });
   assert.match(fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8"), /### D007 /, "a rebuild keeps the archive");
 });
@@ -2745,20 +2790,32 @@ test("memory migrate moves superseded entries that a file before version 29 keep
   assert.equal(json(["memory", "migrate"], { cwd: dir }).data.migrated, false, "and once only");
 });
 
-test("the memory index warns at 100 lines and refuses at 120, and supersede still works there", () => {
+// B060: an agent can always record a decision. 120 is a target, and the CLI warns above it.
+test("the memory index warns from 100 lines, and at 120 it still writes and names memory retire", () => {
   const dir = project();
-  for (let i = 1; i <= 120; i++) {
+  for (let i = 1; i <= 119; i++) {
     const r = json(["memory", "add", `Decision ${i}`], { cwd: dir });
     assert.equal(r.code, 0);
-    if (i >= 100) assert.match(r.data.warning, /cap is 120/);
+    if (i >= 100) assert.match(r.data.warning, /target is 120/);
     else assert.equal(r.data.warning, undefined);
   }
-  const full = run(["memory", "add", "One more", "--json"], { cwd: dir });
-  assert.notEqual(full.code, 0);
-  assert.match(full.stdout, /memory-index-full/);
-  assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 120, "a refused add writes nothing");
-  assert.equal(json(["memory", "supersede", "D001", "Decision 1, revised"], { cwd: dir }).code, 0);
-  assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 120);
+  for (const [i, title] of [[120, "Decision 120"], [121, "One more"]]) {
+    const r = json(["memory", "add", title], { cwd: dir });
+    assert.equal(r.code, 0, "an add at the target still writes");
+    assert.equal(r.data.index, i);
+    assert.match(r.data.warning, /at or above the target of 120/);
+    assert.match(r.data.warning, /memory retire/);
+  }
+  const plain = run(["memory", "add", "And one more"], { cwd: dir });
+  assert.equal(plain.code, 0);
+  assert.match(plain.stdout, /warning: .*memory retire/);
+  const sup = json(["memory", "supersede", "D001", "Decision 1, revised"], { cwd: dir });
+  assert.equal(sup.code, 0);
+  assert.match(sup.data.warning, /memory retire/);
+  const list = json(["memory", "list"], { cwd: dir });
+  assert.equal(list.data.count, 122);
+  assert.equal(list.data.target, 120);
+  assert.match(run(["memory", "list"], { cwd: dir }).stdout, /122 of a target of 120 index lines/);
 });
 
 test("memory migrate turns dated bullets and dated sections into entries, keeps every word, and is a no-op after", () => {

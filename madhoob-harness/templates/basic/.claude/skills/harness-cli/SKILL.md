@@ -236,7 +236,7 @@ commands:
 ./factory memory migrate                                      convert a pre-14 file once
 ```
 
-`add` warns from 100 index lines and refuses at 120. Free a line with `supersede` for a decision
+`add` warns from 100 index lines and always writes. 120 lines is a target. Free a line with `supersede` for a decision
 that a new one on the same topic replaces, or with `retire` for one that is no longer true. Do
 not merge unrelated decisions to free a line. After a compaction the
 recovery hook injects the index, never the file.
