@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "14a93018ba96b2e6dca2177514304b45163c03a3",
+  "worktree": "clean",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-12T18:49:48.902Z",
+  "durationMs": 76686,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npm run dist && nice node scripts/editor-check.mjs",
+      "exitCode": 0,
+      "durationMs": 76685,
+      "tail": "b, markdown as a page\nPASS web: the breadcrumbs name the path - src py gate.py\nPASS web: lines that differ from HEAD carry a mark in the gutter\nPASS web: an edit shows an unsaved-change mark and the tab says unsaved\nPASS web: Cmd+S writes the text to the file on disk\nPASS web: a 20 000 line file draws only the lines in view - 62 lines in the DOM, JS heap 23 MB\nPASS web: three tabs, one CodeMirror view\nPASS web: search in all files finds a real line and opens it\nPASS web: the Changes view lists the changed file with git's counts\nPASS web: an uncommitted change says the agent is unknown\nPASS web: recent commits group by the ticket id of the subject\nPASS web: recent commits group by author\nPASS web: Revert this change puts the HEAD line back on disk and keeps the other changes\nPASS web: a revert of lines that changed on disk is refused, and nothing is written\nPASS web: the current line names its last commit\nPASS web: line history lists the real commits of the line\nPASS web: an image opens in the viewer, with Open elsewhere\nPASS web: split shows two groups, each with its own CodeMirror view\nPASS web: no runtime errors in the page\n40 editor checks passed\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+    }
+  ],
+  "attestation": "executed"
+}
