@@ -130,6 +130,10 @@ async function flow(page, label, p) {
   check(`${label}: an uncommitted change says the agent is unknown`, (await work.innerText()).includes('Agent unknown'))
   await expect(page.locator('.fx .tk-card[data-group="F042"]')).toContainText('Retry gate for flaky evals')
   check(`${label}: recent commits group by the ticket id of the subject`, (await page.locator('.fx .tk-card[data-group="F031"]').count()) === 1)
+  await page.locator('.fx .cv-by button:has-text("By author")').click()
+  await expect(page.locator('.fx .tk-card[data-group="Editor Check"]')).toContainText('2 commits')
+  check(`${label}: recent commits group by author`, (await page.locator('.fx .tk-card[data-group="F042"]').count()) === 0)
+  await page.locator('.fx .cv-by button:has-text("By ticket")').click()
 
   // The diff tab: three changes; the first reverts on disk, the others stay.
   await work.locator('.cf-open:has-text("gate.py")').click()
@@ -167,8 +171,17 @@ async function flow(page, label, p) {
   await page.screenshot({ path: path.join(shots, `editor-${label}-peek.png`) })
   await page.keyboard.press('Escape')
 
-  // Split: two panes, two views; a tab switch keeps two.
+  // An image opens in the viewer, with a way out to the app that owns it.
   await page.locator('.fx .act[aria-label="Files"]').click()
+  await page.locator('.fx .tnode[title=".factory/artifacts"]').click()
+  await page.locator('.fx .tnode[title=".factory/artifacts/fixture-shot.png"]').click()
+  await expect(page.locator('.fx .g-state.viewer img')).toBeVisible()
+  check(`${label}: an image opens in the viewer, with Open elsewhere`, (await page.locator('.fx .g-state.viewer button:has-text("Open elsewhere")').count()) === 1)
+  await page.locator('.fx .etab[data-path=".factory/artifacts/fixture-shot.png"] .etab-x').click()
+  await page.locator('.fx .etab[data-path="src/gate.py"]').click()
+  await expect(page.locator('.fx .cm-editor')).toHaveCount(1)
+
+  // Split: two panes, two views; a tab switch keeps two.
   await page.locator('.fx .g-acts [aria-label="Split editor"]').click()
   await expect(page.locator('.fx .grp')).toHaveCount(2)
   await page.locator('.fx .tnode[title="notes.md"]').click()
