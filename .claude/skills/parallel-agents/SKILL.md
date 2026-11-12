@@ -13,6 +13,10 @@ checkout. Each rule below cost a rerun in a real project. Put the rules into eac
 
 ## Before you spawn
 
+`./factory next` lists `alsoReady`: the other free tickets of the goal. Start an agent for each
+one that touches other files than the ticket you build. While an agent runs, the stop hook names
+the next free ticket.
+
 1. Give each agent a slot: `./factory slot take --as <agent-name>`. Put the number in its
    brief. `.factory/project.md` turns a slot into ports and names, for example
    `web = 3000 + slot * 10`. When the project has no such rule yet, write one there first. Use the same rule for the
@@ -30,7 +34,9 @@ checkout. Each rule below cost a rerun in a real project. Put the rules into eac
 - Put your slot in the name of each stack and container you start, for example
   `orlan-slot2-postgres`. Then you can find and stop your own, and only your own.
 - Never stop, restart or remove a shared database or another agent's container or process.
-- Never kill by pattern (`pkill -f`, `killall`). Stop only a process you started, by its PID.
+- Never kill by pattern. Under Claude Code the command guard refuses `pkill -f`, `pkill <name>`
+  and `killall` in every mode. It covers the main agent and its subagents. Stop only a process
+  you started, by its PID: `kill <pid>`. Keep the PID at the start, for example with `$!`.
 - Never wait with `until ! pgrep -f "<text>"`. The loop's own shell has that text, so it never
   ends. Wait on the result of the job: `wait <pid>`, or the runtime's background-job notice.
 - In a shared checkout, commit only your paths: `git commit -m "<msg>" -- <paths>`. A plain

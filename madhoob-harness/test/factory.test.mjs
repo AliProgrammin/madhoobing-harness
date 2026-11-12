@@ -1697,7 +1697,9 @@ test("a move to done names the report in its hint", () => {
   json(["ticket", "new", "Sign out"], { cwd: dir });
   json(["ticket", "move", id, "in-progress"], { cwd: dir });
   const r = json(["ticket", "move", id, "done"], { cwd: dir });
-  assert.match(r.data.hint, new RegExp(`Report to the user: \\./factory report --ticket ${id}`));
+  // One report for the goal, not one for each ticket.
+  assert.match(r.data.hint, /Report once for the goal, not for each ticket: when the goal is done, run \.\/factory report "/);
+  assert.doesNotMatch(r.data.hint, /--ticket/);
   assert.match(r.data.hint, /then put those bullets in your reply/);
 });
 
@@ -2457,7 +2459,7 @@ test("next --session walks past a ticket another session is building and hands o
   const stop = json(["next", "--session", "s-me"], { cwd: dir }).data;
   assert.equal(stop.action, "stop");
   assert.match(stop.reason, /F001 is in progress under another session, s-other/);
-  assert.match(stop.hint, /ticket move <id> in-progress records this session/);
+  assert.match(stop.hint, /ticket move <id> in-progress --take/);
 });
 
 test("a session claim never changes what a milestone requires", () => {
@@ -2473,13 +2475,15 @@ test("a session claim never changes what a milestone requires", () => {
   assert.deepEqual(m.standing.excused, []);
 });
 
-test("taking a held ticket over is a same-place move that says whose it was", () => {
+test("taking a live session's ticket over needs --take, and says whose it was", () => {
   const dir = project();
   json(["ticket", "new", "Held"], { cwd: dir });
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-other") });
   const again = json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-other") }).data;
   assert.equal(again.claimed, undefined, "the holder moving it again is a no-op");
-  const took = json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-me") }).data;
+  const refused = json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("s-me") });
+  assert.equal(refused.code, 2, "s-other is live: no silent takeover");
+  const took = json(["ticket", "move", "F001", "in-progress", "--take"], { cwd: dir, ...asSession("s-me") }).data;
   assert.equal(took.claimed, true);
   assert.equal(took.previousSession, "s-other");
   assert.equal(json(["next", "--session", "s-me"], { cwd: dir }).data.item, "F001");
@@ -4736,7 +4740,7 @@ test("update brings the cloud hooks, their registration and the agreement paragr
     assert.equal(r.data.surfaces.hooks[`.factory/hooks/${h}`], "refreshed");
   }
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
-  assert.deepEqual(cfg.hooks.PreToolUse.map((e) => e.matcher), ["AskUserQuestion", "Bash"]);
+  assert.deepEqual(cfg.hooks.PreToolUse.map((e) => e.matcher), ["AskUserQuestion", "Bash|Edit|MultiEdit|Write|NotebookEdit"]);
   assert.ok(cfg.hooks.PreToolUse[0].hooks[0].command.includes("cloud-question.mjs"));
   assert.ok(cfg.hooks.PreToolUse[1].hooks[0].command.includes("cloud-guard.mjs"));
   assert.ok(cfg.hooks.Stop.some((e) => e.hooks[0].command === "echo mine"), "their own hook survives");

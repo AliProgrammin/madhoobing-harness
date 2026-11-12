@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// PreToolUse hook on Bash. In cloud mode nobody can say "stop" before a command that cannot
-// be undone, so the short list of those is refused here and the attempt is written to the
-// outbox. In local mode the person at the keyboard is the guard until the handoff line. After
-// it, a narrow local list applies: a kill by process name, and the project's `guard:` lines.
+// PreToolUse hook on Bash and on the file edit tools. Each call keeps the session's heartbeat.
+// A kill by process name or pattern is refused in every mode: it reaches the processes of other
+// agents. In cloud mode nobody can say "stop" before a command that cannot be undone, so the
+// short list of those is refused here and the attempt is written to the outbox. In local mode
+// the person at the keyboard is the guard until the handoff line. After it, the project's
+// `guard:` lines apply too.
 //
 // Claude Code's contract: stdin carries { tool_name, tool_input: { command }, cwd, ... }. To
 // deny, print { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision:
@@ -33,15 +35,146 @@ function findRoot(from) {
 const root = findRoot(input.cwd);
 if (!root) process.exit(0);
 
-// This hook runs on every Bash call, so it is where a working Claude Code session keeps its
-// heartbeat - and with it the ticket it builds.
+// This hook runs on every Bash call and every file edit, so it is where a working Claude Code
+// session keeps its heartbeat - and with it the ticket it builds. A session that edits for an
+// hour with no Bash call is still alive.
 beat(root, input.session_id);
+if (input.tool_name && input.tool_name !== "Bash") process.exit(0);
 
 let config = "";
 try {
   config = fs.readFileSync(path.join(root, ".factory", "config"), "utf8");
 } catch {}
 const mode = config.match(/^mode:[ \t]*(\S+)/m)?.[1] || "local";
+const command = String(input.tool_input?.command || "");
+
+// The simple commands that a shell line runs, each as its words with the quotes taken off.
+// Text inside quotes is one word and never a command: `git commit -m "fix; pkill no longer
+// hangs"` runs git only. A command substitution and the script of `bash -c` do run, so they
+// are read as commands too.
+function commandsOf(text, depth = 0) {
+  const commands = [];
+  const inner = [];
+  let words = [];
+  let word = "";
+  let has = false;
+  let quote = "";
+  const endWord = () => {
+    if (has) words.push(word);
+    word = "";
+    has = false;
+  };
+  const endCommand = () => {
+    endWord();
+    if (words.length) commands.push(words);
+    words = [];
+  };
+  // The end of a substitution that starts at text[i]: the matching ")" or "`".
+  const close = (i) => {
+    if (text[i] === "`") {
+      const end = text.indexOf("`", i + 1);
+      return end < 0 ? text.length : end;
+    }
+    let open = 0;
+    for (let j = i + 1; j < text.length; j++) {
+      if (text[j] === "(") open++;
+      else if (text[j] === ")" && --open === 0) return j;
+    }
+    return text.length;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote === "'") {
+      if (c === "'") quote = "";
+      else word += c;
+      continue;
+    }
+    if (c === "\\") {
+      word += text[i + 1] ?? "";
+      has = true;
+      i++;
+      continue;
+    }
+    if ((c === "$" && text[i + 1] === "(") || c === "`") {
+      const start = c === "`" ? i : i + 1;
+      const end = close(start);
+      inner.push(text.slice(start + 1, end));
+      word += text.slice(i, end + 1);
+      has = true;
+      i = end;
+      continue;
+    }
+    if (quote === '"') {
+      if (c === '"') quote = "";
+      else word += c;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      quote = c;
+      has = true;
+    } else if (c === "#" && !has) {
+      const end = text.indexOf("\n", i);
+      i = end < 0 ? text.length : end - 1;
+    } else if (/[;&|()\n]/.test(c)) endCommand();
+    else if (/\s/.test(c)) endWord();
+    else {
+      word += c;
+      has = true;
+    }
+  }
+  endCommand();
+  if (depth < 3) {
+    for (const sub of inner) commands.push(...commandsOf(sub, depth + 1));
+    for (const w of [...commands]) {
+      const script = w.indexOf("-c");
+      if (/^(ba|z|da|k)?sh$/.test(path.basename(w[0])) && script > 0 && w[script + 1]) commands.push(...commandsOf(w[script + 1], depth + 1));
+    }
+  }
+  return commands;
+}
+
+// A kill by name or pattern reaches every matching process on the machine: the checks and
+// servers of other agents, and the user's own apps. `pkill -f` once closed Docker and Chrome
+// (P7), and a build agent once stopped the test run of another agent. A kill by PID reaches
+// only that process. pkill with no pattern - only -P, -u and the like - is narrow and passes.
+const PKILL_VALUE = new Set(["-F", "-G", "-M", "-N", "-P", "-U", "-d", "-g", "-t", "-u", "-s", "--signal", "--parent", "--pgroup", "--session", "--terminal", "--uid", "--euid", "--group", "--pidfile"]);
+const WRAPPERS = new Set(["sudo", "env", "nohup", "command", "exec", "time", "nice", "timeout", "xargs", "caffeinate"]);
+function killsByPattern(words) {
+  const w = [...words];
+  while (w.length) {
+    if (/^\w+=/.test(w[0]) || (w[0].startsWith("-") && w.length > 1) || /^\d+[smhd]?$/.test(w[0])) w.shift();
+    else if (WRAPPERS.has(path.basename(w[0]))) w.shift();
+    else break;
+  }
+  const name = path.basename(w[0] || "");
+  if (name === "killall") return true;
+  if (name !== "pkill") return false;
+  for (let i = 1; i < w.length; i++) {
+    if (PKILL_VALUE.has(w[i])) i++;
+    else if (/^-[a-zA-Z]*f/.test(w[i]) || !w[i].startsWith("-")) return true;
+  }
+  return false;
+}
+
+if (commandsOf(command).some(killsByPattern)) {
+  if (mode === "cloud") {
+    const outbox = path.join(root, ".factory", "state", "outbox.jsonl");
+    fs.mkdirSync(path.dirname(outbox), { recursive: true });
+    fs.appendFileSync(outbox, JSON.stringify({ kind: "refused", command, rule: "pkill or killall by name", at: new Date().toISOString() }) + "\n");
+  }
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          "This command stops processes by name or pattern (pkill -f, pkill <name>, killall). That reaches the checks and servers of other agents and the user's own apps. " +
+          "Stop only a process you started, by its PID: kill <pid>. Get the PID when you start the process, for example with $!.",
+      },
+    }) + "\n",
+  );
+  process.exit(0);
+}
 
 // Did this session print the handoff line? Before it the user is at the keyboard and is the
 // guard. After it nobody watches a local session either, so the local list below applies.
@@ -62,7 +195,6 @@ function handedOff() {
 }
 if (mode !== "cloud" && !handedOff()) process.exit(0);
 
-const command = String(input.tool_input?.command || "");
 const cwd = input.cwd || root;
 
 // One shell line is several commands. Each is judged alone, so `cd x && rm -rf y` reads as
@@ -83,24 +215,6 @@ const textOnly = (pipeline) =>
   });
 const spoken = command.split(/\s*(?:&&|\|\||;|\n)\s*/).filter((p) => p && !textOnly(p)).join("\n");
 
-// A kill by name or pattern reaches every matching process on the machine, the user's own
-// apps too: `pkill -f` once closed Docker and Chrome (P7). A kill by PID reaches only that
-// process. pkill with no pattern - only -P, -u and the like - is narrow and passes.
-const PKILL_VALUE = new Set(["-F", "-G", "-M", "-N", "-P", "-U", "-d", "-g", "-t", "-u", "-s", "--signal", "--parent", "--pgroup", "--session", "--terminal", "--uid", "--euid", "--group", "--pidfile"]);
-function killsByName() {
-  for (const seg of segments) {
-    const w = words(seg);
-    if (w[0] === "sudo") w.shift();
-    if (w[0] === "killall") return true;
-    if (w[0] !== "pkill") continue;
-    for (let i = 1; i < w.length; i++) {
-      if (PKILL_VALUE.has(w[i])) i++;
-      else if (!w[i].startsWith("-")) return true;
-    }
-  }
-  return false;
-}
-
 // The project's own list: `guard: <pattern>` lines in .factory/config, each a regular
 // expression a command must not match - a demo database, a shared service.
 const GUARDS = [...config.matchAll(/^guard:[ \t]*(.+?)[ \t]*$/gm)].map((m) => m[1]);
@@ -112,10 +226,7 @@ const guarded = GUARDS.find((p) => {
   }
 });
 
-const LOCAL_RULES = [
-  ["pkill or killall by name", killsByName],
-  [`guard: ${guarded}`, () => guarded !== undefined],
-];
+const LOCAL_RULES = [[`guard: ${guarded}`, () => guarded !== undefined]];
 
 const local = LOCAL_RULES.find(([, test]) => test());
 if (mode !== "cloud") {

@@ -32,9 +32,16 @@ this skill does not restate them.
    (blind verification waits for the milestone end or the push - the `verify` skill)
 ./factory ticket evidence <id> <path> "<what it shows>"   ->  a file that proves it
 ./factory ticket move <id> done            ->  may report milestoneComplete
-./factory report --ticket <id> "<asked>" "<bullet>"...   ->  the user's plain progress report
 ./factory next --json                      ->  again
+./factory report "<asked>" "<bullet>"...   ->  once, when the goal is done
 ```
+
+`./factory ticket done <id> "<check>"...` is the short form of the last three moves. It records the
+checks you watched exit 0 and moves the ticket to `done`, with the same warnings. Review the
+work first.
+
+`next` also lists `alsoReady`: the other free tickets of the goal. Start an agent for each one
+that touches other files, with a slot for each. The `parallel-agents` skill has the rules.
 
 When `ticket move ... done` reports `milestoneComplete`, that was the last open ticket in the
 milestone: a natural place to stop and verify, though not the only one. Whether you verify here, or
@@ -84,8 +91,10 @@ dependencies, environment and acceptance criteria still match before using earli
 
 ## The progress report
 
-The user reads `.factory/progress.md`, not the tickets. When a ticket lands in `done`, run
-`./factory report --ticket <id> "<what they asked for, in their words>" "<bullet>" "<bullet>"`.
+The user reads `.factory/progress.md`, not the tickets. Report once for each goal, not for each
+ticket. At the end of the goal, run
+`./factory report "<what they asked for, in their words>" "<bullet>" "<bullet>"`. For a goal of
+one ticket, add `--ticket <id>`.
 Bullets say what works now, what comes next, and what only the user can do, in plain words. Say
 where each result runs: "live on <environment>" or "not live yet". For a step that only the user
 can do, say what you tried: the command prints each open wait with its tried text. The command
@@ -207,7 +216,7 @@ todo  ->  in-progress  ->  in-review  ->  done
 - `in-progress` - being built right now
 - `in-review` - built, checks green, committed, and under review: a second reading against the
   ticket, browser QA where it is user facing
-- `done` - checked, and reported to the user with `./factory report`
+- `done` - checked. The report of the goal tells the user, with `./factory report`
 
 Two lanes sit off that flow, and `next` returns neither:
 
@@ -221,15 +230,23 @@ A person's ticket never blocks a milestone.
 
 A session is recorded separately. `ticket move <id> in-progress` writes the session running the
 command into the ticket's `session:` field - `FACTORY_SESSION`, or `CLAUDE_CODE_SESSION_ID` under
-Claude Code - and a move to `todo` clears it. `next --session <id>` walks past an in-progress ticket
-another session holds and returns free work; the stop hook passes its own session id. The ticket
-still counts for its milestone. Moving a held ticket to `in-progress` again from another session is
-the deliberate takeover, and the command says whose it was.
-Each factory command writes a heartbeat for its session under `.factory/state/`. A session with no
+Claude Code - and a move to `todo` clears it. A plain `next` of a session holds the ticket that
+it hands out. A second session that asks gets other work. `next --session <id>` walks past a
+ticket another session holds and returns free work. The stop hook passes its own session id. The
+ticket still counts for its milestone.
+
+A move of a ticket that a live other session holds exits 2 and names the holder. Leave the ticket
+with that session. To take it over on purpose, add `--take`. The old holder hears it at its next
+command. `./factory ticket release <id>` gives back a ticket that you left. A child agent
+with its parent's id in the environment moves the tickets of its parent. A person or the app
+passes a name with `--as <name>`. A command with no session id and no name is a person, and a
+person can move each ticket. Claims and heartbeats are in the git folder of the repository.
+Each worktree shares that folder, so a claim in one worktree holds in the others too.
+
+Each factory command writes a heartbeat for its session. A session with no
 heartbeat for 30 minutes holds nothing: `next` returns its ticket as free work and says whose it
-was. Take over a ticket only from a session that is dead by that rule. `./factory status` shows
-when each session last ran a command. Each factory command refreshes the heartbeat. Under Claude
-Code, each Bash call also refreshes it. Under Codex, each stop also refreshes it. OpenCode
+was. `./factory status` shows when each session last ran a command. Under Claude Code, each Bash
+call and each file edit also refreshes it. Under Codex, each stop also refreshes it. OpenCode
 commands carry no session id, so OpenCode never holds a ticket.
 A session that hits its usage limit does not wait 30 minutes. `./factory session limited` frees its
 tickets at once and writes a `## Hand-off` section into each: the time, the reset time, a note and the

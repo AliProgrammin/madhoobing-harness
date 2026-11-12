@@ -242,8 +242,11 @@ test("C10: plain next reads FACTORY_SESSION and does not give out a live session
   const b = json(["next"], { cwd: dir, env: { FACTORY_SESSION: "sess-b" } }).data;
   assert.equal(b.item, "F002");
   assert.deepEqual(b.heldElsewhere, [{ item: "F001", session: "sess-a" }]);
-  // The host's own id counts the same way.
-  assert.equal(json(["next"], { cwd: dir, env: { CLAUDE_CODE_SESSION_ID: "sess-c" } }).data.item, "F002");
+  // The host's own id counts the same way. sess-b now holds F002 from its next, so sess-c
+  // gets no ticket and hears both holders.
+  const c = json(["next"], { cwd: dir, env: { CLAUDE_CODE_SESSION_ID: "sess-c" } }).data;
+  assert.equal(c.action, "stop");
+  assert.deepEqual(c.heldElsewhere.sort((x, y) => x.item.localeCompare(y.item)), [{ item: "F001", session: "sess-a" }, { item: "F002", session: "sess-b" }]);
   // The owner session still gets its own ticket back.
   assert.equal(json(["next"], { cwd: dir, env: { FACTORY_SESSION: "sess-a" } }).data.item, "F001");
 });
@@ -467,7 +470,7 @@ test("B039: a user hook beside a harness hook survives uninstall, from the harne
     cursor.hooks.stop.push({ command: "echo USERCURSOR" });
     write(dir, ".cursor/hooks.json", JSON.stringify(cursor, null, 2));
     const settings = JSON.parse(read(dir, ".claude/settings.json"));
-    settings.hooks.PreToolUse.find((g) => g.matcher === "Bash").hooks.push({ type: "command", command: "echo USERSAMEGROUP" });
+    settings.hooks.PreToolUse.find((g) => g.matcher.split("|").includes("Bash")).hooks.push({ type: "command", command: "echo USERSAMEGROUP" });
     write(dir, ".claude/settings.json", JSON.stringify(settings, null, 2));
     write(dir, ".githooks/pre-push", read(dir, ".githooks/pre-push") + "echo USERPUSH\n");
 

@@ -143,9 +143,9 @@ test("D108 F046 B031 C027: continue, job timeouts, heartbeats and live reports",
   assert.match(agreement, /"live on <environment>" or "not live yet"/);
   // B041: how a ticket is lost is in the agreement. What refreshes a heartbeat on each host
   // moved to the harness-cli skill in version 34.
-  assert.match(agreement, /over 30 minutes with no Bash call or factory command can lose its ticket/);
+  assert.match(agreement, /over 30 minutes with no Bash call, edit or factory command can lose its ticket/);
   const cliSkill = read(BASIC, ".claude/skills/harness-cli/SKILL.md");
-  assert.match(cliSkill, /Under Claude\s+Code, each Bash call also refreshes it/);
+  assert.match(cliSkill, /Under Claude Code, each Bash\s+call and each file edit also refreshes it/);
   assert.match(cliSkill, /OpenCode never holds a ticket/);
   // F047: the one line the stop hook shows on an allowed stop, as the engine writes it.
   assert.match(agreement, /"Waiting on\n<what>\. No other action is needed\."/);

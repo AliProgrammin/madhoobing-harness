@@ -75,7 +75,7 @@ function readTranscript(transcriptPath) {
     for (const b of blocks) {
       const cmd = b?.type === "tool_use" ? String(b.input?.command || "") : "";
       // ./factory, factory.mjs, or the vendored .factory/cli.mjs, quoted or not.
-      if (/(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +move)/.test(cmd)) tookWork = true;
+      if (/(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +(?:move|done))/.test(cmd)) tookWork = true;
       if (b?.name === "Bash" && b.input?.run_in_background === true && cmd) {
         timeouts.set(cmd.slice(0, COMMAND_CLIP), Number(b.input.timeout) || BACKGROUND_SHELL_TIMEOUT_MS);
       }

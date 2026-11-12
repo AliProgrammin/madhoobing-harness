@@ -369,12 +369,14 @@ test("local mode after the handoff refuses broad pkill and killall, and the guar
   assert.ok(!fs.existsSync(path.join(dir, ".factory/state/outbox.jsonl")), "local mode writes no outbox");
 });
 
-test("before the handoff line, local mode lets everything through", () => {
+test("before the handoff line, local mode lets everything through except a kill by pattern", () => {
   const dir = project();
   fs.appendFileSync(path.join(dir, ".factory/config"), "guard: psql .*demo_db\n");
   const before = transcriptOf(WORK_LINE, JSON.stringify({ type: "user", message: { role: "user", content: "say Grilling done. Moving to implementing." } }));
-  for (const command of [...KILLS, GUARDED]) assert.equal(bash(dir, command, before), null, `${command} must pass`);
-  assert.equal(bash(dir, "pkill -f node"), null, "no transcript, no handoff");
+  assert.equal(bash(dir, GUARDED, before), null, `${GUARDED} must pass`);
+  // A kill by name reaches the processes of other agents, so it is refused in every mode.
+  for (const command of KILLS) assert.equal(bash(dir, command, before)?.permissionDecision, "deny", `${command} must be refused`);
+  assert.equal(bash(dir, "pkill -f node")?.permissionDecision, "deny", "no transcript, still refused");
 });
 
 test("M5: cloud-guard allows text that only names SQL words, and still refuses real drops", () => {
@@ -462,9 +464,9 @@ test("B041: a Claude Code tool call touches the session's heartbeat, so next els
   const beat = path.join(dir, ".factory/state/heartbeat/sess-a");
   const old = new Date(Date.now() - 31 * 60_000);
   fs.utimesSync(beat, old, old);
-  // The wiring: the hook runs on every Bash call the session makes.
+  // The wiring: the hook runs on every Bash call and every file edit the session makes.
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
-  assert.ok(cfg.hooks.PreToolUse.find((g) => g.matcher === "Bash").hooks.some((h) => h.command.includes("cloud-guard.mjs")));
+  assert.ok(cfg.hooks.PreToolUse.find((g) => g.matcher === "Bash|Edit|MultiEdit|Write|NotebookEdit").hooks.some((h) => h.command.includes("cloud-guard.mjs")));
   execFileSync(process.execPath, [path.join(dir, ".factory/hooks/cloud-guard.mjs")], {
     cwd: dir, encoding: "utf8", env: cleanEnv(),
     input: JSON.stringify({ session_id: "sess-a", cwd: dir, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "npm test" } }),
@@ -486,6 +488,7 @@ test("B041: the Codex stop hook touches the session's heartbeat", () => {
 test("F047: a stop allowed on a running job says what it waits on and that no action is needed", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
   const r = hook(dir, { background_tasks: [{ id: "b1", type: "shell", status: "running", description: "e2e tests" }] });
   assert.equal(r?.decision, undefined, "the stop is allowed");
   assert.equal(r?.hookSpecificOutput, undefined, "nothing wakes the agent");
@@ -748,6 +751,8 @@ test("B062: a failed next --peek never runs a real next, and the stop is allowed
 test("B062: a plain next from another session does not lift the user's pause", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
+  // The next of s-other claims F001, so this session still has F002 to be pushed on.
+  json(["ticket", "new", "More work"], { cwd: dir });
   json(["pause"], { cwd: dir, ...as("test") });
   assert.equal(hook(dir), null, "paused");
   assert.ok(!json(["next"], { cwd: dir, ...as("s-other") }).data.resumed, "another session does not resume");
@@ -1051,4 +1056,58 @@ test("F084: with a question and free work, Codex, Cursor and OpenCode push once 
   assert.equal(prompts.length, 1);
   assert.match(prompts[0], /^Your question waits on the user: "Question of OpenCode\?"/);
   assert.equal(n.calls().length, 3, "one for each host's session");
+});
+
+// ─────────────────────────────────────────── one ticket, one session, and no kill by pattern
+
+test("a file edit keeps the session's heartbeat, so 31 minutes of edits is not a dead session", () => {
+  const dir = project();
+  json(["ticket", "new", "Held work"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("sess-a") });
+  const beat = path.join(dir, ".factory/state/heartbeat/sess-a");
+  const old = new Date(Date.now() - 31 * 60_000);
+  fs.utimesSync(beat, old, old);
+  // The same hook runs on the edit tools, not only on Bash. No new hook entry.
+  const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
+  assert.equal(cfg.hooks.PreToolUse.length, 2);
+  const guard = cfg.hooks.PreToolUse.find((g) => g.hooks.some((h) => h.command.includes("cloud-guard.mjs")));
+  for (const tool of ["Bash", "Edit", "MultiEdit", "Write", "NotebookEdit"]) assert.ok(guard.matcher.split("|").includes(tool), tool);
+  const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/cloud-guard.mjs")], {
+    cwd: dir, encoding: "utf8", env: cleanEnv(),
+    input: JSON.stringify({ session_id: "sess-a", cwd: dir, hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: { file_path: "src/a.js", old_string: "pkill -f x", new_string: "y" } }),
+  });
+  assert.equal(r, "", "an edit is never refused");
+  assert.ok(Date.now() - fs.statSync(beat).mtimeMs < 60_000, "the heartbeat is fresh");
+  assert.deepEqual(json(["next", "--session", "sess-b"], { cwd: dir }).data.heldElsewhere, [{ item: "F001", session: "sess-a" }]);
+});
+
+test("a kill by name or pattern is refused in every mode and names kill <pid>; a kill by PID and quoted text pass", () => {
+  const local = project();
+  const cloudDir = project();
+  fs.writeFileSync(path.join(cloudDir, ".factory/config"), "mode: cloud\n");
+  const after = transcriptOf(WORK_LINE, HANDOFF_LINE);
+  const refused = [...KILLS, 'pkill -f "npm test"', "/usr/bin/pkill node", "echo $(pkill node)", 'bash -c "pkill -f vite"', "env A=1 nohup killall node", "(cd web && pkill -f next)"];
+  for (const [dir, transcript, where] of [[local, undefined, "local, before the handoff"], [local, after, "local, after the handoff"], [cloudDir, undefined, "cloud"]]) {
+    for (const command of refused) {
+      const r = bash(dir, command, transcript);
+      assert.equal(r?.permissionDecision, "deny", `${command} must be refused (${where})`);
+      assert.match(r.permissionDecisionReason, /kill <pid>/);
+    }
+    for (const command of ["kill 4242", "kill -9 $PID", "pkill -P 4242", "pgrep -f node", 'git commit -m "fix; pkill no longer hangs"', 'git commit -m "F001 remove killall | pkill usage"', "echo 'pkill -f x' >> notes.md", "grep -rn pkill src"]) {
+      assert.equal(bash(dir, command, transcript), null, `${command} must pass (${where})`);
+    }
+  }
+  assert.match(fs.readFileSync(path.join(cloudDir, ".factory/state/outbox.jsonl"), "utf8"), /"rule":"pkill or killall by name"/, "cloud mode records the attempt");
+});
+
+test("while a job runs, the wait line names the next free ticket", () => {
+  const dir = project();
+  json(["ticket", "new", "Mine"], { cwd: dir });
+  json(["ticket", "new", "Free one"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
+  const job = { background_tasks: [{ id: "b1", type: "subagent", status: "running", description: "build F001" }] };
+  assert.equal(hook(dir, job)?.systemMessage, 'Waiting on background work: build F001. While this runs: F002 "Free one".');
+  // With no free ticket the line is the same as before.
+  json(["ticket", "move", "F002", "in-progress"], { cwd: dir, ...as("test") });
+  assert.equal(hook(dir, job)?.systemMessage, "Waiting on background work: build F001. No other action is needed.");
 });

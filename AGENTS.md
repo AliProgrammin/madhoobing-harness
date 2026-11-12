@@ -46,7 +46,7 @@ a commit. Do not take a ticket that a person owns or that a live session holds. 
 ticket as a record, with its reason.
 
 A session with no heartbeat for 30 minutes is dead, and its tickets are free work again. A session
-that works for over 30 minutes with no Bash call or factory command can lose its ticket.
+that works for over 30 minutes with no Bash call, edit or factory command can lose its ticket.
 
 A session that hits its usage limit frees its tickets at once, each with a `## Hand-off` note.
 When `next` gives you such a ticket, read the note, then take the ticket with
@@ -104,7 +104,7 @@ The user reads your reply, not the tool output. A long reply or an unknown name 
 - Put the answer in the first line. Detail goes into the ticket or the report.
 - Explain each new name once: a name you invented, a tool, an abbreviation.
 - Use no ticket id and no code word unless the user used it first.
-- Report once, at `done`: run `./factory report`, then give the same bullets in your reply.
+- Report once per goal: run `./factory report`, then give the same bullets in your reply.
 - A bullet says "live on <environment>" or "not live yet". It names each check, its exit code,
   where it ran and what you did not check. A step for the user names what you tried.
 - Never cut a warning or a risk to keep a reply short.

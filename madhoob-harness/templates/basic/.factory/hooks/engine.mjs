@@ -52,11 +52,17 @@ export function safeSession(id) {
 // A session proves it is alive by its heartbeat: `factory next` frees the ticket of a session
 // with none for 30 minutes. Each factory command touches it, and so does each hook that runs
 // while the session works, so a long build with no factory command keeps its ticket.
+// The heartbeat lives where the CLI reads it: in the git folder that every worktree of the
+// repository shares, under the project's path, or in .factory/state with no git.
 export function beat(root, id) {
   const session = safeSession(id);
   if (!root || !session) return;
   try {
-    const file = path.join(root, ".factory", "state", "heartbeat", session);
+    let dir = path.join(root, ".factory", "state");
+    const git = spawnSync("git", ["rev-parse", "--git-common-dir", "--show-prefix"], { cwd: root, encoding: "utf8", timeout: 5_000 });
+    const [common, prefix = ""] = git.status === 0 ? git.stdout.split("\n").map((s) => s.trim()) : [];
+    if (common) dir = path.join(path.resolve(root, common), "factory", encodeURIComponent(prefix.replace(/\/$/, "")) || "root");
+    const file = path.join(dir, "heartbeat", session);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, new Date().toISOString() + "\n");
   } catch {}
@@ -374,7 +380,10 @@ function decideBoard(input) {
         "Background tasks are still running. This runtime pause is not task completion. Resume the same goal when the result arrives, collect it with the runtime's wait or result tool, verify it, and move its ticket before the final reply.",
       );
     }
-    return waitLine(`background work: ${jobs.map((job) => job.description || job.id).join(", ")}`);
+    // Work that can start while the job runs is named, so the wait is not idle time.
+    const free = [...(next?.action === "implement" && next.status === "todo" ? [{ item: next.item, title: next.title }] : []), ...(Array.isArray(next?.alsoReady) ? next.alsoReady : [])][0];
+    const line = waitLine(`background work: ${jobs.map((job) => job.description || job.id).join(", ")}`);
+    return free ? { ...line, status: line.status.replace("No other action is needed.", `While this runs: ${free.item} ${quote(free.title, 80)}.`) } : line;
   }
   if (!jobs.length) {
     // A stop with no background work breaks the run this counter measures.
