@@ -5,7 +5,7 @@ milestone: M19
 blocked-by: []
 waiting-on:
 owner: agent
-session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
+session:
 ---
 
 ## Goal
@@ -25,3 +25,10 @@ An agent with a question records it on the board, continues the work that needs 
 - The user's idea of 2026-11-11: "what if the agent can work while it needs me ask, like it is not a full blocker ?" and of 2026-11-12: "can we keep them at harness level" (the notification).
 - Evidence: time-study.md (62 h blocked on 51 questions), hooks.md finding H2 (a question is pushed 6 times on every host), independent-review.md (a plan that waits for approval belongs to no ticket, so it needs a session-level question; a wait stays hard; do not build a waiting ticket with its default).
 - Design page: `.factory/plans/harness-questions-visual.html`.
+
+## Hand-off
+
+- 2026-11-12T10:22:09.579Z: session 347d217e-32f5-48a6-a14c-c71a3d825e4e hit its usage limit. The ticket is free for another session.
+- The limit resets at 2026-11-15T09:00:00.000Z.
+- Note: Batch A is done and verified. An agent builds batch B now. ## Batch A is done: harness version 34 - the 8 changes: a result on day one, the agent tries first, done means seen, plain words - Batch A works as harness version 34: live in this repo, not live yet in other projects or the installed app -
+- Changed files (git status): none.

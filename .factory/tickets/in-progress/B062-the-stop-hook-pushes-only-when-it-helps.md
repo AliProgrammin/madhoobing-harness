@@ -5,7 +5,7 @@ milestone: M19
 blocked-by: []
 waiting-on:
 owner: agent
-session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
+session:
 ---
 
 ## Goal
@@ -26,3 +26,10 @@ The stop hook reads the board before it speaks, counts only its own session, and
 
 - Evidence: `.factory/artifacts/audit-2026-11-10/hooks.md` (the decision table and each finding with its repro), compare-process.md (10 of 13 pushes changed no file).
 - The stop hook is the most sensitive part of the harness. Keep each change small and separate.
+
+## Hand-off
+
+- 2026-11-12T10:22:09.579Z: session 347d217e-32f5-48a6-a14c-c71a3d825e4e hit its usage limit. The ticket is free for another session.
+- The limit resets at 2026-11-15T09:00:00.000Z.
+- Note: Batch A is done and verified. An agent builds batch B now. ## Batch A is done: harness version 34 - the 8 changes: a result on day one, the agent tries first, done means seen, plain words - Batch A works as harness version 34: live in this repo, not live yet in other projects or the installed app -
+- Changed files (git status): none.
