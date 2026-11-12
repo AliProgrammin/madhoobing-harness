@@ -2407,9 +2407,9 @@ test("progress resets the continuation budget, so a big build is never capped", 
   // five fruitless pushes on an unchanged board: most of the budget is spent
   for (let i = 0; i < 5; i++) hook(dir);
 
-  // real progress: a ticket moves, the board changes, the fuse rewinds
-  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
-  json(["ticket", "move", "F001", "done"], { cwd: dir });
+  // real progress: this session moves a ticket, the board changes, the fuse rewinds
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("test") });
+  json(["ticket", "move", "F001", "done"], { cwd: dir, ...asSession("test") });
 
   let blocked = 0;
   for (let i = 0; i < 10; i++) if (hook(dir)?.decision === "block") blocked++;
@@ -3021,10 +3021,10 @@ test("the engine pushes open work, in-progress too, and spends its budget", asyn
   assert.equal(push.kind, "push");
   assert.match(push.reason, /F001/);
 
-  json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("eng") });
   assert.equal(decide({ ...ENGINE_INPUT, cwd: dir }).kind, "push", "own in-progress work with no job running is pushed");
 
-  json(["ticket", "move", "F001", "todo"], { cwd: dir });
+  json(["ticket", "move", "F001", "todo"], { cwd: dir, ...asSession("eng") });
   const kinds = [];
   for (let i = 0; i < 9; i++) kinds.push(decide({ ...ENGINE_INPUT, cwd: dir, maxContinuations: 2 }).kind);
   assert.deepEqual(kinds, ["push", "push", "say", "allow", "allow", "allow", "allow", "allow", "allow"], "the budget the adapter passed in is the budget");

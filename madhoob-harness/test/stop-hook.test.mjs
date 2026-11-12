@@ -379,6 +379,29 @@ test("before the handoff line, local mode lets everything through except a kill 
   assert.equal(bash(dir, "pkill -f node")?.permissionDecision, "deny", "no transcript, still refused");
 });
 
+test("B064: the guard refuses a kill by pattern through pgrep, and a kill by pid still passes", () => {
+  const dir = project();
+  for (const command of [
+    "pgrep -f node | xargs kill",
+    "pgrep node | xargs -n1 kill -9",
+    "pgrep -f 'next dev' | xargs -I {} kill {}",
+    "kill $(pgrep -f node)",
+    'kill -9 "$(pgrep node)"',
+    "kill `pgrep -f vite`",
+    "npm test; kill $(pidof node)",
+  ]) assert.equal(bash(dir, command)?.permissionDecision, "deny", `${command} must be refused`);
+  for (const command of [
+    "kill 4242",
+    "kill -9 $PID",
+    "kill $(cat .dev.pid)",
+    "pgrep -f node",
+    "pgrep -f node | wc -l",
+    "kill $(pgrep -P 4242)",
+    'git commit -m "Refuse kill $(pgrep -f x) and pgrep | xargs kill"',
+    "git commit -m 'Refuse kill `pgrep x`'",
+  ]) assert.equal(bash(dir, command), null, `${command} must pass`);
+});
+
 test("M5: cloud-guard allows text that only names SQL words, and still refuses real drops", () => {
   const dir = project();
   fs.writeFileSync(path.join(dir, ".factory/config"), "mode: cloud\n");
@@ -765,6 +788,20 @@ test("B062: a plain next from another session does not lift the user's pause", (
   assert.equal(hook(dir)?.decision, "block");
 });
 
+test("B064: the help of pause and next says who lifts a pause", () => {
+  for (const name of ["pause", "next"]) {
+    const help = JSON.stringify(json(["help", name]).data);
+    assert.match(help, /the session that set it/, `${name}: names the session that set it`);
+    assert.match(help, /no session id/, `${name}: names a shell with no session id`);
+    assert.match(help, /goal continue/, `${name}: names goal continue`);
+    assert.doesNotMatch(help, /next `?(factory next`? )?(removes|clears|lifts)|Clears a pause|lifts a pause -|until the next `?factory next/i, `${name}: no line says that any next lifts it`);
+  }
+  const dir = project();
+  const said = spawnSync(process.execPath, [CLI, "pause"], { cwd: dir, encoding: "utf8", env: cleanEnv({ FACTORY_SESSION: "s1" }) }).stdout;
+  assert.match(said, /^paused/);
+  assert.doesNotMatch(said, /until the next \S*factory next/, "the pause output says no next lifts it");
+});
+
 test("B062: ticket moves by another session do not reset this session's push budget", () => {
   const dir = project();
   for (let i = 1; i <= 13; i++) json(["ticket", "new", `Work ${i}`], { cwd: dir });
@@ -777,6 +814,45 @@ test("B062: ticket moves by another session do not reset this session's push bud
   assert.equal(said.filter((r) => r?.decision === "block").length, 6, "6 pushes at most");
   assert.match(said[6]?.systemMessage, /continuations are spent/, "then one hand-back");
   assert.ok(said.slice(7).every((r) => r === null), "then silence");
+});
+
+test("B064: a direct close or a release by another session does not reset this session's push budget", () => {
+  const cases = {
+    "ticket new and ticket done": (dir) => {
+      const id = json(["ticket", "new", "X"], { cwd: dir, ...as("s2") }).data.item;
+      assert.equal(json(["ticket", "done", id, "true"], { cwd: dir, ...as("s2") }).code, 0);
+    },
+    "todo straight to in-review": (dir) => assert.equal(json(["ticket", "move", "F013", "in-review"], { cwd: dir, ...as("s2") }).code, 0),
+    "todo straight to done": (dir) => assert.equal(json(["ticket", "move", "F013", "done"], { cwd: dir, ...as("s2") }).code, 0),
+    "release of its own ticket": (dir) => assert.equal(json(["ticket", "release", "F012"], { cwd: dir, ...as("s2") }).code, 0),
+  };
+  for (const [name, act] of Object.entries(cases)) {
+    const dir = project();
+    for (let i = 1; i <= 13; i++) json(["ticket", "new", `Work ${i}`], { cwd: dir });
+    json(["ticket", "move", "F012", "in-progress"], { cwd: dir, ...as("s2") });
+    const said = [];
+    for (let i = 0; i < 5; i++) said.push(codexStop(dir, "s1"));
+    act(dir);
+    for (let i = 0; i < 3; i++) said.push(codexStop(dir, "s1"));
+    assert.equal(said.filter((r) => r?.decision === "block").length, 6, `${name}: 6 pushes at most`);
+    assert.match(said[6]?.systemMessage || "", /continuations are spent/, `${name}: then one hand-back`);
+    assert.equal(said[7], null, `${name}: then silence`);
+  }
+});
+
+test("B064: a ticket that a session moves to in-review or done carries that session", () => {
+  const dir = project();
+  for (let i = 1; i <= 3; i++) json(["ticket", "new", `Work ${i}`], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir, ...as("s2") });
+  json(["ticket", "move", "F002", "done"], { cwd: dir, ...as("s2") });
+  json(["ticket", "done", "F003", "true"], { cwd: dir, ...as("s3") });
+  assert.match(ticketText(dir, "F001"), /^session: s2$/m);
+  assert.match(ticketText(dir, "F002"), /^session: s2$/m);
+  assert.match(ticketText(dir, "F003"), /^session: s3$/m);
+  // A person at a terminal has no session id, so the ticket carries none.
+  json(["ticket", "new", "By hand"], { cwd: dir });
+  json(["ticket", "move", "F004", "done"], { cwd: dir });
+  assert.doesNotMatch(ticketText(dir, "F004"), /^session: \S/m);
 });
 
 test("B062: the full push text shows once per board state, and each repeat is one short line", () => {

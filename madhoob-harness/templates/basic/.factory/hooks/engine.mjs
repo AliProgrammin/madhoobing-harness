@@ -212,8 +212,9 @@ function decideBoard(input) {
   const cli = path.join(root, ".factory", "cli.mjs");
   if (!fs.existsSync(cli)) return ALLOW;
 
-  // The user's stop wins over the board, every time. `factory pause` writes this file and the
-  // next `factory next` clears it - the loop stays quiet in between.
+  // The user's stop wins over the board, every time. `factory pause` writes this file. A `next`
+  // from the session that set it or from a shell with no session id clears it, and so does
+  // `goal continue` - the loop stays quiet in between.
   if (fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) return ALLOW;
 
   // Runtime scratch belongs to the harness, not to any host's own directory.
@@ -236,8 +237,10 @@ function decideBoard(input) {
   // it: a push that moved the board was a push that worked, and only pushes that move nothing
   // count toward the cut-off. The board's shape is its files. todo is left out on purpose -
   // filing a ticket is planning, not movement, so new tickets do not reset the fuse. Only this
-  // session's tickets and tickets with no session count: a move by another session is not
-  // this session's progress, and with it in the shape the fuse never burns.
+  // session's tickets count: a move, a close or a release by another session is not this
+  // session's progress, and with it in the shape the fuse never burns. A session move puts the
+  // session's id on the ticket. A ticket with no session counts only for a session whose shell
+  // has no session id, because its own moves leave none.
   const boardFiles = {};
   for (const status of ["in-progress", "in-review", "done"]) {
     const dir = path.join(root, ".factory", "tickets", status);
@@ -255,8 +258,9 @@ function decideBoard(input) {
       return "";
     }
   };
+  const ours = input.sessionId && !input.sharedGoalMarker ? [session] : [session, ""];
   const signature = Object.entries(boardFiles)
-    .map(([status, files]) => status + ":" + files.filter((f) => [session, ""].includes(ownerOf(status, f))).join(","))
+    .map(([status, files]) => status + ":" + files.filter((f) => ours.includes(ownerOf(status, f))).join(","))
     .join("|");
 
   let lastSignature = "";

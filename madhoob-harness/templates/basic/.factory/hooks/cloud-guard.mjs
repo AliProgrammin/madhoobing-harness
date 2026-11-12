@@ -51,7 +51,8 @@ const command = String(input.tool_input?.command || "");
 // The simple commands that a shell line runs, each as its words with the quotes taken off.
 // Text inside quotes is one word and never a command: `git commit -m "fix; pkill no longer
 // hangs"` runs git only. A command substitution and the script of `bash -c` do run, so they
-// are read as commands too.
+// are read as commands too. A command that reads the output of a pipe carries the command
+// before the pipe as `after`.
 function commandsOf(text, depth = 0) {
   const commands = [];
   const inner = [];
@@ -59,6 +60,7 @@ function commandsOf(text, depth = 0) {
   let word = "";
   let has = false;
   let quote = "";
+  let pipeFrom = null;
   const endWord = () => {
     if (has) words.push(word);
     word = "";
@@ -66,7 +68,10 @@ function commandsOf(text, depth = 0) {
   };
   const endCommand = () => {
     endWord();
-    if (words.length) commands.push(words);
+    if (words.length) {
+      if (pipeFrom) words.after = pipeFrom;
+      commands.push(words);
+    }
     words = [];
   };
   // The end of a substitution that starts at text[i]: the matching ")" or "`".
@@ -115,7 +120,10 @@ function commandsOf(text, depth = 0) {
     } else if (c === "#" && !has) {
       const end = text.indexOf("\n", i);
       i = end < 0 ? text.length : end - 1;
-    } else if (/[;&|()\n]/.test(c)) endCommand();
+    } else if (/[;&|()\n]/.test(c)) {
+      endCommand();
+      pipeFrom = c === "|" && text[i + 1] !== "|" && text[i - 1] !== "|" ? commands.at(-1) : null;
+    }
     else if (/\s/.test(c)) endWord();
     else {
       word += c;
@@ -137,23 +145,41 @@ function commandsOf(text, depth = 0) {
 // servers of other agents, and the user's own apps. `pkill -f` once closed Docker and Chrome
 // (P7), and a build agent once stopped the test run of another agent. A kill by PID reaches
 // only that process. pkill with no pattern - only -P, -u and the like - is narrow and passes.
+// A kill of the PIDs that pgrep or pidof finds by name is a kill by pattern too: through a
+// pipe into kill or xargs kill, or through $(...) or backticks.
 const PKILL_VALUE = new Set(["-F", "-G", "-M", "-N", "-P", "-U", "-d", "-g", "-t", "-u", "-s", "--signal", "--parent", "--pgroup", "--session", "--terminal", "--uid", "--euid", "--group", "--pidfile"]);
 const WRAPPERS = new Set(["sudo", "env", "nohup", "command", "exec", "time", "nice", "timeout", "xargs", "caffeinate"]);
-function killsByPattern(words) {
+// The words of the program that a command runs, with its wrappers and their options removed.
+function program(words) {
   const w = [...words];
   while (w.length) {
-    if (/^\w+=/.test(w[0]) || (w[0].startsWith("-") && w.length > 1) || /^\d+[smhd]?$/.test(w[0])) w.shift();
+    if (/^\w+=/.test(w[0]) || (w[0].startsWith("-") && w.length > 1) || /^\d+[smhd]?$/.test(w[0]) || w[0] === "{}") w.shift();
     else if (WRAPPERS.has(path.basename(w[0]))) w.shift();
     else break;
   }
-  const name = path.basename(w[0] || "");
-  if (name === "killall") return true;
-  if (name !== "pkill") return false;
+  return w;
+}
+// pkill or pgrep with a name or -f: it selects processes by pattern.
+function byPattern(w) {
   for (let i = 1; i < w.length; i++) {
     if (PKILL_VALUE.has(w[i])) i++;
     else if (/^-[a-zA-Z]*f/.test(w[i]) || !w[i].startsWith("-")) return true;
   }
   return false;
+}
+function findsByPattern(words) {
+  const w = program(words);
+  const name = path.basename(w[0] || "");
+  return name === "pidof" || (name === "pgrep" && byPattern(w));
+}
+function killsByPattern(words) {
+  const w = program(words);
+  const name = path.basename(w[0] || "");
+  if (name === "killall") return true;
+  if (name === "pkill") return byPattern(w);
+  if (name !== "kill") return false;
+  if (words.after && findsByPattern(words.after)) return true;
+  return w.slice(1).some((arg) => /\$\(|`/.test(arg) && commandsOf(arg).some(findsByPattern));
 }
 
 if (commandsOf(command).some(killsByPattern)) {
@@ -168,7 +194,7 @@ if (commandsOf(command).some(killsByPattern)) {
         hookEventName: "PreToolUse",
         permissionDecision: "deny",
         permissionDecisionReason:
-          "This command stops processes by name or pattern (pkill -f, pkill <name>, killall). That reaches the checks and servers of other agents and the user's own apps. " +
+          "This command stops processes by name or pattern (pkill -f, pkill <name>, killall, or kill of the PIDs that pgrep or pidof finds). That reaches the checks and servers of other agents and the user's own apps. " +
           "Stop only a process you started, by its PID: kill <pid>. Get the PID when you start the process, for example with $!.",
       },
     }) + "\n",

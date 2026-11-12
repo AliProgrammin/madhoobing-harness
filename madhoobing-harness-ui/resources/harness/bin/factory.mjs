@@ -1853,13 +1853,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "37";
+const VERSION = "38";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  38: "The push count of a session changes only with its own tickets: a close or a release by another session does not reset it. A session that moves a ticket to in-review or done puts its id on it. The help of pause and next says who lifts a pause. The guard refuses a kill of the PIDs that pgrep or pidof finds.",
   37: "One session builds one ticket: a move of a live session's ticket needs --take, next holds what it hands out, ticket release gives a ticket back, and claims and heartbeats are shared by git worktrees. File edits keep the heartbeat. next lists the other free tickets, the wait line of the stop hook names one, and a kill by name or pattern is refused in every mode. ticket done closes a ticket in one call, the board-commit hook folds the stops of a session into one commit, one report for each goal, and a shorter ticket.",
   36: "The stop hook asks about a checked background job again only after twice as long, so a job that hangs later is still found.",
   35: "factory ask records a question that belongs to no ticket; next then hands out only free work in the goal, and --blocks-goal leaves nothing to build; the stop hook pushes free work once for a batch of questions, shows the question when nothing else is free and sends one system notification (notify: off turns it off); the stop hook pushes todo work behind a running job, counts only the moves of its own session, says the full push once for each board state, does not ask again about a job the agent checked, never runs a real next when the peek fails, and allows the stop on any error; only the session that set a pause, a person or goal continue lifts it; the Codex hook needs no git repository",
@@ -2373,6 +2374,7 @@ const SHIPPED_HOOK_HASHES = [
   "fa1a0b5b59d14fbb0e50886c96846f2f00500437414797ca91b42a7cec97ea62", // .factory/hooks/claude.mjs
   "0319b718a4cb50b6a46cd7faebf9c7f0cd962c52a53b58fc85f21b7910d5bd44", // .factory/hooks/cloud-guard.mjs
   "1d9d6bfc343d7ca925bb3ea83e9a8471e6c21a93befa58728ddca1884d0940f5", // .factory/hooks/cloud-guard.mjs
+  "42c6c1267ec6fc6783969a80045613c1f3dd8199f342af266763b1eba79a8d6a", // .factory/hooks/cloud-guard.mjs
   "4f54d89c129a61b762057b89d01115dac5eaaf3ca06ba59559ff979a4f754db3", // .factory/hooks/cloud-guard.mjs
   "570c5343f4221c21e0d4a32f191a3b30edef7dd7429e1e2213b2f0c810539883", // .factory/hooks/cloud-guard.mjs
   "f992105e833f57bf7021f4df9533b6994823b7a7e0c6debbec8492a3f77d45bf", // .factory/hooks/cloud-guard.mjs
@@ -2406,6 +2408,7 @@ const SHIPPED_HOOK_HASHES = [
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
   "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
   "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
+  "a48b455a3344cb7ce3553827679a013e9fb1ddfeb46a231d433c946b6e6f9587", // .factory/hooks/engine.mjs
   "b14dc033c49b7ee25adcf8515f3cfa620b8b056fa5494026f089be61a64be4a9", // .factory/hooks/engine.mjs
   "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b", // .factory/hooks/engine.mjs
   "bd770acae4b9b644c2fd251e06b0684b8135b4d57627bb5e5d3cfa1186cdb562", // .factory/hooks/engine.mjs
@@ -4318,9 +4321,12 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.
-    // A session that takes a ticket over holds it, in review too.
+    // A session that takes a ticket over holds it, in review too. A session that moves a ticket
+    // with no session to in-review or done puts its own id on it, so the record names who
+    // closed it and the stop hook of every other session leaves the move out of its progress.
     const keep = ticket.session && envSessions().has(ticket.session);
-    const takes = session && !keep && (status === "in-progress" || (status === "in-review" && takenFrom));
+    const closes = status === "in-review" || status === "done";
+    const takes = session && !keep && (status === "in-progress" || (closes && (takenFrom || !ticket.session)));
     if (takes) setField(root, moved, "session", session);
     else if (status === "todo" && ticket.session) setField(root, moved, "session", "");
     // The claim tells every other checkout who holds it now.
@@ -4771,8 +4777,8 @@ function cmdMilestoneShow(root, positional) {
   );
 }
 
-// The user's stop outranks the loop. `pause` quiets the keep-going hook; the next
-// `factory next` is the declaration that work resumes, so it lifts the pause itself.
+// The user's stop outranks the loop. `pause` quiets the keep-going hook; a `factory next` from
+// the session that set it or from a shell with no session id lifts it, and so does `goal continue`.
 // ─────────────────────────────────────────── agents
 
 // A spawned agent's brief lived in the orchestrator's transcript and nowhere else, so a
@@ -4904,7 +4910,7 @@ function cmdPause(root) {
   fs.writeFileSync(p, new Date().toISOString() + "\n" + (session ? `session: ${session}\n` : ""));
   out(
     { status: "ok", command: "pause", path: path.join(HOME, ...PAUSE_FILE), ...(session ? { session } : {}) },
-    `paused - the keep-going nudge stays quiet until the next ${FACTORY} next` +
+    `paused - the keep-going nudge stays quiet until this session or a shell with no session id runs ${FACTORY} next, or a session runs ${FACTORY} goal continue` +
       (session ? `\n  set by session ${session} - the pause is the user's stop; if the user did not say stop, undo it with ${FACTORY} next` : ""),
   );
 }
@@ -6480,15 +6486,15 @@ const HELP = {
   },
   pause: {
     usage: "factory pause",
-    summary: "Quiet the keep-going nudge until the next `factory next`. Run it when the user says stop, and only then.",
+    summary: "Quiet the keep-going nudge until the session that set it, a shell with no session id or `goal continue` lifts it. Run it when the user says stop, and only then.",
     detail:
-      "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The pause is global - every session's hook goes quiet - so the file records which session set it and the next `factory next` says who paused. It is never the answer to a push: a finished goal is `factory goal done`, a real human dependency is `factory ticket wait`. The next `factory next` removes the file, because asking for work is the declaration that the loop is back on.",
+      "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The pause is global - every session's hook goes quiet - so the file records which session set it, and the `factory next` that lifts it says who paused. It is never the answer to a push: a finished goal is `factory goal done`, a real human dependency is `factory ticket wait`. A plain `factory next` lifts the pause only when it comes from the session that set it or from a shell with no session id; `factory goal continue` from any session also lifts it. A plain next from another session leaves the pause in place.",
   },
   next: {
     usage: "factory next [--as <owner>] [--session <id>] [--shared] [--peek] [--json]",
-    summary: "Return the next unblocked ticket, or say what to do instead. Clears a pause; --peek only reads.",
+    summary: "Return the next unblocked ticket, or say what to do instead. Lifts a pause only from the session that set it or a shell with no session id; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. Without --session, unfinished work comes first as before. Plain next lifts a pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did - and records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command.",
   },
   ask: {
     usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
