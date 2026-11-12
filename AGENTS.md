@@ -177,9 +177,9 @@ Run the full interview and plan cycle for these cases:
 All other work starts at step 2. It still opens with the handoff line, so the user knows the
 moment they can leave.
 
-1. **Grill and agree** - while the user is at the keyboard. Use the `grill` skill. It researches
-   first, collects the access the work needs, and asks the rest in one batch. Show the plan as a
-   page the user can annotate (the `plan-review` skill), and get one approval. Then show the
+1. **Grill and agree** - while the user is at the keyboard. Open the `grill` skill first. Then
+   open the `plan-review` skill and show the plan as a page. Get one approval, on that page.
+   Do not ask for approval in the chat before the page is open. Then show the
    `## Access` list of `.factory/project.md`: each login, its state, its expiry and how it renews.
    An expired login stops the work for a night. When the user says go, print this line:
    `Grilling done. Moving to implementing.` After it, the user can leave.
@@ -227,9 +227,9 @@ implementation plan. The orchestrator sends it. A subagent never spawns its own 
 A required outcome that still fails must be reported as incomplete.
 
 ## Pages stay on this machine
-Serve each page locally. Plans and explanations go through Plannotator
-(`plannotator annotate`). Mocks are files under `.factory/artifacts/`. The `browser` skill hands
-over the url. The user
+Serve each page locally. Plans and explanations go through the `plan-review` skill. Run its
+command, not Plannotator directly. Mocks are files under `.factory/artifacts/`. The `browser`
+skill hands over the url. The user
 annotates the page, the project keeps it, and no project content leaves the machine.
 
 Do not publish a page to a host: not to claude.ai as an Artifact, not to a gist, and not to a
@@ -340,7 +340,8 @@ ships: strip the AI tells, then give it a voice. Your reports and tickets are no
 in Simplified Technical English.
 
 ## Skills
-`.claude/skills/` holds the working skills for this project. Read a skill when its work starts:
+`.claude/skills/` holds the working skills for this project. Open a skill before its work starts.
+Its command and its standard are in the skill, not in this file:
 
 - `grill` - turning a vague requirement into buildable tickets, by research before asking
 - `plan-review` - showing the plan as a page the user can annotate, before you build

@@ -202,6 +202,29 @@ if (commandsOf(command).some(killsByPattern)) {
   process.exit(0);
 }
 
+// A direct `plannotator annotate` skips the plan-review skill: its page standard, its fixed
+// address, its closed share setting and the hand-off of the address to the user. An agent once
+// joined four board files into one page on a random port this way. The skill command runs
+// Plannotator itself, without Bash, so it passes.
+const REVIEW = ".claude/skills/plan-review/review.mjs";
+if (fs.existsSync(path.join(root, REVIEW)) && commandsOf(command).some((words) => {
+  const w = program(words);
+  return path.basename(w[0] || "") === "plannotator" && w[1] === "annotate";
+})) {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          "Do not run plannotator annotate directly. Read .claude/skills/plan-review/SKILL.md, make the page to its standard, then run: " +
+          `node ${REVIEW} --title "<title>" <pages>. That command uses one fixed address and gives it to the user.`,
+      },
+    }) + "\n",
+  );
+  process.exit(0);
+}
+
 // Did this session print the handoff line? Before it the user is at the keyboard and is the
 // guard. After it nobody watches a local session either, so the local list below applies.
 // Only the agent's own text counts, never a user message that quotes the line.

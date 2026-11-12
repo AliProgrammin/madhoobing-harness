@@ -365,6 +365,15 @@ test("F059: the marketing agreement imports project.md too", (t) => {
   assert.ok(fs.existsSync(path.join(dir, ".factory/project.md")));
 });
 
+test("F089: a plan goes through the plan-review skill, and approval waits for the open page", () => {
+  const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
+  assert.match(agreement, /Open the `grill` skill first/);
+  assert.match(agreement, /open the `plan-review` skill and show the plan as a page/);
+  assert.match(agreement, /Do not ask for approval in the chat before the page is open/);
+  assert.match(agreement, /Run its command, not Plannotator directly/);
+  assert.ok(!agreement.includes("plannotator annotate"), "the agreement names no raw Plannotator command");
+});
+
 test("a browser task goes to the headless browser of browser-qa, never to a browser extension", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
   assert.match(agreement, /try your own tools: the CLI, the API, the headless browser of `browser-qa`/);
