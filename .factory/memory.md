@@ -126,6 +126,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D147 2026-11-12 - Harness repair and speed plan approved
 - D148 2026-11-12 - Subagents run on Opus 5.5, not on Fable 5.2
 - D149 2026-11-12 - Defaults of the stop hook in harness version 35
+- D150 2026-11-12 - Version 39 goes to every active project and into the installed app
 
 ## Entries
 
@@ -808,6 +809,10 @@ On 2026-11-12 the user said: 'can u spin opus 5.5 agents to do the work' and 'do
 ### D149 - 2026-11-12 - Defaults of the stop hook in harness version 35
 
 Agent defaults, to confirm. (1) Todo work behind running background jobs is pushed when the free todo tickets are more than the jobs: each job can hold one ticket. (2) A job that still runs at the end of the turn after its timeout push counts as checked and healthy, and is not pushed for its timeout again. (3) The system notification covers questions from factory ask only, not ticket waits, so tests with waits never notify. (4) A plain next lifts a pause only from the session that set it or from a shell with no session; goal continue lifts any pause. (5) A session with no known goal counts every free ticket as goal work while a question is open; --blocks-goal says the goal waits.
+
+### D150 - 2026-11-12 - Version 39 goes to every active project and into the installed app
+
+On 2026-11-12 the user said: update all and install the new version. Scope: the 9 active projects (Agentic-lab, orlan-claude, docker-manged-agent, igrafx-trial, beyonway-surf, atlas-platform, cg-dev, orlan-codex, my-marketing) and the app in /Applications. The archived projects stay as they are. Why: the agents in the old projects did not know the try-first rule and asked for a browser extension.
 
 # Try it yourself
 
