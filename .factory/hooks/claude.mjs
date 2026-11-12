@@ -23,6 +23,7 @@ try {
 } catch {
   process.exit(0);
 }
+if (!input || typeof input !== "object") process.exit(0);
 
 // cursor-agent also runs the hooks in .claude/settings.json, and it adds cursor_version to each
 // payload. Cursor's own adapter, cursor.mjs, answers its stop. A second answer from here would

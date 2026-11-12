@@ -125,6 +125,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D146 2026-11-12 - Plans and explanations are reviewed in Plannotator, one address per review
 - D147 2026-11-12 - Harness repair and speed plan approved
 - D148 2026-11-12 - Subagents run on Opus 5.5, not on Fable 5.2
+- D149 2026-11-12 - Defaults of the stop hook in harness version 35
 
 ## Entries
 
@@ -803,6 +804,10 @@ On 2026-11-12 the user approved the plan in one Plannotator review (4 pages: har
 ### D148 - 2026-11-12 - Subagents run on Opus 5.5, not on Fable 5.2
 
 On 2026-11-12 the user said: 'can u spin opus 5.5 agents to do the work' and 'don't use fable 5.2 subagents'. Each subagent that the orchestrator starts in this project uses the model Opus 5.5. Why: Fable 5.2 agents hit the usage limits (a weekly limit on 2026-11-11 and a 5-hour limit on 2026-11-12) and stopped in the middle of the work.
+
+### D149 - 2026-11-12 - Defaults of the stop hook in harness version 35
+
+Agent defaults, to confirm. (1) Todo work behind running background jobs is pushed when the free todo tickets are more than the jobs: each job can hold one ticket. (2) A job that still runs at the end of the turn after its timeout push counts as checked and healthy, and is not pushed for its timeout again. (3) The system notification covers questions from factory ask only, not ticket waits, so tests with waits never notify. (4) A plain next lifts a pause only from the session that set it or from a shell with no session; goal continue lifts any pause. (5) A session with no known goal counts every free ticket as goal work while a question is open; --blocks-goal says the goal waits.
 
 # Try it yourself
 

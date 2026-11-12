@@ -32,3 +32,7 @@ An agent with a question records it on the board, continues the work that needs 
 - The limit resets at 2026-11-15T09:00:00.000Z.
 - Note: Batch A is done and verified. An agent builds batch B now. ## Batch A is done: harness version 34 - the 8 changes: a result on day one, the agent tries first, done means seen, plain words - Batch A works as harness version 34: live in this repo, not live yet in other projects or the installed app -
 - Changed files (git status): none.
+
+## Evidence
+
+- 2026-11-12 .factory/artifacts/F084-live.md - live runs of the 5 scenarios on Claude Code and Codex
