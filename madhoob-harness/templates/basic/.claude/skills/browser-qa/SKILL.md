@@ -13,6 +13,11 @@ Meet the product the way a user does. Code that compiles is not a UI that works.
 Runs on `playwright-cli`, which is **headless by default**. Pass `--headed` only when a human is
 watching the screen.
 
+This is the tool for each task that needs a browser: to open a page, to sign in, to click through
+a flow, to time how long a page loads. It needs no help from the user. Do not use a browser
+extension, and never ask the user to connect one. An extension works in the browser of the user
+and stops the work until the user acts.
+
 ## Setup, once per machine
 
 ```

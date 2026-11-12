@@ -364,3 +364,11 @@ test("F059: the marketing agreement imports project.md too", (t) => {
   assert.match(read(dir, "AGENTS.md").split("\n").slice(0, 12).join("\n"), /^@\.factory\/project\.md$/m);
   assert.ok(fs.existsSync(path.join(dir, ".factory/project.md")));
 });
+
+test("a browser task goes to the headless browser of browser-qa, never to a browser extension", () => {
+  const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
+  assert.match(agreement, /try your own tools: the CLI, the API, the headless browser of `browser-qa`/);
+  assert.match(agreement, /Never ask the user to connect a browser extension/);
+  const skill = read(BASIC, ".claude/skills/browser-qa/SKILL.md").replace(/\s+/g, " ");
+  assert.match(skill, /never ask the user to connect one/);
+});

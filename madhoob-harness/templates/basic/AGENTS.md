@@ -86,8 +86,9 @@ This section is the one rule for questions. Other sections point here.
   choose. When a simpler approach exists, say so.
 - For over 30 minutes of work, restate the request first: "I understand: ...". A wrong guess is
   the top cause of rework.
-- Before a step goes to the user, try your own tools: the CLI, the API, a headless browser. A
-  step that you can do costs the user hours.
+- Before a step goes to the user, try your own tools: the CLI, the API, the headless browser of
+  `browser-qa`. Never ask the user to connect a browser extension. A step that you can do costs
+  the user hours.
 - Search before you ask the user for a fact. Propose the value, and ask for a yes.
 - Run a command yourself before you give it to the user.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer. Name your
@@ -232,9 +233,8 @@ over the url. The user
 annotates the page, the project keeps it, and no project content leaves the machine.
 
 Do not publish a page to a host: not to claude.ai as an Artifact, not to a gist, and not to a
-share service. That sends project content to a third party. This rule holds with or without the
-review gates. It also holds for a missing skill. Without `plan-review`, still use Plannotator, and tell
-the user that the skill is missing.
+share service. That sends project content to a third party. Without `plan-review`, still use
+Plannotator, and tell the user that the skill is missing.
 
 ## External state
 Credentials grant access. They do not grant scope.
