@@ -12,7 +12,7 @@ Step 3 of the plan approved on 2026-11-12 (`.factory/plans/harness-vs-plain.html
 
 - [x] Batch A, one version (34, 2026-11-12): a working result on day one, the agent tries before it hands a step over, done means seen working, plain words and the project's own README.
 - [x] Batch B, versions 35 and 36 (2026-11-12): a question does not stop the work (`factory ask`), the stop hook sends a macOS notification, and the stop hook pushes only when it helps. 5 scenarios pass on a live Claude Code session and a live Codex session before it ships.
-- [ ] Batch C, one version: less record keeping, tickets side by side, and a claim guard for a live session's ticket.
+- [x] Batch C, version 37 (2026-11-12): less record keeping, tickets side by side, and a claim guard for a live session's ticket.
 - [ ] `nice npm test` exits 0 for each version, made with `release.mjs`. A blind check of the milestone passes.
 - [ ] The versions are rolled to orlan-claude and Agentic-lab after the user's go, with a backup first.
 
@@ -24,3 +24,11 @@ Step 3 of the plan approved on 2026-11-12 (`.factory/plans/harness-vs-plain.html
 - 2026-11-12 After a rollout of version 35 or later, Codex stops trusting the stop hook in each project, because the hook command changed. A person must run `/hooks` in Codex once in each project.
 - 2026-11-12 A stop where only ticket waits are left, with no `ask` question, sends no notification.
 - 2026-11-12 Not run live: Cursor, OpenCode, `notify-send` on Linux, a real background job under Claude Code.
+- 2026-11-12 (blind check, round 1) 9 of 10 requirements pass. The one failure, another session's direct close resets the push count, is the fix ticket of version 38. Proof rounds: 1.
+- 2026-11-12 (blind check, low) The lint checks the first paragraph for the answer, not the first lines: a first-line answer followed at once by a list is flagged.
+- 2026-11-12 (blind check, low) The notification text counts ticket waits as questions. With several waits, the wait line shows only ids.
+- 2026-11-12 (blind check, low) `ticket wait` does not check holds: one session can put a wait on a ticket that another live session holds.
+- 2026-11-12 (blind check, low) `ask --clear 7` for a missing question exits 0, and `ask --answer 99` exits 2. `ticket done <id>` with no check moves to done and only warns.
+- 2026-11-12 (blind check, low) `status` shows "in progress: nothing" while a ticket is in in-review.
+- 2026-11-12 (blind check, note) The `AGENTS.md` that `init` writes is 21,605 bytes with its skills list, over the 19,930 that the test holds for the template body.
+- 2026-11-12 (blind check, note) The kill guard and the board commit hook run under Claude Code only. Cursor has its own limit of 4 pushes.

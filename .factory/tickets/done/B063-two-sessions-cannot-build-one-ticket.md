@@ -24,3 +24,12 @@ A ticket that a live session holds cannot be taken or moved by another session w
 ## Notes
 
 - Evidence: `.factory/artifacts/audit-2026-11-10/cli.md` C1 and H4 (the repro), `independent-review.md` (the five cases the first design missed, and the worktree gap).
+
+## Checks
+
+- 2026-11-12 green: blind check of 2026-11-12: its requirement passes, ./factory verify run --heavy nice npm test exit 0, 642/642 at version 37 (agent run), my test in a temp project: the claim guard, the worktree claim, ticket done and the kill guard work
+
+## Commits
+
+- 9bc6973 B063 F085 F086 board: batch C tickets
+- a9a4e87 B063 F085 F086 One session builds one ticket, free tickets run side by side, less record keeping (harness version 37)
