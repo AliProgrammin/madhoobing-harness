@@ -99,7 +99,7 @@
     <div class="ve-table"><table>
       <thead><tr><th>#</th><th>Change</th><th>The number it moves</th><th>Size</th></tr></thead>
       <tbody>
-        <tr><td>1</td><td><b>A question does not stop the work, and you get a notification.</b> The agent notes the question, does the other work, and asks in one batch.</td><td>62 h blocked on 51 questions. 83% of session time waits for you.</td><td><span class="chip warn">medium</span></td></tr>
+        <tr><td>1</td><td><b>A question does not stop the work, and you get a notification.</b> The agent notes the question, does the other work, and asks in one batch. The stop hook of the harness sends the notification, so it needs no app.</td><td>62 h blocked on 51 questions. 83% of session time waits for you.</td><td><span class="chip warn">medium</span></td></tr>
         <tr><td>2</td><td><b>A working result on day one.</b> The first ticket of a project is the smallest version that runs end to end.</td><td>15 h to a first working app, against 2 h.</td><td><span class="chip ok">small</span></td></tr>
         <tr><td>3</td><td><b>The agent tries before it hands a step to you.</b> It makes its own test accounts and test data.</td><td>18 manual steps. 16 of your corrections.</td><td><span class="chip warn">medium</span></td></tr>
         <tr><td>4</td><td><b>"Done" means the agent saw it work</b> on the real site, with a screenshot or a log.</td><td>28 corrections: it said done, and it was not.</td><td><span class="chip ok">small</span></td></tr>
@@ -107,6 +107,20 @@
         <tr><td>6</td><td><b>The stop hook pushes only when it helps.</b> It reads the board first and counts its own session only.</td><td>10 of 13 pushes changed nothing.</td><td><span class="chip warn">medium</span></td></tr>
         <tr><td>7</td><td><b>Tickets that do not touch each other run side by side,</b> and two agents cannot take one ticket.</td><td>69% of agent time, only one agent runs.</td><td><span class="chip risk">large</span></td></tr>
         <tr><td>8</td><td><b>Plain words and a real README.</b> The answer first, each new name explained once, no ticket ids in text for you.</td><td>20 corrections on long or unclear replies. "what is forge?" 3 times.</td><td><span class="chip ok">small</span></td></tr>
+      </tbody>
+    </table></div>
+    <h3>Each change, with an example from your sessions</h3>
+    <div class="ve-table"><table>
+      <thead><tr><th>#</th><th>Today</th><th>After</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>The agent asks "Postgres or SQLite?" and stops. You see it 3 hours later.</td><td>It notes the question and builds what needs no answer. Your Mac shows a notification.</td></tr>
+        <tr><td>2</td><td>It builds the whole platform first. You see an app after 15 hours.</td><td>It first builds one small thing that runs end to end. You see it on day one.</td></tr>
+        <tr><td>3</td><td>"Create a project and 2 issues by hand, then tell me."</td><td>It makes the test account and the test data itself.</td></tr>
+        <tr><td>4</td><td>It says "done" because a command passed. You find that the form fails.</td><td>It opens the real site, submits the form, and attaches a screenshot.</td></tr>
+        <tr><td>5</td><td>94 of 322 commits only update the board.</td><td>Shorter tickets, one board commit per batch, one report per goal.</td></tr>
+        <tr><td>6</td><td>The hook says 6 times that a healthy job is hung.</td><td>It reads the board first and pushes only for work the agent can do now.</td></tr>
+        <tr><td>7</td><td>One agent builds while the main agent waits.</td><td>Tickets with different files run at the same time.</td></tr>
+        <tr><td>8</td><td>"F017 gate smoke passed via SSM."</td><td>The answer first, in plain words. Each new name explained once.</td></tr>
       </tbody>
     </table></div>
     <p>Under these sit two safety changes that you will not notice: one release command, and a backup before each project update. They come first, so the eight changes ship whole.</p>
@@ -130,19 +144,19 @@
       <ve-opt value="reorder">Yes, but I change the order in a comment</ve-opt>
       <ve-opt value="no">Not yet</ve-opt>
     </ve-ask>
-    <ve-ask id="first" q="Which change matters most to you?" multi>
-      <ve-opt value="1" default>1 Questions and notification</ve-opt>
-      <ve-opt value="2" default>2 Result on day one</ve-opt>
-      <ve-opt value="3">3 Agent tries first</ve-opt>
-      <ve-opt value="4">4 Done means seen</ve-opt>
-      <ve-opt value="5">5 Less record keeping</ve-opt>
-      <ve-opt value="6">6 Stop hook</ve-opt>
-      <ve-opt value="7">7 Side by side</ve-opt>
-      <ve-opt value="8">8 Plain words</ve-opt>
+    <ve-ask id="first" q="Which changes do you want first? The table above has an example for each." multi>
+      <ve-opt value="1" default>1 The agent works while a question waits, and you get a notification</ve-opt>
+      <ve-opt value="2" default>2 A small working result on the first day</ve-opt>
+      <ve-opt value="3">3 The agent makes its own test accounts and data</ve-opt>
+      <ve-opt value="4">4 "Done" only after it saw the feature work</ve-opt>
+      <ve-opt value="5">5 Less ticket and report work</ve-opt>
+      <ve-opt value="6">6 The stop hook pushes only when it helps</ve-opt>
+      <ve-opt value="7">7 Several agents build at the same time</ve-opt>
+      <ve-opt value="8">8 Short replies in plain words</ve-opt>
     </ve-ask>
-    <ve-ask id="notify" q="Where does the notification reach you?">
-      <ve-opt value="mac" default>In the app and as a macOS notification</ve-opt>
-      <ve-opt value="phone">Also on my phone</ve-opt>
+    <ve-ask id="notify" q="The notification comes from the harness itself, as you asked. Where does it reach you?">
+      <ve-opt value="mac" default>A macOS notification from the stop hook. Works in every project, with or without the app</ve-opt>
+      <ve-opt value="phone">The same, and also on my phone</ve-opt>
     </ve-ask>
     <ve-ask id="editor" q="The editor of mock A with change tracking?">
       <ve-opt value="yes" default>Yes, build it after the eight changes</ve-opt>
