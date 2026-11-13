@@ -1,0 +1,26 @@
+---
+id: F090
+title: The brief is a file, and each ticket names the line it serves
+milestone: M21
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+A project keeps the user's first request as a file. Each ticket names the line of it that the ticket serves. The user sees the tickets outside the brief as one list.
+
+## Why
+
+Forge grew to about 131,000 lines from a 538-word brief: an API, a dashboard, CI. The user said yes to each small step and never saw the total. Plain Claude built about 39,000 lines for the same brief.
+
+## Done when
+
+- [ ] `.factory/brief.md` holds the request in the user's words, as numbered lines (R1, R2, ...). A CLI command creates it from text or a file and prints it. `./factory help` names its path.
+- [ ] A ticket can carry `serves:` in its frontmatter: one or more brief lines, or `outside`. `ticket new` accepts `--serves`. An id that is not in the brief is an error with a named reason.
+- [ ] One command lists the open tickets that serve no line or say `outside`, with a count. `status` and `report` show the count. `next` says once that the list waits for the user's yes.
+- [ ] A project with no `.factory/brief.md` sees none of this: no warning, no changed output. A test proves it.
+- [ ] The `grill` skill says when to write the brief and that a ticket outside it goes to the user in one batch. The `harness-cli` skill has the format.
+- [ ] Nothing refuses work: the list is a guideline (D016, D134). A test proves each line above.
+- [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 41.

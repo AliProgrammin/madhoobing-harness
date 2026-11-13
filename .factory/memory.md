@@ -130,6 +130,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D151 2026-11-12 - Plannotator plans open in the Clean look, with no dialog
 - D153 2026-11-12 - The Files editor saves on Cmd+S, not on blur
 - D154 2026-11-12 - The Files editor names the agent of an uncommitted edit from its transcript
+- D155 2026-11-13 - The harness keeps a product small and close to the brief
 
 ## Entries
 
@@ -830,6 +831,10 @@ The old Files panel saved a text file when the text box lost focus. The mock A e
 Each uncommitted changed file goes to the agent session whose last successful Edit, Write, MultiEdit or NotebookEdit (Claude Code) or apply_patch (Codex) wrote it, read from the session transcripts of the open project, when the file did not change after that write. Its ticket is the last ticket that session moved to in-progress before the write, when the board still gives the ticket to that session. Other edits go to 'Not from a ticket'. Attribution is per file, not per hunk; an edit made through a shell command is not seen. Decided in M20 fix round 1 on 2026-11-12.
 
 Supersedes: D152
+
+### D155 - 2026-11-13 - The harness keeps a product small and close to the brief
+
+On 2026-11-13 the user compared Forge (built with the harness, about 131,000 lines) with Madhoob Harness (built with plain Claude, about 39,000 lines, the same brief) and said: 'can u fix it and build the things, and then reinstall the new app with the editior ... make sure that we don't affect the herdr terminals cuz i have projects running'. The harness gets: (1) the brief as a file and a serves line on each ticket, with one list of the tickets outside the brief; (2) size as a number in the report; (3) a shrink goal on the existing milestone target with direction down; (4) a new decision lists the open tickets that name the same thing; (5) the plan step recommends the smallest shape; (6) a check for ticket ids in product text. All are changes to existing commands and skills: no new hook, no new skill, guidelines not gates. A stopped helper agent no longer stops the goal. The user gave the go to install the app with the mock A editor; the herdr server must survive. Why: every part of the harness added work and no part removed work or measured size. Defaults I took: the brief check is active only in a project that has .factory/brief.md; the size number is git line counts, with an optional size command in .factory/config; the text check reads README and docs by default.
 
 # Try it yourself
 

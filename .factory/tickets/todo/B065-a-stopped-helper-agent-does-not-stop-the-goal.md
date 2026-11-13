@@ -1,0 +1,25 @@
+---
+id: B065
+title: A stopped helper agent does not stop the goal
+milestone: M21
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+An agent continues the goal when a helper agent is stopped.
+
+## Why
+
+On 2026-11-12 at 18:40Z in docker-manged-agent, Claude Code recorded "2 background agents were
+stopped by the user" 28 seconds after the launch. The user was asleep. The agent asked "Did you stop
+them on purpose?", recorded waits and stopped for the night. The agreement covered an agent that
+"stalls or dies", not one that "is stopped".
+
+## Done when
+
+- [ ] The agreement says: when a subagent stalls, dies or is stopped, resume it once, respawn it once, then do the work yourself. A stopped agent does not stop the goal. Only the user's word or `./factory pause` does. Do not wait to ask about it. A test proves each sentence.
+- [ ] The agreement stays under its size limit in `test/guidelines.test.mjs`.
+- [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 41.

@@ -1,0 +1,24 @@
+---
+id: F092
+title: A new decision lists the open tickets that name the same thing
+milestone: M21
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+When the user decides "remove X" or "no Y", the agent sees the open tickets that still build X or Y.
+
+## Why
+
+In Forge the user said "i don't want github actions". A CI ticket stayed open, so the agent built CI inside Forge.
+
+## Done when
+
+- [ ] `./factory memory add` prints the open tickets (todo, in-progress, in-review, blocked) whose title or body names the main words of the new decision, with the instruction to cancel or change each before other work. With no match it prints nothing more than today.
+- [ ] The match is on whole words, without common stop words, and a test shows a true match and no match for an unrelated ticket.
+- [ ] `memory supersede` does the same.
+- [ ] The agreement or the `harness-cli` skill says: a decision that removes something cancels the tickets that build it.
+- [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 41.
