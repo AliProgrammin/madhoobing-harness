@@ -1,5 +1,6 @@
-// The strip under the project header: memory.md's "Try it yourself" section and the whole
-// of credentials.md, each note saying which file it came from.
+// The strip under the project header: the recipe and the feature map of verify.md (or the
+// "Try it yourself" section of memory.md in an older project) and the whole of
+// credentials.md, each note saying which file it came from.
 import { describe, expect, it } from 'vitest'
 import { createCredentials, readHandy } from '../src/core/factory'
 import { setHost } from '../src/core/host'
@@ -10,13 +11,72 @@ import path from 'node:path'
 
 setHost(nodeHost())
 
-async function project(memory: string, credentials?: string): Promise<string> {
+async function project(memory: string, credentials?: string, verify?: string): Promise<string> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'handy-'))
   await fs.mkdir(path.join(dir, '.factory'), { recursive: true })
   await fs.writeFile(path.join(dir, '.factory/memory.md'), memory)
   if (credentials !== undefined) await fs.writeFile(path.join(dir, '.factory/credentials.md'), credentials)
+  if (verify !== undefined) await fs.writeFile(path.join(dir, '.factory/verify.md'), verify)
   return dir
 }
+
+const verifyTemplate = await fs.readFile(
+  path.resolve(import.meta.dirname, '../resources/harness/templates/basic/.factory/verify.md'),
+  'utf8',
+)
+// The template with the recipe's first line and one feature filled in, the rest left as
+// placeholders.
+const filledVerify = verifyTemplate
+  .replace('- Start from zero: <the commands that install and start it on a clean checkout>', '- Start from zero: npm ci && npm run dev')
+  .replace('- Drive: <how a user uses it: a url and an account, or a command and its input>', '- Drive: https://staging.example.test as admin')
+  .replace(
+    '### <feature> (<ticket ids>)',
+    '### Login (F012)\n- Get to it: the Sign in button on the home page\n- Traps: a wrong password shows "Try again"\n\n### <feature> (<ticket ids>)',
+  )
+const memorySection = '# Memory\n\n## Entries\n\n# Try it yourself\n- Staging: https://old.example.test\n'
+
+describe('the source of the Try it yourself group', () => {
+  it('shows the recipe and the feature map when only verify.md has content', async () => {
+    const handy = await readHandy(await project('# Memory\n', undefined, filledVerify))
+    expect(handy.source).toBe('.factory/verify.md')
+    expect(handy.notes.map((n) => (n.heading ? `# ${n.label}` : `${n.label}: ${n.body}`))).toEqual([
+      '# Recipe',
+      'Start from zero: npm ci && npm run dev',
+      'Drive: https://staging.example.test as admin',
+      '# Feature map',
+      '# Login (F012)',
+      'Get to it: the Sign in button on the home page',
+      'Traps: a wrong password shows "Try again"',
+    ])
+    expect(handy.notes[2].url).toBe('https://staging.example.test')
+    expect(handy.notes.every((n) => !n.local)).toBe(true)
+  })
+
+  it('falls back to the memory section when only memory.md has content', async () => {
+    const handy = await readHandy(await project(memorySection))
+    expect(handy.source).toBe('.factory/memory.md')
+    expect(handy.notes.map((n) => n.body)).toEqual(['https://old.example.test'])
+  })
+
+  it('falls back to the memory section when verify.md is still the empty template', async () => {
+    const handy = await readHandy(await project(memorySection, undefined, verifyTemplate))
+    expect(handy.source).toBe('.factory/memory.md')
+    expect(handy.notes.map((n) => n.body)).toEqual(['https://old.example.test'])
+  })
+
+  it('takes verify.md, and nothing of the memory section, when both have content', async () => {
+    const handy = await readHandy(await project(memorySection, undefined, filledVerify))
+    expect(handy.source).toBe('.factory/verify.md')
+    expect(handy.notes.some((n) => /old\.example/.test(n.body))).toBe(false)
+    expect(handy.notes.some((n) => /npm ci/.test(n.body))).toBe(true)
+  })
+
+  it('reads the empty template as empty, and names verify.md as the place to write', async () => {
+    const handy = await readHandy(await project('# Memory\n', undefined, verifyTemplate))
+    expect(handy.source).toBe('.factory/verify.md')
+    expect(handy.notes).toEqual([])
+  })
+})
 
 describe('the Try it yourself group', () => {
   // A wrapped bullet used to lose every line after the first, so the panel showed a

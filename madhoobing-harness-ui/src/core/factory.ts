@@ -147,7 +147,7 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
     next: null,
     panes: [],
     agent: 'unknown',
-    handy: { notes: [], hasCredentials: false },
+    handy: { notes: [], source: '.factory/verify.md', hasCredentials: false },
     error: null,
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
@@ -174,29 +174,65 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   return { ...base, tickets, milestones, handy, board: boardOf(tickets), next }
 }
 
-/** The memory file's "Try it yourself" section and the whole of credentials.md, as one
- *  list where every note says which file it came from. Only that section of memory.md,
- *  because the rest is decisions and reads as prose.
+/** How to try the project, and the whole of credentials.md, as one list where every note
+ *  says which file it came from.
  *
- *  memory.md is committed, so it carries names and urls only. credentials.md is gitignored
- *  and holds the values. The app reads it here, in the main process, for the person at the
- *  keyboard; no agent and no harness command reads it. */
+ *  From harness version 45 the committed notes are the recipe and the feature map of
+ *  verify.md. An older project keeps them in the "Try it yourself" section of memory.md
+ *  until an agent moves them, so that section is the fallback. verify.md wins when both
+ *  have content; a verify.md that is still the empty template has none. Only that section
+ *  of memory.md, because the rest is decisions and reads as prose.
+ *
+ *  verify.md and memory.md are committed, so they carry names and urls only. credentials.md
+ *  is gitignored and holds the values. The app reads it here, in the main process, for the
+ *  person at the keyboard; no agent and no harness command reads it. */
 export async function readHandy(dir: string): Promise<Handy> {
   const read = async (file: string): Promise<string | null> =>
     fs.readFile(path.join(dir, FACTORY_DIR, file), 'utf8').catch(() => null)
-  const [memory, credentials, template] = await Promise.all([
+  const [verify, memory, credentials, template] = await Promise.all([
+    read('verify.md'),
     read('memory.md'),
     read('credentials.md'),
     fs.readFile(path.join(path.dirname(host().harnessCli), '..', 'templates', 'basic', FACTORY_DIR, 'credentials.md'), 'utf8').catch(() => ''),
   ])
   const section = (memory ?? '').split(/^#+\s*Try it yourself\s*$/im)[1]
+  const fromVerify = verifyNotes(verify ?? '')
+  const fromMemory = bullets(section ? section.split(/^#\s/m)[0] : '', false)
+  // With neither filled in, point at the file a person should write: verify.md where the
+  // harness wrote one, memory.md for a project from before version 45.
+  const source: Handy['source'] =
+    fromVerify.length || (!fromMemory.length && verify !== null) ? '.factory/verify.md' : '.factory/memory.md'
   return {
     notes: [
-      ...bullets(section ? section.split(/^#\s/m)[0] : '', false),
+      ...(source === '.factory/verify.md' ? fromVerify : fromMemory),
       ...lines(credentials ?? '', template),
     ],
+    source,
     hasCredentials: credentials !== null,
   }
+}
+
+/** The recipe and the feature map of verify.md: every `##` and `###` heading is a title over
+ *  the bullets under it. The file's own title and prose are instructions, and so is each
+ *  `<placeholder>` of the template. A title with nothing under it is left out, so the empty
+ *  template gives no notes at all. */
+function verifyNotes(text: string): HandyNote[] {
+  const parts = text.split(/^(#{2,3})[ \t]+(.*\S)[ \t]*$/m)
+  const notes: HandyNote[] = []
+  // A `##` title waits here until a note under it, or under one of its `###`, arrives.
+  let pending: HandyNote | null = null
+  for (let i = 1; i < parts.length; i += 3) {
+    const [level, title, body] = [parts[i].length, parts[i + 1], parts[i + 2]]
+    const heading: HandyNote = { label: title, body: '', url: null, local: false, heading: true }
+    const under = title.startsWith('<') ? [] : bullets(body, false)
+    if (level === 2) pending = heading
+    if (!under.length) continue
+    if (pending) notes.push(pending)
+    if (level === 3) notes.push(heading)
+    pending = null
+    notes.push(...under)
+  }
+  return notes
 }
 
 function bullets(body: string, local: boolean): HandyNote[] {
@@ -215,6 +251,8 @@ function bullets(body: string, local: boolean): HandyNote[] {
     const raw = bullet[1]
     // The templates' own placeholders are instructions, not notes.
     if (/^<label>|^Staging admin: someone@|^Seeded user: demo@|^Staging login: someone@/.test(raw)) continue
+    // A `label: <what to write here>` line of verify.md's template.
+    if (/^(?:[^:]{1,40}:\s*)?<[^>]*>$/.test(raw)) continue
     notes.push(note(raw, local))
   }
   return notes

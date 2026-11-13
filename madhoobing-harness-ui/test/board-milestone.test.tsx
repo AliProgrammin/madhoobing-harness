@@ -13,7 +13,7 @@ const ticket = (id: string, milestone: string | null, status: Ticket['status']):
 const state: ProjectState = {
   id: 'one', tickets: [ticket('F001', 'M2', 'todo'), ticket('F002', 'M2', 'done'), ticket('F003', 'M10', 'done'), ticket('F004', null, 'todo'), ticket('F005', 'M99', 'todo')],
   milestones: [{ id: 'M2', title: 'Studio', path: '', body: '## Goal\nShip previews.\n<script>alert(1)</script>' }, { id: 'M10', title: 'Empty', path: '', body: '' }],
-  board: { todo: 3, prog: 0, review: 0, done: 2 }, next: null, panes: [], agent: 'idle', handy: { notes: [], hasCredentials: false },
+  board: { todo: 3, prog: 0, review: 0, done: 2 }, next: null, panes: [], agent: 'idle', handy: { notes: [], source: '.factory/verify.md', hasCredentials: false },
 }
 const container = document.createElement('div')
 document.body.append(container)

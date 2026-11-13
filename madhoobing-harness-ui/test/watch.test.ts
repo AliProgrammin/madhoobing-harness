@@ -25,6 +25,10 @@ it('polls board paths only and receives a handoff created after startup', async 
   await fs.writeFile(path.join(root, '.factory/tickets/todo/B001.md'), '# A ticket')
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
   send.mockClear()
+  // verify.md feeds the Try it yourself panel, so an edit to it refreshes the project.
+  await fs.writeFile(path.join(root, '.factory/verify.md'), '# Verify\n')
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
+  send.mockClear()
   // The address is handed over before its server listens, as the plan-review skill does: the
   // page opens only once the port takes a connection.
   const server = http.createServer((_q, r) => r.end('plan'))

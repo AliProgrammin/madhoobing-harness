@@ -191,8 +191,9 @@ function BehindGate({
   )
 }
 
-/** What a person needs to try the project, from the two files that hold it: `memory.md`
- *  for the urls and account names, `credentials.md` for the values. One group per file, each
+/** What a person needs to try the project, from the two files that hold it: `verify.md`
+ *  (or `memory.md` in a project from before harness version 45) for the recipe, the urls and
+ *  the account names, `credentials.md` for the values. One group per file, each
  *  named after its file, so a glance says what is committed and what never leaves this
  *  machine. It sits under the header rather than in a dialog, so it can stay open while you
  *  use the app. */
@@ -250,16 +251,21 @@ function HandyPanel({
           <Icon name="inbox" size={13} />
           Try it yourself
           <span className="handy-file" title="Committed with the project">
-            .factory/memory.md
+            {handy.source}
           </span>
           <span className="rule" />
-          <button className="btn-flat" onClick={() => void openFile('.factory/memory.md', projectId)}>
+          <button className="btn-flat" onClick={() => void openFile(handy.source, projectId)}>
             Edit
           </button>
         </div>
         <div className="handy-in scroll">
           {notes.length ? (
             rows(notes, false)
+          ) : handy.source === '.factory/verify.md' ? (
+            <p className="handy-hint">
+              Nothing here yet. This comes from the <code>Recipe</code> and the{' '}
+              <code>Feature map</code> in verify.md.
+            </p>
           ) : (
             <p className="handy-hint">
               Nothing here yet. Put a url or an account under <code>Try it yourself</code> in

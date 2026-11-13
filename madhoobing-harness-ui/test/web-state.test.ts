@@ -7,7 +7,7 @@ const project = { id: 'one', name: 'One', path: '/one', kind: 'develop', color: 
 const snapshot = (status = 'in-review'): ProjectState => ({
   id: 'one', tickets: [{ id: 'B001', title: 'Review me', status, path: '', body: '', blockedBy: [], milestone: null }],
   milestones: [], board: { todo: 0, prog: 0, review: 1, done: 0 }, next: null,
-  panes: [], agent: 'unknown', handy: { notes: [], hasCredentials: false },
+  panes: [], agent: 'unknown', handy: { notes: [], source: '.factory/verify.md', hasCredentials: false },
 } as ProjectState)
 beforeEach(() => {
   useStore.setState({ projects: [project], states: {}, attention: [] })

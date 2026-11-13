@@ -76,9 +76,10 @@ export interface Project {
   addedAt: number
 }
 
-/** One line of the memory file's "Try it yourself" section: what a person needs to open
- *  this project and use it. Never a credential value - memory.md holds names and urls, and
- *  the values live in credentials.md, which is the user's own file. */
+/** One line of what a person needs to open this project and use it: the recipe and the
+ *  feature map of verify.md, or the "Try it yourself" section of memory.md in a project from
+ *  before harness version 45. Never a credential value - those files hold names and urls,
+ *  and the values live in credentials.md, which is the user's own file. */
 export interface HandyNote {
   label: string
   body: string
@@ -92,6 +93,9 @@ export interface HandyNote {
 /** Both files behind the strip, read together. */
 export interface Handy {
   notes: HandyNote[]
+  /** The committed file the notes come from: verify.md, or memory.md for a project that
+   *  still has only its "Try it yourself" section. The panel names it and edits it. */
+  source: '.factory/verify.md' | '.factory/memory.md'
   /** credentials.md is on disk, even when it has nothing to show. Without it the strip
    *  offers to create it. */
   hasCredentials: boolean

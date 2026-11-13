@@ -1,4 +1,6 @@
 // The try-it-yourself notes: two files behind one panel, and the values never committed.
+// The committed notes come from verify.md, and win over an old "Try it yourself" section of
+// memory.md.
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -11,8 +13,14 @@ const home = await fs.mkdtemp(path.join(os.tmpdir(), 'hp-'))
 const project = path.join(home, 'notes-probe')
 execFileSync('node', [path.join(ROOT, 'resources/harness/bin/factory.mjs'), 'create', project], { stdio: 'ignore' })
 
+const verifyFile = path.join(project, '.factory/verify.md')
+const verify = (await fs.readFile(verifyFile, 'utf8'))
+  .replace(/^- Start from zero: <.*>$/m, '- Start from zero: npm ci && npm run dev')
+  .replace(/^- Drive: <.*>$/m, '- Staging: https://example.test/login')
+  .replace(/^### <feature>.*$/m, '### Seeded org (F012)\n- Get to it: Acme, three users\n\n$&')
+await fs.writeFile(verifyFile, verify)
 await fs.appendFile(path.join(project, '.factory/memory.md'),
-  '\n- Staging: https://example.test/login\n- Seeded org: Acme, three users\n')
+  '\n# Try it yourself\n- Old staging: https://old.example.test\n')
 await fs.writeFile(path.join(project, '.factory/credentials.md'),
   '# Credentials\n\n- Staging admin: admin@example.test / hunter2\n')
 
@@ -41,12 +49,15 @@ await page.waitForSelector('.handy')
 check('the toggle opens the notes and credentials', (await icon.getAttribute('aria-pressed')) === 'true')
 const groups = page.locator('.handy-group')
 check('two groups, each named after its file',
-  /memory\.md/.test(await groups.nth(0).locator('.handy-head').innerText()) &&
+  /verify\.md/.test(await groups.nth(0).locator('.handy-head').innerText()) &&
   /credentials\.md/.test(await groups.nth(1).locator('.handy-head').innerText()))
 const memory = await groups.nth(0).innerText()
-check('a url from memory.md is there', /example\.test\/login/.test(memory))
-check('and a note that is not a url', /Seeded org/.test(memory))
-check('the template placeholders are not shown', !/someone@example\.com|demo@example\.com/.test(memory))
+check('a url from verify.md is there', /example\.test\/login/.test(memory))
+check('and a note that is not a url', /Acme, three users/.test(memory))
+check('the recipe and the feature map are titles', /Recipe/i.test(memory) && /Feature map/i.test(memory) && /Seeded org/i.test(memory))
+check('the template placeholders are not shown', !/<the commands|<feature>|someone@example\.com|demo@example\.com/.test(memory))
+check('and the old memory.md section is not shown', !/old\.example\.test/.test(memory))
+await page.locator('.handy').screenshot({ path: '../.factory/artifacts/editor/try-it-verify-md.png' })
 let creds = await groups.nth(1).innerText()
 check('a credential label from credentials.md is there', /Staging admin/.test(creds), creds.replace(/\s+/g, ' ').slice(0, 100))
 check('and its value is masked', !/hunter2/.test(creds) && (await page.locator('.handy-body[data-masked]').count()) === 1)
@@ -66,6 +77,11 @@ const bar = await page.inputValue('.url input').catch(() => '')
 check('opening a url puts it in the app browser', bar.startsWith('https://example.test'), bar || '(empty)')
 
 // Edit opens the file itself, in the Files tab.
+await groups.nth(0).locator('.btn-flat:has-text("Edit")').click()
+await page.waitForTimeout(1200)
+check('Edit opens verify.md in the Files tab',
+  (await page.locator('.tab[aria-selected="true"]').innerText()) === 'Files' &&
+  (await page.locator('.fx .etab[aria-selected="true"] .etab-name').innerText().catch(() => '')) === 'verify.md')
 await groups.nth(1).locator('.btn-flat:has-text("Edit")').click()
 await page.waitForTimeout(1200)
 check('Edit opens credentials.md in the Files tab',
@@ -92,8 +108,10 @@ check('credentials.md is gitignored', /\.factory\/credentials\.md/.test(ignore))
 const agreement = await fs.readFile(path.join(project, 'AGENTS.md'), 'utf8')
 check('and agents are told to leave it alone', /credentials\.md/.test(agreement) && /do not read it/.test(agreement))
 
+// Stop this run's own app by its pid: a pattern kill also stops the app of another check.
+const pid = app.process().pid
 await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+try { process.kill(pid, 'SIGKILL') } catch {}
 await stopSession(project)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(home, { recursive: true, force: true })

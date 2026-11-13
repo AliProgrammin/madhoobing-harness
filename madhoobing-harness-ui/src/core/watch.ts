@@ -22,7 +22,7 @@ export function watch(id: string, root: string): void {
   // handoff path, including when that file does not exist yet. Artifact and scratch
   // trees can be large and are not inputs to the board.
   const factory = path.join(root, '.factory')
-  const inputs = new Set(['tickets', 'milestones', 'memory.md', 'credentials.md', 'config', 'progress.md', 'version', 'cli.mjs', 'state'])
+  const inputs = new Set(['tickets', 'milestones', 'memory.md', 'verify.md', 'credentials.md', 'config', 'progress.md', 'version', 'cli.mjs', 'state'])
   const w = chokidar.watch(factory, {
     ignoreInitial: true,
     depth: 4,

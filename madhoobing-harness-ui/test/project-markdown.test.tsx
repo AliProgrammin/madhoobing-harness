@@ -11,7 +11,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const project: Project = { id: 'one', name: 'One', path: '/one', kind: 'develop', color: '#6B5CFF', addedAt: 0 }
 const state: ProjectState = {
   id: 'one', tickets: [{ id: 'F001', title: 'F001', milestone: null, status: 'in-review', path: '', body: '', blockedBy: [] }],
-  milestones: [], board: { todo: 0, prog: 0, review: 1, done: 0 }, next: null, panes: [], agent: 'idle', handy: { notes: [], hasCredentials: false },
+  milestones: [], board: { todo: 0, prog: 0, review: 1, done: 0 }, next: null, panes: [], agent: 'idle', handy: { notes: [], source: '.factory/verify.md', hasCredentials: false },
 }
 
 // A markdown file is written by an agent, or copied from anywhere. Shown in the app, it must
