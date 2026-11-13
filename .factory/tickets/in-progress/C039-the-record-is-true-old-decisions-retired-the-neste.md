@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: record
 ---
 
 ## Goal
@@ -24,3 +25,7 @@ The plan of 12 Nov had a step 4 that was never started. The memory index has ove
 - [ ] The root `README.md` has no board ids (`./factory verify ids` exits 0 for it) and names the folders that exist now. `madhoobing-harness-ui/README.md` names `src/core/` where it said `src/main/`.
 - [ ] In web mode the app sets the Plannotator settings cookies before the first page, as the desktop app does (`ensurePreview` in `src/main/index.ts`), so the 'Choose how plans look' dialog does not cover a plan. A check step proves it.
 - [ ] `npm run typecheck` and the unit tests of `madhoobing-harness-ui` exit 0, and the harness suite still passes.
+
+## Commits
+
+- cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan

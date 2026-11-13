@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: measure
 ---
 
 ## Goal
@@ -21,3 +22,7 @@ The plan promised a second measurement after the changes. Harness versions 34 to
 - [ ] A report `session-grading-1.md` in the same folder applies the rubric (wrong guess, false done, work given to the user, repeated correction, repeated procedure with no skill) to a sample of sessions of the 9 projects, and lists: lessons that no agent wrote down, learned skills that are piles of facts, skills that no session opened in 14 days.
 - [ ] Each list is ready to paste as tickets for the project it belongs to. Nothing is changed in any project.
 - [ ] The reports hold no secret value and no content of `credentials.md`.
+
+## Commits
+
+- cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan
