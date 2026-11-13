@@ -18,7 +18,8 @@ first working slice, then correct them each time a run fails.
 ## Feature map
 
 One entry for each feature a user sees, from the view of the user. No implementation detail.
-When a user-facing ticket is done, add or correct its entry.
+When a user-facing ticket is done, add or correct its entry. Name its ticket ids in the heading: when they
+are done, the harness tells the user that the feature is ready to try.
 
 ### <feature> (<ticket ids>)
 - Get to it: <where a user finds it>

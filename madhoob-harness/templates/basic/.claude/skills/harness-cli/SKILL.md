@@ -327,6 +327,9 @@ todo  ->  in-progress  ->  in-review  ->  done
 - `in-review` - built, checks green, committed, and under review: a second reading against the
   ticket, browser QA where it is user facing
 - `done` - checked. The report of the goal tells the user, with `./factory report`
+  A move to done prints `Ready to try: <feature> - <where>` when the feature map of
+  `.factory/verify.md` has an entry whose tickets are now all done. Tell the user that line at
+  once, with the steps to try it. `./factory status` lists the newest ready features.
 
 Two lanes sit off that flow, and `next` returns neither:
 

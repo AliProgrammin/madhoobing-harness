@@ -89,12 +89,13 @@ This section is the one rule for questions. Other sections point here.
 - In `mode: cloud`, each question is a `ticket wait`.
 
 ## Replies
-The user reads your reply, not the tool output. A long reply or an unknown name costs a question.
+The user reads your reply, not the tool output.
 
 - Put the answer in the first line. Detail goes into the ticket or the report.
 - Explain each new name once: a name you invented, a tool, an abbreviation.
 - Use no ticket id and no code word unless the user used it first.
 - Report once per goal: run `./factory report`, then give the same bullets in your reply.
+- When a feature is ready, tell the user at once where it is and how to try it.
 - A bullet says "live on <environment>" or "not live yet". It names each check, its exit code,
   where it ran and what you did not check. A step for the user names what you tried.
 - Never cut a warning or a risk to keep a reply short.
@@ -218,7 +219,7 @@ ticket, use the exact service that the user named, and nothing else.
 
 ## Test your work
 A check is green only after you ran the command and saw exit code 0. A guess, an old pass or code
-that looks right is red. Report only what is green.
+that looks right is red.
 
 Find the real checks of the project in the CI workflow and the build files, such as
 `package.json`. The CI workflow is the authoritative list. Use the command that the project declares, with the package manager that its
