@@ -31,3 +31,11 @@ The independent check of version 41 found that `next` handed out a ticket with `
 - [ ] `brief outside` prints a removed line in upper case and says it is not in the brief. `./factory brief` prints one warning line for a duplicate id. The `.factory/config` template and the `harness-cli` skill name the `size:` and `product-text:` keys. Tests prove each.
 - [ ] Where the size limit allows, the agreement says "subagent brief" where "brief" could also mean the project brief. The agreement stays under its size limits.
 - [ ] Every v41 command and file format still works. The full suite passes and `release.mjs --check` exits 0, as harness version 42.
+
+## Checks
+
+- 2026-11-13 green: 2026-11-13 green: factory verify run --heavy --label v42 'nice npm test' at the repo root: exit 0, 685/685 pass (receipt .factory/artifacts/verify-v42.json), node madhoob-harness/scripts/release.mjs --check: exit 0
+
+## Commits
+
+- 28ad085 B066 Harness 42: work outside the brief waits for the user's yes
