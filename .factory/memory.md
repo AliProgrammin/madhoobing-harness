@@ -133,6 +133,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D155 2026-11-13 - The harness keeps a product small and close to the brief
 - D156 2026-11-13 - The Changes view groups by ticket, by agent or by author
 - D157 2026-11-13 - The harness cleans up after itself each time
+- D158 2026-11-13 - Content that is not product leaves the product repo, and agents know the kinds of waste
 
 ## Entries
 
@@ -845,6 +846,10 @@ The Files editor Changes view has three groupings. By ticket: uncommitted files 
 ### D157 - 2026-11-13 - The harness cleans up after itself each time
 
 On 2026-11-13 the user said yes to the deletion of the old update backups and added: 'plz lets do it each time such that the codebase is clean'. So clean-up is a standing step, not a request: an update keeps only the newest backup, and old proof files and dead files get a regular check. The user also asked for a plan with: an audit of the code structure and dead files in the projects that agents built, the missing editor buttons (Problems panel, Run a command), and research on pstack / Poteto Mode by Lauren Tan for ideas that help the harness. Why: backups and proof files grew to 95 MB in one project with no rule that removes them.
+
+### D158 - 2026-11-13 - Content that is not product leaves the product repo, and agents know the kinds of waste
+
+On 2026-11-13, in the plan review, the user answered the question about the 31,000 lines of course transcripts in orlan-claude business/: 'yes we need to fix this, and we need the agents in the harness to be aware of these'. So: the folder moves out of the orlan-claude repo (a ticket in that project, the user approves the list before a deletion), and the harness tells each agent the kinds of waste found in the audit of 13 Nov (content that is not product, board ids in product text, hand copies, tool output, one-off scripts, very large files, template leftovers) and shows the waste count in the work loop. Why: agents wrote clean code but left waste around it, and no rule named it.
 
 # Try it yourself
 
