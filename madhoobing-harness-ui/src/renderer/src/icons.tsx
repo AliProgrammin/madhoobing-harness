@@ -15,6 +15,7 @@ export const ICON: Record<string, string> = {
   term:'<rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m7 10 2.5 2.5L7 15M13 15h4"/>',
   ask:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.6"/><path d="M12 17.2h.01"/>',
   eye:'<path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  warn:'<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4M12 17.2v.3"/>',
   check:'<path d="m20 6.5-11 11-5-5"/>',
   folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   bolt:'<path d="M13.5 2 4.5 13.5H11l-.5 8.5 9-11.5H13Z"/>',

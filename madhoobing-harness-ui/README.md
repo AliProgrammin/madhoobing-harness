@@ -33,8 +33,8 @@ The harness itself ships inside the app, so creating a project needs nothing els
 ## Using it
 
 **Dashboard.** Every project as a lane: its board as one bar, its agent state, and what
-needs you. Table and one-board views sit behind the same toggle. Open Lavish review
-sessions are listed with a way to open or end each one.
+needs you. Table and one-board views sit behind the same toggle. A plan or an explanation
+that an agent opens for review (Plannotator) shows in the browser panel of its project.
 
 **A project** opens four panels and a terminal:
 
@@ -123,7 +123,7 @@ proxy must forward each url to its port with all headers, cookies, query strings
 
 `npm run check` drives the real app through Playwright's Electron runner with the window
 rendered offscreen, so it can run while you work. It covers the dashboard and panels, the
-herdr protocol against a live server, creating a project, the terminal, Lavish sessions,
+herdr protocol against a live server, creating a project, the terminal, the Files editor,
 and the packaged bundle.
 
 ## How it is put together
@@ -133,7 +133,7 @@ src/main/       the only process that touches disk, herdr, or the CLI
   factory.ts    reads .factory/, shells ./factory - never writes
   herdr.ts      the socket protocol, per-project sessions
   terminal.ts   a PTY per project running herdr
-  lavish.ts     reads Lavish's own state to list review sessions
+  checks.ts     runs the project's check commands for the editor's Problems panel
   files.ts      the tree and viewers, refused outside the project
 src/renderer/   React, and no filesystem access at all
 src/server/     the web host: one WebSocket for the calls, a second port for project files, a third for previews

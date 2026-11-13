@@ -24,7 +24,7 @@ export function Skills({
   projectId?: string
   onClose: () => void
 }): React.JSX.Element {
-  const { say, load } = useStore()
+  const { say, warn, load } = useStore()
   const [skills, setSkills] = useState<Skill[]>([])
   const [defaults, setDefaults] = useState<string[]>([])
   const [busy, setBusy] = useState('')
@@ -83,7 +83,7 @@ export function Skills({
     setBusy(s.name)
     const r = await window.harness.skills.set(projectId, s.name, on)
     setBusy('')
-    if (!r.ok) return say(r.error)
+    if (!r.ok) return warn(r.error)
     say(`${on ? 'Added' : 'Removed'} ${s.name} - ${r.data.agreement} rewritten`)
     // Removing a skill takes its words out of the agreement and out of nothing else. A
     // README step or a script header that still names its tool is what an agent reads when
@@ -102,7 +102,7 @@ export function Skills({
       await navigator.clipboard.writeText(drift.prompt)
       setCopied(true)
     } catch {
-      say('Could not reach the clipboard - select the prompt and copy it.')
+      warn('Could not reach the clipboard - select the prompt and copy it.')
     }
   }
 

@@ -133,25 +133,16 @@ svg{display:block;flex:none}
 .dash{
   flex:1;min-height:0;display:grid;gap:12px;padding:13px 14px;
   grid-template-columns:minmax(320px,0.85fr) minmax(0,1.15fr);
-  grid-template-areas:"now attn" "lav lav" "proj proj";
-  grid-template-rows:auto auto minmax(0,1fr);
+  grid-template-areas:"now attn" "proj proj";
+  grid-template-rows:auto minmax(0,1fr);
 }
 .box-now{grid-area:now}
-/* The queue is capped and scrolls inside, so a long one cannot push Review sessions and
-   Projects off the screen. The header, and its count, stay put. */
+/* The queue is capped and scrolls inside, so a long one cannot push Projects off the
+   screen. The header, and its count, stay put. */
 .box-attn{grid-area:attn;max-height:296px}
 /* Hugs its content when there are few projects, fills and scrolls when there are many.
    An empty bordered box stretched down the screen reads as something missing. */
 .box-proj{grid-area:proj;align-self:start;max-height:100%}
-.box-lavish{grid-area:lav;align-self:start;max-height:34vh}
-.lav{
-  display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:var(--r-md);
-  border:1px solid var(--line-soft);background:var(--sunken);margin-bottom:6px;
-}
-.lav:last-child{margin-bottom:0}
-.lav-body{flex:1;min-width:0}
-.lav-title{font-size:12.5px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lav-url{font-size:11px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .box{
   background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
   display:flex;flex-direction:column;min-height:0;overflow:hidden;
@@ -605,6 +596,7 @@ svg{display:block;flex:none}
   text-decoration:underline dotted;text-underline-offset:3px;word-break:break-all;text-align:left;
 }
 .evidence-path:hover{color:var(--accent)}
+.evidence-edit{margin-left:auto;white-space:nowrap}
 .palette{width:min(560px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 24px 60px -18px #000A;overflow:hidden}
 .pal-input{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid var(--line-soft)}
 .pal-input input{flex:1;background:none;border:0;outline:0;font-size:14.5px}
@@ -621,6 +613,8 @@ svg{display:block;flex:none}
   padding:9px 15px;box-shadow:var(--shadow);font-size:12.5px;display:flex;align-items:center;gap:9px;
   animation:rise .2s var(--ease);
 }
+/* A refusal or an error: the mark is a warning, in the warning color. */
+.toast-warn > svg{color:var(--wait)}
 @keyframes rise{from{opacity:0;transform:translate(-50%,-8px)}}
 
 @media (max-width:1080px){
@@ -651,7 +645,7 @@ svg{display:block;flex:none}
   /* The whole page scrolls, box by box, instead of each box inside itself. */
   .dash{display:flex;flex-direction:column;overflow-y:auto}
   .box{flex:none}
-  .box-attn,.box-lavish,.box-proj{max-height:none}
+  .box-attn,.box-proj{max-height:none}
   .box-proj .box-head{flex-wrap:wrap}
 
   /* The pane chips scroll inside the dock header; the page never grows sideways for them. */
@@ -728,8 +722,8 @@ svg{display:block;flex:none}
 .chip-limit{background:#FFB0201F;color:var(--wait)}
 .card-wait{padding:5px 0 0 7px;font-size:11.5px;line-height:1.4;color:var(--text-3)}
 
-/* A live review session, in the project's own header. Clickable, unlike the next-ticket
-   chip beside it, so it reads as something to press. */
+/* The review queue, in the project's own header. Clickable, unlike the next-ticket chip
+   beside it, so it reads as something to press. */
 .chip-live{
   cursor:pointer;display:inline-flex;align-items:center;gap:6px;
   border-color:var(--accent-line);color:var(--text-2);

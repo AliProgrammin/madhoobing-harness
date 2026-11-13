@@ -98,7 +98,7 @@ export function Dock({
   fold: Fold
   setFold: (fold: Fold) => void
 }): React.JSX.Element {
-  const { states, herdrInstalled, say } = useStore()
+  const { states, herdrInstalled, warn } = useStore()
   const [width, setWidth] = useState(storedWidth)
   const state = states[project.id]
   const panes = state?.panes ?? []
@@ -150,7 +150,7 @@ export function Dock({
 
     void window.harness.terminal.open(project.id, terminal.cols, terminal.rows).then((res) => {
       if (!live) return
-      if (!res.ok) return say(res.error)
+      if (!res.ok) return warn(res.error)
       if (!res.data.herdr) return setMissing(true)
       // Nothing is replayed: the main process asks herdr to redraw instead, so what lands
       // here is one clean frame of the session as it stands.
@@ -218,7 +218,7 @@ export function Dock({
       terminal.dispose()
       term.current = null
     }
-  }, [project.id, herdrInstalled, say])
+  }, [project.id, herdrInstalled, warn])
 
   // The palette can change under the terminal; repaint it rather than leave it mismatched.
   useEffect(() => {

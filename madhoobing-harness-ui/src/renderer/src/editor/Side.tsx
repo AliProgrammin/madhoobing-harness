@@ -10,23 +10,51 @@ import { curDoc, emit, openFile, type Session } from './model'
  *  days: tickets, milestones, memory and the agreed artifacts. */
 const HARNESS = new Set(['.factory', 'AGENTS.md', 'README.md', '.claude'])
 
-export function TreeView({ s, tree, setTree }: { s: Session; tree: FileNode[]; setTree: (t: FileNode[]) => void }): React.JSX.Element {
+/** The tree with the listing of one folder (`''` is the root) put in again. A folder that
+ *  was read before keeps its children, so the open folders below it stay open. */
+export function mergeDir(tree: FileNode[], dir: string, fresh: FileNode[]): FileNode[] {
+  const keep = (old: FileNode[] | undefined): FileNode[] =>
+    fresh.map((n) => {
+      const o = old?.find((x) => x.path === n.path && x.dir)
+      return n.dir && !n.children && o?.children ? { ...n, children: o.children } : n
+    })
+  if (!dir) return keep(tree)
+  const walk = (nodes: FileNode[]): FileNode[] =>
+    nodes.map((n) =>
+      n.path === dir ? { ...n, children: keep(n.children) } : n.dir && n.children && dir.startsWith(n.path + '/') ? { ...n, children: walk(n.children) } : n,
+    )
+  return walk(tree)
+}
+
+/** The folders on screen: the root and each open folder whose children are read. */
+export function shownDirs(tree: FileNode[], open: Set<string>): string[] {
+  const out = ['']
+  const walk = (nodes: FileNode[]): void => {
+    for (const n of nodes)
+      if (n.dir && n.children && open.has(n.path)) {
+        out.push(n.path)
+        walk(n.children)
+      }
+  }
+  walk(tree)
+  return out
+}
+
+export function TreeView({ s, tree, setTree }: { s: Session; tree: FileNode[]; setTree: React.Dispatch<React.SetStateAction<FileNode[]>> }): React.JSX.Element {
   const body = useRef<HTMLDivElement>(null)
   const shown = s.scope === 'all' ? tree : tree.filter((n) => HARNESS.has(n.name))
   const cur = curDoc(s)?.path ?? null
   const status = useMemo(() => new Map((s.changes?.files ?? []).map((f) => [f.path, f.status])), [s.changes])
 
+  // A folder read before shows at once, then is read again: it can have changed while it was
+  // closed, and only the folders on screen are watched.
   const toggle = async (n: FileNode): Promise<void> => {
     if (s.open.has(n.path)) s.open.delete(n.path)
     else {
       s.open.add(n.path)
-      if (!n.children) {
-        const r = await window.harness.files.tree(s.id, n.path)
-        if (r.ok) {
-          n.children = r.data
-          setTree([...tree])
-        }
-      }
+      if (n.children) emit(s)
+      const r = await window.harness.files.tree(s.id, n.path, n.children ? 0 : 3)
+      if (r.ok) setTree((cur) => mergeDir(cur, n.path, r.data))
     }
     emit(s)
   }

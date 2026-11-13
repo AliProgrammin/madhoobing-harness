@@ -25,15 +25,9 @@ export interface Terminal {
 
 const terminals = new Map<string, Terminal>()
 
-/** What an agent running inside this app should know about its surroundings.
- *
- * Lavish launches the system browser when it opens a session. That is right in a bare
- * terminal and wrong here, where the app has a browser of its own and lists every open
- * session. Telling Lavish to skip the launch is the app adapting to the harness: the
- * harness ships unchanged, and an agent in any other terminal still gets its browser.
- */
+/** What an agent running inside this app should know about its surroundings: that it runs
+ *  in the app. Its pages reach the app's browser through the `open` of opener.ts. */
 const AGENT_ENV: Record<string, string> = {
-  LAVISH_AXI_NO_OPEN: '1',
   HARNESS_UI: '1',
 }
 /** An agent in the dock is its own session, not a continuation of whatever launched this

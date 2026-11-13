@@ -3,6 +3,7 @@ import type { Project } from '@shared/types'
 import type { GitChange, GitStatus } from '@shared/git'
 import { Icon } from '../icons'
 import { useWindow } from '../window'
+import { useStore } from '../store'
 
 interface Selection { path: string; staged: boolean }
 type Row = { heading: string; paths: string[]; staged: boolean } | { change: GitChange; staged: boolean }
@@ -136,7 +137,7 @@ export function SourceControl({ project, onClose }: { project: Project; onClose:
           </>}
         </div>
         {selection && <section className="sc-diff" aria-label="File diff">
-          <div className="sc-section"><strong title={selection.path}>{selection.path}</strong><span className="sc-hint">{selection.staged ? 'Staged' : 'Working tree'}</span><button className="iconbtn" aria-label="Close diff" onClick={() => setSelection(null)}><Icon name="x" size={12} /></button></div>
+          <div className="sc-section"><strong title={selection.path}>{selection.path}</strong><span className="sc-hint">{selection.staged ? 'Staged' : 'Working tree'}</span><button className="btn-flat" title="Open this file in the Files editor, at its first change" onClick={() => void useStore.getState().openFile(selection.path, project.id, firstLine(diff?.text))}>Open in the editor</button><button className="iconbtn" aria-label="Close diff" onClick={() => setSelection(null)}><Icon name="x" size={12} /></button></div>
           {diffError ? <p className="sc-error" role="alert">{diffError}</p> : !diff ? <p className="sc-empty">Reading diff...</p> : diff.binary ? <p className="sc-empty">Binary file. A text diff is not available.</p> : <DiffText text={diff.text || 'No text changes.'} />}
           {diff?.truncated && <p className="sc-hint sc-limit">Preview limit reached. Use your editor to review the full diff.</p>}
         </section>}
@@ -152,6 +153,19 @@ export function SourceControl({ project, onClose }: { project: Project; onClose:
       </>}
     </aside>
   )
+}
+
+/** The line of the first change in a diff: the first added or removed line of its first
+ *  hunk (`@@ -a,b +c,d @@`), counted in the new text. Undefined when there is no hunk. */
+function firstLine(text: string | undefined): number | undefined {
+  let n = 0
+  for (const l of text?.split('\n') ?? []) {
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l)
+    if (hunk) n = Number(hunk[1])
+    else if (n && (l.startsWith('+') || l.startsWith('-'))) return Math.max(1, n)
+    else if (n && l.startsWith(' ')) n++
+  }
+  return undefined
 }
 
 function DiffText({ text }: { text: string }): React.JSX.Element {

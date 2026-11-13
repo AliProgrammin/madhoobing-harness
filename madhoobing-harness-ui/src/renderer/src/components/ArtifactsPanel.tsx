@@ -325,6 +325,9 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
                     Open in browser
                   </button>
                 )}
+                <button className="btn btn-sm btn-ghost" onClick={() => void useStore.getState().openFile(current.path, project.id)}>
+                  Open in the editor
+                </button>
                 <button
                   className="btn btn-sm btn-ghost"
                   onClick={() => void window.harness.files.open(project.id, current.path)}

@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react'
 import { Text, type ChangeSpec, type EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { EditorChanges, LineBlame } from '@shared/git'
+import type { CheckRun } from '@shared/types'
 import { READ_ONLY } from '../../../shared/types'
 import { useStore, type ToastAction } from '../store'
 import { diffLines, lines, type Range } from './diff'
@@ -89,13 +90,19 @@ export interface Session {
   recent: string[]
   /** The line whose history the File history view shows (1-based, at HEAD). */
   lineHistory: { path: string; line: number; list: LineBlame[] | null } | null
-  /** A line to scroll to once a group's pane shows its document. */
-  reveal: { group: number; path: string; line: number } | null
+  /** A line (and a 1-based column) to scroll to once a group's pane shows its document. */
+  reveal: { group: number; path: string; line: number; col?: number } | null
   /** The live views, by group index, so an action can reach the editor on screen. */
   views: Map<number, EditorView>
   cursor: Cursor
   cursorListeners: Set<() => void>
   focusSearch: number
+  /** The Problems and Output panel under the editor. */
+  panel: boolean
+  panelTab: 'problems' | 'output'
+  /** The last run of the project's checks, and the commands Run runs. */
+  checks: CheckRun | null
+  checkCommands: { label: string; command: string }[] | null
 }
 
 export interface Cursor {
@@ -146,6 +153,10 @@ export function session(id: string): Session {
       cursor: { line: 1, col: 1, selected: 0, drawn: 0, total: 0, indent: '' },
       cursorListeners: new Set(),
       focusSearch: 0,
+      panel: false,
+      panelTab: 'problems',
+      checks: null,
+      checkCommands: null,
     }
     sessions.set(id, s)
   }
@@ -185,6 +196,8 @@ export function useCursor(s: Session): Cursor {
 }
 
 export const say = (message: string, action?: ToastAction): void => useStore.getState().say(message, action)
+/** A toast for a refusal or an error: it shows a warning mark. */
+export const warn = (message: string, action?: ToastAction): void => useStore.getState().warn(message, action)
 export const MARKDOWN = /\.(md|markdown)$/i
 export const save_pref = (key: string, value: unknown): void => localStorage.setItem(key, JSON.stringify(value))
 
@@ -215,7 +228,7 @@ async function loadDoc(s: Session, path: string, asText = false): Promise<Doc | 
       await loadHead(s, d)
       return d
     }
-    say(r.error)
+    warn(r.error)
     return null
   }
   const { text, url, ext, size } = r.data
@@ -287,7 +300,7 @@ export function savedLines(d: Doc): string[] {
 export async function openFile(
   s: Session,
   path: string,
-  o: { group?: number; mode?: Mode; line?: number } = {},
+  o: { group?: number; mode?: Mode; line?: number; col?: number } = {},
 ): Promise<void> {
   const gi = Math.min(o.group ?? s.active, s.groups.length - 1)
   let d = s.docs.get(path)
@@ -309,7 +322,7 @@ export async function openFile(
   else if (d.deleted) g.modes[path] = { kind: 'review', from: 'HEAD', to: 'disk' }
   else if (o.line !== undefined && g.modes[path]?.kind !== 'edit') g.modes[path] = { kind: 'edit' }
   s.active = gi
-  if (o.line !== undefined) s.reveal = { group: gi, path, line: o.line }
+  if (o.line !== undefined) s.reveal = { group: gi, path, line: o.line, col: o.col }
   // On a narrow window the side view covers the editor: a pick shows the file.
   if (window.matchMedia?.('(max-width: 760px)').matches) s.side = null
   emit(s)
@@ -350,7 +363,7 @@ export function closeTab(s: Session, group: number, path: string, force = false)
 }
 
 export function split(s: Session): void {
-  if (s.groups.length > 1) return say('The editor is split in two already.')
+  if (s.groups.length > 1) return warn('The editor is split in two already.')
   const cur = s.groups[s.active].cur
   s.groups.push({ tabs: cur ? [cur] : [], cur, modes: cur ? { [cur]: modeOf(s, s.active, cur) } : {} })
   s.active = 1
@@ -598,7 +611,7 @@ export async function revertHunk(s: Session, path: string, h: Range): Promise<bo
   const d = s.docs.get(path)
   if (!d) return false
   if (d.dirty) {
-    say(`Save or undo your edits in ${d.name} first.`)
+    warn(`Save or undo your edits in ${d.name} first.`)
     return false
   }
   const before = d.head ?? []
@@ -628,9 +641,9 @@ export async function revertHunk(s: Session, path: string, h: Range): Promise<bo
 async function undoRevert(s: Session, path: string, before: string, after: string): Promise<void> {
   const name = path.split('/').pop()
   const r = await window.harness.files.read(s.id, path)
-  if (!r.ok || r.data.text !== after) return say(`${name} changed after the revert. Nothing was undone.`)
+  if (!r.ok || r.data.text !== after) return warn(`${name} changed after the revert. Nothing was undone.`)
   const w = await window.harness.files.write(s.id, path, before)
-  if (!w.ok) return say(w.error)
+  if (!w.ok) return warn(w.error)
   if (s.docs.has(path)) await reload(s, path)
   await refreshChanges(s)
   say(`Undid the revert in ${name}`)
@@ -640,14 +653,14 @@ async function undoRevert(s: Session, path: string, before: string, after: strin
 export function unsavedBlocksRevert(s: Session, path: string): boolean {
   const d = s.docs.get(path)
   if (!d?.dirty) return false
-  say(`Save or undo your edits in ${d.name} first.`)
+  warn(`Save or undo your edits in ${d.name} first.`)
   return true
 }
 
 export async function revertFile(s: Session, path: string): Promise<void> {
   if (unsavedBlocksRevert(s, path)) return
   const r = await window.harness.git.revertFile(s.id, path)
-  if (!r.ok) return say(r.error)
+  if (!r.ok) return warn(r.error)
   const d = s.docs.get(path)
   await refreshChanges(s)
   if (d && s.changes?.repository && d.headKnown && d.head === null) {
@@ -669,7 +682,7 @@ export async function showLineHistory(s: Session, path: string, line: number): P
   const r = await window.harness.git.lineHistory(s.id, path, line, line)
   if (s.lineHistory?.path !== path || s.lineHistory.line !== line) return
   s.lineHistory = { path, line, list: r.ok ? r.data : [] }
-  if (!r.ok) say(r.error)
+  if (!r.ok) warn(r.error)
   emit(s)
 }
 

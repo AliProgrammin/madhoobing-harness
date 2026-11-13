@@ -48,9 +48,9 @@ export async function makeFixture(root = process.cwd()) {
   await fs.writeFile(path.join(art, 'fixture-note.md'), '# Fixture note\n\nA note the shelf can show.\n')
   await fs.writeFile(path.join(art, 'fixture-two.md'), '# Fixture two\n\nAnother note.\n')
 
-  // On macOS a temp dir sits under /var, which is a symlink to /private/var. Lavish and herdr
-  // report the resolved path, so register the fixture by its real one or an owner match by path
-  // prefix fails and a served session reads as "outside any project".
+  // On macOS a temp dir sits under /var, which is a symlink to /private/var. herdr reports the
+  // resolved path, so register the fixture by its real one or an owner match by path prefix
+  // fails.
   const real = await fs.realpath(dir)
   return { parent, dir: real, name, session: sessionName(real) }
 }

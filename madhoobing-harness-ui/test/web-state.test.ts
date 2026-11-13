@@ -15,7 +15,6 @@ beforeEach(() => {
     projects: { list: vi.fn(async () => ({ ok: true, data: [project] })), behind: vi.fn(async () => ({ ok: true, data: {} })) },
     project: { state: vi.fn(async () => ({ ok: true, data: snapshot() })), attention: vi.fn(async () => ({ ok: true, data: [] })) },
     herdr: { status: vi.fn(async () => ({ ok: true, data: { running: true, installed: true } })), panes: vi.fn(async () => ({ ok: true, data: {} })) },
-    lavish: { sessions: vi.fn(async () => ({ ok: true, data: [] })) },
   } as any
 })
 afterEach(() => vi.restoreAllMocks())
@@ -44,7 +43,7 @@ it('external refresh clears resolved review attention', async () => {
   await useStore.getState().refresh('one')
   expect(useStore.getState().attention).toHaveLength(0)
 })
-it('does not overlap pane or Lavish polls, and updates blocked attention', async () => {
+it('does not overlap pane polls, and updates blocked attention', async () => {
   await useStore.getState().refresh('one')
   let finish!: (value: any) => void
   vi.mocked(window.harness.herdr.panes).mockImplementation(() => new Promise((resolve) => { finish = resolve }))
@@ -54,10 +53,4 @@ it('does not overlap pane or Lavish polls, and updates blocked attention', async
   finish({ ok: true, data: { one: [{ state: 'blocked', title: 'Claude', message: 'Need input' }] } })
   await first
   expect(useStore.getState().attention.some((a) => a.kind === 'blocked')).toBe(true)
-  vi.mocked(window.harness.lavish.sessions).mockImplementation(() => new Promise((resolve) => { finish = resolve }))
-  const lavish = useStore.getState().pollLavish()
-  await useStore.getState().pollLavish()
-  expect(window.harness.lavish.sessions).toHaveBeenCalledTimes(1)
-  finish({ ok: true, data: [] })
-  await lavish
 })

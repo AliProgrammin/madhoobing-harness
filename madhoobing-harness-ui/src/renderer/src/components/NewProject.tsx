@@ -22,7 +22,7 @@ type Mode = 'new' | 'existing'
 const GIT_URL = /^(https?:\/\/|ssh:\/\/|git@|file:\/\/)\S+$/
 
 export function NewProject(): React.JSX.Element {
-  const { set, load, open, say } = useStore()
+  const { set, load, open, say, warn } = useStore()
   const WEB = window.harness.platform === 'web'
   const [mode, setMode] = useState<Mode>('new')
   const [parent, setParent] = useState<string | null>(null)
@@ -121,11 +121,8 @@ export function NewProject(): React.JSX.Element {
     if (!res.ok) return setError(res.error)
     const failed = res.data.steps.filter((s) => !s.ok)
     set('creating', false)
-    say(
-      failed.length
-        ? `Created ${name}, but ${failed.map((f) => f.step).join(' and ')} failed`
-        : `Created ${name} — ready to work in`,
-    )
+    if (failed.length) warn(`Created ${name}, but ${failed.map((f) => f.step).join(' and ')} failed`)
+    else say(`Created ${name} — ready to work in`)
     await load()
     await open(res.data.project.id)
   }

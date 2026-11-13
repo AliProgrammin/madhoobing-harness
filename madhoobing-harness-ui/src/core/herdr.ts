@@ -52,7 +52,7 @@ export function installed(): boolean {
 
 /** Panes this app creates carry the same surroundings as its terminals: see terminal.ts.
  *  herdr takes env as an object, and passing a list makes it refuse the whole call. */
-const AGENT_ENV: Record<string, string> = { LAVISH_AXI_NO_OPEN: '1', HARNESS_UI: '1' }
+const AGENT_ENV: Record<string, string> = { HARNESS_UI: '1' }
 /** Those, and the `open` that keeps this project's pages in the app. The PATH stays the
  *  session server's own. */
 function paneEnv(projectPath: string, extra: Record<string, string> = {}): Record<string, string> {

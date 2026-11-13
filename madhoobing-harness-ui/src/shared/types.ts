@@ -180,13 +180,36 @@ export interface UpdateReport {
   note?: string
 }
 
-/** A Lavish review session: an artifact being served for the user to annotate. */
-export interface LavishSession {
-  id: string
-  url: string
-  file: string
-  title: string
-  status: string
-  pending: number
-  projectId: string | null
+/** One problem a check command printed: a file, a line and a message. `line` and `col` are
+ *  1-based; `col` is 1 when the tool names no column. */
+export interface Problem {
+  path: string
+  line: number
+  col: number
+  sev: 'err' | 'warn'
+  message: string
+  /** The rule or error code the tool named (`TS2339`, `no-unused-vars`, `F841`), or ''. */
+  code: string
+  /** The command that printed it. */
+  command: string
+}
+
+/** One command of a check run and what it printed. `exitCode` is null while it runs, and
+ *  for a command that was stopped or timed out. */
+export interface CheckStep {
+  label: string
+  command: string
+  exitCode: number | null
+  output: string
+  ms: number
+}
+
+/** The last run of the project's checks: each command, its output and exit code, and the
+ *  problems read from the output. */
+export interface CheckRun {
+  projectId: string
+  status: 'running' | 'passed' | 'failed' | 'stopped' | 'timeout'
+  startedAt: string
+  steps: CheckStep[]
+  problems: Problem[]
 }

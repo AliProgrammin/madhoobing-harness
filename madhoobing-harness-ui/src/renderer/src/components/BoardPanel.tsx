@@ -34,7 +34,7 @@ function withoutEvidence(body: string): string {
 }
 
 export function BoardPanel({ project }: { project: Project }): React.JSX.Element {
-  const { states, move, say, set, milestoneFilters } = useStore()
+  const { states, move, say, warn, set, openFile, milestoneFilters } = useStore()
   const state = states[project.id]
   const [dragging, setDragging] = useState<Ticket | null>(null)
   const [over, setOver] = useState<Status | null>(null)
@@ -80,7 +80,7 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
   // app's browser like an artifact does, and anything else goes to the app that owns it.
   const show = async (entry: Evidence): Promise<void> => {
     const r = await window.harness.files.read(project.id, entry.path)
-    if (!r.ok) return say(r.error)
+    if (!r.ok) return warn(r.error)
     if (r.data.kind === 'design') {
       setDetail(null)
       set('tab', 'browser')
@@ -92,6 +92,13 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
       return
     }
     void window.harness.files.open(project.id, entry.path)
+  }
+
+  // A ticket file or an evidence file opens in the Files editor. The ticket's path is absolute.
+  const edit = (file: string): void => {
+    setProof(null)
+    setDetail(null)
+    void openFile(file.startsWith(project.path + '/') ? file.slice(project.path.length + 1) : file, project.id)
   }
 
   if (!state) return <div className="panel" />
@@ -291,6 +298,9 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
                         </button>
                         {e.note && <span className="dim">{e.note}</span>}
                         {e.local && <span className="dim3">(local only)</span>}
+                        <button className="btn-flat evidence-edit" title={`Open ${e.path} in the Files editor`} onClick={() => edit(e.path)}>
+                          Open in the editor
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -309,6 +319,9 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
                     Move to {label.toLowerCase()}
                   </button>
                 ))}
+                <button className="btn btn-sm btn-ghost" onClick={() => edit(detail.path)}>
+                  Open in the editor
+                </button>
                 <button
                   className="btn btn-sm btn-ghost"
                   onClick={() => {
@@ -338,6 +351,9 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
                   (local only)
                 </span>
               )}
+              <button className="btn btn-sm btn-ghost" onClick={() => edit(proof.entry.path)}>
+                Open in the editor
+              </button>
               <button
                 className="btn btn-sm btn-ghost"
                 onClick={() => void window.harness.files.open(project.id, proof.entry.path)}

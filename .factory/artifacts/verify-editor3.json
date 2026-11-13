@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "336040adeac1ab692f3c2a9fed1e1fea919bf44b",
+  "worktree": "f4ed5a98f274d4379af2df392dc114759dbddfe6b61e2225eee7866264b3e609",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-13T12:38:21.390Z",
+  "durationMs": 7928,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice node scripts/e2e.mjs > /tmp/claude-501/editor3-e2e.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 7927,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

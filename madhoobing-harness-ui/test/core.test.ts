@@ -6,6 +6,7 @@ import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
+import http from 'node:http'
 import { setHost } from '../src/core/host'
 import { createProject, initProject } from '../src/core/factory'
 import { handlers } from '../src/core/handlers'
@@ -102,15 +103,17 @@ describe('the host', () => {
     watch(id, dir)
     // The watcher polls, so give it one interval to settle before the handoff is written.
     await new Promise((r) => setTimeout(r, 800))
+    // A page that is served: the handoff waits for its port to take a connection.
+    const server = http.createServer((_q, r) => r.end('page'))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`
     await fs.mkdir(path.join(dir, '.factory', 'state'), { recursive: true })
-    await fs.writeFile(path.join(dir, '.factory', 'state', 'browser.url'), 'http://127.0.0.1:4321/\n')
+    await fs.writeFile(path.join(dir, '.factory', 'state', 'browser.url'), url + '\n')
     for (let i = 0; i < 50 && !opened.length; i++) await new Promise((r) => setTimeout(r, 100))
     unwatchAll()
-    expect(opened).toEqual(['http://127.0.0.1:4321/'])
-    expect(sent.find((s) => s.channel === 'project:openUrl')?.payload).toEqual({
-      projectId: id,
-      url: 'http://127.0.0.1:4321/',
-    })
+    server.close()
+    expect(opened).toEqual([url])
+    expect(sent.find((s) => s.channel === 'project:openUrl')?.payload).toEqual({ projectId: id, url })
   }, 10_000)
 })
 
@@ -128,15 +131,15 @@ describe('the handler table', () => {
         'git:status', 'git:diff', 'git:stage', 'git:unstage', 'git:commit',
         'git:changes', 'git:textAt', 'git:fileHistory', 'git:blame', 'git:lineHistory', 'git:revertHunk', 'git:revertFile',
         'ticket:move', 'ticket:new', 'ticket:evidence',
-        'files:tree', 'files:stamps', 'files:search', 'files:read', 'files:write', 'files:makeWritable', 'files:pasteImage', 'files:artifacts', 'files:office', 'files:createCredentials',
-        'lavish:sessions', 'lavish:end',
+        'files:tree', 'files:list', 'files:stamps', 'files:search', 'files:read', 'files:write', 'files:makeWritable', 'files:pasteImage', 'files:artifacts', 'files:office', 'files:createCredentials',
+        'checks:commands', 'checks:run', 'checks:stop', 'checks:state',
         'herdr:status', 'herdr:pane', 'herdr:panes', 'herdr:send', 'herdr:workspace',
         'herdr:newPane', 'herdr:startAgent',
         'terminal:open', 'terminal:write', 'terminal:resize', 'terminal:scrollSettings',
         'terminal:configureScrolling',
       ].sort(),
     )
-    expect(channels.length).toBe(59)
+    expect(channels.length).toBe(62)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

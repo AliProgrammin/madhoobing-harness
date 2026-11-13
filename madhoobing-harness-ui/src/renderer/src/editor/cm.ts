@@ -56,6 +56,7 @@ import {
   save,
   savedLines,
   say,
+  warn,
   setCursor,
   showLineHistory,
   textOf,
@@ -301,7 +302,7 @@ const peekSize = ViewPlugin.fromClass(
 export function stepChange(view: EditorView, dir: 1 | -1, peek = false): void {
   const m = view.state.field(marksField).m
   const d = docOf(view.state)
-  if (!m.hunks.length) return say(`${d?.name ?? 'This file'} has no changes.`)
+  if (!m.hunks.length) return warn(`${d?.name ?? 'This file'} has no changes.`)
   const open = view.state.field(peekField)
   const l = view.state.doc.lineAt(view.state.selection.main.head).number - 1
   let i: number

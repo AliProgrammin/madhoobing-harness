@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: editor3
 ---
 
 ## Goal
@@ -24,3 +25,7 @@ Board, Artifacts and Source Control do not open files in the editor, and the pal
 - [ ] The Lavish panel, its menu entries, its IPC channels and its tests are removed. A plan or an explanation opens through the Plannotator review in the app browser. No dead code of Lavish stays (prove it with a search).
 - [ ] `scripts/editor-check.mjs` and `scripts/e2e.mjs` prove each line in desktop and web mode.
 - [ ] `npm run typecheck`, the unit tests, `editor-check.mjs` and `e2e.mjs` exit 0.
+
+## Commits
+
+- fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159

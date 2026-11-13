@@ -23,11 +23,11 @@ const field: React.CSSProperties = {
  *  app first nudges an idle agent pane; with none, it starts the first entry here that is
  *  not at its own limit. Saved on each change. */
 export function Backups({ projectId, onClose }: { projectId: string; onClose: () => void }): React.JSX.Element {
-  const { say } = useStore()
+  const { warn } = useStore()
   const [list, setList] = useState<BackupAgent[]>([])
 
   useEffect(() => {
-    void window.harness.backups.get(projectId).then((r) => (r.ok ? setList(r.data) : say(r.error)))
+    void window.harness.backups.get(projectId).then((r) => (r.ok ? setList(r.data) : warn(r.error)))
   }, [projectId])
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function Backups({ projectId, onClose }: { projectId: string; onClose: ()
 
   const save = (next: BackupAgent[]): void => {
     setList(next)
-    void window.harness.backups.set(projectId, next).then((r) => !r.ok && say(r.error))
+    void window.harness.backups.set(projectId, next).then((r) => !r.ok && warn(r.error))
   }
   const change = (i: number, entry: Partial<BackupAgent>): void => save(list.map((b, j) => (j === i ? { ...b, ...entry } : b)))
   const swap = (i: number, j: number): void => {

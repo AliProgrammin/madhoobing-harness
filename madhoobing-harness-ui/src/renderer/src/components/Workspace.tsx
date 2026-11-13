@@ -30,9 +30,8 @@ const TABS: [Tab, string, string][] = [
 const askedBehind = new Set<string>()
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { tab, states, set, lavish, openInBrowser } = useStore()
+  const { tab, states, set } = useStore()
   const state = states[project.id]
-  const mine = lavish.filter((s) => s.projectId === project.id)
   const handy = state?.handy
   const [notes, setNotes] = useState(false)
   // On a phone the terminal and the panel take turns; on the desktop this is never read.
@@ -94,20 +93,6 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             </button>
           ))}
           <div className="spacer" />
-          {/* A review page belongs to the project it was written in, so it is reachable
-              from here rather than only from the dashboard. */}
-          {mine.map((s) => (
-            <span
-              key={s.id}
-              className="chip chip-live"
-              title={s.title}
-              onClick={() => void openInBrowser(s.url, project.id)}
-              role="button"
-            >
-              <span className="dot dot-wait" />
-              {s.pending > 0 ? `${s.pending} queued` : 'Plan ready'}
-            </span>
-          ))}
           {/* The queue, where the project can see it. The cards it points at are on the
               board, so pressing it goes there. */}
           {review > 0 && (
@@ -220,7 +205,7 @@ function HandyPanel({
   projectId: string
   onClose: () => void
 }): React.JSX.Element {
-  const { say, openInBrowser, openFile, refresh } = useStore()
+  const { say, warn, openInBrowser, openFile, refresh } = useStore()
   // Values stay behind dots until asked for. Copy hands over the real value either way.
   const [revealed, setRevealed] = useState(false)
   const notes = handy.notes.filter((n) => !n.local)
@@ -231,7 +216,7 @@ function HandyPanel({
   }
   const create = async (): Promise<void> => {
     const r = await window.harness.files.createCredentials(projectId)
-    if (!r.ok) return say(r.error)
+    if (!r.ok) return warn(r.error)
     say('Created credentials.md')
     await refresh(projectId)
   }

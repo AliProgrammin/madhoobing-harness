@@ -7,7 +7,7 @@ import * as herdr from './herdr.js'
 import * as files from './files.js'
 import * as git from './git.js'
 import * as terminal from './terminal.js'
-import * as lavish from './lavish.js'
+import * as checks from './checks.js'
 import * as backup from './backup.js'
 import { watch, unwatch } from './watch.js'
 import { host } from './host.js'
@@ -136,7 +136,8 @@ export function handlers(): Record<string, Handler> {
     'git:revertHunk': async (id: string, rel: string, hunk: Hunk) => git.revertHunk((await project(id)).path, rel, hunk),
     'git:revertFile': async (id: string, rel: string) => git.revertFile((await project(id)).path, rel),
 
-    'files:tree': async (id: string, rel = '') => files.tree((await project(id)).path, rel),
+    'files:tree': async (id: string, rel = '', depth = 3) => files.tree((await project(id)).path, rel, Math.max(0, Math.min(3, Number(depth) || 0))),
+    'files:list': async (id: string) => files.list((await project(id)).path),
     'files:stamps': async (id: string, rels: string[]) => files.stamps((await project(id)).path, rels),
     'files:search': async (id: string, query: string, matchCase = false) => files.search((await project(id)).path, query, matchCase),
     'files:read': async (id: string, rel: string, asText = false) => files.read((await project(id)).path, rel, asText),
@@ -148,11 +149,15 @@ export function handlers(): Record<string, Handler> {
     'files:office': async (id: string, rel: string) => files.office((await project(id)).path, rel),
     'files:createCredentials': async (id: string) => factoryApi.createCredentials((await project(id)).path),
 
-    'lavish:sessions': async () => {
-      const projects = await registry.list()
-      return lavish.sessions(projects.map((p) => ({ id: p.id, path: p.path })))
+    // The project's own check commands, run on a click only. One run at a time for the app.
+    'checks:commands': async (id: string) => checks.commands((await project(id)).path),
+    'checks:run': async (id: string) => {
+      const p = await project(id)
+      const owner = await registry.get(checks.running() ?? '')
+      return checks.run(p.id, p.path, owner?.name)
     },
-    'lavish:end': (file: string) => lavish.end(file),
+    'checks:stop': () => checks.stop(),
+    'checks:state': async (id: string) => checks.state((await project(id)).id),
 
     'herdr:status': () => ({
       running: terminal.installed(),

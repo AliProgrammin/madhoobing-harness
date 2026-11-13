@@ -4,6 +4,7 @@
 // board stays true without the user reaching for refresh.
 import path from 'node:path'
 import { promises as fsp } from 'node:fs'
+import net from 'node:net'
 import chokidar, { type FSWatcher } from 'chokidar'
 import { host } from './host.js'
 import { limitSeen } from './backup.js'
@@ -68,8 +69,33 @@ async function takeHandoff(changed: string, handoff: string, projectId: string):
     return
   }
   if (!/^https?:\/\/|^file:\/\//.test(url)) return
+  await listening(url)
   host().send('project:openUrl', { projectId, url })
   host().openUrl(url)
+}
+
+/** A tool can hand over its address a moment before its server listens: the plan-review
+ *  skill writes the url, then starts Plannotator. A page loaded then shows an error. So a url
+ *  on this machine waits, up to 10 seconds, until its port takes a connection. */
+async function listening(url: string): Promise<void> {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return
+  }
+  if (!/^https?:$/.test(u.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return
+  const port = Number(u.port) || (u.protocol === 'https:' ? 443 : 80)
+  const host = u.hostname.replace(/^\[|\]$/g, '')
+  for (let i = 0; i < 40; i++) {
+    const up = await new Promise<boolean>((resolve) => {
+      const s = net.connect({ host, port })
+      s.once('connect', () => { s.destroy(); resolve(true) })
+      s.once('error', () => resolve(false))
+    })
+    if (up) return
+    await new Promise((r) => setTimeout(r, 250))
+  }
 }
 
 export function unwatch(id: string): void {

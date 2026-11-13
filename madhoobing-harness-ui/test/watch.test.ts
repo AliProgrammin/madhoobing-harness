@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import chokidar from 'chokidar'
+import http from 'node:http'
 import { watch, unwatchAll } from '../src/core/watch'
 import { setHost } from '../src/core/host'
 
@@ -24,7 +25,21 @@ it('polls board paths only and receives a handoff created after startup', async 
   await fs.writeFile(path.join(root, '.factory/tickets/todo/B001.md'), '# A ticket')
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
   send.mockClear()
-  await fs.writeFile(path.join(root, '.factory/state/browser.url'), 'http://localhost:4321/plan')
-  await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith('http://localhost:4321/plan'), { timeout: 2500 })
-  expect(send).toHaveBeenCalledWith('project:openUrl', { projectId: 'probe', url: 'http://localhost:4321/plan' })
-})
+  // The address is handed over before its server listens, as the plan-review skill does: the
+  // page opens only once the port takes a connection.
+  const server = http.createServer((_q, r) => r.end('plan'))
+  const port = await new Promise<number>((resolve) => {
+    const probe = http.createServer().listen(0, '127.0.0.1', () => {
+      const p = (probe.address() as { port: number }).port
+      probe.close(() => resolve(p))
+    })
+  })
+  const url = `http://localhost:${port}/plan`
+  await fs.writeFile(path.join(root, '.factory/state/browser.url'), url)
+  await new Promise((r) => setTimeout(r, 1500))
+  expect(openUrl).not.toHaveBeenCalled()
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+  await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith(url), { timeout: 2500 })
+  expect(send).toHaveBeenCalledWith('project:openUrl', { projectId: 'probe', url })
+  server.close()
+}, 10_000)

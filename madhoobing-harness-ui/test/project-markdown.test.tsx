@@ -45,6 +45,7 @@ it('previews a markdown file through the sanitizer', async () => {
       stamps: async () => ({ ok: true, data: {} }),
     },
     git: { changes: async () => ({ ok: true, data: { repository: false, branch: '', head: null, files: [], commits: [] } }) },
+    checks: { commands: async () => ({ ok: true, data: [] }), state: async () => ({ ok: true, data: null }) },
   })
   // jsdom has no layout: no ResizeObserver and no scrollIntoView, which the tab strip uses.
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
@@ -52,7 +53,7 @@ it('previews a markdown file through the sanitizer', async () => {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  useStore.setState({ pendingFile: 'notes.md' })
+  useStore.setState({ pendingFile: { path: 'notes.md' } })
   await act(async () => root.render(<FilesPanel project={project} />))
   // The file opens after its read: let the promises settle.
   await act(async () => new Promise((r) => setTimeout(r, 30)))

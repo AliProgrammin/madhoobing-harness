@@ -51,7 +51,7 @@ export function Bar({ board }: { board: Board }): React.JSX.Element {
  *  Forgetting drops it from this app. Removing the harness deletes the board, the memory
  *  and the artifacts - so it asks first, against the real list of files. */
 function RemoveDialog({ project, onClose }: { project: Project; onClose: () => void }): React.JSX.Element {
-  const { load, say } = useStore()
+  const { load, say, warn } = useStore()
   const [plan, setPlan] = useState<{ remove: string[]; keep: string[] } | null>(null)
   // A plan that never arrives would leave the button disabled and the dialog looking hung,
   // so the reason it did not arrive takes its place.
@@ -127,7 +127,7 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
                 setBusy(true)
                 const r = await window.harness.projects.uninstall(project.id)
                 setBusy(false)
-                say(r.ok ? `Harness removed from ${project.name}` : r.error)
+                r.ok ? say(`Harness removed from ${project.name}`) : warn(r.error)
                 onClose()
                 await load()
               }}
@@ -348,58 +348,8 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
   )
 }
 
-function LavishBox(): React.JSX.Element | null {
-  const { lavish, projects, openInBrowser, say, pollLavish } = useStore()
-  if (!lavish.length) return null
-  return (
-    <section className="box box-lavish">
-      <header className="box-head">
-        <Icon name="eye" size={14} />
-        Review sessions<span className="rule" />
-        <span className="count">{lavish.length}</span>
-      </header>
-      <div className="box-in scroll">
-        {lavish.map((s) => {
-          const owner = projects.find((p) => p.id === s.projectId)
-          return (
-            <div className="lav" key={s.id}>
-              <span className="swatch" style={{ background: owner?.color ?? 'var(--text-3)' }} />
-              <span className="lav-body">
-                <div className="lav-title">{s.title}</div>
-                <div className="lav-url mono">
-                  {/* Whose review this is, which the url alone never says. */}
-                  <span style={{ color: owner ? 'var(--text-2)' : 'var(--text-3)' }}>
-                    {owner ? owner.name : 'outside any project'}
-                  </span>
-                  {' · '}
-                  {s.url.replace('http://', '')}
-                </div>
-              </span>
-              {s.pending > 0 && <span className="need-pill">{s.pending} queued</span>}
-              <button className="btn btn-sm" onClick={() => void openInBrowser(s.url, s.projectId ?? undefined)}>
-                Open
-              </button>
-              <button
-                className="btn btn-sm btn-ghost"
-                title="End this session"
-                onClick={async () => {
-                  const r = await window.harness.lavish.end(s.file)
-                  say(r.ok ? 'Session ended' : r.error)
-                  await pollLavish()
-                }}
-              >
-                End
-              </button>
-            </div>
-          )
-        })}
-      </div>
-    </section>
-  )
-}
-
 export function Dashboard(): React.JSX.Element {
-  const { projects, states, attention, lavish, view, filter, set, open, addProject, scanProjects } = useStore()
+  const { projects, states, attention, view, filter, set, open, addProject, scanProjects } = useStore()
   const shown = filter ? projects.filter((p) => p.id === filter) : projects
   const list = Object.values(states)
   const working = list.filter((s) => s.agent === 'working').length
@@ -553,8 +503,6 @@ export function Dashboard(): React.JSX.Element {
           )}
         </div>
       </section>
-
-      <LavishBox />
 
       <section className="box box-proj">
         <header className="box-head">

@@ -7,9 +7,9 @@ import type {
   Attention,
   BackupAgent,
   Behind,
+  CheckRun,
   Evidence,
   FileNode,
-  LavishSession,
   OfficeDoc,
   Pane,
   Project,
@@ -94,7 +94,9 @@ export function makeApi(call: Call, on: On, platform: string) {
     files: {
       /** The tree from the project root, or below one folder. A folder with no `children`
        *  is not read yet. */
-      tree: (id: string, rel = '') => call<FileNode[]>('files:tree', id, rel),
+      tree: (id: string, rel = '', depth = 3) => call<FileNode[]>('files:tree', id, rel, depth),
+      /** Every file of the project, for "go to file". */
+      list: (id: string) => call<{ paths: string[]; capped: boolean }>('files:list', id),
       stamps: (id: string, rels: string[]) => call<Record<string, number | null>>('files:stamps', id, rels),
       search: (id: string, query: string, matchCase = false) =>
         call<{ hits: { path: string; line: number; col: number; text: string }[]; files: number; capped: boolean }>(
@@ -120,9 +122,13 @@ export function makeApi(call: Call, on: On, platform: string) {
       /** A small picture of an image or a video for a tile, never the file itself. */
       thumb: (id: string, rel: string) => call<string>('files:thumb', id, rel),
     },
-    lavish: {
-      sessions: () => call<LavishSession[]>('lavish:sessions'),
-      end: (file: string) => call<void>('lavish:end', file),
+    checks: {
+      /** The commands the Run button runs: the project's light checks. */
+      commands: (id: string) => call<{ label: string; command: string }[]>('checks:commands', id),
+      /** Start the checks. It returns at once; `state` follows the run. */
+      run: (id: string) => call<CheckRun>('checks:run', id),
+      stop: () => call<boolean>('checks:stop'),
+      state: (id: string) => call<CheckRun | null>('checks:state', id),
     },
     herdr: {
       status: () => call<{ running: boolean; installed: boolean; socket: string }>('herdr:status'),

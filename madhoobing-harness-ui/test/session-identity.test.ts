@@ -105,7 +105,7 @@ describe('project session identity', () => {
     expect(requests.at(-1)?.socket).toBe(sessionSocket(a))
     // F057: a new pane keeps this project's pages in the app, and keeps its server's PATH.
     const env = requests.at(-1)?.params.env
-    expect(env).toMatchObject({ HARNESS_PROJECT_ROOT: a, LAVISH_AXI_NO_OPEN: '1' })
+    expect(env).toMatchObject({ HARNESS_PROJECT_ROOT: a, HARNESS_UI: '1' })
     expect(env.ZDOTDIR).toMatch(/shell\/zsh$/)
     expect(env.BROWSER).toMatch(/shell\/bin\/open$/)
     expect(env.PATH).toBeUndefined()

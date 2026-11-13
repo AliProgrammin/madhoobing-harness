@@ -76,7 +76,8 @@ export function EditorPane({ s, group, doc }: { s: Session; group: number; doc: 
     if (!view || !reveal || reveal.group !== group || reveal.path !== doc.path) return
     s.reveal = null
     const line = view.state.doc.line(Math.min(view.state.doc.lines, Math.max(1, reveal.line)))
-    view.dispatch({ selection: { anchor: line.from }, effects: EditorView.scrollIntoView(line.from, { y: 'center' }) })
+    const at = line.from + Math.min(line.length, Math.max(0, (reveal.col ?? 1) - 1))
+    view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: 'center' }) })
     view.focus()
   }, [view, reveal, group, doc.path, s])
 

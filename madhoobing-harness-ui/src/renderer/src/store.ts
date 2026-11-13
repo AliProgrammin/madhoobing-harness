@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Attention, Behind, LavishSession, Project, ProjectState } from '@shared/types'
+import type { Attention, Behind, Project, ProjectState } from '@shared/types'
 import { attentionOf } from '../../shared/attention'
 
 export type Tab = 'board' | 'artifacts' | 'files' | 'browser'
@@ -11,11 +11,11 @@ interface State {
   attention: Attention[]
   /** Projects whose harness is older than the app's, by id, with what each one lacks. */
   behind: Record<string, Behind>
-  lavish: LavishSession[]
   openId: string | null
   tab: Tab
-  /** A file the Files tab opens the moment it shows, then clears. */
-  pendingFile: string | null
+  /** A file the Files tab opens the moment it shows, at a 1-based line when one is known,
+   *  then clears. */
+  pendingFile: { path: string; line?: number } | null
   view: View
   filter: string | null
   milestoneFilters: Record<string, string[]>
@@ -26,6 +26,8 @@ interface State {
    *  renderer, so a dialog is invisible until it gets out of the way. */
   modal: boolean
   toast: string | null
+  /** The toast reports a refusal or an error: it shows a warning mark, not a check mark. */
+  toastWarn: boolean
   /** A button on the toast, such as the Undo of a revert. */
   toastAction: ToastAction | null
   loading: boolean
@@ -38,10 +40,11 @@ interface State {
   close: () => void
   set: <K extends keyof State>(key: K, value: State[K]) => void
   say: (message: string, action?: ToastAction) => void
+  /** A toast for a refusal or an error. */
+  warn: (message: string, action?: ToastAction) => void
   pollPanes: () => Promise<void>
-  pollLavish: () => Promise<void>
   openInBrowser: (url: string, projectId?: string) => Promise<void>
-  openFile: (rel: string, projectId?: string) => Promise<void>
+  openFile: (rel: string, projectId?: string, line?: number) => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
   addProject: () => Promise<void>
   scanProjects: () => Promise<void>
@@ -54,17 +57,22 @@ export interface ToastAction {
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 let pollingPanes = false
-let pollingLavish = false
 let loadVersion = 0
 const refreshing = new Map<string, Promise<void>>()
 const refreshAgain = new Set<string>()
+
+function toast(set: (s: Partial<State>) => void, message: string, warn: boolean, action?: ToastAction): void {
+  set({ toast: message, toastWarn: warn, toastAction: action ?? null })
+  if (toastTimer) clearTimeout(toastTimer)
+  // A toast with a button stays long enough to reach the button.
+  toastTimer = setTimeout(() => set({ toast: null, toastAction: null }), action ? 7000 : 2600)
+}
 
 export const useStore = create<State>((set, get) => ({
   projects: [],
   states: {},
   attention: [],
   behind: {},
-  lavish: [],
   openId: null,
   tab: 'board',
   pendingFile: null,
@@ -76,6 +84,7 @@ export const useStore = create<State>((set, get) => ({
   creating: false,
   modal: false,
   toast: null,
+  toastWarn: false,
   toastAction: null,
   loading: true,
   herdrRunning: false,
@@ -83,12 +92,8 @@ export const useStore = create<State>((set, get) => ({
 
   set: (key, value) => set({ [key]: value } as never),
 
-  say: (message, action) => {
-    set({ toast: message, toastAction: action ?? null })
-    if (toastTimer) clearTimeout(toastTimer)
-    // A toast with a button stays long enough to reach the button.
-    toastTimer = setTimeout(() => set({ toast: null, toastAction: null }), action ? 7000 : 2600)
-  },
+  say: (message, action) => toast(set, message, false, action),
+  warn: (message, action) => toast(set, message, true, action),
 
   load: async () => {
     const version = ++loadVersion
@@ -99,7 +104,7 @@ export const useStore = create<State>((set, get) => ({
     if (version !== loadVersion) return
     if (!projects.ok) {
       set({ loading: false })
-      return get().say(projects.error)
+      return get().warn(projects.error)
     }
     const list = projects.data
     set({
@@ -145,18 +150,8 @@ export const useStore = create<State>((set, get) => ({
     } finally { pollingPanes = false }
   },
 
-  pollLavish: async () => {
-    if (pollingLavish) return
-    pollingLavish = true
-    try {
-      const res = await window.harness.lavish.sessions()
-      if (!res.ok) return
-      if (JSON.stringify(get().lavish) !== JSON.stringify(res.data)) set({ lavish: res.data })
-    } finally { pollingLavish = false }
-  },
-
-  /** A Lavish page belongs in the app's own browser, not in whichever browser the agent
-   *  happened to launch. Opening one lands you in the project it belongs to. */
+  /** A page belongs in the app's own browser, not in whichever browser the agent happened
+   *  to launch. Opening one lands you in the project it belongs to. */
   openInBrowser: async (url, projectId) => {
     const target = projectId ?? get().openId
     if (target && target !== get().openId) await get().open(target, 'browser')
@@ -164,11 +159,11 @@ export const useStore = create<State>((set, get) => ({
     await window.harness.preview.navigate(url)
   },
 
-  /** A file named from outside the Files tab - the Edit action on the strip - opens there
-   *  with that file selected, in the project it belongs to. */
-  openFile: async (rel, projectId) => {
+  /** A file named from outside the Files tab - the strip, the Board, Artifacts, Source
+   *  Control - opens there, at its line when one is known, in the project it belongs to. */
+  openFile: async (rel, projectId, line) => {
     const target = projectId ?? get().openId
-    set({ pendingFile: rel })
+    set({ pendingFile: { path: rel, line } })
     if (target && target !== get().openId) await get().open(target, 'files')
     else set({ tab: 'files' })
   },
@@ -205,14 +200,14 @@ export const useStore = create<State>((set, get) => ({
 
   move: async (projectId, ticket, to) => {
     const res = await window.harness.ticket.move(projectId, ticket, to as never)
-    if (!res.ok) return get().say(res.error)
+    if (!res.ok) return get().warn(res.error)
     get().say(`${ticket} moved to ${to}`)
     await get().refresh(projectId)
   },
 
   addProject: async () => {
     const res = await window.harness.projects.add()
-    if (!res.ok) return get().say(res.error)
+    if (!res.ok) return get().warn(res.error)
     if (res.data) {
       get().say(`Added ${res.data.name}`)
       await get().load()
@@ -221,7 +216,7 @@ export const useStore = create<State>((set, get) => ({
 
   scanProjects: async () => {
     const res = await window.harness.projects.scan()
-    if (!res.ok) return get().say(res.error)
+    if (!res.ok) return get().warn(res.error)
     get().say(res.data.length ? `Found ${res.data.length} projects` : 'No harness projects in that folder')
     await get().load()
   },

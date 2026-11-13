@@ -312,6 +312,30 @@ export async function stamps(root: string, rels: string[]): Promise<Record<strin
   return out
 }
 
+/** Every file of the project, for "go to file" by name: the files the tree shows, without
+ *  tool output, up to `max` paths. */
+export async function list(root: string, max = 20000): Promise<{ paths: string[]; capped: boolean }> {
+  const paths: string[] = []
+  async function walk(rel: string, depth: number): Promise<void> {
+    let entries: import('node:fs').Dirent[]
+    try {
+      entries = await fs.readdir(inside(root, rel), { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (paths.length >= max) return
+      if (e.isSymbolicLink() || OUTPUT.has(e.name)) continue
+      const childRel = rel ? `${rel}/${e.name}` : e.name
+      if (e.isDirectory()) {
+        if (depth > 0) await walk(childRel, depth - 1)
+      } else paths.push(childRel)
+    }
+  }
+  await walk('', 12)
+  return { paths, capped: paths.length >= max }
+}
+
 export interface SearchHit { path: string; line: number; col: number; text: string }
 
 /** Every line of the project's text files that holds `query`, case-insensitive unless

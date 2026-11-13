@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore, type Tab } from '../store'
 import { Icon } from '../icons'
 
@@ -11,9 +11,22 @@ interface Item {
 }
 
 export function Palette(): React.JSX.Element {
-  const { projects, openId, set, open, addProject, scanProjects, say } = useStore()
+  const { projects, openId, set, open, addProject, scanProjects, say, openFile } = useStore()
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
+  const [files, setFiles] = useState<string[]>([])
+
+  // The files of the open project, read once each time the palette opens.
+  useEffect(() => {
+    if (!openId) return
+    let live = true
+    void window.harness.files.list(openId).then((r) => {
+      if (live && r.ok) setFiles(r.data.paths)
+    })
+    return () => {
+      live = false
+    }
+  }, [openId])
 
   const items = useMemo<Item[]>(() => {
     const list: Item[] = projects.map((p) => ({
@@ -52,9 +65,31 @@ export function Palette(): React.JSX.Element {
     return list
   }, [projects, openId, set, open, addProject, scanProjects, say])
 
-  const shown = items.filter(
-    (i) => !q || (i.label + i.sub).toLowerCase().includes(q.toLowerCase()),
-  )
+  // A file matches by its name first, then by its path. Typing is what asks for files.
+  const found = useMemo<Item[]>(() => {
+    const needle = q.trim().toLowerCase()
+    if (!needle || !openId) return []
+    const rank = (p: string): number => {
+      const name = p.slice(p.lastIndexOf('/') + 1).toLowerCase()
+      return name.startsWith(needle) ? 0 : name.includes(needle) ? 1 : p.toLowerCase().includes(needle) ? 2 : -1
+    }
+    return files
+      .map((p) => [p, rank(p)] as const)
+      .filter(([, r]) => r >= 0)
+      .sort((a, b) => a[1] - b[1] || a[0].length - b[0].length)
+      .slice(0, 30)
+      .map(([p]) => ({
+        label: p.slice(p.lastIndexOf('/') + 1),
+        sub: p.slice(0, Math.max(0, p.lastIndexOf('/'))),
+        group: 'Files',
+        run: () => void openFile(p, openId),
+      }))
+  }, [q, files, openId, openFile])
+
+  const shown = [
+    ...items.filter((i) => !q || (i.label + i.sub).toLowerCase().includes(q.toLowerCase())),
+    ...found,
+  ]
   const groups = [...new Set(shown.map((i) => i.group))]
 
   const fire = (i: Item | undefined): void => {
@@ -71,7 +106,7 @@ export function Palette(): React.JSX.Element {
           <input
             autoFocus
             value={q}
-            placeholder="Search projects, panels and actions…"
+            placeholder={openId ? 'Search files, projects, panels and actions…' : 'Search projects, panels and actions…'}
             onChange={(e) => {
               setQ(e.target.value)
               setSel(0)
@@ -101,7 +136,7 @@ export function Palette(): React.JSX.Element {
                     const index = shown.indexOf(i)
                     return (
                       <button
-                        key={g + i.label}
+                        key={g + i.sub + i.label}
                         className="pal-item"
                         data-sel={index === sel}
                         onMouseEnter={() => setSel(index)}

@@ -19,7 +19,7 @@ function theme(): 'dark' | 'light' {
 }
 
 export function App(): React.JSX.Element {
-  const { openId, projects, loading, toast, toastAction, palette, creating } = useStore()
+  const { openId, projects, loading, toast, toastWarn, toastAction, palette, creating } = useStore()
   const [skills, setSkills] = useState(false)
   const load = useStore((s) => s.load)
   const refresh = useStore((s) => s.refresh)
@@ -62,11 +62,10 @@ export function App(): React.JSX.Element {
   // The board comes from disk and the agents come from herdr. Only one of those announces
   // itself, so the other gets asked.
   useEffect(() => {
-    const { pollPanes, pollLavish } = useStore.getState()
+    const { pollPanes } = useStore.getState()
     const poll = (): void => {
       if (document.hidden) return
       void pollPanes()
-      void pollLavish()
     }
     poll()
     const timer = setInterval(poll, 2500)
@@ -175,8 +174,8 @@ export function App(): React.JSX.Element {
       {creating && <NewProject />}
       {skills && <Skills onClose={() => setSkills(false)} />}
       {toast && (
-        <div className="toast" role="status">
-          <Icon name="check" size={13} />
+        <div className={`toast${toastWarn ? ' toast-warn' : ''}`} role={toastWarn ? 'alert' : 'status'}>
+          <Icon name={toastWarn ? 'warn' : 'check'} size={13} />
           {toast}
           {toastAction && (
             <button

@@ -55,6 +55,16 @@ async function project() {
   const f001 = (await fs.readdir(tickets)).find((f) => f.startsWith('F001'))
   const t = await fs.readFile(path.join(tickets, f001), 'utf8')
   await fs.writeFile(path.join(tickets, f001), t.replace(/^---\n/, `---\nsession: ${SESSION}\n`))
+  // The checks of the Problems panel (F097): the real tsc on a file with two type errors, and
+  // a second command whose output is no problem and that prints its own nice value.
+  await fs.writeFile(path.join(fx.dir, 'src', 'bad.ts'), "export const count: number = 1\nexport const label: number = 'gate'\nexport function total(a: number): number {\n  return a\n}\nexport const sum: string = total(2)\n")
+  await fs.writeFile(path.join(fx.dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true }, files: ['src/bad.ts'] }))
+  const rules = path.join(fx.dir, '.factory', 'project.md')
+  const checks = `- Tests: \`node --version && ps -o nice= -p $$\`\n- Lint and type check: \`${path.join(root, 'node_modules', '.bin', 'tsc')} --pretty false -p tsconfig.json\`\n`
+  await fs.writeFile(rules, (await fs.readFile(rules, 'utf8')).replace(/- Tests:\n- Lint and type check:\n/, () => checks))
+  assert.ok((await fs.readFile(rules, 'utf8')).includes(checks), 'the fixture names its checks')
+  // Evidence on F001, for the Board's "Open in the editor" (F098).
+  execFileSync('node', [path.join(fx.dir, '.factory', 'cli.mjs'), 'ticket', 'evidence', 'F001', '.factory/artifacts/fixture-note.md', 'the note'], { cwd: fx.dir, stdio: 'ignore' })
   git('add', '-A')
   git('commit', '-m', 'F031 Eval gate: first version')
   const v2 = [...GATE]
@@ -91,7 +101,7 @@ async function project() {
   process.env.HARNESS_CODEX_SESSIONS = path.join(fx.parent, 'transcripts', 'codex')
   // Round 2: the session writes live.py now. Appended to its transcript, as Claude Code does.
   const writeLive = () => fs.appendFile(path.join(folder, `${SESSION}.jsonl`), [use('e9', 'Write', { file_path: path.join(fx.dir, 'src', 'live.py') }), done('e9'), ''].join('\n'))
-  return { fx, git, f042, v2, work, writeLive }
+  return { fx, git, f042, v2, work, writeLive, children: [] }
 }
 
 async function flow(page, label, p) {
@@ -105,7 +115,12 @@ async function flow(page, label, p) {
   await page.click('.tab:has-text("Files")')
   await page.waitForSelector('.fx .actbar')
   check(`${label}: the Files tab shows the activity bar, the tree and the status bar`,
-    (await page.locator('.fx .act').count()) === 4 && (await page.locator('.fx .tree-body').count()) === 1 && (await page.locator('.fx .sbar').count()) === 1)
+    (await page.locator('.fx .act').count()) === 5 && (await page.locator('.fx .tree-body').count()) === 1 && (await page.locator('.fx .sbar').count()) === 1)
+  // F097: opening a project runs no check. The panel is shut and no run is on record.
+  await page.waitForTimeout(1500)
+  check(`${label}: opening a project runs no check: no panel, no problem count, no run`,
+    (await page.locator('.fx .bpanel').count()) === 0 && (await page.locator('.fx .sb-prob').count()) === 0 && (await page.locator('.fx .act-badge').innerText()) === '' &&
+    (await page.evaluate((id) => window.harness.checks.state(id), p.id)).data === null)
 
   // The live note: the session wrote gate.py and its subagent one.txt in the last minute.
   // Both transcript writes are seconds old: the newest of the two shows.
@@ -355,7 +370,7 @@ async function round2(page, label, p) {
   const before = await fs.readFile(gate, 'utf8')
   await page.locator('.fx .dh').first().locator('button:has-text("Revert this change")').click()
   await expect(page.locator('.toast')).toContainText('Reverted 1 change in gate.py')
-  check(`${label}: the revert wrote the file`, (await fs.readFile(gate, 'utf8')) !== before)
+  check(`${label}: the revert wrote the file, and its toast shows a check mark, not a warning`, (await fs.readFile(gate, 'utf8')) !== before && (await page.locator('.toast.toast-warn').count()) === 0)
   await page.screenshot({ path: path.join(shots, `editor-${label}-revert-undo-toast.png`) })
   await page.locator('.toast button:has-text("Undo")').click()
   await expect(page.locator('.toast')).toContainText('Undid the revert in gate.py')
@@ -371,6 +386,8 @@ async function round2(page, label, p) {
   await expect(page.locator('.toast')).toContainText('Save or undo your edits in gate.py first.')
   check(`${label}: Revert file with unsaved edits refuses by name, with no dialog, and the disk keeps its text`,
     (await page.locator('.fx .dlg').count()) === 0 && (await fs.readFile(gate, 'utf8')) === before)
+  check(`${label}: the refusal in the shared toast shows a warning mark, not a check mark`,
+    (await page.locator('.toast.toast-warn').count()) === 1 && (await page.locator('.toast > svg path').first().getAttribute('d')).startsWith('M12 3.5'))
   await page.screenshot({ path: path.join(shots, `editor-${label}-revert-file-refused.png`) })
   await page.locator('.fx .cbar button:has-text("Edit file")').click()
 
@@ -495,6 +512,180 @@ async function round2(page, label, p) {
   await page.locator('.fx .launch.recent .launch-row:has-text("gate.py")').click()
   await expect(tab('src/gate.py')).toHaveAttribute('aria-selected', 'true')
   check(`${label}: a recent file opens again from the empty editor`, true)
+
+  await opens(page, label, p, tab)
+  await problems(page, label, p, tab)
+}
+
+/** F098: files open from every panel, the palette finds files, and the tree follows the disk. */
+async function opens(page, label, p, tab) {
+  const files = () => page.click('.tab:has-text("Files")')
+
+  // The empty editor of mock A: Go to file, Search in all files, Run a command.
+  await tab('src/gate.py').locator('.etab-x').click()
+  const drop = page.locator('.fx .g-notice button:has-text("Close without saving")')
+  if (await drop.count()) await drop.click()
+  await expect(page.locator('.fx .grp.empty')).toHaveCount(1)
+  const rows = (await page.locator('.fx .grp.empty .launch:not(.recent) .launch-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
+  check(`${label}: the empty editor offers Go to file, Search in all files and Run a command, as the mock`,
+    JSON.stringify(rows) === JSON.stringify(['Go to file ⌘P', 'Search in all files ⇧⌘F', 'Run a command ⇧⌘P']), rows.join(' | '))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-empty-run-a-command.png`) })
+  await page.locator('.fx .launch-row:has-text("Run a command")').click()
+  await expect(page.locator('.palette')).toBeVisible()
+  check(`${label}: Run a command on the empty editor opens the palette`, true)
+  await page.locator('.palette input').fill('one.txt')
+  await expect(page.locator('.pal-item:has-text("one.txt")').first()).toBeVisible({ timeout: 10000 })
+  await page.screenshot({ path: path.join(shots, `editor-${label}-palette-files.png`) })
+  await page.keyboard.press('Enter')
+  await expect(tab('src/one.txt')).toHaveAttribute('aria-selected', 'true')
+  check(`${label}: the palette finds a file by name and opens it`, (await page.locator('.palette').count()) === 0)
+  await page.keyboard.press('ControlOrMeta+p')
+  await expect(page.locator('.palette')).toBeVisible()
+  await page.locator('.palette input').fill('gate.py')
+  await page.locator('.pal-item:has-text("gate.py")').first().click()
+  await expect(tab('src/gate.py')).toHaveAttribute('aria-selected', 'true')
+  check(`${label}: Cmd+P in the editor opens the palette, and a click on a file opens it`, true)
+
+  // A file made, renamed or deleted on disk shows in the tree within 2 seconds.
+  await page.locator('.fx .act[aria-label="Files"]').click()
+  if ((await page.locator('.fx .act[aria-label="Files"]').getAttribute('aria-pressed')) !== 'true') await page.locator('.fx .act[aria-label="Files"]').click()
+  await expect(page.locator('.fx .tnode[title="src/gate.py"]')).toBeVisible()
+  const within = async (what, act, sel, shown) => {
+    const t0 = Date.now()
+    await act()
+    await expect(page.locator(sel)).toHaveCount(shown ? 1 : 0, { timeout: 2000 })
+    check(`${label}: ${what} shows in the file tree within 2 seconds, with no reopen`, true, `${Date.now() - t0} ms`)
+  }
+  const live = path.join(p.fx.dir, 'src', 'made-live.txt')
+  await within('a file made on disk', () => fs.writeFile(live, 'made\n'), '.fx .tnode[title="src/made-live.txt"]', true)
+  await page.screenshot({ path: path.join(shots, `editor-${label}-tree-live-made.png`) })
+  await within('a file renamed on disk', () => fs.rename(live, path.join(p.fx.dir, 'src', 'renamed-live.txt')), '.fx .tnode[title="src/renamed-live.txt"]', true)
+  check(`${label}: the old name of a renamed file leaves the tree`, (await page.locator('.fx .tnode[title="src/made-live.txt"]').count()) === 0)
+  await within('a file deleted on disk', () => fs.rm(path.join(p.fx.dir, 'src', 'renamed-live.txt')), '.fx .tnode[title="src/renamed-live.txt"]', false)
+  await within('a file made at the project root', () => fs.writeFile(path.join(p.fx.dir, 'root-live.txt'), 'root\n'), '.fx .tnode[title="root-live.txt"]', true)
+  await fs.rm(path.join(p.fx.dir, 'root-live.txt'))
+
+  // The Board: the ticket file and an evidence file open in the editor.
+  await page.click('.tab:has-text("Board")')
+  await page.locator('.card:has(.card-id:text-is("F001"))').click()
+  await expect(page.locator('.sheet-modal .evidence-row')).toHaveCount(1)
+  await page.screenshot({ path: path.join(shots, `editor-${label}-board-open-in-editor.png`) })
+  await page.locator('.sheet-modal .drawer-actions button:has-text("Open in the editor")').click()
+  await expect(page.locator('.fx .etab[aria-selected="true"]')).toHaveAttribute('data-path', /^\.factory\/tickets\/todo\/F001-/)
+  check(`${label}: a ticket file on the Board opens in the Files editor`, (await page.locator('.veil').count()) === 0)
+  await page.click('.tab:has-text("Board")')
+  await page.locator('.card:has(.card-id:text-is("F001"))').click()
+  await page.locator('.sheet-modal .evidence-edit').click()
+  await expect(tab('.factory/artifacts/fixture-note.md')).toHaveAttribute('aria-selected', 'true')
+  check(`${label}: an evidence file on the Board opens in the Files editor`, true)
+
+  // Artifacts.
+  await page.click('.tab:has-text("Artifacts")')
+  await page.locator('.arts-split .tnode:has-text("fixture-two.md")').first().click()
+  await page.locator('.ed-head button:has-text("Open in the editor")').click()
+  await expect(tab('.factory/artifacts/fixture-two.md')).toHaveAttribute('aria-selected', 'true')
+  check(`${label}: an artifact opens in the Files editor`, true)
+
+  // Source Control: the file opens at the line of its first change.
+  const diff = execFileSync('git', ['diff', '--', 'src/gate.py'], { cwd: p.fx.dir, encoding: 'utf8' })
+  let n = 0
+  let want = 0
+  for (const l of diff.split('\n')) {
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l)
+    if (h) n = Number(h[1])
+    else if (n && (l.startsWith('+') || l.startsWith('-'))) { want = n; break }
+    else if (n && l.startsWith(' ')) n++
+  }
+  await page.getByRole('button', { name: 'Toggle Source Control' }).click()
+  await page.locator('.sc-file-open:has-text("src/gate.py")').first().click()
+  await expect(page.locator('.sc-diff .sc-diff-line').first()).toBeVisible({ timeout: 10000 })
+  await page.screenshot({ path: path.join(shots, `editor-${label}-source-control-open-in-editor.png`) })
+  await page.locator('.sc-diff button:has-text("Open in the editor")').click()
+  await expect(tab('src/gate.py')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.fx .sb-pos')).toContainText(`Ln ${want},`, { timeout: 5000 })
+  check(`${label}: a file in Source Control opens in the Files editor at the line of its first change`, want > 0, `line ${want}`)
+  await page.getByRole('button', { name: 'Hide Source Control' }).click()
+
+  // A plan opens through the Plannotator review of the project's plan-review skill, in the
+  // app's browser: the skill writes the address to .factory/state/browser.url.
+  const review = path.join(p.fx.dir, '.claude', 'skills', 'plan-review', 'review.mjs')
+  check(`${label}: the project carries the plan-review skill`, await fs.stat(review).then(() => true, () => false))
+  const plan = path.join(p.fx.dir, '.factory', 'plans', 'plan-probe.md')
+  await fs.mkdir(path.dirname(plan), { recursive: true })
+  await fs.writeFile(plan, '# Plan probe\n\nShip the Problems panel of the editor.\n')
+  const child = spawn(process.execPath, [review, '--title', 'Plan probe', plan], { cwd: p.fx.dir, stdio: ['ignore', 'pipe', 'pipe'] })
+  p.children.push(child)
+  let said = ''
+  child.stderr.on('data', (d) => { said += d })
+  await expect(page.locator('.tab[aria-selected="true"]:has-text("Browser")')).toHaveCount(1, { timeout: 15000 })
+  const url = /Review: (http:\/\/localhost:\d+)/.exec(said)?.[1] ?? ''
+  const port = url.split(':').pop()
+  const bar = () => page.locator('.url input').inputValue()
+  await expect.poll(bar, { timeout: 10000 }).toMatch(label === 'desktop' ? new RegExp(`^http://localhost:${port}`) : new RegExp(`/preview/${port}`))
+  let text = ''
+  for (let i = 0; i < 40 && !text.includes('Ship the Problems panel'); i++) {
+    await page.waitForTimeout(500)
+    text = label === 'desktop'
+      ? await p.app.evaluate(async ({ BrowserWindow }) => {
+          for (const v of BrowserWindow.getAllWindows()[0].contentView.children) {
+            try { if (v.webContents.getURL().startsWith('http://localhost:439')) return await v.webContents.executeJavaScript('document.body.innerText') } catch { /* not a web view */ }
+          }
+          return ''
+        })
+      : await page.frameLocator('iframe[title="Preview"]').locator('body').innerText().catch(() => '')
+  }
+  await page.screenshot({ path: path.join(shots, `editor-${label}-plannotator-review-in-app-browser.png`) })
+  check(`${label}: a plan opens through the Plannotator review in the app browser`, !!port && text.includes('Ship the Problems panel'), `${await bar()}`)
+  child.kill('SIGTERM')
+  await files()
+}
+
+/** F097: the Problems panel and the Output tab, from the project's own checks. */
+async function problems(page, label, p, tab) {
+  await page.click('.tab:has-text("Files")')
+  await page.locator('.fx .act[aria-label="Problems and output"]').click()
+  await expect(page.locator('.fx .bpanel')).toBeVisible()
+  await expect(page.locator('.fx .bp-none')).toContainText('No check has run yet. Run checks runs node --version')
+  check(`${label}: the panel names the commands and runs nothing before the click`, (await page.evaluate((id) => window.harness.checks.state(id), p.id)).data === null)
+  await page.locator('.fx .bp-run:has-text("Run checks")').click()
+  await expect(page.locator('.fx .bp-state')).toContainText('Failed', { timeout: 60000 })
+  const rows = page.locator('.fx .pb')
+  await expect(rows).toHaveCount(2)
+  const texts = (await rows.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
+  check(`${label}: the Problems panel lists file, line and message from the project's checks`,
+    texts[0].includes("Type 'string' is not assignable to type 'number'.") && texts[0].includes('TS2322') && texts[0].endsWith('bad.ts:2:14') && texts[1].endsWith('bad.ts:6:14'), texts.join(' | '))
+  check(`${label}: the activity bar and the status bar count the problems`,
+    (await page.locator('.fx .act-badge').innerText()) === '2' && (await page.locator('.fx .sb-prob').innerText()).replace(/\s+/g, ' ').trim() === '2 0')
+  await page.screenshot({ path: path.join(shots, `editor-${label}-problems.png`) })
+  await rows.nth(1).click()
+  await expect(tab('src/bad.ts')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.fx .sb-pos')).toContainText('Ln 6, Col 14')
+  check(`${label}: a click on a problem opens the file at its line and column`, (await page.locator('.fx .cm-activeLine').innerText()).includes('export const sum: string'))
+
+  await page.locator('.fx .bp-tabs button:has-text("Output")').click()
+  const out = await page.locator('.fx .bp-body').innerText()
+  check(`${label}: the Output tab shows each command, its exit code and its full text`,
+    out.includes('$ node --version') && /exit 0/.test(out) && /tsc --pretty false -p tsconfig\.json · exit 2/.test(out) && out.includes("src/bad.ts(2,14): error TS2322") && /v\d+\.\d+/.test(out), out.slice(0, 300).replace(/\s+/g, ' '))
+  check(`${label}: a line that is not file:line:col stays in the Output only`, /v\d+\.\d+\.\d+/.test(out) && (await page.locator('.fx .act-badge').innerText()) === '2')
+  // nice -n 10 adds 10 to the niceness of the app, which a check run under nice already raised.
+  const niceness = Number((/^\s*(\d+)\s*$/m.exec(out) ?? [])[1] ?? -1)
+  check(`${label}: a check runs under nice`, niceness >= 10, `niceness ${niceness}`)
+  await page.screenshot({ path: path.join(shots, `editor-${label}-output.png`) })
+
+  // One at a time, with a stop: a slow check, stopped from the panel.
+  const rules = path.join(p.fx.dir, '.factory', 'project.md')
+  const md = await fs.readFile(rules, 'utf8')
+  await fs.writeFile(rules, md.replace(/- Tests: `[^`]+`/, '- Tests: `echo slow check started; sleep 60`'))
+  await page.locator('.fx .bp-run:has-text("Run checks")').click()
+  await expect(page.locator('.fx .bp-run:has-text("Stop")')).toBeVisible()
+  await expect(page.locator('.fx .bp-body')).toContainText('slow check started', { timeout: 10000 })
+  const again = await page.evaluate((id) => window.harness.checks.run(id), p.id)
+  check(`${label}: a second run while one runs is refused`, !again.ok && /run already|Only one check runs at a time/.test(again.error), again.error)
+  await page.screenshot({ path: path.join(shots, `editor-${label}-check-running.png`) })
+  await page.locator('.fx .bp-run:has-text("Stop")').click()
+  await expect(page.locator('.fx .bp-state')).toContainText('Stopped', { timeout: 6000 })
+  check(`${label}: the stop button ends a running check`, (await page.locator('.fx .bp-run:has-text("Run checks")').count()) === 1)
+  await fs.writeFile(rules, md)
 }
 
 async function desktop() {
@@ -505,6 +696,8 @@ async function desktop() {
     const id = crypto.createHash('sha1').update(p.fx.dir).digest('hex').slice(0, 10)
     await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{ id, name: p.fx.name, path: p.fx.dir, kind: 'develop', color: '#6B5CFF', addedAt: Date.now() }]))
     app = await electron.launch({ args: [root], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
+    p.id = id
+    p.app = app
     const page = await app.firstWindow()
     const errors = []
     page.on('pageerror', (e) => errors.push(e.stack || e.message))
@@ -516,6 +709,7 @@ async function desktop() {
     })
     check('desktop: no runtime errors in the page', errors.length === 0, errors.join(' | '))
   } finally {
+    for (const c of p.children) c.kill('SIGTERM')
     if (app) await app.close().catch(() => app.process().kill('SIGKILL'))
     await removeFixture(p.fx)
     await fs.rm(ud, { recursive: true, force: true })
@@ -541,6 +735,7 @@ async function web() {
     const page = await browser.newPage()
     const errors = []
     page.on('pageerror', (e) => errors.push(e.stack || e.message))
+    p.id = id
     await page.goto(`http://127.0.0.1:${port}`)
     await page.locator('input[name="token"]').fill((await fs.readFile(path.join(ud, 'setup-token'), 'utf8')).trim())
     await page.locator('input[name="password"]').fill('editor-check-test-password')
@@ -556,6 +751,7 @@ async function web() {
     const own = errors.filter((e) => !e.includes('requestMode'))
     check('web: no runtime errors in the page', own.length === 0, own.join(' | '))
   } finally {
+    for (const c of p.children) c.kill('SIGTERM')
     if (browser) await browser.close()
     if (server && server.exitCode === null) {
       const ended = new Promise((resolve) => server.once('exit', resolve))

@@ -12,7 +12,8 @@ import '../editor/editor.css'
 import { EditorPane } from '../editor/Pane'
 import { Review } from '../editor/Review'
 import { ChangesView } from '../editor/Changes'
-import { OutlineView, SearchView, TreeView } from '../editor/Side'
+import { OutlineView, SearchView, TreeView, mergeDir, shownDirs } from '../editor/Side'
+import { ProblemsPanel, toggleProblems, useChecks } from '../editor/Problems'
 import { FileTag, Ic, Status, initials } from '../editor/bits'
 import { marksField, reportCursor, stepChange } from '../editor/cm'
 import { mapToOld } from '../editor/diff'
@@ -33,6 +34,7 @@ import {
   save_pref,
   say,
   setMode,
+  warn,
   showLineHistory,
   split,
   textOf,
@@ -57,12 +59,42 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
   const pendingFile = useStore((x) => x.pendingFile)
   const set = useStore((x) => x.set)
   const [tree, setTree] = useState<FileNode[]>([])
+  useChecks(s)
 
   useEffect(() => {
     void window.harness.files.tree(project.id).then((r) => {
       if (r.ok) setTree(r.data)
     })
   }, [project.id])
+
+  // The tree follows the disk. A folder's mtime changes when a file in it is made, renamed or
+  // deleted, so each second the folders on screen are stamped, and a folder that changed is
+  // read again. That shows a change in about a second, with no reopen.
+  const treeRef = useRef(tree)
+  treeRef.current = tree
+  useEffect(() => {
+    const seen: Record<string, number | null> = {}
+    let busy = false
+    const t = setInterval(async () => {
+      if (document.hidden || busy || s.side !== 'explorer' || !treeRef.current.length) return
+      busy = true
+      try {
+        const dirs = shownDirs(treeRef.current, s.open)
+        const r = await window.harness.files.stamps(project.id, dirs)
+        if (!r.ok) return
+        for (const dir of dirs) {
+          const before = seen[dir]
+          seen[dir] = r.data[dir] ?? null
+          if (before === undefined || before === seen[dir] || seen[dir] === null) continue
+          const fresh = await window.harness.files.tree(project.id, dir, 0)
+          if (fresh.ok) setTree((cur) => mergeDir(cur, dir, fresh.data))
+        }
+      } finally {
+        busy = false
+      }
+    }, 1000)
+    return () => clearInterval(t)
+  }, [project.id, s])
 
   // Git and the disk change under the editor: agents write while you read.
   useEffect(() => {
@@ -75,11 +107,12 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
     return () => clearInterval(t)
   }, [s])
 
-  // A file named from outside this tab (the strip's memory and credentials links) opens once.
+  // A file named from outside this tab (the strip, the Board, Artifacts, Source Control)
+  // opens once, at its line when one is known.
   useEffect(() => {
     if (!pendingFile) return
     set('pendingFile', null)
-    void openFile(s, pendingFile)
+    void openFile(s, pendingFile.path, pendingFile.line ? { line: pendingFile.line } : {})
   }, [pendingFile, s, set])
 
   useEffect(() => {
@@ -98,11 +131,18 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
       } else if (e.key === '\\') {
         e.preventDefault()
         split(s)
+      } else if (k === 'j' && !e.shiftKey) {
+        e.preventDefault()
+        toggleProblems(s)
+      } else if (k === 'p') {
+        // Go to file and Run a command: both are the palette, which finds files by name.
+        e.preventDefault()
+        set('palette', true)
       }
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
-  }, [s])
+  }, [s, set])
 
   const pending = (s.changes?.files ?? []).filter((f) => !isReviewed(s, f.path)).length
 
@@ -127,6 +167,11 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
               {v === 'changes' && pending > 0 && <span className="act-count">{pending}</span>}
             </button>
           ))}
+          <span className="spacer" />
+          <button className="act" aria-pressed={s.panel} title="Problems and output (Cmd+J)" aria-label="Problems and output" onClick={() => toggleProblems(s)}>
+            <Ic name="panel" size={18} />
+            <span className="act-badge">{s.checks ? s.checks.problems.length : ''}</span>
+          </button>
         </nav>
         {s.side && (
           <aside className="side" aria-label="Side panel">
@@ -142,6 +187,7 @@ export function FilesPanel({ project }: { project: Project }): React.JSX.Element
               <GroupView key={i} s={s} gi={i} project={project} />
             ))}
           </div>
+          {s.panel && <ProblemsPanel s={s} />}
         </div>
       </div>
       <StatusBar s={s} />
@@ -448,7 +494,7 @@ function menuItems(s: Session, gi: number, doc: Doc | null, project: Project): I
         if (!view || !doc) return
         const l = view.state.doc.lineAt(view.state.selection.main.head).number - 1
         const old = mapToOld(view.state.field(marksField).m.hunks, l)
-        if (old < 0 || !doc.head) return say('This line is not committed yet, so it has no history.')
+        if (old < 0 || !doc.head) return warn('This line is not committed yet, so it has no history.')
         void showLineHistory(s, doc.path, old + 1)
       },
     },
@@ -456,11 +502,11 @@ function menuItems(s: Session, gi: number, doc: Doc | null, project: Project): I
     { label: s.wrap ? 'Turn word wrap off' : 'Turn word wrap on', run: () => { s.wrap = !s.wrap; save_pref('editor.wrap', s.wrap); emit(s) } },
     { label: s.minimap ? 'Hide the minimap' : 'Show the minimap', run: () => { s.minimap = !s.minimap; save_pref('editor.minimap', s.minimap); emit(s) } },
     { label: 'Open elsewhere', off: !doc || doc.deleted, run: () => doc && void window.harness.files.open(project.id, doc.path) },
-    ...(canReveal() ? [{ label: 'Reveal in Finder', off: !doc || doc.deleted, run: () => doc && void window.harness.files.reveal(project.id, doc.path).then((r) => !r.ok && say(r.error)) }] : []),
+    ...(canReveal() ? [{ label: 'Reveal in Finder', off: !doc || doc.deleted, run: () => doc && void window.harness.files.reveal(project.id, doc.path).then((r) => !r.ok && warn(r.error)) }] : []),
     {
       label: 'Copy path',
       off: !doc,
-      run: () => doc && void navigator.clipboard.writeText(`${project.path}/${doc.path}`).then(() => say('Path copied'), () => say('The clipboard is not available here.')),
+      run: () => doc && void navigator.clipboard.writeText(`${project.path}/${doc.path}`).then(() => say('Path copied'), () => warn('The clipboard is not available here.')),
     },
     { label: 'Close all tabs', off: !s.groups[gi].tabs.length, run: () => [...s.groups[gi].tabs].forEach((p) => closeTab(s, gi, p)) },
   ]
@@ -523,6 +569,7 @@ function Menu({ anchor, close, items, left = false }: { anchor: HTMLElement; clo
 
 function Empty({ s }: { s: Session }): React.JSX.Element {
   const recent = s.recent.slice(0, 5)
+  const palette = (): void => useStore.getState().set('palette', true)
   return (
     <div className="g-main">
       <div className="g-state scroll">
@@ -531,13 +578,13 @@ function Empty({ s }: { s: Session }): React.JSX.Element {
             <Ic name="files" size={20} />
           </div>
           <h3>No file open</h3>
-          <p>Pick a file from the tree. Markdown opens as a page, with a switch to edit it.</p>
+          <p>Pick a file from the tree, or go to one by name.</p>
           <div className="launch">
             {(
               [
-                ['Show the file tree', 'Cmd+B', () => { s.side = 'explorer'; emit(s) }],
-                ['Search in all files', 'Shift+Cmd+F', () => { s.side = 'search'; s.focusSearch++; emit(s) }],
-                ['Show changes', '', () => { s.side = 'changes'; s.changesTab = 'changes'; emit(s) }],
+                ['Go to file', '⌘P', palette],
+                ['Search in all files', '⇧⌘F', () => { s.side = 'search'; s.focusSearch++; emit(s) }],
+                ['Run a command', '⇧⌘P', palette],
               ] as const
             ).map(([l, k, run]) => (
               <button key={l} className="launch-row" onClick={run}>
@@ -664,6 +711,7 @@ function StatusBar({ s }: { s: Session }): React.JSX.Element {
   const live = (s.changes?.files ?? []).filter((f) => f.by?.live).sort((a, b) => b.by!.at.localeCompare(a.by!.at))[0]
   const doc = curDoc(s)
   const edit = !!doc && doc.text && !!g.cur && modeOf(s, s.active, g.cur).kind === 'edit' && !doc.deleted
+  const errors = s.checks?.problems.filter((p) => p.sev === 'err').length ?? 0
   return (
     <footer className={`sbar${doc?.text ? '' : ' no-doc'}`}>
       <div className="sb-left">
@@ -672,6 +720,18 @@ function StatusBar({ s }: { s: Session }): React.JSX.Element {
             <Ic name="branch" size={12} />
             {s.changes.branch}
           </span>
+        )}
+        {s.checks && (
+          <button
+            className="sb-i sb-prob"
+            title={`${errors} errors, ${s.checks.problems.length - errors} warnings. Show the list (Cmd+J)`}
+            onClick={() => toggleProblems(s)}
+          >
+            <Ic name="err" size={12} />
+            {errors}&nbsp;
+            <Ic name="warn" size={12} />
+            {s.checks.problems.length - errors}
+          </button>
         )}
         {live && (
           <button className="sb-i sb-live" title="Open the file and watch" onClick={() => void openFile(s, live.path)}>
