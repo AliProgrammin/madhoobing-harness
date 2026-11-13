@@ -24,6 +24,9 @@ Read this before writing or editing a ticket or a milestone. The loop itself doe
   proof the wait ended, and it prints the question it cleared.
 - **`owner`** is `agent` unless a person holds the work. `next` returns only agent-owned tickets,
   and `next --as <who>` is how the holder gets theirs back.
+- **`serves`** names the lines of `.factory/brief.md` that the ticket serves: `serves: [R1, R3]`,
+  or `serves: outside`. It is there only in a project with a brief. Set it with
+  `./factory ticket new "<title>" --serves R1,R3`. A line that is not in the brief is refused.
 - **`milestone`** must already exist. `./factory milestone new "<title>"` creates one; an unknown id
   is refused. A milestone can name the tickets it truly needs in its own `requires:` list.
 

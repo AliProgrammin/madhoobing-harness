@@ -365,6 +365,14 @@ test("F059: the marketing agreement imports project.md too", (t) => {
   assert.ok(fs.existsSync(path.join(dir, ".factory/project.md")));
 });
 
+test("B065: a stopped subagent does not stop the goal", () => {
+  const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
+  assert.match(agreement, /When a subagent stalls, dies or is stopped, send it one message to resume/);
+  assert.match(agreement, /Then respawn it once with the same brief\. Then do the work yourself and say so\./);
+  assert.match(agreement, /A stopped agent does not stop the goal: only the user's word or `\.\/factory pause` does/);
+  assert.match(agreement, /Do not wait to ask about it/);
+});
+
 test("F089: a plan goes through the plan-review skill, and approval waits for the open page", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
   assert.match(agreement, /Open the `grill` skill first/);

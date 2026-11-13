@@ -25,13 +25,16 @@ Check tool availability without spending credits or changing accounts. A draft n
 Before the handoff, collect each account step, credential and test login the agreed work needs.
 Check that each access can renew itself without the user.
 
-Present the smallest useful option first, then larger ones, and your recommendation. Ask
+Present the smallest useful option first, then larger ones. Recommend the smallest option.
+Recommend a larger one only when a named line of the brief needs it, and name that line. Ask
 remaining questions in one short batch. Order, priority and reversible choices get a default,
 recorded with `factory memory add`, not a question.
 Resolve conflicting claims before using them. Missing data stays unknown. Keep company facts
 separate from examples and assumptions. Save durable decisions with `factory memory add`.
 
-Agree the brief in chat. Save it in the ticket or campaign folder. For creative work, show a local
+Agree the brief in chat. Write the request in the user's words with `./factory brief set`, and
+give each ticket `--serves` with its brief lines. A ticket outside the brief goes to the user in one
+batch. Save the rest of the brief in the ticket or campaign folder. For creative work, show a local
 preview or concept when it will help the user choose. No hosted review page or Plannotator setup is required.
 
 Write observable Done-when lines with the deliverable and its check. A plan needs supported

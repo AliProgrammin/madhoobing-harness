@@ -154,6 +154,7 @@ const PATHS = {
   tickets: `${HOME}/tickets/`,
   milestones: `${HOME}/milestones/`,
   memory: `${HOME}/memory.md`,
+  brief: `${HOME}/brief.md`,
   memoryArchive: `${HOME}/memory-archive.md`,
   artifacts: `${HOME}/artifacts/`,
   plans: `${HOME}/plans/`,
@@ -204,9 +205,9 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1266,6 +1267,8 @@ function readTickets(root) {
         // Which session is building it, recorded by `ticket move <id> in-progress`. Empty on a
         // ticket moved with no session identity in the environment.
         session: String(data.session || "").trim(),
+        // The brief lines this ticket serves, uppercased: R1, R3, or OUTSIDE.
+        serves: asList(data.serves).flatMap((s) => String(s).split(",")).map((s) => s.trim().toUpperCase()).filter(Boolean),
         status,
         file,
         path: path.relative(root, full),
@@ -1854,13 +1857,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "40";
+const VERSION = "41";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  41: "The brief is a file and each ticket names the line it serves; size is a number in the report and a target can shrink it; a new decision lists the open tickets that name it; verify ids finds board ids in product text; a stopped helper agent does not stop the goal.",
   40: "An agent opens the plan-review skill before it shows a plan, asks for approval only on the open page, and a direct plannotator annotate is sent to the skill command",
   39: "A browser task goes to the headless browser of browser-qa. The agent never asks the user to connect a browser extension.",
   38: "The push count of a session changes only with its own tickets: a close or a release by another session does not reset it. A session that moves a ticket to in-review or done puts its id on it. The help of pause and next says who lifts a pause. The guard refuses a kill of the PIDs that pgrep or pidof finds.",
@@ -2018,6 +2022,7 @@ function layout() {
     tickets: `${PATHS.tickets}{${STATUSES.join(",")}}/`,
     milestones: PATHS.milestones,
     memory: PATHS.memory,
+    brief: PATHS.brief,
     artifacts: PATHS.artifacts,
     plans: PATHS.plans,
     agents: PATHS.agents,
@@ -2474,6 +2479,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "79751f79fc080bf4a625f27f641b95dcb7dca7045c7bec0cbb438c7be5c89dd4", // basic
   "7e51683c09e11d49ec74d6c0dcaa7d72772c5b421a8434f67a0e37618e6b24d7", // basic
   "7f40201fb7ae83d72e6af3eaeae60c4f0cff127727933de2cb73c093f108c7de", // basic
+  "8092a3c335ea6c91ee22246be19ab730f08db0bca709b6580a6fead5e2763a8c", // basic
   "83d87bcafc5e403aca13028b0c4e77f9df9debd8f3d77d186217e86a9c803e08", // basic
   "869558e094a289565c65a45b418e246fad9fc1166ebe0f21c068a537f8186f81", // basic
   "877bf371c8e89939383bd6e08fd9e8fca4a644d51506d4772448c382aca22b17", // basic
@@ -2513,6 +2519,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "8c3f77172a92a74daf7890900e2a51320c01298fcad1f37121c9c010d893af2e", // marketing
   "97c4c7c527487752de80cff2736d79879269fbd3c57bb2bff63585a3b275c121", // marketing
   "9944765aec68f14873870afd32b4c44379ec72883838f44f18d9f34ea84842b9", // marketing
+  "a4e971e043e4f76d0ba2af30b91656f55fc9ab77183d8b178afc3f735e32a1e1", // marketing
   "a77817e4a61df79f337801a9e3007abe7f6df2dcb02e42564a10530d82a7d96d", // marketing
   "c150d7ffd9efc2aba0330ae01fd3042cb963fa4befde64a38539b117979c1e90", // marketing
   "c24bd4c89c88150923bc048d78f8729861bfd342025dc3cf1bf73cd7e7accd9d", // marketing
@@ -2526,92 +2533,93 @@ const SHIPPED_AGREEMENT_LINES = [
   "004b95b451e8", "00c13f1faa9a", "010d4111368d", "016398c67852", "017378da834c", "017571b90d67",
   "017ce1a87459", "018a37cfa0c8", "0219d79fc956", "022adb205c7c", "023380a4dc6a", "0295c1c9b127",
   "02b1e3edf14b", "03af4f002d1f", "04a8989a57ac", "0516d1aa6de4", "052f1046f2ea", "053f161722cf",
-  "05fd1a38b84d", "06604f6958c4", "06623d071797", "066b425963c7", "069c9e5f7e4d", "069e701d246c",
-  "06cd57ae58ea", "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60", "07a5c4d42eac", "07f445af7a65",
-  "086909a7c65e", "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b", "08b9ee82f5dc",
-  "09127585bdc0", "09dcec3685fb", "0a0635195048", "0a0c9cd73ddb", "0a458c7a222f", "0a470b5fb347",
-  "0a70c21580b9", "0add9aeff7e0", "0c47d1096eb6", "0cfb94b42c78", "0d3ea2dbdb55", "0d9f56b3eb29",
-  "0da462b2d4df", "0e2efafdecbd", "0e8ff1a68979", "0f550a6c19e0", "0f79bec49551", "0f8cad1af12b",
-  "0f93d83d86f6", "0fd05b85433e", "100012fc9a45", "102f27a7750b", "10308bf9117e", "103bdfabf175",
-  "103be7378994", "104bd0bc1bc2", "10573df624f8", "10cded5550ab", "111bd265e1f3", "119cc4ae7652",
-  "11cbe17d7f6f", "1252fc1bc4cd", "125ccafc4f5e", "129f43ef6508", "12e0eecad06e", "1308d33b1bb0",
-  "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d", "1567745c91fc",
-  "1574b4af6b59", "158a08841571", "1618da78d5ac", "1630915b3857", "163b8dfd8fcb", "1688396d8b7d",
-  "16d5cf78f49f", "16de9763907d", "171cc2216979", "178e96a4e02a", "17a6856d1e2e", "182154c8449b",
-  "182fe4f3da6d", "18fa8493d63d", "19420a5fc51d", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282",
-  "1a1728c801f5", "1a70283b149a", "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b8976b77bc7",
-  "1c435645d462", "1c4b4c57d430", "1c70d0d766e2", "1c961613d009", "1ca50efaf5a8", "1d322968da5d",
-  "1d626b621818", "1e38c8f320bd", "1e5d60663879", "1e60a2222318", "1e639c2bac75", "1f723ca6fec6",
-  "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43",
-  "20b2d6f08ca2", "20c4d9650176", "214f460d7e96", "21d9982a4e95", "2270e122092d", "22c499257757",
-  "22c8a009b6b3", "231739e95a46", "250787050e48", "25247689b427", "263ab8494ac0", "26412017d54b",
-  "26613def45eb", "26ceca0bcfd0", "2705ed21cf20", "27110d95d274", "273592289d94", "274eb8ce6221",
-  "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286d0b0d9c6a", "28b1d2bd6d05", "28ced4006b33",
-  "290e73eef969", "2996964bfd91", "299ce2092012", "29c64c163fa0", "29cefd6d863d", "29f166bdc706",
-  "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f", "2b5142e00d63", "2b5cea34c656",
-  "2b70652b15c3", "2c75637e23e7", "2d40da3289bf", "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3",
-  "2ed5bb6cdcad", "2f1257147a0a", "2f6cbac7aaf0", "2f791d48fa5e", "2fa950609d6e", "2fb773ec693c",
-  "2fc36904441d", "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9",
-  "30c7ee2ea341", "3119490fedce", "314a283090a3", "31a54244b090", "31bbb3f77fb8", "32025ce1897a",
-  "320cfb26a66b", "32461c51167d", "3262f71bd3cb", "327b573ef100", "32a8e4105a3d", "32e763fa6e00",
-  "3312ae4018b5", "33c23e68c076", "33f7512d26ed", "349dd8a5ae15", "3540a2e1d3af", "35afa0867c83",
-  "35bf276abd22", "35e3c83bbebd", "35eb4a7e17e7", "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5",
-  "37c2efa2fc8b", "37f450494a8e", "3863391941b2", "387615c72f8f", "388575c0503a", "38dc870f533c",
-  "396e02937487", "398310461c69", "3a1004523950", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53",
-  "3befed8c86ba", "3c49e6dd317a", "3cb9773519a3", "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1",
-  "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3eb5228977e5", "3ec1b262a2be",
-  "3f460fcefe84", "3f76840cffac", "408939834968", "409bfbde6b2b", "41183f16acc1", "41230308174e",
-  "4205124c97a0", "420e9b5a2886", "4267b732ae4f", "42ca0eee7d5b", "42eedc3cef11", "439cd4f704f2",
-  "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4", "449c48de3952", "44e679bb5a32",
-  "4535553576e1", "45459c0945dd", "4597158c6ee6", "45cfde32ede4", "46a4a8d65e69", "46b4b8950f37",
-  "46e4cca7d70b", "46f7b11836aa", "4708affb2a97", "47dd403b295f", "47efa2d3c457", "488f437f115c",
-  "48e27e80417c", "48e649901d1b", "49065325ade5", "49351ecbbaf9", "49691191b2e0", "4973d7445f56",
-  "49885e09924b", "4a117c3cefba", "4a3af51ea5e9", "4a63d1621b1e", "4a79f7031284", "4a9333a07a44",
-  "4ab6b87da575", "4b886229c3bb", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413",
-  "4cf1d2127e37", "4d35f2616768", "4dae949ccfe8", "4e8774561a7d", "4ed88df38b9c", "4f233e714315",
-  "4f9df3196791", "4fea7aa3ab24", "502cd03c2759", "50a254ff4205", "50c055f19d7b", "514284a5c749",
-  "51b55436c4ce", "51f0e4b3954c", "52273061c023", "5231de6b935c", "524b0896f399", "52a009225e33",
-  "536691597cd5", "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "557a5784825b", "557dde286df5",
-  "55a1d829ffcf", "562081e90ea8", "563eca720163", "56ba313a9217", "575a9fc439b2", "57b25a6606ef",
-  "57e9680c9b42", "580d4ca93b5e", "58381c9ac038", "585ac3dab4ce", "585b13441c47", "58aa89f73000",
-  "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "598335250e11", "5a076e047b78",
-  "5a122b73578b", "5a7ef0280d90", "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e",
-  "5c12cef16050", "5c3e156e908e", "5c733789efb6", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8",
-  "5d661f13f5c9", "5d73f1558b44", "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca",
-  "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091", "5fc121a74d6d", "5fdcfe7b04a5",
-  "60269f0674f3", "607c2e689f0c", "60cfde6b5b14", "60f730bc46b3", "610a6a74739e", "610d568cc9b6",
-  "615db1e9f441", "61e06e3ae86b", "61e98a40e291", "626aed294d65", "6314876b71b0", "63a853665623",
-  "63d3e0c126dd", "64276567e3f3", "643241e0fa66", "645b253cff2b", "645dddc3ad40", "64f327ce1242",
-  "650a45aca300", "65223164a5a7", "6556725fd52d", "65800ace6f14", "65826f9de27c", "65cc3f493cd4",
-  "65d6246f850d", "662f087d4939", "66415173fd24", "666ae7354c21", "669123005658", "669722191722",
-  "68892c98d0c3", "68b9d81ec4b1", "68d42ad0e958", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b",
-  "6a2fc7fa400c", "6a84f194d250", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f",
-  "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3",
-  "6d41f94b9ccb", "6d4e36a7d64c", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77", "6e8a09cbed17",
-  "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6fc4d4042187", "70b6ec178a6b", "70f185174468",
-  "714e5aac2ba8", "720f904dcaf0", "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8",
-  "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "743be744ac24", "745006c98cc8", "747e2f8e6933",
-  "74ab31748f3c", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d", "75b78ea66b91", "75da855fbf31",
-  "7690d74d87b9", "76b4aedfcf98", "77388329f3db", "777aabc41766", "77d5336e75f4", "7856b83d2a18",
-  "7880782ba5f1", "79836cfa9c73", "79d502ddb7fb", "79e8747457c8", "7ac539fc8371", "7b1b4ac838c4",
-  "7b3d4830d928", "7bd0019699d0", "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7dc81e159328",
-  "7de494ccb416", "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b", "7edee847f5bd", "7ee2adec9382",
-  "7eeceee94969", "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9",
-  "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c",
-  "83d3457f4571", "84142f394dbc", "84165dddc091", "841cb63d677f", "848887267657", "8509faa003a8",
-  "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86ef094532e5",
-  "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b", "8841e821e155", "88bb8d83f03b",
-  "88e826630b9d", "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659",
-  "8a29a1a5ebc8", "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1",
-  "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cc805a89168",
-  "8cc885a440e2", "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2",
-  "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798",
-  "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02",
-  "923cf0199737", "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b",
-  "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c",
-  "94b4eaf0996e", "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5",
-  "9629b57aa25c", "969420caf53a", "96aefb8a0fe9", "96c2ca59be94", "97335d5f60bc", "9749c68e545a",
-  "9761f076aeb5", "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66", "983816d149b9",
+  "05fd1a38b84d", "06604f6958c4", "06623d071797", "066b425963c7", "06774721be52", "069c9e5f7e4d",
+  "069e701d246c", "06cd57ae58ea", "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60", "07a5c4d42eac",
+  "07f445af7a65", "086909a7c65e", "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b",
+  "08b9ee82f5dc", "09127585bdc0", "09dcec3685fb", "0a0635195048", "0a0c9cd73ddb", "0a458c7a222f",
+  "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0", "0c47d1096eb6", "0cfb94b42c78", "0d3ea2dbdb55",
+  "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd", "0e8ff1a68979", "0f550a6c19e0", "0f79bec49551",
+  "0f8cad1af12b", "0f93d83d86f6", "0fd05b85433e", "100012fc9a45", "102f27a7750b", "10308bf9117e",
+  "103bdfabf175", "103be7378994", "104bd0bc1bc2", "10573df624f8", "10cded5550ab", "111bd265e1f3",
+  "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "125ccafc4f5e", "129f43ef6508", "12e0eecad06e",
+  "1308d33b1bb0", "1351891d5985", "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9", "1492549c5468",
+  "14dac1e3bf7d", "1567745c91fc", "1574b4af6b59", "158a08841571", "1618da78d5ac", "1630915b3857",
+  "163b8dfd8fcb", "1640d3b6f7f8", "1688396d8b7d", "16d5cf78f49f", "16de9763907d", "171cc2216979",
+  "178e96a4e02a", "17a6856d1e2e", "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "19420a5fc51d",
+  "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a70283b149a", "1a9b9e904213",
+  "1aec0be76c08", "1b01f2de33cd", "1b8976b77bc7", "1c435645d462", "1c4b4c57d430", "1c70d0d766e2",
+  "1c961613d009", "1ca50efaf5a8", "1d322968da5d", "1d626b621818", "1e38c8f320bd", "1e5d60663879",
+  "1e60a2222318", "1e639c2bac75", "1f723ca6fec6", "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da",
+  "200170d079b4", "201b0d4823af", "203ba213de43", "20b2d6f08ca2", "20c4d9650176", "214f460d7e96",
+  "21d9982a4e95", "2270e122092d", "22c499257757", "22c8a009b6b3", "231739e95a46", "250787050e48",
+  "25247689b427", "263ab8494ac0", "26412017d54b", "26613def45eb", "26ceca0bcfd0", "2705ed21cf20",
+  "27110d95d274", "273592289d94", "274eb8ce6221", "276d7dccb414", "27d2fc081b4b", "27f4302b00de",
+  "286d0b0d9c6a", "28b1d2bd6d05", "28ced4006b33", "290e73eef969", "2996964bfd91", "299ce2092012",
+  "29c64c163fa0", "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334",
+  "2b1b1570e82f", "2b5142e00d63", "2b5cea34c656", "2b70652b15c3", "2c75637e23e7", "2d40da3289bf",
+  "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f6cbac7aaf0",
+  "2f791d48fa5e", "2fa950609d6e", "2fb773ec693c", "2fc36904441d", "3006ed5681b7", "309ff1255ea5",
+  "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce", "314a283090a3",
+  "31a54244b090", "31bbb3f77fb8", "32025ce1897a", "320cfb26a66b", "32461c51167d", "3262f71bd3cb",
+  "327b573ef100", "32a8e4105a3d", "32e763fa6e00", "3312ae4018b5", "33c23e68c076", "33f7512d26ed",
+  "349dd8a5ae15", "3540a2e1d3af", "35afa0867c83", "35bf276abd22", "35e3c83bbebd", "35eb4a7e17e7",
+  "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5", "37c2efa2fc8b", "37f450494a8e", "3863391941b2",
+  "387615c72f8f", "388575c0503a", "38dc870f533c", "396e02937487", "398310461c69", "3a1004523950",
+  "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a", "3cb9773519a3",
+  "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1", "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11",
+  "3e21dcc28b66", "3eb5228977e5", "3ec1b262a2be", "3f460fcefe84", "3f76840cffac", "408939834968",
+  "409bfbde6b2b", "41183f16acc1", "41230308174e", "4205124c97a0", "420e9b5a2886", "4267b732ae4f",
+  "42ca0eee7d5b", "42eedc3cef11", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822",
+  "446e67cce0a4", "449c48de3952", "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6",
+  "45cfde32ede4", "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b", "46f7b11836aa", "4708affb2a97",
+  "47dd403b295f", "47efa2d3c457", "488f437f115c", "48e27e80417c", "48e649901d1b", "49065325ade5",
+  "49351ecbbaf9", "49691191b2e0", "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9",
+  "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4b886229c3bb", "4be1247f5e9f",
+  "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413", "4cf1d2127e37", "4d35f2616768", "4dae949ccfe8",
+  "4e8774561a7d", "4ed88df38b9c", "4f233e714315", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759",
+  "50a254ff4205", "50c055f19d7b", "514284a5c749", "51b55436c4ce", "51f0e4b3954c", "52273061c023",
+  "5231de6b935c", "524b0896f399", "52a009225e33", "536691597cd5", "54b24376ee17", "54cb547f7113",
+  "54ef78fdeefc", "557a5784825b", "557dde286df5", "55a1d829ffcf", "562081e90ea8", "563eca720163",
+  "569a67f5fb03", "56ba313a9217", "575a9fc439b2", "57b25a6606ef", "57e9680c9b42", "580d4ca93b5e",
+  "58381c9ac038", "585ac3dab4ce", "585b13441c47", "58aa89f73000", "58eb1abed046", "5904f337a98c",
+  "590eb91ebc9d", "5916e13cb1ca", "598335250e11", "5a076e047b78", "5a122b73578b", "5a7ef0280d90",
+  "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e",
+  "5c733789efb6", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9", "5d73f1558b44",
+  "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca", "5e44322cb6fd", "5e52d1556662",
+  "5f49d0143bd1", "5f7b2fc69091", "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c",
+  "60cfde6b5b14", "60f730bc46b3", "610a6a74739e", "610d568cc9b6", "615db1e9f441", "61e06e3ae86b",
+  "61e98a40e291", "626aed294d65", "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3",
+  "643241e0fa66", "645b253cff2b", "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7",
+  "6556725fd52d", "65800ace6f14", "65826f9de27c", "65cc3f493cd4", "65d6246f850d", "662f087d4939",
+  "66415173fd24", "666ae7354c21", "669123005658", "669722191722", "68892c98d0c3", "68b9d81ec4b1",
+  "68d42ad0e958", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250",
+  "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872",
+  "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb", "6d4e36a7d64c",
+  "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8",
+  "6f25aa29d991", "6fc4d4042187", "70b6ec178a6b", "70f185174468", "714e5aac2ba8", "720f904dcaf0",
+  "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b",
+  "73e869f54b48", "743be744ac24", "745006c98cc8", "747e2f8e6933", "74ab31748f3c", "74d952e7e7b2",
+  "755a66b95cef", "755e53e0fa9d", "75b78ea66b91", "75da855fbf31", "7690d74d87b9", "76b4aedfcf98",
+  "77388329f3db", "777aabc41766", "77d5336e75f4", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73",
+  "79b6b7dde584", "79d502ddb7fb", "79e8747457c8", "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928",
+  "7bd0019699d0", "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7dc81e159328", "7de494ccb416",
+  "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b", "7edee847f5bd", "7ee2adec9382", "7eeceee94969",
+  "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4",
+  "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c", "83d3457f4571",
+  "84142f394dbc", "84165dddc091", "841cb63d677f", "848887267657", "8509faa003a8", "85137cb42822",
+  "851934486978", "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86ef094532e5", "86f416e2e063",
+  "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b", "8841e821e155", "88bb8d83f03b", "88e826630b9d",
+  "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8",
+  "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc",
+  "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cc805a89168", "8cc885a440e2",
+  "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e3efd8a3990",
+  "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798", "9062cc2044ae",
+  "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02", "923cf0199737",
+  "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b", "9336b1bcc087",
+  "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c", "94b4eaf0996e",
+  "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c",
+  "969420caf53a", "96aefb8a0fe9", "96c2ca59be94", "97335d5f60bc", "9749c68e545a", "9761f076aeb5",
+  "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66", "98208000663b", "983816d149b9",
   "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054", "99ad135b9480", "99d56b8811d8",
   "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5",
   "9ba1f528bf24", "9bbc06c2a568", "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7",
@@ -2663,16 +2671,16 @@ const SHIPPED_AGREEMENT_LINES = [
   "eafc6a0a1c27", "eb86b537bea4", "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0",
   "ec71f1f20574", "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada", "ee1174ec5e3e",
   "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8", "eeaabbb0dde6", "ef0181b6eaec",
-  "ef3505cad548", "ef47f3b27067", "efce407da382", "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547",
-  "f0af98efcf60", "f170241e5345", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d",
-  "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f2b90654c798", "f323e48c69e6",
-  "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b7f6e7adfe", "f3cd38ac23b7", "f42a49d1e1e6",
-  "f48bb8f0553d", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa", "f633e29fc989",
-  "f6410b268710", "f69735ea7e02", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c",
-  "f7e951976ebb", "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f91162c05f2c", "f93d8682a62c",
-  "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b", "fd3e697324fb",
-  "fd48ae99e332", "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c",
-  "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
+  "ef3505cad548", "ef3d5106db11", "ef47f3b27067", "efce407da382", "efd125ebfdcb", "f02c16ab546a",
+  "f0701cdc9547", "f0af98efcf60", "f170241e5345", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae",
+  "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f2b90654c798",
+  "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b7f6e7adfe", "f3cd38ac23b7",
+  "f42a49d1e1e6", "f48bb8f0553d", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa",
+  "f633e29fc989", "f6410b268710", "f69735ea7e02", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a",
+  "f7a32a448f3c", "f7e951976ebb", "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f91162c05f2c",
+  "f93d8682a62c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b",
+  "fd3e697324fb", "fd48ae99e332", "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d",
+  "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
 ];
 // </generated>
 
@@ -3755,6 +3763,20 @@ function cmdTicketNew(root, positional, flags) {
   oneLine(flags.owner, "--owner");
   oneLine(flags.milestone, "--milestone");
   oneLine(flags["blocked-by"], "--blocked-by");
+  oneLine(flags.serves, "--serves");
+
+  // The brief lines the ticket serves. Only a project with a brief writes the line at all.
+  const brief = readBrief(root);
+  const serves = String(flags.serves || "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+  const unknown = serves.filter((s) => s !== "OUTSIDE" && !brief?.some((l) => l.id === s));
+  if (unknown.length) {
+    fail("unknown-brief-line", brief
+      ? `${unknown.join(", ")} ${unknown.length === 1 ? "is" : "are"} not a line of ${PATHS.brief}`
+      : `${PATHS.brief} does not exist, so ${unknown.join(", ")} names no line of it`, { command: `${FACTORY} brief` });
+  }
+  if (serves.includes("OUTSIDE") && serves.length > 1) fail("bad-args", "--serves takes brief lines or outside, not both");
+  const servesLine = !brief && !serves.length ? null
+    : `serves:${serves.includes("OUTSIDE") ? " outside" : serves.length ? ` [${serves.join(", ")}]` : ""}`;
 
   const typeKey = (flags.type || "feature").toLowerCase();
   const letter = TYPES[typeKey];
@@ -3804,6 +3826,7 @@ function cmdTicketNew(root, positional, flags) {
       `blocked-by: [${blockedBy.join(", ")}]`,
       "waiting-on:",
       `owner: ${owner}`,
+      ...(servesLine ? [servesLine] : []),
       "---",
     ].join("\n");
 
@@ -3826,7 +3849,7 @@ One sentence on what has to become true.
 
     const after = [
       ...tickets,
-      { id, title, milestone, blockedBy, owner, status: "todo", path: rel, waitingOn: "" },
+      { id, title, milestone, blockedBy, owner, serves, status: "todo", path: rel, waitingOn: "" },
     ];
     const { open, done } = boardCounts(after);
     // A board that only grows since work was last handed out is worth one gentle line.
@@ -4520,16 +4543,28 @@ function cmdReport(root, positional, flags) {
     });
   }
   const ticket = flags.ticket ? String(flags.ticket).toUpperCase() : null;
+  // Counts the user reads in the report: the size, the work outside the brief, and the board
+  // ids in product text. Each one is a fact to weigh, not a verdict.
+  const tickets = readTickets(root);
+  const brief = briefStanding(root, tickets);
+  const size = productSize(root);
+  const ids = productTextIds(root);
+  const facts = [
+    ...(size ? [`Size: ${sizeLine(size, sizeNumbers(root))}`] : []),
+    ...(brief?.outside ? [`${plural(brief.outside, "open ticket")} ${brief.outside === 1 ? "is" : "are"} outside the brief and ${brief.outside === 1 ? "waits" : "wait"} for your yes: ${brief.tickets.join(", ")}`] : []),
+    ...(brief?.noTicket ? [`${plural(brief.noTicket, "line")} of the brief ${brief.noTicket === 1 ? "has" : "have"} no ticket: ${brief.lines.join(", ")}`] : []),
+    ...(ids.length ? [`${plural(ids.length, "board id")} in product text: ${FACTORY} verify ids`] : []),
+  ];
   const block = progressPrepend(root, [
     `## ${localStamp()}${ticket ? ` - ${ticket}` : ""}`,
     `You asked for: ${asked}`,
-    ...bullets.map((line) => `- ${line}`),
+    ...[...bullets, ...facts].map((line) => `- ${line}`),
   ]);
   // What needs the user, with what the agent tried first: each open wait of the board.
-  const needsUser = readTickets(root)
+  const needsUser = tickets
     .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn)
     .map((t) => ({ item: t.id, on: t.waitingOn, tried: t.tried }));
-  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(needsUser.length ? { needsUser } : {}), text: block, hint: REPORT_HINT };
+  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   if (needsUser.length) {
     human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
@@ -5099,6 +5134,7 @@ function cmdGoalDone(root, positional) {
     );
   }
   fs.rmSync(goalAllFile(root, session), { force: true });
+  fs.rmSync(path.join(root, HOME, ...GOAL_START), { force: true });
   const marker = goalDoneFile(root, session);
   fs.mkdirSync(path.dirname(marker), { recursive: true });
   fs.writeFileSync(marker, new Date().toISOString() + "\n" + summary + "\n");
@@ -5404,9 +5440,11 @@ function cmdTargetRun(root, positional) {
   let line = null;
   for (const text of String(r.stdout || "").split("\n").reverse()) {
     try {
+      // A bare number is a score too, so `factory size --number` can be a score command.
       const o = JSON.parse(text);
-      if (valid(o)) {
-        line = o;
+      const parsed = typeof o === "number" ? { score: o } : o;
+      if (valid(parsed)) {
+        line = parsed;
         break;
       }
     } catch {}
@@ -5414,7 +5452,7 @@ function cmdTargetRun(root, positional) {
   if (r.status !== 0 || !line) {
     const why = r.status !== 0
       ? `the score command exited ${r.status === null ? "on a signal" : r.status}`
-      : 'the score command printed no line like {"score": n, "cases": {...}}';
+      : 'the score command printed no number and no line like {"score": n, "cases": {...}}';
     const tail = `${r.stdout || ""}${r.stderr || ""}`.slice(-1500).trimEnd();
     if (JSON_MODE) out({ status: "error", command: "target run", item: before.item, error: { code: "no-score", message: why }, tail }, "");
     else process.stderr.write(`error: ${why}; nothing was recorded\n${tail ? tail + "\n" : ""}`);
@@ -5750,10 +5788,36 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     }
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
     const warn = count >= MEMORY_INDEX_WARN ? memoryWarn(count) : null;
+    // A decision such as "no GitHub Actions" leaves a CI ticket open unless somebody looks.
+    const naming = ticketsNaming(root, decisionWords(title));
+    const hint = `These open tickets name the same thing. Cancel or change each one before other work: ${FACTORY} ticket move <id> cancelled, with the reason in the ticket.`;
     out(
-      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}) },
-      `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : ""),
+      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}),
+        ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
+      `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : "") +
+        (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : ""),
     );
+  });
+}
+
+// Words that say what a decision does, not what it is about.
+const STOP_WORDS = new Set(("a an and any are as at be but by can do does don for from has have i in into is it its me my no " +
+  "nor not of on only or our so than that the them then there these they this to too us use want we were will with " +
+  "without you your keep remove drop add stop never need needs should must instead").split(" "));
+
+/** The main words of a decision title: whole words, lowercased, without stop words. */
+function decisionWords(title) {
+  return [...new Set(String(title).toLowerCase().match(/[a-z0-9]+/g) || [])].filter((w) => w.length > 1 && !STOP_WORDS.has(w));
+}
+
+/** Open tickets whose title or body has every main word of a decision, as whole words. */
+function ticketsNaming(root, words) {
+  if (!words.length) return [];
+  return readTickets(root).filter((t) => {
+    if (!OPEN_STATUSES.includes(t.status)) return false;
+    const { body } = parseFrontmatter(fs.readFileSync(path.join(root, t.path), "utf8"));
+    const have = new Set(`${t.title}\n${body}`.toLowerCase().match(/[a-z0-9]+/g) || []);
+    return words.every((w) => have.has(w));
   });
 }
 
@@ -5986,6 +6050,7 @@ function nextAnswer(root, flags) {
   if (!peek) fs.rmSync(goalDoneFile(root, asker), { force: true });
   // A limited session that asks for work again is past its limit.
   if (!peek && asker) fs.rmSync(limitedFile(root, asker), { force: true });
+  if (!peek) recordGoalStart(root);
   // Whatever the board says, a broken install is the more urgent answer, so it rides along
   // with every shape `next` can return rather than only the ones that happen to be quiet.
   const stale = staleInstall(root);
@@ -6033,9 +6098,21 @@ function nextAnswer(root, flags) {
   const milestones = readMilestones(root);
   // After the first milestone end the project has a product, and a product has a README.
   const readme = milestones.some((m) => milestoneStanding(m, tickets).complete) ? readmeReminder(root) : "";
+  // The tickets outside the brief, said once for each new list of them.
+  const briefNow = briefStanding(root, tickets);
+  const saidFile = path.join(root, HOME, "state", "brief-said");
+  const saidKey = briefNow?.tickets.join(",") || "";
+  const outsideBrief = briefNow?.outside && (!fs.existsSync(saidFile) || fs.readFileSync(saidFile, "utf8").trim() !== saidKey)
+    ? { count: briefNow.outside, tickets: briefNow.tickets, hint: `They wait for the user's yes. Ask about them in one batch: ${FACTORY} brief outside.` }
+    : null;
+  if (outsideBrief && !peek) {
+    fs.mkdirSync(path.dirname(saidFile), { recursive: true });
+    fs.writeFileSync(saidFile, saidKey + "\n");
+  }
   const say = (obj, human) => {
-    const body = { command: "next", ...obj, ...counts, ...(readme ? { readme } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
-    out(body, human + (readme ? `\n\nreadme: ${readme}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : ""));
+    const body = { command: "next", ...obj, ...counts, ...(readme ? { readme } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
+    out(body, human + (readme ? `\n\nreadme: ${readme}` : "") +
+      (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : ""));
   };
 
   const unblocked = [];
@@ -6420,6 +6497,11 @@ function cmdStatus(root) {
     : "  estimate: no estimate yet - no done ticket has a start and an end in git history");
   lines.push("  waiting on the user:", ...(waiting.length ? waiting.map((w) => `    ${w.item.padEnd(6)} ${w.on}` + (w.tried ? `\n           tried: ${w.tried}` : "")) : ["    nothing"]));
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
+  const brief = briefStanding(root, tickets);
+  if (brief) {
+    lines.push(`  outside the brief: ${plural(brief.outside, "open ticket")}${brief.outside ? ` - ${FACTORY} brief outside` : ""}`,
+      `  brief lines with no ticket: ${brief.noTicket}${brief.noTicket ? ` (${brief.lines.join(", ")})` : ""}`);
+  }
   const blockers = blockerNumbers(root, waiting, limited);
   const sec = (n) => `${(n / 1000).toFixed(1)} s`;
   lines.push(
@@ -6434,7 +6516,210 @@ function cmdStatus(root) {
     `    targets:${blockers.targets.length ? "" : " none"}`,
     ...blockers.targets.map((t) => `      ${t.item.padEnd(6)} ${t.state}  best ${t.best ?? "-"} of ${t.threshold}, ${t.runs} run${t.runs === 1 ? "" : "s"}`),
   );
-  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited, blockers }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited, ...(brief ? { brief } : {}), blockers }, lines.join("\n"));
+}
+
+// ─────────────────────────────────────────── brief: the user's request, line by line
+
+// A product grows one small yes at a time, and the user never sees the total (D155). The brief
+// keeps the request in the user's words, each ticket names the line it serves, and the tickets
+// that serve no line go to the user as one list. It counts and lists. It never refuses work.
+const BRIEF_HEAD = "# Brief\n\nThe request in the user's words, one need for each line. Each ticket names the lines it serves with `serves:` in its frontmatter, or `serves: outside`.\n\n";
+
+/** The `R1. text` lines of .factory/brief.md, or null when the project has no brief. */
+function readBrief(root) {
+  const file = path.join(root, PATHS.brief);
+  if (!fs.existsSync(file)) return null;
+  return fs.readFileSync(file, "utf8").split(/\r\n?|\n/).flatMap((line) => {
+    const m = line.match(/^(R\d+)[.:]\s+(.*\S)\s*$/);
+    return m ? [{ id: m[1], text: m[2] }] : [];
+  });
+}
+
+/** Open tickets that serve no line of the brief: no `serves:`, `outside`, or only ids it does not have. */
+function outsideBrief(brief, tickets) {
+  const ids = new Set(brief.map((l) => l.id));
+  return tickets.filter((t) => OPEN_STATUSES.includes(t.status) && !t.serves.some((s) => ids.has(s)));
+}
+
+/** Each brief line with the count of tickets that serve it, and how many of those are done. */
+function briefCoverage(brief, tickets) {
+  return brief.map((l) => {
+    const serving = tickets.filter((t) => t.status !== "cancelled" && t.serves.includes(l.id));
+    return { ...l, tickets: serving.length, done: serving.filter((t) => t.status === "done").length };
+  });
+}
+
+/** The brief counts for status, report and next, or null in a project with no brief. */
+function briefStanding(root, tickets) {
+  const brief = readBrief(root);
+  if (!brief) return null;
+  const outside = outsideBrief(brief, tickets);
+  const noTicket = briefCoverage(brief, tickets).filter((l) => !l.tickets).map((l) => l.id);
+  return { outside: outside.length, tickets: outside.map((t) => t.id), noTicket: noTicket.length, lines: noTicket };
+}
+
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+function cmdBrief(root, positional, flags) {
+  const sub = positional.shift();
+  const file = path.join(root, PATHS.brief);
+  if (sub === "set") {
+    if (flags.file && !fs.existsSync(path.resolve(flags.file))) fail("bad-args", `no file ${flags.file}`);
+    const text = flags.file ? fs.readFileSync(path.resolve(flags.file), "utf8") : positional.join("\n");
+    // One brief line for each line of the text. A list marker is not the user's word.
+    const lines = text.split(/\r\n?|\n/).map((l) => l.replace(/^\s*(?:[-*]|\d+[.)]|R\d+[.:])\s+/, "").trim()).filter(Boolean);
+    if (!lines.length) fail("bad-args", `brief set needs the request: ${FACTORY} brief set "<the request, one need for each line>" or --file <path>`, { command: "factory help brief" });
+    if (fs.existsSync(file) && !flags.force) {
+      fail("brief-exists", `${PATHS.brief} exists, and tickets name its lines. Edit the file, or add --force to replace it`, { command: `${FACTORY} brief` });
+    }
+    fs.writeFileSync(file, BRIEF_HEAD + lines.map((l, i) => `R${i + 1}. ${l}`).join("\n") + "\n");
+  } else if (sub && sub !== "outside") {
+    fail("bad-args", "brief takes: set, outside, or nothing to print it", { command: "factory help brief" });
+  }
+  const brief = readBrief(root);
+  if (!brief) fail("no-brief", `no brief: ${PATHS.brief} does not exist`, { command: `${FACTORY} brief set "<the request, one need for each line>"` });
+  const tickets = readTickets(root);
+  const outside = outsideBrief(brief, tickets);
+  if (sub === "outside") {
+    const rows = outside.map((t) => ({ item: t.id, status: t.status, title: t.title, serves: t.serves.length ? t.serves.join(", ").toLowerCase() : "nothing" }));
+    const say = outside.length ? `${plural(outside.length, "open ticket")} ${outside.length === 1 ? "is" : "are"} outside the brief` : "no open ticket is outside the brief";
+    const hint = "They wait for the user's yes. Ask about all of them in one batch. Cancel each one the user does not want.";
+    return out(
+      { status: "ok", command: "brief outside", count: outside.length, tickets: rows, ...(outside.length ? { hint } : {}) },
+      say + rows.map((r) => `\n  ${r.item.padEnd(6)} ${r.status.padEnd(12)} ${r.title}  (serves ${r.serves})`).join("") + (outside.length ? `\n  ${hint}` : ""),
+    );
+  }
+  const lines = briefCoverage(brief, tickets);
+  const noTicket = lines.filter((l) => !l.tickets).length;
+  out(
+    { status: "ok", command: sub === "set" ? "brief set" : "brief", path: PATHS.brief, lines, noTicket, outside: outside.length },
+    `brief  ${PATHS.brief}\n` +
+      lines.map((l) => `  ${l.id}  ${l.text}\n      ${l.tickets ? `${plural(l.tickets, "ticket")}, ${l.done} done` : "no ticket"}`).join("\n") +
+      `\n  ${plural(lines.length, "line")}, ${noTicket} with no ticket; ${plural(outside.length, "open ticket")} outside the brief` +
+      (outside.length ? `: ${FACTORY} brief outside` : ""),
+  );
+}
+
+// ─────────────────────────────────────────── size: the product in lines
+
+// Nothing counted size, so nobody saw a product grow to three times the size it needed (D155).
+// The count is what git tracks, less the harness, lock files and binary files. A milestone
+// target can climb it down. The CLI does not judge the number (D012).
+const LOCK_FILES = ["*.lock", "*-lock.json", "*-lock.yaml", "go.sum"];
+// The files the harness writes outside .factory/ and .claude/ are not the product either.
+const HARNESS_PATHS = [HOME, ".claude", ".agents", ".codex", ".cursor", ".opencode", ".githooks", "AGENTS.md", "CLAUDE.md", "factory"];
+const GOAL_START = ["state", "goal-start"];
+
+function gitIn(root, ...args) {
+  return spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 60_000, maxBuffer: 256 * 1024 * 1024 });
+}
+
+/** The first next of a goal records the commit it started on; goal done clears it. */
+function recordGoalStart(root) {
+  const file = path.join(root, HOME, ...GOAL_START);
+  if (fs.existsSync(file)) return;
+  const head = gitIn(root, "rev-parse", "HEAD");
+  if (head.status !== 0) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, head.stdout);
+}
+
+/** Tracked product lines, and the lines added and removed since the goal started. Null outside git. */
+function productSize(root) {
+  const only = ["--", ".", ...HARNESS_PATHS.map((p) => `:(exclude)${p}`), ...LOCK_FILES.map((g) => `:(glob,exclude)**/${g}`)];
+  // numstat shows a binary file as "-  -", so the sum leaves it out.
+  const sum = (r) => r.stdout.split("\n").reduce((a, l) => {
+    const m = l.match(/^(\d+)\t(\d+)\t/);
+    if (m) { a.added += Number(m[1]); a.removed += Number(m[2]); a.files++; }
+    return a;
+  }, { added: 0, removed: 0, files: 0 });
+  const empty = gitIn(root, "hash-object", "-t", "tree", "/dev/null");
+  const all = empty.status === 0 ? gitIn(root, "diff", "--numstat", empty.stdout.trim(), ...only) : empty;
+  if (all.status !== 0) return null;
+  const total = sum(all);
+  const startFile = path.join(root, HOME, ...GOAL_START);
+  const start = fs.existsSync(startFile) ? fs.readFileSync(startFile, "utf8").trim() : "";
+  const since = start ? gitIn(root, "diff", "--numstat", start, ...only) : null;
+  const delta = since?.status === 0 ? sum(since) : null;
+  return { lines: total.added, files: total.files, start: delta ? start : null, added: delta?.added ?? null, removed: delta?.removed ?? null };
+}
+
+/** The `name: number` lines of the project's own size command in .factory/config, or null. */
+function sizeNumbers(root) {
+  const command = readConfig(root).size;
+  if (!command) return null;
+  const r = spawnSync(command, { cwd: root, encoding: "utf8", shell: true, timeout: 300_000, maxBuffer: 64 * 1024 * 1024 });
+  const numbers = String(r.stdout || "").split("\n").flatMap((line) => {
+    const m = line.match(/^\s*([^:]+?)\s*:\s*(-?\d+(?:\.\d+)?)\s*$/);
+    return m ? [{ name: m[1], value: Number(m[2]) }] : [];
+  });
+  return { command, exitCode: r.status, numbers };
+}
+
+function sizeLine(size, extra) {
+  const delta = size.start ? `+${size.added} -${size.removed} since the goal started` : "no goal start recorded";
+  return `${size.lines} lines, ${delta}` + (extra?.numbers.length ? `; ${extra.numbers.map((n) => `${n.name}: ${n.value}`).join(", ")}` : "");
+}
+
+function cmdSize(root, flags) {
+  const size = productSize(root);
+  if (!size) fail("not-a-repository", "size needs a git repository: it counts the lines that git tracks", { command: "git init" });
+  if (flags.number && !JSON_MODE) return process.stdout.write(`${size.lines}\n`);
+  const extra = sizeNumbers(root);
+  out(
+    { status: "ok", command: "size", ...size, ...(extra ? { numbers: extra.numbers, sizeCommand: { command: extra.command, exitCode: extra.exitCode } } : {}) },
+    `size  ${plural(size.lines, "line")} in ${plural(size.files, "tracked file")}, not the harness files, lock files or binary files\n  ` +
+      (size.start ? `+${size.added} -${size.removed} since the goal started at ${size.start.slice(0, 7)}` : `no goal start recorded: the first ${FACTORY} next of a goal records it`) +
+      (extra ? `\n  from the size command in ${PATHS.config}${extra.exitCode === 0 ? "" : `, which exited ${extra.exitCode}`}:` + extra.numbers.map((n) => `\n    ${n.name}: ${n.value}`).join("") : ""),
+  );
+}
+
+// ─────────────────────────────────────────── ids: board ids in product text
+
+// A ticket id in a README or a help text means nothing to a reader of the product. Only ids
+// that are on this board count, so a key name such as F16 is not reported.
+function boardIds(root) {
+  const ids = new Set(readTickets(root).map((t) => t.id.toUpperCase()));
+  for (const m of readMilestones(root)) ids.add(m.id.toUpperCase());
+  for (const e of memoryRead(root).entries) ids.add(e.id);
+  return ids;
+}
+
+/** Each board id in README*, docs/ and the `product-text:` paths of .factory/config. */
+function productTextIds(root) {
+  const ids = boardIds(root);
+  const files = [];
+  const walk = (rel) => {
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full)) return;
+    if (!fs.statSync(full).isDirectory()) return files.push(rel);
+    for (const name of fs.readdirSync(full).sort()) if (name !== "node_modules" && !name.startsWith(".")) walk(path.join(rel, name));
+  };
+  for (const name of fs.readdirSync(root).sort()) if (/^README/i.test(name)) walk(name);
+  walk("docs");
+  for (const rel of String(readConfig(root)["product-text"] || "").split(",").map((s) => s.trim()).filter(Boolean)) walk(rel);
+  const found = [];
+  for (const rel of [...new Set(files)]) {
+    const text = fs.readFileSync(path.join(root, rel), "utf8");
+    if (text.includes("\0")) continue;
+    text.split(/\r\n?|\n/).forEach((line, i) => {
+      for (const m of line.matchAll(/\b[A-Z]+\d+\b/g)) if (ids.has(m[0])) found.push({ file: rel.split(path.sep).join("/"), line: i + 1, id: m[0] });
+    });
+  }
+  return found;
+}
+
+function cmdVerifyIds(root) {
+  const found = productTextIds(root);
+  out(
+    { status: found.length ? "found" : "ok", command: "verify ids", count: found.length, found },
+    found.length
+      ? `${plural(found.length, "board id")} in product text:\n` + found.map((f) => `  ${f.file}:${f.line}  ${f.id}`).join("\n") +
+          "\n  Say what the id means in words the reader knows, or remove it."
+      : "no board id in product text",
+  );
+  if (found.length) process.exit(1);
 }
 
 // ─────────────────────────────────────────── help
@@ -6467,13 +6752,19 @@ const HELP = {
     usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
     summary: "Tell the user where their request stands, in a few plain bullets. Run it when a ticket lands in done.",
     detail:
-      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now and where it is live, what comes next, and what only the user can do, with what you tried. The output lists each open wait of the board under needsUser, with its tried text, so the reply can say it. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply.",
+      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now and where it is live, what comes next, and what only the user can do, with what you tried. The output lists each open wait of the board under needsUser, with its tried text, so the reply can say it. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply. When the project is in git, the block ends with one size line: the tracked line count, and the lines added and removed since the goal started (factory size). It also says how many open tickets are outside the brief and how many brief lines have no ticket, when .factory/brief.md exists and the count is above 0, and how many board ids are in product text (factory verify ids), when there are any.",
   },
   memory: {
     usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | retire <id> "<why>" | show <id> | list | index | migrate',
     summary: "The decisions file with an index a session reads and entries it opens by id. add writes a decision; supersede replaces one; retire removes one that is no longer true.",
     detail:
-      ".factory/memory.md is three parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section and is never touched. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and always writes: 120 lines is a target, not a refusal, because a file every session reads must stay short and a decision must never be lost. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. migrate converts a file in the shape before version 14 (dated bullets) into entries, every word kept, and on a file from before version 29 moves the superseded entries to the archive once; it is a no-op on a file already in this shape. add refuses on an old-shape file and names migrate.",
+      ".factory/memory.md is three parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section and is never touched. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and always writes: 120 lines is a target, not a refusal, because a file every session reads must stay short and a decision must never be lost. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. migrate converts a file in the shape before version 14 (dated bullets) into entries, every word kept, and on a file from before version 29 moves the superseded entries to the archive once; it is a no-op on a file already in this shape. add refuses on an old-shape file and names migrate. add and supersede then list each open ticket (todo, in-progress, in-review, blocked) whose title or body has every main word of the new title, as whole words, without stop words such as no, not, the or remove. Cancel or change each one before other work. With no match nothing more is printed.",
+  },
+  brief: {
+    usage: 'factory brief\nfactory brief set "<the request, one need for each line>" | --file <path> [--force]\nfactory brief outside',
+    summary: "Keep the user's request as numbered lines, show which tickets serve each line, and list the tickets outside it.",
+    detail:
+      "set writes .factory/brief.md: one line R1, R2, ... for each line of the text, in the user's words. It refuses to replace a brief without --force, because tickets name its lines. brief prints each line with the count of tickets that serve it and how many of them are done, or no ticket. outside lists the open tickets that serve no line of the brief or say serves: outside, with a count: they wait for the user's yes, in one batch. A ticket names its lines with ticket new --serves. A project with no brief sees none of this. Nothing refuses work.",
   },
   goal: {
     usage: 'factory goal done "<what you finished>"\nfactory goal continue',
@@ -6482,16 +6773,16 @@ const HELP = {
       "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. A milestone target that is not met counts as such work until it is met or waits on the user (factory help target). Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means: it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
   },
   verify: {
-    usage: 'factory verify run [--heavy] [--scope repository|<paths>] [--label <name>] "<command>"...',
+    usage: 'factory verify run [--heavy] [--scope repository|<paths>] [--label <name>] "<command>"...\nfactory verify ids',
     summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
     detail:
-      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes a heavy lock first, so a limited number of heavy checks run at one time on this machine. `heavy: N` in .factory/config sets that number, 1 by default; the environment variable FACTORY_HEAVY overrides it on one machine, because the config file goes to every machine through git. The first lock is the file /tmp/factory-heavy-<uid>.lock (on Windows, factory-heavy.lock in the temp folder of the user), and lock N is /tmp/factory-heavy-<uid>-N.lock. They are shared by every project and every session of the user on the machine, whatever TMPDIR says. A value that is not a whole number of 1 or more stops with error bad-config. The environment variable FACTORY_HEAVY_LOCK_FILE names another first lock file; tests use it to get locks of their own. A process that cannot write the lock stops with error heavy-lock. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0.",
+      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes a heavy lock first, so a limited number of heavy checks run at one time on this machine. `heavy: N` in .factory/config sets that number, 1 by default; the environment variable FACTORY_HEAVY overrides it on one machine, because the config file goes to every machine through git. The first lock is the file /tmp/factory-heavy-<uid>.lock (on Windows, factory-heavy.lock in the temp folder of the user), and lock N is /tmp/factory-heavy-<uid>-N.lock. They are shared by every project and every session of the user on the machine, whatever TMPDIR says. A value that is not a whole number of 1 or more stops with error bad-config. The environment variable FACTORY_HEAVY_LOCK_FILE names another first lock file; tests use it to get locks of their own. A process that cannot write the lock stops with error heavy-lock. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0. verify ids reads README* at the root, docs/ and each path in the `product-text:` line of .factory/config (comma-separated), and prints file:line and id for each id of this board - a ticket, a milestone or a decision - that it finds. An id that is not on the board, such as a key name F16, is not reported. It exits 0 with nothing found and 1 with a finding. It writes no receipt, and nothing refuses work for a finding.",
   },
   target: {
     usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',
     summary: "Climb toward a measured target: run the milestone's score command, store the score, and say when to stop.",
     detail:
-      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. A run is a heavy check: it waits for the heavy lock first, the same lock as verify run --heavy (factory help verify). It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases, a SHA-256 of the command, threshold and direction, and lockWaitMs, the milliseconds it waited for the lock. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded and named, it exits 1, it never becomes the best run, and it stops the climb, also when the target was met before. The climb stops by itself and becomes a question for the user, with a default: at a regression, at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target; it clears a plateau or cap stop. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets.",
+      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. A run is a heavy check: it waits for the heavy lock first, the same lock as verify run --heavy (factory help verify). It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases, a SHA-256 of the command, threshold and direction, and lockWaitMs, the milliseconds it waited for the lock. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded and named, it exits 1, it never becomes the best run, and it stops the climb, also when the target was met before. The climb stops by itself and becomes a question for the user, with a default: at a regression, at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target; it clears a plateau or cap stop. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets. The score command can also print a bare number as its last scored line, for example `./factory size --number` for a shrink goal with direction down.",
   },
   pause: {
     usage: "factory pause",
@@ -6503,7 +6794,7 @@ const HELP = {
     usage: "factory next [--as <owner>] [--session <id>] [--shared] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Lifts a pause only from the session that set it or a shell with no session id; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once for each new list which open tickets are outside the brief (outsideBrief): they wait for the user's yes.",
   },
   ask: {
     usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
@@ -6515,7 +6806,13 @@ const HELP = {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets).",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
+  },
+  size: {
+    usage: "factory size [--number] [--json]",
+    summary: "Count the tracked lines of the product and the lines added and removed since the goal started.",
+    detail:
+      "Counts the lines of the files that git tracks, less the harness files (.factory/, .claude/, AGENTS.md, CLAUDE.md, the factory shim and the host hook folders), lock files and binary files. The first factory next of a goal records the commit it started on, and goal done clears it. --number prints the line count alone, so a milestone target can use `./factory size --number` as its score command with direction down. A `size: <command>` line in .factory/config names a command of the project: each `name: number` line of its output shows here and in the report. The CLI does not judge any of these numbers.",
   },
   slot: {
     usage: "factory slot take [--as <name>] [--session <id>] | free [--as <name>] | list",
@@ -6530,10 +6827,10 @@ const HELP = {
       "limited frees each in-progress and in-review ticket of the session at once - no 30-minute wait - and writes a `## Hand-off` section into each: the time, the reset time, the note and the changed files from git status. The session is the one running the command, or --session. --until is the reset time, as an ISO time or epoch seconds. next gives a freed ticket to another session with its hand-off note, and that session takes it with ticket move <id> in-progress. When the limited session asks for work again, a ticket another session took is held there, so it gets other free work. The host hooks run this command: Claude Code's StopFailure hook on rate_limit and the Codex Stop hook. status lists the sessions at a usage limit.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--tried "<what you tried>"] [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--tried "<what you tried>"] [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
     summary: "Create, list, show, move, close, release, own, record checks and evidence on, and renumber tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }].",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }]. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket.",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
@@ -6638,6 +6935,10 @@ function main(argv) {
       return cmdAsk(requireRoot(flags), positional, flags);
     case "status":
       return cmdStatus(requireRoot(flags));
+    case "brief":
+      return cmdBrief(requireRoot(flags), positional, flags);
+    case "size":
+      return cmdSize(requireRoot(flags), flags);
     case "session": {
       const root = requireRoot(flags);
       const sub = positional.shift();
@@ -6675,7 +6976,8 @@ function main(argv) {
       const root = requireRoot(flags);
       const sub = positional.shift();
       if (sub === "run") return cmdVerifyRun(root, positional, flags);
-      return fail("bad-args", "verify takes: run", { command: "factory help verify" });
+      if (sub === "ids") return cmdVerifyIds(root);
+      return fail("bad-args", "verify takes: run, ids", { command: "factory help verify" });
     }
     case "target": {
       const root = requireRoot(flags);

@@ -84,8 +84,7 @@ This section is the one rule for questions. Other sections point here.
 - A mock is local and easy to undo. Build it at once, without approval.
 - State your assumptions. When a request has several meanings, show all of them and let the user
   choose. When a simpler approach exists, say so.
-- For over 30 minutes of work, restate the request first: "I understand: ...". A wrong guess is
-  the top cause of rework.
+- For over 30 minutes of work, restate the request first: "I understand: ...".
 - Before a step goes to the user, try your own tools: the CLI, the API, the headless browser of
   `browser-qa`. Never ask the user to connect a browser extension. A step that you can do costs
   the user hours.
@@ -142,13 +141,13 @@ hangs, stop it, fix the cause and run it again. When it is healthy, continue to 
 Claude Code, the stop hook pushes again for a job past its timeout. A background shell without a
 `timeout` gets 30 minutes, and a subagent gets 60 minutes.
 
-An agent result is not a new user request. It resumes the same goal. Do not watch the files of a
-sibling agent: the orchestrator coordinates. When one child must wait for another, split the
-briefs again. Before your final reply, account for each child and job you started.
+An agent result is not a new user request. It resumes the same goal. When one child must wait for
+another, split the briefs again. Before your final reply, account for each child and job you started.
 
-When a subagent stalls or dies, send it one message to resume. Then respawn it once with the same
-brief. Then do the work yourself and say so. One lost agent does not end delegation for the
-session. Delegate the work and own the result: a subagent's report is your result.
+When a subagent stalls, dies or is stopped, send it one message to resume. Then respawn it once
+with the same brief. Then do the work yourself and say so. A stopped agent does not stop the
+goal: only the user's word or `./factory pause` does. Do not wait to ask about it. One lost agent
+does not end delegation. Own the result: a subagent's report is your result.
 
 ## Surgical changes
 Each changed line traces to the request. Touch only what the task needs. Leave adjacent code, its

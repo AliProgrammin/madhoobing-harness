@@ -622,6 +622,7 @@ test("the CLI tells the agent where everything lives", () => {
     tickets: ".factory/tickets/{todo,in-progress,in-review,done}/",
     milestones: ".factory/milestones/",
     memory: ".factory/memory.md",
+    brief: ".factory/brief.md",
     artifacts: ".factory/artifacts/",
     plans: ".factory/plans/",
     agents: ".factory/agents/",

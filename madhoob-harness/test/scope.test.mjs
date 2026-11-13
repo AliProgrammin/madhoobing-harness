@@ -1,0 +1,344 @@
+// M21: the harness keeps a product small and close to the brief. The brief is a file and each
+// ticket names the line it serves (F090), size is a number (F091), a new decision lists the open
+// tickets that name the same thing (F092), and the board ids stay out of product text (F093).
+// Every part is a guideline: it counts and lists, and it never refuses work.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.resolve(here, "../bin/factory.mjs");
+const BASIC = path.resolve(here, "../templates/basic");
+const LOCK = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "scope-lock-")), "factory-heavy.lock");
+
+function cleanEnv(extra = {}) {
+  const env = { ...process.env, FACTORY_HEAVY_LOCK_FILE: LOCK, ...extra };
+  for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "FACTORY_SESSION"]) if (!(k in extra)) delete env[k];
+  return env;
+}
+
+function run(args, cwd, env) {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", env: cleanEnv(env) });
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+function json(args, cwd, env) {
+  const r = run([...args, "--json"], cwd, env);
+  return { code: r.code, data: JSON.parse(r.stdout) };
+}
+
+function project({ git = false } = {}) {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "scope-test-")), "app");
+  assert.equal(json(["create", dir]).code, 0);
+  const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
+  if (git) {
+    g("init", "-q", "-b", "main");
+    g("config", "user.email", "test@example.com");
+    g("config", "user.name", "Test");
+    g("add", "-A");
+    g("commit", "-qm", "F000 initial");
+  }
+  return { dir, git: g };
+}
+
+const skill = (name) => fs.readFileSync(path.join(BASIC, ".claude/skills", name, "SKILL.md"), "utf8").replace(/\s+/g, " ");
+
+// ─────────────────────────────────────────── F090: the brief and the serves line
+
+test("F090: brief set writes numbered lines in the user's words and brief prints them", () => {
+  const { dir } = project();
+  const set = run(["brief", "set", "A todo list for one person.\n- Items sync to a phone\n\nNo accounts."], dir);
+  assert.equal(set.code, 0, set.stderr);
+  const text = fs.readFileSync(path.join(dir, ".factory/brief.md"), "utf8");
+  assert.match(text, /^R1\. A todo list for one person\.$/m);
+  assert.match(text, /^R2\. Items sync to a phone$/m);
+  assert.match(text, /^R3\. No accounts\.$/m);
+  const { data } = json(["brief"], dir);
+  assert.deepEqual(data.lines.map((l) => l.id), ["R1", "R2", "R3"]);
+  assert.match(run(["brief"], dir).stdout, /R2 {2}Items sync to a phone/);
+  // From a file, and a second set without --force keeps the first brief.
+  fs.writeFileSync(path.join(dir, "ask.txt"), "One line only\n");
+  assert.equal(json(["brief", "set", "--file", "ask.txt"], dir).data.error.code, "brief-exists");
+  assert.equal(json(["brief", "set", "--file", "ask.txt", "--force"], dir).code, 0);
+  assert.deepEqual(json(["brief"], dir).data.lines, [{ id: "R1", text: "One line only", tickets: 0, done: 0 }]);
+});
+
+test("F090: the help names the brief command and its path", () => {
+  const { data } = json(["help"]);
+  assert.ok(data.commands.some((c) => c.name === "brief"));
+  assert.equal(data.layout.brief, ".factory/brief.md");
+  assert.match(run(["help", "ticket"]).stdout, /--serves/);
+});
+
+test("F090: ticket new takes --serves, and a line that is not in the brief is an error with a reason", () => {
+  const { dir } = project();
+  run(["brief", "set", "First need\nSecond need"], dir);
+  const ok = json(["ticket", "new", "Build the first", "--serves", "r1,R2"], dir);
+  assert.equal(ok.code, 0);
+  assert.match(fs.readFileSync(path.join(dir, ok.data.path), "utf8"), /^serves: \[R1, R2\]$/m);
+  const outside = json(["ticket", "new", "Add a dashboard", "--serves", "outside"], dir);
+  assert.match(fs.readFileSync(path.join(dir, outside.data.path), "utf8"), /^serves: outside$/m);
+  const bad = json(["ticket", "new", "Something", "--serves", "R7"], dir);
+  assert.equal(bad.code, 2);
+  assert.equal(bad.data.error.code, "unknown-brief-line");
+  assert.match(bad.data.error.message, /R7 is not a line of \.factory\/brief\.md/);
+});
+
+test("F090: brief outside lists the open tickets that serve no line or say outside, with a count", () => {
+  const { dir } = project();
+  run(["brief", "set", "First need\nSecond need"], dir);
+  json(["ticket", "new", "Serves one", "--serves", "R1"], dir);
+  json(["ticket", "new", "Add CI", "--serves", "outside"], dir);
+  json(["ticket", "new", "No serves line"], dir);
+  const gone = json(["ticket", "new", "Cancelled outside", "--serves", "outside"], dir).data.item;
+  run(["ticket", "move", gone, "cancelled"], dir);
+  const { code, data } = json(["brief", "outside"], dir);
+  assert.equal(code, 0);
+  assert.equal(data.count, 2);
+  assert.deepEqual(data.tickets.map((t) => t.title), ["Add CI", "No serves line"]);
+  const human = run(["brief", "outside"], dir).stdout;
+  assert.match(human, /2 open tickets are outside the brief/);
+  assert.match(human, /wait for the user's yes/);
+});
+
+test("F090: brief shows the coverage of each line, and report counts the lines with no ticket", () => {
+  const { dir } = project();
+  run(["brief", "set", "First need\nSecond need\nThird need"], dir);
+  const a = json(["ticket", "new", "A", "--serves", "R1"], dir).data.item;
+  json(["ticket", "new", "B", "--serves", "R1,R3"], dir);
+  run(["ticket", "move", a, "done"], dir);
+  const { data } = json(["brief"], dir);
+  assert.deepEqual(data.lines.map((l) => [l.id, l.tickets, l.done]), [["R1", 2, 1], ["R2", 0, 0], ["R3", 1, 0]]);
+  assert.equal(data.noTicket, 1);
+  const human = run(["brief"], dir).stdout;
+  assert.match(human, /R1 {2}First need\n {6}2 tickets, 1 done/);
+  assert.match(human, /R2 {2}Second need\n {6}no ticket/);
+  const report = json(["report", "the app", "it runs"], dir).data;
+  assert.equal(report.brief.noTicket, 1);
+  assert.match(report.text, /1 line of the brief has no ticket: R2/);
+});
+
+test("F090: status, report and next show the tickets outside the brief, and next says it once", () => {
+  const { dir } = project();
+  run(["brief", "set", "First need"], dir);
+  json(["ticket", "new", "In scope", "--serves", "R1"], dir);
+  const outside = json(["ticket", "new", "Add CI", "--serves", "outside"], dir).data.item;
+  assert.equal(json(["status"], dir).data.brief.outside, 1);
+  assert.match(run(["status"], dir).stdout, /outside the brief: 1 open ticket/);
+  const report = json(["report", "the app", "it runs"], dir).data;
+  assert.equal(report.brief.outside, 1);
+  assert.match(report.text, /1 open ticket is outside the brief and waits for your yes: F002/);
+  const first = json(["next"], dir).data;
+  assert.deepEqual(first.outsideBrief.tickets, [outside]);
+  assert.equal(json(["next"], dir).data.outsideBrief, undefined, "said once, not on every next");
+  // A new ticket outside the brief changes the list, so next says it again.
+  json(["ticket", "new", "Add a dashboard"], dir);
+  assert.equal(json(["next"], dir).data.outsideBrief.count, 2);
+});
+
+test("F090: nothing refuses work because of the brief", () => {
+  const { dir } = project();
+  run(["brief", "set", "First need"], dir);
+  const id = json(["ticket", "new", "Add CI", "--serves", "outside"], dir).data.item;
+  assert.equal(json(["next"], dir).data.action, "implement");
+  for (const status of ["in-progress", "in-review", "done"]) assert.equal(run(["ticket", "move", id, status], dir).code, 0);
+});
+
+test("F090: a project with no brief sees no change in any output", () => {
+  const { dir } = project();
+  const id = json(["ticket", "new", "Plain ticket"], dir).data;
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, id.path), "utf8"), /serves/);
+  for (const args of [["status"], ["next", "--peek"], ["report", "the app", "it runs"]]) {
+    const out = run(args, dir).stdout;
+    assert.doesNotMatch(out, /brief/i, args.join(" "));
+    assert.equal(json(args, dir).data.brief, undefined, args.join(" "));
+    assert.equal(json(args, dir).data.outsideBrief, undefined, args.join(" "));
+  }
+  assert.equal(json(["brief"], dir).data.error.code, "no-brief");
+});
+
+test("F090: the grill skill says when to write the brief, and harness-cli has its format", () => {
+  const grill = skill("grill");
+  assert.match(grill, /`\.\/factory brief set`/);
+  assert.match(grill, /A ticket outside the brief goes to the user in one batch/);
+  const cli = skill("harness-cli");
+  assert.match(cli, /R1\. <a line of the request, in the user's words>/);
+  assert.match(cli, /`serves: \[R1, R3\]`/);
+  assert.match(cli, /`serves: outside`/);
+});
+
+// ─────────────────────────────────────────── F091: size as a number
+
+function sizedProject() {
+  const p = project({ git: true });
+  fs.writeFileSync(path.join(p.dir, "app.js"), "a\nb\nc\n");
+  fs.writeFileSync(path.join(p.dir, "package-lock.json"), "{\n}\n");
+  fs.writeFileSync(path.join(p.dir, "logo.png"), Buffer.from([0, 1, 2, 0, 10, 0]));
+  fs.writeFileSync(path.join(p.dir, ".claude/notes.md"), "x\ny\n");
+  p.git("add", "-A");
+  p.git("commit", "-qm", "F001 app");
+  return p;
+}
+
+// The product lines of a fresh project: the files create wrote, less .factory/ and .claude/.
+function baseline(dir) {
+  return Number(run(["size", "--number"], dir).stdout.trim());
+}
+
+test("F091: size counts tracked product lines, not the harness files, lock files or binary files", () => {
+  const { dir, git } = project({ git: true });
+  const before = baseline(dir);
+  // A new project has only the template's own product files: .gitignore, package.json, a smoke test.
+  assert.ok(before < 100, `a new project counts ${before} lines`);
+  fs.writeFileSync(path.join(dir, "app.js"), "a\nb\nc\n");
+  fs.writeFileSync(path.join(dir, "untracked.js"), "not\ncounted\n");
+  fs.writeFileSync(path.join(dir, "package-lock.json"), "{\n}\n");
+  fs.writeFileSync(path.join(dir, "logo.png"), Buffer.from([0, 1, 2, 0, 10, 0]));
+  fs.writeFileSync(path.join(dir, ".claude/notes.md"), "x\ny\n");
+  git("add", "app.js", "package-lock.json", "logo.png", ".claude/notes.md");
+  git("commit", "-qm", "F001 app");
+  const r = run(["size", "--number"], dir);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /^\d+\n$/);
+  assert.equal(Number(r.stdout), before + 3);
+});
+
+test("F091: size gives lines added and removed since the goal started", () => {
+  const { dir, git } = sizedProject();
+  json(["ticket", "new", "Work"], dir);
+  json(["next"], dir); // the first next of a goal records where it started
+  fs.writeFileSync(path.join(dir, "app.js"), "a\nB\nc\nd\n");
+  git("commit", "-qam", "F001 more");
+  const { data } = json(["size"], dir);
+  assert.equal(data.added, 2);
+  assert.equal(data.removed, 1);
+  assert.match(run(["size"], dir).stdout, /\+2 -1 since the goal started/);
+  // goal done ends the goal; the next goal starts at the next next.
+  run(["goal", "done", "the work"], dir);
+  json(["next"], dir);
+  assert.equal(json(["size"], dir).data.added, 0);
+});
+
+test("F091: a size command in .factory/config adds named numbers, which the CLI does not judge", () => {
+  const { dir } = sizedProject();
+  json(["next"], dir);
+  fs.appendFileSync(path.join(dir, ".factory/config"), "size: node -e \"console.log('tests: 42'); console.log('noise'); console.log('bundle kb: 310')\"\n");
+  const { data } = json(["size"], dir);
+  assert.deepEqual(data.numbers, [{ name: "tests", value: 42 }, { name: "bundle kb", value: 310 }]);
+  assert.match(run(["size"], dir).stdout, /tests: 42/);
+  const report = json(["report", "the app", "it runs"], dir).data;
+  assert.match(report.text, /^- Size: \d+ lines, \+0 -0 since the goal started; tests: 42, bundle kb: 310$/m);
+});
+
+test("F091: report has one size line, and no line outside git", () => {
+  const { dir } = sizedProject();
+  const text = json(["report", "the app", "it runs"], dir).data.text;
+  assert.equal(text.split("\n").filter((l) => l.startsWith("- Size:")).length, 1);
+  const plain = project();
+  assert.doesNotMatch(json(["report", "the app", "it runs"], plain.dir).data.text, /Size/);
+});
+
+test("F091: a milestone target can use size --number as its score command, with direction down", () => {
+  const { dir, git } = sizedProject();
+  const rel = json(["milestone", "new", "Shrink"], dir).data.path;
+  const file = path.join(dir, rel);
+  const lines = baseline(dir);
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("requires: []\n", `requires: []\ntarget:\n  command: ./factory size --number\n  threshold: ${lines - 1}\n  direction: down\n`));
+  git("add", "-A");
+  git("commit", "-qm", "M1 target");
+  const first = json(["target", "run", "M1"], dir);
+  assert.equal(first.code, 0, JSON.stringify(first.data));
+  assert.equal(first.data.score, lines);
+  assert.equal(first.data.met, false);
+  fs.writeFileSync(path.join(dir, "app.js"), "a\nb\n");
+  git("commit", "-qam", "F002 smaller");
+  assert.equal(json(["target", "run", "M1"], dir).data.met, true);
+});
+
+test("F091: the harness-cli skill has the recipe of a shrink goal", () => {
+  const cli = skill("harness-cli");
+  assert.match(cli, /command: \.\/factory size --number/);
+  assert.match(cli, /direction: down/);
+  assert.match(cli, /The tests stay green/);
+});
+
+// ─────────────────────────────────────────── F092: a decision lists the tickets that name it
+
+test("F092: memory add lists the open tickets that name the main words of the decision", () => {
+  const { dir } = project();
+  const ci = json(["ticket", "new", "Run the tests in GitHub Actions"], dir).data.item;
+  json(["ticket", "new", "Add a login page"], dir);
+  const old = json(["ticket", "new", "Old GitHub Actions work"], dir).data.item;
+  run(["ticket", "move", old, "done"], dir);
+  const { data } = json(["memory", "add", "No GitHub Actions", "The user does not want CI on GitHub."], dir);
+  assert.deepEqual(data.tickets.map((t) => t.item), [ci]);
+  const human = run(["memory", "add", "We do not want GitHub Actions"], dir).stdout;
+  assert.match(human, new RegExp(`${ci} +todo +Run the tests in GitHub Actions`));
+  assert.match(human, /Cancel or change each one before other work/);
+});
+
+test("F092: the match is on whole words without stop words, and no match prints nothing more", () => {
+  const { dir } = project();
+  json(["ticket", "new", "Add actionsheet to the github-like page"], dir);
+  json(["ticket", "new", "No action on the page"], dir);
+  const { data } = json(["memory", "add", "No GitHub Actions"], dir);
+  assert.equal(data.tickets, undefined);
+  const plain = run(["memory", "add", "Keep the dark theme"], dir).stdout;
+  assert.equal(plain.trim().split("\n").length, 2, plain);
+});
+
+test("F092: memory supersede lists the matching tickets too", () => {
+  const { dir } = project();
+  const id = json(["ticket", "new", "Deploy to Vercel"], dir).data.item;
+  const first = json(["memory", "add", "Deploy to Netlify"], dir).data.id;
+  const { data } = json(["memory", "supersede", first, "Deploy without Vercel"], dir);
+  assert.deepEqual(data.tickets.map((t) => t.item), [id]);
+});
+
+test("F092: the harness-cli skill says a decision that removes something cancels its tickets", () => {
+  assert.match(skill("harness-cli"), /A decision that removes something cancels the tickets that build it/);
+});
+
+// ─────────────────────────────────────────── F093: the smallest shape, and no board ids in product text
+
+test("F093: the grill skill recommends the smallest option and names the brief line for a larger one", () => {
+  const grill = skill("grill");
+  assert.match(grill, /Recommend the smallest option/);
+  assert.match(grill, /Recommend a larger one only when a named line of the brief needs it, and name that line/);
+});
+
+test("F093: verify ids finds board ids in README, docs and configured paths, and exits 0 with none", () => {
+  const { dir } = project();
+  const id = json(["ticket", "new", "A ticket"], dir).data.item;
+  const decision = json(["memory", "add", "A decision"], dir).data.id;
+  const clean = run(["verify", "ids"], dir);
+  assert.equal(clean.code, 0, clean.stderr);
+  fs.writeFileSync(path.join(dir, "README.md"), `# App\n\nBuilt in ${id}.\nThe key F16 is a name.\n`);
+  fs.mkdirSync(path.join(dir, "docs/guide"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "docs/guide/use.md"), `Line one\nSee ${decision}.\n`);
+  fs.mkdirSync(path.join(dir, "src"));
+  fs.writeFileSync(path.join(dir, "src/help.txt"), `Run it (${id})\n`);
+  assert.equal(json(["verify", "ids"], dir).data.count, 2);
+  fs.appendFileSync(path.join(dir, ".factory/config"), "product-text: src/help.txt\n");
+  const r = json(["verify", "ids"], dir);
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.data.found, [
+    { file: "README.md", line: 3, id },
+    { file: "docs/guide/use.md", line: 2, id: decision },
+    { file: "src/help.txt", line: 1, id },
+  ]);
+  assert.match(run(["verify", "ids"], dir).stdout, new RegExp(`README\\.md:3  ${id}`));
+});
+
+test("F093: report shows the count of board ids in product text, and a move to done is never refused", () => {
+  const { dir } = project();
+  const id = json(["ticket", "new", "A ticket"], dir).data.item;
+  assert.doesNotMatch(json(["report", "the app", "it runs"], dir).data.text, /product text/);
+  fs.writeFileSync(path.join(dir, "README.md"), `# App\n\nBuilt in ${id}.\n`);
+  assert.match(json(["report", "the app", "it runs"], dir).data.text, /1 board id in product text/);
+  for (const status of ["in-progress", "in-review", "done"]) assert.equal(run(["ticket", "move", id, status], dir).code, 0);
+});

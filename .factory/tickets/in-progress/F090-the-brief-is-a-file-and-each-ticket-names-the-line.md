@@ -21,6 +21,7 @@ Forge grew to about 131,000 lines from a 538-word brief: an API, a dashboard, CI
 - [ ] `.factory/brief.md` holds the request in the user's words, as numbered lines (R1, R2, ...). A CLI command creates it from text or a file and prints it. `./factory help` names its path.
 - [ ] A ticket can carry `serves:` in its frontmatter: one or more brief lines, or `outside`. `ticket new` accepts `--serves`. An id that is not in the brief is an error with a named reason.
 - [ ] One command lists the open tickets that serve no line or say `outside`, with a count. `status` and `report` show the count. `next` says once that the list waits for the user's yes.
+- [ ] The command that prints the brief shows coverage: for each line, the count of tickets that serve it and how many of them are done, and "no ticket" on a line that no ticket serves. `./factory report` shows the count of brief lines with no ticket when it is above 0. (Added 2026-11-13 by the user: three brief lines had no ticket for days and nobody saw it.)
 - [ ] A project with no `.factory/brief.md` sees none of this: no warning, no changed output. A test proves it.
 - [ ] The `grill` skill says when to write the brief and that a ticket outside it goes to the user in one batch. The `harness-cli` skill has the format.
 - [ ] Nothing refuses work: the list is a guideline (D016, D134). A test proves each line above.

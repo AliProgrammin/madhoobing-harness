@@ -14,7 +14,8 @@ research round, mock or approval. This does not waive safety or verification.
 
 ## 1. Inspect the known work
 
-Read the request, active ticket, relevant source, tests, README and CI. Read the memory Index,
+Read the request, active ticket, relevant source, tests, README and CI. When the project has a
+brief, read it with `./factory brief`. Read the memory Index,
 then use `factory memory show` for relevant decisions; do not read the whole memory file.
 Use existing behavior and settled decisions before proposing new choices.
 
@@ -46,14 +47,20 @@ decision. Unrelated questions do not extend the loop.
 
 ## 3. Ask and agree
 
-Start the clear part of the request at once. Ask remaining decisions in one batch. Give the smallest useful option first, then larger ones,
-with tradeoffs and a recommendation. Ask nothing the repository already answers. Order, priority
+Start the clear part of the request at once. Ask remaining decisions in one batch. Give the
+smallest useful option first, then larger ones, with tradeoffs. Recommend the smallest option.
+Recommend a larger one only when a named line of the brief needs it, and name that line. Ask nothing the repository already answers. Order, priority
 and reversible choices are not questions: take a default and record it with `factory memory add`.
 Asking ends the turn once independent work is done. AGENTS.md "Questions and defaults" has the
 full rule.
 For a new visible interface, build the local mock at once through `design-mock`. Do not ask
 first: a mock is local and easy to undo. Open it, then ask the questions with the mock in front
 of the user. Skip it only when the user says no mock. Do not build an agreed mock again.
+
+For a new product or a new goal, write the request into the brief before the first ticket:
+`./factory brief set` with the user's words, one need for each line. Give each ticket
+`--serves` with the brief lines it serves. A ticket outside the brief goes to the user in one batch,
+with the other questions. `./factory brief outside` lists those tickets.
 
 Write observable Done-when lines. Use end-to-end slices that a person can see or run; the
 `harness-cli` skill owns ticket and milestone formats. For a new goal with nothing runnable, the

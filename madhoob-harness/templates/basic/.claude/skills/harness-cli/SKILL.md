@@ -206,6 +206,35 @@ A regression, a plateau, the run cap or a changed target stops the climb and ask
 user. Do not change the threshold or the score command yourself. `factory help target` has the
 format.
 
+## The brief and the size of the product
+
+`.factory/brief.md` keeps the user's request in the user's words, one need for each line:
+
+```
+R1. <a line of the request, in the user's words>
+R2. <the next need>
+```
+
+`./factory brief set "<text>"` or `--file <path>` writes it, and `./factory brief` prints each line
+with the tickets that serve it. Each ticket names its lines with `serves: [R1, R3]`, or
+`serves: outside` for work the brief does not ask for. `./factory brief outside` lists the open
+tickets that serve no line. They wait for the user's yes, asked in one batch. The user decides.
+The list refuses nothing.
+
+`./factory size` counts the tracked lines of the product and the lines added and removed since
+the goal started. The report has the same line. A `size: <command>` line in `.factory/config` adds
+the project's own numbers, one `name: number` line each. A shrink goal is a milestone target:
+
+```
+target:
+  command: ./factory size --number
+  threshold: 30000
+  direction: down
+```
+
+The tests stay green on each change that the climb makes. A smaller count with a red test is not
+progress.
+
 ## Statuses
 
 ```
@@ -308,7 +337,11 @@ commands:
 
 `add` warns from 100 index lines and always writes. The index target is 120 lines. Free a line with `supersede` for a decision
 that a new one on the same topic replaces, or with `retire` for one that is no longer true. Do
-not merge unrelated decisions to free a line. After a compaction the
+not merge unrelated decisions to free a line.
+
+`add` and `supersede` list the open tickets that name the main words of the new title. A decision
+that removes something cancels the tickets that build it. Cancel or change each listed ticket
+before other work, with the reason in the ticket. After a compaction the
 recovery hook injects the index, never the file.
 
 ## What `next` returns
