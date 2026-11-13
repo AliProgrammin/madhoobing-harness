@@ -5,7 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
-session: harness43
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -29,3 +29,4 @@ The review of version 43 found two risky deletes. `--clean` ran `git rm --cached
 ## Commits
 
 - 8642c98 B069 harness version 44: size --clean never untracks a file and needs --yes, a link to a proof or its folder keeps it, verify ids skips harness files
+- 047e937 B069 board: to in-review

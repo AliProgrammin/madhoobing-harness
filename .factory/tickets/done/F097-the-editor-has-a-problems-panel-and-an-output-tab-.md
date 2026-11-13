@@ -5,7 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
-session: editor3
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -30,6 +30,7 @@ The approved mock (`.factory/artifacts/design/editor-a-changes.html`) has a Prob
 
 - fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159
 - 179e4c8 F097 F098 Editor: Problems and Output panel from the project checks; files open from every panel; palette finds files; live file tree; warning toast; Lavish panel removed
+- 97fb47d F097 F098 board: to in-review, checks recorded
 
 ## Checks
 
