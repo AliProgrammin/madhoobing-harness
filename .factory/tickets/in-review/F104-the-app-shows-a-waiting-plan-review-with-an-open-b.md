@@ -23,3 +23,7 @@ The user sees in the app that a plan waits for review, and opens it with one cli
 ## Notes
 
 Contract of the file, written by `review.mjs` (B073): one JSON object `{ "url": "http://localhost:4391", "title": "...", "pages": ["/abs/path.md"], "pid": 12345 }`.
+
+## Commits
+
+- a322195 F104 Show a waiting plan review in Needs you with an Open button
