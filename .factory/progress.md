@@ -2,6 +2,16 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-13 17:52
+You asked for: Finish the whole plan: a smaller harness that keeps projects clean, a checker that drives the app, the last editor parts; then tell me so I can say install
+- Harness version 48 is live in the 9 active projects: full suite 777 of 777 exit 0 on this machine, stop hook exit 0 in each project, one independent check on copies of all 9 projects and one fix round
+- The app package with version 48 and the editor parts is built and not installed yet: 14 of 14 package checks, codesign exit 0, on this machine. It waits for the word install
+- The record is true: 23 old decisions retired, the index has 118 lines, the old board in the app folder is removed
+- Not done: the test of one app on Forge and on Madhoob (it spends money on AWS, it waits for an explicit go). Not checked: the Codex stop adapter live, the new parts by hand in the installed app
+- Size: 246456 lines, no goal start recorded
+- 90 board ids in product text: ./factory verify ids
+- Waste: 656 files, 11.3 MB: ./factory size --waste
+
 ## 2026-11-13 09:51 - goal done
 Session 347d217e-32f5-48a6-a14c-c71a3d825e4e finished its goal: Harness version 42 in 9 projects and the app with the mock A editor installed
 
