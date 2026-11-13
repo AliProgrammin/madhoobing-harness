@@ -19,7 +19,7 @@ function theme(): 'dark' | 'light' {
 }
 
 export function App(): React.JSX.Element {
-  const { openId, projects, loading, toast, palette, creating } = useStore()
+  const { openId, projects, loading, toast, toastAction, palette, creating } = useStore()
   const [skills, setSkills] = useState(false)
   const load = useStore((s) => s.load)
   const refresh = useStore((s) => s.refresh)
@@ -175,9 +175,21 @@ export function App(): React.JSX.Element {
       {creating && <NewProject />}
       {skills && <Skills onClose={() => setSkills(false)} />}
       {toast && (
-        <div className="toast">
+        <div className="toast" role="status">
           <Icon name="check" size={13} />
           {toast}
+          {toastAction && (
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                set('toast', null)
+                set('toastAction', null)
+                toastAction.run()
+              }}
+            >
+              {toastAction.label}
+            </button>
+          )}
         </div>
       )}
     </div>

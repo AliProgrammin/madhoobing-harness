@@ -26,6 +26,8 @@ interface State {
    *  renderer, so a dialog is invisible until it gets out of the way. */
   modal: boolean
   toast: string | null
+  /** A button on the toast, such as the Undo of a revert. */
+  toastAction: ToastAction | null
   loading: boolean
   herdrRunning: boolean
   herdrInstalled: boolean
@@ -35,7 +37,7 @@ interface State {
   open: (id: string, tab?: Tab) => Promise<void>
   close: () => void
   set: <K extends keyof State>(key: K, value: State[K]) => void
-  say: (message: string) => void
+  say: (message: string, action?: ToastAction) => void
   pollPanes: () => Promise<void>
   pollLavish: () => Promise<void>
   openInBrowser: (url: string, projectId?: string) => Promise<void>
@@ -43,6 +45,11 @@ interface State {
   move: (projectId: string, ticket: string, to: string) => Promise<void>
   addProject: () => Promise<void>
   scanProjects: () => Promise<void>
+}
+
+export interface ToastAction {
+  label: string
+  run: () => void
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
@@ -69,16 +76,18 @@ export const useStore = create<State>((set, get) => ({
   creating: false,
   modal: false,
   toast: null,
+  toastAction: null,
   loading: true,
   herdrRunning: false,
   herdrInstalled: false,
 
   set: (key, value) => set({ [key]: value } as never),
 
-  say: (message) => {
-    set({ toast: message })
+  say: (message, action) => {
+    set({ toast: message, toastAction: action ?? null })
     if (toastTimer) clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => set({ toast: null }), 2600)
+    // A toast with a button stays long enough to reach the button.
+    toastTimer = setTimeout(() => set({ toast: null, toastAction: null }), action ? 7000 : 2600)
   },
 
   load: async () => {

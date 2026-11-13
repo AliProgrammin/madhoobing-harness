@@ -3,7 +3,8 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { MAX_PASTE, PASTE_DIR, realInside, savePastedImage, write, read } from '../src/core/files'
-import { MAX_TEXT, artifacts } from '../src/core/files'
+import { MAX_TEXT, artifacts, makeWritable } from '../src/core/files'
+import { READ_ONLY } from '../src/shared/types'
 
 // A symlink inside the project is a path that says one thing and points at another. Every
 // reader and writer must refuse it the way it refuses `..`.
@@ -53,6 +54,19 @@ describe('write and read', () => {
     await fs.writeFile(path.join(root, 'big.log'), Buffer.alloc(MAX_TEXT + 1, 0x61))
     await expect(read(root, 'big.log')).rejects.toThrow('Open elsewhere')
     expect((await read(root, 'big.log').catch((e: Error) => e.message))).toContain('big.log')
+  })
+  it('write a file again, folder and all, after it was deleted on disk', async () => {
+    await write(root, 'gone/deep/notes.md', 'mine')
+    expect(await fs.readFile(path.join(root, 'gone/deep/notes.md'), 'utf8')).toBe('mine')
+  })
+  it('name a read-only file in plain words, and make it writable on request', async () => {
+    const file = path.join(root, 'locked.md')
+    await fs.writeFile(file, 'old')
+    await fs.chmod(file, 0o444)
+    await expect(write(root, 'locked.md', 'new')).rejects.toThrow(READ_ONLY)
+    await makeWritable(root, 'locked.md')
+    await write(root, 'locked.md', 'new')
+    expect(await fs.readFile(file, 'utf8')).toBe('new')
   })
   it('never read a file with no text viewer', async () => {
     await fs.writeFile(path.join(root, 'huge.zip'), Buffer.alloc(MAX_TEXT * 2, 0))

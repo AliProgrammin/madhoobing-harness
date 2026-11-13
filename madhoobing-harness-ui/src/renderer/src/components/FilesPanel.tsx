@@ -2,7 +2,7 @@
 // CodeMirror 6. An activity bar picks the side view (files, search, changes, outline); one or
 // two editor groups hold the tabs; the status bar says where you are. The state of the open
 // files lives in `editor/model.ts`, so it outlives this tab.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { gotoLine, openSearchPanel } from '@codemirror/search'
 import type { FileNode, Project } from '@shared/types'
 import { useStore } from '../store'
@@ -13,7 +13,7 @@ import { EditorPane } from '../editor/Pane'
 import { Review } from '../editor/Review'
 import { ChangesView } from '../editor/Changes'
 import { OutlineView, SearchView, TreeView } from '../editor/Side'
-import { FileTag, Ic, Status } from '../editor/bits'
+import { FileTag, Ic, Status, initials } from '../editor/bits'
 import { marksField, reportCursor, stepChange } from '../editor/cm'
 import { mapToOld } from '../editor/diff'
 import { label } from '../editor/lang'
@@ -22,6 +22,7 @@ import {
   curDoc,
   emit,
   followDisk,
+  hunksOf,
   isReviewed,
   MARKDOWN,
   modeOf,
@@ -153,7 +154,25 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
   const doc = g.cur ? (s.docs.get(g.cur) ?? null) : null
   const mode = doc ? modeOf(s, gi, doc.path) : null
   const status = useMemo(() => new Map((s.changes?.files ?? []).map((f) => [f.path, f.status])), [s.changes])
-  const [menu, setMenu] = useState<HTMLElement | null>(null)
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; items: Item[]; left?: boolean } | null>(null)
+  const tabsEl = useRef<HTMLDivElement>(null)
+  const [over, setOver] = useState(false)
+  // The active tab is always in view, and a strip with more tabs than room gets the list of
+  // the mock: a chevron that names every open file.
+  useLayoutEffect(() => {
+    const t = tabsEl.current
+    if (!t) return
+    const fit = (): void => setOver(t.scrollWidth > t.clientWidth + 2)
+    fit()
+    t.querySelector('.etab[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const ro = new ResizeObserver(fit)
+    ro.observe(t)
+    return () => ro.disconnect()
+  }, [g.cur, g.tabs.length])
+  const tabMenu = (anchor: HTMLElement, p: string): void => setMenu({ anchor, items: tabItems(s, gi, p), left: true })
+  const writer = doc ? s.changes?.files.find((f) => f.path === doc.path)?.by : undefined
+  const writing = !!doc && doc.text && !doc.deleted && !!writer?.live
+  const writingTicket = useStore((x) => x.states[project.id]?.tickets.find((t) => t.id === writer?.ticket)?.title)
   const activate = (): void => {
     if (s.active !== gi) {
       s.active = gi
@@ -171,11 +190,20 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
       onMouseDown={activate}
       onFocus={activate}
       // Escape belongs to the editor here (find, the inline change, a menu); it must not
-      // also close the project, which is what Escape does elsewhere in the app.
-      onKeyDown={(e) => e.key === 'Escape' && e.stopPropagation()}
+      // also close the project, which is what Escape does elsewhere in the app. With nothing
+      // else to close, it runs the Cancel of the bar above the text.
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation()
+        const cancel = doc?.notice?.actions.find((a) => a.cancel)
+        if (!e.defaultPrevented && cancel) {
+          e.preventDefault()
+          cancel.run()
+        }
+      }}
     >
       <div className="g-head">
-        <div className="g-tabs" role="tablist" aria-label="Open files">
+        <div className="g-tabs" role="tablist" aria-label="Open files" ref={tabsEl}>
           {g.tabs.map((p) => {
             const d = s.docs.get(p)
             const sel = p === g.cur
@@ -191,6 +219,16 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
                 title={p + (d?.dirty ? ' · unsaved changes' : '')}
                 onClick={() => void openFile(s, p, { group: gi })}
                 onAuxClick={(e) => e.button === 1 && closeTab(s, gi, p)}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  tabMenu(e.currentTarget, p)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+                    e.preventDefault()
+                    tabMenu(e.currentTarget, p)
+                  }
+                }}
               >
                 <FileTag path={p} binary={d ? !d.text : false} />
                 <span className="etab-name">{d?.name ?? p}</span>
@@ -211,6 +249,29 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
             )
           })}
         </div>
+        {over && (
+          <button
+            className="g-more iconbtn"
+            aria-label="Show all open files"
+            title={`All ${g.tabs.length} open files`}
+            onClick={(e) =>
+              setMenu({
+                anchor: e.currentTarget,
+                items: g.tabs.map((p) => {
+                  const d = s.docs.get(p)
+                  return {
+                    label: d?.name ?? p,
+                    icon: <FileTag path={p} binary={d ? !d.text : false} />,
+                    detail: (d?.dirty ? 'unsaved · ' : '') + p.split('/').slice(0, -1).join('/'),
+                    run: () => void openFile(s, p, { group: gi }),
+                  }
+                }),
+              })
+            }
+          >
+            <Ic name="down" size={13} />
+          </button>
+        )}
         <div className="g-acts">
           {doc && MARKDOWN.test(doc.path) && doc.text && !doc.deleted && (
             <button
@@ -231,7 +292,7 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
           >
             <Ic name={s.groups.length > 1 ? 'x' : 'split'} size={14} />
           </button>
-          <button className="iconbtn" title="More actions" aria-label="More actions" aria-haspopup="menu" onClick={(e) => setMenu(e.currentTarget)}>
+          <button className="iconbtn" title="More actions" aria-label="More actions" aria-haspopup="menu" onClick={(e) => setMenu({ anchor: e.currentTarget, items: menuItems(s, gi, doc, project) })}>
             <Ic name="more" size={14} />
           </button>
         </div>
@@ -266,8 +327,32 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
           {doc.text && !doc.editable && !doc.deleted && <span className="crumb-note">Read only</span>}
         </div>
       )}
+      {writing && writer && (
+        <div className="cbar writing" role="status">
+          <div className="who">
+            <span className="live" />
+            <span className="ag a1">{initials(writer.agent)}</span>
+            <b>{writer.agent}</b>
+            <span>is writing this file. Your edits can collide.</span>
+            {writer.ticket && (
+              <span className="tk-id">
+                <i>{writer.ticket}</i>
+                {writingTicket && <span>{writingTicket}</span>}
+              </span>
+            )}
+          </div>
+          <div className="acts">
+            <button className="btn btn-sm" onClick={() => void openFile(s, doc.path, { group: gi, mode: { kind: 'review', from: 'HEAD', to: 'disk' } })}>
+              Open diff
+            </button>
+          </div>
+        </div>
+      )}
       {doc?.notice && (
-        <div className="g-notice warn" role="alert">
+        <div className={`g-notice ${doc.notice.kind}`} role="alert">
+          <span className="n-ic">
+            <Ic name={doc.notice.kind} size={15} />
+          </span>
           <span className="n-text">
             <b>{doc.notice.title}</b>
             <span>{doc.notice.text}</span>
@@ -298,14 +383,54 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
           <EditorPane s={s} group={gi} doc={doc} />
         </div>
       )}
-      {menu && <Menu anchor={menu} close={() => setMenu(null)} items={menuItems(s, gi, doc, project)} />}
+      {menu && <Menu anchor={menu.anchor} left={menu.left} close={() => setMenu(null)} items={menu.items} />}
     </section>
   )
 }
 
 const HARNESS_TOP = new Set(['.factory', 'AGENTS.md', 'README.md', '.claude'])
 
-function menuItems(s: Session, gi: number, doc: Doc | null, project: Project): { label: string; keys?: string; run: () => void; off?: boolean }[] {
+type Item = { label: string; keys?: string; detail?: string; icon?: React.JSX.Element; sep?: boolean; run: () => void; off?: boolean }
+
+/** The right-click menu of a tab, as in the mock. A close asks first when the tab holds
+ *  unsaved text. */
+function tabItems(s: Session, gi: number, p: string): Item[] {
+  const d = s.docs.get(p)
+  const changed = !!s.changes?.files.some((f) => f.path === p)
+  const n = changed && d?.text ? hunksOf(d, null).length : 0
+  return [
+    { label: 'Close', run: () => closeTab(s, gi, p) },
+    { label: 'Close the other tabs', off: s.groups[gi].tabs.length < 2, run: () => s.groups[gi].tabs.filter((x) => x !== p).forEach((x) => closeTab(s, gi, x)) },
+    { label: '', sep: true, run: () => {} },
+    {
+      label: 'Open changes',
+      detail: !changed ? 'none' : n ? `${n} ${n === 1 ? 'change' : 'changes'}` : '',
+      off: !changed,
+      run: () => void openFile(s, p, { group: gi, mode: { kind: 'review', from: 'HEAD', to: 'disk' } }),
+    },
+    {
+      label: 'File history',
+      run: () =>
+        void openFile(s, p, { group: gi }).then(() => {
+          s.side = 'changes'
+          s.changesTab = 'history'
+          emit(s)
+        }),
+    },
+    {
+      label: 'Show in the file tree',
+      run: () => {
+        const a = p.split('/')
+        for (let k = 1; k < a.length; k++) s.open.add(a.slice(0, k).join('/'))
+        s.side = 'explorer'
+        if (!HARNESS_TOP.has(a[0])) s.scope = 'all'
+        emit(s)
+      },
+    },
+  ]
+}
+
+function menuItems(s: Session, gi: number, doc: Doc | null, project: Project): Item[] {
   const view = s.views.get(gi)
   const editing = !!doc && !!view && modeOf(s, gi, doc.path).kind === 'edit' && doc.text
   const changed = !!doc && !!s.changes?.files.some((f) => f.path === doc.path)
@@ -341,7 +466,7 @@ function menuItems(s: Session, gi: number, doc: Doc | null, project: Project): {
   ]
 }
 
-function Menu({ anchor, close, items }: { anchor: HTMLElement; close: () => void; items: ReturnType<typeof menuItems> }): React.JSX.Element {
+function Menu({ anchor, close, items, left = false }: { anchor: HTMLElement; close: () => void; items: Item[]; left?: boolean }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const r = anchor.getBoundingClientRect()
   useEffect(() => {
@@ -357,35 +482,47 @@ function Menu({ anchor, close, items }: { anchor: HTMLElement; close: () => void
       className="menu"
       role="menu"
       ref={ref}
-      style={{ position: 'fixed', top: r.bottom + 4, right: Math.max(8, innerWidth - r.right) }}
+      style={{ position: 'fixed', top: r.bottom + 4, ...(left ? { left: Math.max(8, Math.min(r.left, innerWidth - 228)) } : { right: Math.max(8, innerWidth - r.right) }) }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        const all = [...(ref.current?.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)') ?? [])]
+        const i = all.indexOf(document.activeElement as HTMLButtonElement)
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus()
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
           close()
           anchor.focus()
         }
       }}
     >
-      {items.map((it) => (
-        <button
-          key={it.label}
-          className="menu-item"
-          role="menuitem"
-          disabled={it.off}
-          onClick={() => {
-            close()
-            it.run()
-          }}
-        >
-          <span>{it.label}</span>
-          {it.keys && <kbd className="kbd">{it.keys}</kbd>}
-        </button>
-      ))}
+      {items.map((it, i) =>
+        it.sep ? (
+          <div key={`sep${i}`} className="menu-sep" />
+        ) : (
+          <button
+            key={`${i}:${it.label}`}
+            className="menu-item"
+            role="menuitem"
+            disabled={it.off}
+            onClick={() => {
+              close()
+              it.run()
+            }}
+          >
+            {it.icon}
+            <span>{it.label}</span>
+            {it.detail && <em>{it.detail}</em>}
+            {it.keys && <kbd className="kbd">{it.keys}</kbd>}
+          </button>
+        ),
+      )}
     </div>
   )
 }
 
 function Empty({ s }: { s: Session }): React.JSX.Element {
-  const recent = [...s.docs.keys()].slice(-5).reverse()
+  const recent = s.recent.slice(0, 5)
   return (
     <div className="g-main">
       <div className="g-state scroll">

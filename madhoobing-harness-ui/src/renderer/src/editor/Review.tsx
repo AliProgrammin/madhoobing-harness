@@ -17,6 +17,7 @@ import {
   setMode,
   setReviewed,
   save_pref,
+  unsavedBlocksRevert,
   type Doc,
   type Mode,
   type Session,
@@ -94,6 +95,8 @@ export function Review({ s, group, doc, mode }: { s: Session; group: number; doc
   }, [texts, doc.path])
 
   const hunks = useMemo(() => (texts ? diffLines(texts.a, texts.b) : []), [texts])
+  // The class of the diff is not `split`: the app's own `.split i` rule draws each token of a
+  // line as a 6px chip, and the tokens stack.
   const layout = s.layout
 
   const rows = useMemo<Row[]>(() => {
@@ -241,7 +244,7 @@ export function Review({ s, group, doc, mode }: { s: Session; group: number; doc
         ) : !hunks.length ? (
           <div className="rv-none">{doc.dirty ? 'Only unsaved edits here. Save the file to see them as a change.' : 'No changes. This file matches the last commit.'}</div>
         ) : (
-          <div className={`rv scroll ${layout}`} ref={ref} tabIndex={-1} aria-label={`Changes in ${doc.name}`}>
+          <div className={`rv scroll ${layout === 'split' ? 'rv-sbs' : 'rv-inline'}`} ref={ref} tabIndex={-1} aria-label={`Changes in ${doc.name}`}>
             <div style={{ height: win.top }} />
             {rows.slice(win.start, win.end).map((r, k) => {
               const key = win.start + k
@@ -327,7 +330,7 @@ function RevertFile({ s, doc, status }: { s: Session; doc: Doc; status: 'M' | 'A
   const label = status === 'A' ? 'Delete file' : status === 'D' ? 'Restore file' : 'Revert file'
   return (
     <>
-      <button className="btn btn-sm btn-rev" onClick={() => setAsk(true)}>
+      <button className="btn btn-sm btn-rev" onClick={() => !unsavedBlocksRevert(s, doc.path) && setAsk(true)}>
         {label}
       </button>
       {ask && (

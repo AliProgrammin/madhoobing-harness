@@ -2,7 +2,7 @@
 // outside it: a path from the renderer is input, never a permission.
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import type { Artifact, FileNode, OfficeDoc } from '../shared/types.js'
+import { READ_ONLY, type Artifact, type FileNode, type OfficeDoc } from '../shared/types.js'
 
 const SKIP = new Set(['node_modules', '.git', 'dist', 'out', '.next', 'build', '.DS_Store'])
 const DESIGN = new Set(['.html', '.htm'])
@@ -193,7 +193,29 @@ export async function write(root: string, rel: string, text: string): Promise<vo
   // A binary file opened as text shows replacement characters: saving them would break it.
   const now = await head(full)
   if (VIEWED.has(path.extname(full).toLowerCase()) || (now && !looksText(now))) throw new Error('That file is not text. It is read only here.')
-  await fs.writeFile(full, text, 'utf8')
+  // A file deleted on disk while a tab held edits is written again, its folder too.
+  await fs.mkdir(path.dirname(full), { recursive: true }).then(() => fs.writeFile(full, text, 'utf8')).catch((e) => {
+    throw new Error(writeError(e))
+  })
+}
+
+/** A failed write in words a person reads, not an errno string. */
+function writeError(e: NodeJS.ErrnoException): string {
+  if (e.code === 'EACCES' || e.code === 'EPERM') return READ_ONLY
+  if (e.code === 'ENOSPC') return 'The disk is full.'
+  if (e.code === 'EROFS') return 'The disk is read-only.'
+  if (e.code === 'EISDIR') return 'A folder has this name.'
+  if (e.code === 'ENOTDIR') return 'A file has the name of a folder in this path.'
+  return `The system refused the write (${e.code ?? e.message}).`
+}
+
+/** Let the owner write the file: the "Make writable and save" of a failed save. */
+export async function makeWritable(root: string, rel: string): Promise<void> {
+  const full = await realInside(root, rel)
+  const st = await fs.stat(full)
+  await fs.chmod(full, st.mode | 0o200).catch((e: NodeJS.ErrnoException) => {
+    throw new Error(e.code === 'EPERM' ? 'You do not own this file, so Harness cannot make it writable.' : `The system refused to make the file writable (${e.code ?? e.message}).`)
+  })
 }
 
 /** An image pasted or dropped on the terminal. Claude Code in a terminal reads an image from

@@ -426,3 +426,12 @@
 .fx svg{pointer-events:none}
 .fx .cv-tools{flex:none;display:flex;justify-content:flex-end;padding:6px 8px 0}
 .fx .sb-live{color:var(--text-2)}
+/* the app's .empty is a centered card: the empty editor group keeps its full width */
+.fx .grp.empty{text-align:left;padding:0;max-width:none;margin:0}
+/* the inline change: as wide as the visible text, right of the gutter; the head wraps before
+   a button is cut off */
+.fx .pk{left:var(--pk-l,0);width:var(--pk-w,auto)}
+.fx .pk-head{flex-wrap:wrap;height:auto;min-height:32px;padding-block:3px;row-gap:3px}
+.fx .pk-head .who{min-width:0}
+.fx .pk-head .who > span:last-child{overflow:hidden;text-overflow:ellipsis}
+.fx .cv-note{margin:0 4px 10px}

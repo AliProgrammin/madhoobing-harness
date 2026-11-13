@@ -48,6 +48,8 @@ async function project() {
   await fs.writeFile(path.join(fx.dir, 'notes.md'), '# Notes\n\nA page in the editor.\n')
   await fs.writeFile(path.join(fx.dir, 'Dockerfile'), 'FROM node:22\nRUN npm ci\n')
   await fs.writeFile(path.join(fx.dir, 'gone.txt'), 'bye\n')
+  // Fourteen small files for a tab strip with more tabs than room.
+  for (let i = 0; i < 14; i++) await fs.writeFile(path.join(fx.dir, 'src', `file_${i}.txt`), `file ${i}\n`)
   // The board: the agent session holds F001.
   const tickets = path.join(fx.dir, '.factory', 'tickets', 'todo')
   const f001 = (await fs.readdir(tickets)).find((f) => f.startsWith('F001'))
@@ -72,6 +74,8 @@ async function project() {
   await fs.writeFile(path.join(fx.dir, 'src', 'one.txt'), 'hello\n')
   await fs.rm(path.join(fx.dir, 'gone.txt'))
   await fs.writeFile(path.join(fx.dir, 'blob.bin'), Buffer.from([0x89, 0, 1, 2, 3, 0, 255]))
+  // A new file that the agent session writes while the check looks at it (round 2).
+  await fs.writeFile(path.join(fx.dir, 'src', 'live.py'), 'def live():\n    pass\n')
   // Agent transcripts, as Claude Code writes them, in a folder of this check alone: the
   // session holds F001 and wrote gate.py; its subagent wrote one.txt.
   const claude = path.join(fx.parent, 'transcripts', 'claude')
@@ -85,7 +89,9 @@ async function project() {
   await fs.writeFile(path.join(folder, SESSION, 'subagents', 'agent-a5eadf4ca875881ce.jsonl'), [use('w1', 'Write', { file_path: path.join(fx.dir, 'src', 'one.txt') }, sub), done('w1'), ''].join('\n'))
   process.env.HARNESS_CLAUDE_PROJECTS = claude
   process.env.HARNESS_CODEX_SESSIONS = path.join(fx.parent, 'transcripts', 'codex')
-  return { fx, git, f042, v2, work }
+  // Round 2: the session writes live.py now. Appended to its transcript, as Claude Code does.
+  const writeLive = () => fs.appendFile(path.join(folder, `${SESSION}.jsonl`), [use('e9', 'Write', { file_path: path.join(fx.dir, 'src', 'live.py') }), done('e9'), ''].join('\n'))
+  return { fx, git, f042, v2, work, writeLive }
 }
 
 async function flow(page, label, p) {
@@ -147,7 +153,11 @@ async function flow(page, label, p) {
 
   // The work tree change shows in the gutter before any edit.
   await expect(page.locator('.fx .cm-gutterElement.m-mod')).toHaveCount(1, { timeout: 10000 })
+  // The agent wrote gate.py seconds ago: its bar above the text can push the last lines below
+  // the fold, and only drawn lines have a gutter.
+  await page.locator('.fx .cm-scroller').evaluate((e) => { e.scrollTop = e.scrollHeight })
   await expect(page.locator('.fx .cm-gutterElement.m-add')).toHaveCount(2)
+  await page.locator('.fx .cm-scroller').evaluate((e) => { e.scrollTop = 0 })
   check(`${label}: lines that differ from HEAD carry a mark in the gutter`, true)
 
   // An edit: its own mark, the tab says unsaved, Cmd+S writes the file.
@@ -191,8 +201,8 @@ async function flow(page, label, p) {
   await expect(agent).toContainText('one.txt')
   check(`${label}: a file an agent session wrote is in the card of its ticket, with the agent`, (await agent.innerText()).includes('general-purpose a5eadf') && (await agent.innerText()).includes('Fixture ticket one'))
   await agent.locator('.cf-open:has-text("one.txt")').click()
-  await expect(page.locator('.fx .cbar')).toContainText('general-purpose a5eadf')
-  check(`${label}: the diff bar says which agent changed the file, for which ticket`, (await page.locator('.fx .cbar').innerText()).includes('F001'))
+  await expect(page.locator('.fx .cbar:not(.writing)')).toContainText('general-purpose a5eadf')
+  check(`${label}: the diff bar says which agent changed the file, for which ticket`, (await page.locator('.fx .cbar:not(.writing)').innerText()).includes('F001'))
   check(`${label}: a new one-line file is one added line in the diff`, (await page.locator('.fx .dl.add').count()) === 1)
   await work.locator('.cf-open:has-text("gone.txt")').click()
   await expect(page.locator('.fx .dh em')).toHaveText('1 line removed')
@@ -206,9 +216,16 @@ async function flow(page, label, p) {
   await page.locator('.fx .cv-by button:has-text("By ticket")').click()
   await expect(page.locator('.fx .tk-card[data-group="F042"]')).toContainText('Retry gate for flaky evals')
   check(`${label}: recent commits group by the ticket id of the subject`, (await page.locator('.fx .tk-card[data-group="F031"]').count()) === 1)
+  check(`${label}: the group control names what it groups by: ticket, agent, author`,
+    (await page.locator('.fx .cv-by button').allInnerTexts()).join('|') === 'By ticket|By agent|By author')
   await page.locator('.fx .cv-by button:has-text("By agent")').click()
+  await expect(page.locator('.fx .cv-note')).toContainText('Git records the author of a commit, not the agent')
+  check(`${label}: by agent lists no commit as if git knew its agent, and says why`, (await page.locator('.fx .tk-card[data-group="Editor Check"]').count()) === 0)
+  await page.locator('.fx .cv-by button:has-text("By author")').click()
   await expect(page.locator('.fx .tk-card[data-group="Editor Check"]')).toContainText('2 commits')
   check(`${label}: recent commits group by author`, (await page.locator('.fx .tk-card[data-group="F042"]').count()) === 0)
+  await expect(page.locator('.fx .tk-card[data-group="agent:general-purpose a5eadf"]')).toContainText('one.txt')
+  await page.screenshot({ path: path.join(shots, `editor-${label}-group-by-author.png`) })
   await page.locator('.fx .cv-by button:has-text("By ticket")').click()
 
   // The diff tab: three changes; the first reverts on disk, the others stay.
@@ -240,11 +257,24 @@ async function flow(page, label, p) {
   await page.locator('.fx .bl').click()
   await expect(page.locator('.fx .lh .hs').first()).toContainText(p.f042, { timeout: 10000 })
   check(`${label}: line history lists the real commits of the line`, (await page.locator('.fx .lh .hs').count()) === 2 && (await page.locator('.fx .lh').innerText()).includes('F031'))
+  // The uncommitted change is on other lines: it belongs under the commits of the file.
+  const order = await page.locator('.fx .cv-body').evaluate((b) => [...b.children].map((c) => (c.classList.contains('lh') ? 'line' : c.textContent.includes('All commits of the file') ? 'file' : c.textContent.includes('not committed') ? 'work' : '')).filter(Boolean))
+  check(`${label}: line history lists only the commits of the line, the uncommitted row is under the file`, order.join(',') === 'line,file,work', order.join(','))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-line-history.png`) })
 
   // The inline change from a gutter mark.
   await page.locator('.fx .cm-gutterElement.m-add').first().click()
   await expect(page.locator('.fx .pk')).toContainText('Change 2 of 2')
   await page.screenshot({ path: path.join(shots, `editor-${label}-peek.png`) })
+  // Round 2: on a narrow window the buttons of the inline change stay inside the visible text.
+  await page.setViewportSize({ width: 1080, height: 900 })
+  await page.waitForTimeout(400)
+  const room = await page.locator('.fx .cm-scroller').boundingBox()
+  const btns = await Promise.all(['button:has-text("Revert this change")', 'button:has-text("Open diff")', 'button[aria-label="Close"]'].map((b) => page.locator(`.fx .pk ${b}`).boundingBox()))
+  check(`${label}: the inline change shows Revert, Open diff and Close inside the text, not under the minimap`,
+    btns.every((b) => b && b.x >= room.x && b.x + b.width <= room.x + room.width + 1), JSON.stringify(btns.map((b) => b && Math.round(b.x + b.width))) + ' <= ' + Math.round(room.x + room.width))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-peek-narrow.png`) })
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.keyboard.press('Escape')
 
   // An image opens in the viewer, with a way out to the app that owns it.
@@ -283,6 +313,188 @@ async function flow(page, label, p) {
   check(`${label}: More actions offers ${label === 'desktop' ? 'Reveal in Finder' : 'Copy path and no Reveal in Finder'}`,
     items.some((t) => t.includes('Copy path')) && items.some((t) => t.includes('Reveal in Finder')) === (label === 'desktop'))
   await page.locator('.fx .menu-item:has-text("Copy path")').click()
+  await round2(page, label, p)
+}
+
+/** The defects of the second independent check, each as a person meets it. */
+async function round2(page, label, p) {
+  const src = (n) => path.join(p.fx.dir, 'src', n)
+  const gate = src('gate.py')
+  const tab = (rel) => page.locator(`.fx .etab[data-path="${rel}"]`)
+  const open = async (rel) => {
+    if (!(await page.locator('.fx .tree-body').count())) await page.locator('.fx .act[aria-label="Files"]').click()
+    await page.locator(`.fx .tnode[title="${rel}"]`).click()
+    await expect(tab(rel)).toHaveAttribute('aria-selected', 'true')
+  }
+  const showChanges = async () => {
+    if (!(await page.locator('.fx .cv').count())) await page.locator('.fx .act[aria-label="Changes"]').click()
+    if (await page.locator('.fx .cv-head button[aria-pressed="false"]:has-text("Changes")').count()) await page.locator('.fx .cv-head button:has-text("Changes")').click()
+  }
+  const typeAtTop = async (t) => {
+    await expect(page.locator('.fx .cm-content')).toBeVisible()
+    await page.waitForTimeout(300)
+    await page.locator('.fx .cm-line').first().click()
+    await page.keyboard.press('ControlOrMeta+Home')
+    await page.keyboard.type(t)
+  }
+
+  // 1. Side by side: two columns of normal code, each line on one row.
+  await showChanges()
+  await page.locator('.fx .tk-card[data-group="none"] .cf-open:has-text("gate.py")').click()
+  await page.locator('.fx .cbar .seg button:has-text("Side by side")').click()
+  await expect(page.locator('.fx .rv-sbs .dl2').first()).toBeVisible()
+  const rows = await page.locator('.fx .rv-sbs .half .dt').evaluateAll((cells) => cells.filter((c) => c.querySelector('i')).slice(0, 12).map((c) => {
+    const tops = [...c.querySelectorAll('i')].map((i) => Math.round(i.getBoundingClientRect().top))
+    return { flat: new Set(tops).size === 1, inline: [...c.querySelectorAll('i')].every((i) => getComputedStyle(i).display === 'inline') }
+  }))
+  check(`${label}: side by side draws each line on one row, its tokens inline`, rows.length > 0 && rows.every((r) => r.flat && r.inline), JSON.stringify(rows.slice(0, 3)))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-side-by-side.png`) })
+  await page.locator('.fx .cbar .seg button:has-text("Inline")').click()
+
+  // 10. Revert one change, then Undo from the toast puts the text back on disk.
+  const before = await fs.readFile(gate, 'utf8')
+  await page.locator('.fx .dh').first().locator('button:has-text("Revert this change")').click()
+  await expect(page.locator('.toast')).toContainText('Reverted 1 change in gate.py')
+  check(`${label}: the revert wrote the file`, (await fs.readFile(gate, 'utf8')) !== before)
+  await page.screenshot({ path: path.join(shots, `editor-${label}-revert-undo-toast.png`) })
+  await page.locator('.toast button:has-text("Undo")').click()
+  await expect(page.locator('.toast')).toContainText('Undid the revert in gate.py')
+  check(`${label}: Undo on the "Reverted 1 change" toast puts the text before the revert back on disk`, (await fs.readFile(gate, 'utf8')) === before)
+
+  // 2b. Revert file with unsaved edits refuses with the same message as Revert this change.
+  await page.locator('.fx .cbar button:has-text("Edit file")').click()
+  await typeAtTop('# unsaved line\n')
+  await expect(tab('src/gate.py')).toHaveClass(/dirty/)
+  await page.locator('.fx .g-acts [aria-label="More actions"]').click()
+  await page.locator('.fx .menu-item:has-text("Open changes of this file")').click()
+  await page.locator('.fx .cbar button:has-text("Revert file")').click()
+  await expect(page.locator('.toast')).toContainText('Save or undo your edits in gate.py first.')
+  check(`${label}: Revert file with unsaved edits refuses by name, with no dialog, and the disk keeps its text`,
+    (await page.locator('.fx .dlg').count()) === 0 && (await fs.readFile(gate, 'utf8')) === before)
+  await page.screenshot({ path: path.join(shots, `editor-${label}-revert-file-refused.png`) })
+  await page.locator('.fx .cbar button:has-text("Edit file")').click()
+
+  // 8. Escape on the "has unsaved changes" bar is its Cancel; the project stays open.
+  await tab('src/gate.py').locator('.etab-x').click()
+  await expect(page.locator('.fx .g-notice')).toContainText('gate.py has unsaved changes')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.fx .g-notice')).toHaveCount(0)
+  check(`${label}: Escape dismisses the unsaved-changes bar, the tab and the project stay`,
+    (await page.locator('.pj').count()) === 1 && (await tab('src/gate.py').getAttribute('class')).includes('dirty'))
+
+  // 3. A failed save: the "Couldn't save" bar, a plain reason, and its three actions.
+  const ro = src('file_0.txt')
+  const failSave = async (t) => {
+    await open('src/file_0.txt')
+    await typeAtTop(t)
+    await fs.chmod(ro, 0o444)
+    await page.keyboard.press('ControlOrMeta+s')
+    await expect(page.locator('.fx .g-notice.err')).toContainText("Couldn't save file_0.txt")
+  }
+  await failSave('ro one ')
+  const bar = await page.locator('.fx .g-notice.err').innerText()
+  check(`${label}: a failed save shows the "Couldn't save" bar with a plain reason, no errno and no success toast`,
+    bar.includes('The file is read-only on disk (permission denied).') && !/EACCES|EPERM/.test(bar) && !(await page.locator('.toast').innerText().catch(() => '')).includes('Saved') && (await tab('src/file_0.txt').getAttribute('class')).includes('dirty'))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-save-error.png`) })
+  await page.locator('.fx .g-notice button:has-text("Make writable and save")').click()
+  await expect(tab('src/file_0.txt')).not.toHaveClass(/dirty/)
+  check(`${label}: Make writable and save writes the file`, (await fs.readFile(ro, 'utf8')) === 'ro one file 0\n')
+  await failSave('ro two ')
+  await page.locator('.fx .g-notice button:has-text("Save a copy")').click()
+  await expect(tab('src/file_0.copy.txt')).toHaveAttribute('aria-selected', 'true')
+  check(`${label}: Save a copy writes the text beside the file and opens it; the file keeps its text`,
+    (await fs.readFile(src('file_0.copy.txt'), 'utf8')) === 'ro two ro one file 0\n' && (await fs.readFile(ro, 'utf8')) === 'ro one file 0\n' && !(await tab('src/file_0.txt').getAttribute('class')).includes('dirty'))
+  await failSave('ro three ')
+  await page.locator('.fx .g-notice button:has-text("Discard changes")').click()
+  await expect(tab('src/file_0.txt')).not.toHaveClass(/dirty/)
+  check(`${label}: Discard changes gives the tab the text on disk again`, !(await page.locator('.fx .cm-content').innerText()).includes('ro three'))
+  await fs.chmod(ro, 0o644)
+
+  // 2a. A file with unsaved edits is deleted on disk: the text stays, and Cmd+S writes it again.
+  await open('Dockerfile')
+  await typeAtTop('# mine\n')
+  await fs.rm(path.join(p.fx.dir, 'Dockerfile'))
+  await expect(page.locator('.fx .g-notice')).toContainText('Dockerfile was deleted on disk', { timeout: 10000 })
+  check(`${label}: a deleted file keeps the unsaved text and its mark in the tab`,
+    (await tab('Dockerfile').getAttribute('class')).includes('dirty') && (await page.locator('.fx .cm-content').innerText()).includes('# mine'))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-deleted-with-edits.png`) })
+  await page.locator('.fx .cm-content').focus()
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(tab('Dockerfile')).not.toHaveClass(/dirty/)
+  check(`${label}: Cmd+S writes the deleted file again`, (await fs.readFile(path.join(p.fx.dir, 'Dockerfile'), 'utf8')) === '# mine\nFROM node:22\nRUN npm ci\n')
+
+  // 9 and 7. An agent writes the open file: the bar in the editor, and one name for the writer.
+  await open('src/live.py')
+  await p.writeLive()
+  await expect(page.locator('.fx .cbar.writing')).toContainText('is writing this file. Your edits can collide.', { timeout: 10000 })
+  const writing = (await page.locator('.fx .cbar.writing').innerText()).replace(/\s+/g, ' ')
+  check(`${label}: the editor says which agent is writing the open file, for which ticket`, writing.includes('brave-quiet-otter is writing this file. Your edits can collide.') && writing.includes('F001'), writing)
+  await page.locator('.fx .cm-line').first().click()
+  await expect(page.locator('.fx .bl')).toHaveText('F001 · brave-quiet-otter · not committed', { timeout: 10000 })
+  await showChanges()
+  await expect(page.locator('.fx .tk-card[data-group="F001"]')).toContainText('live.py')
+  check(`${label}: the blame note and the Changes view name the same agent and ticket for an uncommitted write`,
+    (await page.locator('.fx .tk-card[data-group="F001"]').innerText()).includes('brave-quiet-otter'))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-agent-writing.png`) })
+
+  // 4. Many tabs: the active one is in view, and the chevron lists every tab.
+  for (let i = 1; i < 14; i++) await open(`src/file_${i}.txt`)
+  const inView = async () => {
+    const strip = await page.locator('.fx .g-tabs').boundingBox()
+    const t = await page.locator('.fx .etab[aria-selected="true"]').boundingBox()
+    return t.x >= strip.x - 1 && t.x + t.width <= strip.x + strip.width + 1
+  }
+  check(`${label}: with many tabs the active tab is in view`, await inView())
+  await page.locator('.fx .g-more').click()
+  const listed = await page.locator('.fx .menu .menu-item').count()
+  check(`${label}: the chevron lists every open tab`, listed === (await page.locator('.fx .etab').count()), `${listed} items`)
+  await page.screenshot({ path: path.join(shots, `editor-${label}-many-tabs.png`) })
+  await page.locator('.fx .menu .menu-item:has-text("gate.py")').click()
+  await expect(tab('src/gate.py')).toHaveAttribute('aria-selected', 'true')
+  check(`${label}: a tab picked from the list scrolls into view`, await inView())
+
+  // 5. The tab menu: Close, Close the other tabs, Open changes, File history. A close asks first.
+  await tab('src/gate.py').click({ button: 'right' })
+  const items = await page.locator('.fx .menu .menu-item').allInnerTexts()
+  check(`${label}: a right click on a tab shows the menu of the mock`, ['Close', 'Close the other tabs', 'Open changes', 'File history', 'Show in the file tree'].every((n) => items.some((t) => t.startsWith(n))), items.join(' | '))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-tab-menu.png`) })
+  await page.locator('.fx .menu .menu-item:has-text("Open changes")').click()
+  await expect(page.locator('.fx .dh').first()).toBeVisible()
+  await tab('src/gate.py').click({ button: 'right' })
+  await page.locator('.fx .menu .menu-item:has-text("File history")').click()
+  await expect(page.locator('.fx .cv-head button[aria-pressed="true"]')).toHaveText('File history')
+  check(`${label}: Open changes and File history of the tab menu work`, (await page.locator('.fx .cv .hs').count()) > 0)
+  await open('src/file_3.txt')
+  await expect(page.locator('.fx .cm-content')).toContainText('file 3')
+  await typeAtTop('x')
+  await expect(tab('src/file_3.txt')).toHaveClass(/dirty/)
+  await tab('src/file_5.txt').click({ button: 'right' })
+  await page.locator('.fx .menu .menu-item:has-text("Close the other tabs")').click()
+  await expect(page.locator('.fx .g-notice')).toContainText('has unsaved changes')
+  const left = await page.locator('.fx .etab').evaluateAll((t) => t.map((x) => x.dataset.path))
+  check(`${label}: Close the other tabs closes the clean ones and asks for each with unsaved text`,
+    left.includes('src/file_5.txt') && left.includes('src/file_3.txt') && left.includes('src/gate.py') && !left.includes('src/file_1.txt'), left.join(', '))
+  await tab('src/file_5.txt').click({ button: 'right' })
+  await page.locator('.fx .menu .menu-item:has-text("Close")').first().click()
+  await expect(tab('src/file_5.txt')).toHaveCount(0)
+  for (let i = 0; i < 10 && (await page.locator('.fx .etab').count()); i++) {
+    const drop = page.locator('.fx .g-notice button:has-text("Close without saving")')
+    if (await drop.count()) await drop.click()
+    else await page.locator('.fx .etab').first().locator('.etab-x').click()
+    await page.waitForTimeout(150)
+  }
+
+  // 11. No file open: the full-width group, and Recent opens a file again.
+  await expect(page.locator('.fx .grp.empty')).toHaveCount(1)
+  const head = await page.locator('.fx .grp.empty .g-head').boundingBox()
+  const group = await page.locator('.fx .grp.empty').boundingBox()
+  check(`${label}: the empty editor has no stray bar: its head is as wide as the group, at the top`, Math.abs(head.width - group.width) < 2 && Math.abs(head.y - group.y) < 2)
+  const recent = await page.locator('.fx .launch.recent .launch-row').allInnerTexts()
+  check(`${label}: the empty editor lists the recent files`, recent.length === 5 && recent[0].includes('file_3.txt'), recent.join(' | ').replace(/\s+/g, ' '))
+  await page.screenshot({ path: path.join(shots, `editor-${label}-empty-recent.png`) })
+  await page.locator('.fx .launch.recent .launch-row:has-text("gate.py")').click()
+  await expect(tab('src/gate.py')).toHaveAttribute('aria-selected', 'true')
+  check(`${label}: a recent file opens again from the empty editor`, true)
 }
 
 async function desktop() {

@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "e143993187c9be40e1ef41255b982b2da908660a",
+  "worktree": "6def262bb017c6a2bd4c44a0c3d009fe2ff7ac8e7b719fd33ae5dacc5cfb9f46",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-13T06:46:51.280Z",
+  "durationMs": 40936,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && HARNESS_EDITOR_PORT=3505 nice node scripts/editor-check.mjs > /tmp/claude-501/editorfix.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 40935,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

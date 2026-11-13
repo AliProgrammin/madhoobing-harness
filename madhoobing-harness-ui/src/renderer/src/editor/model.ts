@@ -7,7 +7,8 @@ import { useSyncExternalStore } from 'react'
 import { Text, type ChangeSpec, type EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { EditorChanges, LineBlame } from '@shared/git'
-import { useStore } from '../store'
+import { READ_ONLY } from '../../../shared/types'
+import { useStore, type ToastAction } from '../store'
 import { diffLines, lines, type Range } from './diff'
 
 /** What a tab shows: the editor, the markdown page, or a diff from one revision to another.
@@ -18,9 +19,12 @@ export type Mode =
   | { kind: 'review'; from: string; to: string; title?: string; ticket?: string | null; author?: string; date?: string }
 
 export interface Notice {
+  /** A failure, or a warning that waits for a choice. */
+  kind: 'err' | 'warn'
   title: string
   text: string
-  actions: { label: string; primary?: boolean; run: () => void }[]
+  /** `cancel` is the action Escape runs. */
+  actions: { label: string; primary?: boolean; cancel?: boolean; run: () => void }[]
 }
 
 export interface Doc {
@@ -78,7 +82,11 @@ export interface Session {
   /** path -> the signature it had when marked reviewed. Kept per project in localStorage. */
   reviewed: Record<string, string>
   changesTab: 'changes' | 'history'
-  groupBy: 'ticket' | 'author'
+  /** Uncommitted changes group by the ticket or the agent of their writer; commits by ticket
+   *  or by git author. Git records no agent for a commit. */
+  groupBy: 'ticket' | 'agent' | 'author'
+  /** The files opened last, newest first. Kept per project in localStorage. */
+  recent: string[]
   /** The line whose history the File history view shows (1-based, at HEAD). */
   lineHistory: { path: string; line: number; list: LineBlame[] | null } | null
   /** A line to scroll to once a group's pane shows its document. */
@@ -131,6 +139,7 @@ export function session(id: string): Session {
       reviewed: pref(`editor.reviewed:${id}`, {}),
       changesTab: 'changes',
       groupBy: 'ticket',
+      recent: pref(`editor.recent:${id}`, []),
       lineHistory: null,
       reveal: null,
       views: new Map(),
@@ -175,7 +184,7 @@ export function useCursor(s: Session): Cursor {
   )
 }
 
-export const say = (message: string): void => useStore.getState().say(message)
+export const say = (message: string, action?: ToastAction): void => useStore.getState().say(message, action)
 export const MARKDOWN = /\.(md|markdown)$/i
 export const save_pref = (key: string, value: unknown): void => localStorage.setItem(key, JSON.stringify(value))
 
@@ -294,6 +303,8 @@ export async function openFile(
     g.tabs.splice(at, 0, path)
   }
   g.cur = path
+  s.recent = [path, ...s.recent.filter((p) => p !== path)].slice(0, 10)
+  save_pref(`editor.recent:${s.id}`, s.recent)
   if (o.mode) g.modes[path] = o.mode
   else if (d.deleted) g.modes[path] = { kind: 'review', from: 'HEAD', to: 'disk' }
   else if (o.line !== undefined && g.modes[path]?.kind !== 'edit') g.modes[path] = { kind: 'edit' }
@@ -315,12 +326,13 @@ export function closeTab(s: Session, group: number, path: string, force = false)
   const elsewhere = s.groups.some((x, i) => i !== group && x.tabs.includes(path))
   if (d?.dirty && !elsewhere && !force) {
     d.notice = {
+      kind: 'warn',
       title: `${d.name} has unsaved changes`,
       text: 'Save them, or close the tab and lose them.',
       actions: [
         { label: 'Save and close', primary: true, run: () => void save(s, path).then(() => { if (!d.dirty) closeTab(s, group, path, true) }) },
         { label: 'Close without saving', run: () => { d.notice = null; closeTab(s, group, path, true) } },
-        { label: 'Cancel', run: () => { d.notice = null; emit(s) } },
+        { label: 'Cancel', cancel: true, run: () => { d.notice = null; emit(s) } },
       ],
     }
     g.cur = path
@@ -391,12 +403,13 @@ export async function save(s: Session, path: string, force = false): Promise<voi
     const now = st.ok ? st.data[path] : null
     if (now !== null && now !== undefined && now !== d.stamp) {
       d.notice = {
+        kind: 'warn',
         title: `${d.name} changed on disk while you edited`,
         text: 'Another program or an agent wrote this file. Your edits are not saved yet.',
         actions: [
           { label: 'Overwrite with mine', primary: true, run: () => { d.notice = null; void save(s, path, true) } },
           { label: 'Take the version on disk', run: () => { d.notice = null; void reload(s, path, true) } },
-          { label: 'Cancel', run: () => { d.notice = null; emit(s) } },
+          { label: 'Cancel', cancel: true, run: () => { d.notice = null; emit(s) } },
         ],
       }
       emit(s)
@@ -405,7 +418,7 @@ export async function save(s: Session, path: string, force = false): Promise<voi
   }
   const text = textOf(d.state)
   const r = await window.harness.files.write(s.id, path, text)
-  if (!r.ok) return say(r.error)
+  if (!r.ok) return saveFailed(s, d, r.error)
   d.saved = d.state.doc
   d.dirty = false
   d.notice = null
@@ -416,6 +429,56 @@ export async function save(s: Session, path: string, force = false): Promise<voi
   void refreshChanges(s)
 }
 
+/** The "Couldn't save" bar: the reason, and the three ways out of the mock. The text stays
+ *  in the tab until the person picks one. */
+function saveFailed(s: Session, d: Doc, reason: string): void {
+  d.notice = {
+    kind: 'err',
+    title: `Couldn't save ${d.name}`,
+    text: `${reason} Your changes are still in this tab.`,
+    actions: [
+      ...(reason === READ_ONLY ? [{ label: 'Make writable and save', primary: true, run: () => void makeWritable(s, d) }] : []),
+      { label: 'Save a copy', primary: reason !== READ_ONLY, run: () => void saveCopy(s, d) },
+      { label: 'Discard changes', run: () => discard(s, d) },
+    ],
+  }
+  emit(s)
+}
+
+async function makeWritable(s: Session, d: Doc): Promise<void> {
+  const r = await window.harness.files.makeWritable(s.id, d.path)
+  if (!r.ok) return saveFailed(s, d, r.error)
+  d.notice = null
+  await save(s, d.path)
+}
+
+/** Write the tab's text beside the file, as `name.copy.ext` (or `name.copy-2.ext` when that
+ *  is taken), open the copy, and give the tab back the text on disk. */
+async function saveCopy(s: Session, d: Doc): Promise<void> {
+  if (!d.state) return
+  const slash = d.path.lastIndexOf('/')
+  const dot = d.path.lastIndexOf('.')
+  const [base, ext] = dot > slash + 1 ? [d.path.slice(0, dot), d.path.slice(dot)] : [d.path, '']
+  const names = Array.from({ length: 20 }, (_, i) => `${base}.copy${i ? `-${i + 1}` : ''}${ext}`)
+  const st = await window.harness.files.stamps(s.id, names)
+  const name = st.ok ? names.find((n) => st.data[n] === null) : undefined
+  if (!name) return saveFailed(s, d, st.ok ? 'Twenty copies of this file exist already.' : st.error)
+  const r = await window.harness.files.write(s.id, name, textOf(d.state))
+  if (!r.ok) return saveFailed(s, d, r.error)
+  discard(s, d, false)
+  await openFile(s, name)
+  say(`Saved a copy as ${name.split('/').pop()}`)
+}
+
+/** Put the text on disk back in the tab: the person chose to lose the edits. */
+function discard(s: Session, d: Doc, tell = true): void {
+  d.notice = null
+  replaceText(s, d, d.saved.sliceString(0, d.saved.length, d.eol))
+  d.dirty = false
+  emit(s)
+  if (tell) say(`Discarded the changes in ${d.name}`)
+}
+
 /** Read a document from disk again. A clean tab takes the new text; a tab with edits keeps
  *  them unless `discard`. */
 export async function reload(s: Session, path: string, discard = false): Promise<void> {
@@ -423,7 +486,24 @@ export async function reload(s: Session, path: string, discard = false): Promise
   if (!d) return
   const r = await window.harness.files.read(s.id, path)
   if (!r.ok) {
-    if (s.changes?.files.some((f) => f.path === path && f.status === 'D') || /ENOENT|no such file/i.test(r.error)) {
+    const gone = s.changes?.files.some((f) => f.path === path && f.status === 'D') || /ENOENT|no such file/i.test(r.error)
+    if (gone && d.dirty && !discard) {
+      // The text in the tab is now the only copy: keep it, and let Save write the file again.
+      d.saved = Text.empty
+      d.stamp = null
+      d.notice = {
+        kind: 'warn',
+        title: `${d.name} was deleted on disk`,
+        text: 'Your unsaved text is still in this tab. Save writes the file again.',
+        actions: [
+          { label: 'Save', primary: true, run: () => void save(s, path) },
+          { label: 'Close without saving', run: () => { d.notice = null; for (let i = s.groups.length - 1; i >= 0; i--) if (s.groups[i].tabs.includes(path)) closeTab(s, i, path, true) } },
+        ],
+      }
+      emit(s)
+      return
+    }
+    if (gone) {
       d.deleted = true
       d.editable = false
       d.saved = Text.empty
@@ -489,10 +569,11 @@ export async function followDisk(s: Session): Promise<void> {
     else if (!d.notice) {
       d.stamp = now
       d.notice = {
+        kind: 'warn',
         title: `${d.name} changed on disk while you edited`,
         text: 'Your edits are not saved yet. Choose which text to keep.',
         actions: [
-          { label: 'Keep mine', primary: true, run: () => { d.notice = null; emit(s) } },
+          { label: 'Keep mine', primary: true, cancel: true, run: () => { d.notice = null; emit(s) } },
           { label: 'Take the version on disk', run: () => { d.notice = null; void reload(s, d.path, true) } },
         ],
       }
@@ -522,12 +603,14 @@ export async function revertHunk(s: Session, path: string, h: Range): Promise<bo
   }
   const before = d.head ?? []
   const now = savedLines(d)
+  const text = d.saved.sliceString(0, d.saved.length, d.eol)
   const r = await window.harness.git.revertHunk(s.id, path, { ...h, old: before.slice(h.a0, h.a1), now: now.slice(h.b0, h.b1) })
   if (!r.ok) {
     d.notice = {
+      kind: 'err',
       title: "Couldn't revert this change",
       text: `${r.error} The diff now shows the file as it is.`,
-      actions: [{ label: 'Dismiss', primary: true, run: () => { d.notice = null; emit(s) } }],
+      actions: [{ label: 'Dismiss', primary: true, cancel: true, run: () => { d.notice = null; emit(s) } }],
     }
     await reload(s, path)
     await refreshChanges(s)
@@ -536,11 +619,33 @@ export async function revertHunk(s: Session, path: string, h: Range): Promise<bo
   }
   await reload(s, path)
   await refreshChanges(s)
-  say(`Reverted 1 change in ${d.name}`)
+  const after = d.saved.sliceString(0, d.saved.length, d.eol)
+  say(`Reverted 1 change in ${d.name}`, { label: 'Undo', run: () => void undoRevert(s, path, text, after) })
+  return true
+}
+
+/** The Undo of a revert: the text before it goes back on disk, unless the file changed since. */
+async function undoRevert(s: Session, path: string, before: string, after: string): Promise<void> {
+  const name = path.split('/').pop()
+  const r = await window.harness.files.read(s.id, path)
+  if (!r.ok || r.data.text !== after) return say(`${name} changed after the revert. Nothing was undone.`)
+  const w = await window.harness.files.write(s.id, path, before)
+  if (!w.ok) return say(w.error)
+  if (s.docs.has(path)) await reload(s, path)
+  await refreshChanges(s)
+  say(`Undid the revert in ${name}`)
+}
+
+/** The edits in a tab that a revert of the whole file would lose without a word. */
+export function unsavedBlocksRevert(s: Session, path: string): boolean {
+  const d = s.docs.get(path)
+  if (!d?.dirty) return false
+  say(`Save or undo your edits in ${d.name} first.`)
   return true
 }
 
 export async function revertFile(s: Session, path: string): Promise<void> {
+  if (unsavedBlocksRevert(s, path)) return
   const r = await window.harness.git.revertFile(s.id, path)
   if (!r.ok) return say(r.error)
   const d = s.docs.get(path)

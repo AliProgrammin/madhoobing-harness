@@ -128,7 +128,7 @@ describe('the handler table', () => {
         'git:status', 'git:diff', 'git:stage', 'git:unstage', 'git:commit',
         'git:changes', 'git:textAt', 'git:fileHistory', 'git:blame', 'git:lineHistory', 'git:revertHunk', 'git:revertFile',
         'ticket:move', 'ticket:new', 'ticket:evidence',
-        'files:tree', 'files:stamps', 'files:search', 'files:read', 'files:write', 'files:pasteImage', 'files:artifacts', 'files:office', 'files:createCredentials',
+        'files:tree', 'files:stamps', 'files:search', 'files:read', 'files:write', 'files:makeWritable', 'files:pasteImage', 'files:artifacts', 'files:office', 'files:createCredentials',
         'lavish:sessions', 'lavish:end',
         'herdr:status', 'herdr:pane', 'herdr:panes', 'herdr:send', 'herdr:workspace',
         'herdr:newPane', 'herdr:startAgent',
@@ -136,7 +136,7 @@ describe('the handler table', () => {
         'terminal:configureScrolling',
       ].sort(),
     )
-    expect(channels.length).toBe(58)
+    expect(channels.length).toBe(59)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

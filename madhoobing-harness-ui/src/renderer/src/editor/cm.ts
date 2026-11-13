@@ -227,7 +227,7 @@ class PeekWidget extends WidgetType {
       btn('', 'iconbtn', () => {
         view.dispatch({ effects: openPeek.of(null) })
         view.focus()
-      }, 'Close (Esc)', 'x'),
+      }, 'Close', 'x'),
     )
     const body = el('div', 'pk-body')
     const before = d.head ?? []
@@ -273,6 +273,29 @@ const peekField = StateField.define<{ index: number; deco: DecorationSet } | nul
   },
   provide: (f) => EditorView.decorations.from(f, (v) => v?.deco ?? Decoration.none),
 })
+
+/** The inline change is as wide as the visible text, right of the gutter, so its buttons are
+ *  never under the minimap or past the right edge of a long line. */
+const peekSize = ViewPlugin.fromClass(
+  class {
+    constructor(view: EditorView) {
+      this.measure(view)
+    }
+    update(u: ViewUpdate): void {
+      if (u.geometryChanged) this.measure(u.view)
+    }
+    measure(view: EditorView): void {
+      view.requestMeasure({
+        key: this,
+        read: (v) => ({ left: (v.dom.querySelector('.cm-gutters') as HTMLElement | null)?.offsetWidth ?? 0, width: v.scrollDOM.clientWidth }),
+        write: (m, v) => {
+          v.dom.style.setProperty('--pk-l', `${m.left}px`)
+          v.dom.style.setProperty('--pk-w', `${Math.max(0, m.width - m.left)}px`)
+        },
+      })
+    }
+  },
+)
 
 /** Go to the next (1) or previous (-1) change; `peek` opens it under its lines. */
 export function stepChange(view: EditorView, dir: 1 | -1, peek = false): void {
@@ -520,6 +543,7 @@ export function createState(s: Session, d: Doc, text: string, wrap: boolean): Ed
       wrapSlot.of(wrap ? EditorView.lineWrapping : []),
       marksField,
       peekField,
+      peekSize,
       noteField,
       tracker,
       blamer,

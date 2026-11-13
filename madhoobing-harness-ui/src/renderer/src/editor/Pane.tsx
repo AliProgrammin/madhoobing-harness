@@ -61,10 +61,14 @@ export function EditorPane({ s, group, doc }: { s: Session; group: number; doc: 
     if (view) view.dispatch({ effects: wrapSlot.reconfigure(s.wrap ? EditorView.lineWrapping : []) })
   }, [view, s.wrap, doc])
 
-  // A new HEAD or a save changes the marks without a change to the text.
+  // A new HEAD or a save changes the marks without a change to the text. A new writer of the
+  // file changes the blame note of an uncommitted line: it names the same agent and ticket as
+  // the Changes view.
+  const by = s.changes?.files.find((f) => f.path === doc.path)?.by
+  const writer = by ? `${by.agent}:${by.ticket}` : ''
   useEffect(() => {
     if (view && (view.dom as Tagged).harnessPath === doc.path) view.dispatch({ effects: refreshMarks.of(null) })
-  }, [view, doc, doc.saved, doc.headKnown, doc.head, s.changes?.head])
+  }, [view, doc, doc.saved, doc.headKnown, doc.head, s.changes?.head, writer])
 
   // A line named from outside: a search hit, an outline entry, a history row.
   const reveal = s.reveal

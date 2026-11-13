@@ -46,6 +46,9 @@ it('previews a markdown file through the sanitizer', async () => {
     },
     git: { changes: async () => ({ ok: true, data: { repository: false, branch: '', head: null, files: [], commits: [] } }) },
   })
+  // jsdom has no layout: no ResizeObserver and no scrollIntoView, which the tab strip uses.
+  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
+  Element.prototype.scrollIntoView ??= () => {}
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)

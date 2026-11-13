@@ -1,6 +1,10 @@
 // The shapes both processes agree on. The renderer never touches disk; the main
 // process never renders. Everything crossing the bridge is one of these.
 
+/** Why the editor could not write a file it may not write: the one save error a person can
+ *  fix in place, with "Make writable and save". */
+export const READ_ONLY = 'The file is read-only on disk (permission denied).'
+
 export type Status = 'todo' | 'in-progress' | 'in-review' | 'done'
 export const STATUSES: Status[] = ['todo', 'in-progress', 'in-review', 'done']
 

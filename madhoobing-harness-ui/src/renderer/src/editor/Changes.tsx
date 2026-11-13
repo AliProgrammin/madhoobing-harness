@@ -1,6 +1,7 @@
-// The Changes view: what differs from the last commit, and the recent commits grouped by
-// ticket or by author. Git records no agent for an edit that is not committed, so that
-// group says "agent unknown" instead of a guess. File history lists the commits of the open
+// The Changes view: what differs from the last commit, and the recent commits, grouped by
+// ticket, by agent or by author. The agent of an uncommitted file comes from the agents'
+// transcripts; git records an author for a commit, never an agent, so "By agent" lists no
+// commits and says why. File history lists the commits of the open
 // file, and the history of one line from `git log -L`.
 import { useEffect, useMemo, useState } from 'react'
 import type { ChangedFile, LineBlame, RecentCommit } from '@shared/git'
@@ -59,7 +60,7 @@ function cards(commits: RecentCommit[], by: 'ticket' | 'author', titles: Record<
 
 /** Uncommitted files as cards: by the ticket of the agent that wrote each one (or by the
  *  agent), with the files no agent session wrote last in "Not from a ticket". */
-function workCards(files: ChangedFile[], by: 'ticket' | 'author') {
+function workCards(files: ChangedFile[], by: 'ticket' | 'agent' | 'author') {
   const groups = new Map<string, { key: string; ticket: string | null; agents: string[]; when: string; files: ChangedFile[] }>()
   for (const f of files) {
     const w = f.by
@@ -106,7 +107,7 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
   const files = ch.files
   const left = files.filter((f) => !isReviewed(s, f.path))
   const unsaved = [...s.docs.values()].filter((d) => d.dirty)
-  const groups = cards(ch.commits ?? [], s.groupBy, titles)
+  const groups = s.groupBy === 'agent' ? [] : cards(ch.commits ?? [], s.groupBy, titles)
   const open = (path: string, from: string, to: string, extra: Partial<{ title: string; ticket: string | null; author: string; date: string }> = {}): void =>
     void openFile(s, path, { mode: { kind: 'review', from, to, ...extra } })
   const fileRows = (key: string, list: { path: string; plus: number; minus: number; binary?: boolean; status?: 'M' | 'A' | 'D' }[], diff: (p: string) => void, review: boolean) => {
@@ -154,9 +155,14 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
       {tab}
       <div className="cv-tools">
         <span className="cv-by" role="group" aria-label="Group changes by">
-          {(['ticket', 'author'] as const).map((b) => (
-            <button key={b} aria-pressed={s.groupBy === b} onClick={() => { s.groupBy = b; emit(s) }}>
-              {b === 'ticket' ? 'By ticket' : 'By agent'}
+          {(['ticket', 'agent', 'author'] as const).map((b) => (
+            <button
+              key={b}
+              aria-pressed={s.groupBy === b}
+              title={b === 'ticket' ? 'Group by the ticket of each change' : b === 'agent' ? 'Group uncommitted changes by the agent that wrote them' : 'Group by the git author of each commit'}
+              onClick={() => { s.groupBy = b; emit(s) }}
+            >
+              {b === 'ticket' ? 'By ticket' : b === 'agent' ? 'By agent' : 'By author'}
             </button>
           ))}
         </span>
@@ -240,11 +246,14 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
             <b>No changes</b>The files match the last commit. Agent changes show here as soon as an agent saves a file.
           </div>
         )}
-        {groups.length > 0 && (
+        {(groups.length > 0 || (s.groupBy === 'agent' && !!ch.commits?.length)) && (
           <div className="eyebrow cv-eyebrow">
-            <span>Recent commits</span>
+            <span>{s.groupBy === 'author' ? 'Recent commits by author' : 'Recent commits'}</span>
             <span className="rule" />
           </div>
+        )}
+        {s.groupBy === 'agent' && !!ch.commits?.length && (
+          <div className="tk-note cv-note">Git records the author of a commit, not the agent. Group by ticket or by author to see the recent commits.</div>
         )}
         {groups.map((g) => (
           <section key={g.key} className="tk-card" data-group={g.key}>
@@ -357,6 +366,7 @@ function HistoryView({ s }: { s: Session }): React.JSX.Element {
                 )}
               </section>
             )}
+            {lh && <div className="eyebrow"><span>All commits of the file</span><span className="rule" /></div>}
             {status && (
               <button className="hs" onClick={() => void openFile(s, path, { mode: { kind: 'review', from: 'HEAD', to: 'disk' } })}>
                 <span className="hs-top">
@@ -372,7 +382,6 @@ function HistoryView({ s }: { s: Session }): React.JSX.Element {
                 </span>
               </button>
             )}
-            {lh && <div className="eyebrow"><span>All commits of the file</span><span className="rule" /></div>}
             {list === null ? (
               <div className="cv-none">Reading git log...</div>
             ) : list.length ? (
