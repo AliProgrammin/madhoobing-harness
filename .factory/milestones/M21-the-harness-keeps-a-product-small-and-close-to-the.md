@@ -24,3 +24,4 @@ A project built with the harness stays close to the user's first request and doe
 - 2026-11-13: `next` writes no claim for an `ask`, so two sessions can ask about the same ticket.
 - 2026-11-13: the decision match needs each main word of the decision title, so a long title matches seldom.
 - 2026-11-13: 4 `herdr server` processes run on this machine (pids 11431, 56783, 58414, 99113). A test instance of the app started the last one.
+- 2026-11-13: a second browser tab on the same review address hangs. Plannotator holds 3 open streams per tab, and a browser allows 6 connections per host. A tab of an earlier review connects again to the next review on port 4390 and takes 3 of them. Seen in Brave with 6 of 6 connections in use. Way around: open `http://127.0.0.1:4390`, or close the old tab.
