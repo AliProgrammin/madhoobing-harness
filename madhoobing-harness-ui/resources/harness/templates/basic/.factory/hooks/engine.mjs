@@ -136,7 +136,18 @@ export function ranWork(command) {
   // A host can run each command as `/bin/zsh -lc "<command>"`: the command is the last argument.
   const text = String(command || "").replace(/^\s*(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+/, "");
   return text.split(/&&|\|\||[;|\n]/).some((part) => {
-    const words = part.trim().replace(/^(?:[A-Za-z_]\w*=\S*\s+)+/, "").split(/\s+/).map((w) => w.replace(/^["']|["']$/g, ""));
+    let words = part.trim().replace(/^[("'\s]+|[)"'\s]+$/g, "").split(/\s+/).map((w) => w.replace(/^["']|["']$/g, ""));
+    // A launcher in front of the command: VAR=x, env, nice, nohup, time, timeout, exec, command.
+    for (;;) {
+      if (/^[A-Za-z_]\w*=/.test(words[0] || "")) words = words.slice(1);
+      else if (["env", "nohup", "time", "exec", "command"].includes(words[0])) words = words.slice(1);
+      else if (words[0] === "nice") words = words.slice(words[1] === "-n" ? 3 : /^-\d+$/.test(words[1] || "") ? 2 : 1);
+      else if (words[0] === "timeout") {
+        words = words.slice(1);
+        while (/^-/.test(words[0] || "")) words = words.slice(1);
+        words = words.slice(1);
+      } else break;
+    }
     const at = /(?:^|\/)factory$/.test(words[0]) ? 1 : words[0] === "node" && /(?:cli|factory)\.mjs$/.test(words[1] || "") ? 2 : -1;
     if (at < 0) return false;
     const rest = words.slice(at);

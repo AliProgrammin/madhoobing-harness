@@ -36,7 +36,8 @@ test("marketing creation carries a portable board, setup, and marketing skills",
   const vendored = path.join(dir, ".factory/cli.mjs");
   assert.match(run(dir, ["next", "--peek"], vendored).hint, /marketing-setup/);
   const skills = run(dir, ["skills", "list"], vendored).skills;
-  const imported = skills.filter((s) => read(dir, `.claude/skills/${s.name}/SKILL.md`).includes("upstream: coreyhaines31/marketingskills@"));
+  // B072: the project's CLI lists the optional skills that are off too, from the harness.
+  const imported = skills.filter((s) => s.installed && read(dir, `.claude/skills/${s.name}/SKILL.md`).includes("upstream: coreyhaines31/marketingskills@"));
   assert.equal(imported.length, 50);
   for (const skill of imported) {
     assert.equal(skill.optional, true);

@@ -126,8 +126,9 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   assert.match(agreement, /"decide yourself", that holds for the rest of the session/);
   // 17892 bytes before C027. The agreement loads on every turn. F060 added the three approved
   // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes. F070 adds the mock-at-once and clear-part rules: 154 bytes. M17 (F071-F075) adds the retire, slot, heavy-setting, known-red-check and e2e clean-up rules: 681 bytes. F076 adds dev-or-staging first, the machine queue and one heavy command for the full e2e: 497 bytes.
-  // C038 cut it to 17176 bytes: the reference detail moved to the skill that owns it.
-  assert.ok(Buffer.byteLength(agreement) < 17276, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  // C038 cut it to 17176 bytes: the reference detail moved to the skill that owns it. B072 put
+  // back the hung-job and one-heavy-command rules and the pointer to the old start-up facts.
+  assert.ok(Buffer.byteLength(agreement) <= 17500, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
   const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
   assert.match(grill, /Order, priority\nand reversible choices are not questions/);
   assert.match(grill, /smallest useful option first/);

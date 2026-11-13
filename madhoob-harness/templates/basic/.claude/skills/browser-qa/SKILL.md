@@ -29,7 +29,8 @@ playwright-cli install --skills
 
 ## 1. Get the app running
 
-Read `.factory/verify.md` first. Its recipe has the commands that start the app from zero, the
+Read `.factory/verify.md` first. While its recipe is empty, the facts are in `# Try it yourself`
+of `memory.md` (`./factory memory show try`): when you next use them, move them into the recipe. Its recipe has the commands that start the app from zero, the
 health check and how to drive it. Its feature map says how a user gets to each feature. A recipe
 counts only after one real run from zero. When a step fails, fix the step in the file. When the
 file has no recipe yet, start the project's own dev command, then save the commands that worked.

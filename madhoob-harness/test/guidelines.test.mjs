@@ -428,5 +428,5 @@ test("the host wiring and the hill-climb detail live in the harness-cli skill", 
   assert.match(agreement, /Do not change the threshold or the\s+score command yourself/);
   assert.doesNotMatch(agreement, /A regression, a plateau, the run cap/);
   assert.match(cli, /A regression, a plateau, the run cap or a changed target stops the climb and asks the\s+user/);
-  assert.ok(Buffer.byteLength(AGREEMENT) < 17276, `AGENTS.md is ${Buffer.byteLength(AGREEMENT)} bytes, and C038 cut it to 17176`);
+  assert.ok(Buffer.byteLength(AGREEMENT) <= 17500, `AGENTS.md is ${Buffer.byteLength(AGREEMENT)} bytes; C038 cut it to 17176, B072 put back 3 rules`);
 });

@@ -131,13 +131,15 @@ test("C038: a recorded choice does not flip on a machine with other hosts", (t) 
   for (const rel of [...CODEX, ...CURSOR, ...OPENCODE]) assert.ok(!has(dir, rel), `${rel} is not written`);
 });
 
-test("C038: update on a project with no recorded choice keeps the hosts on the machine, and records them", (t) => {
+test("C038 B072: update on a project with no recorded choice keeps each host it has, and records them", (t) => {
   const { dir } = create(t, machine(t, ["codex", "cursor-agent", "opencode"]));
   fs.writeFileSync(path.join(dir, ".factory/config"), "mode: local\n");
   const r = factory(["update", dir], { PATH: machine(t, ["codex"]) });
-  assert.deepEqual(r.surfaces.hosts.chosen, ["claude", "codex"]);
-  for (const rel of [...CURSOR, ...OPENCODE]) assert.ok(!has(dir, rel), `${rel} is removed`);
-  assert.match(read(dir, ".factory/config"), /^mode: local\nhosts: claude, codex\n$/);
+  // Detection only adds or keeps: the app can run update with a PATH that misses a host.
+  assert.deepEqual(r.surfaces.hosts.chosen, ["claude", "codex", "cursor", "opencode"]);
+  assert.deepEqual(r.surfaces.hosts.removed, []);
+  for (const rel of [...CURSOR, ...OPENCODE]) assert.ok(has(dir, rel), `${rel} stays`);
+  assert.match(read(dir, ".factory/config"), /^mode: local\nhosts: claude, codex, cursor, opencode\n$/);
 });
 
 // ─────────────────────────────────────────── two skills less
@@ -351,7 +353,7 @@ test("F103: verify grades past sessions and tests a rule, harness-cli bounds a l
   const cli = read(BASIC, ".claude/skills/harness-cli/SKILL.md").replace(/\s+/g, " ");
   assert.match(cli, /One procedure, at most 40 lines, steps and not facts/);
   assert.match(cli, /A lesson that is only a fact goes to `\.factory\/memory\.md`/);
-  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 17176, "the agreement did not grow");
+  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 17500, "the agreement stays at its limit");
   const names = factory(["help"]).commands.map((c) => c.name);
   assert.ok(!names.some((n) => /grade|session-grade/.test(n)), "no new command");
   assert.deepEqual(fs.readdirSync(path.join(BASIC, ".factory/hooks")).sort(),

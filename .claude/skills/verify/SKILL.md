@@ -40,7 +40,8 @@ else.
 
 ## 2. Brief the fresh eyes, and starve them
 
-Read `.factory/verify.md` first. Its recipe says how to start the software from zero and drive it,
+Read `.factory/verify.md` first. While its recipe is empty, the facts are in `# Try it yourself`
+of `memory.md` (`./factory memory show try`): when you next use them, move them into the recipe. Its recipe says how to start the software from zero and drive it,
 and its feature map says how a user gets to each feature and uses it. Neither part says how the
 code works, so both go into the brief. A recipe counts only after one real run from zero: when the
 verifier's run fails at a step, it corrects that step in the file and says so.

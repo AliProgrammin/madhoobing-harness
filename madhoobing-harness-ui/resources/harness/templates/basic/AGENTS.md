@@ -121,7 +121,8 @@ A child agent or a running command is work in progress. It is not a reason to en
 it runs, do other work in the goal. When only that work remains, give a short progress update and
 use the wait or result tool of the runtime. Collect the result, check it, and finish its review
 before your final reply. Do not use sleep loops, repeated status checks, or a promise to return
-later. Give each background job a timeout. When the timeout passes, read its output.
+later. Give each background job a timeout. When the timeout passes, read its output. When the job hangs,
+stop it, fix the cause and run it again.
 
 An agent result is not a new user request. It resumes the same goal. Before your final reply,
 account for each child and job you started.
@@ -250,6 +251,7 @@ Keep the laptop cool and the token use low.
   with the heavy checks of every project here. Start it in the background, with a timeout, and
   continue other work in the goal.
 - Run the full suite only at a boundary: a push, a milestone end or a finished feature.
+- Put the stack start, the full end-to-end run and the stack stop into one heavy command.
 - Before an agent ends, it deletes the build folders and test databases it made. It stops the
   containers and processes it started, but not a stack that other agents still use.
 
@@ -275,7 +277,9 @@ affect it.
 
 `.factory/verify.md` tells how to start and drive the app, and what each feature does for a
 user. Read it before you check a feature as a user. Add the commands that worked. When a
-user-facing ticket is done, add its feature. Write names and urls only.
+user-facing ticket is done, add its feature. Write names and urls only. While its recipe is
+empty, the facts are in `# Try it yourself` of `memory.md` (`./factory memory show try`): when you
+next use them, move them into the recipe.
 
 `.factory/credentials.md` holds the test logins and secrets of the user. It is gitignored, and
 the pre-commit hook in `.githooks/` refuses a commit that stages it. When the user tells you to,
