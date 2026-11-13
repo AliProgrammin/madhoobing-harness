@@ -1068,7 +1068,9 @@ function asList(value) {
 /** Who a ticket belongs to. Blank, missing, or the literal word means the agent; anything
  *  else is a person's name, and the work is theirs. */
 function ownerOf(data) {
-  return String(data.owner || "").trim() || AGENT_OWNER;
+  const owner = String(data.owner || "").trim();
+  // "Agent" is the agent too, not a person of that name (audit CLI-M6).
+  return !owner || owner.toLowerCase() === AGENT_OWNER ? AGENT_OWNER : owner;
 }
 
 /** Which agent session is running this command. `owner` says which person holds a ticket;
@@ -1334,9 +1336,12 @@ function readTickets(root) {
       }
       const { data } = parseFrontmatter(text);
       const id = data.id || file.split("-")[0];
+      // An empty file or a file with no id is not work (an empty file, a merge leftover).
+      if (!/^[A-Z]\d{3,}$/i.test(String(id))) continue;
       tickets.push({
         id,
-        title: data.title || "",
+        // A title in brackets is a title, not a list (audit CLI-L10).
+        title: Array.isArray(data.title) ? `[${data.title.join(", ")}]` : data.title || "",
         milestone: data.milestone || null,
         blockedBy: asList(data["blocked-by"]),
         // What this ticket needs from a person. `blocked-by` can only name another
@@ -1604,7 +1609,7 @@ function tryHeavyLock(lock, mine) {
       return true;
     } catch (e) {
       // A sandbox that denies the write would make every heavy check run unguarded.
-      if (["EACCES", "EPERM", "EROFS"].includes(e.code)) {
+      if (["EACCES", "EPERM", "EROFS", "ENOENT"].includes(e.code)) {
         fail("heavy-lock", `cannot write the heavy lock ${lock} (${e.code}). Allow this process to write it, then run again.`, { command: "factory help verify" });
       }
       if (e.code !== "EEXIST") throw e;
@@ -1619,20 +1624,38 @@ function tryHeavyLock(lock, mine) {
     } catch {}
     // A lock with no readable pid is a holder that died between create and write, once it is
     // older than a write can take.
-    const dead = holder && Number.isInteger(holder.pid) ? !pidAlive(holder.pid) : age > LOCK_STALE_MS;
+    // A holder that leads a process group dies before its check when it is killed, so a live
+    // process of its group still holds the lock (B070, audit CLI-H2).
+    const dead = holder && Number.isInteger(holder.pid) ? !pidAlive(holder.pid) && !groupAlive(holder.pid) : age > LOCK_STALE_MS;
     if (!dead) return holder;
-    // Move the dead lock aside first: only one waiter wins the rename. If a live holder took
-    // the lock between the read and the rename, put it back.
-    const aside = `${lock}.${process.pid}`;
+    // One waiter at a time frees a dead lock, under a breaker file that names its pid. It reads
+    // the lock again and removes it only while it still holds the dead text, so a lock that a
+    // live waiter took in between is never removed (B070, audit CLI-H1). The old rename and
+    // link back left the lock path empty, and two waiters could both take it.
+    const breaker = `${lock}.break`;
     try {
-      fs.renameSync(lock, aside);
-      if (fs.readFileSync(aside, "utf8") !== text) {
-        try {
-          fs.linkSync(aside, lock);
-        } catch {}
-      }
-      fs.rmSync(aside, { force: true });
+      fs.writeFileSync(breaker, String(process.pid), { flag: "wx" });
+    } catch {
+      try {
+        const pid = Number(fs.readFileSync(breaker, "utf8"));
+        if (!pidAlive(pid) || Date.now() - fs.statSync(breaker).mtimeMs > LOCK_STALE_MS) fs.rmSync(breaker, { force: true });
+      } catch {}
+      return holder;
+    }
+    try {
+      if (fs.readFileSync(lock, "utf8") === text) fs.rmSync(lock, { force: true });
     } catch {}
+    fs.rmSync(breaker, { force: true });
+  }
+}
+
+function groupAlive(pid) {
+  if (process.platform === "win32" || pid <= 1) return false;
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
   }
 }
 
@@ -1945,13 +1968,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "45";
+const VERSION = "46";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  46: "Fixes from the harness review: a dead heavy lock is freed by one waiter at a time, and a killed holder whose check still runs keeps the lock; the review port is one record for the user; next holds a ticket it asks about; the usage-limit note keeps no credential; the board commit never takes credentials.md; update keeps a ./factory of the project; ticket evidence refuses a file outside the project; memory refuses a forged heading and reads D1000; small CLI defects of the audit.",
   45: "Smaller: Codex, Cursor and OpenCode wiring only for the hosts that a project uses (--hosts, hosts: in config); browser merged into browser-qa; adopt optional and on at init; the agreement is 17 KB; .factory/verify.md holds the recipe and the feature map; ticket new writes the steps of its kind; project.md pairs rules with checks; next proposes the new-user pass at a milestone end; verify grades past sessions and tests a rule; optional database-migrations skill.",
   44: "size --clean never untracks a file and removes nothing without --yes; a link to a proof file or its folder keeps it, and a tracked proof is only listed; verify ids skips the harness files of a project.",
   43: "The stop hook gives the full list of ready work one time while a helper runs, and a ticket can name the files it touches; help is shorter and memory migrate and ticket renumber left; update keeps one backup and dead scratch goes; size --waste lists the waste and size --clean removes what is safe; verify ids reads string literals; each review gets its own port.",
@@ -2466,6 +2490,7 @@ const SHIPPED_HOOK_HASHES = [
   "83915bbd6a9a251fb9a5dc47e67b398691c3336ea4372d81263b9de381c46a54", // .factory/hooks/board-commit.mjs
   "bb7e814e5d31214c73ebdece06d481157e85d6be61fa96e4b17d9c3ccbd06f33", // .factory/hooks/board-commit.mjs
   "c980ad3c7fab9b71c997d114e6a253f4ffca47fbfdee94d9807af75e0c69e9a8", // .factory/hooks/board-commit.mjs
+  "f0bce9958ac997ef66efce68789cad2406986498ea38cfd3c4f68463172e0479", // .factory/hooks/board-commit.mjs
   "fda1ac395f0a4133c06c7d877faf47dc7bffc08d9df79fbb87a4ea33450f29d0", // .factory/hooks/board-commit.mjs
   "0556b3469bf4efd08c0416ad9bf75845fefe0be352528b3716be8762c84efd13", // .factory/hooks/claude.mjs
   "94a2d7918fc072a56641910cdc799569676eda6936b48f2ed25247ae67fbc705", // .factory/hooks/claude.mjs
@@ -3595,6 +3620,8 @@ function cmdUpdate(positional, flags) {
   const otherHosts = Object.entries(HOSTS).filter(([n]) => !hostNames.includes(n)).flatMap(([, h]) => h.files);
 
   const cliStale = !cliIsCurrent(root);
+  // A ./factory that is not a shim the harness wrote is the project's own file (audit UPD-C3).
+  const ownShim = fs.existsSync(path.join(root, "factory")) && !isShim(path.join(root, "factory"));
   // One backup: the hand copies of older roll-outs go, and a new version copies what it replaces.
   if (!DRY_RUN) {
     for (const rel of oldBackups(root)) removeInside(root, PATHS.state, path.basename(rel));
@@ -3659,6 +3686,7 @@ function cmdUpdate(positional, flags) {
     ...(opencode === "kept-yours" ? [OPENCODE_CONFIG] : []),
     ...(agreementBody === "kept-yours" ? [agreementFile(root)] : []),
     ...(codexSkills === "kept-yours" ? [CODEX_SKILLS] : []),
+    ...(ownShim ? ["factory"] : []),
     ...hosts.kept,
   ];
   const extraLines = agreementBody === "kept-yours" ? agreementExtras(root) : [];
@@ -3715,9 +3743,9 @@ function cmdUpdate(positional, flags) {
   const files = [];
   const lines = [];
   if (cliStale) {
-    if (!DRY_RUN) installCli(root);
-    files.push(PATHS.cli, PATHS.version, "factory");
-    lines.push(`  ${PATHS.cli}`, `  ${PATHS.version} -> ${VERSION}`, "  factory");
+    if (!DRY_RUN) installCli(root, true);
+    files.push(PATHS.cli, PATHS.version, ...(ownShim ? [] : ["factory"]));
+    lines.push(`  ${PATHS.cli}`, `  ${PATHS.version} -> ${VERSION}`, ...(ownShim ? [] : ["  factory"]));
   }
   const skills = stale || [];
   // A dry run names the file the region would land in without rewriting it.
@@ -4119,7 +4147,8 @@ function setField(root, ticket, key, value) {
   const eol = m[0].match(/\r\n?|\n/)[0];
   const line = value ? `${key}: ${value}` : `${key}:`;
   const has = new RegExp(`^${key}:.*$`, "m");
-  const front = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}${eol}${line}`;
+  // A function, so a `$` in the value is written as it is (audit CLI-M1).
+  const front = has.test(m[1]) ? m[1].replace(has, () => line) : `${m[1]}${eol}${line}`;
   fs.writeFileSync(file, `---${eol}${front}${eol}---${eol}` + text.slice(m[0].length));
 }
 
@@ -4300,6 +4329,7 @@ function cmdEvidence(root, kind, positional) {
     fail("bad-args", `${FACTORY} ${kind} evidence <id> <path> ["<what it shows>"]   # a file that proves it`);
   }
   const rel = path.relative(root, path.resolve(root, given)).split(path.sep).join("/");
+  if (rel.startsWith("../") || rel === ".." || path.isAbsolute(rel)) fail("outside-project", `${given} is outside the project. Copy the proof into ${PATHS.artifacts} first.`);
   if (!fs.existsSync(path.join(root, rel))) fail("no-such-file", `no file at ${given}`);
   withBoardLock(root, () => {
     const item =
@@ -4586,6 +4616,10 @@ function moveTicket(root, ticket, status, session, takenFrom) {
         : [];
 
     const body = { status: "ok", command: "ticket move", item: ticket.id, from: ticket.status, to: status, path: rel };
+    // A jump past an unfinished blocker is said, never refused (audit CLI-M8).
+    const doneNow = new Set(readTickets(root).filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
+    const openBlockers = ["in-progress", "in-review", "done"].includes(status) ? ticket.blockedBy.filter((b) => !doneNow.has(b.toUpperCase())) : [];
+    if (openBlockers.length) body.blockersOpen = `${openBlockers.join(", ")} ${openBlockers.length === 1 ? "is" : "are"} not in done, and ${ticket.id} names ${openBlockers.length === 1 ? "it" : "them"} in blocked-by.`;
     if (status === "in-progress" && holder) body.session = holder;
     if (takenFrom) body.takenFrom = takenFrom;
     if (ticket.waitingOn) body.waitingOnCleared = ticket.waitingOn;
@@ -4597,6 +4631,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
       body.outbox = PATHS.outbox;
     }
     let human = `${ticket.id}  ${ticket.status} -> ${status}`;
+    if (body.blockersOpen) human += `\n  warning: ${body.blockersOpen}`;
     if (takenFrom) human += `\n  it was held by session ${takenFrom}, which hears of this move at its next command`;
     if (ticket.waitingOn) human += `\n  wait cleared: ${ticket.waitingOn}`;
     if (commits.length) human += `\n  ${commits.length} commit${commits.length === 1 ? "" : "s"} recorded in the ticket`;
@@ -4644,7 +4679,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
         `Write why in ${rel} under "## Notes" - the file is the record of the decision, which is the reason ` +
         `it is cancelled and not deleted.` +
         (waiting.length
-          ? ` ${waiting.map((t) => t.id).join(", ")} still name it in blocked-by and a cancelled ticket never reaches done/, ` +
+          ? ` ${waiting.map((t) => t.id).join(", ")} still ${waiting.length === 1 ? "names" : "name"} it in blocked-by and a cancelled ticket never reaches done/, ` +
             `so they are stuck until you run ${FACTORY} ticket block <id> --clear or cancel them too.`
           : "");
       if (waiting.length) body.blocking = waiting.map((t) => t.id);
@@ -5332,7 +5367,9 @@ function cmdGoalDone(root, positional) {
   const doneIds = new Set(tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
   const { all, milestones: scope } = goalScope(root, session, tickets);
   const open = tickets.filter((t) =>
-    scope.has(t.milestone) && ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn &&
+    // A ticket this session builds counts, with or without a milestone (audit CLI-H5).
+    (scope.has(t.milestone) || (session && t.session === session && t.status === "in-progress")) &&
+    ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn &&
     !(session && t.session && t.session !== session && t.status !== "todo") &&
     t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
   );
@@ -5341,7 +5378,7 @@ function cmdGoalDone(root, positional) {
   const climbing = allTargets(root).filter((t) => (all || inScope(t.item)) && !t.met && !t.stop);
   if (open.length || climbing.length) {
     const parts = [];
-    if (open.length) parts.push(`${open.map((t) => `${t.id} (${t.status})`).join(", ")} in ${[...new Set(open.map((t) => t.milestone))].join(", ")} can still be built.`);
+    if (open.length) parts.push(`${open.map((t) => `${t.id} (${t.status})`).join(", ")}${open.some((t) => t.milestone) ? ` in ${[...new Set(open.map((t) => t.milestone).filter(Boolean))].join(", ")}` : ""} can still be built.`);
     for (const t of climbing) parts.push(`The target of ${t.item} is ${targetLine(t)}: ${FACTORY} target run ${t.item} after each change.`);
     fail(
       "goal-open",
@@ -5832,7 +5869,7 @@ const MEMORY_HEAD = "# Memory\n\nDecisions that stay true after the task that pr
 const MEMORY_INDEX_NOTE = "One line per live decision, newest last. Generated: `factory memory index` rebuilds it. `factory memory supersede` and `factory memory retire` remove a line.";
 const MEMORY_ARCHIVE_HEAD = "# Memory archive\n\nDecisions that are no longer true: superseded by a newer one, or retired. Generated by `factory memory`. Open one with `factory memory show <id>`.\n";
 const MEMORY_TRY = "# Try it yourself";
-const ENTRY_RE = /^### (D\d{3}) - (\d{4}-\d{2}-\d{2}) - (.+)$/;
+const ENTRY_RE = /^### (D\d{3,}) - (\d{4}-\d{2}-\d{2}) - (.+)$/;
 
 /** The file as parts. `shape` is "new", "old" (dated bullets, the shape before version 14),
  *  or "empty". `tail` is everything from `# Try it yourself` on, verbatim. */
@@ -5856,7 +5893,7 @@ function memoryRead(root) {
     const body = head.slice(at).replace(/^## Entries[^\n]*\n?/, "");
     // Text the file holds outside the parts this command writes is a person's, and stays
     // where it was: around the index, and above the first entry (audit C2).
-    const first = body.search(/^### D\d{3} - /m);
+    const first = body.search(/^### D\d{3,} - /m);
     const keep = { ...aroundIndex(head.slice(0, at)), lead: first === -1 ? body : body.slice(0, first) };
     const archive = path.join(root, PATHS.memoryArchive);
     const archived = fs.existsSync(archive) ? memoryParseEntries(fs.readFileSync(archive, "utf8").replace(/\r\n?/g, "\n")) : [];
@@ -5902,7 +5939,7 @@ function memoryParseEntries(body) {
 function memoryMark(text) {
   const last = text.split("\n").pop();
   return {
-    supersededBy: (last.match(/^Superseded by: (D\d{3})\s*$/) || [])[1] || null,
+    supersededBy: (last.match(/^Superseded by: (D\d{3,})\s*$/) || [])[1] || null,
     retired: /^Retired: \d{4}-\d{2}-\d{2} - /.test(last),
   };
 }
@@ -5995,6 +6032,11 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const id = memoryNextId(mem.entries);
     const text = [rest.join(" ").trim(), supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
     const mark = memoryMark(text);
+    // A line that reads as a heading of this file would forge an entry or cut the file (CLI-M3).
+    const heading = text.split("\n").find((l) => ENTRY_RE.test(l) || /^## (Index|Entries)\s*$/.test(l) || l.trim() === MEMORY_TRY);
+    if (heading) {
+      fail("bad-args", `the text has a line that reads as a heading of ${PATHS.memory}: ${JSON.stringify(heading)}. Reword or indent that line.`, { command: "factory help memory" });
+    }
     if (mark.supersededBy || mark.retired) {
       fail("bad-args", "the text ends with a line that marks a decision as superseded or retired. Put that line elsewhere in the text.", { command: "factory help memory" });
     }
@@ -6011,7 +6053,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     out(
       { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
-      `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${count} lines` + (warn ? `\n  warning: ${warn}` : "") +
+      `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") +
         (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : ""),
     );
   });
@@ -6071,7 +6113,7 @@ function memoryWarn(count) {
 function cmdMemoryRetire(root, positional) {
   const id = String(positional[0] || "").toUpperCase();
   const why = positional.slice(1).join(" ").trim();
-  if (!/^D\d{3}$/.test(id) || !why) {
+  if (!/^D\d{3,}$/.test(id) || !why) {
     fail("bad-args", `memory retire needs an id and a reason: ${FACTORY} memory retire <id> "<why it is no longer true>"`, { command: "factory help memory" });
   }
   oneLine(why, "the reason");
@@ -6086,7 +6128,7 @@ function cmdMemoryRetire(root, positional) {
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
     out(
       { status: "ok", command: "memory retire", id, why, index: count, path: PATHS.memoryArchive },
-      `${id} retired: it leaves the index and its text moves to ${PATHS.memoryArchive}\n  index: ${count} lines`,
+      `${id} retired: it leaves the index and its text moves to ${PATHS.memoryArchive}\n  index: ${plural(count, "line")}`,
     );
   });
 }
@@ -6114,7 +6156,7 @@ function cmdMemoryIndex(root) {
     if (mem.shape === "empty") memoryWrite(root, [], mem.tail || memoryTemplateTail(), mem.keep);
     else memoryWrite(root, mem.entries, mem.tail, mem.keep);
     const count = memoryIndexLines(mem.entries).length;
-    out({ status: "ok", command: "memory index", index: count, path: PATHS.memory }, `index rebuilt: ${count} lines`);
+    out({ status: "ok", command: "memory index", index: count, path: PATHS.memory }, `index rebuilt: ${plural(count, "line")}`);
   });
 }
 
@@ -6134,6 +6176,19 @@ function limitedFile(root, session) {
   return path.join(root, HOME, "state", "limited", session);
 }
 
+/** The note goes into a tracked ticket, so a value of credentials.md or a key-shaped token in it
+ *  is cut out first (B070, review 2d point 4). */
+function redact(root, text) {
+  if (!text) return text;
+  const file = path.join(root, PATHS.credentials);
+  const values = fs.existsSync(file)
+    ? fs.readFileSync(file, "utf8").split("\n").filter((l) => /^\s*-/.test(l)).flatMap((l) => l.replace(/^[^:]*:/, "").split(/[\s/]+/)).filter((v) => v.length >= 6)
+    : [];
+  let out = text;
+  for (const v of values) out = out.split(v).join("[a value of credentials.md]");
+  return out.replace(/\b(?:sk|pk|rk|ghp|gho|ghs|github_pat|xox[abpr]|AKIA|AIza)[-_A-Za-z0-9]{12,}/g, "[a key]");
+}
+
 function cmdSessionLimited(root, flags) {
   const session = flags.session ? safeSession(flags.session) : sessionIdentity();
   if (!session) fail("no-session", "no session id: pass --session <id> or set FACTORY_SESSION");
@@ -6143,7 +6198,7 @@ function cmdSessionLimited(root, flags) {
     if (isNaN(at)) fail("bad-args", `--until ${JSON.stringify(flags.until)} is not a time: give an ISO time or epoch seconds`);
     until = at.toISOString();
   }
-  const note = flags.note ? oneLine(String(flags.note), "--note").trim() : "";
+  const note = redact(root, flags.note ? oneLine(String(flags.note), "--note").trim() : "");
   const at = new Date().toISOString();
   const git = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8", timeout: 10_000 });
   const changed = git.status === 0 ? git.stdout.split("\n").filter(Boolean) : [];
@@ -6151,7 +6206,8 @@ function cmdSessionLimited(root, flags) {
     `- ${at}: session ${session} hit its usage limit. The ticket is free for another session.`,
     ...(until ? [`- The limit resets at ${until}.`] : []),
     ...(note ? [`- Note: ${note}`] : []),
-    ...(changed.length ? ["- Changed files (git status):", ...changed.map((l) => `  - ${l}`)] : ["- Changed files (git status): none."]),
+    ...(git.status !== 0 ? ["- Changed files: not read, this is not a git repository."]
+      : changed.length ? ["- Changed files (git status):", ...changed.map((l) => `  - ${l}`)] : ["- Changed files (git status): none."]),
   ];
   const freed = withBoardLock(root, () => {
     const mine = readTickets(root).filter((t) => (t.status === "in-progress" || t.status === "in-review") && t.session === session);
@@ -6493,6 +6549,8 @@ function nextAnswer(root, flags) {
   // not a build. Nothing is refused: the user's yes makes the brief grow.
   if (outside(pick)) {
     record(pick.id, pick.status);
+    // The ask holds the ticket like a hand-out, so a second session does not ask about it too.
+    if (!peek && session && !(pick.session && ours.has(pick.session) && pick.status !== "todo")) writeClaim(root, pick.id, session, "next");
     const cloud = readConfig(root).mode === "cloud";
     const reason = `${pick.id} is outside the brief. It needs the user's yes before you build it.`;
     const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --tried "<what you tried>"`;
@@ -7468,11 +7526,15 @@ function cmdHelp(positional) {
 // ─────────────────────────────────────────── main
 
 function main(argv) {
+  // Before the parse, so a flag error answers in JSON too (audit CLI-L7).
+  JSON_MODE = argv.includes("--json");
   const { positional, flags } = parseArgs(argv);
   JSON_MODE = Boolean(flags.json);
 
   const command = positional.shift();
 
+  // `factory ticket new --help` is the help of ticket (audit CLI-L9).
+  if (flags.help && command && command !== "help") return cmdHelp([command]);
   if (!command || flags.help || command === "help") return cmdHelp(positional);
 
   selectTemplate(command, positional, flags);

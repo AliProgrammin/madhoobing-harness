@@ -22,7 +22,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const PATHS = [".factory", "factory"];
+// The logins of the user never go into a board commit, even when git tracks the file (B070).
+const PATHS = [".factory", "factory", ":(exclude).factory/credentials.md"];
 // Every operation git records by leaving a file in the git dir. During any of them a
 // pathspec commit is refused ("cannot do a partial commit during a merge"), and the board
 // files this hook staged would then ride silently into whatever the user commits next.
