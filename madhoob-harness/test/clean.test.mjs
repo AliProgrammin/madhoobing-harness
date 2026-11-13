@@ -327,3 +327,22 @@ test("F096: the harness-cli skill names the 7 kinds of waste and where each goes
   assert.equal(json(["update", dir]).code, 0);
   assert.equal(fs.readFileSync(rules, "utf8"), "# Project rules\n\nOur own.\n", "update does not change an existing project.md");
 });
+
+// ─────────────────────────────────────────── F102: one look from outside at a milestone end
+
+test("F102: next proposes the new-user pass one time when a milestone is complete, with or without waste, and creates nothing", () => {
+  for (const { dir } of [wasteful(), project({ git: true })]) {
+    if (!fs.existsSync(path.join(dir, ".factory/milestones/M1-first.md"))) {
+      json(["milestone", "new", "First"], dir);
+      json(["ticket", "new", "Shot", "--milestone", "M1"], dir);
+    }
+    assert.equal(json(["next"], dir).data.newUserPass, undefined, "no milestone is complete");
+    json(["ticket", "move", "F001", "in-progress"], dir);
+    json(["ticket", "move", "F001", "done"], dir);
+    const r = run(["next"], dir);
+    assert.match(r.stdout, /\n {2}M1 is complete\. Propose the new-user pass of the verify skill to the user: one agent gets only the product and its README, installs it, uses it, and lists what is hard\./);
+    const again = json(["next"], dir);
+    assert.equal(again.data.newUserPass, undefined, "proposed one time");
+    assert.equal(fs.readdirSync(path.join(dir, ".factory/tickets/todo")).filter((f) => f.endsWith(".md")).length, 0, "next creates no ticket");
+  }
+});

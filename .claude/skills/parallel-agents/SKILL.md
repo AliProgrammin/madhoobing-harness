@@ -53,6 +53,13 @@ port is still your judgement. Start each `free` ticket. Judge each `unknown` tic
 - When your work ends, stop each container, server and process you started, and give the slot
   back: `./factory slot free --as <agent-name>`.
 
+## While they run
+
+- When one agent must wait for another, split the briefs again.
+- When an agent stalls or dies, send it one message, then respawn it once, then do the work
+  yourself. One lost agent does not end the delegation. Do not wait to ask the user about it.
+- When the runtime cannot resume a background job, run the work in the foreground.
+
 ## Merging back
 
 1. Merge or cherry-pick one agent's work onto main at a time.

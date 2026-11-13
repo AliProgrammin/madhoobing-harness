@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness45
 ---
 
 ## Goal
@@ -22,3 +23,7 @@ User decision of 9 Nov (D144, session grading) and the idea of the ECC GateGuard
 - [ ] The `verify` skill has the procedure 'Test a rule': the same task three times with the rule, without it, and with a dummy rule of the same length; what to measure; and that a rule with no effect leaves the agreement.
 - [ ] No new command and no hook. A test proves that the sections exist and that the agreement did not grow.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as a new harness version.
+
+## Commits
+
+- cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan

@@ -63,6 +63,19 @@ Every "Done when" line is something you can observe being true or false, never "
 feature". That list is the requirement set your work gets judged against, so vague lines produce
 vague work.
 
+## Steps
+
+`ticket new` writes the short steps of the ticket's kind under `## Steps`, after the "Done when"
+list. Tick each step when it is done. A step that does not apply stays, with its reason:
+`- [x] Check it as a user - skip: <reason>`. The steps are a guide: a ticket with no `## Steps`
+section works as before, and no command reads the ticks.
+
+- Bug: reproduce it as a user, find the cause, make the smallest fix, add a test that failed
+  before the fix, use it as a user again, revert what a wrong guess added.
+- Feature: build the smallest slice that runs, build the rest, check it as a user, add its entry
+  to the feature map in `.factory/verify.md`, remove what the change orphaned.
+- Chore: say what must not change, do it, run the checks that cover it.
+
 Three sections are the CLI's to write, and a ticket picks them up as work happens:
 
 - `## Checks` - `./factory ticket checks <id> "<command>"...` adds a dated green line.

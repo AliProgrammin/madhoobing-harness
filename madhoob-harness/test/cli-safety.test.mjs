@@ -47,7 +47,7 @@ function runAsync(args, opts = {}) {
 
 function project() {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "factory-safety-")), "app");
-  assert.equal(json(["create", dir]).code, 0);
+  assert.equal(json(["create", dir, "--hosts", "codex,cursor,opencode"]).code, 0);
   return dir;
 }
 
@@ -70,7 +70,8 @@ test("C1: 8 parallel memory add keep 8 entries", async () => {
 
 test("C2: text memory add does not know survives it", () => {
   const dir = project();
-  const original = read(dir, ".factory/memory.md");
+  // F100: a new memory.md has no Try it yourself section. An older project keeps its own.
+  const original = read(dir, ".factory/memory.md") + "\n# Try it yourself\n\n- Staging: https://staging.example.test\n";
   const edited = ("---\nkind: market\n---\n\n" + original)
     .replace("## Index", "A note of my own under the heading.\n\n## Index")
     .replace("## Entries", "## Team notes\n\nKeep this paragraph.\n\n## Entries\n\nA loose line under Entries.");

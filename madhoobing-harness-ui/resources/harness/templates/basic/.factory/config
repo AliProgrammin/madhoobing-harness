@@ -11,4 +11,5 @@
 #               and the report show them. It runs for 30 s at most.
 # product-text: <path>, <path>   more files or folders that factory verify ids reads,
 #               beside README* and docs/.
+# hosts: claude, codex   the agent hosts this project wires. create, init and update write it.
 mode: local

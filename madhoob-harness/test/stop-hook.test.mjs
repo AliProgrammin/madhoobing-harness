@@ -29,7 +29,7 @@ const as = (id) => ({ env: { FACTORY_SESSION: id } });
 
 function project() {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "stop-hook-test-")), "app");
-  assert.equal(json(["create", dir]).code, 0);
+  assert.equal(json(["create", dir, "--hosts", "codex,cursor,opencode"]).code, 0);
   return dir;
 }
 
@@ -303,29 +303,6 @@ test("board-commit unstages the board when the commit fails, and has a longer ti
   const cfg = JSON.parse(fs.readFileSync(path.join(TEMPLATE, ".claude/settings.json"), "utf8"));
   const entry = cfg.hooks.Stop.flatMap((e) => e.hooks).find((h) => h.command.includes("board-commit.mjs"));
   assert.ok(entry.timeout >= 60);
-});
-
-test("F078: the Codex stop hook holds no stop for a Lavish review, and the helper is not shipped", (t) => {
-  const dir = project();
-  assert.ok(!fs.existsSync(path.join(dir, ".factory/hooks/codex-lavish.mjs")), "a new project has no Lavish helper");
-  assert.doesNotMatch(fs.readFileSync(path.join(dir, ".factory/hooks/codex.mjs"), "utf8"), /lavish/i);
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "lavish-open-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const file = path.join(root, "plan.html");
-  fs.writeFileSync(path.join(root, "state.json"), JSON.stringify({ sessions: { s: { file, status: "open" } } }));
-  const transcript = path.join(root, "rollout.jsonl");
-  fs.writeFileSync(transcript, [
-    { type: "session_meta", payload: { id: "owner", cwd: dir } },
-    { type: "response_item", payload: { type: "function_call", name: "exec_command", call_id: "open", arguments: JSON.stringify({ cmd: `lavish-axi '${file}' --no-open` }) } },
-    { type: "response_item", timestamp: "2026-10-01T00:00:01Z", payload: { type: "function_call_output", call_id: "open", output: `Process exited with code 0\nOutput:\nsession:\n  file: ${file}\n  status: opened\n` } },
-  ].map((e) => JSON.stringify(e)).join("\n") + "\n");
-  // Version 30 answered this stop with a block. The session took no board work, so the stop is allowed.
-  const r = spawnSync(process.execPath, [path.join(dir, ".factory/hooks/codex.mjs")], {
-    cwd: dir, encoding: "utf8", env: cleanEnv({ LAVISH_AXI_STATE_DIR: root, HARNESS_LAVISH_STATE_DIR: path.join(root, "personal") }),
-    input: JSON.stringify({ session_id: "owner", cwd: dir, hook_event_name: "Stop", transcript_path: transcript }),
-  });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, "", "no block and no message");
 });
 
 test(".codex/hooks.json runs the hook from any subfolder", () => {

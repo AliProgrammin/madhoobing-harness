@@ -18,6 +18,8 @@ Research the first group with available sources. Do not ask the user to repeat k
 Use repository evidence and settled decisions first, then current primary sources for unresolved
 external facts. Stop when remaining uncertainty cannot change scope, acceptance, access, safety
 or a costly decision. Put unrelated questions aside.
+Before you plan a new asset, look for one that exists: an approved asset, a template, or a tool
+that the project already uses. Name what you found in the plan, and why you use it or not.
 
 Cover the objective, audience, deliverables, channel, languages, deadline, budget, owner,
 review needs, measurement, and external actions. Ask only fields relevant to the requested task.

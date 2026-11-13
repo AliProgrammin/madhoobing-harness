@@ -4,7 +4,7 @@
 //   node .claude/skills/plan-review/review.mjs --title "<title>" <page> [<page> ...]
 //
 // stdout is the one JSON object of Plannotator: {"decision":"approved"|"annotated","feedback":...}.
-// The address goes to stderr and to .factory/state/browser.url (the `browser` skill).
+// The address goes to stderr and to .factory/state/browser.url (the `browser-qa` skill).
 // Exit codes: 0 the reader answered, 2 bad arguments, 3 plannotator is not installed,
 // 4 each port of the range is busy. Any other code is the exit code of plannotator.
 import fs from "node:fs";

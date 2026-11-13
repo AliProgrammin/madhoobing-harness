@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness45
 ---
 
 ## Goal
@@ -23,3 +24,7 @@ Ideas from ECC (`click-path-audit`, `search-first`, MIT license) and from the Fo
 - [ ] The `grill` skill says in at most 3 lines: look for an existing tool, library or part of the code base before you plan a new one.
 - [ ] An optional skill `database-migrations` ships off by default, written in our own words: changes with no downtime, expand then contract, backfill in batches, a rollback for each step. `skills list` shows it as optional.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as a new harness version.
+
+## Commits
+
+- cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan

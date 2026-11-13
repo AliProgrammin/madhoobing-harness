@@ -17,7 +17,6 @@
     "test",
     ".claude/skills/plan-review",
     ".claude/skills/design-mock",
-    ".claude/skills/browser",
     ".claude/skills/browser-qa",
     ".claude/skills/frontend-design",
     ".claude/skills/security-check"

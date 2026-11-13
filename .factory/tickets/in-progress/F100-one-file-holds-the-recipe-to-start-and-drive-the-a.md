@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness45
 ---
 
 ## Goal
@@ -24,3 +25,7 @@ From pstack (Lauren Tan, MIT license): the idea only, our own text. Agents say '
 - [ ] The existing warning for a done move with no linked evidence now also says: for a user-facing ticket, a second agent uses the feature through the feature map before done. A warning, not a refusal.
 - [ ] The `verify` and `browser-qa` skills read `verify.md` first, and say that a recipe counts only after one real run from zero.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as a new harness version.
+
+## Commits
+
+- cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan

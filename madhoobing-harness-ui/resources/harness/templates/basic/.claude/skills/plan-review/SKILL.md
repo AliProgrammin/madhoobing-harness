@@ -25,7 +25,8 @@ with `./factory ticket wait` and continue.
 Not worth a page: a one-line answer, a yes or no question, a single command.
 
 One stop, not two. When the `grill` skill ends with this review and the user's go, that is the
-one approval. Do not show a second plan for the same work.
+one approval. Do not show a second plan for the same work. Do not ask for approval in the chat
+before the page is open. Open the page with the command of step 3, not with Plannotator directly.
 
 **Done when:** you can say which question the page answers.
 
@@ -80,7 +81,7 @@ The command runs `plannotator annotate <pages> --gate --json` with these rules:
   connects again does not block the new review.
 - `PLANNOTATOR_SHARE=disabled`, so the pages stay on this machine.
 - No Inbox, no plugin, no hook. The server runs only during the review.
-- No browser window. The address goes to `.factory/state/browser.url`, as the `browser` skill
+- No browser window. The address goes to `.factory/state/browser.url`, as the `browser-qa` skill
   says. Name the address in your reply also.
 
 The command waits until the user answers. How to run it:

@@ -40,12 +40,18 @@ else.
 
 ## 2. Brief the fresh eyes, and starve them
 
+Read `.factory/verify.md` first. Its recipe says how to start the software from zero and drive it,
+and its feature map says how a user gets to each feature and uses it. Neither part says how the
+code works, so both go into the brief. A recipe counts only after one real run from zero: when the
+verifier's run fails at a step, it corrects that step in the file and says so.
+
 Spawn a subagent. AGENTS.md pre-authorises this, so do not stop to ask permission first. Pick its
 model and effort by the risk and the size of the boundary. Give it exactly this:
 
 - The **Goal** and **Done when** lines, quoted into the prompt.
-- How to reach the software: for an app with a UI, how to run it and its URL; otherwise the
-  project's own entry point - the CLI, the test command, or the library API.
+- How to reach the software: the recipe and the feature map of `.factory/verify.md`. Without a
+  recipe, for an app with a UI, how to run it and its URL; otherwise the project's own entry
+  point - the CLI, the test command, or the library API.
 - The findings file: `.factory/artifacts/verify-<milestone-id>.md`, or `verify-<ticket-id>.md` for a
   high-risk ticket on its own. The verifier writes findings
   there as it works, so partial findings survive a quiet agent. Keep the id in the name, and in
@@ -127,6 +133,60 @@ Do not call a required outcome complete while its check still fails.
 
 **Done when:** the board reflects the verdicts, and you have told the user what was checked, by
 what, and what it found.
+
+## The new-user pass, at a milestone end
+
+When a milestone is complete, `next` proposes this pass one time. Ask the user once. One fresh
+agent gets only the product and its README: no board, no code tour, no feature map. It installs
+the product as the README says, uses it for the purpose that the README names, and lists what is
+hard: a step that fails, a word it does not know, a missing step, a slow wait. Each item is a
+finding for step 4. This pass finds what an agent that built the product cannot see.
+
+Where Codex is installed (`codex` on the PATH), run the milestone-end check there too, with the
+same brief. A model of another family finds other defects.
+
+## Grade past sessions
+
+Run this when the user asks, or at a milestone end of a long project. It needs no hook and no
+command. An agent reads a sample of the session records of this project, at most 10 sessions:
+
+- Claude Code: `~/.claude/projects/<the project path, each / as ->/<session>.jsonl`
+- Codex: `~/.codex/sessions/<year>/<month>/<day>/rollout-*.jsonl`, each with the `cwd` of the
+  project in its first line
+- Cursor: `~/.cursor/chats/<hash>/`
+- OpenCode: `~/.local/share/opencode/opencode.db`, a SQLite file
+
+Grade each session on this rubric. Count each event, and quote one line of the record for it:
+
+1. A wrong guess: the agent built on a guess, and the user corrected the direction.
+2. A false done: the agent said done, and the feature did not work for a user.
+3. Work given to the user: a step that the agent could do with its own tools.
+4. A repeated correction: the user said the same thing two times or more.
+5. A repeated procedure with no skill: the same steps in two sessions, and no skill has them.
+
+Write three outputs as tickets, each with its quotes:
+
+- Lessons that no agent wrote: a repeated correction becomes a check (the `harness-cli` skill), a
+  repeated procedure becomes a learned skill.
+- Learned skills to split or cut: a learned skill with more than one procedure, more than 40
+  lines, or facts in place of steps.
+- Skills that no session opened: a skill that no sampled session read. Propose to remove it or
+  to turn it off.
+
+**Done when:** each sampled session has its counts, and each finding is a ticket or is parked.
+
+## Test a rule
+
+Before a rule stays in the agreement or a skill, test it. Pick one small task that the rule is
+about. Run it three times with the rule, three times without it, and three times with a dummy
+rule of the same length on another topic. Use a fresh agent for each run.
+
+Measure what the rule is for: the count of times the agent did the wrong thing, the user steps,
+the turns and the tokens. Compare the three groups. A rule with no effect leaves the agreement.
+A rule that helps only in its skill moves to the skill.
+
+**Done when:** the ticket names the task, the nine runs and the numbers, and the rule stays,
+moves or leaves.
 
 ## The limit
 

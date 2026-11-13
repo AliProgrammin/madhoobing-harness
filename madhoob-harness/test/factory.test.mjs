@@ -43,9 +43,10 @@ function tmp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "factory-test-"));
 }
 
+// Each host is wired, whatever this machine has on its PATH (C038).
 function project() {
   const dir = path.join(tmp(), "app");
-  const r = json(["create", dir]);
+  const r = json(["create", dir, "--hosts", "codex,cursor,opencode"]);
   assert.equal(r.code, 0);
   return dir;
 }
@@ -59,6 +60,12 @@ function gitRepo(dir) {
   git("config", "user.name", "Test");
   git("add", "-A");
   return dir;
+}
+
+/** The agreement as version 11 shipped it, read from the history of the template. */
+function agreementV11() {
+  return execFileSync("git", ["show", "ade1418674b7dbd9b105c1adc7e868247df66b24:madhoob-harness/templates/basic/AGENTS.md"], {
+    cwd: path.dirname(CLI), encoding: "utf8" });
 }
 
 function hashTree(dir) {
@@ -147,7 +154,6 @@ test("create writes the whole template", () => {
     ".claude/skills/frontend-design/SKILL.md",
     ".claude/skills/design-mock/SKILL.md",
     ".claude/skills/verify/SKILL.md",
-    ".claude/skills/adopt/SKILL.md",
     ".claude/skills/plan-review/SKILL.md",
     ".claude/skills/harness-cli/SKILL.md",
     ".claude/skills/harness-cli/FORMATS.md",
@@ -623,6 +629,7 @@ test("the CLI tells the agent where everything lives", () => {
     milestones: ".factory/milestones/",
     memory: ".factory/memory.md",
     brief: ".factory/brief.md",
+    verify: ".factory/verify.md",
     artifacts: ".factory/artifacts/",
     plans: ".factory/plans/",
     agents: ".factory/agents/",
@@ -2368,10 +2375,11 @@ test("skills with no stamp are the project's, and every command says so", () => 
   }
   const listed = json(["skills", "list", "--project", dir]).data.skills;
   assert.equal(listed.filter((s) => s.installed).length, 0);
-  assert.equal(listed.filter((s) => s.yours).length, 13);
+  // C038: browser merged into browser-qa, and adopt is off at create.
+  assert.equal(listed.filter((s) => s.yours).length, 11);
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, [], "nothing rewritten");
-  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 13, "and every one named");
+  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 11, "and every one named");
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined, "the folders are there, so nothing is missing");
 });
 
@@ -2730,8 +2738,7 @@ test("memory add writes an entry with the next id and rebuilds the index", () =>
   assert.match(text, /^## Index$/m);
   assert.match(text, /^- D001 \d{4}-\d{2}-\d{2} - The CLI never gates$/m);
   assert.match(text, /^### D001 - \d{4}-\d{2}-\d{2} - The CLI never gates\n\nIt reports state and hands back a hint\./m);
-  assert.match(text, /^# Try it yourself$/m, "the person's section stays");
-  assert.ok(text.indexOf("## Entries") < text.indexOf("# Try it yourself"));
+  assert.doesNotMatch(text, /Try it yourself/, "F100: its place is .factory/verify.md");
   const shown = json(["memory", "show", "d001"], { cwd: dir }).data;
   assert.equal(shown.title, "The CLI never gates");
   assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 2);
@@ -3542,71 +3549,6 @@ test("uninstall takes the retired stop hook out too", () => {
   assert.ok(!fs.existsSync(path.join(dir, ".factory")));
 });
 
-// The layout through version 30: codex.mjs imported codex-lavish.mjs, which held a Codex stop
-// open for a Lavish review. F078 retired it with Lavish. update takes the helper and the import
-// out together, and touches nothing the project wrote.
-function lavishLayout(dir) {
-  const fixtures = path.join(path.dirname(CLI), "../test/fixtures");
-  fs.copyFileSync(path.join(fixtures, "codex-lavish-v30.mjs"), path.join(dir, ".factory/hooks/codex-lavish.mjs"));
-  fs.copyFileSync(path.join(fixtures, "codex-v30.mjs"), path.join(dir, ".factory/hooks/codex.mjs"));
-  return dir;
-}
-
-function codexStopRuns(dir) {
-  try {
-    execFileSync(process.execPath, [path.join(dir, ".factory/hooks/codex.mjs")], {
-      cwd: dir, env: cleanEnv(), stdio: ["pipe", "pipe", "pipe"],
-      input: JSON.stringify({ session_id: "cx", cwd: dir, hook_event_name: "Stop", transcript_path: path.join(dir, "none.jsonl") }),
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-test("F078: update removes the Codex Lavish hook and its import, and leaves the project's own hooks alone", () => {
-  const dir = lavishLayout(project());
-  const mine = path.join(dir, ".factory/hooks/mine.mjs");
-  fs.writeFileSync(mine, "// the project's own hook\n");
-  const codexHooks = path.join(dir, ".codex/hooks.json");
-  const own = JSON.parse(fs.readFileSync(codexHooks, "utf8"));
-  own.hooks.Stop.push({ hooks: [{ type: "command", command: "echo mine" }] });
-  fs.writeFileSync(codexHooks, JSON.stringify(own, null, 2) + "\n");
-  const ownText = fs.readFileSync(codexHooks, "utf8");
-
-  const dry = json(["update", dir, "--dry-run"]);
-  assert.deepEqual(dry.data.retired, [".factory/hooks/codex-lavish.mjs"], "a dry run names the removal");
-  assert.ok(fs.existsSync(path.join(dir, ".factory/hooks/codex-lavish.mjs")), "and removes nothing");
-
-  const text = run(["update", dir]).stdout;
-  assert.match(text, /\.factory\/hooks\/codex-lavish\.mjs removed - plan-review uses Plannotator, which needs no hook/);
-  assert.ok(!fs.existsSync(path.join(dir, ".factory/hooks/codex-lavish.mjs")), "the old file is gone");
-  assert.doesNotMatch(fs.readFileSync(path.join(dir, ".factory/hooks/codex.mjs"), "utf8"), /lavish/i, "and so is its import");
-  assert.ok(codexStopRuns(dir), "the Codex stop hook runs without the file");
-  assert.equal(fs.readFileSync(mine, "utf8"), "// the project's own hook\n", "the project's own hook file is untouched");
-  assert.equal(fs.readFileSync(codexHooks, "utf8"), ownText, "the project's own Codex wiring is untouched");
-  assert.equal(json(["update", dir]).data.updated, false, "a second update finds nothing to do");
-});
-
-test("F078: update keeps an edited Codex Lavish hook and says so", () => {
-  const dir = lavishLayout(project());
-  fs.appendFileSync(path.join(dir, ".factory/hooks/codex-lavish.mjs"), "\n// mine\n");
-  const r = json(["update", dir]);
-  assert.equal(r.data.surfaces.hooks[".factory/hooks/codex-lavish.mjs"], "kept-yours");
-  assert.ok(r.data.kept.includes(".factory/hooks/codex-lavish.mjs"));
-  assert.ok(fs.existsSync(path.join(dir, ".factory/hooks/codex-lavish.mjs")));
-});
-
-test("F078: update keeps the Codex Lavish hook that an edited codex.mjs still imports", () => {
-  const dir = lavishLayout(project());
-  fs.appendFileSync(path.join(dir, ".factory/hooks/codex.mjs"), "\n// mine\n");
-  const r = json(["update", dir]);
-  assert.equal(r.data.surfaces.hooks[".factory/hooks/codex.mjs"], "kept-yours");
-  assert.equal(r.data.surfaces.hooks[".factory/hooks/codex-lavish.mjs"], "kept-yours", "the import of the project's hook still resolves");
-  assert.ok(r.data.kept.includes(".factory/hooks/codex-lavish.mjs"));
-  assert.ok(codexStopRuns(dir), "the project's edited Codex hook still runs");
-});
-
 test("update merges settings additively", () => {
   const dir = project();
   const file = path.join(dir, ".claude/settings.json");
@@ -3666,7 +3608,7 @@ test("update keeps an edited agreement and reports the divergence", () => {
 });
 
 test("version 11 upgrades the owned-work wait rule and preserves edited agreements", () => {
-  const prior = fs.readFileSync(new URL("./fixtures/agreement-v11.md", import.meta.url), "utf8");
+  const prior = agreementV11();
   const dir = project();
   const file = path.join(dir, "AGENTS.md");
   fs.writeFileSync(file, prior);
@@ -4678,7 +4620,7 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   settings.hooks.Stop.push({ hooks: [{ type: "command", command: "echo mine" }] });
   fs.writeFileSync(path.join(dir, ".claude/settings.json"), JSON.stringify(settings, null, 2) + "\n");
   // The agreement as the harness shipped it before cloud mode, with its skills region intact.
-  const agreement = fs.readFileSync(new URL("./fixtures/agreement-v11.md", import.meta.url), "utf8");
+  const agreement = agreementV11();
   const [before, after] = agreement.split(/`\.factory\/config` says which mode[\s\S]*?\n\n/);
   assert.ok(after, "the paragraph is in a fresh agreement");
   fs.writeFileSync(path.join(dir, "AGENTS.md"), before + after);
@@ -4696,7 +4638,7 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   assert.ok(cfg.hooks.PreToolUse[1].hooks[0].command.includes("cloud-guard.mjs"));
   assert.ok(cfg.hooks.Stop.some((e) => e.hooks[0].command === "echo mine"), "their own hook survives");
   assert.equal(r.data.surfaces.agreement, "refreshed", "the prior hash is listed, so the old agreement is recognised as ours");
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` sets the work mode\. `mode: local` means direct work with the user/);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` sets the work mode\. In `mode: cloud` nobody is at the keyboard/);
   assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
 });
 

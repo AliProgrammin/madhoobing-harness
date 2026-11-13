@@ -8,6 +8,7 @@ order: 4
 
 # Verify
 
+Read `.factory/verify.md` first: how to open each deliverable and check it as its reader does.
 Use the ticket's Done-when list as the requirement. Select checks that can detect a defect in
 the actual output. Run the checks and retain the evidence under `.factory/artifacts/`.
 

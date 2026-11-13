@@ -207,7 +207,8 @@ test("a new ticket is the goal line and the done-when list, with no empty sectio
   const text = fs.readFileSync(path.join(dir, r.data.path), "utf8");
   assert.match(text, /## Goal\n\nOne sentence on what has to become true\.\n\n## Done when\n\n- \[ \] /);
   assert.doesNotMatch(text, /## Notes/);
-  assert.match(text, /- \[ \] Another one\n$/);
+  // F101: the short steps of its kind follow the list.
+  assert.match(text, /- \[ \] Another one\n\n## Steps\n\n- \[ \] Build the smallest slice that runs\n/);
 });
 
 function boardCommit(dir, session) {

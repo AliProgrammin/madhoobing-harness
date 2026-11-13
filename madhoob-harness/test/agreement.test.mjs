@@ -2,7 +2,7 @@
 // out of git, no model named anywhere the harness ships, and root copies equal to the template.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -126,7 +126,8 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   assert.match(agreement, /"decide yourself", that holds for the rest of the session/);
   // 17892 bytes before C027. The agreement loads on every turn. F060 added the three approved
   // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes. F070 adds the mock-at-once and clear-part rules: 154 bytes. M17 (F071-F075) adds the retire, slot, heavy-setting, known-red-check and e2e clean-up rules: 681 bytes. F076 adds dev-or-staging first, the machine queue and one heavy command for the full e2e: 497 bytes.
-  assert.ok(Buffer.byteLength(agreement) < 19930, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  // C038 cut it to 17176 bytes: the reference detail moved to the skill that owns it.
+  assert.ok(Buffer.byteLength(agreement) < 17276, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
   const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
   assert.match(grill, /Order, priority\nand reversible choices are not questions/);
   assert.match(grill, /smallest useful option first/);
@@ -137,14 +138,15 @@ test("D108 F046 B031 C027: continue, job timeouts, heartbeats and live reports",
   assert.match(agreement, /"cont" or "continue", run `\.\/factory goal continue`/);
   assert.match(agreement, /The goal is then every active milestone/);
   assert.match(agreement, /Give each background job a timeout/);
-  assert.match(agreement, /30 minutes, and a subagent gets 60 minutes/);
+  // C038: the default timeouts and the lost-ticket rule moved to the harness-cli skill.
+  assert.match(read(BASIC, ".claude/skills/harness-cli/SKILL.md"), /30 minutes, and a subagent gets 60 minutes/);
   assert.doesNotMatch(agreement, /stale timestamp/);
   assert.match(agreement, /no heartbeat for 30 minutes is dead/);
   assert.match(agreement, /"live on <environment>" or "not live yet"/);
   // B041: how a ticket is lost is in the agreement. What refreshes a heartbeat on each host
   // moved to the harness-cli skill in version 34.
-  assert.match(agreement, /over 30 minutes with no Bash call, edit or factory command can lose its ticket/);
   const cliSkill = read(BASIC, ".claude/skills/harness-cli/SKILL.md");
+  assert.match(cliSkill, /over 30\s+minutes with no Bash call, edit or factory command can lose its ticket/);
   assert.match(cliSkill, /Under Claude Code, each Bash\s+call and each file edit also refreshes it/);
   assert.match(cliSkill, /OpenCode never holds a ticket/);
   // F047: the one line the stop hook shows on an allowed stop, as the engine writes it.
@@ -163,17 +165,20 @@ test("F049: load defaults, clean-up, model choice and the two-round limit", () =
   assert.match(agreement, /On this machine, run a heavy check through `\.\/factory verify run --heavy`/);
   assert.match(agreement, /Run the full suite only at a boundary/);
   assert.match(agreement, /deletes the build folders and test databases it made/);
-  assert.match(agreement, /`heavy:` in `\.factory\/config` sets how many run\n  at one time, 1 by default/);
-  assert.match(agreement, /When the dev or staging\n  environment can run it, run it there, not on this machine/);
+  // C038: the detail of the heavy setting, the slot and the end-to-end stack moved to the
+  // config, parallel-agents and browser-qa.
+  assert.match(read(BASIC, ".factory/config"), /^# heavy: 1 {5}how many heavy checks/m);
+  assert.match(agreement, /When the dev or staging environment\n  can run it, run it there/);
   assert.match(agreement, /It waits its turn\n  with the heavy checks of every project here/);
-  assert.match(agreement, /Start a heavy check in the background, with a timeout/);
-  assert.match(agreement, /Put the stack start, the full end-to-end run and the stack stop into one heavy command/);
+  assert.match(agreement, /Start it in the background, with a timeout/);
+  const qa = read(BASIC, ".claude/skills/browser-qa/SKILL.md").replace(/\s+/g, " ");
+  assert.match(qa, /It starts the stack, runs the suite and stops the stack/);
+  assert.match(qa, /When the app or its end-to-end stack already runs for you, use it/);
   assert.match(agreement, /It stops the\n {2}containers and processes it started, but not a stack that other agents still use/);
-  assert.match(agreement, /an end-to-end run uses the stack that already runs/);
   assert.match(agreement, /list it under\n`## Known red checks` in `\.factory\/project\.md`/);
   assert.match(agreement, /run\s+`\.\/factory memory retire <id> "<why>"`/);
-  assert.match(agreement, /Do not merge unrelated decisions to free a line/);
-  assert.match(agreement, /give\neach one a slot with `\.\/factory slot take --as <name>`\. Put the number in its subagent brief/);
+  assert.match(read(BASIC, ".claude/skills/harness-cli/SKILL.md"), /Do\s+not merge unrelated decisions to free a line/);
+  assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Give each agent a slot: `\.\/factory slot take --as <agent-name>`\. Put the number in its\n {3}brief/);
   assert.match(read(BASIC, ".factory/project.md"), /^## Known red checks$/m);
   assert.match(read(BASIC, ".claude/skills/browser-qa/SKILL.md"), /## 7\. Stop what you started/);
   assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Never kill by pattern/);
@@ -260,7 +265,8 @@ test("B045: the marketing agreement carries the machine load rules and the two-r
 
 // ─────────────────────────────────────────── F059: AGENTS.md is harness-only
 
-const V11 = read(HERE, "fixtures", "agreement-v11.md");
+// The agreement as version 11 shipped it, read from the history of the template.
+const V11 = execFileSync("git", ["show", "ade1418674b7dbd9b105c1adc7e868247df66b24:madhoob-harness/templates/basic/AGENTS.md"], { cwd: path.dirname(fileURLToPath(import.meta.url)), encoding: "utf8" });
 const NEXTJS = "<!-- BEGIN:nextjs-agent-rules -->\n\n# This is NOT the Next.js you know\n\nRead the guide in `node_modules/next/dist/docs/`.\n\n<!-- END:nextjs-agent-rules -->\n";
 const OWN = ["## Our secrets", "", "Keep the SST state in the vault. Never print it."];
 
@@ -368,17 +374,18 @@ test("F059: the marketing agreement imports project.md too", (t) => {
 test("B065: a stopped subagent does not stop the goal", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
   assert.match(agreement, /When a subagent stalls, dies or is stopped, send it one message to resume/);
-  assert.match(agreement, /Then respawn it once with the same subagent brief\. Then do the work yourself and say so\./);
+  assert.match(agreement, /Then respawn it once with the same brief\. Then do the work yourself and say so\./);
   assert.match(agreement, /A stopped agent does not stop the goal: only the user's word or `\.\/factory pause` does/);
-  assert.match(agreement, /Do not wait to ask about it/);
+  assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Do not wait to ask the user about it/);
 });
 
 test("F089: a plan goes through the plan-review skill, and approval waits for the open page", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
   assert.match(agreement, /Open the `grill` skill first/);
   assert.match(agreement, /open the `plan-review` skill and show the plan as a page/);
-  assert.match(agreement, /Do not ask for approval in the chat before the page is open/);
-  assert.match(agreement, /Run its command, not Plannotator directly/);
+  const review = read(BASIC, ".claude/skills/plan-review/SKILL.md").replace(/\s+/g, " ");
+  assert.match(review, /Do not ask for approval in the chat before the page is open/);
+  assert.match(review, /not with Plannotator directly/);
   assert.ok(!agreement.includes("plannotator annotate"), "the agreement names no raw Plannotator command");
 });
 

@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness45
 ---
 
 ## Goal
@@ -22,3 +23,7 @@ From pstack `/correct` and its playbooks: ideas only. The audit showed that text
 - [ ] `ticket new` scaffolds a short `## Steps` list by type. Bug: reproduce it as a user, find the cause, the smallest fix, a test that failed first, use it as a user, revert what a wrong guess added. Feature: the smallest slice that runs, build, check as a user, add the feature map entry, remove what the change orphaned. Chore: say what must not change, do it, run the checks that cover it. A skipped step stays with `skip: <reason>`.
 - [ ] The ticket format in `FORMATS.md` names the section. A ticket with no `## Steps` section works as before. The tests prove the three scaffolds.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as a new harness version.
+
+## Commits
+
+- cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan

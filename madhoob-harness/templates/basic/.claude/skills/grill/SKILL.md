@@ -29,6 +29,10 @@ Start with repository evidence and project decisions. For facts not answered the
 primary dependency documentation, then other relevant sources. Browse when the user asks for it
 or when a current external fact needs verification. Do not research settled choices again.
 
+Before you plan a new part, look for one that exists: a tool, a library, or code in this
+repository. Name what you found in the plan, and why you use it or not. New code is the last
+choice.
+
 Collect all access before the handoff, because the user is gone after it. List each account
 step, credential and dev test login the work needs. Check each one with read-only checks.
 Credentials grant access, not scope. Do not spend credits, deploy or change external state merely

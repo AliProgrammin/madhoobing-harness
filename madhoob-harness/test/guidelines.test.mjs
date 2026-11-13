@@ -125,8 +125,9 @@ test("the agreement and grill put the smallest end-to-end slice first, with the 
   assert.match(agreement, /the first ticket is the smallest end-to-end slice/);
   assert.match(agreement, /before any platform, pipeline or second service/);
   assert.match(agreement, /"Runs end to end:"/);
-  assert.match(agreement, /shows a wrong direction in hours, not days/);
   const grill = skill("grill");
+  // C038: the reason lives in grill, which plans the slice.
+  assert.match(grill, /shows a wrong direction in hours, not days/);
   assert.match(grill, /smallest end-to-end slice/);
   assert.match(grill, /before any platform, pipeline or second service/);
   assert.match(grill, /Runs end to end:/);
@@ -271,7 +272,7 @@ test("a move to done with evidence linked does not warn", (t) => {
 test("the agreement and browser-qa say what done needs", () => {
   const agreement = flat(AGREEMENT);
   assert.match(agreement, /Exit code 0 proves the command, not the feature/);
-  assert.match(agreement, /a screenshot or a log as evidence/);
+  assert.match(agreement, /Keep a screenshot or a log of it with `\.\/factory ticket evidence`/);
   assert.match(agreement, /After 2 failed fix rounds on the same problem, change the design and say so/);
   const qa = skill("browser-qa");
   assert.match(qa, /## 5\. Record the evidence/);
@@ -418,7 +419,7 @@ test("the host wiring and the hill-climb detail live in the harness-cli skill", 
   const agreement = flat(AGREEMENT);
   const cli = skill("harness-cli");
   assert.match(agreement, /A markdown rule does not\s+enforce a runtime action\. Do not say that it does\./);
-  assert.match(agreement, /The `harness-cli` skill has the wiring and the heartbeat source of each host/);
+  assert.match(agreement, /The `harness-cli` skill has the hooks and the wiring of each host/);
   for (const moved of [/Codex runs a hook only after a person trusts it/, /`opencode serve`/, /at most 5 pushes in a row/, /A `cursor-agent -p` run fires no stop hook/]) {
     assert.doesNotMatch(agreement, moved);
     assert.match(cli, moved);
@@ -427,5 +428,5 @@ test("the host wiring and the hill-climb detail live in the harness-cli skill", 
   assert.match(agreement, /Do not change the threshold or the\s+score command yourself/);
   assert.doesNotMatch(agreement, /A regression, a plateau, the run cap/);
   assert.match(cli, /A regression, a plateau, the run cap or a changed target stops the climb and asks the\s+user/);
-  assert.ok(Buffer.byteLength(AGREEMENT) < 19927, `AGENTS.md is ${Buffer.byteLength(AGREEMENT)} bytes, and it was 19927 before this version`);
+  assert.ok(Buffer.byteLength(AGREEMENT) < 17276, `AGENTS.md is ${Buffer.byteLength(AGREEMENT)} bytes, and C038 cut it to 17176`);
 });

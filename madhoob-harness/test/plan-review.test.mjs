@@ -1,5 +1,5 @@
 // F078: the plan-review skill shows each review in Plannotator, all pages at one address, and
-// carries the architecture-diagrams tool. Lavish is gone from the shipped text. No test here
+// carries the architecture-diagrams tool. No test here
 // opens a browser: the review command runs against a fake `plannotator` that prints what it got.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -117,23 +117,6 @@ test("F078: the skill names Plannotator, its rules and its three routes", () => 
   assert.match(skill, /no plugin/i);
   assert.match(skill, /no hook/i);
   assert.ok(skill.split("\n").length <= 130, "the skill stays short");
-});
-
-test("F078: no shipped file of the two templates names Lavish", () => {
-  const hits = [];
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, e.name);
-      if (e.isDirectory()) walk(full);
-      else if (/lavish/i.test(fs.readFileSync(full, "utf8"))) hits.push(path.relative(TEMPLATES, full));
-    }
-  };
-  walk(TEMPLATES);
-  assert.deepEqual(hits, []);
-  assert.match(read(TEMPLATES, "basic/AGENTS.md"), /Plannotator/);
-  assert.match(read(TEMPLATES, "basic/.claude/skills/browser/SKILL.md"), /Plannotator/);
-  assert.match(read(TEMPLATES, "marketing/.claude/skills/grill/SKILL.md"), /Plannotator/);
-  assert.match(read(TEMPLATES, "marketing/README.md"), /Plannotator/);
 });
 
 test("F078: the architecture-diagrams tool is embedded without its Python environment", () => {

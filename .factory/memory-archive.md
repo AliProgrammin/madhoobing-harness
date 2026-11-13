@@ -469,3 +469,11 @@ Superseded by: D143
 Git records no agent for an edit before commit, and the board records no file per ticket. So the Changes view groups uncommitted files under 'Agent unknown'. Committed changes group by the ticket id at the start of the commit subject, or by git author. Default taken by the M20 build on 2026-11-12; change it only with a real record of which session wrote which file.
 
 Superseded by: D154
+
+### D171 - 2026-11-13 - Host wiring: for the hosts on the machine in a new install
+
+D159 (2026-11-13) replaces the rule that every host's wiring is installed always: create and init install the wiring only for the hosts on the machine. This is approved and not built yet; until then create, init and update ship the wiring of every supported host, with no --host flag. A hook file that a version retires is removed by update when it matches a shipped version, so the old and the new never fire side by side.
+
+Supersedes: D067
+
+Superseded by: D186

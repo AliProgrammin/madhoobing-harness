@@ -1,7 +1,7 @@
 ---
 name: browser-qa
-description: Drive the running app headlessly with playwright-cli to see a UI change, reproduce a bug end to end, or capture evidence for a finding. Use when a change is user-facing, when reproducing a reported bug, or when a UI needs looking at before it is called done.
-menu: seeing a UI change headlessly before you call it done
+description: Drive the running app headlessly with playwright-cli to see a UI change, reproduce a bug end to end, or capture evidence for a finding, and hand a page to the user. Use when a change is user-facing, when reproducing a reported bug, when a UI needs looking at before it is called done, or when the user should look at a page.
+menu: driving the app in a headless browser, and handing a page to the user
 order: 6
 harness: true
 ---
@@ -29,7 +29,12 @@ playwright-cli install --skills
 
 ## 1. Get the app running
 
-Start the project's own dev command and wait until the URL answers.
+Read `.factory/verify.md` first. Its recipe has the commands that start the app from zero, the
+health check and how to drive it. Its feature map says how a user gets to each feature. A recipe
+counts only after one real run from zero. When a step fails, fix the step in the file. When the
+file has no recipe yet, start the project's own dev command, then save the commands that worked.
+
+Wait until the URL answers.
 
 When the app or its end-to-end stack already runs for you, use it. Start a new one only when its
 setup changed. A full Docker stack can take minutes to start, and a ticket can need 3 runs. When
@@ -63,6 +68,10 @@ because an old ref can point at nothing.
 Name every screenshot, trace and log with the ticket or milestone id, under `.factory/artifacts/`
 (`F003-reset-form.png`). A file named that way attaches itself to the ticket's `## Evidence`
 section on the move to `in-review` or `done`, so the ticket names the proof.
+
+Follow each click path of the surface you changed, not only "the page loads". For each button,
+link and form, walk each state it can reach: the first use, a second use, an undo, an error and a
+reload. Write down each path that ends in a wrong state, a dead end or a console error.
 
 For a bug, reproduce it end to end **before** touching any code. That reproduction is the only thing
 that will later prove your fix is real.
@@ -120,6 +129,21 @@ the slot in its name. Leave a stack that other agents use until the last of them
 
 **Done when:** `docker ps` and your process list show nothing that you started and no longer
 need.
+
+## Hand a page to the user
+
+To show the user a page (a review, the running app, a report), write its url where the app that
+shows this project looks for it. Name the url in your reply also:
+
+```
+mkdir -p .factory/state && echo "<url>" > .factory/state/browser.url
+```
+
+With no viewer, the file does nothing and the url in your reply still works. Do not run `open`,
+`xdg-open` or `start` unless the user asks for their own browser. Pass a page that a person reads,
+not a JSON endpoint or a health check.
+
+**Done when:** the url is in the file and in your reply.
 
 ## The limit of this skill
 

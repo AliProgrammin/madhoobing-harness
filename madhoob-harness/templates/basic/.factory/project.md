@@ -22,6 +22,13 @@ Write the command after each label. The slot comes from `./factory slot take`.
   `./factory verify run --heavy "<start> && <e2e>; rc=$?; <stop>; exit $rc"`
 - Slot to ports and names: for example `web = 3000 + slot * 10`, stack `<project>-slot<N>`
 
+## Rules and their checks
+When the user corrects the same mistake a second time, the rule gets a check that fails on that
+mistake: a test, a lint rule or a script in the checks above. One row for each rule.
+
+| Rule | Check | Date |
+|---|---|---|
+
 ## Access
 Each login the work needs: its state, its expiry and how it renews. Show this list before the
 user leaves. Write names only. Values go in `.factory/credentials.md`.

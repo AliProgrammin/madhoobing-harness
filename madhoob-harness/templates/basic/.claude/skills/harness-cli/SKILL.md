@@ -59,7 +59,10 @@ track live child agents, renders, or commands. A `stop` result does not prove th
 Do not take unrelated work only because the board returns it.
 
 If a child or job you started still serves the goal, use the current runtime's wait or result
-tool, then collect and verify its result before ending the task. A timeout or a progress update
+tool, then collect and verify its result before ending the task. When a job hangs past its
+timeout, stop it, fix the cause and run it again. When it is healthy, continue to wait. Under
+Claude Code, the stop hook pushes again for a job past its timeout. A background shell without a
+`timeout` gets 30 minutes, and a subagent gets 60 minutes. A timeout or a progress update
 is not a handoff. Use `ticket block` for a dependency on another ticket and `ticket wait` for
 something a person must supply. Neither command is a substitute for awaiting your own live work.
 
@@ -67,6 +70,44 @@ The first path of a new goal comes first. A new milestone file has a line `Runs 
 While the milestone has no done ticket and that line is empty, `next` asks for the smallest
 end-to-end slice: one path a user can run. Run the slice. Then write its command or url
 on the line.
+
+## The recipe and the feature map
+
+`.factory/verify.md` is how a checker starts the product and uses it as a user. Do not write it
+first. The first slice already starts and drives the product: save the commands that worked into
+the recipe. A recipe counts only after one real run from zero. When a user-facing ticket moves to
+`done` and the feature map does not name it, the move warns. Add the entry then, while you still
+know how a user reaches the feature. Two filled examples:
+
+A web app:
+
+```
+- Start from zero: npm ci && npm run db:reset && PORT=3000 npm run dev
+- Health check: curl -fs http://localhost:3000/health
+- Drive: open http://localhost:3000, sign in as the "Seeded user" of credentials.md
+- Proof: the dashboard shows "3 open orders"
+- Stop and clean up: kill <pid of the dev server>; npm run db:drop
+
+### Password reset (F012, B019)
+- Get to it: the sign-in page, "Forgot password"
+- Use it: enter the email, open the link in the email of the local mail catcher, set a password
+- Traps: a used link shows "This link has expired", not an error page
+```
+
+A command line tool:
+
+```
+- Start from zero: go build -o /tmp/tool ./cmd/tool
+- Health check: /tmp/tool --version prints the version
+- Drive: /tmp/tool convert testdata/small.csv --to json
+- Proof: the output is a JSON array of 3 objects, and the exit code is 0
+- Stop and clean up: rm /tmp/tool
+
+### Convert (F004)
+- Get to it: tool convert <file> --to json|yaml
+- Use it: pass a CSV file with a header line
+- Traps: a file with no header line exits 2 and names the line
+```
 
 When a "Done when" line names an environment and the ticket links no evidence, a move to `done`
 warns. The words are a url, live, staging, production and dev. The move still works. Run the
@@ -150,6 +191,7 @@ how the user works with the agent. It does not describe the machine location.
   the browser-hosted Harness on a remote machine.
 - `mode: cloud` means unattended work, such as the optional Orbit factory. Questions and
   reports go to `.factory/state/outbox.jsonl`, one JSON object per line, for a bridge to read.
+  There is no approval step: write the plan into the ticket, print the handoff line, and build.
 
 Direct work and unattended work must use separate checkouts, boards, and agent sessions.
 Do not connect the Orbit bridge to an interactive checkout. The web UI does not need the
@@ -185,6 +227,10 @@ permission to deploy.
 ## Host wiring
 
 The stop decision is one engine, `.factory/hooks/engine.mjs`, with one adapter for each host.
+Claude Code is wired in each project. Codex, Cursor and OpenCode are wired only when their command
+is on the PATH or the project has their files. `hosts:` in `.factory/config` records the list.
+`factory update --hosts codex,cursor` changes it, and removes the unchanged wiring of a host that
+leaves the list.
 
 - Claude Code: `.claude/settings.json` connects it.
 - Codex: `.codex/hooks.json` connects it. It finds the project from the folder Codex runs in, so
@@ -304,7 +350,8 @@ passes a name with `--as <name>`. A command with no session id and no name is a 
 person can move each ticket. Claims and heartbeats are in the git folder of the repository.
 Each worktree shares that folder, so a claim in one worktree holds in the others too.
 
-Each factory command writes a heartbeat for its session. A session with no
+Each factory command writes a heartbeat for its session. A session that works for over 30
+minutes with no Bash call, edit or factory command can lose its ticket. A session with no
 heartbeat for 30 minutes holds nothing: `next` returns its ticket as free work and says whose it
 was. `./factory status` shows when each session last ran a command. Under Claude Code, each Bash
 call and each file edit also refreshes it. Under Codex, each stop also refreshes it. OpenCode
@@ -339,21 +386,33 @@ the file anatomy, the id scheme, and the milestone format.
 
 **Done when:** someone who was not in the conversation could pick the ticket up.
 
+## A repeated correction becomes a check
+
+When the user corrects the same mistake a second time, add a check that fails on that mistake: a
+test, a lint rule, or a script in the checks of `.factory/project.md`. Prove that it fails on the
+old state, then make it pass. Add a row to `## Rules and their checks` in `.factory/project.md`:
+the rule, the check, the date. When the check covers a text rule of `project.md`, remove the text
+rule. A rule with a check holds. A rule in text only is often ignored.
+
 ## Project skills: what this project taught you
 
 A project skill is a folder under `.claude/skills/` that this project's own agent wrote, with
 frontmatter `scope: project`, `learned-from: F012, F019` and a one-line `menu`. Write one at
 `done` when the ticket repeated a procedure from another ticket here or recovered from a dead
 end. The body is the lesson - the working path, the trap, the command - never a log of the ticket.
+One procedure, at most 40 lines, steps and not facts. A lesson that is only a fact goes to
+`.factory/memory.md` with `./factory memory add`. When a learned skill grows past one procedure,
+split it.
 The move to `done` renders it into the agreement under "Skills this project learned";
 `./factory skills sync` does the same by hand, and `./factory skills list` shows `learned` rows.
 `update` and `uninstall` never touch a project skill.
 
 ## Memory: the index and the entries
 
-`.factory/memory.md` is three parts. `## Index` is generated, one line per decision that is
+`.factory/memory.md` has two parts. `## Index` is generated, one line per decision that is
 still true, and it is all a session reads at the start. `## Entries` holds each live decision in
-full, dated, under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section.
+full, dated, under `### D012 - <date> - <title>`. An older project can end with a
+`# Try it yourself` section: move its lines into `.factory/verify.md`, then delete the section.
 A superseded or retired entry moves to `.factory/memory-archive.md`, with every word. The
 commands:
 

@@ -109,7 +109,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D168 2026-11-13 - Do not claim prompt changes provide runtime enforcement
 - D169 2026-11-13 - Nothing is installed globally
 - D170 2026-11-13 - Never quit, restart or reinstall the Harness app without the user's go
-- D171 2026-11-13 - Host wiring: for the hosts on the machine in a new install
 - D172 2026-11-13 - The harness stands alone; the app is optional and depends on it
 - D173 2026-11-13 - One engine, one adapter per host
 - D174 2026-11-13 - Optional project panels start closed
@@ -124,6 +123,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D183 2026-11-13 - App: a markdown file opens in preview, one pane at a time
 - D184 2026-11-13 - App: the mouse wheel in the dock goes to the terminal program
 - D185 2026-11-13 - App: an older project harness asks at the door
+- D186 2026-11-13 - Host wiring only for the hosts that a project uses
 
 ## Entries
 
@@ -709,12 +709,6 @@ The user works in the open Harness app. An agent does not quit, restart or reins
 
 Supersedes: D114
 
-### D171 - 2026-11-13 - Host wiring: for the hosts on the machine in a new install
-
-D159 (2026-11-13) replaces the rule that every host's wiring is installed always: create and init install the wiring only for the hosts on the machine. This is approved and not built yet; until then create, init and update ship the wiring of every supported host, with no --host flag. A hook file that a version retires is removed by update when it matches a shipped version, so the old and the new never fire side by side.
-
-Supersedes: D067
-
 ### D172 - 2026-11-13 - The harness stands alone; the app is optional and depends on it
 
 A person can clone a harness project and use its files, CLI and agent workflow with only node and a terminal, without the app. The CLI, AGENTS.md, the skills and the hooks are the whole product. madhoobing-harness-ui is an optional viewer and driver: it reads .factory/ and runs the project's own ./factory, and it does not own required state or behavior. The dependency runs one way: the UI adapts to the harness. A review tool must support the full review loop without the app. Merges D001 and D020.
@@ -780,6 +774,12 @@ Mouse-wheel input in the dock goes to the focused terminal program, so Claude Co
 ### D185 - 2026-11-13 - App: an older project harness asks at the door
 
 When a project's harness is older than the app's, opening the project asks first: update now, see what the update writes, or not now. Not now is kept for that version. The dock waits for the answer, so an update lands before the session starts. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D017, 2026-08-19; not now per version replaced once per app run).
+
+### D186 - 2026-11-13 - Host wiring only for the hosts that a project uses
+
+Built in version 45 (C038, plan D159). create, init and update wire Claude Code always. They wire Codex, Cursor and OpenCode only when the command of that host is on the PATH, or the project already has files of that host that the harness did not write. --hosts sets the list by hand. .factory/config records it as 'hosts: claude, codex', so an update on another machine does not flip it. update removes the wiring of a host that is not chosen only when each of its files is the harness copy. A changed file keeps the whole host and is named. A hook file that a version retires is still removed by update when it matches a shipped version. Why: each project carried .cursor/ and .opencode/ wiring that it did not use.
+
+Supersedes: D171
 
 # Try it yourself
 

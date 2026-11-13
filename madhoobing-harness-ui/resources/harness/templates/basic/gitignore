@@ -15,9 +15,8 @@ coverage/
 # Text only. What stays out is what is transient, private, or regenerable:
 .factory/state/
 
-# The values behind the "Try it yourself" notes. Yours, on this machine only:
-# memory.md names the account and the url, and this file is where the password
-# may sit.
+# The values behind the recipe. Yours, on this machine only: verify.md names
+# the account and the url, and this file is where the password may sit.
 .factory/credentials.md
 
 # Screenshots and decks the agents captured. Heavy against the text beside them,
