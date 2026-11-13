@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness43
 ---
 
 ## Goal
@@ -25,3 +26,7 @@ On 2026-11-13 the user approved this as an addition to the fix for the idle main
 - [ ] A project with no `touches:` on any ticket gets byte-identical output from `next` and from the stop hook as before this ticket. A test proves it.
 - [ ] Nothing refuses work: an agent can start a ticket that overlaps. A test proves each line above.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 43.
+
+## Commits
+
+- 336040a F099 board: a ticket names the folders it changes

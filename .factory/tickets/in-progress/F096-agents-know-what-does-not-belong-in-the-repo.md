@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness43
 ---
 
 ## Goal
@@ -22,3 +23,7 @@ The user said on 13 Nov: 'we need the agents in the harness to be aware of these
 - [ ] `./factory verify ids` also reads string literals in tracked source files (not comments, not test names, not test folders) and reports a board id in them. A test proves a hit in a string and no hit in a comment, for JS/TS, Python and Go quoting.
 - [ ] The agreement stays under its size limit. New text goes into skills.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 43.
+
+## Commits
+
+- fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159

@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness43
 ---
 
 ## Goal
@@ -22,3 +23,25 @@ Rule of the plan (D159): each harness version ships smaller. Agents ran `./facto
 - [ ] The agreement template is not larger than in version 42 (19,921 bytes).
 - [ ] The ticket records these numbers before and after: bytes of `./factory help`, lines of `bin/factory.mjs`, bytes of the agreement, count of skills, count of files that `create` writes. If the CLI line count grew, the ticket says by how much and why.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 43.
+
+## Commits
+
+- fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159
+
+## Numbers
+
+Measured on 2026-11-13. Version 42 is commit fee1fb7. Version 43 is the release of this ticket.
+
+| Number | Version 42 | Version 43 |
+|---|---|---|
+| Bytes of `./factory help` | 3,462 | 906 (26%) |
+| Lines of `bin/factory.mjs` | 7,139 | 7,422 |
+| Bytes of the agreement template | 19,921 | 19,921 |
+| Count of skills in the template | 16 | 16 |
+| Count of files that `create` writes | 90 | 90 |
+
+The CLI grew by 283 lines. This ticket removed about 100 lines: `memory migrate` and its
+converter, `ticket renumber`, and the long help overview. The other tickets of version 43 added
+about 380 lines: `size --waste` and `size --clean` (F095), the update backup and the scratch
+clean-up (F094), the string scan of `verify ids` (F096), the `touches:` line and its marks
+(F099), and the version note and hash lines of the release.

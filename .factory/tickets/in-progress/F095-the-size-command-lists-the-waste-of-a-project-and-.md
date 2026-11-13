@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness43
 ---
 
 ## Goal
@@ -24,3 +25,7 @@ An audit of 4 projects on 13 Nov found the waste around the code, not in it: tra
 - [ ] When a milestone is complete and the waste count is above 0, `next` proposes one clean-up ticket (title and Done-when text ready to paste). It creates nothing itself.
 - [ ] No new top-level command. A test proves each line in a real git repository made by the test.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 43.
+
+## Commits
+
+- fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159

@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness43
 ---
 
 ## Goal
@@ -21,3 +22,7 @@ Each `factory update` done by hand left a 1 MB backup, 4 in 2 days in each proje
 - [ ] Scratch files in `.factory/state/` that carry the id of a session with no heartbeat for 7 days are deleted when a factory command runs. Files of a live session and files with no session id stay. A test proves both.
 - [ ] Nothing outside `.factory/state/` is deleted by these two changes.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 43.
+
+## Commits
+
+- fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159

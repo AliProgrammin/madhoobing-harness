@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness43
 ---
 
 ## Goal
@@ -21,3 +22,7 @@ On 13 Nov a review hung in Brave. Plannotator holds 3 streams per tab and a brow
 - [ ] The address goes to `.factory/state/browser.url` and to the output, as today.
 - [ ] The `plan-review` skill says the range of the ports.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 43.
+
+## Commits
+
+- fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159
