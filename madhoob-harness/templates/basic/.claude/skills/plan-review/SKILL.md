@@ -77,7 +77,8 @@ for each page: the user wants one address, and a second session gets forgotten.
 The command runs `plannotator annotate <pages> --gate --json` with these rules:
 
 - `PLANNOTATOR_PORT` is in the range 4390 to 4399. Each review takes the next free port after
-  the port of the last review, which `.factory/state/review-port` records. So an old tab that
+  the port of the last review, in any project. One file for the user records it:
+  `/tmp/factory-review-port-<uid>`. So an old tab that
   connects again does not block the new review.
 - `PLANNOTATOR_SHARE=disabled`, so the pages stay on this machine.
 - No Inbox, no plugin, no hook. The server runs only during the review.

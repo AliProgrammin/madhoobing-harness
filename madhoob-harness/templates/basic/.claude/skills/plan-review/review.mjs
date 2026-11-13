@@ -49,10 +49,13 @@ while (!fs.existsSync(path.join(root, ".factory")) && path.dirname(root) !== roo
 const state = fs.existsSync(path.join(root, ".factory")) ? path.join(root, ".factory", "state") : null;
 // A tab of the last review connects again to its port, and a browser opens only 6 connections
 // to one host. So a new review starts at the port after the last one, and takes the last port
-// only when each other port is busy.
+// only when each other port is busy. The last port is one record for the user, outside each
+// project, because the tab of another project's review takes the connections too (B070).
+const record = process.env.FACTORY_REVIEW_PORT_FILE ||
+  (process.platform === "win32" ? path.join(os.tmpdir(), "factory-review-port") : `/tmp/factory-review-port-${process.getuid()}`);
 let last = -1;
 try {
-  last = PORTS.indexOf(Number(fs.readFileSync(path.join(state, "review-port"), "utf8")));
+  last = PORTS.indexOf(Number(fs.readFileSync(record, "utf8")));
 } catch {}
 let port = null;
 for (let i = 1; i <= PORTS.length; i++) if (await free(PORTS[(last + i) % PORTS.length])) { port = PORTS[(last + i) % PORTS.length]; break; }
@@ -62,10 +65,12 @@ if (port === null) {
 }
 
 const url = `http://localhost:${port}`;
+try {
+  fs.writeFileSync(record, port + "\n");
+} catch {}
 if (state) {
   fs.mkdirSync(state, { recursive: true });
   fs.writeFileSync(path.join(state, "browser.url"), url + "\n");
-  fs.writeFileSync(path.join(state, "review-port"), port + "\n");
 }
 say(`Review: ${url}`);
 

@@ -42,9 +42,9 @@ function fixture(t, { binary = true } = {}) {
       `port: process.env.PLANNOTATOR_PORT, share: process.env.PLANNOTATOR_SHARE }));\n`, { mode: 0o755 });
   }
   const run = (...args) => spawnSync(process.execPath, [REVIEW, ...args], {
-    cwd: root, encoding: "utf8", env: { PATH: bin, HOME: home },
+    cwd: root, encoding: "utf8", env: { PATH: bin, HOME: home, FACTORY_REVIEW_PORT_FILE: path.join(dir, "review-port") },
   });
-  return { root, run };
+  return { root, run, record: path.join(dir, "review-port") };
 }
 
 const free = (port) => new Promise((resolve) => {
@@ -161,7 +161,7 @@ test("F078: without Graphviz the diagram command names the install command and t
   assert.ok(!fs.existsSync(path.join(dir, ".factory/state")), "no environment is made");
 });
 
-test("B068: two reviews in a row get different ports, and the port is recorded in .factory/state/", async (t) => {
+test("B068: two reviews in a row get different ports, and the port is recorded for the user", async (t) => {
   const f = fixture(t);
   if (await firstFree() === null) return t.skip("each port from 4390 to 4399 is busy on this machine");
   const first = f.run("--title", "One", ".factory/plans/plan.md");
@@ -171,11 +171,11 @@ test("B068: two reviews in a row get different ports, and the port is recorded i
   const [a, b] = [first, second].map((r) => Number(JSON.parse(r.stdout).port));
   assert.notEqual(a, b, "the second review does not reuse the port of the first");
   assert.ok(b >= 4390 && b <= 4399);
-  assert.equal(read(f.root, ".factory/state/review-port").trim(), String(b));
+  assert.equal(read(f.record).trim(), String(b));
   assert.equal(read(f.root, ".factory/state/browser.url").trim(), `http://localhost:${b}`);
   assert.match(second.stderr, new RegExp(`Review: http://localhost:${b}`));
   // After the last port of the range, the next review starts at the first again.
-  fs.writeFileSync(path.join(f.root, ".factory/state/review-port"), "4399\n");
+  fs.writeFileSync(f.record, "4399\n");
   const wrap = f.run("--title", "Three", ".factory/plans/plan.md");
   if (await free(4390)) assert.equal(JSON.parse(wrap.stdout).port, "4390");
 });
@@ -183,5 +183,5 @@ test("B068: two reviews in a row get different ports, and the port is recorded i
 test("B068: the plan-review skill names the port range and the record", () => {
   const text = read(SKILL, "SKILL.md").replace(/\s+/g, " ");
   assert.match(text, /in the range 4390 to 4399\. Each review takes the next free port after the port of the last review/);
-  assert.match(text, /\.factory\/state\/review-port/);
+  assert.match(text, /\/tmp\/factory-review-port-<uid>/);
 });
