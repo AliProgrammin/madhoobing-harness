@@ -5,7 +5,7 @@ milestone: M21
 blocked-by: []
 waiting-on:
 owner: agent
-session: harness41
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -29,6 +29,7 @@ them on purpose?", recorded waits and stopped for the night. The agreement cover
 
 - 26de81e B065 F090 F091 F092 F093 board: milestone M21 and its tickets; decision D155
 - 2dc8f1d B065 F090 F091 F092 F093 Harness 41: the brief, size, decision matches, board ids in product text
+- ad2167d B065 F090 F091 F092 F093 board: in review, with the checks of version 41
 
 ## Checks
 

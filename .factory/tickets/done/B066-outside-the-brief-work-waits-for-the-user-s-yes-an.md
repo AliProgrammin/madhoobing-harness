@@ -5,7 +5,7 @@ milestone: M21
 blocked-by: []
 waiting-on:
 owner: agent
-session: harness41
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -39,3 +39,5 @@ The independent check of version 41 found that `next` handed out a ticket with `
 ## Commits
 
 - 28ad085 B066 Harness 42: work outside the brief waits for the user's yes
+- 16d43c7 B066 board: in review, with the checks of version 42
+- 0e406e9 B066 board: version 42 is in the 9 projects; M21 harness tickets done
