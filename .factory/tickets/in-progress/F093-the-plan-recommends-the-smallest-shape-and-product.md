@@ -5,6 +5,7 @@ milestone: M21
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness41
 ---
 
 ## Goal
@@ -22,3 +23,7 @@ On the first evening the harness agent recommended "EKS run" and the plain agent
 - [ ] `./factory report` shows the count when it is above 0. A move of a ticket to done is never refused for it.
 - [ ] An id that is not on the board (for example `F16` as a key name) is not reported. A test proves it.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 41.
+
+## Commits
+
+- 26de81e B065 F090 F091 F092 F093 board: milestone M21 and its tickets; decision D155

@@ -5,6 +5,7 @@ milestone: M21
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness41
 ---
 
 ## Goal
@@ -24,3 +25,7 @@ Forge grew to about 131,000 lines from a 538-word brief: an API, a dashboard, CI
 - [ ] The `grill` skill says when to write the brief and that a ticket outside it goes to the user in one batch. The `harness-cli` skill has the format.
 - [ ] Nothing refuses work: the list is a guideline (D016, D134). A test proves each line above.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 41.
+
+## Commits
+
+- 26de81e B065 F090 F091 F092 F093 board: milestone M21 and its tickets; decision D155

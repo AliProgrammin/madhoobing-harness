@@ -5,6 +5,7 @@ milestone: M21
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness41
 ---
 
 ## Goal
@@ -23,3 +24,7 @@ them on purpose?", recorded waits and stopped for the night. The agreement cover
 - [ ] The agreement says: when a subagent stalls, dies or is stopped, resume it once, respawn it once, then do the work yourself. A stopped agent does not stop the goal. Only the user's word or `./factory pause` does. Do not wait to ask about it. A test proves each sentence.
 - [ ] The agreement stays under its size limit in `test/guidelines.test.mjs`.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 41.
+
+## Commits
+
+- 26de81e B065 F090 F091 F092 F093 board: milestone M21 and its tickets; decision D155

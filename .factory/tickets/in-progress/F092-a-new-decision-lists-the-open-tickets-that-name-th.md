@@ -5,6 +5,7 @@ milestone: M21
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness41
 ---
 
 ## Goal
@@ -22,3 +23,7 @@ In Forge the user said "i don't want github actions". A CI ticket stayed open, s
 - [ ] `memory supersede` does the same.
 - [ ] The agreement or the `harness-cli` skill says: a decision that removes something cancels the tickets that build it.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 41.
+
+## Commits
+
+- 26de81e B065 F090 F091 F092 F093 board: milestone M21 and its tickets; decision D155
