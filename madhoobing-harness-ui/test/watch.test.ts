@@ -36,6 +36,10 @@ it('polls board paths only and receives a handoff created after startup', async 
   await fs.rm(path.join(root, '.factory/state/review.json'))
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
   send.mockClear()
+  // A feature that becomes ready to try is a row in Needs you too.
+  await fs.writeFile(path.join(root, '.factory/state/ready.json'), '[]')
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
+  send.mockClear()
   // The address is handed over before its server listens, as the plan-review skill does: the
   // page opens only once the port takes a connection.
   const server = http.createServer((_q, r) => r.end('plan'))

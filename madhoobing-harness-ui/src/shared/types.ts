@@ -117,6 +117,17 @@ export interface ProjectState {
   limitWait?: { until: string | null } | null
   /** A plan review that is open now and waits for the user. */
   review?: PlanReview | null
+  /** Features that became ready to try, newest first. Only dated entries. */
+  ready?: ReadyFeature[]
+}
+
+/** One dated entry of `.factory/state/ready.json`. */
+export interface ReadyFeature {
+  feature: string
+  getTo: string
+  /** An http or https page, or null. */
+  url: string | null
+  at: string
 }
 
 /** What `.factory/state/review.json` says, once its process is alive and its url is local. */
@@ -125,7 +136,8 @@ export interface PlanReview {
   title: string
 }
 
-export type AttentionKind = 'blocked' | 'review' | 'question' | 'plan'
+/** 'ready' is news, not a blocker: it does not count as waiting on you. */
+export type AttentionKind = 'blocked' | 'review' | 'question' | 'plan' | 'ready'
 
 export interface Attention {
   id: string
@@ -134,8 +146,10 @@ export interface Attention {
   title: string
   meta: string
   ticket: string | null
-  /** The page to open, for a plan review. */
+  /** The page to open, for a plan review or a ready feature. */
   url?: string
+  /** The key the Seen button stores, for a ready feature. */
+  seenKey?: string
 }
 
 export interface FileNode {

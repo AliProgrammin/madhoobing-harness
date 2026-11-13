@@ -4,6 +4,7 @@ import { Icon } from '../icons'
 import { Skills } from './Skills'
 import { Backups } from './Backups'
 import { UpdateHarness } from './UpdateHarness'
+import { markSeen, unseen } from '../ready'
 import type { AgentState, Board, Project, ProjectState } from '@shared/types'
 
 const LABEL: Record<AgentState, string> = {
@@ -361,10 +362,12 @@ export function Dashboard(): React.JSX.Element {
   const working = list.filter((s) => s.agent === 'working').length
   // What is waiting is what the queue holds - a blocked agent AND a ticket wanting a
   // look both want you. Counting only blocked agents read zero while the queue had one.
-  const waitingProjects = new Set(attention.map((a) => a.projectId)).size
+  // A feature ready to try is news, not a wait: it does not count here.
+  const waitingProjects = new Set(attention.filter((a) => a.kind !== 'ready').map((a) => a.projectId)).size
   const sum = (k: keyof Board): number => list.reduce((n, s) => n + s.board[k], 0)
   const openN = sum('todo') + sum('prog') + sum('review')
-  const attn = attention.filter((a) => !filter || a.projectId === filter)
+  const [, setSeen] = useState(0)
+  const attn = unseen(attention.filter((a) => !filter || a.projectId === filter))
 
   if (!projects.length)
     return (
@@ -455,7 +458,7 @@ export function Dashboard(): React.JSX.Element {
         <header className="box-head">
           <Icon name="inbox" size={14} />
           Needs you<span className="rule" />
-          <span className={`count ${attn.length ? 'hot' : ''}`}>{attn.length}</span>
+          <span className={`count ${attn.some((a) => a.kind !== 'ready') ? 'hot' : ''}`}>{attn.length}</span>
         </header>
         <div className="box-in scroll">
           {attn.length ? (
@@ -463,28 +466,41 @@ export function Dashboard(): React.JSX.Element {
               {attn.map((a) => {
                 const p = projects.find((x) => x.id === a.projectId)
                 return (
-                  <div className="attn-card" key={a.id}>
+                  <div className={`attn-card${a.kind === 'ready' ? ' attn-ready' : ''}`} key={a.id}>
                     <span className="attn-icon">
-                      <Icon name={a.kind === 'review' ? 'eye' : a.kind === 'plan' ? 'file' : 'ask'} size={15} />
+                      <Icon name={a.kind === 'review' ? 'eye' : a.kind === 'plan' ? 'file' : a.kind === 'ready' ? 'check' : 'ask'} size={15} />
                     </span>
                     <span className="attn-body">
                       <div className="attn-title">{a.title}</div>
-                      <div className="attn-meta">
+                      <div className="attn-meta" title={a.meta}>
                         <span className="swatch" style={{ background: p?.color ?? '#888' }} />
-                        {a.meta}
+                        <span className="attn-meta-text">{a.meta}</span>
                       </div>
                     </span>
                     <span className="attn-actions">
-                      <button
-                        className="btn btn-sm btn-primary"
-                        onClick={() =>
-                          void (a.url
-                            ? openInBrowser(a.url, a.projectId)
-                            : open(a.projectId, a.kind === 'review' ? 'artifacts' : 'board'))
-                        }
-                      >
-                        {a.kind === 'review' ? 'Look' : 'Open'}
-                      </button>
+                      {(a.kind !== 'ready' || a.url) && (
+                        <button
+                          className="btn btn-sm btn-primary"
+                          onClick={() =>
+                            void (a.url
+                              ? openInBrowser(a.url, a.projectId)
+                              : open(a.projectId, a.kind === 'review' ? 'artifacts' : 'board'))
+                          }
+                        >
+                          {a.kind === 'review' ? 'Look' : 'Open'}
+                        </button>
+                      )}
+                      {a.kind === 'ready' && (
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => {
+                            markSeen(a.projectId, a.seenKey!)
+                            setSeen((n) => n + 1)
+                          }}
+                        >
+                          Seen
+                        </button>
+                      )}
                       {a.kind === 'review' && a.ticket && (
                         <button
                           className="btn btn-sm"

@@ -30,7 +30,7 @@ export function watch(id: string, root: string): void {
       const relative = path.relative(factory, file)
       if (!relative || relative.startsWith('..')) return false
       const [first, second] = relative.split(path.sep)
-      return !inputs.has(first) || (first === 'state' && !!second && !['browser.url', 'limited', 'review.json'].includes(second))
+      return !inputs.has(first) || (first === 'state' && !!second && !['browser.url', 'limited', 'review.json', 'ready.json'].includes(second))
     },
     usePolling: true,
     interval: 500,
@@ -50,10 +50,10 @@ export function watch(id: string, root: string): void {
     timers.set(id, setTimeout(() => { timers.delete(id); host().send('project:changed', id) }, 120))
   }
   // A handoff opens the browser; it does not change the board. A plan review that opens or
-  // ends does: it is a row in Needs you.
-  const review = path.resolve(factory, 'state', 'review.json')
+  // ends does, and so does a feature that becomes ready to try: each is a row in Needs you.
+  const rows = [path.resolve(factory, 'state', 'review.json'), path.resolve(factory, 'state', 'ready.json')]
   w.on('all', (_event, changed) => {
-    if (String(changed).includes(`${path.sep}state${path.sep}`) && path.resolve(changed) !== review) return
+    if (String(changed).includes(`${path.sep}state${path.sep}`) && !rows.includes(path.resolve(changed))) return
     ping()
   })
   watchers.set(id, w)

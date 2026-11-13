@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, Evidence, Handy, HandyNote, Milestone, PlanReview, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
+import type { Behind, Board, Evidence, Handy, HandyNote, Milestone, PlanReview, ProjectState, ReadyFeature, Status, Ticket, UpdateReport } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { host } from './host.js'
 import { realInside } from './files.js'
@@ -152,11 +152,12 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy, review] = await Promise.all([
+  const [tickets, milestones, handy, review, ready] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
     readReview(dir),
+    readReady(dir),
   ])
   let next = null
   try {
@@ -170,9 +171,9 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, review, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, review, ready, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, handy, review, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, review, ready, board: boardOf(tickets), next }
 }
 
 /** The plan review that waits for the user. The plan-review skill writes
@@ -188,6 +189,29 @@ export async function readReview(dir: string): Promise<PlanReview | null> {
     return { url: url.href, title: String(data.title || 'Plan') }
   } catch {
     return null
+  }
+}
+
+/** The features that became ready to try, newest first. The CLI writes
+ *  `.factory/state/ready.json`. An entry with no date is old news and shows nothing. A url
+ *  opens in the app, so only http and https count. */
+export async function readReady(dir: string): Promise<ReadyFeature[]> {
+  try {
+    const data = JSON.parse(await fs.readFile(path.join(dir, FACTORY_DIR, 'state', 'ready.json'), 'utf8'))
+    if (!Array.isArray(data)) return []
+    const out: ReadyFeature[] = []
+    for (const e of data) {
+      if (!e?.feature || typeof e.at !== 'string' || Number.isNaN(Date.parse(e.at))) continue
+      let url: string | null = null
+      try {
+        const u = new URL(String(e.url))
+        if (u.protocol === 'http:' || u.protocol === 'https:') url = u.href
+      } catch {}
+      out.push({ feature: String(e.feature), getTo: String(e.getTo ?? ''), url, at: e.at })
+    }
+    return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  } catch {
+    return []
   }
 }
 
