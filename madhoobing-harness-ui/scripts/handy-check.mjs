@@ -57,7 +57,7 @@ await groups.nth(1).locator('.btn-flat:has-text("Reveal")').click()
 await page.waitForTimeout(200)
 creds = await groups.nth(1).innerText()
 check('Reveal shows the value', /hunter2/.test(creds))
-await page.screenshot({ path: '.factory/artifacts/e2e/26-handy.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/26-handy.png' })
 
 // The whole point of the panel: one click and the app is on that page.
 await page.locator('.handy-row:has-text("example.test/login") .btn:has-text("Open")').click()

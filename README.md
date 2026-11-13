@@ -49,24 +49,25 @@ node madhoob-harness/bin/factory.mjs create my-project
 Note for Windows: the `./factory` shim is a shell script. Use WSL or Git Bash, or call
 `node .factory/cli.mjs` directly.
 
-## Claude Code, Codex, and OpenCode
+## Claude Code, Codex, OpenCode and Cursor
 
-The harness runs on three hosts today. Each reads the same agreement, `AGENTS.md`. Each gets the
+The harness runs on four hosts today. Each reads the same agreement, `AGENTS.md`. Each gets the
 same stop decision, `.factory/hooks/engine.mjs`, through an adapter for that host. `create` and
-`init` install all three wirings. An unused one costs nothing.
+`init` install all four wirings. An unused one costs nothing.
 
 | Host | Reads the agreement | Stop decision | What you must do |
 |---|---|---|---|
 | Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/settings.json` runs `.factory/hooks/claude.mjs` on Stop | Nothing. |
 | Codex | `AGENTS.md` | `.codex/hooks.json` runs `.factory/hooks/codex.mjs` on Stop | Trust the hook: run `/hooks` in Codex once, and again after any edit to the script. An untrusted hook does not fire and says nothing. |
 | OpenCode | `AGENTS.md` | `.opencode/plugins/keep-going.js` answers `session.idle` with a new prompt | Run the OpenCode app or `opencode serve`. A one-shot `opencode run` exits before the pushed turn starts. |
+| Cursor | `AGENTS.md` | `.cursor/hooks.json` runs `.factory/hooks/cursor.mjs` on stop | Use `cursor-agent` in a session. A one-shot `cursor-agent -p` run fires no stop hook. |
 
 Claude Code and Codex block the stop, and the reason becomes the next turn. OpenCode starts a
-fresh turn with the reason as its prompt. The engine stops after six pushes that moved nothing.
-On OpenCode that budget is the only cap, because the host has none of its own.
+fresh turn with the reason as its prompt. Cursor sends the reason as the next user message. The
+engine stops after six pushes that moved nothing. On OpenCode that budget is the only cap, because
+the host has none of its own. Cursor allows five follow-ups in a row, so its budget is four.
 
-Cursor CLI is planned (ticket F003) and not supported yet. Any other host reads the agreement and
-gets no stop decision. There, the rules are the only loop.
+Any other host reads the agreement and gets no stop decision. There, the rules are the only loop.
 
 If the project already has its own agreement, the harness adds a read instruction for
 `.factory/working-agreement.md`. Read a referenced skill from `.claude/skills/` when the current
@@ -81,20 +82,25 @@ node madhoob-harness/bin/factory.mjs update /absolute/path/to/project
 
 The update refreshes unedited harness files and keeps project edits as `kept-yours`. Read those
 files before you call the migration complete. Start a new agent session after the update, because
-a running session loaded the old files. The [research note](.factory/artifacts/B010-agent-instructions-research.md)
-records the official sources and the remaining limits.
+a running session loaded the old files.
 
 ## Layout
 
 ```
-madhoob-harness/      the harness itself
-  bin/factory.mjs     the CLI, copied into every project it creates
-  templates/basic/    AGENTS.md, .claude/skills/, the hooks, .gitignore
-  test/               the test suite
-architecture.html     the audit page: flows, determinism map, deviation table
-.factory/             this repo runs its own harness: the board and memory.md
-.claude/skills/       skills for working in this repo, separate from the harness
-project<N>-<suffix>/  a disposable experiment                       (gitignored)
+madhoob-harness/        the harness itself
+  bin/factory.mjs       the CLI, copied into every project it creates
+  templates/basic/      AGENTS.md, .claude/skills/, the hooks, .gitignore
+  templates/marketing/  an overlay on basic for marketing work
+  scripts/              the release, hash and measurement scripts
+  docs/                 how the harness is measured
+  test/                 the test suite
+madhoobing-harness-ui/  the optional Harness app (desktop and web), with its own README
+factory-bridge/         an optional service that carries Orbit tickets to a runner
+scripts/                personal wiring scripts for this machine
+architecture.html       the audit page: flows, determinism map, deviation table
+.factory/               this repo runs its own harness: the board and memory.md
+.claude/skills/         skills for working in this repo, separate from the harness
+project<N>-<suffix>/    a disposable experiment                         (gitignored)
 ```
 
 ## The loop this repo runs
@@ -113,7 +119,7 @@ sees a change.
 ## Where decisions live
 
 `.factory/memory.md` holds the choices that stay true after the task that produced them: why the
-CLI never gates, why a Stop hook says a thing once, why the board lives in git. Its Index at the
+CLI only warns in most places and where it refuses, why a Stop hook says a thing once, why the board lives in git. Its Index at the
 top is one line per decision still true; `./factory memory show <id>` opens one. Read the Index
 before changing behaviour that looks arbitrary - it usually is not.
 

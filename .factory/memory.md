@@ -115,6 +115,15 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D174 2026-11-13 - Optional project panels start closed
 - D175 2026-11-13 - The marketing template is general and reuses the shared harness
 - D176 2026-11-13 - The board filters by one or more milestones
+- D177 2026-11-13 - Each skill owns the agreement text it needs
+- D178 2026-11-13 - Review gates are a per-project switch
+- D179 2026-11-13 - A scaffolded file names no skill that the project did not choose
+- D180 2026-11-13 - The default skills of a new project are an app preference
+- D181 2026-11-13 - App: tickets in review are approved on the board, not in Artifacts
+- D182 2026-11-13 - App: the Needs you box scrolls inside a capped height
+- D183 2026-11-13 - App: a markdown file opens in preview, one pane at a time
+- D184 2026-11-13 - App: the mouse wheel in the dock goes to the terminal program
+- D185 2026-11-13 - App: an older project harness asks at the door
 
 ## Entries
 
@@ -735,6 +744,42 @@ Supersedes: D095
 The board filters tickets by one or more selected milestones, and shows the description of each selected milestone. Old projects stay compatible. Named scopes and session filters are outside this feature. Merges D102 and D103.
 
 Supersedes: D103
+
+### D177 - 2026-11-13 - Each skill owns the agreement text it needs
+
+Skills are optional per project. The agreement lists the installed skills inside the factory:skills region, and the CLI rewrites only that region. Text outside the markers is the project's own. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D001, 2026-08-12).
+
+### D178 - 2026-11-13 - Review gates are a per-project switch
+
+The stop-and-ask review gates live in the optional review-gates skill, not in fixed agreement text. factory skills disable review-gates removes them. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D013, 2026-08-17).
+
+### D179 - 2026-11-13 - A scaffolded file names no skill that the project did not choose
+
+Files that a new project gets (credentials.md, memory.md, the AGENTS.md body) carry no words that belong to an optional skill. A skill's own words live in the skill and its region section. A test checks each file of a new project for this. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D015, 2026-08-19).
+
+### D180 - 2026-11-13 - The default skills of a new project are an app preference
+
+Which optional skills a new project starts with is a preference of the app in userData/preferences.json, never harness state. The harness must work with no window open. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D006, 2026-08-12).
+
+### D181 - 2026-11-13 - App: tickets in review are approved on the board, not in Artifacts
+
+Artifacts holds artifacts only; tickets in review do not show there. The In review cards of the board carry Approve, and the dashboard Needs you box is the view across projects. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D003, 2026-08-12, and D008, 2026-08-15).
+
+### D182 - 2026-11-13 - App: the Needs you box scrolls inside a capped height
+
+The dashboard Needs you box scrolls inside a capped height, so the review queue does not push Review sessions and Projects off the screen. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D007, 2026-08-15).
+
+### D183 - 2026-11-13 - App: a markdown file opens in preview, one pane at a time
+
+A markdown file opens in preview. Preview and Edit show one at a time, not side by side. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D004, 2026-08-12).
+
+### D184 - 2026-11-13 - App: the mouse wheel in the dock goes to the terminal program
+
+Mouse-wheel input in the dock goes to the focused terminal program, so Claude Code can show earlier messages. The xterm scrollback stays off, so a TUI does not show old redraw frames. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D009, 2026-08-15).
+
+### D185 - 2026-11-13 - App: an older project harness asks at the door
+
+When a project's harness is older than the app's, opening the project asks first: update now, see what the update writes, or not now. Not now is kept for that version. The dock waits for the answer, so an update lands before the session starts. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D017, 2026-08-19; not now per version replaced once per app run).
 
 # Try it yourself
 

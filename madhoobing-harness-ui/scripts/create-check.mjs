@@ -34,14 +34,14 @@ console.log('after browse, folder row reads:', (await page.locator('[aria-label=
 await page.fill('[aria-label="New project"] input[type="text"], [aria-label="New project"] input:not([type])', 'q3-launch')
 await page.click('.btn:has-text("Market")')
 await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Create project' && !b.disabled))
-await page.screenshot({ path: '.factory/artifacts/e2e/13-new-project.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/13-new-project.png' })
 await page.click('.btn-primary:has-text("Create project")')
 await page.waitForTimeout(12000)
 const dlg = await page.locator('[aria-label="New project"]').count()
 if (dlg) console.log('DIALOG SAYS:', (await page.locator('[aria-label="New project"]').innerText()).replace(/\n+/g, ' | '))
 await page.waitForSelector('.pj', { timeout: 20000 }).catch(() => {})
 await page.waitForTimeout(800)
-await page.screenshot({ path: '.factory/artifacts/e2e/14-created.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/14-created.png' })
 console.log('SCREEN:', (await page.locator('#app').innerText()).replace(/\n+/g, ' | ').slice(0, 300))
 
 const made = path.join(parent, 'q3-launch')
@@ -126,7 +126,7 @@ for (const row of [
   results.push(row)
   console.log(`${row[1] ? 'ok  ' : 'FAIL'} ${row[0]}`)
 }
-await page.screenshot({ path: '.factory/artifacts/e2e/22-brownfield.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/22-brownfield.png' })
 
 // ── removing the harness, then adopting a current one ───────────────────────
 // A project vendors its CLI on the day it is adopted, so an old one has no `uninstall`
@@ -142,7 +142,7 @@ await page.waitForSelector('.lane-drawer .drawer-actions', { timeout: 5000 })
 await lane.locator('.drawer-actions .btn:has-text("Remove")').click()
 await page.waitForSelector('[aria-label="Remove project"]')
 await page.waitForTimeout(1200)
-await page.screenshot({ path: '.factory/artifacts/e2e/23-remove.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/23-remove.png' })
 const listed = await page.locator('[aria-label="Remove project"] .mono').innerText().catch(() => '')
 const removedFor = (await page.locator('[aria-label="Remove project"] b').innerText()).replace('Remove ', '')
 for (const row of [

@@ -111,7 +111,7 @@ const packagedSettings = await fs.readFile(path.join(made, '.claude/settings.jso
 check('asked for by name in its settings', JSON.parse(packagedSettings).outputStyle === 'simple-english', packagedSettings.slice(0, 60))
 await fs.rm(scratch, { recursive: true, force: true })
 
-await page.screenshot({ path: '.factory/artifacts/e2e/21-packaged.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/21-packaged.png' })
 check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 
 } finally {

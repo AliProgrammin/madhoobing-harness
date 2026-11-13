@@ -27,7 +27,7 @@ check. A second run of the same release changes nothing.
 4. Run `nice npm test` at the root through `./factory verify run --heavy`.
 5. Commit the release before a project or the app gets it. The hash script reads git history.
 
-The command does not update `madhoobing-harness-ui/AGENTS.md` or the installed app.
+The command does not update the installed app.
 
 Known traps:
 

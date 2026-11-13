@@ -101,7 +101,7 @@ check('it says the tree is dirty', /uncommitted changes/.test(ask))
 check('the session waits for the answer', (await page.locator('.dock').count()) === 0)
 for (const label of ['Update now', 'See what changes first', 'Not now'])
   check(`it offers "${label}"`, (await page.locator(`${MODAL} button:has-text("${label}")`).count()) === 1)
-await page.screenshot({ path: '.factory/artifacts/e2e/30-update-ask.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/30-update-ask.png' })
 const fullViewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
 for (const viewport of [{ width: 360, height: 640 }, { width: 480, height: 420 }]) {
   await page.setViewportSize(viewport)
@@ -116,7 +116,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 480, height: 420 }
     scroll.overflow && scroll.top > 0 && JSON.stringify(actionsBefore) === JSON.stringify(await page.locator(`${MODAL} .update-actions`).boundingBox()))
   await body.evaluate((el) => { el.scrollTop = 0 })
 }
-await page.screenshot({ path: '.factory/artifacts/e2e/30-update-small.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/30-update-small.png' })
 
 /* ── see what changes first: the plan, nothing written ────────────────── */
 await page.locator(`${MODAL} button:has-text("See what changes first")`).click()
@@ -127,7 +127,7 @@ check('the plan names the files update would write', /\.factory\/version/.test(p
 check('and carries the buried-board warning', /NOT durable/.test(plan))
 check('nothing was written', (await version(stale)) === '1\n')
 check('the dirty warning is still there', /uncommitted changes/.test(plan))
-await page.screenshot({ path: '.factory/artifacts/e2e/31-update-plan.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/31-update-plan.png' })
 
 /* ── not now, remembered for this version ─────────────────────────────── */
 await page.locator(`${MODAL} button:has-text("Not now")`).click()
@@ -173,7 +173,7 @@ check('the buried-board warning reaches the user', /NOT durable/.test(done) && (
 check('the version on disk moved', /^\d+\n$/.test(await version(stale)) && (await version(stale)) !== '1\n')
 check('the hook is back', !!(await fs.stat(path.join(stale, '.factory/hooks/board-commit.mjs')).catch(() => null)))
 check('the project\'s own ignore rule was left alone', /^\.factory\/$/m.test(await fs.readFile(path.join(stale, '.gitignore'), 'utf8')))
-await page.screenshot({ path: '.factory/artifacts/e2e/32-update-done.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/32-update-done.png' })
 await page.locator(`${MODAL} button:has-text("Done")`).click()
 await page.setViewportSize(fullViewport)
 await page.waitForSelector('.lane:has-text("stale-probe") .need-pill:has-text("harness behind")', { state: 'detached', timeout: 8000 })
@@ -190,7 +190,7 @@ await visibleActions('failed at 480x420')
 check('a failed update says what failed', /Could not update\./.test(failed) && /EACCES|permission denied/i.test(failed), failed.slice(0, 200))
 check('and that the project keeps working', /keeps working/.test(failed))
 check('the version on disk did not move', (await version(broken)) === '1\n')
-await page.screenshot({ path: '.factory/artifacts/e2e/33-update-failed.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/33-update-failed.png' })
 await page.locator(`${MODAL} button:has-text("Close")`).click()
 await page.setViewportSize(fullViewport)
 await page.waitForSelector('.dock', { timeout: 5000 })

@@ -1,6 +1,6 @@
 // Reproduce the reported breakage: scrolling the claude pane in the dock garbles.
 // The test of truth: after scrolling, xterm's painted screen must hold the same lines
-// herdr says are on screen. Screenshots land in .factory/artifacts/e2e/ for eyes.
+// herdr says are on screen. Screenshots land in ../.factory/artifacts/e2e/ for eyes.
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -44,7 +44,7 @@ await page.waitForTimeout(12000)
 await page.keyboard.type('print the numbers 1 to 150 one per line with a bash loop, no commentary', { delay: 8 })
 await page.keyboard.press('Enter')
 await page.waitForTimeout(30000)
-await page.screenshot({ path: '.factory/artifacts/e2e/26-scroll-before.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/26-scroll-before.png' })
 
 const host = await page.locator('.dock .term-host').boundingBox()
 const mid = [host.x + host.width / 2, host.y + host.height / 2]
@@ -56,7 +56,7 @@ for (let i = 0; i < 12; i++) {
   await page.waitForTimeout(150)
 }
 await page.waitForTimeout(1500)
-await page.screenshot({ path: '.factory/artifacts/e2e/27-scroll-up.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/27-scroll-up.png' })
 const p = paneId()
 const truthUp = herdrScreen(p)
 const paintedUp = await xtermScreen()
@@ -77,7 +77,7 @@ await page.waitForTimeout(4000)
 // scroll against the stream
 for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(130) }
 await page.waitForTimeout(12000)
-await page.screenshot({ path: '.factory/artifacts/e2e/28-scroll-against-stream.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/28-scroll-against-stream.png' })
 const truthMid = herdrScreen(p)
 const paintedMid = await xtermScreen()
 const missing2 = truthMid.split('\n').map(norm).filter((l) => l.length > 12)
@@ -88,7 +88,7 @@ for (const m of missing2.slice(0, 6)) console.log('  missing:', m.slice(0, 90))
 // settle and final compare
 for (let i = 0; i < 16; i++) { await page.mouse.wheel(0, 240); await page.waitForTimeout(100) }
 await page.waitForTimeout(2500)
-await page.screenshot({ path: '.factory/artifacts/e2e/29-scroll-settled.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/29-scroll-settled.png' })
 const truthEnd = herdrScreen(p)
 const paintedEnd = await xtermScreen()
 const missing3 = truthEnd.split('\n').map(norm).filter((l) => l.length > 12)

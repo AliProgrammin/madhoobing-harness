@@ -129,12 +129,16 @@ and the packaged bundle.
 ## How it is put together
 
 ```
-src/main/       the only process that touches disk, herdr, or the CLI
+src/core/       the only code that touches disk, herdr, or the CLI; the desktop app and the web host both run it
+  handlers.ts   the table of calls that every host answers
   factory.ts    reads .factory/, shells ./factory - never writes
   herdr.ts      the socket protocol, per-project sessions
   terminal.ts   a PTY per project running herdr
   checks.ts     runs the project's check commands for the editor's Problems panel
   files.ts      the tree and viewers, refused outside the project
+src/main/       the desktop host: windows, the app browser, menus, IPC over src/core/
+src/preload/    the bridge between the desktop host and the page
+src/shared/     types and helpers that the page and the hosts share
 src/renderer/   React, and no filesystem access at all
 src/server/     the web host: one WebSocket for the calls, a second port for project files, a third for previews
 resources/harness/  the harness the app creates projects with

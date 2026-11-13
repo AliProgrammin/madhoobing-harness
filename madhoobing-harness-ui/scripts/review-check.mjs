@@ -49,7 +49,7 @@ check('the header count is still visible', await page.locator('.box-attn .box-he
 // Nothing under it may be pushed off the window.
 const projBottom = await page.locator('.box-proj').evaluate((el) => el.getBoundingClientRect().bottom)
 check('Projects still fits on screen', projBottom <= (await page.evaluate(() => window.innerHeight)) + 1)
-await page.screenshot({ path: '.factory/artifacts/e2e/26-review-dash.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/26-review-dash.png' })
 
 // ── inside the project: the header chip, and Approve on the board ───────────
 await page.click('.lane-head')
@@ -73,7 +73,7 @@ const approve = col.locator('.card:has-text("Review me 1") .btn:has-text("Approv
 check('an in-review card carries Approve', (await approve.count()) === 1)
 const other = page.locator('.col:has(.col-title:text-is("To do")) .btn:has-text("Approve")')
 check('other columns do not', (await other.count()) === 0)
-await page.screenshot({ path: '.factory/artifacts/e2e/27-review-board.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/27-review-board.png' })
 
 const before = (await fs.readdir(path.join(project, '.factory/tickets/in-review'))).length
 await approve.click()
@@ -83,7 +83,7 @@ const done = await fs.readdir(path.join(project, '.factory/tickets/done'))
 check('approving moved the ticket on disk', inReview.length === before - 1 && done.some((f) => f.startsWith(ids[0])), `${done.join(',')}`)
 check('and the board caught up', (await col.locator('.card').count()) === ids.length - 1)
 check('so did the header count', (await page.locator('.tabs .chip-live:has-text("needs you")').innerText()).trim() === `needs you ${ids.length - 1}`)
-await page.screenshot({ path: '.factory/artifacts/e2e/28-review-approved.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/28-review-approved.png' })
 
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}

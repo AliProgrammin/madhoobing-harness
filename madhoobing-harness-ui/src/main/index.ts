@@ -13,6 +13,7 @@ import * as files from '../core/files.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
 import { stepZoom, toWindowRect, wheelStep, withFrameZoom, zoomKey, type ZoomMove } from '../shared/zoom.js'
+import { PLANNOTATOR_COOKIES } from '../shared/plannotator.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
 const DEV = !!process.env.ELECTRON_RENDERER_URL
@@ -170,15 +171,10 @@ function ensurePreview(): WebContentsView {
       preload: path.join(dir, '../preload/preview.cjs'),
     },
   })
-  // Plannotator keeps its settings in cookies and asks "Choose how plans look" when they are
-  // missing. The user's choice is Clean, so the answer is here before the first page loads.
+  // The answer to Plannotator's "Choose how plans look" is here before the first page loads.
   const year = Date.now() / 1000 + 365 * 24 * 3600
   for (const host of ['localhost', '127.0.0.1'])
-    for (const [name, value] of [
-      ['plannotator-plan-look-v2', 'resolved'],
-      ['plannotator-plan-look-choice-resolved', 'true'],
-      ['plannotator-grid-enabled', 'false'],
-    ])
+    for (const [name, value] of PLANNOTATOR_COOKIES)
       void preview.webContents.session.cookies.set({ url: `http://${host}`, name, value, path: '/', sameSite: 'lax', expirationDate: year })
   preview.webContents.on('console-message', (_e, level, message, line, sourceId) => {
     // Chromium's levels are 0 verbose, 1 info, 2 warning, 3 error. Getting this order

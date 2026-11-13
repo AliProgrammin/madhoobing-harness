@@ -38,7 +38,7 @@ const defaultsText = await page.locator('.palette[aria-label="Skills"]').innerTe
 check('and the ones the agreement needs are shown as fixed', /always on \(\d+\)/i.test(defaultsText))
 await page.locator('.palette[aria-label="Skills"] .pick:has-text("unslop") input').check()
 await page.waitForTimeout(600)
-await page.screenshot({ path: '.factory/artifacts/e2e/27-skill-defaults.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/27-skill-defaults.png' })
 const prefs = JSON.parse(await fs.readFile(path.join(ud, 'preferences.json'), 'utf8'))
 check('the choice is remembered', prefs.skills.includes('unslop'), JSON.stringify(prefs))
 await page.keyboard.press('Escape')
@@ -80,7 +80,7 @@ check('simple-english is always on, not a choice', /simple-english/.test(alwaysO
 check('and it is not a checkbox', !(await page.locator('.palette[aria-label="Skills"] .pick:has-text("simple-english") input').count()))
 await page.locator('.palette[aria-label="Skills"] .pick:has-text("unslop") input').click()
 await page.waitForSelector('.palette[aria-label="Skills"] .pick:has-text("unslop") input:checked', { timeout: 20000 })
-await page.screenshot({ path: '.factory/artifacts/e2e/28-skill-project.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/28-skill-project.png' })
 
 const on = await agreement()
 check('ticking it installs the skill', !!(await fs.stat(path.join(project, '.claude/skills/unslop')).catch(() => null)))
@@ -116,7 +116,7 @@ const prompt = await page.locator('.palette[aria-label="Skills"] textarea').inpu
 check('and hands over a goal-based prompt', /Done when:/.test(prompt) && /README\.md/.test(prompt))
 check('naming what replaces the retired tool', /What replaces it:/.test(prompt))
 check('bounded so it does not stop at the named files', /not as the boundary/.test(prompt))
-await page.screenshot({ path: '.factory/artifacts/e2e/29-skill-drift.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/29-skill-drift.png' })
 
 await page.locator('.palette[aria-label="Skills"] button:has-text("Copy the prompt")').click()
 await page.waitForTimeout(400)

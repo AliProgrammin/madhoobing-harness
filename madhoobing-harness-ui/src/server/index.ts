@@ -22,6 +22,7 @@ import * as factoryApi from '../core/factory.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
 import { stepZoom, withFrameZoom, type ZoomMove } from '../shared/zoom.js'
+import { PLANNOTATOR_COOKIES } from '../shared/plannotator.js'
 import { AuthStore, RateLimit, Sessions } from './auth.js'
 import { loginPage, setupPage } from './pages.js'
 
@@ -441,6 +442,12 @@ function proxy(req: http.IncomingMessage, res: http.ServerResponse, port: number
       // SameSite=None cookie reaches it there.
       const site = overHttps(req) ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax'
       set.push(`${PREVIEW_COOKIE}=${port}.${PREVIEW_TOKEN}; Path=/; HttpOnly; ${site}`)
+      // The desktop app sets these in its preview session. Here the page itself is the place:
+      // a cookie set on the page's response is there before the page's script reads it. A
+      // cookie the browser already sends stays as the user left it.
+      const has = cookies(req)
+      for (const [name, value] of PLANNOTATOR_COOKIES)
+        if (!(name in has)) set.push(`${name}=${value}; Path=/; Max-Age=31536000; ${site}`)
     }
     if (set.length) headers['set-cookie'] = set
     else delete headers['set-cookie']

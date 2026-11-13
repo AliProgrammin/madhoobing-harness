@@ -64,7 +64,7 @@ await page.waitForTimeout(500)
 const workspaceCount = new Set(listPanes().map((p) => p.workspace_id)).size
 const shown = () => page.locator('.dock .xterm-screen').innerText()
 check("herdr's own interface is on screen", /herdr|workspace|\$|%/i.test(await shown()), (await shown()).replace(/\s+/g, ' ').slice(0, 70))
-await page.screenshot({ path: '.factory/artifacts/e2e/15-dock-terminal.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/15-dock-terminal.png' })
 
 // The host clips what does not fit, so a grid wider or taller than the host loses its last
 // column or row with nothing to say so.
@@ -90,7 +90,7 @@ await page.keyboard.press('Enter')
 await page.waitForTimeout(3000)
 const screen = await shown()
 check('typing goes to the real shell', screen.includes(marker), screen.replace(/\s+/g, ' ').slice(-90))
-await page.screenshot({ path: '.factory/artifacts/e2e/16-dock-typed.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/16-dock-typed.png' })
 
 // An agent in here is its own session. Inheriting CLAUDE_CODE_CHILD_SESSION from whatever
 // launched the app turns its transcript off, which is discovered only when someone goes
@@ -142,7 +142,7 @@ if (spot) {
   await page.waitForTimeout(2500)
   const bar = await page.inputValue('.url input').catch(() => '')
   check('clicking a url in the terminal opens it here', bar.startsWith('http://127.0.0.1:4387'), bar || '(empty)')
-  await page.screenshot({ path: '.factory/artifacts/e2e/20-terminal-link.png' })
+  await page.screenshot({ path: '../.factory/artifacts/e2e/20-terminal-link.png' })
 } else {
   check('clicking a url in the terminal opens it here', false, 'no url on screen')
 }
@@ -183,7 +183,7 @@ check(
   outerScroll.top === 0 && outerScroll.extra <= 1,
   `scrollTop ${outerScroll.top}, extra height ${outerScroll.extra}`,
 )
-await page.screenshot({ path: '.factory/artifacts/e2e/21-dock-scroll.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/21-dock-scroll.png' })
 for (let i = 0; i < 10; i++) {
   await page.mouse.wheel(0, 240)
   await page.waitForTimeout(160)
@@ -209,7 +209,7 @@ check(
   (back.match(/spaces/g) || []).length <= 1,
   `"spaces" appears ${(back.match(/spaces/g) || []).length} time(s)`,
 )
-await page.screenshot({ path: '.factory/artifacts/e2e/24-dock-reattach.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/24-dock-reattach.png' })
 
 // The wheel after a reattach is the real test of the attach: the new xterm only knows
 // herdr owns the mouse if the attach told it so. A reused client never says it again,

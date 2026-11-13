@@ -41,7 +41,7 @@ await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k'
 await page.waitForTimeout(900)
 check('opening the palette hides the page behind it', (await previewSize()) === 0)
 check('and the palette is actually rendered', (await page.locator('.palette').count()) === 1)
-await page.screenshot({ path: '.factory/artifacts/e2e/24-overlay.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/24-overlay.png' })
 
 await page.keyboard.press('Escape')
 await page.waitForTimeout(1200)
@@ -68,7 +68,7 @@ await first.click()
 await page.waitForTimeout(600)
 check('the viewer shows the one you picked', (await page.locator('.ed-head .chip').innerText()).trim() === name, name)
 check('the picked row is marked', (await page.locator(`${rows}[aria-current="true"]`).count()) === 1)
-await page.screenshot({ path: '.factory/artifacts/e2e/25-artifacts.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/25-artifacts.png' })
 
 await app.close().catch(() => {})
 try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}

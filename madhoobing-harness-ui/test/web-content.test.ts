@@ -56,6 +56,10 @@ const urls = JSON.parse(new URLSearchParams(location.search).get('u'))
   document.getElementById('out').textContent = JSON.stringify(out)
 })()
 </script></body></html>`
+// A page that shows, as its first script runs, the cookies it can read: what Plannotator sees.
+const LOOK = `<!doctype html><html><body><pre id="out"></pre><script>
+document.getElementById('out').textContent = document.cookie
+</script></body></html>`
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
@@ -111,6 +115,7 @@ beforeAll(async () => {
     if (url.endsWith('pic.png')) return res.writeHead(200, { 'content-type': 'image/png' }).end(PNG)
     if (url === '/root-asset.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end('// root asset')
     if (url.startsWith('/thief')) return res.writeHead(200, { 'content-type': 'text/html' }).end(THIEF)
+    if (url === '/look') return res.writeHead(200, { 'content-type': 'text/html' }).end(LOOK)
     if (url === '/setc')
       return res
         .writeHead(200, {
@@ -299,6 +304,23 @@ describe('the content origin', () => {
     const jar = set.find((c) => c.startsWith('harness_preview='))!.split(';')[0]
     const root = await fetch(`${PREVIEW_BASE}/setc`, { headers: { cookie: jar } })
     expect(root.headers.getSetCookie().map((c) => c.split('=')[0])).toEqual(['theirs'])
+  })
+
+  it('gives a preview page the Plannotator settings cookies before its first script runs', async () => {
+    await call('preview:navigate', `http://localhost:${devPort}/look`)
+    const url = (await call('preview:current')).data as string
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await page.goto(url)
+    const first = (await page.locator('#out').textContent())!.split('; ')
+    expect(first).toEqual(
+      expect.arrayContaining(['plannotator-plan-look-v2=resolved', 'plannotator-plan-look-choice-resolved=true', 'plannotator-grid-enabled=false']),
+    )
+    // A setting the user changed in the page stays: the proxy sets only a missing cookie.
+    await page.evaluate(() => (document.cookie = 'plannotator-grid-enabled=true; path=/'))
+    await page.reload()
+    expect(await page.locator('#out').textContent()).toContain('plannotator-grid-enabled=true')
+    await context.close()
   })
 
   it('sends Cache-Control: no-store on file and preview responses', async () => {

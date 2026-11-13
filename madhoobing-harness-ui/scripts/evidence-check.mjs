@@ -65,7 +65,7 @@ check('only the ignored file is marked (local only)',
   (await rows.filter({ hasText: '(local only)' }).count()) === 1 &&
   /F001-form\.png/.test(await rows.filter({ hasText: '(local only)' }).innerText()))
 check('the raw section is not printed a second time', !/## Evidence/.test(await page.locator(`${SHEET} pre`).innerText()))
-await page.screenshot({ path: '.factory/artifacts/e2e/34-ticket-evidence.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/34-ticket-evidence.png' })
 
 /* ── the screenshot opens as an image ─────────────────────────────────── */
 await rows.nth(0).locator('.evidence-path').click()
@@ -88,7 +88,7 @@ await page.waitForSelector(`${PROOF}`, { state: 'detached', timeout: 3000 })
 await rows.nth(2).locator('.evidence-path').click()
 await page.waitForSelector(`${PROOF} .doc`, { timeout: 5000 })
 check('the md opens rendered', (await page.locator(`${PROOF} .doc h1`).innerText()) === 'Verify F001' && /All green/.test(await page.locator(`${PROOF} .doc`).innerText()))
-await page.screenshot({ path: '.factory/artifacts/e2e/35-ticket-evidence-report.png' })
+await page.screenshot({ path: '../.factory/artifacts/e2e/35-ticket-evidence-report.png' })
 await page.keyboard.press('Escape')
 await page.waitForSelector(`${PROOF}`, { state: 'detached', timeout: 3000 })
 await page.keyboard.press('Escape')
