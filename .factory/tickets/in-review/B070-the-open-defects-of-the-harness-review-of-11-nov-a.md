@@ -27,6 +27,8 @@ The plan of 12 Nov had a step 5 that was never started: the heavy-lock fix, the 
 ## Commits
 
 - cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan
+- b566770 B070 Harness version 46: fixes from the harness review of 11 Nov
+- a1c8045 B070 Harness version 47: the second round of the harness review fixes
 
 ## Notes
 
@@ -175,3 +177,7 @@ HEAD), **stays: <reason>**, or **default taken** (recorded in D187). No row is o
 | version parsing `abc` and `33.5` (M18) | stays: no live project has such a file; parked |
 | the decision match needs each main word (M21) | stays: a looser match lists unrelated tickets; parked |
 | C039 items B009, B011, B013, B014, B017 (M22) | stays: parked by C039 as their own tickets |
+
+## Checks
+
+- 2026-11-13 green: nice npm test (763 of 763, v47), node madhoob-harness/scripts/release.mjs --check
