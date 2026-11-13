@@ -30,3 +30,4 @@ On 2026-11-13 the user approved this as an addition to the fix for the idle main
 ## Commits
 
 - 336040a F099 board: a ticket names the folders it changes
+- e73066c B067 F094 F095 F096 B068 C037 F099 harness version 43: the stop hook lists ready work one time, tickets name their files, help is shorter, update keeps one backup, size lists and cleans waste, verify ids reads strings, each review gets its own port
