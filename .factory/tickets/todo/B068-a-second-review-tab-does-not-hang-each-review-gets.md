@@ -1,0 +1,23 @@
+---
+id: B068
+title: A second review tab does not hang: each review gets its own address
+milestone: M22
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+A review that opens after an earlier one is reachable even when the old browser tab is still open.
+
+## Why
+
+On 13 Nov a review hung in Brave. Plannotator holds 3 streams per tab and a browser allows 6 connections per host. The tab of the earlier review connected again to the next review on port 4390, so the new tab could not load.
+
+## Done when
+
+- [ ] `review.mjs` does not reuse the port of the last review of this machine: it takes the next free port in 4390-4399 after the last one used, and records it in `.factory/state/`. A test proves two reviews in a row get different ports.
+- [ ] The address goes to `.factory/state/browser.url` and to the output, as today.
+- [ ] The `plan-review` skill says the range of the ports.
+- [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 43.

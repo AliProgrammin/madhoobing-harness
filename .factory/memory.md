@@ -134,6 +134,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D156 2026-11-13 - The Changes view groups by ticket, by agent or by author
 - D157 2026-11-13 - The harness cleans up after itself each time
 - D158 2026-11-13 - Content that is not product leaves the product repo, and agents know the kinds of waste
+- D159 2026-11-13 - Plan approved: a smaller harness that keeps projects clean
 
 ## Entries
 
@@ -850,6 +851,10 @@ On 2026-11-13 the user said yes to the deletion of the old update backups and ad
 ### D158 - 2026-11-13 - Content that is not product leaves the product repo, and agents know the kinds of waste
 
 On 2026-11-13, in the plan review, the user answered the question about the 31,000 lines of course transcripts in orlan-claude business/: 'yes we need to fix this, and we need the agents in the harness to be aware of these'. So: the folder moves out of the orlan-claude repo (a ticket in that project, the user approves the list before a deletion), and the harness tells each agent the kinds of waste found in the audit of 13 Nov (content that is not product, board ids in product text, hand copies, tool output, one-off scripts, very large files, template leftovers) and shows the waste count in the work loop. Why: agents wrote clean code but left waste around it, and no rule named it.
+
+### D159 - 2026-11-13 - Plan approved: a smaller harness that keeps projects clean
+
+On 2026-11-13 the user approved the plan in .factory/plans/clean-verify-editor-plan.md in the chat: 'alright perfect man i want you to make the harness perfect'. The user answered one question on the page (the business/ folder leaves orlan-claude) and chose no other option, so my recommendations on the page are the plan: board ids leave text for users and models and stay in comments; a second agent for user-facing tickets as a warning, not a refusal; a Codex check at a milestone end where Codex is installed; order 0, 1, 2, 3, 5, then 4; ECC gives 3 ideas and 1 optional skill, no install; full plan, then measure, then remove what did not earn its cost; host wiring only for hosts on the machine (this replaces D067 for new installs); browser merges into browser-qa and adopt becomes optional; each review gets its own address. Rule of the plan: each harness version ships smaller than the one before. Part 6 (the test of one app on Forge and on Madhoob) spends money on AWS and model calls, so it waits for the user's explicit go.
 
 # Try it yourself
 

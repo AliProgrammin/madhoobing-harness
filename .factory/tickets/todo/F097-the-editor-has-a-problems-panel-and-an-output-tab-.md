@@ -1,0 +1,26 @@
+---
+id: F097
+title: The editor has a Problems panel and an Output tab from the project checks
+milestone: M22
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+The editor shows the problems of the project and the output of its checks.
+
+## Why
+
+The approved mock (`.factory/artifacts/design/editor-a-changes.html`) has a Problems / Output panel. It was left out of the first build.
+
+## Done when
+
+- [ ] The Problems panel lists file, line and message from the check commands of the project (the `## Checks` section of `.factory/project.md`, and the type check and lint scripts of `package.json` when the section is empty). A button runs them. A click on a problem opens the file at the line.
+- [ ] The parser reads the common formats: `file:line:col: message` (tsc, eslint unix, go vet, ruff, mypy). A line it cannot read stays in Output only. Unit tests cover each format.
+- [ ] The Output tab shows the full text of the last run, with the command and its exit code.
+- [ ] A check runs under `nice`, one at a time, with a stop button and a timeout. It never runs by itself when a project opens.
+- [ ] It works in desktop and web mode, and `scripts/editor-check.mjs` proves it in both.
+- [ ] The panel matches the mock in the places it shows.
+- [ ] `npm run typecheck`, the unit tests, `editor-check.mjs` and `e2e.mjs` exit 0.
