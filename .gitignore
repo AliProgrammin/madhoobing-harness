@@ -28,3 +28,10 @@ marketing-video/
 
 # Agent worktrees. Claude Code makes these for isolated subagents; each is its own checkout.
 .claude/worktrees/
+
+# The board's text is this project's history and is tracked: tickets, milestones,
+# memory.md, plans and verify reports. Only what is transient, private or regenerable
+# stays out - the agents' scratch state, your test logins, and captured images.
+.factory/**/*.mp4
+.factory/**/*.mov
+.factory/**/*.webm

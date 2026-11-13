@@ -191,7 +191,8 @@ test("check: a stale harness skill, subagent and agreement in this repository", 
   const dir = cleanCopy();
   append(dir, ".claude/skills/grill/SKILL.md", "\nplanted\n");
   fs.rmSync(path.join(dir, ".claude/agents/red-team-reviewer.md"));
-  const found = fails(dir, /stale in this repository.*\.claude\/skills\/grill/);
+  // B070 UPD-C4: an edited harness skill is kept, and the check names the edited file.
+  const found = fails(dir, /update keeps it as an edited file: \.claude\/skills\/grill\/SKILL\.md/);
   assert.match(found.join("\n"), /stale in this repository.*\.claude\/agents\/red-team-reviewer\.md/);
   write(dir, "AGENTS.md", read(dir, "AGENTS.md").replace("# Working Agreement\n", "# Working Agreement\n\nA planted rule that the harness never shipped.\n"));
   fails(dir, /update keeps it as an edited file: AGENTS\.md/);

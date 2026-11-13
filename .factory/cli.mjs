@@ -600,12 +600,25 @@ function sameTree(a, b) {
  *  never rewritten from the template - `projectOwnedSkills` names it so update can report it
  *  as kept. Skills the project does not have are not installed either - a refresh is not an
  *  enable. */
+/** The files of a stamped harness skill folder that no harness version shipped there: an edit
+ *  or a file the project added. update keeps such a folder whole and names it (audit UPD-C4). */
+function editedSkillFiles(root, name) {
+  const here = path.join(skillsDir(root), name);
+  const shipped = path.join(templateRoot(), ".claude", "skills", name);
+  if (!fs.existsSync(here)) return [];
+  return [...dirFiles(here)].filter(([rel, bytes]) => {
+    if (SHIPPED_SKILL_FILES.has(sha256(bytes).slice(0, 12))) return false;
+    const now = path.join(shipped, rel);
+    return !(fs.existsSync(now) && bytes.equals(fs.readFileSync(now)));
+  }).map(([rel]) => `.claude/skills/${name}/${rel}`);
+}
+
 function staleSkills(root) {
   const from = path.join(templateRoot(), ".claude", "skills");
   const here = skillsDir(root);
   if (!haveTemplates() || !fs.existsSync(here)) return [];
   const present = new Set(fs.readdirSync(here));
-  const yours = new Set(projectOwnedSkills(root));
+  const yours = new Set([...projectOwnedSkills(root), ...editedSkills(root)]);
   return catalogue()
     .filter((s) =>
       yours.has(s.name)
@@ -621,6 +634,13 @@ function staleSkills(root) {
         : !s.optional,
     )
     .map((s) => s.name);
+}
+
+/** The harness skills of this project that hold an edit, by name. */
+function editedSkills(root) {
+  const here = skillsDir(root);
+  if (!haveTemplates() || !fs.existsSync(here)) return [];
+  return catalogue().map((s) => s.name).filter((n) => readSkill(here, n)?.ours && editedSkillFiles(root, n).length);
 }
 
 /** Rewrite each named skill from the template, whole directory at a time, then put the
@@ -641,7 +661,7 @@ function refreshSkills(root, names) {
 // commits what git will take and nothing else, and a board git is told to ignore is a board
 // that is committed nowhere. These are the only rules the harness needs in a .gitignore -
 // what is transient, private, or regenerable.
-const IGNORE_RULES = [PATHS.state, PATHS.credentials, `${HOME}/**/*.png`, `${HOME}/**/*.jpg`, `${HOME}/**/*.pptx`];
+const IGNORE_RULES = [PATHS.state, PATHS.credentials, ...["png", "jpg", "pptx", "mp4", "mov", "webm"].map((x) => `${HOME}/**/*.${x}`)];
 const IGNORE_NOTE = [
   "# The board's text is this project's history and is tracked: tickets, milestones,",
   "# memory.md, plans and verify reports. Only what is transient, private or regenerable",
@@ -1440,7 +1460,8 @@ function refuseIfAmbiguous(tickets, only) {
   const sameFolder = dupes.find(([, paths]) => new Set(paths.map((p) => path.dirname(p))).size < paths.length);
   fail("duplicate-id", `the board is ambiguous: ${detail}`, {
     command: sameFolder
-      ? `give ${sameFolder[1][1]} the free id ${allocateId(tickets, sameFolder[0][0])}: change its id: line and its file name`
+      // The CLI cannot tell the copy from the original, so it names both (audit CLI-L17).
+      ? `give the copy - ${sameFolder[1].join(" or ")} - the free id ${allocateId(tickets, sameFolder[0][0])}: change its id: line and its file name`
       : "delete the copy in the wrong folder, then retry",
   });
 }
@@ -1486,31 +1507,58 @@ function withBoardLock(root, fn) {
  *  at a time holds it. A lock older than LOCK_STALE_MS belongs to a dead process. */
 function withDirLock(lock, fn) {
   fs.mkdirSync(path.dirname(lock), { recursive: true });
+  // The lock names its holder, so a lock that a killed process left is taken over at once, and
+  // a holder releases only its own lock (audit CLI-M5).
+  const owner = path.join(lock, "owner");
+  const me = `${process.pid} ${crypto.randomUUID()}`;
   for (;;) {
     try {
       fs.mkdirSync(lock);
+      fs.writeFileSync(owner, me);
       break;
     } catch (e) {
       if (e.code !== "EEXIST") throw e;
+      let text = "";
       try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) {
-          fs.rmdirSync(lock);
-          continue;
-        }
+        text = fs.readFileSync(owner, "utf8");
       } catch {}
+      let stale = false;
+      try {
+        stale = text ? !pidAlive(Number(text.split(" ")[0])) : Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS;
+      } catch {}
+      // One waiter at a time frees a stale lock, and only while it still names the dead holder.
+      const breaker = `${lock}.break`;
+      if (stale) {
+        try {
+          fs.writeFileSync(breaker, String(process.pid), { flag: "wx" });
+          try {
+            let now = "";
+            try {
+              now = fs.readFileSync(owner, "utf8");
+            } catch {}
+            if (now === text) fs.rmSync(lock, { recursive: true, force: true });
+          } finally {
+            fs.rmSync(breaker, { force: true });
+          }
+          continue;
+        } catch {
+          try {
+            if (!pidAlive(Number(fs.readFileSync(breaker, "utf8"))) || Date.now() - fs.statSync(breaker).mtimeMs > LOCK_STALE_MS) fs.rmSync(breaker, { force: true });
+          } catch {}
+        }
+      }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
   // fail() exits without unwinding, so the exit handler is what guarantees release. It runs
-  // after the finally below, which has already let the next process in - so without the
-  // guard the exit handler deletes *their* lock and two writers allocate the same id. Found
-  // by 8 parallel `ticket new` producing a duplicate under load.
+  // after the finally below, which has already let the next process in - so the owner check
+  // keeps it from deleting *their* lock.
   let held = true;
   const release = () => {
     if (!held) return;
     held = false;
     try {
-      fs.rmdirSync(lock);
+      if (fs.readFileSync(owner, "utf8") === me) fs.rmSync(lock, { recursive: true, force: true });
     } catch {}
   };
   process.once("exit", release);
@@ -1968,13 +2016,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "46";
+const VERSION = "47";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  47: "Second round of the harness review fixes: the settings merge works per command; an edited harness skill is kept and named; status and next name an old agreement, changed hooks and idle git hooks; receipts in one minute keep both; the board lock names its holder; a move writes its fields before the rename; a read-only command is not board work for the stop hook; context recovery passes the session; board commits keep video and the user's staging out; .agents and .githooks never leave by a host choice.",
   46: "Fixes from the harness review: a dead heavy lock is freed by one waiter at a time, and a killed holder whose check still runs keeps the lock; the review port is one record for the user; next holds a ticket it asks about; the usage-limit note keeps no credential; the board commit never takes credentials.md; update keeps a ./factory of the project; ticket evidence refuses a file outside the project; memory refuses a forged heading and reads D1000; small CLI defects of the audit.",
   45: "Smaller: Codex, Cursor and OpenCode wiring only for the hosts that a project uses (--hosts, hosts: in config); browser merged into browser-qa; adopt optional and on at init; the agreement is 17 KB; .factory/verify.md holds the recipe and the feature map; ticket new writes the steps of its kind; project.md pairs rules with checks; next proposes the new-user pass at a milestone end; verify grades past sessions and tests a rule; optional database-migrations skill.",
   44: "size --clean never untracks a file and removes nothing without --yes; a link to a proof file or its folder keeps it, and a tracked proof is only listed; verify ids skips the harness files of a project.",
@@ -2121,12 +2170,15 @@ function cliIsCurrent(root) {
     const file = path.join(root, rel);
     return fs.existsSync(file) && fs.readFileSync(file, "utf8") === text;
   };
+  // A ./factory of the project's own, a file or a folder, is never compared (audit UPD-M1).
+  const shim = path.join(root, "factory");
+  const own = fs.existsSync(shim) && !isShim(shim);
   return (
     is(PATHS.cli, fs.readFileSync(fileURLToPath(import.meta.url), "utf8")) &&
     is(PATHS.version, VERSION + "\n") &&
-    is("factory", SHIM) &&
+    (own || (is("factory", SHIM) &&
     // A shim that lost its exec bit reads as current and runs nothing.
-    Boolean(fs.statSync(path.join(root, "factory")).mode & 0o111)
+    Boolean(fs.statSync(shim).mode & 0o111)))
   );
 }
 
@@ -2160,7 +2212,9 @@ function cmdCreate(positional, flags) {
   wantedSkills(flags);
   const hostNames = wantedHosts(null, flags);
   const template = path.join(templateRoot());
-  fs.cpSync(template, dir, { recursive: true });
+  // The scratch state of a session that ran inside the template never ships (audit UPD-L1).
+  const scratch = path.join(template, HOME, "state") + path.sep;
+  fs.cpSync(template, dir, { recursive: true, filter: (from) => !from.startsWith(scratch) || path.basename(from) === ".gitkeep" });
   makeTree(dir);
   declareTemplate(dir);
   dropUnwanted(dir, flags);
@@ -2182,7 +2236,8 @@ function cmdCreate(positional, flags) {
   };
 
   linkClaudeToAgents(dir);
-  const codexSkills = hostNames.includes("codex") ? linkCodexSkills(dir) : null;
+  // .agents/skills is where Codex and other tools read skills: a link, never removed by a host choice.
+  const codexSkills = linkCodexSkills(dir);
   const codexNote = codexSkillsNote(dir, codexSkills);
   refreshTemplateSupport(dir);
   rememberMarketingAgreement(dir);
@@ -2485,6 +2540,7 @@ const SHIPPED_HOOK_HASHES = [
   "2d8267cb1a551b4c338283913584efd4fe6b6cc623ef0822b90c433acea72c05", // .codex/hooks.json
   "88f6dfda5de54b9760ded0de2175886fa71af8c4bfd7fc894d342666c150d3a2", // .codex/hooks.json
   "e6f2090893f9b4356d468933188c60361aee723c0b810aa64fb33ecd5710c654", // .cursor/hooks.json
+  "02032fe47ba069c474a20f1313f454765a040341f99b5a997fdb4b01a731f080", // .factory/hooks/board-commit.mjs
   "0b45029f4a0997b08a4dc8052e6d7327fa73afbb762b616f00b2ec9e32638ce8", // .factory/hooks/board-commit.mjs
   "1fccae60bd4e558b48f661005b658607e41842f3f27066296977b25005471399", // .factory/hooks/board-commit.mjs
   "83915bbd6a9a251fb9a5dc47e67b398691c3336ea4372d81263b9de381c46a54", // .factory/hooks/board-commit.mjs
@@ -2493,6 +2549,7 @@ const SHIPPED_HOOK_HASHES = [
   "f0bce9958ac997ef66efce68789cad2406986498ea38cfd3c4f68463172e0479", // .factory/hooks/board-commit.mjs
   "fda1ac395f0a4133c06c7d877faf47dc7bffc08d9df79fbb87a4ea33450f29d0", // .factory/hooks/board-commit.mjs
   "0556b3469bf4efd08c0416ad9bf75845fefe0be352528b3716be8762c84efd13", // .factory/hooks/claude.mjs
+  "93e6388bd5ca9237ec0d7681325a537f315f5ffded6bebb019fab522f0960ce0", // .factory/hooks/claude.mjs
   "94a2d7918fc072a56641910cdc799569676eda6936b48f2ed25247ae67fbc705", // .factory/hooks/claude.mjs
   "962f9431c34a5b268bbbfd7ad448ee1ec41a9f6264180e3f9759e30c9712eff6", // .factory/hooks/claude.mjs
   "9ca4557ba27e5406696c8f7bcbe5af950e89753fafb9707aa6927b7f83a89fc5", // .factory/hooks/claude.mjs
@@ -2509,6 +2566,7 @@ const SHIPPED_HOOK_HASHES = [
   "f992105e833f57bf7021f4df9533b6994823b7a7e0c6debbec8492a3f77d45bf", // .factory/hooks/cloud-guard.mjs
   "d37d657382684bd8d54f93a309abf3277778b6de03861235fc62ed5449de554b", // .factory/hooks/cloud-question.mjs
   "3375cc44cd341354ff91b295c57f8e1f021f4d60c11d1ab4f2aa3f48021b1b90", // .factory/hooks/codex.mjs
+  "38dea70c13cb7074a5d058767af8b7539a2f8791dfe5bbba94f7a4aa02a31dff", // .factory/hooks/codex.mjs
   "3e836db11279369210aa96e32bd6bbfa0f3d8a1046954da61eccf495a4bd18e5", // .factory/hooks/codex.mjs
   "8704cb98748c7b2b72a000cefdda8bbd825ab61fd29936ce09ef6d830f87c902", // .factory/hooks/codex.mjs
   "b6670050e62f5d6aac56192185bb0f87e4bef587ac7c4cbbb24038c4303da308", // .factory/hooks/codex.mjs
@@ -2520,7 +2578,9 @@ const SHIPPED_HOOK_HASHES = [
   "5848d72459f0c628fa926bea8883921a5e77d04e4efa9f0a23354f82e5d708ed", // .factory/hooks/context-recovery.mjs
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff", // .factory/hooks/context-recovery.mjs
   "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3", // .factory/hooks/context-recovery.mjs
+  "d487d8f41e0eeabe402a85a72b9d445fcc4084ddb8451dcbd83ec695ac9fbb45", // .factory/hooks/context-recovery.mjs
   "44e6df9b34c8d1c6ba38c4ea9e64f2e2cf9974d3f423394aae966fba8fa0222b", // .factory/hooks/cursor.mjs
+  "66cc282b025b1edf96f4401330ed38cb6295f8c0c446b1acbe2757b5221232a4", // .factory/hooks/cursor.mjs
   "99f31749a8ae47643403045869d05a37101268baa1bcc0a0f537c6a720aad222", // .factory/hooks/cursor.mjs
   "f7941d1fd9ed2f30e15726de7dab81cdc191ae49c7780aca5e20b6fd76489637", // .factory/hooks/cursor.mjs
   "1a7a0ea033cc647d47f099a2732065045a1f267ad55ca5f9b59f07f33234cf0a", // .factory/hooks/engine.mjs
@@ -2533,6 +2593,7 @@ const SHIPPED_HOOK_HASHES = [
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
   "831b60c6ffbbd3bdf01c3c2055b974af2f9815c1c0fb2310dd1579f4d00b8f30", // .factory/hooks/engine.mjs
   "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
+  "921d87886a45b41bd342d30e09da02a447dd5461afd3c40408556027258ff40a", // .factory/hooks/engine.mjs
   "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
   "a48b455a3344cb7ce3553827679a013e9fb1ddfeb46a231d433c946b6e6f9587", // .factory/hooks/engine.mjs
   "b14dc033c49b7ee25adcf8515f3cfa620b8b056fa5494026f089be61a64be4a9", // .factory/hooks/engine.mjs
@@ -2547,6 +2608,7 @@ const SHIPPED_HOOK_HASHES = [
   "13bafc31fcd601e33e1d233b3048d3c1c1126f9b61a976ccbc80857868eeceb2", // .factory/hooks/verify-reminder.mjs
   "33dfd3c12360e1887c6472de8e621add221720ac78eb57daea64667c87809905", // .factory/hooks/verify-reminder.mjs
   "5cdcae180fde06162c5e02e1d665c2c787b65e92cf893bc9c8e74484192503c4", // .factory/hooks/verify-reminder.mjs
+  "65d7712d3bf447c8d9c9969f68f2322f115a2593d69872fcd080ae4aa4ad8165", // .factory/hooks/verify-reminder.mjs
   "8a6f7c1990e05df92188a4103f07e7ab7b25d45442ce6f16c1a3a33ac5a9c86a", // .factory/hooks/verify-reminder.mjs
   "b398b198bbad885135837dc47e31cef143587b6ab5ad6cd0b3a119d00476d390", // .factory/hooks/verify-reminder.mjs
   "b00eff970751c43a958812775bea0e394e90ea726d510b98c5c459743fd86988", // .githooks/commit-msg
@@ -2559,6 +2621,7 @@ const SHIPPED_HOOK_HASHES = [
   "30acb139ef80eb51c6fe1ac3149be3c2a72b8b49249da72542f41dfa22bc0c06", // .opencode/plugins/keep-going.js
   "726eecf474ccfd32d4058cc596a784a8339c7c2c374f2f2c0feaa6284a3e9198", // .opencode/plugins/keep-going.js
   "86a25bc173bbb6a97fd005e1c3f9cca6ad33e8fcb2a09803c748dafc3f218f46", // .opencode/plugins/keep-going.js
+  "b9e89f27ff873f30ab9c0d885e190ddaa56c7453af20e425229822a61151cfc1", // .opencode/plugins/keep-going.js
 ];
 const SHIPPED_AGENT_HASHES = [
   "87cf50c6e32f2eee83c1c013ade3d564361e351ea285ffd72b855ad2f1fd30a4", // .claude/agents/red-team-reviewer.md
@@ -2814,6 +2877,85 @@ const SHIPPED_AGREEMENT_LINES = [
   "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e",
   "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
 ];
+const SHIPPED_STYLE_HASHES = [
+  "67cccbb2f94703307a50241eba151f3ca893610dec1420f5937d89d883379ae7", // .claude/output-styles/simple-english.md
+  "87c998a7415c6e7f6104ac5c306833bea153d98c0ce86fe8eefc50309a479a0e", // .claude/output-styles/simple-english.md
+];
+// Each file of each skill folder of each version, as the first 12 hex digits of its sha256.
+const SHIPPED_SKILL_FILES = new Set([
+  "02cb1b64b1ff", "02f08897e4aa", "03ed3a126f4a", "04224240fae9", "046b4bd69a6a", "05d3653065ca",
+  "065625e03d08", "06e3d0a6f3e9", "07a726d3f66d", "07b0534b579c", "0805baf6623c", "0810080788be",
+  "0874890cd0f1", "08f18652938e", "09720c455076", "0a267edd483e", "0aa61c7a7936", "0c5e55c0992d",
+  "0d542e0c8804", "0d56d0088c7f", "0d6363e62136", "0db92e69da50", "0e0a054840cd", "0fc3b1416907",
+  "107ef2245c8b", "112da3383243", "12f7ec21a574", "130a0298371e", "13e26ba98361", "145cccee75b2",
+  "1498815fc390", "14c7d2241281", "15c9055c00d7", "1608ea77fbb6", "17b4fc4f78ef", "17d689ab70e8",
+  "1861a1aab062", "18975ae41e73", "18fd6b0c9de5", "197992c755dd", "1a21370da52e", "1ab606b3e452",
+  "1b21638f0fd2", "1b3116585d80", "1cacd144f333", "1d085fd205c5", "1dd71471a341", "1ddd7028b19d",
+  "1f27be8b80e9", "1f99fc001f88", "2091ae71f7ce", "210c730e815b", "210eaecc0536", "2197326faff4",
+  "21a74ee29263", "21dc1125905f", "21e4cd4940cf", "21ed7c99fb11", "2317c6b61a0b", "24a42d2b770a",
+  "250ae03c7b01", "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed", "265eea6c1b35",
+  "26da0169afe1", "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671", "2aa2836c5c1e",
+  "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2cdb900b74f5", "2e47b8a86a68",
+  "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7", "2f783f62a622", "2fc3597707d8",
+  "303e1ac457e7", "339c6c8d94a1", "33da4f9bb104", "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb",
+  "3556dc8beef5", "35f1799c69a7", "362190c7d3f4", "37defe4f29d1", "38347be136da", "3869418a784e",
+  "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565", "397b81639710",
+  "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3db1f710b0d6", "3dc1d38a2d1f", "3edbdf9889c9",
+  "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "460429f1d0cf", "4610ff358be2", "4753dc17755c",
+  "47e6b148b606", "48e0d02a8a01", "494426367a30", "498e24fd2c27", "49c727db10a8", "49f073653ac3",
+  "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188", "4b82bd146e1d", "4d16bbf46b97",
+  "4e780c380249", "4e8bc700acb2", "4eb05b2c8948", "4ff23f8943af", "501691487b4a", "505616ebf73d",
+  "51319196939e", "5213f799fe30", "52707e218c63", "530e0dec4408", "54a74498cf5f", "55e690ab981e",
+  "56283668947a", "5636d8347312", "56682ea98d78", "567efd379af6", "56adecdc40af", "56eeabaa3f6d",
+  "57b92682554b", "57da67f12c93", "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b",
+  "58f73473ab3a", "592277edb7fd", "59fd621b7fb6", "5a0cf93f13f1", "5a35f7d8a2dd", "5a5760e23c48",
+  "5ad8d9a00529", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e", "60790fbfe2fd",
+  "60ee849849a7", "63c002257ee1", "644457c4c4f7", "64cbea818db2", "65e5d753ceb4", "6664fe3422ff",
+  "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67bf16323a5b", "68658cb949db",
+  "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190", "71be31e1c44c", "7293a994851b",
+  "72e73c57d79e", "7322cf8dda42", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d",
+  "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c",
+  "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "81b541672293",
+  "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7",
+  "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2", "868d96f850ef",
+  "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962", "89ed0d9a8802",
+  "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717",
+  "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe",
+  "8f367433afe7", "9057c207550f", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258",
+  "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7",
+  "95afe21035cb", "96aef9d20c46", "96bea201747c", "98de7e524fa6", "9a3854be402a", "9a506816d87e",
+  "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b",
+  "9c403c75eef7", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e",
+  "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874",
+  "a13e82d8e3eb", "a276d8709676", "a3b871663906", "a400b0385c11", "a5703f1a6ed0", "a5dd4f0555a7",
+  "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "aa1a42ab6dde",
+  "aa1e6dfab074", "aa45ef69db47", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00",
+  "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796",
+  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
+  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
+  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
+  "b86e206f8c72", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9",
+  "ba0b853771cb", "ba6dae79b058", "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31",
+  "bcfc7105f40d", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c",
+  "c05f1e85b890", "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436",
+  "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb",
+  "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c868d9f84181",
+  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
+  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14",
+  "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc",
+  "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
+  "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152", "de6975316107",
+  "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc",
+  "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3cc50387e95", "e426647b7b4c",
+  "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
+  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
+  "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e",
+  "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d", "f33fd6db0cbd",
+  "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d",
+  "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "faac631f5459", "fab12236ec60", "fafa84b8c3a6",
+  "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43", "fc9fa661fd59", "fcda1b7963ce",
+  "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
+]);
 // </generated>
 
 // Content hashes (sha256) of the hooks and the region-stripped agreement body as PRIOR
@@ -3170,6 +3312,7 @@ function refreshClaudeFiles(root, folder, prior) {
 // Content hashes of output styles the factory shipped before. A copy that matches one is
 // replaced by the current style, and each other copy is the project's own.
 const PRIOR_STYLE_HASHES = [
+  ...SHIPPED_STYLE_HASHES,
   // simple-english.md as shipped up to version 33, before the ANSWER FIRST paragraph.
   "67cccbb2f94703307a50241eba151f3ca893610dec1420f5937d89d883379ae7",
 ];
@@ -3244,19 +3387,16 @@ function mergeSettings(root) {
     return "kept-yours";
   }
   const shipped = JSON.parse(shippedText);
-  const scripts = shippedHookScripts();
-  const ours = (entry) =>
-    (entry?.hooks || []).some((h) => scripts.some((s) => String(h?.command || "").includes(s)));
-
   let changed = false;
   if (typeof theirs.hooks !== "object" || theirs.hooks === null) theirs.hooks = {};
-  for (const [event, entries] of Object.entries(shipped.hooks || {})) {
-    const have = Array.isArray(theirs.hooks[event]) ? theirs.hooks[event] : [];
-    const mine = have.filter(ours);
-    if (JSON.stringify(mine) !== JSON.stringify(entries)) {
-      theirs.hooks[event] = [...entries, ...have.filter((e) => !ours(e))];
-      changed = true;
-    }
+  // One command at a time, on the exact shipped path: a project command in a harness group, or
+  // a script whose name ends like a harness hook, stays (audit UPD-C2).
+  const kept = JSON.parse(JSON.stringify(theirs.hooks));
+  stripOurHooks(kept);
+  for (const [event, entries] of Object.entries(shipped.hooks || {})) kept[event] = [...entries, ...(Array.isArray(kept[event]) ? kept[event] : [])];
+  if (JSON.stringify(kept) !== JSON.stringify(theirs.hooks)) {
+    theirs.hooks = kept;
+    changed = true;
   }
   // The output style is how the agent speaks, and the agreement says which one. A project
   // with no choice of its own gets the harness's. A project that named a different style
@@ -3341,9 +3481,7 @@ function readOurSettings(root) {
   } catch {
     return null;
   }
-  const scripts = shippedHookScripts();
-  const ours = (entry) =>
-    (entry?.hooks || []).some((h) => scripts.some((s) => String(h?.command || "").includes(s)));
+  const ours = (entry) => (entry?.hooks || []).some((h) => ourCommand(h?.command));
   let shipped = {};
   for (const t of shippedTemplates(root).reverse()) {
     try {
@@ -3360,9 +3498,14 @@ function readOurSettings(root) {
  *  the project put in the same matcher group stays, and only a group left empty goes. Cursor's
  *  hooks.json has no groups: each entry is one command, and ours goes whole
  *  (audit C4). Returns whether anything was taken out. */
+/** A command that runs a hook the harness shipped: its exact path, not a name that ends alike. */
+function ourCommand(command) {
+  return shippedHookScripts().some((s) =>
+    new RegExp(`(^|[\\s"'/])\\.(?:factory|claude)/hooks/${s.replace(/[.]/g, "\\.")}(?=["'\\s]|$)`).test(String(command || "")));
+}
+
 function stripOurHooks(hooks) {
-  const scripts = shippedHookScripts();
-  const ours = (h) => scripts.some((s) => String(h?.command || "").includes(s));
+  const ours = (h) => ourCommand(h?.command);
   let changed = false;
   for (const [event, groups] of Object.entries(hooks || {})) {
     if (!Array.isArray(groups)) continue;
@@ -3475,10 +3618,9 @@ function pruneHosts(root, hosts) {
       continue;
     }
     for (const rel of present) if (removeInside(root, path.dirname(rel), path.basename(rel))) removed.push(rel);
-    if (name === "codex" && codexSkillsAt(root)?.kind === "ours" && removeInside(root, ".agents", "skills")) removed.push(CODEX_SKILLS);
   }
   if (!DRY_RUN)
-    for (const rel of [".codex", ".cursor", ".opencode/plugins", ".opencode", ".agents"]) {
+    for (const rel of [".codex", ".cursor", ".opencode/plugins", ".opencode"]) {
       try {
         if (fs.readdirSync(path.join(root, rel)).length === 0) fs.rmdirSync(path.join(root, rel));
       } catch {}
@@ -3563,8 +3705,8 @@ const lineKey = (line) => sha256(line.trimEnd()).slice(0, 12);
 function agreementExtras(root) {
   const shippedFile = path.join(templateRoot(), "AGENTS.md");
   const file = path.join(root, agreementFile(root));
-  if (!fs.existsSync(shippedFile) || !fs.existsSync(file)) return [];
-  const known = new Set([...SHIPPED_AGREEMENT_LINES, ...fs.readFileSync(shippedFile, "utf8").split("\n").map(lineKey)]);
+  if (!fs.existsSync(file)) return [];
+  const known = new Set([...SHIPPED_AGREEMENT_LINES, ...(fs.existsSync(shippedFile) ? fs.readFileSync(shippedFile, "utf8").split("\n").map(lineKey) : [])]);
   return agreementBody(fs.readFileSync(file, "utf8"))
     .split("\n")
     .map((l) => l.trimEnd())
@@ -3639,7 +3781,7 @@ function cmdUpdate(positional, flags) {
   const styles = haveTemplates() ? refreshClaudeFiles(root, "output-styles", PRIOR_STYLE_HASHES) : null;
   const agents = haveTemplates() ? refreshClaudeFiles(root, "agents", SHIPPED_AGENT_HASHES) : null;
   // A link, not a copy: it needs no templates, so the project's own CLI makes it too.
-  const codexSkills = hostNames.includes("codex") ? linkCodexSkills(root) : null;
+  const codexSkills = linkCodexSkills(root);
   const codexNote = codexSkillsNote(root, codexSkills);
   const settings = haveTemplates() ? mergeSettings(root) : null;
   const opencode = haveTemplates() && hostNames.includes("opencode") ? mergeOpenCodeConfig(root) : null;
@@ -3681,6 +3823,7 @@ function cmdUpdate(positional, flags) {
   const keptHooks = Object.entries(written).filter(([, s]) => s === "kept-yours").map(([f]) => f);
   const kept = [
     ...(haveTemplates() ? projectOwnedSkills(root).map((n) => `.claude/skills/${n}`) : []),
+    ...(haveTemplates() ? editedSkills(root).flatMap((n) => editedSkillFiles(root, n)) : []),
     ...keptHooks,
     ...(settings === "kept-yours" ? [".claude/settings.json"] : []),
     ...(opencode === "kept-yours" ? [OPENCODE_CONFIG] : []),
@@ -3754,7 +3897,8 @@ function cmdUpdate(positional, flags) {
     files.push(`.claude/skills/${name}`);
     lines.push(`  .claude/skills/${name}`);
   }
-  if (agreement) lines.push(`  ${agreement} rewritten`);
+  // One line for one file: the refresh of the agreement names it below (audit UPD-L4).
+  if (agreement && agreementBody !== "refreshed") lines.push(`  ${agreement} rewritten`);
   for (const f of refreshedHooks) {
     files.push(f);
     lines.push(`  ${f}`);
@@ -3874,7 +4018,8 @@ function cmdInit(positional, flags) {
   const merge = (from, to, rel) => {
     if (!fs.existsSync(from)) return;
     if (!fs.existsSync(to)) {
-      fs.cpSync(from, to, { recursive: true });
+      const scratch = path.join(template, HOME, "state") + path.sep;
+      fs.cpSync(from, to, { recursive: true, filter: (f) => !f.startsWith(scratch) || path.basename(f) === ".gitkeep" });
       added.push(rel);
       return;
     }
@@ -3976,7 +4121,7 @@ function cmdInit(positional, flags) {
   if (gitHooks === "enabled" && gitDirHooks.length) {
     hookWarnings.push(`core.hooksPath now points at .githooks, so git no longer runs your hooks in .git/hooks: ${gitDirHooks.join(", ")}. Move them to .githooks to keep them. uninstall points git back.`);
   }
-  const codexSkills = hostNames.includes("codex") ? linkCodexSkills(dir) : null;
+  const codexSkills = linkCodexSkills(dir);
   const codexNote = codexSkillsNote(dir, codexSkills);
   if (codexSkills === "linked") added.push(`${CODEX_SKILLS} -> ${CODEX_SKILLS_TARGET} (Codex lists the harness skills)`);
   const linked = linkClaudeToAgents(dir);
@@ -4149,7 +4294,10 @@ function setField(root, ticket, key, value) {
   const has = new RegExp(`^${key}:.*$`, "m");
   // A function, so a `$` in the value is written as it is (audit CLI-M1).
   const front = has.test(m[1]) ? m[1].replace(has, () => line) : `${m[1]}${eol}${line}`;
-  fs.writeFileSync(file, `---${eol}${front}${eol}---${eol}` + text.slice(m[0].length));
+  // Whole or not at all: a temp file beside it, then a rename.
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, `---${eol}${front}${eol}---${eol}` + text.slice(m[0].length));
+  fs.renameSync(temp, file);
 }
 
 function today() {
@@ -4578,11 +4726,13 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     // git does not keep an empty folder, so a status nobody used since the last clone is a
     // folder that is not there.
     fs.mkdirSync(path.join(root, HOME, "tickets", status), { recursive: true });
-    fs.renameSync(from, path.join(root, rel));
 
+    // The fields change first, each write whole, and the rename is the one step that moves the
+    // ticket: a kill in between leaves the ticket where it was, never in in-progress with no
+    // session (audit CLI-M7).
     // Moving a ticket is the proof that whatever it waited on arrived. Clearing it here
     // is what stops a stale `waiting-on` from parking work forever.
-    const moved = { ...ticket, path: rel };
+    const moved = { ...ticket };
     if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
     if (ticket.tried) setField(root, moved, "tried", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
@@ -4596,6 +4746,8 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     const takes = session && !keep && (status === "in-progress" || (closes && (takenFrom || !ticket.session)));
     if (takes) setField(root, moved, "session", session);
     else if (status === "todo" && ticket.session) setField(root, moved, "session", "");
+    fs.renameSync(from, path.join(root, rel));
+    moved.path = rel;
     // The claim tells every other checkout who holds it now.
     const holder = takes ? session : ticket.session;
     if ((status === "in-progress" || status === "in-review") && holder) writeClaim(root, ticket.id, holder, "move");
@@ -5140,6 +5292,8 @@ function cmdAgentStart(root, positional, flags) {
   if (ticket && !findTicket(root, ticket)) fail("no-such-ticket", `no ticket with id ${ticket}`);
   fs.mkdirSync(agentsDir(root), { recursive: true });
   const file = path.join(agentsDir(root), `${name}.md`);
+  // A second start under the name of an agent in flight replaces its brief, and says so (CLI-L14).
+  const replaced = fs.existsSync(file) && !/^finished:[ \t]*\S/m.test(fs.readFileSync(file, "utf8"));
   fs.writeFileSync(
     file,
     [
@@ -5159,8 +5313,9 @@ function cmdAgentStart(root, positional, flags) {
   );
   const rel = path.join(PATHS.agents, `${name}.md`);
   out(
-    { status: "ok", command: "agent start", agent: name, ticket: ticket || null, path: rel },
-    `${name} is in flight, brief at ${rel}\n  when it reports: ${FACTORY} agent done ${name}`,
+    { status: "ok", command: "agent start", agent: name, ticket: ticket || null, path: rel, ...(replaced ? { replaced: true } : {}) },
+    `${name} is in flight, brief at ${rel}\n  when it reports: ${FACTORY} agent done ${name}` +
+      (replaced ? `\n  warning: ${name} was in flight already; its old brief is replaced` : ""),
   );
 }
 
@@ -5415,7 +5570,9 @@ function cmdVerifyRun(root, positional, flags) {
   if (!commands.length) {
     fail("bad-args", `name the checks to run: ${FACTORY} verify run "npm test" "npm run typecheck"`, { command: "factory help verify" });
   }
-  const label = flags.label || new Date().toISOString().replace(/:\d\d\.\d+Z$/, "").replace(/[T:]/g, "-");
+  // The default name carries the second and the pid, so two runs in one minute keep both
+  // receipts (audit CLI-M4). A named label is rewritten on purpose by a rerun.
+  const label = flags.label || `${new Date().toISOString().replace(/\.\d+Z$/, "").replace(/[T:]/g, "-")}-${process.pid}`;
   if (!/^[A-Za-z0-9._-]+$/.test(label)) fail("bad-args", "--label takes letters, digits, dot, dash and underscore only");
   const scope = !flags.scope || flags.scope === "repository"
     ? "repository"
@@ -5503,7 +5660,8 @@ function parseTarget(text) {
   for (const line of lines.slice(at + 1)) {
     const kv = line.match(/^\s+([A-Za-z][\w-]*):\s*(.*)$/);
     if (!kv) break;
-    raw[kv[1]] = kv[2].trim().replace(/^(["'])(.*)\1$/, "$2");
+    // Only a value quoted whole loses its quotes: `"./score.sh" "arg two"` stays (audit CLI-L2).
+    raw[kv[1]] = kv[2].trim().replace(/^(["'])((?:(?!\1).)*)\1$/, "$2");
   }
   return raw;
 }
@@ -5715,7 +5873,8 @@ function cmdTargetRun(root, positional) {
   const cases = line.cases || {};
   const passed = (v) => v === true || (typeof v === "number" && before.meets(v));
   const won = new Set(before.runs.flatMap((run) => Object.entries(run.cases || {}).filter(([, v]) => passed(v)).map(([k]) => k)));
-  const regressions = [...won].filter((k) => !passed(cases[k])).sort();
+  // A case the new output does not name is not a regression (audit CLI-L1).
+  const regressions = [...won].filter((k) => k in cases && !passed(cases[k])).sort();
   const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 30_000 });
   const head = git("rev-parse", "HEAD");
   const revision = head.status === 0 ? head.stdout.trim() : null;
@@ -6382,12 +6541,15 @@ function nextAnswer(root, flags) {
   // one time for each complete milestone. Only a plain next counts it: the stop hook peeks.
   const { newUserPass, ...wasteSaid } = (peek ? null : wasteOnce(root, milestones, tickets)) || {};
   const waste = wasteSaid.line ? wasteSaid : null;
+  // An agreement kept at an old version and idle git hooks ride along with a plain next.
+  const install = peek ? [] : installNotes(root).filter((n) => !n.startsWith("hooks that differ"));
   const say = (obj, human) => {
-    const body = { command: "next", ...obj, ...counts, ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
+    const body = { command: "next", ...obj, ...counts, ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
     out(body, human + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
       (newUserPass ? `\n${waste ? "" : "\n"}  ${newUserPass.hint}` : "") +
-      (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : ""));
+      (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : "") +
+      install.map((n) => `\n\ninstall: ${n}`).join(""));
   };
 
   const unblocked = [];
@@ -6408,7 +6570,8 @@ function nextAnswer(root, flags) {
   }
 
   // A milestone groups related tickets; it is not a priority. Ordering by it would
-  // park every ad-hoc ticket behind an entire epic, so ids (creation order) decide.
+  // park every ad-hoc ticket behind an entire epic, so the id decides, compared as text: a B or
+  // C ticket comes before an F ticket of the same rank (audit CLI-L16, default D-record).
   // In a project with a brief, a ticket outside it is not agreed yet: it comes last, after
   // every ticket that serves a line of the brief.
   const briefIds = new Set((readBrief(root) || []).map((l) => l.id));
@@ -6596,7 +6759,8 @@ function nextAnswer(root, flags) {
   }
 
   // Freed by a usage limit: the session that stopped left a note on where it stopped.
-  const handoff = pick.status !== "todo" && (!pick.session || pick.session !== session) ? handoffOf(root, pick) : "";
+  // Only while no session took it since: a later holder's ticket has no fresh note (CLI-L15).
+  const handoff = pick.status !== "todo" && !pick.session ? handoffOf(root, pick) : "";
   if (handoff) {
     hint = `Read the Hand-off section of ${pick.path} first: the last session stopped at its usage limit. Then ${FACTORY} ticket move ${pick.id} in-progress takes the ticket, and you continue from the note.`;
   }
@@ -6760,6 +6924,25 @@ function blockerNumbers(root, waiting, limited) {
   };
 }
 
+/** What makes this install differ from the harness, said by status and next: hooks that no
+ *  version shipped (review 2d.3), an agreement that update keeps at an old version because it
+ *  holds lines of the project (UPD-H2), and git hooks that git does not run (UPD-L6). */
+function installNotes(root) {
+  const notes = [];
+  const changed = SHIPPED_HOOKS.filter((rel) => {
+    const file = path.join(root, rel);
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return false;
+    const bytes = fs.readFileSync(file);
+    const shipped = path.join(templateRoot(), rel);
+    return !PRIOR_HOOK_HASHES.includes(sha256(bytes)) && !(fs.existsSync(shipped) && bytes.equals(fs.readFileSync(shipped)));
+  });
+  if (changed.length) notes.push(`hooks that differ from the harness: ${changed.join(", ")}. They run with your rights; check each one.`);
+  const extra = agreementExtras(root);
+  if (extra.length) notes.push(`${agreementFile(root)} is kept at an old version: it has ${plural(extra.length, "line")} the harness never shipped. Move them to ${HOME}/project.md, then run factory update.`);
+  if (fs.existsSync(path.join(root, ".githooks")) && hooksPathUnset(root)) notes.push(`git does not run .githooks/ here: ${HOOKS_PATH_HINT}`);
+  return notes;
+}
+
 function cmdStatus(root) {
   const tickets = readTickets(root);
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
@@ -6825,7 +7008,9 @@ function cmdStatus(root) {
     `    targets:${blockers.targets.length ? "" : " none"}`,
     ...blockers.targets.map((t) => `      ${t.item.padEnd(6)} ${t.state}  best ${t.best ?? "-"} of ${t.threshold}, ${t.runs} run${t.runs === 1 ? "" : "s"}`),
   );
-  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited, ...(brief ? { brief } : {}), blockers }, lines.join("\n"));
+  const install = installNotes(root);
+  if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
+  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited, ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -7410,7 +7595,7 @@ const HELP = {
     usage: "factory next [--as <owner>] [--session <id>] [--shared] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Lifts a pause only from the session that set it or a shell with no session id; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
   },
   ask: {
     usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
@@ -7446,7 +7631,7 @@ const HELP = {
     usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--tried "<what you tried>"] [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
     summary: "Create, list, show, move, close, release, own, and record checks and evidence on tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }]. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',

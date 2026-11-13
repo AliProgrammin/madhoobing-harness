@@ -11,7 +11,7 @@
     "templates"
   ],
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --import ./test/setup.mjs --test test/*.test.mjs"
   },
   "engines": {
     "node": ">=18"

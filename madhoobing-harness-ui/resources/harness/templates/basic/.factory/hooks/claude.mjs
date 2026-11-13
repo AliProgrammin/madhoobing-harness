@@ -3,7 +3,7 @@
 // decision. It reads the Stop payload, answers the engine's questions from it, and writes
 // the decision in the shape Claude Code reads. Everything about the board lives in engine.mjs.
 import fs from "node:fs";
-import { decide, markLimited, scanLines } from "./engine.mjs";
+import { decide, markLimited, ranWork, scanLines } from "./engine.mjs";
 
 // Hard ceiling on continuations per session. Without it a Stop hook can hold a session open
 // indefinitely and the user never gets a turn back. Claude Code force-overrides any Stop hook
@@ -75,7 +75,7 @@ function readTranscript(transcriptPath) {
     for (const b of blocks) {
       const cmd = b?.type === "tool_use" ? String(b.input?.command || "") : "";
       // ./factory, factory.mjs, or the vendored .factory/cli.mjs, quoted or not.
-      if (/(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +(?:move|done))/.test(cmd)) tookWork = true;
+      if (ranWork(cmd)) tookWork = true;
       if (b?.name === "Bash" && b.input?.run_in_background === true && cmd) {
         timeouts.set(cmd.slice(0, COMMAND_CLIP), Number(b.input.timeout) || BACKGROUND_SHELL_TIMEOUT_MS);
       }

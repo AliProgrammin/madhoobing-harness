@@ -105,6 +105,8 @@ if (!root) done("");
 
 // The user's stop wins over the board here too.
 if (fs.existsSync(path.join(root, ".factory", "state", "hook-pause"))) done("");
+// A session whose goal is done is not woken again (audit HOOK-L6).
+if (fs.existsSync(path.join(root, ".factory", "state", `goal-done-${input.session_id || "session"}`))) done("");
 
 // maxBuffer, because the default 1MB is reachable here - a repository-wide diff against the
 // empty tree is the normal case in a project that has never verified anything. Past the

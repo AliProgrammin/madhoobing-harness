@@ -56,6 +56,8 @@ try {
 
   if (!git("status", "--porcelain", "--", ...PATHS).stdout.trim()) process.exit(0);
 
+  // What the user staged before this hook ran stays staged if the commit fails (audit HOOK-L11).
+  const userStaged = new Set(git("diff", "--cached", "--name-only", "--", ...PATHS).stdout.split("\n").filter(Boolean));
   git("add", "-A", "--", ...PATHS); // .gitignore keeps images and state/ out
   if (!git("diff", "--cached", "--name-status", "--", ...PATHS).stdout.trim()) process.exit(0);
 
@@ -100,7 +102,10 @@ try {
   // under the user's own git identity, like every other commit here.
   // A commit can still fail - a pre-commit hook, a signing prompt. Then the board files this
   // hook staged go back to unstaged, so they never ride into the user's next commit.
-  if (git("commit", "-q", ...(fold ? ["--amend"] : []), "-m", msg, "--", ...PATHS).status !== 0) git("reset", "-q", "--", ...PATHS);
+  if (git("commit", "-q", ...(fold ? ["--amend"] : []), "-m", msg, "--", ...PATHS).status !== 0) {
+    const ours = git("diff", "--cached", "--name-only", "--", ...PATHS).stdout.split("\n").filter((f) => f && !userStaged.has(f));
+    if (ours.length) git("reset", "-q", "--", ...ours);
+  }
   else if (session) fs.writeFileSync(record, JSON.stringify({ session, sha: git("rev-parse", "HEAD").stdout.trim() }) + "\n");
   else fs.rmSync(record, { force: true });
 } catch {

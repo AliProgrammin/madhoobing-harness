@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "70f8aedfde2c9b99093a454f9f589392a606953a",
+  "worktree": "b98ca9ae6e8e08c1ceff1e3c598edc8dc10850d81c2b95ff0d0a6741e1a00655",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-13T14:21:32.980Z",
+  "durationMs": 110221,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "nice npm test > /tmp/claude-501/h47-suite.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 110220,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

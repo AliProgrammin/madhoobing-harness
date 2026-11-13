@@ -130,6 +130,20 @@ const waitLine = (what) => ({ kind: "allow", status: `Waiting on ${what}. No oth
 // A session at its usage limit hands its tickets on at once: `factory session limited` frees
 // them with a hand-off note. until is the reset time in epoch seconds, when the host says it.
 // The note is the last thing the agent said, cut to one line.
+// Did this command take board work: the factory launcher itself runs `next` (not `--peek`) or
+// moves a ticket? A grep, a cat or a peek that names the same words is not work (audit HOOK-M5).
+export function ranWork(command) {
+  // A host can run each command as `/bin/zsh -lc "<command>"`: the command is the last argument.
+  const text = String(command || "").replace(/^\s*(?:\S*\/)?(?:ba|z)?sh\s+-l?c\s+/, "");
+  return text.split(/&&|\|\||[;|\n]/).some((part) => {
+    const words = part.trim().replace(/^(?:[A-Za-z_]\w*=\S*\s+)+/, "").split(/\s+/).map((w) => w.replace(/^["']|["']$/g, ""));
+    const at = /(?:^|\/)factory$/.test(words[0]) ? 1 : words[0] === "node" && /(?:cli|factory)\.mjs$/.test(words[1] || "") ? 2 : -1;
+    if (at < 0) return false;
+    const rest = words.slice(at);
+    return (rest[0] === "next" && !rest.includes("--peek")) || (rest[0] === "ticket" && ["move", "done"].includes(rest[1]));
+  });
+}
+
 export function markLimited(cwd, sessionId, { until, note } = {}) {
   const root = findRoot(cwd);
   const session = safeSession(sessionId);

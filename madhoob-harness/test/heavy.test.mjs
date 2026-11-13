@@ -197,11 +197,9 @@ test("B058: without the override the lock is one file for the user, outside TMPD
   const fixed = `/tmp/factory-heavy-${process.getuid()}.lock`;
   // The suite can run inside a heavy check that holds the real lock: the child then sees its
   // parent's lock through FACTORY_HEAVY_LOCK. A real session that holds it is not waited for.
-  let holder = null;
-  try {
-    holder = JSON.parse(fs.readFileSync(fixed, "utf8"));
-  } catch {}
-  if (holder && holder.nonce !== process.env.FACTORY_HEAVY_LOCK) return t.skip(`a real heavy check holds ${fixed}`);
+  // Only then: outside a heavy check this test would take the real lock, and a real session
+  // would wait on a test (B070, the test audit).
+  if (!process.env.FACTORY_HEAVY_LOCK) return t.skip("runs only inside verify run --heavy, which holds the real lock");
   const p = project();
   const e = env(p.tmp, { FACTORY_HEAVY_LOCK: process.env.FACTORY_HEAVY_LOCK || "" });
   delete e.FACTORY_HEAVY_LOCK_FILE;

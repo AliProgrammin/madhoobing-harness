@@ -87,7 +87,8 @@ test("marketing update and skill switches keep company context and disabled skil
   run(parent, ["update", dir, "--dry-run"]);
   assert.match(read(dir, skill), /Old harness text/);
   run(parent, ["update", dir]);
-  assert.equal(read(dir, skill), shipped);
+  // B070 UPD-C4: a line the harness never shipped is an edit, and update keeps it.
+  assert.match(read(dir, skill), /Old harness text/);
   assert.equal(read(dir, ".agents/product-marketing.md"), "Confirmed company facts.\n");
   assert.equal(read(dir, ".factory/memory.md"), memory);
   assert.match(read(dir, ".claude/skills/company-review/SKILL.md"), /Our review/);

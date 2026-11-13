@@ -11,7 +11,7 @@
     "madhoob-harness/templates"
   ],
   "scripts": {
-    "test": "node --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs"
+    "test": "node --import ./madhoob-harness/test/setup.mjs --test madhoob-harness/test/*.test.mjs factory-bridge/test/*.test.mjs"
   },
   "engines": {
     "node": ">=18"

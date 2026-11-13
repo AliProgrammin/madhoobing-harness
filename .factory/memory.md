@@ -124,6 +124,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D184 2026-11-13 - App: the mouse wheel in the dock goes to the terminal program
 - D185 2026-11-13 - App: an older project harness asks at the door
 - D186 2026-11-13 - Host wiring only for the hosts that a project uses
+- D187 2026-11-13 - Defaults of B070 round 2: ticket show status, the order of next, edited harness skills
 
 ## Entries
 
@@ -780,6 +781,10 @@ When a project's harness is older than the app's, opening the project asks first
 Built in version 45 (C038, plan D159). create, init and update wire Claude Code always. They wire Codex, Cursor and OpenCode only when the command of that host is on the PATH, or the project already has files of that host that the harness did not write. --hosts sets the list by hand. .factory/config records it as 'hosts: claude, codex', so an update on another machine does not flip it. update removes the wiring of a host that is not chosen only when each of its files is the harness copy. A changed file keeps the whole host and is named. A hook file that a version retires is still removed by update when it matches a shipped version. Why: each project carried .cursor/ and .opencode/ wiring that it did not use.
 
 Supersedes: D171
+
+### D187 - 2026-11-13 - Defaults of B070 round 2: ticket show status, the order of next, edited harness skills
+
+Defaults taken on 2026-11-13 for harness version 47, each reversible and each keeps the behavior of the 9 live projects. (1) ticket show --json keeps status as the folder of the ticket (the app reads it); the help now says so. (2) next keeps the order status rank, then the id as text, so B and C tickets come before F tickets; the help, the code comment and harness-cli now say so. (3) update keeps a harness skill folder that holds a file no harness version shipped, and names each such file, in place of a rewrite of the folder; no live project had such a file.
 
 # Try it yourself
 

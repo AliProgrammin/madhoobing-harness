@@ -13,11 +13,10 @@ const MAX_CONTINUATIONS = 6;
 
 // Did this session run `next` or move a ticket? OpenCode keeps a session's messages, and a
 // command the agent ran is a tool part with the command in its input. Only those count -
-// never message text, which quotes the same words.
-const WORK = /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +(?:move|done))/;
+// never message text, which quotes the same words. ranWork of the engine reads the command.
 
 export const KeepGoing = async ({ client, directory }) => {
-  const { decide } = await import(pathToFileURL(path.join(directory, ".factory", "hooks", "engine.mjs")).href);
+  const { decide, ranWork } = await import(pathToFileURL(path.join(directory, ".factory", "hooks", "engine.mjs")).href);
 
   // Sessions that hit a usage limit. A push into one fails again, so the idle that follows the
   // limit error gets no prompt. The next idle comes after the user wakes the session, and is
@@ -46,7 +45,7 @@ export const KeepGoing = async ({ client, directory }) => {
 
       const messages = (await client.session.messages({ path: { id } }))?.data || [];
       const tookWork = messages.some((m) =>
-        (m.parts || []).some((p) => p.type === "tool" && WORK.test(String(p.state?.input?.command || ""))),
+        (m.parts || []).some((p) => p.type === "tool" && ranWork(p.state?.input?.command)),
       );
 
       const decision = decide({

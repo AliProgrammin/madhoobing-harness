@@ -132,8 +132,9 @@ function problems() {
     const told = mirrorStale || versionStale ? [rel(MIRROR), rel(VERSION_FILE), "factory"] : [];
     for (const file of update.files || []) if (!told.includes(file)) found.push(`stale in this repository, the template has a newer copy: ${file}`);
     for (const file of update.retired || []) found.push(`retired by the harness and still in this repository: ${file}`);
-    // A learned skill is this project's own. Each other kept file is a harness file that somebody edited here.
-    for (const file of update.kept || []) if (!file.startsWith(".claude/skills/")) found.push(`differs from the template, and update keeps it as an edited file: ${file}`);
+    // A skill folder of the project's own is named as a folder. Each other kept file, an edited
+    // file inside a harness skill too, is a harness file that somebody edited here.
+    for (const file of update.kept || []) if (!/^\.claude\/skills\/[^/]+$/.test(file)) found.push(`differs from the template, and update keeps it as an edited file: ${file}`);
   }
 
   for (const [file, what] of bundleDiff()) found.push(`the app bundle is stale: ${rel(BUNDLE)}/${file} (${what})`);

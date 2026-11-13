@@ -7,7 +7,7 @@
 // not fire at all, and a Stop hook that keeps blocking can trap Codex with no host-side cap
 // (openai/codex#37937). The budget below is the only guard against the second.
 import fs from "node:fs";
-import { beat, decide, findRoot, markLimited, scanLines } from "./engine.mjs";
+import { beat, decide, findRoot, markLimited, ranWork, scanLines } from "./engine.mjs";
 
 // Codex has no cap of its own on continuations, so this budget is load-bearing here, not a
 // politeness before a forced hand-back.
@@ -19,7 +19,7 @@ try {
 } catch {
   process.exit(0);
 }
-if (!input || typeof input !== "object") process.exit(0);
+if (!input || typeof input !== "object" || typeof (input.cwd ?? "") !== "string") process.exit(0);
 
 // Did this session run `next` or move a ticket? Codex's rollout transcript records every
 // executed command as an item_completed event whose item is a CommandExecution carrying the
@@ -39,7 +39,7 @@ function tookWork(transcriptPath) {
     if (item?.type !== "CommandExecution") return false;
     const cmd = Array.isArray(item.command) ? item.command.join(" ") : String(item.command || "");
     // ./factory, factory.mjs, or the vendored .factory/cli.mjs, quoted or not.
-    took = /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +(?:move|done))/.test(cmd);
+    took = ranWork(cmd);
     return took;
   });
   return took;

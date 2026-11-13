@@ -95,10 +95,11 @@ test("help --json is valid JSON on stdout", () => {
 
 test("bare factory prints help, exit 0", () => {
   assert.equal(run([]).code, 0);
+  assert.match(run([]).stdout, /work +next, ticket/);
 });
 
 test("every command has help detail", () => {
-  for (const c of ["create", "next", "ticket", "milestone"]) {
+  for (const c of json(["help"]).data.commands.map((x) => x.name)) {
     const { code, data } = json(["help", c]);
     assert.equal(code, 0, c);
     assert.ok(data.usage && data.summary, c);
@@ -203,7 +204,8 @@ test("create refuses a non-empty directory", () => {
 
 test("a created project passes its own checks", () => {
   const dir = project();
-  execFileSync("npm", ["test"], { cwd: dir, stdio: "ignore" });
+  // spawnSync, so the exit code is read and asserted, not only a throw.
+  assert.equal(spawnSync("npm", ["test"], { cwd: dir, stdio: "ignore" }).status, 0);
 });
 
 // ─────────────────────────────────────────── step 4: ticket new
@@ -795,11 +797,14 @@ test("the loop works in an initialised repository", () => {
   assert.equal(json(["next"], { cwd: dir }).data.item, "F001");
 });
 
-test("action is one of implement, plan, stop", () => {
+test("action is one of implement, plan, ask, climb, stop", () => {
   const dir = project();
   assert.equal(json(["next"], { cwd: dir }).data.action, "plan");
   json(["ticket", "new", "X"], { cwd: dir });
   assert.equal(json(["next"], { cwd: dir }).data.action, "implement");
+  json(["ticket", "wait", "F001", "the token - default: none", "--tried", "the API"], { cwd: dir });
+  assert.equal(json(["next"], { cwd: dir }).data.action, "stop");
+  assert.match(json(["help", "next"]).data.detail, /'climb'/, "climb is named, and target.test runs it");
 });
 
 test("a duplicate id is refused rather than silently resolved", () => {
@@ -1026,20 +1031,23 @@ test("update outside a project refuses and says so", () => {
 
 // A skill fix shipped in the templates has to reach the projects that already exist, or it
 // only ever reaches the ones created after it.
+/** A template file as version 44 shipped it: a drifted copy is an old shipped version. An edit
+ *  the harness never shipped is the project's, and update keeps it (B070, audit UPD-C4). */
+function shippedV44(rel) {
+  return execFileSync("git", ["show", `940b888:madhoob-harness/templates/basic/${rel}`], { cwd: path.dirname(CLI), encoding: "utf8" });
+}
+
 test("update rewrites a skill that has drifted from the template", () => {
   const dir = project();
   const skill = path.join(dir, ".claude/skills/plan-review/SKILL.md");
   const template = fs.readFileSync(skill, "utf8");
-  fs.writeFileSync(skill, "---\nname: plan-review\nharness: true\n---\n\nthe old text\n");
-  // A file the project added inside a harness skill goes with the rest of the old copy.
-  fs.writeFileSync(path.join(dir, ".claude/skills/plan-review/STALE.md"), "left over\n");
+  fs.writeFileSync(skill, shippedV44(".claude/skills/plan-review/SKILL.md"));
 
   const r = json(["update", dir]);
   assert.equal(r.data.updated, true);
   assert.deepEqual(r.data.skills, ["plan-review"]);
   assert.match(r.stdout, /\.claude\/skills\/plan-review/);
   assert.equal(fs.readFileSync(skill, "utf8"), template, "the template text is back");
-  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/plan-review/STALE.md")));
   assert.ok(r.data.agreement, "and the agreement's skills region was rewritten");
 });
 
@@ -1048,7 +1056,7 @@ test("update rewrites the other files a skill carries", () => {
   const dir = project();
   const formats = path.join(dir, ".claude/skills/harness-cli/FORMATS.md");
   const template = fs.readFileSync(formats, "utf8");
-  fs.writeFileSync(formats, "stale\n");
+  fs.writeFileSync(formats, shippedV44(".claude/skills/harness-cli/FORMATS.md"));
 
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, ["harness-cli"], "the skill that drifted is the one named");
@@ -1060,7 +1068,7 @@ test("update leaves a skill the project wrote itself byte-identical", () => {
   fs.mkdirSync(path.join(dir, ".claude/skills/theirs"));
   fs.writeFileSync(path.join(dir, ".claude/skills/theirs/SKILL.md"), "theirs\n");
   const before = hashTree(path.join(dir, ".claude/skills/theirs"));
-  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "---\nharness: true\n---\nstale\n");
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), shippedV44(".claude/skills/verify/SKILL.md"));
 
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, ["verify"], "only the harness's own is named");
@@ -1082,7 +1090,7 @@ test("update leaves the project's own skill alone when it shares a harness name"
   const dir = project();
   const own = ownSkill(dir, "unslop");
   const before = hashTree(own);
-  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "---\nharness: true\n---\nstale\n");
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), shippedV44(".claude/skills/verify/SKILL.md"));
 
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, ["verify"], "the project's unslop is not named as refreshed");
@@ -2742,7 +2750,7 @@ test("memory add writes an entry with the next id and rebuilds the index", () =>
   const shown = json(["memory", "show", "d001"], { cwd: dir }).data;
   assert.equal(shown.title, "The CLI never gates");
   assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 2);
-  assert.notEqual(run(["memory", "add"], { cwd: dir }).code, 0, "a title is required");
+  assert.equal(run(["memory", "add"], { cwd: dir }).code, 2, "a title is required");
 });
 
 test("memory supersede retires the old line from the index and keeps its text", () => {
@@ -2760,8 +2768,8 @@ test("memory supersede retires the old line from the index and keeps its text", 
   assert.match(text, /### D002 - .*\n\nFridays broke the weekend twice\.\n\nSupersedes: D001/);
   assert.equal(json(["memory", "show", "D001"], { cwd: dir }).data.supersededBy, "D002", "show finds an archived entry");
   assert.equal(json(["memory", "list"], { cwd: dir }).data.count, 1);
-  assert.notEqual(run(["memory", "supersede", "D001", "Again"], { cwd: dir }).code, 0, "an entry is superseded once");
-  assert.notEqual(run(["memory", "supersede", "D099", "Nothing"], { cwd: dir }).code, 0);
+  assert.equal(run(["memory", "supersede", "D001", "Again"], { cwd: dir }).code, 2, "an entry is superseded once");
+  assert.equal(run(["memory", "supersede", "D099", "Nothing"], { cwd: dir }).code, 2);
 });
 
 test("memory retire takes a decision out of the index, keeps its text in the archive, and frees a line", () => {
@@ -2770,7 +2778,7 @@ test("memory retire takes a decision out of the index, keeps its text in the arc
   const full = run(["memory", "add", "One more", "--json"], { cwd: dir });
   assert.equal(full.code, 0, "an add above the target still writes");
   assert.match(full.stdout, /memory retire/, "the warning names retire");
-  assert.notEqual(run(["memory", "retire", "D007"], { cwd: dir }).code, 0, "a reason is required");
+  assert.equal(run(["memory", "retire", "D007"], { cwd: dir }).code, 2, "a reason is required");
   const r = json(["memory", "retire", "d007", "The M7 work is finished."], { cwd: dir });
   assert.equal(r.data.id, "D007");
   assert.equal(r.data.index, 120);
@@ -2780,9 +2788,9 @@ test("memory retire takes a decision out of the index, keeps its text in the arc
   assert.match(archive, /^# Memory archive$/m);
   assert.match(archive, /### D007 - .* - Decision 7\n\nBody 7\.\n\nRetired: \d{4}-\d{2}-\d{2} - The M7 work is finished\./);
   assert.equal(json(["memory", "show", "D007"], { cwd: dir }).data.retired, true);
-  assert.notEqual(run(["memory", "retire", "D007", "again"], { cwd: dir }).code, 0, "an entry is retired once");
-  assert.notEqual(run(["memory", "supersede", "D007", "Revived"], { cwd: dir }).code, 0, "a retired entry is not superseded");
-  assert.notEqual(run(["memory", "retire", "D999", "missing"], { cwd: dir }).code, 0);
+  assert.equal(run(["memory", "retire", "D007", "again"], { cwd: dir }).code, 2, "an entry is retired once");
+  assert.equal(run(["memory", "supersede", "D007", "Revived"], { cwd: dir }).code, 2, "a retired entry is not superseded");
+  assert.equal(run(["memory", "retire", "D999", "missing"], { cwd: dir }).code, 2);
   assert.equal(json(["memory", "add", "And one more"], { cwd: dir }).data.id, "D122", "ids keep counting after a retire");
   json(["memory", "index"], { cwd: dir });
   assert.match(fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8"), /### D007 /, "a rebuild keeps the archive");
@@ -3039,7 +3047,7 @@ test("goal done with no session name stands for every session of a host with no 
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   const decide = await engine(dir);
-  assert.notEqual(run(["goal", "done"], { cwd: dir }).code, 0);
+  assert.equal(run(["goal", "done"], { cwd: dir }).code, 2);
   json(["goal", "done", "finished"], { cwd: dir });
   assert.ok(fs.existsSync(path.join(dir, ".factory/state/goal-done-session")));
   assert.equal(decide({ ...ENGINE_INPUT, cwd: dir, sessionId: "oc-1", sharedGoalMarker: true }).kind, "allow");
@@ -3131,7 +3139,8 @@ test("a same-folder duplicate names both paths and the free id for one of them",
   assert.equal(r.data.error.code, "duplicate-id");
   assert.match(r.data.error.message, /F001-copy\.md/);
   assert.match(r.data.error.message, /F001-real\.md/);
-  assert.match(r.data.next.command, /^give \.factory\/tickets\/todo\/F001-real\.md the free id F002: change its id: line and its file name$/);
+  // B070 CLI-L17: the CLI cannot tell the copy from the original, so it names both.
+  assert.match(r.data.next.command, /^give the copy - \.factory\/tickets\/todo\/F001-copy\.md or \.factory\/tickets\/todo\/F001-real\.md - the free id F002: change its id: line and its file name$/);
 });
 
 
@@ -4391,7 +4400,7 @@ test("update carries the evidence skills into an existing project and leaves the
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   fs.writeFileSync(path.join(dir, ".factory/version"), "7\n");
   for (const s of ["verify", "browser-qa", "harness-cli"])
-    fs.writeFileSync(path.join(dir, `.claude/skills/${s}/SKILL.md`), `---\nname: ${s}\nharness: true\n---\n\nthe old text\n`);
+    fs.writeFileSync(path.join(dir, `.claude/skills/${s}/SKILL.md`), shippedV44(`.claude/skills/${s}/SKILL.md`));
 
   const r = json(["update", dir]);
   assert.equal(r.data.updated, true);

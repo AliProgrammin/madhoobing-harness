@@ -215,7 +215,8 @@ test("C027: the root agreement and skills equal the template", () => {
   assert.equal(withoutRegion(read(REPO, "AGENTS.md")), withoutRegion(read(BASIC, "AGENTS.md")));
   for (const name of fs.readdirSync(path.join(BASIC, ".claude/skills"))) {
     const root = path.join(REPO, ".claude/skills", name);
-    if (!fs.existsSync(root)) continue; // an optional skill this repository turned off
+    // Only an optional skill can be off here; a missing required skill fails (B070, test audit).
+    if (!fs.existsSync(root) && /^optional: true$/m.test(read(BASIC, ".claude/skills", name, "SKILL.md"))) continue;
     for (const file of fs.readdirSync(path.join(BASIC, ".claude/skills", name), { recursive: true })) {
       const from = path.join(BASIC, ".claude/skills", name, file);
       if (fs.statSync(from).isDirectory()) continue;

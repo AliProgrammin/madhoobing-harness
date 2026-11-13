@@ -6,7 +6,7 @@
 // Cursor has one channel back: followup_message, which Cursor sends as the next user message.
 // There is no line for the user alone, so each thing this hook says costs a whole turn.
 import fs from "node:fs";
-import { beat, decide, findRoot, markLimited, scanLines } from "./engine.mjs";
+import { beat, decide, findRoot, markLimited, ranWork, scanLines } from "./engine.mjs";
 
 // Cursor stops running a stop hook after loop_limit followups in a row, and .cursor/hooks.json
 // sets it to Cursor's default of 5. The budget sits below it, so the hand-back is the last
@@ -52,7 +52,7 @@ function tookWork(transcriptPath) {
     }
     const blocks = entry?.message?.content;
     if (!Array.isArray(blocks)) return false;
-    took = blocks.some((b) => b?.type === "tool_use" && /(?:factory|cli)(?:\.mjs)?["']? +(next|ticket +(?:move|done))/.test(String(b.input?.command || "")));
+    took = blocks.some((b) => b?.type === "tool_use" && ranWork(b.input?.command));
     return took;
   });
   return took;

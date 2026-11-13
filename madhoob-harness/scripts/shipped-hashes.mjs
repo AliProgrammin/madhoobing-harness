@@ -96,6 +96,7 @@ export function shippedHashes() {
   const hooks = new Map();
   const agents = new Map();
   const agreements = new Map();
+  const styles = new Map();
   const lines = new Set();
   const addLines = (text) => {
     for (const line of text.split("\n")) if (line.trim()) lines.add(lineKey(line));
@@ -111,6 +112,14 @@ export function shippedHashes() {
   // The subagents in .claude/agents/, by whatever name each version had.
   const agentSpecs = versionsUnder(TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/agents`));
   readObjects(agentSpecs).forEach((bytes, i) => bytes && add(agents, `.claude/agents/${path.posix.basename(agentSpecs[i])}`, sha256(bytes)));
+
+  // Each file of each skill folder, as a 12-digit key: update keeps a skill folder with a file
+  // that no version shipped (audit UPD-C4). The output styles count like a hook (UPD-L3).
+  const skillFiles = new Set();
+  const skillSpecs = versionsUnder(TEMPLATE_DIRS.flatMap((dir) => [`${dir}/basic/.claude/skills`, `${dir}/marketing/.claude/skills`]));
+  readObjects(skillSpecs).forEach((bytes) => bytes && skillFiles.add(sha256(bytes).slice(0, 12)));
+  const styleSpecs = versionsUnder(TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/output-styles`));
+  readObjects(styleSpecs).forEach((bytes, i) => bytes && add(styles, `.claude/output-styles/${path.posix.basename(styleSpecs[i])}`, sha256(bytes)));
 
   const agreementSources = TEMPLATE_DIRS.flatMap((dir) => [`${dir}/basic/AGENTS.md`, `${dir}/marketing/AGENTS.md`, `${dir}/marketing/.template.json`]);
   const agreementCommits = commitsTouching(agreementSources);
@@ -130,6 +139,11 @@ export function shippedHashes() {
     return fs.existsSync(file) ? fs.readFileSync(file) : null;
   };
   for (const rel of hookRels) if (disk(`basic/${rel}`)) add(hooks, rel, sha256(disk(`basic/${rel}`)));
+  const walk = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]) : []);
+  for (const t of ["basic", "marketing"]) for (const f of walk(path.join(REPO, DISK_TEMPLATES, t, ".claude/skills"))) skillFiles.add(sha256(fs.readFileSync(f)).slice(0, 12));
+  const stylesOnDisk = path.join(REPO, DISK_TEMPLATES, "basic/.claude/output-styles");
+  for (const name of fs.existsSync(stylesOnDisk) ? fs.readdirSync(stylesOnDisk) : [])
+    add(styles, `.claude/output-styles/${name}`, sha256(disk(`basic/.claude/output-styles/${name}`)));
   const agentsOnDisk = path.join(REPO, DISK_TEMPLATES, "basic/.claude/agents");
   for (const name of fs.existsSync(agentsOnDisk) ? fs.readdirSync(agentsOnDisk) : [])
     add(agents, `.claude/agents/${name}`, sha256(disk(`basic/.claude/agents/${name}`)));
@@ -140,15 +154,19 @@ export function shippedHashes() {
   const marketing = marketingAgreement(basic, disk("marketing/AGENTS.md").toString("utf8"), disk("marketing/.template.json")?.toString("utf8"));
   if (marketing) add(agreements, "marketing", sha256(stripped(marketing)));
 
-  return { hooks, agents, agreements, lines };
+  return { hooks, agents, agreements, lines, styles, skillFiles };
 }
 
 /** The block as the CLI carries it. Lines sort by label, then by hash, so a rerun is stable. */
 export function generatedBlock() {
-  const { hooks, agents, agreements, lines: agreementLines } = shippedHashes();
-  const keys = [...agreementLines].sort();
-  const rows = [];
-  for (let i = 0; i < keys.length; i += 6) rows.push("  " + keys.slice(i, i + 6).map((k) => `"${k}",`).join(" "));
+  const { hooks, agents, agreements, lines: agreementLines, styles, skillFiles } = shippedHashes();
+  const packed = (set) => {
+    const keys = [...set].sort();
+    const rows = [];
+    for (let i = 0; i < keys.length; i += 6) rows.push("  " + keys.slice(i, i + 6).map((k) => `"${k}",`).join(" "));
+    return rows;
+  };
+  const rows = packed(agreementLines);
   const lines = (map) =>
     [...map].sort(([ha, la], [hb, lb]) => la.localeCompare(lb) || ha.localeCompare(hb)).map(([h, label]) => `  "${h}", // ${label}`);
   return [
@@ -168,6 +186,13 @@ export function generatedBlock() {
     "const SHIPPED_AGREEMENT_LINES = [",
     ...rows,
     "];",
+    "const SHIPPED_STYLE_HASHES = [",
+    ...lines(styles),
+    "];",
+    "// Each file of each skill folder of each version, as the first 12 hex digits of its sha256.",
+    "const SHIPPED_SKILL_FILES = new Set([",
+    ...packed(skillFiles),
+    "]);",
     CLOSE,
   ].join("\n");
 }

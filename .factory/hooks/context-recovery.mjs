@@ -96,6 +96,8 @@ try {
     const text = fs.readFileSync(path.join(agentsDir, file), "utf8");
     const field = (key) => (text.match(new RegExp(`^${key}:[ \\t]*(.*)$`, "m"))?.[1] || "").trim();
     if (field("finished")) continue;
+    // A record older than a week is not in flight any more (audit HOOK-L14).
+    if (Date.now() - Date.parse(field("started")) > 7 * 24 * 60 * 60_000) continue;
     const brief = (text.split(/^## Brief[ \t]*$/m)[1] || "").trim().split("\n")[0];
     inFlight.push(
       `  ${file.replace(/\.md$/, "")}  ticket ${field("ticket") || "-"}  started ${field("started") || "?"}` +
@@ -151,7 +153,9 @@ try {
 let hint = "";
 const cli = path.join(root, ".factory", "cli.mjs");
 if (fs.existsSync(cli)) {
-  const run = spawnSync(process.execPath, [cli, "next", "--json", "--peek"], {
+  // The next step of this session, not of the one that holds the first ticket (audit HOOK-M8).
+  const session = /^[\w.:-]+$/.test(String(input.session_id || "")) ? ["--session", String(input.session_id)] : [];
+  const run = spawnSync(process.execPath, [cli, "next", "--json", "--peek", ...session], {
     cwd: root,
     encoding: "utf8",
     timeout: 10_000,

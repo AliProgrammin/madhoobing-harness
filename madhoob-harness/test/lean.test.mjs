@@ -61,7 +61,8 @@ function create(t, PATH, ...flags) {
 
 test("C038: create on a machine with Claude Code only writes no wiring of another host", (t) => {
   const { dir, r } = create(t, machine(t, ["claude"]));
-  for (const rel of [...CODEX, ...CURSOR, ...OPENCODE, ".agents/skills"]) assert.ok(!has(dir, rel), `${rel} is not written`);
+  for (const rel of [...CODEX, ...CURSOR, ...OPENCODE]) assert.ok(!has(dir, rel), `${rel} is not written`);
+  assert.ok(has(dir, ".agents/skills"), "the skills link is not wiring of one host");
   for (const folder of [".codex", ".cursor", ".opencode"]) assert.ok(!has(dir, folder), `${folder} is not made`);
   assert.ok(has(dir, ".claude/settings.json") && has(dir, ".factory/hooks/claude.mjs"), "Claude Code is wired");
   assert.match(read(dir, ".factory/config"), /^hosts: claude$/m, "the choice is recorded");
@@ -76,7 +77,7 @@ test("C038: create wires a host whose command is on the PATH, and --hosts sets i
 
   const byHand = create(t, machine(t, ["codex"]), "--hosts", "cursor,opencode").dir;
   for (const rel of [...CURSOR, ...OPENCODE]) assert.ok(has(byHand, rel), `${rel} is written`);
-  for (const rel of [...CODEX, ".agents/skills"]) assert.ok(!has(byHand, rel), `${rel} is not written`);
+  for (const rel of CODEX) assert.ok(!has(byHand, rel), `${rel} is not written`);
   assert.match(read(byHand, ".factory/config"), /^hosts: claude, cursor, opencode$/m, "Claude Code is always in the list");
 
   const dir = path.join(tmp(t), "bad");
@@ -127,7 +128,7 @@ test("C038: a recorded choice does not flip on a machine with other hosts", (t) 
   const { dir } = create(t, machine(t, ["claude"]));
   const r = factory(["update", dir], { PATH: machine(t, ["codex", "cursor-agent", "opencode"]) });
   assert.deepEqual(r.surfaces.hosts.chosen, ["claude"]);
-  for (const rel of [...CODEX, ...CURSOR, ...OPENCODE, ".agents/skills"]) assert.ok(!has(dir, rel), `${rel} is not written`);
+  for (const rel of [...CODEX, ...CURSOR, ...OPENCODE]) assert.ok(!has(dir, rel), `${rel} is not written`);
 });
 
 test("C038: update on a project with no recorded choice keeps the hosts on the machine, and records them", (t) => {

@@ -214,7 +214,8 @@ for a clone without them, or `factory update` for an existing harness project.
 - `./factory ticket move <id> in-review` and `done` append `{ kind: "status", ticket, title, from, to, at }`.
 - A refused command appends `{ kind: "refused", command, rule, at }`.
 
-Two PreToolUse hooks do the refusing, and both do nothing in local mode. `AskUserQuestion` is
+Two PreToolUse hooks do the refusing in cloud mode. In each mode, the command guard also refuses
+`pkill`, `killall` and a kill of the PIDs that `pgrep` or `pidof` finds. `AskUserQuestion` is
 denied, its text is sent to the outbox, and the answer tells you to record it with `ticket wait`
 and go on. Bash is denied for `git push --force`, `rm -rf` outside
 the project, `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`, `terraform destroy`, `sst remove`, and any
@@ -243,6 +244,8 @@ leaves the list.
 - Cursor: `.cursor/hooks.json` connects `cursor-agent`, with at most 5 pushes in a row. A
   `cursor-agent -p` run fires no stop hook.
 - Git runs the hooks in `.githooks/` after `core.hooksPath` names that folder.
+- The one-line "Waiting on <what>" message shows under Claude Code, and under Codex for a wait.
+  Cursor and OpenCode do not show it.
 
 ## Hill-climb goals
 
@@ -458,7 +461,8 @@ returns the first item that is left. Order is status rank, then id:
 1. `in-progress` first: a ticket you already started gets finished before you begin a new one.
 2. Then `in-review`, then `todo`. Built work gets verified and closed before anything new starts.
 
-Milestones do not affect the order. Ids (creation order) break the ties.
+Milestones do not affect the order. The id breaks a tie, compared as text: a B or a C ticket
+comes before an F ticket.
 
 ```json
 {
