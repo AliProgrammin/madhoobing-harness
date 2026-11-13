@@ -127,6 +127,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D187 2026-11-13 - Defaults of B070 round 2: ticket show status, the order of next, edited harness skills
 - D188 2026-11-13 - A plan review stays open until the user answers
 - D189 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
+- D190 2026-11-13 - The harness tells the user when a feature is ready to try
 
 ## Entries
 
@@ -795,6 +796,10 @@ Plannotator ends a review as dismissed 30 seconds after the last tab with the pa
 ### D189 - 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
 
 A trackpad pinch over a page in the browser panel magnifies the spot under the fingers, as in a browser, and the percent stays. The buttons, Cmd + and -, and Cmd or Ctrl with the wheel still change the zoom level in steps. The user asked for this on 2026-11-13. The Artifacts view still zooms in steps on a pinch.
+
+### D190 - 2026-11-13 - The harness tells the user when a feature is ready to try
+
+A move to done names each feature of the map in verify.md whose tickets are all done, and tells the agent to say it at once: where it is and how to try it. .factory/state/ready.json keeps the list, status shows the 5 newest, and the app shows them as green rows in Needs you. Why: the user had to ask a Forge agent if anything was ready to test (2026-11-13). The harness stands alone: the CLI owns the list, the app only shows it.
 
 # Try it yourself
 

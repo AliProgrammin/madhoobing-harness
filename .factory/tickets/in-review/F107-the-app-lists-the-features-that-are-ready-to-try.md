@@ -23,3 +23,7 @@ The user sees in the app which features became ready to try, newest first, and o
 ## Notes
 
 Contract of the file (F106): a JSON array of `{ "feature": "Lunch vote (F001)", "getTo": "open https://... , sign in", "url": "https://..." or null, "at": "2026-11-13T18:00:00.000Z" or null }`.
+
+## Commits
+
+- 9651108 F107 Show features that are ready to try in Needs you
