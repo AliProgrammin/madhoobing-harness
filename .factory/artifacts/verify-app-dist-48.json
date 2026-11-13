@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "9ef634058c57819c29f9f1abab589063658987d9",
+  "worktree": "clean",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-13T14:50:57.257Z",
+  "durationMs": 70120,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npm run dist > /tmp/claude-501/dist48.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 70119,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}
