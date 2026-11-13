@@ -83,7 +83,12 @@ The command runs `plannotator annotate <pages> --gate --json` with these rules:
 - `PLANNOTATOR_SHARE=disabled`, so the pages stay on this machine.
 - No Inbox, no plugin, no hook. The server runs only during the review.
 - No browser window. The address goes to `.factory/state/browser.url`, as the `browser-qa` skill
-  says. Name the address in your reply also.
+  says.
+- While the review is open, `.factory/state/review.json` holds its address, title and pages. A
+  page that closes does not end the review: it stays open at the same address.
+
+In your reply, give the address and the file path of each page. When the user asks where the
+plan is, give them again from `review.json`. Do not open a second review while one is open.
 
 The command waits until the user answers. How to run it:
 
@@ -98,7 +103,7 @@ user this command and the file path of each page, and wait for the answer in the
 curl -fsSL https://plannotator.ai/install.sh | bash -s -- --minimal
 ```
 
-**Done when:** the command runs and your reply names the address.
+**Done when:** the command runs and your reply names the address and each page.
 
 ## 4. Read the result
 
@@ -109,7 +114,10 @@ The command prints one JSON object. Read its `decision`:
 - `annotated` - `feedback` holds the comments as markdown. Apply each comment to the pages.
   Then run the same command again with the same pages, and tell the user what changed.
 
-Repeat until the decision is `approved`.
+- `dismissed` - the user closed the page at once, with no answer. Do not build. Give the file
+  path of each page and ask one time in the chat: approve, or comment.
+
+Repeat until the decision is `approved`. Approval in the chat is approval also.
 
 **Done when:** the decision is `approved`.
 

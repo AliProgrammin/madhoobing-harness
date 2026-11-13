@@ -23,3 +23,7 @@ A plan review that the user did not answer stays open at its address, and the pr
 ## Notes
 
 Cause, seen in igrafx-trial on 2026-11-13: with `--gate --json`, Plannotator 0.28.61 holds a client lease. When the last tab with the page goes away for 30 seconds, it ends the review as `dismissed`. The app has one browser pane for all projects, so a page of another project replaces the review page.
+
+## Evidence
+
+- 2026-11-13 .factory/artifacts/B073-real-plannotator.log - the real Plannotator: page closed, review open again, approval received (local only)

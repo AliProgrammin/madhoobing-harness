@@ -185,3 +185,53 @@ test("B068: the plan-review skill names the port range and the record", () => {
   assert.match(text, /in the range 4390 to 4399\. Each review takes the next free port after the port of the last review/);
   assert.match(text, /\/tmp\/factory-review-port-<uid>/);
 });
+
+/** A fake plannotator that counts its runs in `runs`. Run 1 answers "dismissed" after `ms`.
+ *  Run 2 answers "approved" and reports the review.json that it saw. */
+function closing(t, ms) {
+  const f = fixture(t);
+  const bin = path.join(path.dirname(f.root), "bin", "plannotator");
+  const runs = path.join(path.dirname(f.root), "runs");
+  fs.writeFileSync(bin, `#!${process.execPath}
+const fs = require("node:fs");
+const n = (fs.existsSync(${JSON.stringify(runs)}) ? Number(fs.readFileSync(${JSON.stringify(runs)}, "utf8")) : 0) + 1;
+fs.writeFileSync(${JSON.stringify(runs)}, String(n));
+const waits = JSON.parse(fs.readFileSync(".factory/state/review.json", "utf8"));
+if (n === 1) setTimeout(() => console.log(JSON.stringify({ decision: "dismissed" })), ${ms});
+else console.log(JSON.stringify({ decision: "approved", port: process.env.PLANNOTATOR_PORT, waits }));
+`, { mode: 0o755 });
+  return { ...f, runs };
+}
+
+test("B073: a review that Plannotator dismissed opens again at the same address, and review.json says that it waits", async (t) => {
+  if ((await firstFree()) === null) return t.skip("each port from 4390 to 4399 is busy on this machine");
+  const f = closing(t, 5200);
+  const r = f.run("--title", "Checkout plan", ".factory/plans/plan.md");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(f.runs, "utf8"), "2", "the review started a second time");
+  const got = JSON.parse(r.stdout);
+  assert.equal(got.decision, "approved", "only the answer of the user is the result");
+  assert.match(r.stderr, new RegExp(`open again: http://localhost:${got.port}`), "the same port, and the agent reads why");
+  assert.equal(got.waits.url, `http://localhost:${got.port}`);
+  assert.equal(got.waits.title, "Checkout plan");
+  assert.deepEqual(got.waits.pages, [path.join(f.root, ".factory/plans/plan.md")]);
+  assert.equal(typeof got.waits.pid, "number");
+  assert.ok(!fs.existsSync(path.join(f.root, ".factory/state/review.json")), "no review waits after the answer");
+});
+
+test("B073: a review that ends as dismissed at once does not start again", async (t) => {
+  if ((await firstFree()) === null) return t.skip("each port from 4390 to 4399 is busy on this machine");
+  const f = closing(t, 0);
+  const r = f.run("--title", "Checkout plan", ".factory/plans/plan.md");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(f.runs, "utf8"), "1");
+  assert.equal(JSON.parse(r.stdout).decision, "dismissed");
+  assert.ok(!fs.existsSync(path.join(f.root, ".factory/state/review.json")));
+});
+
+test("B073: the skill names the dismissed result and where a waiting plan is", () => {
+  const skill = read(SKILL, "SKILL.md");
+  assert.match(skill, /`dismissed` - /);
+  assert.match(skill, /review\.json/);
+  assert.match(skill, /Do not open a second review/);
+});

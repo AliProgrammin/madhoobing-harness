@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "a32219511d7c8d6725f07f2d435b0893c5d23eb0",
+  "worktree": "083d85b6d639b2508a2046177bfdea3bf8ca5e3aebde42540ed0e28d52c0791d",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-13T18:14:44.371Z",
+  "durationMs": 126369,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && nice npm test > /tmp/claude-501/h49-suite.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 126368,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

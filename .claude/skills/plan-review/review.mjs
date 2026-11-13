@@ -5,6 +5,7 @@
 //
 // stdout is the one JSON object of Plannotator: {"decision":"approved"|"annotated","feedback":...}.
 // The address goes to stderr and to .factory/state/browser.url (the `browser-qa` skill).
+// While the review is open, .factory/state/review.json holds its url, title, pages and pid.
 // Exit codes: 0 the reader answered, 2 bad arguments, 3 plannotator is not installed,
 // 4 each port of the range is busy. Any other code is the exit code of plannotator.
 import fs from "node:fs";
@@ -74,10 +75,42 @@ if (state) {
 }
 say(`Review: ${url}`);
 
-const child = spawn(binary, ["annotate", ...files, "--title", title, "--gate", "--json", "--browser", "none"], {
-  stdio: "inherit",
-  env: { ...process.env, PLANNOTATOR_PORT: String(port), PLANNOTATOR_SHARE: "disabled" },
-});
+// While the review is open, one file tells the app and the next agent that a plan waits.
+const waits = state ? path.join(state, "review.json") : null;
+if (waits) fs.writeFileSync(waits, JSON.stringify({ url, title, pages: files, pid: process.pid }) + "\n");
+const end = (code) => {
+  try {
+    if (waits && JSON.parse(fs.readFileSync(waits, "utf8")).pid === process.pid) fs.rmSync(waits);
+  } catch {}
+  process.exit(code);
+};
+
+// Plannotator ends a review as "dismissed" 30 seconds after the last tab with the page goes
+// away. The user did not answer, so the review starts again at the same address (B073). A
+// review that ends in under 5 seconds is not that case: its result goes out as it is.
+let child = null;
+let stopped = false;
+function open() {
+  const started = Date.now();
+  let out = "";
+  child = spawn(binary, ["annotate", ...files, "--title", title, "--gate", "--json", "--browser", "none"], {
+    stdio: ["inherit", "pipe", "inherit"],
+    env: { ...process.env, PLANNOTATOR_PORT: String(port), PLANNOTATOR_SHARE: "disabled" },
+  });
+  child.stdout.on("data", (chunk) => (out += chunk));
+  child.on("close", (code) => {
+    let result = null;
+    try {
+      result = JSON.parse(out.trim().split("\n").at(-1));
+    } catch {}
+    if (!stopped && code === 0 && result?.decision === "dismissed" && result.closedBy !== "agent" && Date.now() - started >= 5000) {
+      say(`The page closed with no answer. The review is open again: ${url}`);
+      return open();
+    }
+    process.stdout.write(out);
+    end(code ?? 1);
+  });
+}
 // A timeout that stops this command must also stop the server, or the port stays busy.
-for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(signal, () => child.kill(signal));
-child.on("exit", (code) => process.exit(code ?? 1));
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(signal, () => { stopped = true; child.kill(signal); });
+open();

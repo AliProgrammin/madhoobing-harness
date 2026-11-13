@@ -40,7 +40,7 @@ describe("a ticket's evidence", () => {
     const evidence = await ticketEvidence(dir, 'F001')
     expect(evidence.map((e) => [e.path, e.note, e.local])).toEqual([
       ['.factory/artifacts/F001-form.png', 'the form after submit', true],
-      ['.factory/artifacts/F001-walk.webm', 'the walkthrough', false],
+      ['.factory/artifacts/F001-walk.webm', 'the walkthrough', true],
       ['.factory/artifacts/verify-F001.md', 'blind verification', false],
     ])
     for (const e of evidence) expect(e.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
