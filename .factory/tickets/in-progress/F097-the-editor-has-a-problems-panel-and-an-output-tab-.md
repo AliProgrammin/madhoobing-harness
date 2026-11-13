@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: editor3
 ---
 
 ## Goal
@@ -24,3 +25,7 @@ The approved mock (`.factory/artifacts/design/editor-a-changes.html`) has a Prob
 - [ ] It works in desktop and web mode, and `scripts/editor-check.mjs` proves it in both.
 - [ ] The panel matches the mock in the places it shows.
 - [ ] `npm run typecheck`, the unit tests, `editor-check.mjs` and `e2e.mjs` exit 0.
+
+## Commits
+
+- fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159

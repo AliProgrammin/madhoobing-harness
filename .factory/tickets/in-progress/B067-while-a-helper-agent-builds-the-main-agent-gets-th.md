@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness43
 ---
 
 ## Goal
@@ -23,3 +24,7 @@ On 2026-11-13 in docker-manged-agent one helper agent built for 34 minutes and t
 - [ ] The Codex, Cursor and OpenCode adapters give the same decision, because the logic is in the engine.
 - [ ] A test proves each line.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 43.
+
+## Commits
+
+- fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159
