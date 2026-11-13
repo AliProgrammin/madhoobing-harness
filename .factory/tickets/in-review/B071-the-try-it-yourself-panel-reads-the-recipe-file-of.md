@@ -37,3 +37,11 @@ The Try it yourself panel shows the recipe and the feature map of `.factory/veri
 
 - 2026-11-13 .factory/artifacts/editor/try-it-verify-md.png - The panel with a verify.md source in the desktop app, from scripts/handy-check.mjs (local only)
 - 2026-11-13 .factory/artifacts/B071-handy-check.log - handy-check.mjs: 20 of 21 pass; the one fail is the known red check (local only)
+
+## Commits
+
+- c757344 B071 The Try it yourself panel reads the recipe and feature map of verify.md
+
+## Checks
+
+- 2026-11-13 green: cd madhoobing-harness-ui && nice npm run typecheck, cd madhoobing-harness-ui && nice npx vitest run --minWorkers=1 --maxWorkers=4
