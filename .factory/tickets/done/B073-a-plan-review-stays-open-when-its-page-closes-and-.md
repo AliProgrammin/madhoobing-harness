@@ -27,3 +27,11 @@ Cause, seen in igrafx-trial on 2026-11-13: with `--gate --json`, Plannotator 0.2
 ## Evidence
 
 - 2026-11-13 .factory/artifacts/B073-real-plannotator.log - the real Plannotator: page closed, review open again, approval received (local only)
+
+## Checks
+
+- 2026-11-13 green: nice node --test test/plan-review.test.mjs test/review-fixes.test.mjs (in madhoob-harness, 34 of 34), nice npm test (in madhoob-harness, 703 of 703), node madhoob-harness/scripts/release.mjs --check
+
+## Commits
+
+- 9cca837 B073 Harness version 49: a plan review stays open when its page closes

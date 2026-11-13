@@ -125,6 +125,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D185 2026-11-13 - App: an older project harness asks at the door
 - D186 2026-11-13 - Host wiring only for the hosts that a project uses
 - D187 2026-11-13 - Defaults of B070 round 2: ticket show status, the order of next, edited harness skills
+- D188 2026-11-13 - A plan review stays open until the user answers
 
 ## Entries
 
@@ -785,6 +786,10 @@ Supersedes: D171
 ### D187 - 2026-11-13 - Defaults of B070 round 2: ticket show status, the order of next, edited harness skills
 
 Defaults taken on 2026-11-13 for harness version 47, each reversible and each keeps the behavior of the 9 live projects. (1) ticket show --json keeps status as the folder of the ticket (the app reads it); the help now says so. (2) next keeps the order status rank, then the id as text, so B and C tickets come before F tickets; the help, the code comment and harness-cli now say so. (3) update keeps a harness skill folder that holds a file no harness version shipped, and names each such file, in place of a rewrite of the folder; no live project had such a file.
+
+### D188 - 2026-11-13 - A plan review stays open until the user answers
+
+Plannotator ends a review as dismissed 30 seconds after the last tab with the page goes away. The app has one browser pane for all projects, so a page of another project closes it. review.mjs starts the review again at the same address, and .factory/state/review.json says that a plan waits. The app shows that file as a row in Needs you with an Open button. Why: in igrafx-trial on 2026-11-13 the user did not find the plan.
 
 # Try it yourself
 
