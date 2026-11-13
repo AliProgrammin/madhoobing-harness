@@ -2,6 +2,17 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-13 21:37
+You asked for: know when something is done and where to test it, without asking
+- The harness now tells the agent at the moment a ticket is done: Ready to try, the feature, where it is. Harness version 50, full suite 783 of 783 exit 0 on this machine, release check exit 0
+- Version 50 is live in the 9 active projects: stop hook exit 0 in each, no project line lost
+- The app lists ready features as green rows in Needs you, with Open and Seen: proved in web mode, 220 of 220 app unit tests, not checked in the desktop app
+- The app package with version 50 is built and not installed: 14 of 14 package checks, codesign exit 0
+- Not checked: a real agent session that follows the new line
+- Size: 247075 lines, no goal start recorded
+- 90 board ids in product text: ./factory verify ids
+- Waste: 656 files, 11.3 MB: ./factory size --waste
+
 ## 2026-11-13 21:19
 You asked for: fix how the harness deals with plans and plans ready
 - A plan review now stays open at its address when its page closes: proved with the real Plannotator on this machine, harness tests 703 of 703 exit 0, release check exit 0
