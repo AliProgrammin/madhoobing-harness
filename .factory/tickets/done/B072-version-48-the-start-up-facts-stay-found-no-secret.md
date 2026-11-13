@@ -5,7 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
-session: harness45
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -47,3 +47,11 @@ passes the filter).
   the HOOK-M5 test (grep, cat, peek stay quiet) stays green.
 - update with no --hosts and no hosts line: a host with any file in the project is kept, and
   update prints "hosts kept as found: ... To choose them: factory update --hosts claude,codex".
+
+## Checks
+
+- 2026-11-13 green: nice npm test (777 of 777, v48), node madhoob-harness/scripts/release.mjs --check
+
+## Commits
+
+- dd9d60b B072 Harness version 48: the start-up facts stay found, no secret in a ticket, and the fixes of the check of version 47

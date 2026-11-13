@@ -5,7 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
-session: tryit
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -41,6 +41,7 @@ The Try it yourself panel shows the recipe and the feature map of `.factory/veri
 ## Commits
 
 - c757344 B071 The Try it yourself panel reads the recipe and feature map of verify.md
+- 0a5ac2d B071 board: parked findings of 13 Nov
 
 ## Checks
 

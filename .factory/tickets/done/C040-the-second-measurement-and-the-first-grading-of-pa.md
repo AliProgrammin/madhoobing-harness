@@ -5,7 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
-session: measure
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -26,3 +26,4 @@ The plan promised a second measurement after the changes. Harness versions 34 to
 ## Commits
 
 - cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan
+- f35b643 C040 The second measurement and the first grading of past sessions

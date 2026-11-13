@@ -5,7 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
-session: record
+session: 347d217e-32f5-48a6-a14c-c71a3d825e4e
 ---
 
 ## Goal
@@ -57,6 +57,7 @@ Its open tickets: B009, B010, B012 and C007 still occur with the current CLI, an
 - 04cd0ba C039 memory: retire 22 decisions that are no longer true and rewrite 11 to match the code
 - dda38c6 C039 record: remove the old app board, move its true decisions to the root, correct the READMEs, give web previews the Plannotator settings cookies
 - 0ef0834 C039 board: Done when list checked; editor check 174 pass, harness suite 706 pass, app unit tests 210 pass
+- 246d09c C039 board: to in-review
 
 ## Checks
 

@@ -13,8 +13,8 @@ The harness removes waste in each project, uses the wait time of an agent, loads
 ## Ships when
 
 - [x] Versions 43 and 44: parts 0 and 1 of the plan, in the 9 projects. Help text is smaller, the CLI has 292 more lines.
-- [ ] Version 44: part 2 (the recipe and the feature map in one file, the second agent, checks from corrections, step lists) and the removals (host wiring, 2 skills).
-- [ ] Version 45: part 5 (session grading, old decisions retired, the rule test, the second measurement).
+- [x] Versions 45 to 48, in the 9 projects: part 2 (the recipe and the feature map in one file, the second agent, checks from corrections, step lists) and the removals (host wiring, 2 skills).
+- [x] Versions 45 to 48: part 5 (session grading, old decisions retired, the rule test, the second measurement).
 - [x] The editor parts are in the installed app.
 - [x] The clean-up tickets are on the boards of the 4 projects.
 
