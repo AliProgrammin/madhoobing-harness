@@ -126,6 +126,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D186 2026-11-13 - Host wiring only for the hosts that a project uses
 - D187 2026-11-13 - Defaults of B070 round 2: ticket show status, the order of next, edited harness skills
 - D188 2026-11-13 - A plan review stays open until the user answers
+- D189 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
 
 ## Entries
 
@@ -790,6 +791,10 @@ Defaults taken on 2026-11-13 for harness version 47, each reversible and each ke
 ### D188 - 2026-11-13 - A plan review stays open until the user answers
 
 Plannotator ends a review as dismissed 30 seconds after the last tab with the page goes away. The app has one browser pane for all projects, so a page of another project closes it. review.mjs starts the review again at the same address, and .factory/state/review.json says that a plan waits. The app shows that file as a row in Needs you with an Open button. Why: in igrafx-trial on 2026-11-13 the user did not find the plan.
+
+### D189 - 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
+
+A trackpad pinch over a page in the browser panel magnifies the spot under the fingers, as in a browser, and the percent stays. The buttons, Cmd + and -, and Cmd or Ctrl with the wheel still change the zoom level in steps. The user asked for this on 2026-11-13. The Artifacts view still zooms in steps on a pinch.
 
 # Try it yourself
 

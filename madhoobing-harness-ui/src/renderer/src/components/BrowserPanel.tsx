@@ -20,7 +20,7 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   const [typed, setTyped] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [showConsole, setShowConsole] = useState(true)
-  /** The page's own zoom. The host holds it, so the keys, the wheel and a pinch on the page
+  /** The page's own zoom. The host holds it, so the keys and the wheel on the page
    *  move this percent as well as the buttons do. */
   const [zoom, setZoom] = useState(1)
   const frame = useRef<HTMLIFrameElement>(null)

@@ -166,11 +166,13 @@ function ensurePreview(): WebContentsView {
       partition: 'persist:harness-preview',
       sandbox: true,
       devTools: true,
-      // Cmd or Ctrl with the wheel, and a pinch, reach the page as wheel events. This stops
-      // them there and hands them to the zoom below; the page itself never sees this script.
+      // Cmd or Ctrl with the wheel reaches the page as wheel events. This stops them there
+      // and hands them to the zoom below; the page itself never sees this script.
       preload: path.join(dir, '../preload/preview.cjs'),
     },
   })
+  // A pinch magnifies the spot under the fingers. Electron turns that off unless asked.
+  void preview.webContents.setVisualZoomLevelLimits(1, 5)
   // The answer to Plannotator's "Choose how plans look" is here before the first page loads.
   const year = Date.now() / 1000 + 365 * 24 * 3600
   for (const host of ['localhost', '127.0.0.1'])

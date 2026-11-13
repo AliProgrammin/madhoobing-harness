@@ -254,18 +254,24 @@ await page.waitForTimeout(350)
 await wheel(-120, [MOD])
 check('Cmd + wheel down zooms it back out one step', await waitZoom(1), await pct())
 await page.waitForTimeout(350)
+// A Ctrl wheel is a wheel with the Control key down. A wheel with ctrlKey and no key is a pinch.
+const control = (type) => app.evaluate(({ BrowserWindow }, type) => {
+  BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.sendInputEvent({ type, keyCode: 'Control' })
+}, type)
+await control('keyDown')
 await wheel(120, ['control'])
 check('Ctrl + wheel over the page zooms it too', await waitZoom(1.1), await pct())
 await page.waitForTimeout(350)
 await wheel(-120, ['control'])
 await waitZoom(1)
+await control('keyUp')
 await page.waitForTimeout(350)
 await wheel(120, [])
 await page.waitForTimeout(300)
 check('a plain wheel does not zoom', Math.abs((await view()).zoom - 1) < 0.001, await pct())
 
 // A real trackpad pinch, through Chromium's own gesture path: it reaches the page as small
-// Ctrl wheel events, the same as on a MacBook.
+// wheel events with ctrlKey set, the same as on a MacBook.
 const pinch = (scaleFactor) => app.evaluate(async ({ BrowserWindow }, scaleFactor) => {
   const v = BrowserWindow.getAllWindows()[0].contentView.children[0]
   const b = v.getBounds()
@@ -274,18 +280,21 @@ const pinch = (scaleFactor) => app.evaluate(async ({ BrowserWindow }, scaleFacto
   await d.sendCommand('Input.synthesizePinchGesture', { x: b.width / 2, y: b.height / 2, scaleFactor, relativeSpeed: 400, gestureSourceType: 'mouse' })
   d.detach()
 }, scaleFactor)
+/** How far the page is magnified: the scale of its visual viewport. */
+const magnified = () => app.evaluate(({ BrowserWindow }) =>
+  BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.executeJavaScript('visualViewport.scale'))
 await page.waitForTimeout(350)
-await pinch(1.3)
+await pinch(1.6)
 await page.waitForTimeout(400)
-const pinched = (await view()).zoom
-check('a pinch out over the page zooms it in, by steps', pinched > 1.05 && [1.1, 1.25, 1.5].some((s) => Math.abs(pinched - s) < 0.001), `${pinched}`)
-check('and the percent follows the pinch', (await pct()) === `${Math.round(pinched * 100)}%`, await pct())
+const pinched = await magnified()
+check('a pinch out over the page magnifies it', pinched > 1.2, `${pinched}`)
+check('and the zoom level stays', Math.abs((await view()).zoom - 1) < 0.001 && (await pct()) === '100%', `${(await view()).zoom} ${await pct()}`)
 check('the app did not zoom with the pinch', Math.abs((await appZoom()) - 1) < 0.001)
 await picture('F051-pinched')
 await page.waitForTimeout(350)
-await pinch(0.7)
+await pinch(0.5)
 await page.waitForTimeout(400)
-check('a pinch in zooms it back out', (await view()).zoom < pinched, `${(await view()).zoom}`)
+check('a pinch in brings it back', (await magnified()) < pinched, `${await magnified()}`)
 await page.click('.br-zoom-pct')
 await waitZoom(1)
 

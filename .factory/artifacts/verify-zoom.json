@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "617558a5992bebcb7e392d6bb83f7c8b84c1cd3b",
+  "worktree": "5695fab911c13158b0f0ebbe5285b679656cb4a9223a31fec98bb9d03e397850",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-13T18:20:17.644Z",
+  "durationMs": 22925,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npm run typecheck > /tmp/claude-501/zoom.log 2>&1 && nice npm run build >> /tmp/claude-501/zoom.log 2>&1 && nice node scripts/browser-zoom-check.mjs >> /tmp/claude-501/zoom.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 22924,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}
