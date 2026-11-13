@@ -219,11 +219,17 @@ R2. <the next need>
 with the tickets that serve it. Each ticket names its lines with `serves: [R1, R3]`, or
 `serves: outside` for work the brief does not ask for. `./factory brief outside` lists the open
 tickets that serve no line. They wait for the user's yes, asked in one batch. The user decides.
-The list refuses nothing.
+The list refuses nothing. `outside` always means not yet agreed. `next` gives the tickets that
+serve the brief first. When only outside work is left, `next` returns `ask`: record the question
+with `./factory ticket wait <id>`. The user's yes makes the brief grow. `./factory brief add
+"<the user's words>"` prints the new line. `./factory ticket serves <id> <line>` points the ticket
+at it. `./factory ticket wait <id> --clear` ends the wait.
 
 `./factory size` counts the tracked lines of the product and the lines added and removed since
 the goal started. The report has the same line. A `size: <command>` line in `.factory/config` adds
-the project's own numbers, one `name: number` line each. A shrink goal is a milestone target:
+the project's own numbers, one `name: number` line each. It runs for 30 s at most.
+`./factory verify ids` finds the ticket and decision ids of this board in product text. It reads
+`README*`, `docs/` and the paths of a `product-text:` line in `.factory/config`. A shrink goal is a milestone target:
 
 ```
 target:

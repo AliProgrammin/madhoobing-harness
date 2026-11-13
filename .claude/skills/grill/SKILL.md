@@ -60,7 +60,9 @@ of the user. Skip it only when the user says no mock. Do not build an agreed moc
 For a new product or a new goal, write the request into the brief before the first ticket:
 `./factory brief set` with the user's words, one need for each line. Give each ticket
 `--serves` with the brief lines it serves. A ticket outside the brief goes to the user in one batch,
-with the other questions. `./factory brief outside` lists those tickets.
+with the other questions. `./factory brief outside` lists those tickets. `outside` always means not yet
+agreed. The user's yes makes the brief grow: `./factory brief add` with the user's words, then
+`./factory ticket serves` to point the ticket at the new line.
 
 Write observable Done-when lines. Use end-to-end slices that a person can see or run; the
 `harness-cli` skill owns ticket and milestone formats. For a new goal with nothing runnable, the

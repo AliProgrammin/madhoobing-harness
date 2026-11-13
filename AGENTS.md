@@ -124,8 +124,8 @@ hour. Delegate only work that can run side by side: separate surfaces, separate 
 that do not wait on each other. Do a small, serial or tightly coupled change inline, or give it to
 one agent. The user authorizes delegation for independent work. Use the subagent tools of the
 current runtime. When it has none, do the work inline. Before agents run side by side, give
-each one a slot with `./factory slot take --as <name>`. Put the number in its brief, and read the
-`parallel-agents` skill.
+each one a slot with `./factory slot take --as <name>`. Put the number in its subagent brief, and read
+the `parallel-agents` skill.
 
 The orchestrator picks the model and the effort for each subagent from the risk and the size of
 the work. The harness names no model.
@@ -142,10 +142,11 @@ Claude Code, the stop hook pushes again for a job past its timeout. A background
 `timeout` gets 30 minutes, and a subagent gets 60 minutes.
 
 An agent result is not a new user request. It resumes the same goal. When one child must wait for
-another, split the briefs again. Before your final reply, account for each child and job you started.
+another, split the subagent briefs again. Before your final reply, account for each child and job
+you started.
 
 When a subagent stalls, dies or is stopped, send it one message to resume. Then respawn it once
-with the same brief. Then do the work yourself and say so. A stopped agent does not stop the
+with the same subagent brief. Then do the work yourself and say so. A stopped agent does not stop the
 goal: only the user's word or `./factory pause` does. Do not wait to ask about it. One lost agent
 does not end delegation. Own the result: a subagent's report is your result.
 

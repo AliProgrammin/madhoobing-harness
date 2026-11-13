@@ -415,9 +415,12 @@ function decideBoard(input) {
     );
   }
 
+  // Work outside the brief is not agreed yet (action ask): the push names the ask, never a build.
+  const outside = next.action === "ask";
+
   // Anything other than work to do is a legitimate place to stop: an empty board needs the
   // user, and a blocked board cannot progress.
-  if (next.action !== "implement") {
+  if (next.action !== "implement" && !outside) {
     fs.rmSync(counter, { force: true });
     fs.rmSync(spoken, { force: true });
     const waiting = Array.isArray(next.waiting) ? next.waiting : [];
@@ -431,7 +434,7 @@ function decideBoard(input) {
   // each batch of questions. A question never earns 6 pushes. After that one push, or with the
   // budget spent, the stop is allowed and the user hears about the questions.
   const asked = Array.isArray(next.questions) ? next.questions : [];
-  if (asked.length) {
+  if (asked.length && !outside) {
     const waiting = asked.map((q) => ({ item: `Q${q.n}`, on: q.text, kind: "question" }));
     let spent = 0;
     try {
@@ -456,7 +459,7 @@ function decideBoard(input) {
   // like any other work. in-progress is pushed too: `next --session` already walked past a
   // ticket another session holds, and a delegated build that runs is a background job above.
   const gates = Boolean(next.reviewGates);
-  if (next.status === "in-review" && gates) {
+  if (next.status === "in-review" && gates && !outside) {
     fs.rmSync(counter, { force: true });
     return sayOnce(
       `${next.item}:${next.status}`,
@@ -485,8 +488,16 @@ function decideBoard(input) {
 
   // The full text is said once for each board state. A repeat for the same state is one line:
   // the agent already has the rest, and 6 copies of it only fill its context.
-  const work = `The board still has unblocked work: ${next.item}${next.title ? ` - ${quote(next.title)}` : ""}.`;
+  const work = outside
+    ? `${next.item}${next.title ? ` - ${quote(next.title)}` : ""} waits for the user's yes.`
+    : `The board still has unblocked work: ${next.item}${next.title ? ` - ${quote(next.title)}` : ""}.`;
   if (!remember(`full:${next.item}:${next.status}:${signature}`)) {
+    if (outside) {
+      return {
+        kind: "push",
+        reason: `${next.item}${next.title ? ` - ${quote(next.title)}` : ""} is outside the brief and needs the user's yes. Ask: ./factory ticket wait ${next.item} "<question> - default: <what you do>". The ticket then waits, and you can stop.`,
+      };
+    }
     return {
       kind: "push",
       reason: `${work} Build it. Record what only the user can give with ./factory ticket wait or ./factory ask. A finished goal is ./factory goal done "<what you finished>".`,

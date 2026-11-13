@@ -173,7 +173,7 @@ test("F049: load defaults, clean-up, model choice and the two-round limit", () =
   assert.match(agreement, /list it under\n`## Known red checks` in `\.factory\/project\.md`/);
   assert.match(agreement, /run\s+`\.\/factory memory retire <id> "<why>"`/);
   assert.match(agreement, /Do not merge unrelated decisions to free a line/);
-  assert.match(agreement, /give\neach one a slot with `\.\/factory slot take --as <name>`\. Put the number in its brief/);
+  assert.match(agreement, /give\neach one a slot with `\.\/factory slot take --as <name>`\. Put the number in its subagent brief/);
   assert.match(read(BASIC, ".factory/project.md"), /^## Known red checks$/m);
   assert.match(read(BASIC, ".claude/skills/browser-qa/SKILL.md"), /## 7\. Stop what you started/);
   assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Never kill by pattern/);
@@ -368,7 +368,7 @@ test("F059: the marketing agreement imports project.md too", (t) => {
 test("B065: a stopped subagent does not stop the goal", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
   assert.match(agreement, /When a subagent stalls, dies or is stopped, send it one message to resume/);
-  assert.match(agreement, /Then respawn it once with the same brief\. Then do the work yourself and say so\./);
+  assert.match(agreement, /Then respawn it once with the same subagent brief\. Then do the work yourself and say so\./);
   assert.match(agreement, /A stopped agent does not stop the goal: only the user's word or `\.\/factory pause` does/);
   assert.match(agreement, /Do not wait to ask about it/);
 });
