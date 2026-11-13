@@ -31,3 +31,11 @@ On 2026-11-13 the user approved this as an addition to the fix for the idle main
 
 - 336040a F099 board: a ticket names the folders it changes
 - e73066c B067 F094 F095 F096 B068 C037 F099 harness version 43: the stop hook lists ready work one time, tickets name their files, help is shorter, update keeps one backup, size lists and cleans waste, verify ids reads strings, each review gets its own port
+
+## Note on byte-identical output
+
+Recorded on 2026-11-13 (B069). For a project with no `touches:` line, byte-identical output holds
+for `next --peek` and for the stop hook. A test in `test/sessions.test.mjs` compares both with
+version 42. A plain `next` in a git project with waste adds one Waste line, one time for each
+goal (F095). A test in `test/clean.test.mjs` proves that the stop hook and `next --peek` give the
+same output with waste present.
