@@ -5,6 +5,7 @@ milestone: M22
 blocked-by: []
 waiting-on:
 owner: agent
+session: harness45
 ---
 
 ## Goal
@@ -25,3 +26,7 @@ Rule of the plan (D159): each version ships smaller. The user uses Claude Code a
 - [ ] No Lavish code, test or text stays in `madhoob-harness/` (prove it with a search), except the changelog lines of old versions.
 - [ ] The ticket records before and after: agreement bytes, count of skills on by default, count of files that `create` writes on a machine with Claude Code only, lines of `bin/factory.mjs`.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as a new harness version.
+
+## Commits
+
+- cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan
