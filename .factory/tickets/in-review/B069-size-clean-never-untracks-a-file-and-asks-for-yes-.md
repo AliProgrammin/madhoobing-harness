@@ -25,3 +25,7 @@ The review of version 43 found two risky deletes. `--clean` ran `git rm --cached
 - [ ] The project skill `harness-rollout` says that `update` makes the backup at `.factory/state/update-backup/`.
 - [ ] `verify ids` does not read the harness files of a project: `.factory/cli.mjs`, `.factory/hooks/` and `factory`. A test proves it.
 - [ ] The full suite passes and `release.mjs --check` exits 0, as harness version 44.
+
+## Commits
+
+- 8642c98 B069 harness version 44: size --clean never untracks a file and needs --yes, a link to a proof or its folder keeps it, verify ids skips harness files
