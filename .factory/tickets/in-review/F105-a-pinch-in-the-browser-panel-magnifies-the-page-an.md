@@ -22,3 +22,11 @@ A trackpad pinch over a page in the browser panel magnifies the spot under the f
 ## Notes
 
 The Artifacts view still zooms in steps on a pinch.
+
+## Checks
+
+- 2026-11-13 green: nice npm run typecheck (in madhoobing-harness-ui), nice node scripts/browser-zoom-check.mjs (36 of 36)
+
+## Commits
+
+- 8da8a27 F105 A pinch in the browser panel magnifies the page and keeps the zoom level
