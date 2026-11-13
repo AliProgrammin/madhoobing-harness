@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "fail",
+  "revision": "91ac65b72bdaa05c160d417ab09c5f6cf2521dae",
+  "worktree": "7c9ba093f4976df3071987d94090b2fa4d28b3f9f9af6156156500e6e190f7d2",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-13T06:27:01.505Z",
+  "durationMs": 2374,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice -n 10 npm run typecheck && nice -n 10 npx vitest run --maxWorkers=4",
+      "exitCode": 1,
+      "durationMs": 2373,
+      "tail": "\n> madhoobing-harness-ui@0.1.0 typecheck\n> tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json\n\n\n RUN  v2.1.9 /Users/alihussain/Documents/Projects/Madhoobing-harness/madhoobing-harness-ui\n\n\n⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯\n\nVitest caught 1 unhandled error during the test run.\nThis might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.\n⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n Test Files  no tests\n      Tests  no tests\n     Errors  1 error\n   Start at  09:27:03\n   Duration  11ms (transform 0ms, setup 0ms, collect 0ms, tests 0ms, environment 0ms, prepare 0ms)\n\n\n⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯\nRangeError: options.minThreads and options.maxThreads must not conflict\n ❯ new Tinypool node_modules/tinypool/dist/index.js:745:120\n ❯ createForksPool node_modules/vitest/dist/chunks/resolveConfig.rBxzbVsl.js:6756:16\n ❯ forks node_modules/vitest/dist/chunks/resolveConfig.rBxzbVsl.js:7664:20\n ❯ node_modules/vitest/dist/chunks/resolveConfig.rBxzbVsl.js:7690:27\n ❯ executeTests node_modules/vitest/dist/chunks/resolveConfig.rBxzbVsl.js:7681:5\n ❯ node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10818:9\n ❯ Vitest.runFiles node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10840:12\n ❯ Vitest.start node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:10682:7\n ❯ startVitest node_modules/vitest/dist/chunks/cli-api.DqsSTaIi.js:11848:7"
+    }
+  ],
+  "attestation": "executed"
+}
