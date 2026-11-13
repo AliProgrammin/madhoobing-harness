@@ -2,6 +2,18 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-13 09:51 - goal done
+Session 347d217e-32f5-48a6-a14c-c71a3d825e4e finished its goal: Harness version 42 in 9 projects and the app with the mock A editor installed
+
+## 2026-11-13 09:51
+You asked for: Fix the harness so a product stays small and close to the request, then install the app with the new editor without harm to the running terminals
+- Harness version 42 is live in the 9 active projects: full suite 685 of 685 exit 0 on this machine, stop hook exit 0 in each project, one independent check of version 41 and one fix round
+- The Files editor of mock A is live in /Applications/Harness.app: editor check 122 steps exit 0, app steps 25 of 25 exit 0, packaged checks 14 of 14, codesign exit 0, on this machine
+- The 4 herdr server processes kept their pids through the install
+- Not checked: pdf rendering, the Codex and Cursor stop adapters for the new ask action, the new editor by hand in the installed app
+- Size: 254257 lines, no goal start recorded
+- 2 board ids in product text: ./factory verify ids
+
 ## 2026-11-12 15:58 - goal done
 Session 347d217e-32f5-48a6-a14c-c71a3d825e4e finished its goal: Steps 1 to 3 of the approved plan are built and checked as harness version 38; the rollout waits for the user
 

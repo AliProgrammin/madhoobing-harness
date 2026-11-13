@@ -132,6 +132,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D154 2026-11-12 - The Files editor names the agent of an uncommitted edit from its transcript
 - D155 2026-11-13 - The harness keeps a product small and close to the brief
 - D156 2026-11-13 - The Changes view groups by ticket, by agent or by author
+- D157 2026-11-13 - The harness cleans up after itself each time
 
 ## Entries
 
@@ -840,6 +841,10 @@ On 2026-11-13 the user compared Forge (built with the harness, about 131,000 lin
 ### D156 - 2026-11-13 - The Changes view groups by ticket, by agent or by author
 
 The Files editor Changes view has three groupings. By ticket: uncommitted files by the ticket of their writer, commits by the ticket id of the subject. By agent: uncommitted files by the agent session that wrote them; git records no agent for a commit, so this grouping lists no commits and says why. By author: commits by git author; uncommitted files by their writer, because git has no author for them yet. Default taken in the M20 editor fix round 2 on 2026-11-13, because the old 'By agent' grouped commits by git author.
+
+### D157 - 2026-11-13 - The harness cleans up after itself each time
+
+On 2026-11-13 the user said yes to the deletion of the old update backups and added: 'plz lets do it each time such that the codebase is clean'. So clean-up is a standing step, not a request: an update keeps only the newest backup, and old proof files and dead files get a regular check. The user also asked for a plan with: an audit of the code structure and dead files in the projects that agents built, the missing editor buttons (Problems panel, Run a command), and research on pstack / Poteto Mode by Lauren Tan for ideas that help the harness. Why: backups and proof files grew to 95 MB in one project with no rule that removes them.
 
 # Try it yourself
 
