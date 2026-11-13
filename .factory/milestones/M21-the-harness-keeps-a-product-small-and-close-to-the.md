@@ -15,7 +15,7 @@ A project built with the harness stays close to the user's first request and doe
 - [x] Harness version 41 has the five tickets, with the full suite green.
 - [x] Version 41 is in the 9 active projects, and the stop hook exits 0 in each.
 - [x] One blind check of the five outcomes against the tickets finds no open defect.
-- [ ] The installed app carries version 41 and the mock A editor, and the herdr server kept its pid.
+- [x] The installed app carries version 42 and the mock A editor, and the herdr server kept its pid.
 
 ## Parked findings
 

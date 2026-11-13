@@ -33,6 +33,10 @@ The Files editor shows what changed since the last commit, who changed it and in
 
 - 113a1bc F087 The Files tab is the mock A editor on CodeMirror 6
 - cc7a078 F088 The editor check proves group by author and the image viewer; board
+- 14a9301 F088 board: F087 and F088 are in review, with their checks
+- c355493 F087 F088 Editor fix round 1: split close, text by content, git line counts, agents
+- 50963ca F087 F088 Files editor fix round 2: readable side by side, no lost text, save errors, tab menu and overflow, agent bar
+- 5379606 B066 F088 board: parked findings of the editor and of version 42
 
 ## Checks
 

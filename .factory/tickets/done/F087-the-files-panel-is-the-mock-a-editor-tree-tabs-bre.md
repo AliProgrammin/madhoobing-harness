@@ -36,6 +36,9 @@ The Files tab of the app shows the editor of mock A (`.factory/artifacts/design/
 
 - 113a1bc F087 The Files tab is the mock A editor on CodeMirror 6
 - cc7a078 F088 The editor check proves group by author and the image viewer; board
+- 14a9301 F088 board: F087 and F088 are in review, with their checks
+- c355493 F087 F088 Editor fix round 1: split close, text by content, git line counts, agents
+- 50963ca F087 F088 Files editor fix round 2: readable side by side, no lost text, save errors, tab menu and overflow, agent bar
 
 ## Checks
 
