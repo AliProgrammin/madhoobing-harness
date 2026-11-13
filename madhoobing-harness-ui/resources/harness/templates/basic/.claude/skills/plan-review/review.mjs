@@ -44,19 +44,28 @@ const free = (port) => new Promise((resolve) => {
   probe.once("error", () => resolve(false));
   probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
 });
+let root = process.cwd();
+while (!fs.existsSync(path.join(root, ".factory")) && path.dirname(root) !== root) root = path.dirname(root);
+const state = fs.existsSync(path.join(root, ".factory")) ? path.join(root, ".factory", "state") : null;
+// A tab of the last review connects again to its port, and a browser opens only 6 connections
+// to one host. So a new review starts at the port after the last one, and takes the last port
+// only when each other port is busy.
+let last = -1;
+try {
+  last = PORTS.indexOf(Number(fs.readFileSync(path.join(state, "review-port"), "utf8")));
+} catch {}
 let port = null;
-for (const p of PORTS) if (await free(p)) { port = p; break; }
+for (let i = 1; i <= PORTS.length; i++) if (await free(PORTS[(last + i) % PORTS.length])) { port = PORTS[(last + i) % PORTS.length]; break; }
 if (port === null) {
   say(`Each port from ${PORTS[0]} to ${PORTS.at(-1)} is busy. Close a review that is finished, then run this again.`);
   process.exit(4);
 }
 
 const url = `http://localhost:${port}`;
-let root = process.cwd();
-while (!fs.existsSync(path.join(root, ".factory")) && path.dirname(root) !== root) root = path.dirname(root);
-if (fs.existsSync(path.join(root, ".factory"))) {
-  fs.mkdirSync(path.join(root, ".factory", "state"), { recursive: true });
-  fs.writeFileSync(path.join(root, ".factory", "state", "browser.url"), url + "\n");
+if (state) {
+  fs.mkdirSync(state, { recursive: true });
+  fs.writeFileSync(path.join(state, "browser.url"), url + "\n");
+  fs.writeFileSync(path.join(state, "review-port"), port + "\n");
 }
 say(`Review: ${url}`);
 

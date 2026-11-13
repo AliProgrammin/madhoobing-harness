@@ -229,7 +229,9 @@ at it. `./factory ticket wait <id> --clear` ends the wait.
 the goal started. The report has the same line. A `size: <command>` line in `.factory/config` adds
 the project's own numbers, one `name: number` line each. It runs for 30 s at most.
 `./factory verify ids` finds the ticket and decision ids of this board in product text. It reads
-`README*`, `docs/` and the paths of a `product-text:` line in `.factory/config`. A shrink goal is a milestone target:
+`README*`, `docs/`, the paths of a `product-text:` line in `.factory/config`, and the string
+literals of tracked source code. A comment, a test name and a test folder can keep an id.
+A shrink goal is a milestone target:
 
 ```
 target:
@@ -240,6 +242,27 @@ target:
 
 The tests stay green on each change that the climb makes. A smaller count with a red test is not
 progress.
+
+## What does not belong in the repo
+
+Clean code with waste around it is still waste. Put each kind in its place:
+
+| Kind | Where it goes |
+|---|---|
+| Content that is not product: transcripts, research, course notes | The place that `.factory/project.md` names, outside the product repo |
+| A board id in text for a user or a model: help, errors, tool descriptions, docs | Words the reader knows. An id can stay in a comment or a commit |
+| A hand copy of a file or a folder | One source. Import it, link it, or let a script copy it at build time |
+| Tool output: logs, reports, coverage, builds | `.gitignore`. Proof for a ticket goes in `.factory/artifacts/` and gets a link |
+| A one-off script after its use | Delete it. Keep the command in the ticket |
+| A file over 1,500 lines | Split it by purpose |
+| A template leftover: the harness README, an example file | Replace it with the product's own, or delete it |
+
+`./factory size --waste` lists each kind with a count and a size, and judges nothing.
+`./factory size --clean` removes the old update backups, the dead scratch and the old proof
+files, and untracks the ignored files. `--dry-run` shows it first. A `waste: <command>` line in
+`.factory/config` adds the project's own checks, such as knip or vulture. The report has one
+Waste line. A plain `next` says it one time for each goal, and proposes a clean-up ticket when a
+milestone is complete.
 
 ## Statuses
 
@@ -338,7 +361,6 @@ commands:
 ./factory memory show D012                                    open one entry
 ./factory memory list                                         the index
 ./factory memory index                                        rebuild the index
-./factory memory migrate                                      convert a pre-14 file once
 ```
 
 `add` warns from 100 index lines and always writes. The index target is 120 lines. Free a line with `supersede` for a decision

@@ -64,6 +64,10 @@ with the other questions. `./factory brief outside` lists those tickets. `outsid
 agreed. The user's yes makes the brief grow: `./factory brief add` with the user's words, then
 `./factory ticket serves` to point the ticket at the new line.
 
+Give each new ticket its `touches:` line: the folders and files it changes, from the project
+root. Use `./factory ticket new "<title>" --touches src/api/,docs/setup.md`. Then `next` can say
+which tickets run side by side.
+
 Write observable Done-when lines. Use end-to-end slices that a person can see or run; the
 `harness-cli` skill owns ticket and milestone formats. For a new goal with nothing runnable, the
 first ticket is the smallest end-to-end slice: one path a user can run, before any platform,

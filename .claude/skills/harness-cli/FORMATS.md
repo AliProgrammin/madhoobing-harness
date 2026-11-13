@@ -12,8 +12,8 @@ Read this before writing or editing a ticket or a milestone. The loop itself doe
   `./factory ticket new "<title>" --type feature|bug|chore`, which defaults to `feature`.
   The number is the highest existing one for that letter plus one, counted across all six folders,
   so ids are never reused. The same id in two folders - or twice in one folder - makes the board
-  ambiguous, and the CLI refuses to work from it. `./factory ticket renumber <path>` gives the
-  named file a fresh id and repairs it.
+  ambiguous, and the CLI refuses to work from it. Its error names a free id: write it into the
+  `id:` line and the file name of one copy.
 - **Filename** is `<id>-<slug>.md`. Everything resolves by id alone, so the slug is decoration and
   retitling a ticket is always safe.
 - **No `status:` field.** The folder is the status.
@@ -27,6 +27,10 @@ Read this before writing or editing a ticket or a milestone. The loop itself doe
 - **`serves`** names the lines of `.factory/brief.md` that the ticket serves: `serves: [R1, R3]`,
   or `serves: outside`. It is there only in a project with a brief. Set it with
   `./factory ticket new "<title>" --serves R1,R3`. A line that is not in the brief is refused.
+- **`touches`** names the folders and files that the ticket changes, from the project root:
+  `touches: [src/api/, docs/setup.md]`. Set it with `--touches` on `ticket new`, or with
+  `./factory ticket touches <id> <path,path>`. A path out of the project root is refused. Two
+  tickets overlap when a path of one is equal to, or inside, a path of the other.
 - **`milestone`** must already exist. `./factory milestone new "<title>"` creates one; an unknown id
   is refused. A milestone can name the tickets it truly needs in its own `requires:` list.
 

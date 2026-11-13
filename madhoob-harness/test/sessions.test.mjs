@@ -296,3 +296,132 @@ test("the scripted journey needs 30% fewer factory calls and 50% fewer board com
   assert.ok(r.boardCommits <= 5, `board commits: ${r.boardCommits}`);
   assert.equal(r.clean, true, "the board is committed");
 });
+
+// ─────────────────────────────────────────── F099: a ticket names the folders it changes
+
+const V42 = "fee1fb7";
+/** A file of harness version 42, from the git history of this repository. */
+function v42(rel, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.writeFileSync(to, execFileSync("git", ["show", `${V42}:madhoob-harness/${rel}`], { cwd: here, encoding: "utf8", maxBuffer: 1 << 26 }));
+  return to;
+}
+
+test("F099: ticket new --touches and ticket touches write the line; a path out of the root is refused; a new path is fine", () => {
+  const dir = project();
+  const r = json(["ticket", "new", "Api", "--touches", "src/api/,docs/setup.md"], { cwd: dir });
+  assert.equal(r.code, 0, r.stdout);
+  assert.match(fs.readFileSync(path.join(dir, r.data.path), "utf8"), /^touches: \[src\/api\/, docs\/setup\.md\]$/m);
+  json(["ticket", "new", "Web"], { cwd: dir });
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, ".factory/tickets/todo/F002-web.md"), "utf8"), /touches/, "no flag, no line");
+  const set = json(["ticket", "touches", "F002", "web/not-yet/", "README.md"], { cwd: dir });
+  assert.equal(set.code, 0);
+  assert.deepEqual(set.data.touches, ["web/not-yet/", "README.md"]);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/tickets/todo/F002-web.md"), "utf8"), /^touches: \[web\/not-yet\/, README\.md\]$/m);
+  for (const bad of ["../other/", "/etc/", "src/../../x"]) {
+    const no = json(["ticket", "touches", "F002", bad], { cwd: dir });
+    assert.equal(no.code, 2);
+    assert.equal(no.data.error.code, "bad-touches");
+    assert.match(no.data.error.message, /leaves the project root/);
+  }
+  assert.equal(json(["ticket", "new", "Bad", "--touches", "../x"], { cwd: dir }).data.error.code, "bad-touches");
+});
+
+test("F099: next marks each ready ticket free, overlaps <ids> or unknown, free first, in plain words", () => {
+  const dir = project();
+  json(["ticket", "new", "Running", "--touches", "src/api/"], { cwd: dir });
+  json(["ticket", "new", "Pick", "--touches", "web/"], { cwd: dir });
+  json(["ticket", "new", "Inside running", "--touches", "src/api/users.ts"], { cwd: dir });
+  json(["ticket", "new", "No line"], { cwd: dir });
+  json(["ticket", "new", "Docs", "--touches", "docs/"], { cwd: dir });
+  json(["ticket", "new", "Parent of pick", "--touches", "."], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("other") });
+  const r = json(["next", "--peek"], { cwd: dir, ...as("s1") }).data;
+  assert.equal(r.item, "F002");
+  assert.equal(r.mark, "free");
+  assert.deepEqual(r.alsoReady, [
+    { item: "F005", title: "Docs", mark: "free" },
+    { item: "F003", title: "Inside running", mark: "overlaps", overlaps: ["F001"] },
+    { item: "F004", title: "No line", mark: "unknown" },
+    { item: "F006", title: "Parent of pick", mark: "overlaps", overlaps: ["F001", "F002"] },
+  ]);
+  const text = run(["next", "--peek"], { cwd: dir, ...as("s1") }).stdout;
+  assert.match(text, /\n {2}also ready:\n {4}F005 Docs - free: start it now\n {4}F003 Inside running - overlaps F001: it waits\n {4}F004 No line - names no files: you judge\n {4}F006 Parent of pick - overlaps F001, F002: it waits\n/);
+  // A running ticket with no touches line is no conflict.
+  json(["ticket", "new", "Unknown running"], { cwd: dir });
+  json(["ticket", "move", "F007", "in-progress"], { cwd: dir, ...as("other") });
+  assert.equal(json(["next", "--peek"], { cwd: dir, ...as("s1") }).data.alsoReady[0].mark, "free");
+  // Nothing refuses work: an overlapping ticket moves.
+  assert.equal(json(["ticket", "move", "F003", "in-progress"], { cwd: dir, ...as("s2") }).code, 0);
+});
+
+test("F099: the one-time push of the stop hook names the free, the overlapping and the unknown tickets", () => {
+  const dir = project();
+  json(["ticket", "new", "Running", "--touches", "src/api/"], { cwd: dir });
+  json(["ticket", "new", "Free", "--touches", "web/"], { cwd: dir });
+  json(["ticket", "new", "Shares", "--touches", "src/api/x.ts"], { cwd: dir });
+  json(["ticket", "new", "No line"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
+  const hook = () => {
+    const transcript = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "f099-")), "t.jsonl");
+    fs.writeFileSync(transcript, JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "./factory next --json" } }] } }) + "\n");
+    const out = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/claude.mjs")], {
+      input: JSON.stringify({ session_id: "test", cwd: dir, transcript_path: transcript, background_tasks: [{ id: "b1", type: "subagent", status: "running", description: "build F001" }] }),
+      encoding: "utf8", env: cleanEnv(),
+    });
+    return out.trim() ? JSON.parse(out) : null;
+  };
+  assert.equal(hook().reason, [
+    "Background work runs: build F001. This work is ready now:",
+    "Start these now, with a slot for each: ./factory slot take --as <name>.",
+    '- F002 "Free"',
+    "These wait for the ticket whose files they share:",
+    '- F003 "Shares" - waits for F001',
+    "You judge these: they name no files. Start each one that touches other files than the running work, or say in one line why it waits.",
+    '- F004 "No line"',
+    "Then you can stop: the job's report wakes you.",
+  ].join("\n"));
+  assert.match(hook().systemMessage, /^Waiting on background work: build F001\./, "one push, then the wait line");
+});
+
+test("F099: a project with no touches line gets the same next and stop hook output as version 42", (t) => {
+  try {
+    execFileSync("git", ["cat-file", "-e", `${V42}^{commit}`], { cwd: here, stdio: "ignore" });
+  } catch {
+    return t.skip("the history of version 42 is not in this checkout");
+  }
+  const dir = project();
+  for (const title of ["Mine", "Free one", "Free two"]) json(["ticket", "new", title], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("s1") });
+  const old = v42("bin/factory.mjs", path.join(path.dirname(dir), "v42/bin/factory.mjs"));
+  for (const args of [["next", "--peek"], ["next", "--peek", "--json"], ["next", "--peek", "--session", "s2"], ["next", "--peek", "--session", "s2", "--json"]]) {
+    const now = run(args, { cwd: dir });
+    const then = spawnSync(process.execPath, [old, ...args], { cwd: dir, encoding: "utf8", env: cleanEnv() });
+    assert.equal(now.stdout, then.stdout, args.join(" "));
+  }
+  // The stop hook with a running job and no ready work: the hook files of version 42 beside the
+  // ones of this version, run on the same board.
+  json(["ticket", "move", "F002", "in-progress"], { cwd: dir, ...as("test") });
+  json(["ticket", "move", "F003", "in-progress"], { cwd: dir, ...as("test") });
+  const hooks = path.join(dir, ".factory/hooks");
+  const v42hooks = path.join(dir, ".factory/hooks-v42");
+  for (const f of ["engine.mjs", "claude.mjs"]) v42(`templates/basic/.factory/hooks/${f}`, path.join(v42hooks, f));
+  const stop = (folder) => {
+    const transcript = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "f099-")), "t.jsonl");
+    fs.writeFileSync(transcript, JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "./factory next --json" } }] } }) + "\n");
+    for (const f of fs.readdirSync(path.join(dir, ".factory/state")).filter((n) => n.startsWith("keep-going"))) fs.rmSync(path.join(dir, ".factory/state", f));
+    return execFileSync(process.execPath, [path.join(folder, "claude.mjs")], {
+      input: JSON.stringify({ session_id: "test", cwd: dir, transcript_path: transcript, background_tasks: [{ id: "b1", type: "subagent", status: "running", description: "build F001" }] }),
+      encoding: "utf8", env: cleanEnv(),
+    });
+  };
+  const now = stop(hooks);
+  assert.equal(now, stop(v42hooks));
+  assert.match(now, /Waiting on background work: build F001\. No other action is needed\./);
+});
+
+test("F099: grill asks for a touches line, and parallel-agents says free is about files only", () => {
+  const skill = (name) => fs.readFileSync(path.resolve(here, "../templates/basic/.claude/skills", name, "SKILL.md"), "utf8").replace(/\s+/g, " ");
+  assert.match(skill("grill"), /Give each new ticket its `touches:` line/);
+  assert.match(skill("parallel-agents"), /`free` is about files only\. A shared deploy, a shared database migration or a shared port is still your judgement\./);
+});

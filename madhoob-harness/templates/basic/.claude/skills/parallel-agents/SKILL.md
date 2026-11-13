@@ -14,8 +14,12 @@ checkout. Each rule below cost a rerun in a real project. Put the rules into eac
 ## Before you spawn
 
 `./factory next` lists `alsoReady`: the other free tickets of the goal. Start an agent for each
-one that touches other files than the ticket you build. While an agent runs, the stop hook names
-the next free ticket.
+one that touches other files than the ticket you build. While an agent runs, the stop hook gives
+you the list one time.
+
+When tickets have a `touches:` line, `next` marks each ready ticket `free`, `overlaps <ids>` or
+`unknown`. `free` is about files only. A shared deploy, a shared database migration or a shared
+port is still your judgement. Start each `free` ticket. Judge each `unknown` ticket yourself.
 
 1. Give each agent a slot: `./factory slot take --as <agent-name>`. Put the number in its
    brief. `.factory/project.md` turns a slot into ports and names, for example

@@ -205,9 +205,9 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file", "touches"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -252,6 +252,7 @@ function requireRoot(flags) {
   }
   setFactoryPrefix(root);
   beat(root);
+  for (const rel of deadScratch(root)) removeInside(root, PATHS.state, path.basename(rel));
   sayTaken(root);
   return root;
 }
@@ -1138,6 +1139,85 @@ function sessionAlive(root, session) {
   return age !== null && age < HEARTBEAT_STALE_MS;
 }
 
+/** Remove one path inside a folder of the project, and nothing else. The path must resolve
+ *  under that folder, and no part of it from the project root down may be a symbolic link,
+ *  so a delete never follows a link out of the project. A link itself is removed as a link. */
+function removeInside(root, folder, rel) {
+  const base = path.resolve(root, folder);
+  const target = path.resolve(base, rel);
+  if (!target.startsWith(base + path.sep)) return false;
+  let at = path.resolve(root);
+  for (const part of path.relative(at, path.dirname(target)).split(path.sep).filter(Boolean)) {
+    at = path.join(at, part);
+    try {
+      if (fs.lstatSync(at).isSymbolicLink()) return false;
+    } catch {
+      return false;
+    }
+  }
+  if (DRY_RUN) return true;
+  fs.rmSync(target, { recursive: true, force: true });
+  return true;
+}
+
+// The scratch files of a session carry its id. A session with no heartbeat for 7 days ended,
+// and its files only fill the folder. A file of a live session, or with no session id, stays.
+const SCRATCH = /^(?:goal-done|goal-all|keep-going(?:-said|-board|-bg|-jobs|-checked)?|verify-reminder|notified|brief-said)-(.+)$/;
+const SCRATCH_DEAD_MS = 7 * 24 * 60 * 60_000;
+function deadScratch(root) {
+  const dir = path.join(root, HOME, "state");
+  let names = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {}
+  return names.filter((name) => {
+    const session = (name.match(SCRATCH) || [])[1];
+    if (!session || session === "session") return false;
+    let age = heartbeatAge(root, session);
+    try {
+      if (age === null) age = Date.now() - fs.lstatSync(path.join(dir, name)).mtimeMs;
+    } catch {
+      return false;
+    }
+    return age >= SCRATCH_DEAD_MS;
+  }).map((name) => `${PATHS.state}${name}`);
+}
+
+/** The hand copies of earlier roll-outs, update-backup-<date>-<version>. update keeps one. */
+function oldBackups(root) {
+  try {
+    return fs.readdirSync(path.join(root, HOME, "state")).filter((name) => /^update-backup-/.test(name)).map((name) => `${PATHS.state}${name}`);
+  } catch {
+    return [];
+  }
+}
+
+/** Before update changes a project, it copies the harness files it can replace to
+ *  .factory/state/update-backup/, in place of the earlier backup. */
+function backupHarness(root) {
+  removeInside(root, PATHS.state, "update-backup");
+  const rels = [PATHS.cli, PATHS.version, "factory", "CLAUDE.md", ".claude/settings.json"];
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(path.join(dir, e.name), r);
+      else if (!r.startsWith(`${HOME}/`) || r.startsWith(`${HOME}/hooks/`)) rels.push(r);
+    }
+  };
+  if (haveTemplates()) walk(templateRoot(), "");
+  const into = path.join(root, HOME, "state", "update-backup");
+  for (const rel of rels) {
+    const from = path.join(root, rel);
+    try {
+      if (!fs.lstatSync(from).isFile()) continue;
+    } catch {
+      continue;
+    }
+    fs.mkdirSync(path.dirname(path.join(into, rel)), { recursive: true });
+    fs.copyFileSync(from, path.join(into, rel));
+  }
+}
+
 /** Every session id the environment names. A child agent runs with its parent's id beside its
  *  own (a Codex child inside a Claude session), so a ticket that its parent holds is its own. */
 function envSessions() {
@@ -1269,6 +1349,8 @@ function readTickets(root) {
         session: String(data.session || "").trim(),
         // The brief lines this ticket serves, uppercased: R1, R3, or OUTSIDE.
         serves: asList(data.serves).flatMap((s) => String(s).split(",")).map((s) => s.trim().toUpperCase()).filter(Boolean),
+        // The folders and files this ticket changes, from the project root: `touches:`.
+        touches: asList(data.touches).flatMap((s) => String(s).split(",")).map((s) => s.trim()).filter(Boolean),
         status,
         file,
         path: path.relative(root, full),
@@ -1347,7 +1429,7 @@ function refuseIfAmbiguous(tickets, only) {
   const sameFolder = dupes.find(([, paths]) => new Set(paths.map((p) => path.dirname(p))).size < paths.length);
   fail("duplicate-id", `the board is ambiguous: ${detail}`, {
     command: sameFolder
-      ? `${FACTORY} ticket renumber ${sameFolder[1][1]}   # gives that file a fresh id`
+      ? `give ${sameFolder[1][1]} the free id ${allocateId(tickets, sameFolder[0][0])}: change its id: line and its file name`
       : "delete the copy in the wrong folder, then retry",
   });
 }
@@ -1857,13 +1939,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "42";
+const VERSION = "43";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  43: "The stop hook gives the full list of ready work one time while a helper runs, and a ticket can name the files it touches; help is shorter and memory migrate and ticket renumber left; update keeps one backup and dead scratch goes; size --waste lists the waste and size --clean removes what is safe; verify ids reads string literals; each review gets its own port.",
   42: "Work outside the brief waits for the user's yes: next asks and the stop hook names the ask; brief add and ticket serves; the size command has a 30 s limit and a failed run is named; verify ids leaves out milestone ids and names bad paths; a decision matches singular and plural words.",
   41: "The brief is a file and each ticket names the line it serves; size is a number in the report and a target can shrink it; a new decision lists the open tickets that name it; verify ids finds board ids in product text; a stopped helper agent does not stop the goal.",
   40: "An agent opens the plan-review skill before it shows a plan, asks for approval only on the open page, and a direct plannotator annotate is sent to the skill command",
@@ -2416,6 +2499,7 @@ const SHIPPED_HOOK_HASHES = [
   "4fc18069ebcc736f2f5b3a7767b1e2f632a70fc0da9e36d70aeda5bf2a435a8f", // .factory/hooks/engine.mjs
   "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508", // .factory/hooks/engine.mjs
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
+  "831b60c6ffbbd3bdf01c3c2055b974af2f9815c1c0fb2310dd1579f4d00b8f30", // .factory/hooks/engine.mjs
   "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
   "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
   "a48b455a3344cb7ce3553827679a013e9fb1ddfeb46a231d433c946b6e6f9587", // .factory/hooks/engine.mjs
@@ -3387,6 +3471,11 @@ function cmdUpdate(positional, flags) {
   DRY_RUN = Boolean(flags["dry-run"]);
 
   const cliStale = !cliIsCurrent(root);
+  // One backup: the hand copies of older roll-outs go, and a new version copies what it replaces.
+  if (!DRY_RUN) {
+    for (const rel of oldBackups(root)) removeInside(root, PATHS.state, path.basename(rel));
+    if (cliStale) backupHarness(root);
+  }
   // null, not [], when there are no templates beside this copy: "none were stale" and "none
   // could be looked at" are different answers and only one of them is safe to call current.
   const stale = haveTemplates() ? staleSkills(root) : null;
@@ -3773,6 +3862,8 @@ function cmdTicketNew(root, positional, flags) {
   // The brief lines the ticket serves. Only a project with a brief writes the line at all.
   const { brief, serves } = parseServes(root, flags.serves);
   const servesLine = !brief && !serves.length ? null : `serves:${serves.length ? " " + servesValue(serves) : ""}`;
+  oneLine(flags.touches, "--touches");
+  const touches = flags.touches === undefined ? [] : parseTouches(root, flags.touches);
 
   const typeKey = (flags.type || "feature").toLowerCase();
   const letter = TYPES[typeKey];
@@ -3823,6 +3914,7 @@ function cmdTicketNew(root, positional, flags) {
       "waiting-on:",
       `owner: ${owner}`,
       ...(servesLine ? [servesLine] : []),
+      ...(touches.length ? [`touches: [${touches.join(", ")}]`] : []),
       "---",
     ].join("\n");
 
@@ -3845,7 +3937,7 @@ One sentence on what has to become true.
 
     const after = [
       ...tickets,
-      { id, title, milestone, blockedBy, owner, serves, status: "todo", path: rel, waitingOn: "" },
+      { id, title, milestone, blockedBy, owner, serves, touches, status: "todo", path: rel, waitingOn: "" },
     ];
     const { open, done } = boardCounts(after);
     // A board that only grows since work was last handed out is worth one gentle line.
@@ -4201,34 +4293,6 @@ function cmdTicketBlock(root, positional, flags) {
   });
 }
 
-function cmdTicketRenumber(root, positional) {
-  const given = positional[0];
-  if (!given) fail("bad-args", "factory ticket renumber <path>");
-  let full = path.resolve(given);
-  if (!fs.existsSync(full)) full = path.resolve(root, given);
-  if (!fs.existsSync(full)) fail("no-such-file", `${given} does not exist`);
-
-  withBoardLock(root, () => {
-    const text = fs.readFileSync(full, "utf8");
-    const { data } = parseFrontmatter(text);
-    const oldId = String(data.id || path.basename(full).split("-")[0]).toUpperCase();
-    const m = oldId.match(/^([A-Z])\d+$/);
-    if (!m) fail("bad-id", `${given} has no recognisable id to reallocate`);
-
-    const id = allocateId(readTickets(root), m[1]);
-    const base = path.basename(full).replace(/^[A-Za-z]\d+/, id);
-    const to = path.join(path.dirname(full), base);
-    fs.writeFileSync(to, text.replace(/^id:.*$/m, `id: ${id}`), { flag: "wx" });
-    fs.rmSync(full);
-
-    const rel = path.relative(root, to);
-    out(
-      { status: "ok", command: "ticket renumber", item: id, from: oldId, path: rel, hint: `${FACTORY} ticket list` },
-      `${oldId} -> ${id}\n  ${rel}`,
-    );
-  });
-}
-
 /** Who runs this command: --as names a person or the app, else the session of the host. */
 function callerOf(flags) {
   return flags?.as ? safeSession(String(flags.as)) : sessionIdentity();
@@ -4545,11 +4609,13 @@ function cmdReport(root, positional, flags) {
   const brief = briefStanding(root, tickets);
   const size = productSize(root);
   const ids = productTextIds(root).found;
+  const waste = projectWaste(root);
   const facts = [
     ...(size ? [`Size: ${sizeLine(size, sizeNumbers(root))}`] : []),
     ...(brief?.outside ? [`${plural(brief.outside, "open ticket")} ${brief.outside === 1 ? "is" : "are"} outside the brief and ${brief.outside === 1 ? "waits" : "wait"} for your yes: ${brief.tickets.join(", ")}`] : []),
     ...(brief?.noTicket ? [`${plural(brief.noTicket, "line")} of the brief ${brief.noTicket === 1 ? "has" : "have"} no ticket: ${brief.lines.join(", ")}`] : []),
     ...(ids.length ? [`${plural(ids.length, "board id")} in product text: ${FACTORY} verify ids`] : []),
+    ...(waste?.count ? [wasteLine(waste)] : []),
   ];
   const block = progressPrepend(root, [
     `## ${localStamp()}${ticket ? ` - ${ticket}` : ""}`,
@@ -4560,7 +4626,7 @@ function cmdReport(root, positional, flags) {
   const needsUser = tickets
     .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn)
     .map((t) => ({ item: t.id, on: t.waitingOn, tried: t.tried }));
-  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), text: block, hint: REPORT_HINT };
+  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   if (needsUser.length) {
     human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
@@ -5748,8 +5814,8 @@ function memoryNextId(entries) {
 function memoryRequireNew(root) {
   const mem = memoryRead(root);
   if (mem.shape === "old") {
-    fail("memory-old-shape", `${PATHS.memory} is in the shape before version 14 - dated bullets with no index. Run: ${FACTORY} memory migrate`, {
-      command: "factory memory migrate",
+    fail("memory-old-shape", `${PATHS.memory} is in the shape before version 14 - dated bullets with no index. Write each decision as "### D001 - <date> - <title>" under "## Entries", then run ${FACTORY} memory index.`, {
+      command: "factory memory index",
     });
   }
   return mem;
@@ -5892,73 +5958,6 @@ function memoryTemplateTail() {
   return cut === -1 ? "" : text.slice(cut);
 }
 
-/** The old shape into entries, every word kept. A dated bullet becomes one entry; its
- *  continuation lines and any prose up to the next bullet stay in its text. A dated `##`
- *  section becomes one entry with the section body as its text. The template's own
- *  placeholder and intro lines are dropped, because they were never a decision. */
-function memoryMigrateEntries(head) {
-  const entries = [];
-  const lines = head.split("\n");
-  let current = null;
-  let n = 0;
-  const start = (date, title, first) => {
-    n += 1;
-    current = { id: "D" + String(n).padStart(3, "0"), date, title, lines: first ? [first] : [], supersededBy: null };
-    entries.push(current);
-  };
-  const titleOf = (text) => {
-    const bold = text.match(/\*\*(.+?)\*\*/);
-    const raw = (bold ? bold[1] : text).replace(/[`*]/g, "").trim();
-    const sentence = raw.split(/(?<=[.!?])\s/)[0].replace(/[.:]\s*$/, "");
-    return sentence.length > 90 ? sentence.slice(0, 87).trimEnd() + "..." : sentence;
-  };
-  for (const line of lines) {
-    const bullet = line.match(/^- (\d{4}-\d{2}-\d{2}):\s*(.*)$/);
-    const section = line.match(/^## (\d{4}-\d{2}-\d{2})\s*-\s*(.+)$/);
-    if (bullet) {
-      start(bullet[1], titleOf(bullet[2]), bullet[2].trim());
-      continue;
-    }
-    if (section) {
-      start(section[1], section[2].trim(), "");
-      continue;
-    }
-    if (/^#/.test(line) || /^- YYYY-MM-DD:/.test(line)) {
-      current = null;
-      continue;
-    }
-    if (current) current.lines.push(line);
-  }
-  for (const e of entries) {
-    e.text = e.lines.join("\n").replace(/^\s+|\s+$/g, "").replace(/\n{3,}/g, "\n\n");
-    delete e.lines;
-  }
-  return entries;
-}
-
-function cmdMemoryMigrate(root) {
-  const mem = memoryRead(root);
-  if (mem.shape === "new") {
-    // A file from before version 29 keeps superseded entries inline. Move them out once.
-    if (!mem.moved) return out({ status: "ok", command: "memory migrate", migrated: false, entries: mem.entries.length }, `${PATHS.memory} is already in the index shape - nothing to do`);
-    withBoardLock(root, () => memoryWrite(root, mem.entries, mem.tail, mem.keep));
-    return out(
-      { status: "ok", command: "memory migrate", migrated: true, archived: mem.moved, entries: mem.entries.length, path: PATHS.memoryArchive },
-      `moved ${mem.moved} superseded or retired entries from ${PATHS.memory} to ${PATHS.memoryArchive}, every word kept`,
-    );
-  }
-  const entries = mem.shape === "old" ? memoryMigrateEntries(mem.head) : [];
-  const words = (t) => t.split(/\s+/).filter(Boolean).length;
-  const before = words(mem.head.replace(/^#.*$/gm, "").replace(/^- YYYY-MM-DD:.*$/gm, ""));
-  const count = memoryWrite(root, entries, mem.tail || memoryTemplateTail(), mem.keep);
-  const after = words(entries.map((e) => `${e.title} ${e.text}`).join(" "));
-  out(
-    { status: "ok", command: "memory migrate", migrated: true, entries: entries.length, index: count, path: PATHS.memory },
-    `migrated ${PATHS.memory}: ${entries.length} entries, ${count} in the index` +
-      (before > after + 40 ? `\n  note: the old text had ${before} words and the entries carry ${after}; template prose was dropped, check the diff` : ""),
-  );
-}
-
 // A session that hit its usage limit cannot work until the limit resets, so its tickets are
 // free at once rather than after the 30-minute heartbeat rule. Each one gets a hand-off note,
 // so the next session starts where this one stopped. The mark under state/limited/ ends when
@@ -6029,6 +6028,41 @@ function readmeReminder(root) {
     (name ? `${name} is still the harness template, so this project` : "This project") +
     " has no product README. A milestone is complete: write README.md now. Say what the product is, how to install it, how to run it, how to test it, and its limits."
   );
+}
+
+function wasteOnce(root, milestones, tickets) {
+  const startFile = path.join(root, HOME, ...GOAL_START);
+  // A goal is one goal-start file: goal done removes it, and the next goal writes a new one.
+  const goal = fs.existsSync(startFile) ? `${fs.readFileSync(startFile, "utf8").trim()} ${fs.statSync(startFile).mtimeMs}` : "";
+  if (!goal) return null;
+  const file = path.join(root, HOME, "state", "waste-said");
+  let said = {};
+  try {
+    said = JSON.parse(fs.readFileSync(file, "utf8")) || {};
+  } catch {}
+  const proposed = Array.isArray(said.milestones) ? said.milestones : [];
+  const complete = milestones.filter((m) => !proposed.includes(m.id) && milestoneStanding(m, tickets).complete).map((m) => m.id);
+  if (said.goal === goal && !complete.length) return null;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ goal, milestones: [...proposed, ...complete] }) + "\n");
+  const waste = projectWaste(root);
+  if (!waste?.count) return null;
+  const title = "Clean the waste of the project";
+  return {
+    line: wasteLine(waste),
+    count: waste.count,
+    bytes: waste.bytes,
+    ...(complete.length ? {
+      cleanup: {
+        title,
+        doneWhen: [
+          `${FACTORY} size --clean ran, and the ticket names each path that it removed.`,
+          `Each other list of ${FACTORY} size --waste is empty, or the ticket says why each item stays.`,
+        ],
+        hint: `${complete.join(", ")} ${complete.length === 1 ? "is" : "are"} complete. Propose this ticket to the user: ${FACTORY} ticket new "${title}" --type chore`,
+      },
+    } : {}),
+  };
 }
 
 function cmdNext(root, flags) {
@@ -6115,9 +6149,13 @@ function nextAnswer(root, flags) {
     fs.mkdirSync(path.dirname(saidFile), { recursive: true });
     fs.writeFileSync(saidFile, saidKey + "\n");
   }
+  // The waste of the project is said one time for each goal, and a clean-up ticket is proposed
+  // one time for each complete milestone. Only a plain next counts it: the stop hook peeks.
+  const waste = peek ? null : wasteOnce(root, milestones, tickets);
   const say = (obj, human) => {
-    const body = { command: "next", ...obj, ...counts, ...(readme ? { readme } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
+    const body = { command: "next", ...obj, ...counts, ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
     out(body, human + (readme ? `\n\nreadme: ${readme}` : "") +
+      (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
       (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : ""));
   };
 
@@ -6349,7 +6387,17 @@ function nextAnswer(root, flags) {
 
   // The other work that can start now, beside the ticket handed out: the orchestrator starts
   // an agent for each one that touches other files.
-  const alsoReady = handout.filter((t) => t !== pick && t.status === "todo" && inGoal(t) && !outside(t));
+  let alsoReady = handout.filter((t) => t !== pick && t.status === "todo" && inGoal(t) && !outside(t));
+  // With a touches line on the board, each ready ticket is marked against the work that runs
+  // and the ticket handed out: free, overlaps <ids> or unknown. Free tickets come first.
+  const running = tickets.filter((t) => t.status === "in-progress" || t.status === "in-review");
+  const marked = tickets.some((t) => t.touches.length);
+  const pickMark = marked && pick.status === "todo" ? touchesMark(pick, running) : null;
+  if (marked) {
+    alsoReady = alsoReady.map((t) => ({ ...t, ...touchesMark(t, [...new Set([...running, pick])]) }));
+    alsoReady = [...alsoReady.filter((t) => t.mark === "free"), ...alsoReady.filter((t) => t.mark !== "free")];
+  }
+  const markWords = (t) => (t.mark === "free" ? "free: start it now" : t.mark === "overlaps" ? `overlaps ${t.overlaps.join(", ")}: it waits` : "names no files: you judge");
   const parallel = `Start an agent for each one that touches other files than ${pick.id}, and take a slot for each: ${FACTORY} slot take --as <name>.`;
 
   const ordering = orderingProse(root, pick);
@@ -6384,10 +6432,12 @@ function nextAnswer(root, flags) {
       ...(firstSlice ? { firstSlice: { milestone: home.id, path: home.path } } : {}),
       ...(ordering ? { ordering } : {}),
       ...(warnings.length ? { warnings } : {}),
-      ...(alsoReady.length ? { alsoReady: alsoReady.map((t) => ({ item: t.id, title: t.title })), parallel } : {}),
+      ...(pickMark ? pickMark : {}),
+      ...(alsoReady.length ? { alsoReady: alsoReady.map((t) => ({ item: t.id, title: t.title, ...(marked ? { mark: t.mark, ...(t.overlaps ? { overlaps: t.overlaps } : {}) } : {}) })), parallel } : {}),
     },
     `implement ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${why}` +
-      (alsoReady.length ? `\n  also ready: ${alsoReady.map((t) => `${t.id} ${t.title}`).join(", ")}\n  ${parallel}` : "") +
+      (alsoReady.length && !marked ? `\n  also ready: ${alsoReady.map((t) => `${t.id} ${t.title}`).join(", ")}\n  ${parallel}` : "") +
+      (alsoReady.length && marked ? `\n  also ready:${alsoReady.map((t) => `\n    ${t.id} ${t.title} - ${markWords(t)}`).join("")}\n  ${parallel}` : "") +
       (freedFrom ? `\n  it was held by session ${freedFrom}, which ran no factory command for 30 minutes; ${FACTORY} ticket move ${pick.id} in-progress takes it over` : "") +
       (handoff ? `\n  ${hint}\n\n  Hand-off:\n  ${handoff.replace(/\n/g, "\n  ")}` : "") +
       (stalled ? `\n  ${hint}` : firstSlice && !handoff ? `\n  ${firstSlice}` : "") +
@@ -6620,6 +6670,50 @@ function cmdTicketServes(root, positional) {
   });
 }
 
+/** The paths of a touches list: relative to the project root, and inside it. A path that does
+ *  not exist yet is fine: a ticket can make it. */
+function parseTouches(root, value) {
+  const list = String(value || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!list.length) fail("bad-args", "--touches takes paths from the project root, for example --touches src/api/,docs/setup.md");
+  for (const p of list) {
+    const inside = path.relative(root, path.resolve(root, p));
+    if (path.isAbsolute(p) || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
+      fail("bad-touches", `${p} leaves the project root: name a folder or a file inside the project`);
+    }
+  }
+  return list;
+}
+
+/** Two touches lists overlap when a path of one is equal to, or inside, a path of the other. */
+function touchesOverlap(a, b) {
+  const norm = (p) => path.posix.normalize(p.replace(/\\/g, "/")).replace(/\/+$/, "");
+  return a.some((x) => b.some((y) => {
+    const [p, q] = [norm(x), norm(y)];
+    return p === q || p === "." || q === "." || p.startsWith(`${q}/`) || q.startsWith(`${p}/`);
+  }));
+}
+
+/** free, overlaps <ids> or unknown: a ticket against the work that runs. A ticket with no
+ *  touches line is unknown. A ticket of the work with no touches line is no conflict. */
+function touchesMark(ticket, running) {
+  if (!ticket.touches.length) return { mark: "unknown" };
+  const hits = running.filter((t) => t !== ticket && t.touches.length && touchesOverlap(ticket.touches, t.touches)).map((t) => t.id);
+  return hits.length ? { mark: "overlaps", overlaps: hits } : { mark: "free" };
+}
+
+/** Name the folders and files that a ticket changes. */
+function cmdTicketTouches(root, positional) {
+  const [id, ...rest] = positional;
+  if (!id || !rest.length) fail("bad-args", `${FACTORY} ticket touches <id> <path,path>`, { command: "factory help ticket" });
+  const touches = parseTouches(root, rest.join(","));
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    setField(root, ticket, "touches", `[${touches.join(", ")}]`);
+    out({ status: "ok", command: "ticket touches", item: ticket.id, touches }, `${ticket.id}  touches ${touches.join(", ")}`);
+  });
+}
+
 const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 function cmdBrief(root, positional, flags) {
@@ -6729,19 +6823,14 @@ function productSize(root) {
 const SIZE_LIMIT_MS = Number(process.env.FACTORY_SIZE_LIMIT_MS) || 30_000;
 
 function sizeNumbers(root) {
-  const command = readConfig(root).size;
-  if (!command) return null;
-  const r = spawnSync(command, { cwd: root, encoding: "utf8", shell: true, timeout: SIZE_LIMIT_MS, maxBuffer: 64 * 1024 * 1024 });
-  const timedOut = r.error?.code === "ETIMEDOUT";
-  const failed = timedOut ? `the size command passed its limit of ${SIZE_LIMIT_MS / 1000} s`
-    : r.status !== 0 ? `size command failed (exit ${r.status === null ? r.signal : r.status})` : "";
+  const run = projectCommand(root, "size");
+  if (!run) return null;
   // A failed command's numbers are not shown: they can be half a run.
-  const numbers = failed ? [] : String(r.stdout || "").split("\n").flatMap((line) => {
+  const numbers = run.failed ? [] : run.lines.flatMap((line) => {
     const m = line.match(/^\s*([^:]+?)\s*:\s*(-?\d+(?:\.\d+)?)\s*$/);
     return m ? [{ name: m[1], value: Number(m[2]) }] : [];
   });
-  const stderr = String(r.stderr || "").split("\n").find((l) => l.trim())?.trim() || "";
-  return { command, exitCode: r.status, numbers, ...(failed ? { failed, timedOut, stderr } : {}) };
+  return { ...run, numbers };
 }
 
 function sizeLine(size, extra) {
@@ -6749,7 +6838,144 @@ function sizeLine(size, extra) {
   return `${size.lines} lines, ${delta}` + (extra?.failed ? `; ${extra.failed}` : extra?.numbers.length ? `; ${extra.numbers.map((n) => `${n.name}: ${n.value}`).join(", ")}` : "");
 }
 
+// ─────────────────────────────────────────── waste: what does not belong in the repo
+
+// An audit of 4 projects found the waste around the code, not in it (D158). size --waste lists
+// it by kind and judges nothing. size --clean removes the kinds that are safe to remove.
+const WASTE_KINDS = {
+  ignored: "tracked files that .gitignore excludes",
+  proofs: `proof files in ${PATHS.artifacts} older than 30 days that nothing links to`,
+  copies: "exact copies of tracked files",
+  long: "tracked files over 1,500 lines",
+  binary: "tracked binary files over 1 MB",
+  scratch: "update backups and dead scratch",
+  readme: "a root README that is still the harness template",
+};
+const PROOF_AGE_MS = 30 * 24 * 60 * 60_000;
+
+function bytesOf(full) {
+  try {
+    const st = fs.lstatSync(full);
+    if (!st.isDirectory()) return st.size;
+    return fs.readdirSync(full).reduce((n, name) => n + bytesOf(path.join(full, name)), 0);
+  } catch {
+    return 0;
+  }
+}
+
+/** Proof files nothing links to. A verify receipt is left out: the push reminder reads it. */
+function oldProofs(root) {
+  const links = [];
+  for (const dir of [PATHS.tickets, PATHS.milestones]) {
+    const walk = (full) => {
+      for (const e of fs.existsSync(full) ? fs.readdirSync(full, { withFileTypes: true }) : []) {
+        if (e.isDirectory()) walk(path.join(full, e.name));
+        else if (e.name.endsWith(".md")) links.push(fs.readFileSync(path.join(full, e.name), "utf8"));
+      }
+    };
+    walk(path.join(root, dir));
+  }
+  for (const file of [PATHS.memory, PATHS.memoryArchive]) if (fs.existsSync(path.join(root, file))) links.push(fs.readFileSync(path.join(root, file), "utf8"));
+  const text = links.join("\n");
+  const found = [];
+  const walk = (rel) => {
+    const full = path.join(root, rel);
+    for (const e of fs.readdirSync(full, { withFileTypes: true })) {
+      const r = `${rel}${e.name}`;
+      if (e.isDirectory()) walk(`${r}/`);
+      else if (e.isFile() && e.name !== ".gitkeep" && !/^verify-[^/]+\.json$/.test(e.name) && Date.now() - fs.lstatSync(path.join(root, r)).mtimeMs >= PROOF_AGE_MS && !text.includes(e.name)) found.push(r);
+    }
+  };
+  if (fs.existsSync(path.join(root, PATHS.artifacts))) walk(PATHS.artifacts);
+  return found;
+}
+
+/** The waste of the project, one list per kind. Null outside git. */
+function projectWaste(root) {
+  const lsIgnored = gitIn(root, "ls-files", "-z", "-ci", "--exclude-standard");
+  if (lsIgnored.status !== 0) return null;
+  const item = (rel, note) => ({ path: rel, bytes: bytesOf(path.join(root, rel)), ...(note ? { note } : {}) });
+  const kinds = Object.fromEntries(Object.keys(WASTE_KINDS).map((k) => [k, []]));
+  kinds.ignored = lsIgnored.stdout.split("\0").filter(Boolean).map((rel) => item(rel));
+  kinds.proofs = oldProofs(root).map((rel) => item(rel));
+  // The product files, as size counts them: no harness files and no lock files.
+  const only = ["--", ".", ...HARNESS_PATHS.map((p) => `:(exclude)${p}`), ...LOCK_FILES.map((g) => `:(glob,exclude)**/${g}`)];
+  const EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+  const first = new Map();
+  for (const line of gitIn(root, "ls-files", "-s", "-z", ...only).stdout.split("\0").filter(Boolean)) {
+    const [meta, rel] = line.split("\t");
+    const blob = meta.split(" ")[1];
+    if (blob === EMPTY_BLOB) continue;
+    if (first.has(blob)) kinds.copies.push(item(rel, `same as ${first.get(blob)}`));
+    else first.set(blob, rel);
+  }
+  const empty = gitIn(root, "hash-object", "-t", "tree", "/dev/null").stdout.trim();
+  for (const line of gitIn(root, "diff", "--numstat", "-z", empty, ...only).stdout.split("\0").filter(Boolean)) {
+    const [added, , rel] = line.split("\t");
+    if (added === "-") {
+      const it = item(rel);
+      if (it.bytes > 1_000_000) kinds.binary.push(it);
+    } else if (Number(added) > 1500) kinds.long.push(item(rel, `${added} lines`));
+  }
+  kinds.scratch = [...oldBackups(root), ...deadScratch(root)].map((rel) => item(rel));
+  const readme = fs.readdirSync(root).find((f) => /^readme(\.[a-z]+)?$/i.test(f));
+  if (readme && readmeReminder(root)) kinds.readme.push(item(readme));
+  const all = Object.values(kinds).flat();
+  return { kinds, count: all.length, bytes: all.reduce((n, i) => n + i.bytes, 0) };
+}
+
+const megabytes = (bytes) => `${(bytes / 1_000_000).toFixed(1)} MB`;
+const wasteLine = (waste) => `Waste: ${plural(waste.count, "file")}, ${megabytes(waste.bytes)}: ${FACTORY} size --waste`;
+
+/** The output lines of the project's own `key:` command in .factory/config, or null. */
+function projectCommand(root, key) {
+  const command = readConfig(root)[key];
+  if (!command) return null;
+  const r = spawnSync(command, { cwd: root, encoding: "utf8", shell: true, timeout: SIZE_LIMIT_MS, maxBuffer: 64 * 1024 * 1024 });
+  const timedOut = r.error?.code === "ETIMEDOUT";
+  const failed = timedOut ? `the ${key} command passed its limit of ${SIZE_LIMIT_MS / 1000} s`
+    : r.status !== 0 ? `${key} command failed (exit ${r.status === null ? r.signal : r.status})` : "";
+  const stderr = String(r.stderr || "").split("\n").find((l) => l.trim())?.trim() || "";
+  return { command, exitCode: r.status, lines: String(r.stdout || "").split("\n").filter((l) => l.trim()), ...(failed ? { failed, timedOut, stderr } : {}) };
+}
+
+function cmdWaste(root, flags) {
+  const waste = projectWaste(root);
+  if (!waste) fail("not-a-repository", "size --waste needs a git repository: it reads what git tracks", { command: "git init" });
+  if (flags.clean) {
+    DRY_RUN = Boolean(flags["dry-run"]);
+    const removed = [];
+    for (const it of [...waste.kinds.scratch, ...waste.kinds.proofs]) {
+      const folder = it.path.startsWith(PATHS.state) ? PATHS.state : PATHS.artifacts;
+      if (removeInside(root, folder, path.relative(path.join(root, folder), path.join(root, it.path)))) removed.push(it.path);
+    }
+    const untracked = waste.kinds.ignored.map((it) => it.path);
+    if (untracked.length && !DRY_RUN) {
+      const r = spawnSync("git", ["rm", "--cached", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], { cwd: root, encoding: "utf8", input: untracked.join("\0"), env: { ...process.env, GIT_LITERAL_PATHSPECS: "1" } });
+      if (r.status !== 0) fail("git-rm-failed", `git rm --cached failed: ${String(r.stderr).trim()}`);
+    }
+    return out(
+      { status: "ok", command: "size --clean", dryRun: DRY_RUN, removed, untracked },
+      (DRY_RUN ? "would remove, nothing removed:" : "removed:") + (removed.length ? removed.map((p) => `\n  ${p}`).join("") : " nothing") +
+        (untracked.length ? `\n${DRY_RUN ? "would run" : "ran"} git rm --cached, the files stay on disk:` + untracked.map((p) => `\n  ${p}`).join("") : "") +
+        "\nThe other kinds stay a list: ./factory size --waste",
+    );
+  }
+  const extra = projectCommand(root, "waste");
+  out(
+    { status: "ok", command: "size --waste", count: waste.count, bytes: waste.bytes, kinds: waste.kinds, ...(extra ? { projectChecks: extra } : {}) },
+    `waste  ${plural(waste.count, "file")}, ${megabytes(waste.bytes)}` +
+      Object.entries(WASTE_KINDS).map(([k, label]) => {
+        const items = waste.kinds[k];
+        return `\n  ${label}: ${items.length}, ${megabytes(items.reduce((n, i) => n + i.bytes, 0))}` + items.map((i) => `\n    ${i.path}${i.note ? `  (${i.note})` : ""}`).join("");
+      }).join("") +
+      (extra ? `\n  project checks: ${extra.command}` + (extra.failed ? `\n    ${extra.failed}${extra.stderr ? `: ${extra.stderr}` : ""}` : "") + (extra.timedOut ? "" : extra.lines.map((l) => `\n    ${l}`).join("")) : "") +
+      `\n  ${FACTORY} size --clean removes the update backups, the dead scratch and the old proof files, and untracks the ignored files. --dry-run shows it first.`,
+  );
+}
+
 function cmdSize(root, flags) {
+  if (flags.waste || flags.clean) return cmdWaste(root, flags);
   const size = productSize(root);
   if (!size) fail("not-a-repository", "size needs a git repository: it counts the lines that git tracks", { command: "git init" });
   if (flags.number && !JSON_MODE) return process.stdout.write(`${size.lines}\n`);
@@ -6794,14 +7020,69 @@ function productTextIds(root) {
     else walk(inside || ".");
   }
   const found = [];
-  for (const rel of [...new Set(files)]) {
+  const read = new Set(files.map((rel) => rel.split(path.sep).join("/")));
+  for (const rel of read) {
     const text = fs.readFileSync(path.join(root, rel), "utf8");
     if (text.includes("\0")) continue;
     text.split(/\r\n?|\n/).forEach((line, i) => {
-      for (const m of line.matchAll(/\b[A-Z]+\d+\b/g)) if (ids.has(m[0])) found.push({ file: rel.split(path.sep).join("/"), line: i + 1, id: m[0] });
+      for (const m of line.matchAll(/\b[A-Z]+\d+\b/g)) if (ids.has(m[0])) found.push({ file: rel, line: i + 1, id: m[0] });
     });
   }
+  // A string in the code can reach a user or a model: a help text, an error, a tool
+  // description. A comment, a test name and a test folder stay the team's own.
+  const tracked = gitIn(root, "ls-files", "-z", "--", ".", ...HARNESS_PATHS.map((p) => `:(exclude)${p}`));
+  for (const rel of tracked.status === 0 ? tracked.stdout.split("\0").filter(Boolean) : []) {
+    const lang = Object.values(SOURCE_LANGS).find((l) => l.exts.includes(path.extname(rel)));
+    if (!lang || read.has(rel) || isTestPath(rel)) continue;
+    let text;
+    try {
+      text = fs.readFileSync(path.join(root, rel), "utf8");
+    } catch {
+      continue;
+    }
+    for (const lit of stringLiterals(text, lang)) {
+      if (/\b(?:test|it|describe)\s*\(\s*$/.test(text.slice(Math.max(0, lit.at - 20), lit.at))) continue;
+      for (const m of lit.text.matchAll(/\b[A-Z]+\d+\b/g)) {
+        if (ids.has(m[0])) found.push({ file: rel, line: text.slice(0, lit.start + m.index).split("\n").length, id: m[0] });
+      }
+    }
+  }
   return { found, notes };
+}
+
+// The quoting and the comments of each family of languages that verify ids reads.
+const SOURCE_LANGS = {
+  js: { exts: [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".mts", ".cts"], line: "//", block: true, quotes: ["'", '"', "`"], raw: [] },
+  py: { exts: [".py"], line: "#", block: false, quotes: ["'", '"'], triple: true, raw: [] },
+  go: { exts: [".go"], line: "//", block: true, quotes: ['"', "`", "'"], raw: ["`"] },
+};
+
+const isTestPath = (rel) =>
+  rel.split("/").slice(0, -1).some((d) => ["test", "tests", "__tests__", "testdata", "spec", "e2e"].includes(d)) ||
+  /(?:\.(?:test|spec)\.[^./]+|_test\.go|_test\.py)$/.test(rel) || /(?:^|\/)test_[^/]*\.py$/.test(rel);
+
+/** The string literals of a source file, with their offsets. A comment is skipped, and so
+ *  is the text of a comment marker inside a string. */
+function stringLiterals(text, lang) {
+  const found = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text.startsWith(lang.line, i)) {
+      const end = text.indexOf("\n", i);
+      i = end === -1 ? text.length : end;
+    } else if (lang.block && text.startsWith("/*", i)) {
+      const end = text.indexOf("*/", i + 2);
+      i = end === -1 ? text.length : end + 2;
+    } else if (lang.quotes.includes(text[i])) {
+      const q = lang.triple && text.startsWith(text[i].repeat(3), i) ? text[i].repeat(3) : text[i];
+      const multiline = q.length === 3 || q === "`";
+      let j = i + q.length;
+      while (j < text.length && !text.startsWith(q, j) && (multiline || text[j] !== "\n")) j += text[j] === "\\" && !lang.raw.includes(q) ? 2 : 1;
+      found.push({ at: i, start: i + q.length, text: text.slice(i + q.length, j) });
+      i = j + q.length;
+    } else i++;
+  }
+  return found;
 }
 
 function cmdVerifyIds(root) {
@@ -6840,7 +7121,7 @@ const HELP = {
     usage: "factory update [directory] [--dry-run]",
     summary: "Refresh a project's vendored CLI and its harness skills from this harness.",
     detail:
-      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, the output styles, the subagents in .claude/agents/, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, a hook file this version no longer ships is removed when it matches a shipped version and its settings entry is replaced by the new one, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. It links .agents/skills to ../.claude/skills, because Codex reads skills only from .agents/skills; a folder or another link already at .agents/skills is the project's, stays, and is reported, and nothing else in .agents/ is touched. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project. Refuses, with nothing written, a project whose .factory/version is higher than this harness: use a newer harness.",
+      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, the output styles, the subagents in .claude/agents/, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, a hook file this version no longer ships is removed when it matches a shipped version and its settings entry is replaced by the new one, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. It links .agents/skills to ../.claude/skills, because Codex reads skills only from .agents/skills; a folder or another link already at .agents/skills is the project's, stays, and is reported, and nothing else in .agents/ is touched. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project. Refuses, with nothing written, a project whose .factory/version is higher than this harness: use a newer harness. Before a new version changes a project, it copies the harness files that it can replace to .factory/state/update-backup/, in place of the earlier backup, and deletes the older .factory/state/update-backup-* folders. Each factory command also deletes the scratch files in .factory/state/ of a session with no heartbeat for 7 days.",
   },
   report: {
     usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
@@ -6849,10 +7130,10 @@ const HELP = {
       "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now and where it is live, what comes next, and what only the user can do, with what you tried. The output lists each open wait of the board under needsUser, with its tried text, so the reply can say it. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply. When the project is in git, the block ends with one size line: the tracked line count, and the lines added and removed since the goal started (factory size). It also says how many open tickets are outside the brief and how many brief lines have no ticket, when .factory/brief.md exists and the count is above 0, and how many board ids are in product text (factory verify ids), when there are any.",
   },
   memory: {
-    usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | retire <id> "<why>" | show <id> | list | index | migrate',
+    usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | retire <id> "<why>" | show <id> | list | index',
     summary: "The decisions file with an index a session reads and entries it opens by id. add writes a decision; supersede replaces one; retire removes one that is no longer true.",
     detail:
-      ".factory/memory.md is three parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section and is never touched. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and always writes: 120 lines is a target, not a refusal, because a file every session reads must stay short and a decision must never be lost. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. migrate converts a file in the shape before version 14 (dated bullets) into entries, every word kept, and on a file from before version 29 moves the superseded entries to the archive once; it is a no-op on a file already in this shape. add refuses on an old-shape file and names migrate. add and supersede then list each open ticket (todo, in-progress, in-review, blocked) whose title or body has every main word of the new title, as whole words in the singular or the plural, without stop words such as no, not, the or remove. Check each one against the decision, and cancel or change the ones that it removes. With no match nothing more is printed.",
+      ".factory/memory.md is three parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. `# Try it yourself` is the person's section and is never touched. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and always writes: 120 lines is a target, not a refusal, because a file every session reads must stay short and a decision must never be lost. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. add refuses on a file in the shape before version 14 (dated bullets) and says how to convert it. add and supersede then list each open ticket (todo, in-progress, in-review, blocked) whose title or body has every main word of the new title, as whole words in the singular or the plural, without stop words such as no, not, the or remove. Check each one against the decision, and cancel or change the ones that it removes. With no match nothing more is printed.",
   },
   brief: {
     usage: 'factory brief\nfactory brief set "<the request, one need for each line>" | --file <path> [--force]\nfactory brief add "<the user\'s words>"\nfactory brief outside',
@@ -6888,7 +7169,7 @@ const HELP = {
     usage: "factory next [--as <owner>] [--session <id>] [--shared] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Lifts a pause only from the session that set it or a shell with no session id; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone.",
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then id. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone.",
   },
   ask: {
     usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
@@ -6903,10 +7184,10 @@ const HELP = {
       "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
   },
   size: {
-    usage: "factory size [--number] [--json]",
-    summary: "Count the tracked lines of the product and the lines added and removed since the goal started.",
+    usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--dry-run]",
+    summary: "Count the tracked lines of the product, and list the waste around it.",
     detail:
-      "Counts the lines of the files that git tracks, less the harness files (.factory/, .claude/, AGENTS.md, CLAUDE.md, the factory shim and the host hook folders), lock files and binary files. The first factory next of a goal records the commit it started on, and goal done clears it. --number prints the line count alone, so a milestone target can use `./factory size --number` as its score command with direction down. A `size: <command>` line in .factory/config names a command of the project: each `name: number` line of its output shows here and in the report. It runs for 30 s at most. A command that passes its limit or exits with an error shows that in one line, with the exit code and the first line of its error output, and its numbers are not shown. The CLI does not judge any of these numbers.",
+      "Counts the lines of the files that git tracks, less the harness files (.factory/, .claude/, AGENTS.md, CLAUDE.md, the factory shim and the host hook folders), lock files and binary files. The first factory next of a goal records the commit it started on, and goal done clears it. --number prints the line count alone, so a milestone target can use `./factory size --number` as its score command with direction down. A `size: <command>` line in .factory/config names a command of the project: each `name: number` line of its output shows here and in the report. It runs for 30 s at most. A command that passes its limit or exits with an error shows that in one line, with the exit code and the first line of its error output, and its numbers are not shown. The CLI does not judge any of these numbers. --waste is read-only and prints one list for each kind of waste, with a count and a size: tracked files that .gitignore excludes; proof files under .factory/artifacts/ older than 30 days that no ticket, milestone or memory entry names (a verify receipt is never one); exact copies of tracked files; tracked files over 1,500 lines; tracked binary files over 1 MB; old update backups and the scratch of dead sessions; a root README that is still the harness template. A `waste: <command>` line in .factory/config names a command of the project, such as knip or vulture: its output lines show under project checks, with the same 30 s limit and failure line as size. --clean removes only the update backups, the dead scratch and the old proof files, prints each path, and runs git rm --cached on the ignored files, which stay on disk. Everything else stays a list. A path outside .factory/state/ or .factory/artifacts/, or under a symbolic link, is never removed. --dry-run prints and removes nothing. The report has one Waste line when the count is above 0. A plain next says it one time for each goal, and proposes one clean-up ticket when a milestone is complete. It judges nothing and always exits 0.",
   },
   slot: {
     usage: "factory slot take [--as <name>] [--session <id>] | free [--as <name>] | list",
@@ -6921,10 +7202,10 @@ const HELP = {
       "limited frees each in-progress and in-review ticket of the session at once - no 30-minute wait - and writes a `## Hand-off` section into each: the time, the reset time, the note and the changed files from git status. The session is the one running the command, or --session. --until is the reset time, as an ISO time or epoch seconds. next gives a freed ticket to another session with its hand-off note, and that session takes it with ticket move <id> in-progress. When the limited session asks for work again, a ticket another session took is held there, so it gets other free work. The host hooks run this command: Claude Code's StopFailure hook on rate_limit and the Codex Stop hook. status lists the sessions at a usage limit.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--tried "<what you tried>"] [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]\nfactory ticket renumber <path>',
-    summary: "Create, list, show, move, close, release, own, record checks and evidence on, and renumber tickets.",
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--tried "<what you tried>"] [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
+    summary: "Create, list, show, move, close, release, own, and record checks and evidence on tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. renumber gives a file a fresh id and the filename to match - the repair for two files claiming one id in the same folder. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }]. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }]. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
@@ -6959,18 +7240,19 @@ function cmdHelp(positional) {
   }
 
   const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
+  // The overview is read in each session, so it names each command once, by its use. The
+  // detail is in factory help <command>.
+  const groups = { work: ["next", "ticket", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const grouped = Object.values(groups).flat();
+  groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
   const human = [
-    "factory - work items for a project, for agents and humans",
+    "factory - the work board of this project. factory help <command> for detail. Each command takes --json.",
     "",
-    ...commands.map((c) => `  ${c.name.padEnd(10)} ${c.summary}`),
+    ...Object.entries(groups).map(([group, names]) => `  ${group.padEnd(8)} ${names.join(", ")}`),
     "",
-    "Every command takes --json.",
-    `A ticket's status is its folder: ${STATUSES.join(" -> ")} is the flow, and ${PARKED.join(" and ")} sit off it.`,
-    "next never returns a cancelled, a blocked, or a person-owned ticket; a cancelled one stays on the board so the decision stays findable.",
-    `${PATHS.config} holds the mode: \`mode: local\` (a person is at the keyboard) or \`mode: cloud\` (nobody is - questions, reports and status go out through ${PATHS.outbox}, and hooks refuse AskUserQuestion and dangerous commands). Missing means local.`,
+    `Flow: ${STATUSES.join(" -> ")}. ${PARKED.join(" and ")} sit off it.`,
+    `Mode: ${PATHS.config} says mode: local or mode: cloud. Missing means local.`,
     "Exit codes: 0 ok, 2 invalid request, 3 not a factory project, 4 unexpected error.",
-    "",
-    "factory help <command> for detail.",
   ].join("\n");
 
   const stale = staleInstall(findRoot(process.cwd()));
@@ -6991,7 +7273,7 @@ function cmdHelp(positional) {
       ...(behind ? { behind } : {}),
     },
     human +
-      "\n\nWhere things live:\n" +
+      "\n\nPaths:\n" +
       Object.entries(layout())
         .map(([k, v]) => `  ${k.padEnd(11)} ${v}`)
         .join("\n") +
@@ -7056,8 +7338,8 @@ function main(argv) {
       if (sub === "show") return cmdMemoryShow(root, positional);
       if (sub === "list" || !sub) return cmdMemoryList(root);
       if (sub === "index") return cmdMemoryIndex(root);
-      if (sub === "migrate") return cmdMemoryMigrate(root);
-      return fail("bad-args", "memory takes: add, supersede, retire, show, list, index, migrate", { command: "factory help memory" });
+      if (sub === "migrate") return fail("removed", "memory migrate left in version 43.");
+      return fail("bad-args", "memory takes: add, supersede, retire, show, list, index", { command: "factory help memory" });
     }
     case "goal": {
       const root = requireRoot(flags);
@@ -7106,10 +7388,11 @@ function main(argv) {
       if (sub === "list") return cmdTicketList(root, flags);
       if (sub === "show") return cmdTicketShow(root, positional);
       if (sub === "serves") return cmdTicketServes(root, positional);
-      if (sub === "renumber") return cmdTicketRenumber(root, positional);
+      if (sub === "touches") return cmdTicketTouches(root, positional);
+      if (sub === "renumber") return fail("removed", "ticket renumber left in version 43.");
       if (sub === "checks") return cmdTicketChecks(root, positional, flags);
       if (sub === "evidence") return cmdEvidence(root, "ticket", positional);
-      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, block, serves, checks, evidence, list, show, renumber", { command: "factory help ticket" });
+      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, block, serves, touches, checks, evidence, list, show", { command: "factory help ticket" });
     }
     case "milestone": {
       const root = requireRoot(flags);

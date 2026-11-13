@@ -377,6 +377,36 @@ function decideBoard(input) {
     } catch {}
     stops += 1;
     fs.writeFileSync(bgStops, String(stops));
+    // Work that can start while the job runs is named, so the wait is not idle time. The
+    // agent gets the full list one time for each list; after that the stop is allowed.
+    const ready = [...(next?.action === "implement" && next.status === "todo" ? [{ item: next.item, title: next.title, mark: next.mark, overlaps: next.overlaps }] : []), ...(Array.isArray(next?.alsoReady) ? next.alsoReady : [])];
+    if (ready.length && remember(`ready:${ready.map((t) => t.item).join(",")}`)) {
+      const head = `Background work runs: ${jobs.map((job) => job.description || job.id).join(", ")}. This work is ready now:`;
+      const end = "Then you can stop: the job's report wakes you.";
+      const line = (t) => `- ${t.item} ${quote(t.title, 80)}`;
+      // A project that names the files of its tickets gets the list in three groups.
+      if (ready.some((t) => t.mark)) {
+        const group = (mark, text, each = line) => (ready.some((t) => t.mark === mark) ? [text, ...ready.filter((t) => t.mark === mark).map(each)] : []);
+        return {
+          kind: "push",
+          reason: [
+            head,
+            ...group("free", "Start these now, with a slot for each: ./factory slot take --as <name>."),
+            ...group("overlaps", "These wait for the ticket whose files they share:", (t) => `${line(t)} - waits for ${(t.overlaps || []).join(", ")}`),
+            ...group("unknown", "You judge these: they name no files. Start each one that touches other files than the running work, or say in one line why it waits."),
+            end,
+          ].join("\n"),
+        };
+      }
+      return {
+        kind: "push",
+        reason: [
+          head,
+          ...ready.map(line),
+          `Start each one that touches other files than the running work, with a slot for each: ./factory slot take --as <name>. For each other one, say in one line why it must wait. ${end}`,
+        ].join("\n"),
+      };
+    }
     const openWork = boardFiles["in-progress"].length + boardFiles["in-review"].length;
     if (stops >= BG_STOPS_BEFORE_NOTE && openWork) {
       return sayOnce(
@@ -384,8 +414,7 @@ function decideBoard(input) {
         "Background tasks are still running. This runtime pause is not task completion. Resume the same goal when the result arrives, collect it with the runtime's wait or result tool, verify it, and move its ticket before the final reply.",
       );
     }
-    // Work that can start while the job runs is named, so the wait is not idle time.
-    const free = [...(next?.action === "implement" && next.status === "todo" ? [{ item: next.item, title: next.title }] : []), ...(Array.isArray(next?.alsoReady) ? next.alsoReady : [])][0];
+    const free = ready[0];
     const line = waitLine(`background work: ${jobs.map((job) => job.description || job.id).join(", ")}`);
     return free ? { ...line, status: line.status.replace("No other action is needed.", `While this runs: ${free.item} ${quote(free.title, 80)}.`) } : line;
   }

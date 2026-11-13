@@ -185,6 +185,7 @@ test("a running background job is owned work, pushed again once its stated timeo
   const transcript_path = transcriptOf(WORK_LINE, started);
   const bg = { transcript_path, background_tasks: [{ id: "b1", type: "shell", status: "running", description: "e2e tests", command: "npm run e2e" }] };
 
+  assert.equal(hook(dir, bg)?.decision, "block", "B067: the ready work is listed one time");
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "a running job is a pause");
   backdate(dir, "test", 5 * 60_000);
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "inside its 10 minute timeout");
@@ -200,6 +201,7 @@ test("a background job with no stated timeout gets the default one", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   const bg = { background_tasks: [{ id: "a1", type: "subagent", status: "running", description: "build F001" }] };
+  assert.equal(hook(dir, bg)?.decision, "block", "B067: the ready work is listed one time");
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/);
   backdate(dir, "test", 59 * 60_000);
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/);
@@ -899,6 +901,7 @@ test("B062: todo work behind a running background job that is not late is still 
   assert.match(r.reason, /F001/);
   // Own work in progress with a job running is a pause, as before.
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
+  assert.match(hook(dir, bg)?.reason, /^Background work runs: dev server\. This work is ready now:\n- F002 "Two"\n/, "B067: the free ticket, one time");
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work: dev server/);
 });
 
@@ -909,6 +912,7 @@ test("B062: a job the agent checked and left running is asked about again only a
   const transcript_path = transcriptOf(WORK_LINE, started);
   const tunnel = { id: "t1", type: "shell", status: "running", description: "tunnel", command: "ssm tunnel" };
   const bg = { transcript_path, background_tasks: [tunnel] };
+  assert.equal(hook(dir, bg)?.decision, "block", "B067: the ready work is listed one time");
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/);
   backdate(dir, "test", 11 * 60_000);
   assert.equal(hook(dir, bg)?.decision, "block", "past its timeout: check it");
@@ -1198,8 +1202,56 @@ test("while a job runs, the wait line names the next free ticket", () => {
   json(["ticket", "new", "Free one"], { cwd: dir });
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
   const job = { background_tasks: [{ id: "b1", type: "subagent", status: "running", description: "build F001" }] };
+  assert.equal(hook(dir, job)?.decision, "block", "B067: the first stop gets the list of ready work");
   assert.equal(hook(dir, job)?.systemMessage, 'Waiting on background work: build F001. While this runs: F002 "Free one".');
   // With no free ticket the line is the same as before.
   json(["ticket", "move", "F002", "in-progress"], { cwd: dir, ...as("test") });
   assert.equal(hook(dir, job)?.systemMessage, "Waiting on background work: build F001. No other action is needed.");
+});
+
+// B067: while a helper builds, the main agent gets the full list of the other ready work one
+// time, with the instruction to start what touches other files. Never a loop.
+test("B067: a running job and ready work push the full list one time for each list", () => {
+  const dir = project();
+  for (const t of ["Mine", "Free one", "Free two"]) json(["ticket", "new", t], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
+  const job = { background_tasks: [{ id: "b1", type: "subagent", status: "running", description: "build F001" }] };
+  const first = hook(dir, job);
+  assert.equal(first?.decision, "block");
+  assert.equal(
+    first.reason,
+    'Background work runs: build F001. This work is ready now:\n- F002 "Free one"\n- F003 "Free two"\nStart each one that touches other files than the running work, with a slot for each: ./factory slot take --as <name>. For each other one, say in one line why it must wait. Then you can stop: the job\'s report wakes you.',
+  );
+  // After the push the stop is allowed with the wait line, and the same list never pushes again.
+  assert.equal(hook(dir, job)?.systemMessage, 'Waiting on background work: build F001. While this runs: F002 "Free one".');
+  // A new list is a new push, one time.
+  json(["ticket", "move", "F002", "in-progress"], { cwd: dir, ...as("test") });
+  assert.match(hook(dir, job)?.reason, /^Background work runs: build F001\. This work is ready now:\n- F003 "Free two"\nStart/);
+  assert.equal(hook(dir, job)?.systemMessage, 'Waiting on background work: build F001. While this runs: F003 "Free two".');
+});
+
+test("B067: with no ready work the stop hook output is the same as in version 42", () => {
+  const dir = project();
+  json(["ticket", "new", "Mine"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
+  const job = { background_tasks: [{ id: "b1", type: "subagent", status: "running", description: "build F001" }] };
+  for (let i = 0; i < 2; i++) assert.equal(JSON.stringify(hook(dir, job)), '{"systemMessage":"Waiting on background work: build F001. No other action is needed."}');
+  // No job and no work: the stop passes in silence, as before.
+  json(["ticket", "move", "F001", "done"], { cwd: dir, ...as("test") });
+  assert.equal(hook(dir), null);
+});
+
+test("B067: the decision is in the engine, so each adapter gets the same push", async () => {
+  const dir = project();
+  for (const t of ["Mine", "Free one"]) json(["ticket", "new", t], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("eng") });
+  const decide = await engine(dir);
+  const input = { ...INPUT, cwd: dir, backgroundJobs: [{ id: "b1", description: "build F001" }] };
+  const d = decide(input);
+  assert.equal(d.kind, "push");
+  assert.match(d.reason, /\n- F002 "Free one"\n/);
+  assert.equal(decide(input).kind, "allow", "one push for one list");
+  for (const adapter of [".factory/hooks/claude.mjs", ".factory/hooks/codex.mjs", ".factory/hooks/cursor.mjs", ".opencode/plugins/keep-going.js"]) {
+    assert.match(fs.readFileSync(path.join(dir, adapter), "utf8"), /engine\.mjs/, `${adapter} takes its decision from the engine`);
+  }
 });

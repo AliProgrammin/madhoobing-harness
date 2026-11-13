@@ -6,6 +6,8 @@ The rules of this project. `AGENTS.md` holds the harness rules and imports this 
 Write here what only this project needs: its commands, its secrets, its own hooks, its deploy
 steps.
 
+Content that is not product (transcripts, research, notes) goes here, outside this repo:
+
 ## Checks
 Write the command after each label. The slot comes from `./factory slot take`.
 

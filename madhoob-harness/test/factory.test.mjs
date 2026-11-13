@@ -2420,6 +2420,7 @@ test("progress resets the continuation budget, so a big build is never capped", 
 test("the hook stays silent while background work runs", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
+  assert.equal(hook(dir, { background_tasks: [{ id: "b1" }] })?.decision, "block", "B067: the ready work is listed one time");
   assert.match(hook(dir, { background_tasks: [{ id: "b1" }] })?.systemMessage, /^Waiting on background work/);
 });
 
@@ -2516,6 +2517,7 @@ test("the hook pushes a session's own in-progress ticket while no job runs", () 
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...asSession("test") });
   assert.match(hook(dir).reason, /F001 is already in in-progress/);
   assert.equal(hook(dir)?.decision, "block", "pushed again, not one nudge and silence");
+  assert.match(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] })?.reason, /^Background work runs: build F001\. This work is ready now:\n- F002 "Free"/, "B067: the free ticket, one time");
   assert.match(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] })?.systemMessage, /^Waiting on background work/, "a running build is a pause");
 });
 
@@ -2779,20 +2781,6 @@ test("memory retire takes a decision out of the index, keeps its text in the arc
   assert.match(fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8"), /### D007 /, "a rebuild keeps the archive");
 });
 
-test("memory migrate moves superseded entries that a file before version 29 keeps inline", () => {
-  const dir = project();
-  json(["memory", "add", "Keep"], { cwd: dir });
-  json(["memory", "add", "Old", "Old body."], { cwd: dir });
-  const file = path.join(dir, ".factory/memory.md");
-  const inline = fs.readFileSync(file, "utf8").replace(/^- D002 .*\n/m, "").replace("Old body.", "Old body.\n\nSuperseded by: D009");
-  fs.writeFileSync(file, inline);
-  fs.rmSync(path.join(dir, ".factory/memory-archive.md"), { force: true });
-  const r = json(["memory", "migrate"], { cwd: dir });
-  assert.equal(r.data.archived, 1);
-  assert.doesNotMatch(fs.readFileSync(file, "utf8"), /### D002 /);
-  assert.match(fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8"), /### D002 - .* - Old\n\nOld body\.\n\nSuperseded by: D009/);
-  assert.equal(json(["memory", "migrate"], { cwd: dir }).data.migrated, false, "and once only");
-});
 
 // B060: an agent can always record a decision. 120 is a target, and the CLI warns above it.
 test("the memory index warns from 100 lines, and at 120 it still writes and names memory retire", () => {
@@ -2822,29 +2810,6 @@ test("the memory index warns from 100 lines, and at 120 it still writes and name
   assert.match(run(["memory", "list"], { cwd: dir }).stdout, /122 of a target of 120 index lines/);
 });
 
-test("memory migrate turns dated bullets and dated sections into entries, keeps every word, and is a no-op after", () => {
-  const dir = project();
-  fs.writeFileSync(path.join(dir, ".factory/memory.md"), OLD_MEMORY);
-  const refused = run(["memory", "add", "New", "--json"], { cwd: dir });
-  assert.notEqual(refused.code, 0);
-  assert.match(refused.stdout, /memory-old-shape/);
-  const r = json(["memory", "migrate"], { cwd: dir });
-  assert.equal(r.data.entries, 4);
-  const text = fs.readFileSync(path.join(dir, ".factory/memory.md"), "utf8");
-  assert.match(text, /^- D001 2026-08-19 - The CLI never gates$/m);
-  assert.match(text, /^- D002 2026-08-20 - Keep the board in git so a lost terminal costs nothing$/m);
-  assert.match(text, /^- D003 2026-09-05 - Harness repair: scope and guard rails$/m);
-  assert.match(text, /A second line of the same bullet, kept\./, "continuation lines survive");
-  assert.match(text, /Because files survive\./);
-  assert.match(text, /- Never touch the user's live projects\.\n- Every proof runs in a scratch folder\./);
-  assert.match(text, /^# Try it yourself\n\n- Staging: https:\/\/staging\.example\.test\n$/m);
-  assert.match(text, /^- D004 2026-09-06 - Appended after the person's section$/m, "a dated section after the person's section is a decision block");
-  assert.ok(text.indexOf("# Try it yourself") > text.indexOf("D004 - 2026-09-06"), "and the person's section is last again");
-  assert.doesNotMatch(text, /YYYY-MM-DD/);
-  const again = json(["memory", "migrate"], { cwd: dir });
-  assert.equal(again.data.migrated, false);
-  assert.equal(json(["memory", "add", "New one"], { cwd: dir }).data.id, "D005");
-});
 
 test("the recovery hook injects the memory index and never the entries", () => {
   const dir = project();
@@ -3145,9 +3110,9 @@ test("a filename collision errors loudly instead of overwriting", () => {
   assert.match(fs.readFileSync(squatter, "utf8"), /squatter/, "nothing was overwritten");
 });
 
-// ─────────────────────────────────────────── same-folder duplicates and renumber
+// ─────────────────────────────────────────── same-folder duplicates
 
-test("a same-folder duplicate names both paths and the renumber repair", () => {
+test("a same-folder duplicate names both paths and the free id for one of them", () => {
   const dir = project();
   json(["ticket", "new", "Real"], { cwd: dir });
   fs.copyFileSync(
@@ -3159,24 +3124,9 @@ test("a same-folder duplicate names both paths and the renumber repair", () => {
   assert.equal(r.data.error.code, "duplicate-id");
   assert.match(r.data.error.message, /F001-copy\.md/);
   assert.match(r.data.error.message, /F001-real\.md/);
-  assert.match(r.data.next.command, /ticket renumber/);
+  assert.match(r.data.next.command, /^give \.factory\/tickets\/todo\/F001-real\.md the free id F002: change its id: line and its file name$/);
 });
 
-test("ticket renumber reallocates the id and heals the board", () => {
-  const dir = project();
-  json(["ticket", "new", "Real"], { cwd: dir });
-  fs.copyFileSync(
-    path.join(dir, ".factory/tickets/todo/F001-real.md"),
-    path.join(dir, ".factory/tickets/todo/F001-copy.md"),
-  );
-  const r = json(["ticket", "renumber", ".factory/tickets/todo/F001-copy.md"], { cwd: dir });
-  assert.equal(r.code, 0);
-  assert.equal(r.data.item, "F002");
-  const healed = path.join(dir, ".factory/tickets/todo/F002-copy.md");
-  assert.ok(fs.existsSync(healed));
-  assert.match(fs.readFileSync(healed, "utf8"), /^id: F002$/m);
-  assert.equal(json(["ticket", "list"], { cwd: dir }).data.count, 2, "the board is readable again");
-});
 
 test("the cross-folder duplicate keeps the wrong-folder repair", () => {
   const dir = project();
@@ -4545,7 +4495,7 @@ test("create and init write mode: local, and help names the file and the modes",
   const help = json(["help"], { cwd: dir });
   assert.equal(help.data.layout.config, ".factory/config");
   assert.deepEqual(help.data.modes.values, ["local", "cloud"]);
-  assert.match(run(["help"], { cwd: dir }).stdout, /\.factory\/config holds the mode: `mode: local`.*`mode: cloud`.*Missing means local/);
+  assert.match(run(["help"], { cwd: dir }).stdout, /\.factory\/config says mode: local or mode: cloud\. Missing means local/);
   assert.match(json(["help", "ticket"]).data.usage, /ticket wait <id> "<what you need from the user> - default: <what you do>" \[--tried "<what you tried>"\] \[--to requester\|admin\]/);
 });
 
@@ -4817,4 +4767,25 @@ test("a supersede that crashed between the archive and memory.md loses no live d
   json(["memory", "add", "Unrelated"], { cwd: dir });
   assert.equal(json(["memory", "show", "D001"], { cwd: dir }).data.supersededBy, null, "D001 does not point at the unrelated D003");
   assert.doesNotMatch(fs.readFileSync(path.join(dir, ".factory/memory-archive.md"), "utf8"), /D001/);
+});
+
+// C037: two one-time commands left in version 43, and the help overview is short.
+test("C037: memory migrate and ticket renumber say in one line that they left", () => {
+  const dir = project();
+  for (const args of [["memory", "migrate"], ["ticket", "renumber", "x.md"]]) {
+    const r = run(args, { cwd: dir });
+    assert.equal(r.code, 2);
+    assert.equal(r.stderr, `error: ${args.slice(0, 2).join(" ")} left in version 43.\n`);
+  }
+  fs.writeFileSync(path.join(dir, ".factory/memory.md"), OLD_MEMORY);
+  const old = run(["memory", "add", "New"], { cwd: dir });
+  assert.equal(old.code, 2);
+  assert.match(old.stderr, /### D001 - <date> - <title>.*memory index/);
+});
+
+test("C037: the help overview names each command and each path in at most 1731 bytes", () => {
+  const r = run(["help"]);
+  assert.ok(Buffer.byteLength(r.stdout) <= 1731, `${Buffer.byteLength(r.stdout)} bytes`);
+  for (const c of json(["help"]).data.commands) assert.match(r.stdout, new RegExp(`\\b${c.name}\\b`), c.name);
+  for (const p of Object.values(json(["help"]).data.layout)) assert.ok(r.stdout.includes(p), p);
 });

@@ -203,7 +203,7 @@ test("F064: help names the target commands", () => {
   assert.match(r.stdout, /factory target run <milestone>/);
   assert.match(r.stdout, /factory target show/);
   assert.match(r.stdout, /factory target reset/);
-  assert.match(run(["help"], { cwd: os.tmpdir() }).stdout, /\n  target +/);
+  assert.match(run(["help"], { cwd: os.tmpdir() }).stdout, /\n  measure +verify, target, size\n/);
 });
 
 // ─────────────────────────────────────────── F065: plateau, regression, target changed, run cap
