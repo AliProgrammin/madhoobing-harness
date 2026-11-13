@@ -54,3 +54,10 @@ Its open tickets: B009, B010, B012 and C007 still occur with the current CLI, an
 ## Commits
 
 - cfba2b8 F100 F101 F102 C038 F103 B070 C039 C040 board: the tickets for the rest of the plan
+- 04cd0ba C039 memory: retire 22 decisions that are no longer true and rewrite 11 to match the code
+- dda38c6 C039 record: remove the old app board, move its true decisions to the root, correct the READMEs, give web previews the Plannotator settings cookies
+- 0ef0834 C039 board: Done when list checked; editor check 174 pass, harness suite 706 pass, app unit tests 210 pass
+
+## Checks
+
+- 2026-11-13 green: cd madhoobing-harness-ui && nice npm run typecheck (exit 0), cd madhoobing-harness-ui && nice npx vitest run --minWorkers=1 --maxWorkers=4 (exit 0, 210 tests), factory verify run --heavy editor-check (exit 0, 174 checks), npm test at the root on HEAD dda38c6 in a clean worktree (exit 0, 706 tests)
