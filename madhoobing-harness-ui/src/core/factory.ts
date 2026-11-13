@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, Evidence, Handy, HandyNote, Milestone, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
+import type { Behind, Board, Evidence, Handy, HandyNote, Milestone, PlanReview, ProjectState, Status, Ticket, UpdateReport } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { host } from './host.js'
 import { realInside } from './files.js'
@@ -152,10 +152,11 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy] = await Promise.all([
+  const [tickets, milestones, handy, review] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
+    readReview(dir),
   ])
   let next = null
   try {
@@ -169,9 +170,35 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, review, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, handy, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, review, board: boardOf(tickets), next }
+}
+
+/** The plan review that waits for the user. The plan-review skill writes
+ *  `.factory/state/review.json` while the review is open and deletes it at the end. A
+ *  process that died leaves the file behind, so the file counts only while its pid lives.
+ *  The url opens in the app, so it must be a page on this machine. */
+export async function readReview(dir: string): Promise<PlanReview | null> {
+  try {
+    const data = JSON.parse(await fs.readFile(path.join(dir, FACTORY_DIR, 'state', 'review.json'), 'utf8'))
+    const url = new URL(String(data?.url))
+    if (url.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(url.hostname)) return null
+    if (!Number.isInteger(data.pid) || data.pid <= 0 || !alive(data.pid)) return null
+    return { url: url.href, title: String(data.title || 'Plan') }
+  } catch {
+    return null
+  }
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err: any) {
+    // EPERM: the process lives, but another user owns it.
+    return err?.code === 'EPERM'
+  }
 }
 
 /** How to try the project, and the whole of credentials.md, as one list where every note

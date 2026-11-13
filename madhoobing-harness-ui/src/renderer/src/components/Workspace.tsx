@@ -30,7 +30,7 @@ const TABS: [Tab, string, string][] = [
 const askedBehind = new Set<string>()
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { tab, states, set } = useStore()
+  const { tab, states, set, openInBrowser } = useStore()
   const state = states[project.id]
   const handy = state?.handy
   const [notes, setNotes] = useState(false)
@@ -95,6 +95,17 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           <div className="spacer" />
           {/* The queue, where the project can see it. The cards it points at are on the
               board, so pressing it goes there. */}
+          {state?.review && (
+            <span
+              className="chip chip-live"
+              title={`Plan ready for review: ${state.review.title}`}
+              onClick={() => void openInBrowser(state.review!.url, project.id)}
+              role="button"
+            >
+              <span className="dot dot-wait" />
+              plan review
+            </span>
+          )}
           {review > 0 && (
             <span
               className="chip chip-live"

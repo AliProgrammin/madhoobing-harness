@@ -14,6 +14,10 @@ export function attentionOf(projects: Project[], states: Record<string, ProjectS
         meta: `${p.name} · ${pane?.title ?? 'pane'} blocked`, ticket: state.next?.item ?? null,
       })
     }
+    if (state.review) {
+      out.push({ id: `${p.id}:plan`, projectId: p.id, kind: 'plan', title: `Plan ready for review: ${state.review.title}`,
+        meta: `${p.name} · plan review`, ticket: null, url: state.review.url })
+    }
     for (const t of state.tickets.filter((t) => t.status === 'in-review')) {
       out.push({ id: `${p.id}:${t.id}`, projectId: p.id, kind: 'review', title: t.title,
         meta: `${p.name} · ${t.id} in review`, ticket: t.id })

@@ -244,6 +244,12 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
               harness behind
             </span>
           )}
+          {state?.review && (
+            <span className="need-pill" title={state.review.title}>
+              <Icon name="file" size={11} />
+              plan review
+            </span>
+          )}
           {review > 0 && (
             <span className="need-pill">
               <Icon name="bolt" size={11} />
@@ -349,7 +355,7 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
 }
 
 export function Dashboard(): React.JSX.Element {
-  const { projects, states, attention, view, filter, set, open, addProject, scanProjects } = useStore()
+  const { projects, states, attention, view, filter, set, open, openInBrowser, addProject, scanProjects } = useStore()
   const shown = filter ? projects.filter((p) => p.id === filter) : projects
   const list = Object.values(states)
   const working = list.filter((s) => s.agent === 'working').length
@@ -459,7 +465,7 @@ export function Dashboard(): React.JSX.Element {
                 return (
                   <div className="attn-card" key={a.id}>
                     <span className="attn-icon">
-                      <Icon name={a.kind === 'review' ? 'eye' : 'ask'} size={15} />
+                      <Icon name={a.kind === 'review' ? 'eye' : a.kind === 'plan' ? 'file' : 'ask'} size={15} />
                     </span>
                     <span className="attn-body">
                       <div className="attn-title">{a.title}</div>
@@ -471,7 +477,11 @@ export function Dashboard(): React.JSX.Element {
                     <span className="attn-actions">
                       <button
                         className="btn btn-sm btn-primary"
-                        onClick={() => void open(a.projectId, a.kind === 'review' ? 'artifacts' : 'board')}
+                        onClick={() =>
+                          void (a.url
+                            ? openInBrowser(a.url, a.projectId)
+                            : open(a.projectId, a.kind === 'review' ? 'artifacts' : 'board'))
+                        }
                       >
                         {a.kind === 'review' ? 'Look' : 'Open'}
                       </button>
@@ -591,8 +601,10 @@ function Table({ projects }: { projects: Project[] }): React.JSX.Element {
                 <span className="chip">{p.kind}</span>
               </td>
               <td>
-                {board.review ? (
-                  <span className="need-pill">{board.review} in review</span>
+                {s?.review || board.review ? (
+                  <span className="need-pill">
+                    {[s?.review && 'plan review', board.review && `${board.review} in review`].filter(Boolean).join(', ')}
+                  </span>
                 ) : (
                   <span className="dim3">—</span>
                 )}

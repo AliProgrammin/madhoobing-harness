@@ -115,9 +115,17 @@ export interface ProjectState {
   /** Every agent that could take the freed work is at its limit: the app waits for the
    *  earliest reset, null when no reset time is known. */
   limitWait?: { until: string | null } | null
+  /** A plan review that is open now and waits for the user. */
+  review?: PlanReview | null
 }
 
-export type AttentionKind = 'blocked' | 'review' | 'question'
+/** What `.factory/state/review.json` says, once its process is alive and its url is local. */
+export interface PlanReview {
+  url: string
+  title: string
+}
+
+export type AttentionKind = 'blocked' | 'review' | 'question' | 'plan'
 
 export interface Attention {
   id: string
@@ -126,6 +134,8 @@ export interface Attention {
   title: string
   meta: string
   ticket: string | null
+  /** The page to open, for a plan review. */
+  url?: string
 }
 
 export interface FileNode {
