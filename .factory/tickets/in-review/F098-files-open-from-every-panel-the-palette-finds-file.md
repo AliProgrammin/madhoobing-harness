@@ -29,3 +29,8 @@ Board, Artifacts and Source Control do not open files in the editor, and the pal
 ## Commits
 
 - fee1fb7 B067 F094 F095 F096 B068 C037 F097 F098 board: milestone M22, the plan and its first tickets; decisions D157 to D159
+- 179e4c8 F097 F098 Editor: Problems and Output panel from the project checks; files open from every panel; palette finds files; live file tree; warning toast; Lavish panel removed
+
+## Checks
+
+- 2026-11-13 green: npm run typecheck (exit 0); npx vitest run (34 files, 209 tests, exit 0); node scripts/editor-check.mjs (174 checks, desktop and web, exit 0); node scripts/e2e.mjs (25/25, exit 0)
