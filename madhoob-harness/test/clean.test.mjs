@@ -158,7 +158,7 @@ test("F095: size --waste is read-only and lists each kind with a count and a siz
   assert.ok(r.data.bytes > 1_100_000);
   const text = run(["size", "--waste"], dir).stdout;
   assert.match(text, /^waste {2}7 files, 1\.1 MB$/m);
-  assert.match(text, /^ {2}tracked files that \.gitignore excludes: 1, 0\.0 MB\n {4}out\/build\.txt$/m);
+  assert.match(text, /^ {2}tracked files that \.gitignore excludes: 1, 0\.0 MB\n {4}out\/build\.txt\n {4}A file added with git add -f can be intended\. Untrack one by hand: git rm --cached <path>$/m);
   assert.match(text, /^ {2}exact copies of tracked files: 1, 0\.0 MB\n {4}src\/copy-of-a\.js {2}\(same as src\/a\.js\)$/m);
   assert.equal(git("status", "--porcelain"), before, "nothing changed");
   assert.ok(fs.existsSync(path.join(dir, ".factory/artifacts/old-shot.png")));
@@ -176,30 +176,93 @@ test("F095: a waste: command of the project joins the list under project checks,
   assert.match(slow.stdout, /the waste command passed its limit of 0\.3 s/);
 });
 
-test("F095: size --clean removes only backups, dead scratch and old proofs, untracks ignored files, and --dry-run removes nothing", () => {
+test("B069: size --clean removes nothing without --yes, never untracks a file, and --yes removes only backups, dead scratch and untracked old proofs", () => {
   const { dir, git } = wasteful();
   // A link inside the artifacts folder that points out of the project, aged like an old proof.
   const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "clean-outside-"));
   write(path.join(outsideDir, "old.png"), "keep\n");
   age(path.join(outsideDir, "old.png"), 40);
   fs.symlinkSync(outsideDir, path.join(dir, ".factory/artifacts/linked-out"));
-  const dry = run(["size", "--clean", "--dry-run"], dir);
-  assert.equal(dry.code, 0);
-  assert.match(dry.stdout, /^would remove, nothing removed:\n {2}\.factory\/state\/update-backup-2026-11-13-v41\n {2}\.factory\/artifacts\/old-shot\.png\nwould run git rm --cached, the files stay on disk:\n {2}out\/build\.txt\n/);
-  assert.ok(fs.existsSync(path.join(dir, ".factory/artifacts/old-shot.png")));
-  assert.ok(fs.existsSync(path.join(dir, ".factory/state/update-backup-2026-11-13-v41")));
-  assert.match(git("ls-files", "out"), /build\.txt/);
-  const r = json(["size", "--clean"], dir);
+  const head = /^size --clean would remove 2 paths, 0\.0 MB: old update backups, dead scratch, and old proof files that git does not track and nothing links to\. It never removes a tracked file and never untracks one\.\n {2}\.factory\/state\/update-backup-2026-11-13-v41\n {2}\.factory\/artifacts\/old-shot\.png\nNothing is removed\. \.\/factory size --clean --yes removes these\.\n/;
+  for (const args of [["size", "--clean"], ["size", "--clean", "--dry-run"], ["size", "--clean", "--yes", "--dry-run"]]) {
+    const dry = run(args, dir);
+    assert.equal(dry.code, 0);
+    assert.match(dry.stdout, head, args.join(" "));
+    assert.ok(fs.existsSync(path.join(dir, ".factory/artifacts/old-shot.png")));
+    assert.ok(fs.existsSync(path.join(dir, ".factory/state/update-backup-2026-11-13-v41")));
+  }
+  const r = json(["size", "--clean", "--yes"], dir);
   assert.equal(r.code, 0);
+  assert.equal(r.data.dryRun, false);
   assert.deepEqual(r.data.removed, [".factory/state/update-backup-2026-11-13-v41", ".factory/artifacts/old-shot.png"]);
-  assert.deepEqual(r.data.untracked, ["out/build.txt"]);
-  assert.ok(!fs.existsSync(path.join(dir, ".factory/artifacts/old-shot.png")));
-  assert.equal(git("ls-files", "out"), "", "untracked");
-  assert.ok(fs.existsSync(path.join(dir, "out/build.txt")), "and still on disk");
-  for (const kept of ["src/copy-of-a.js", "src/long.js", "assets/big.bin", "README.md", ".factory/artifacts/linked-shot.png", ".factory/artifacts/verify-v1.json"]) {
+  assert.match(run(["size", "--clean", "--yes"], dir).stdout, /^size --clean removed 0 paths, 0\.0 MB:/);
+  assert.match(git("ls-files", "out"), /build\.txt/, "a tracked ignored file stays tracked");
+  for (const kept of ["src/copy-of-a.js", "src/long.js", "assets/big.bin", "README.md", "out/build.txt", ".factory/artifacts/linked-shot.png", ".factory/artifacts/verify-v1.json"]) {
     assert.ok(fs.existsSync(path.join(dir, kept)), `${kept} stays a list`);
   }
   assert.equal(fs.readFileSync(path.join(outsideDir, "old.png"), "utf8"), "keep\n", "a delete never follows a link out");
+});
+
+test("B069: a link to a proof file or to a folder above it keeps it, and a tracked old proof is listed and never removed", () => {
+  const { dir, git } = project({ git: true });
+  const art = (rel) => path.join(dir, ".factory/artifacts", rel);
+  for (const rel of ["editor/run1/shot.png", "plan-linked.txt", "memory-linked.txt", "archive-linked.txt", "tracked-old.txt", "lonely.txt", "editorial.txt", "edit/x.txt"]) {
+    write(art(rel));
+    age(art(rel), 40);
+  }
+  json(["ticket", "new", "Editor"], dir);
+  fs.appendFileSync(path.join(dir, ".factory/tickets/todo/F001-editor.md"), "\nProof in .factory/artifacts/editor/ for each run.\n");
+  write(path.join(dir, ".factory/plans/plan.md"), "See .factory/artifacts/plan-linked.txt\n");
+  fs.appendFileSync(path.join(dir, ".factory/memory.md"), "\nmemory-linked.txt\n");
+  write(path.join(dir, ".factory/memory-archive.md"), "archive-linked.txt\n");
+  git("add", "-f", ".factory/artifacts/tracked-old.txt");
+  git("commit", "-qm", "F001 proof");
+  age(art("tracked-old.txt"), 40);
+  const proofs = json(["size", "--waste"], dir).data.kinds.proofs;
+  assert.deepEqual(proofs.map((p) => [p.path, p.note || ""]), [
+    [".factory/artifacts/edit/x.txt", ""],
+    [".factory/artifacts/editorial.txt", ""],
+    [".factory/artifacts/lonely.txt", ""],
+    [".factory/artifacts/tracked-old.txt", "tracked: remove it with git if you do not need it"],
+  ], "a folder link covers each file below it, and a folder name inside another name is no link");
+  assert.match(run(["size", "--waste"], dir).stdout, /\.factory\/artifacts\/tracked-old\.txt {2}\(tracked: remove it with git if you do not need it\)/);
+  assert.deepEqual(json(["size", "--clean", "--yes"], dir).data.removed, [".factory/artifacts/edit/x.txt", ".factory/artifacts/editorial.txt", ".factory/artifacts/lonely.txt"]);
+  assert.ok(fs.existsSync(art("tracked-old.txt")) && fs.existsSync(art("editor/run1/shot.png")));
+});
+
+test("B069: the stop hook and next --peek give the same output with waste present", () => {
+  const { dir, git } = wasteful();
+  json(["ticket", "move", "F001", "in-progress"], dir, { FACTORY_SESSION: "test" });
+  const transcript = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "b069-")), "t.jsonl");
+  fs.writeFileSync(transcript, JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "./factory next --json" } }] } }) + "\n");
+  const look = () => {
+    for (const f of fs.readdirSync(path.join(dir, ".factory/state")).filter((n) => n.startsWith("keep-going"))) fs.rmSync(path.join(dir, ".factory/state", f));
+    const hook = (extra) => execFileSync(process.execPath, [path.join(dir, ".factory/hooks/claude.mjs")], {
+      input: JSON.stringify({ session_id: "test", cwd: dir, transcript_path: transcript, ...extra }), encoding: "utf8", env: cleanEnv(),
+    });
+    return [hook({ background_tasks: [{ id: "b1", type: "subagent", status: "running", description: "build F001" }] }), hook({}), run(["next", "--peek"], dir).stdout, run(["next", "--peek", "--json"], dir).stdout];
+  };
+  const withWaste = look();
+  assert.ok(json(["size", "--waste"], dir).data.count > 0);
+  for (const rel of ["src/copy-of-a.js", "src/long.js", "assets/big.bin", "out/build.txt", "README.md"]) git("rm", "-q", rel);
+  git("commit", "-qm", "F000 clean");
+  json(["size", "--clean", "--yes"], dir);
+  assert.equal(json(["size", "--waste"], dir).data.count, 0);
+  assert.deepEqual(look(), withWaste);
+  assert.equal(withWaste[0], '{"systemMessage":"Waiting on background work: build F001. No other action is needed."}\n');
+});
+
+test("B069: verify ids does not read the harness files of a project", () => {
+  const { dir, git } = project({ git: true });
+  const id = json(["ticket", "new", "A ticket"], dir).data.item;
+  write(path.join(dir, "sub/.factory/cli.mjs"), `const a = "${id}";\n`);
+  write(path.join(dir, "sub/.factory/hooks/engine.mjs"), `const a = "${id}";\n`);
+  write(path.join(dir, "src/app.js"), `const a = "${id}";\n`);
+  git("add", "-A");
+  git("commit", "-qm", "F001 code");
+  fs.appendFileSync(path.join(dir, ".factory/cli.mjs"), `const extra = "${id}";\n`);
+  git("add", "-f", ".factory/cli.mjs");
+  assert.deepEqual(json(["verify", "ids"], dir).data.found.map((f) => f.file), ["src/app.js"]);
 });
 
 test("F095: report has one Waste line; next says it one time for each goal and proposes a clean-up when a milestone is complete", () => {
@@ -214,7 +277,7 @@ test("F095: report has one Waste line; next says it one time for each goal and p
   json(["ticket", "move", "F001", "in-progress"], dir);
   json(["ticket", "move", "F001", "done"], dir);
   const done = run(["next"], dir);
-  assert.match(done.stdout, /\n\nWaste: 7 files, 1\.1 MB: \.\/factory size --waste\n {2}M1 is complete\. Propose this ticket to the user: \.\/factory ticket new "Clean the waste of the project" --type chore\n {2}Done when:\n {2}- \[ \] \.\/factory size --clean ran/);
+  assert.match(done.stdout, /\n\nWaste: 7 files, 1\.1 MB: \.\/factory size --waste\n {2}M1 is complete\. Propose this ticket to the user: \.\/factory ticket new "Clean the waste of the project" --type chore\n {2}Done when:\n {2}- \[ \] \.\/factory size --clean --yes ran/);
   assert.equal(json(["next"], dir).data.waste, undefined, "proposed one time");
   assert.equal(fs.readdirSync(path.join(dir, ".factory/tickets/todo")).filter((f) => f.endsWith(".md")).length, 0, "next creates no ticket");
   // goal done ends the goal; the next goal hears the line again.

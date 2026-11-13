@@ -205,7 +205,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes"].includes(name)) {
       flags[name] = true;
     } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file", "touches"].includes(name)) {
       const value = argv[++i];
@@ -1939,13 +1939,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "43";
+const VERSION = "44";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  44: "size --clean never untracks a file and removes nothing without --yes; a link to a proof file or its folder keeps it, and a tracked proof is only listed; verify ids skips the harness files of a project.",
   43: "The stop hook gives the full list of ready work one time while a helper runs, and a ticket can name the files it touches; help is shorter and memory migrate and ticket renumber left; update keeps one backup and dead scratch goes; size --waste lists the waste and size --clean removes what is safe; verify ids reads string literals; each review gets its own port.",
   42: "Work outside the brief waits for the user's yes: next asks and the stop hook names the ask; brief add and ticket serves; the size command has a 30 s limit and a failed run is named; verify ids leaves out milestone ids and names bad paths; a decision matches singular and plural words.",
   41: "The brief is a file and each ticket names the line it serves; size is a number in the report and a target can shrink it; a new decision lists the open tickets that name it; verify ids finds board ids in product text; a stopped helper agent does not stop the goal.",
@@ -6056,7 +6057,7 @@ function wasteOnce(root, milestones, tickets) {
       cleanup: {
         title,
         doneWhen: [
-          `${FACTORY} size --clean ran, and the ticket names each path that it removed.`,
+          `${FACTORY} size --clean --yes ran, and the ticket names each path that it removed.`,
           `Each other list of ${FACTORY} size --waste is empty, or the ticket says why each item stays.`,
         ],
         hint: `${complete.join(", ")} ${complete.length === 1 ? "is" : "are"} complete. Propose this ticket to the user: ${FACTORY} ticket new "${title}" --type chore`,
@@ -6863,30 +6864,37 @@ function bytesOf(full) {
   }
 }
 
-/** Proof files nothing links to. A verify receipt is left out: the push reminder reads it. */
+/** Old proof files that nothing links to. A link names the file, or a folder above it inside
+ *  the artifacts folder. A verify receipt is left out: the push reminder reads it. A file that
+ *  git tracks is marked, because only git can remove it for good. */
 function oldProofs(root) {
   const links = [];
-  for (const dir of [PATHS.tickets, PATHS.milestones]) {
-    const walk = (full) => {
-      for (const e of fs.existsSync(full) ? fs.readdirSync(full, { withFileTypes: true }) : []) {
-        if (e.isDirectory()) walk(path.join(full, e.name));
-        else if (e.name.endsWith(".md")) links.push(fs.readFileSync(path.join(full, e.name), "utf8"));
+  const read = (full, all) => {
+    for (const e of fs.existsSync(full) ? fs.readdirSync(full, { withFileTypes: true }) : []) {
+      if (e.isDirectory()) read(path.join(full, e.name), all);
+      else if (e.isFile() && (all || e.name.endsWith(".md"))) {
+        const text = fs.readFileSync(path.join(full, e.name), "utf8");
+        if (!text.includes("\0")) links.push(text);
       }
-    };
-    walk(path.join(root, dir));
-  }
-  for (const file of [PATHS.memory, PATHS.memoryArchive]) if (fs.existsSync(path.join(root, file))) links.push(fs.readFileSync(path.join(root, file), "utf8"));
-  const text = links.join("\n");
-  const found = [];
-  const walk = (rel) => {
-    const full = path.join(root, rel);
-    for (const e of fs.readdirSync(full, { withFileTypes: true })) {
-      const r = `${rel}${e.name}`;
-      if (e.isDirectory()) walk(`${r}/`);
-      else if (e.isFile() && e.name !== ".gitkeep" && !/^verify-[^/]+\.json$/.test(e.name) && Date.now() - fs.lstatSync(path.join(root, r)).mtimeMs >= PROOF_AGE_MS && !text.includes(e.name)) found.push(r);
     }
   };
-  if (fs.existsSync(path.join(root, PATHS.artifacts))) walk(PATHS.artifacts);
+  read(path.join(root, PATHS.tickets), false);
+  read(path.join(root, PATHS.milestones), false);
+  read(path.join(root, PATHS.plans), true);
+  for (const file of [PATHS.memory, PATHS.memoryArchive]) if (fs.existsSync(path.join(root, file))) links.push(fs.readFileSync(path.join(root, file), "utf8"));
+  const text = links.join("\n");
+  const names = (p) => new RegExp(`${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`).test(text);
+  const tracked = new Set(gitIn(root, "ls-files", "-z", "--", PATHS.artifacts).stdout.split("\0").filter(Boolean));
+  const found = [];
+  const walk = (rel, linked) => {
+    for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+      const r = `${rel}${e.name}`;
+      if (e.isDirectory()) walk(`${r}/`, linked || names(r));
+      else if (e.isFile() && e.name !== ".gitkeep" && !/^verify-[^/]+\.json$/.test(e.name) && !linked && !text.includes(e.name) &&
+        Date.now() - fs.lstatSync(path.join(root, r)).mtimeMs >= PROOF_AGE_MS) found.push({ path: r, tracked: tracked.has(r) });
+    }
+  };
+  if (fs.existsSync(path.join(root, PATHS.artifacts))) walk(PATHS.artifacts, false);
   return found;
 }
 
@@ -6897,7 +6905,7 @@ function projectWaste(root) {
   const item = (rel, note) => ({ path: rel, bytes: bytesOf(path.join(root, rel)), ...(note ? { note } : {}) });
   const kinds = Object.fromEntries(Object.keys(WASTE_KINDS).map((k) => [k, []]));
   kinds.ignored = lsIgnored.stdout.split("\0").filter(Boolean).map((rel) => item(rel));
-  kinds.proofs = oldProofs(root).map((rel) => item(rel));
+  kinds.proofs = oldProofs(root).map((p) => ({ ...item(p.path, p.tracked ? "tracked: remove it with git if you do not need it" : ""), tracked: p.tracked }));
   // The product files, as size counts them: no harness files and no lock files.
   const only = ["--", ".", ...HARNESS_PATHS.map((p) => `:(exclude)${p}`), ...LOCK_FILES.map((g) => `:(glob,exclude)**/${g}`)];
   const EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
@@ -6943,22 +6951,21 @@ function cmdWaste(root, flags) {
   const waste = projectWaste(root);
   if (!waste) fail("not-a-repository", "size --waste needs a git repository: it reads what git tracks", { command: "git init" });
   if (flags.clean) {
-    DRY_RUN = Boolean(flags["dry-run"]);
+    // One call by mistake removes nothing: without --yes, clean only prints.
+    DRY_RUN = !flags.yes || Boolean(flags["dry-run"]);
+    const items = [...waste.kinds.scratch, ...waste.kinds.proofs.filter((it) => !it.tracked)];
+    const bytes = items.reduce((n, i) => n + i.bytes, 0);
     const removed = [];
-    for (const it of [...waste.kinds.scratch, ...waste.kinds.proofs]) {
+    for (const it of items) {
       const folder = it.path.startsWith(PATHS.state) ? PATHS.state : PATHS.artifacts;
       if (removeInside(root, folder, path.relative(path.join(root, folder), path.join(root, it.path)))) removed.push(it.path);
     }
-    const untracked = waste.kinds.ignored.map((it) => it.path);
-    if (untracked.length && !DRY_RUN) {
-      const r = spawnSync("git", ["rm", "--cached", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], { cwd: root, encoding: "utf8", input: untracked.join("\0"), env: { ...process.env, GIT_LITERAL_PATHSPECS: "1" } });
-      if (r.status !== 0) fail("git-rm-failed", `git rm --cached failed: ${String(r.stderr).trim()}`);
-    }
+    const head = `size --clean ${DRY_RUN ? "would remove" : "removed"} ${plural(removed.length, "path")}, ${megabytes(bytes)}: old update backups, dead scratch, and old proof files that git does not track and nothing links to. It never removes a tracked file and never untracks one.`;
     return out(
-      { status: "ok", command: "size --clean", dryRun: DRY_RUN, removed, untracked },
-      (DRY_RUN ? "would remove, nothing removed:" : "removed:") + (removed.length ? removed.map((p) => `\n  ${p}`).join("") : " nothing") +
-        (untracked.length ? `\n${DRY_RUN ? "would run" : "ran"} git rm --cached, the files stay on disk:` + untracked.map((p) => `\n  ${p}`).join("") : "") +
-        "\nThe other kinds stay a list: ./factory size --waste",
+      { status: "ok", command: "size --clean", dryRun: DRY_RUN, removed, bytes },
+      head + removed.map((p) => `\n  ${p}`).join("") +
+        (DRY_RUN ? `\nNothing is removed. ${FACTORY} size --clean --yes removes these.` : "") +
+        `\nThe other kinds stay a list: ${FACTORY} size --waste`,
     );
   }
   const extra = projectCommand(root, "waste");
@@ -6967,10 +6974,11 @@ function cmdWaste(root, flags) {
     `waste  ${plural(waste.count, "file")}, ${megabytes(waste.bytes)}` +
       Object.entries(WASTE_KINDS).map(([k, label]) => {
         const items = waste.kinds[k];
-        return `\n  ${label}: ${items.length}, ${megabytes(items.reduce((n, i) => n + i.bytes, 0))}` + items.map((i) => `\n    ${i.path}${i.note ? `  (${i.note})` : ""}`).join("");
+        return `\n  ${label}: ${items.length}, ${megabytes(items.reduce((n, i) => n + i.bytes, 0))}` + items.map((i) => `\n    ${i.path}${i.note ? `  (${i.note})` : ""}`).join("") +
+          (k === "ignored" && items.length ? "\n    A file added with git add -f can be intended. Untrack one by hand: git rm --cached <path>" : "");
       }).join("") +
       (extra ? `\n  project checks: ${extra.command}` + (extra.failed ? `\n    ${extra.failed}${extra.stderr ? `: ${extra.stderr}` : ""}` : "") + (extra.timedOut ? "" : extra.lines.map((l) => `\n    ${l}`).join("")) : "") +
-      `\n  ${FACTORY} size --clean removes the update backups, the dead scratch and the old proof files, and untracks the ignored files. --dry-run shows it first.`,
+      `\n  ${FACTORY} size --clean shows what it removes: the update backups, the dead scratch and the old proof files that git does not track. --yes removes them.`,
   );
 }
 
@@ -7033,7 +7041,8 @@ function productTextIds(root) {
   const tracked = gitIn(root, "ls-files", "-z", "--", ".", ...HARNESS_PATHS.map((p) => `:(exclude)${p}`));
   for (const rel of tracked.status === 0 ? tracked.stdout.split("\0").filter(Boolean) : []) {
     const lang = Object.values(SOURCE_LANGS).find((l) => l.exts.includes(path.extname(rel)));
-    if (!lang || read.has(rel) || isTestPath(rel)) continue;
+    // The harness files of a project inside this one are not its product either.
+    if (!lang || read.has(rel) || isTestPath(rel) || rel.split("/").includes(HOME)) continue;
     let text;
     try {
       text = fs.readFileSync(path.join(root, rel), "utf8");
@@ -7184,10 +7193,10 @@ const HELP = {
       "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
   },
   size: {
-    usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--dry-run]",
+    usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
     summary: "Count the tracked lines of the product, and list the waste around it.",
     detail:
-      "Counts the lines of the files that git tracks, less the harness files (.factory/, .claude/, AGENTS.md, CLAUDE.md, the factory shim and the host hook folders), lock files and binary files. The first factory next of a goal records the commit it started on, and goal done clears it. --number prints the line count alone, so a milestone target can use `./factory size --number` as its score command with direction down. A `size: <command>` line in .factory/config names a command of the project: each `name: number` line of its output shows here and in the report. It runs for 30 s at most. A command that passes its limit or exits with an error shows that in one line, with the exit code and the first line of its error output, and its numbers are not shown. The CLI does not judge any of these numbers. --waste is read-only and prints one list for each kind of waste, with a count and a size: tracked files that .gitignore excludes; proof files under .factory/artifacts/ older than 30 days that no ticket, milestone or memory entry names (a verify receipt is never one); exact copies of tracked files; tracked files over 1,500 lines; tracked binary files over 1 MB; old update backups and the scratch of dead sessions; a root README that is still the harness template. A `waste: <command>` line in .factory/config names a command of the project, such as knip or vulture: its output lines show under project checks, with the same 30 s limit and failure line as size. --clean removes only the update backups, the dead scratch and the old proof files, prints each path, and runs git rm --cached on the ignored files, which stay on disk. Everything else stays a list. A path outside .factory/state/ or .factory/artifacts/, or under a symbolic link, is never removed. --dry-run prints and removes nothing. The report has one Waste line when the count is above 0. A plain next says it one time for each goal, and proposes one clean-up ticket when a milestone is complete. It judges nothing and always exits 0.",
+      "Counts the lines of the files that git tracks, less the harness files (.factory/, .claude/, AGENTS.md, CLAUDE.md, the factory shim and the host hook folders), lock files and binary files. The first factory next of a goal records the commit it started on, and goal done clears it. --number prints the line count alone, so a milestone target can use `./factory size --number` as its score command with direction down. A `size: <command>` line in .factory/config names a command of the project: each `name: number` line of its output shows here and in the report. It runs for 30 s at most. A command that passes its limit or exits with an error shows that in one line, with the exit code and the first line of its error output, and its numbers are not shown. The CLI does not judge any of these numbers. --waste is read-only and prints one list for each kind of waste, with a count and a size: tracked files that .gitignore excludes; proof files under .factory/artifacts/ older than 30 days that no ticket, milestone or memory entry names (a verify receipt is never one); exact copies of tracked files; tracked files over 1,500 lines; tracked binary files over 1 MB; old update backups and the scratch of dead sessions; a root README that is still the harness template. A `waste: <command>` line in .factory/config names a command of the project, such as knip or vulture: its output lines show under project checks, with the same 30 s limit and failure line as size. A proof file is linked when a ticket, a milestone, the memory file, the memory archive or a file under .factory/plans/ names the file or a folder above it inside .factory/artifacts/; a tracked old proof is listed with the note to remove it with git. --clean prints a first line with the count and the size, then each path: the update backups, the dead scratch, and the old proof files that git does not track. Without --yes it removes nothing; --yes removes them. It never removes a tracked file and never untracks one: a file added with git add -f can be intended. Everything else stays a list. A path outside .factory/state/ or .factory/artifacts/, or under a symbolic link, is never removed. --dry-run with --yes still removes nothing. The report has one Waste line when the count is above 0. A plain next says it one time for each goal, and proposes one clean-up ticket when a milestone is complete. It judges nothing and always exits 0.",
   },
   slot: {
     usage: "factory slot take [--as <name>] [--session <id>] | free [--as <name>] | list",

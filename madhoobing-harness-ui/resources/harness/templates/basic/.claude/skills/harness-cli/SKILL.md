@@ -258,8 +258,11 @@ Clean code with waste around it is still waste. Put each kind in its place:
 | A template leftover: the harness README, an example file | Replace it with the product's own, or delete it |
 
 `./factory size --waste` lists each kind with a count and a size, and judges nothing.
-`./factory size --clean` removes the old update backups, the dead scratch and the old proof
-files, and untracks the ignored files. `--dry-run` shows it first. A `waste: <command>` line in
+`./factory size --clean` shows what it removes: the old update backups, the dead scratch, and
+the old proof files that git does not track and nothing links to. `--yes` removes them. It never
+removes a tracked file and never untracks one. A file added with `git add -f` can be intended:
+untrack one by hand with `git rm --cached <path>`. A link to a proof file or to its folder in a
+ticket, a milestone, the memory or a plan keeps the file. A `waste: <command>` line in
 `.factory/config` adds the project's own checks, such as knip or vulture. The report has one
 Waste line. A plain `next` says it one time for each goal, and proposes a clean-up ticket when a
 milestone is complete.
