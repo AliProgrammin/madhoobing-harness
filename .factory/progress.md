@@ -2,6 +2,16 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-13 21:19
+You asked for: fix how the harness deals with plans and plans ready
+- A plan review now stays open at its address when its page closes: proved with the real Plannotator on this machine, harness tests 703 of 703 exit 0, release check exit 0
+- Harness version 49 is live in the 9 active projects: stop hook exit 0 in each, no project line lost
+- The app shows a waiting plan as a row in Needs you with an Open button: proved in web mode only, not in the desktop app. The package is built, 14 of 14 package checks, codesign exit 0, not installed yet
+- Not checked: the factory-bridge tests, the Codex route of the review, the row in the installed app
+- Size: 246699 lines, no goal start recorded
+- 90 board ids in product text: ./factory verify ids
+- Waste: 656 files, 11.3 MB: ./factory size --waste
+
 ## 2026-11-13 17:52
 You asked for: Finish the whole plan: a smaller harness that keeps projects clean, a checker that drives the app, the last editor parts; then tell me so I can say install
 - Harness version 48 is live in the 9 active projects: full suite 777 of 777 exit 0 on this machine, stop hook exit 0 in each project, one independent check on copies of all 9 projects and one fix round
