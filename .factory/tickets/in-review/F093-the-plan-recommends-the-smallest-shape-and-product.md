@@ -27,3 +27,8 @@ On the first evening the harness agent recommended "EKS run" and the plain agent
 ## Commits
 
 - 26de81e B065 F090 F091 F092 F093 board: milestone M21 and its tickets; decision D155
+- 2dc8f1d B065 F090 F091 F092 F093 Harness 41: the brief, size, decision matches, board ids in product text
+
+## Checks
+
+- 2026-11-13 green: 2026-11-13 green: factory verify run --heavy --label v41 'nice npm test' at the repo root: exit 0, 672/672 pass (receipt .factory/artifacts/verify-v41.json), node madhoob-harness/scripts/release.mjs --check: exit 0
