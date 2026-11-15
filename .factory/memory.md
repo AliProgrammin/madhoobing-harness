@@ -129,6 +129,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D189 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
 - D190 2026-11-13 - The harness tells the user when a feature is ready to try
 - D191 2026-11-15 - The desk is per project, in the terminal, with no notification
+- D192 2026-11-15 - Leaving counts as the handoff, and each independent ticket gets its own agent
 
 ## Entries
 
@@ -805,6 +806,10 @@ A move to done names each feature of the map in verify.md whose tickets are all 
 ### D191 - 2026-11-15 - The desk is per project, in the terminal, with no notification
 
 The user refused sounds, notifications and a badge (2026-11-15). The user wants a place to look at from the terminal, per project and not per computer: a desk/ folder with one file for each item that waits on the user, an answer line in the file, and one count for the status line. A ticket in review waits on the user only in a project with review gates on.
+
+### D192 - 2026-11-15 - Leaving counts as the handoff, and each independent ticket gets its own agent
+
+The user typed 'do not wait, you decide' 12 times and 'use subagents' 5 times in 10 days (study of 2026-11-15, 540 messages). The agreement now says that 'decide yourself' or 'I go to sleep' holds for the rest of the session, and tells the agent to give each independent ticket its own agent. The agreement got shorter (17,491 to 17,441 bytes).
 
 # Try it yourself
 

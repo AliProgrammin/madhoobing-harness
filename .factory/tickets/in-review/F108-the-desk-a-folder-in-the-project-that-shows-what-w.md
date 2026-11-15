@@ -39,3 +39,13 @@ command, and the agent gets the answer. No app, no notification, nothing at comp
 - [ ] Tests in `madhoob-harness/test/desk.test.mjs` prove each line above. The harness suite
       passes.
 
+## Checks
+
+- 2026-11-15 green: nice npm test (repo root, 813 of 813), node madhoob-harness/scripts/release.mjs --check
+
+## Commits
+
+- 4e1e685 F108 board: the desk ticket, D191
+- c66a495 F108 Add the desk: one file for each item that waits on the user, and the answers it takes
+- e970568 F108 Fix the desk: route each answer to its session, mask secrets, adopt renamed and lost files, read a bad state as no state
+- 6f98845 F108 Harness version 52: the desk, and two shorter rules on leaving and on agents
