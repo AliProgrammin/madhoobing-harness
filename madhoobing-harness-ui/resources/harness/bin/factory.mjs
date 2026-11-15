@@ -2028,13 +2028,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "50";
+const VERSION = "51";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  51: "a server or tunnel that stays open does not hide the board",
   50: "The user learns at once that a feature is ready to try: a move to done names each feature of the map whose tickets are done, status lists the newest, and .factory/state/ready.json keeps them",
   49: "A plan review stays open when its page closes: it starts again at the same address, and .factory/state/review.json says that a plan waits",
   48: "The first version after 44 for the projects: agents find the start-up facts of an older project (Try it yourself, memory show try, one note from next); every value of credentials.md and each key shape is hidden in a hand-off note, a wait, a tried line and a report; ticket evidence refuses a link out of the project; skills list and enable work in a project; the stop hook reads nice, timeout, env and a subshell again; update with no --hosts and no recorded choice never removes host wiring; the hung-job and one-heavy-command rules are back; the .gitignore note goes in once.",
@@ -2564,6 +2565,7 @@ const SHIPPED_HOOK_HASHES = [
   "f0bce9958ac997ef66efce68789cad2406986498ea38cfd3c4f68463172e0479", // .factory/hooks/board-commit.mjs
   "fda1ac395f0a4133c06c7d877faf47dc7bffc08d9df79fbb87a4ea33450f29d0", // .factory/hooks/board-commit.mjs
   "0556b3469bf4efd08c0416ad9bf75845fefe0be352528b3716be8762c84efd13", // .factory/hooks/claude.mjs
+  "908d758b9957e34f3cbe6025e6e583891f0874a3de4f6fe75982a7c8fe75f901", // .factory/hooks/claude.mjs
   "93e6388bd5ca9237ec0d7681325a537f315f5ffded6bebb019fab522f0960ce0", // .factory/hooks/claude.mjs
   "94a2d7918fc072a56641910cdc799569676eda6936b48f2ed25247ae67fbc705", // .factory/hooks/claude.mjs
   "962f9431c34a5b268bbbfd7ad448ee1ec41a9f6264180e3f9759e30c9712eff6", // .factory/hooks/claude.mjs
@@ -2621,6 +2623,7 @@ const SHIPPED_HOOK_HASHES = [
   "df6c7203d6b7fcf605bc051a30b00e62b1e20d0526e5151f246fbce3c913ba2c", // .factory/hooks/engine.mjs
   "e4a0c7597a6240b4f7c27358fcb8e268ea79fd890a5cc5d9f4a39724e6044ec8", // .factory/hooks/engine.mjs
   "f625d27461919c7260395e6826db59a962407f8b1785fea6758254c4b433a25d", // .factory/hooks/engine.mjs
+  "ff85f78514002eeb57726511e2f4567d945a02dd650cffedeed45334b2bb9aa3", // .factory/hooks/engine.mjs
   "13bafc31fcd601e33e1d233b3048d3c1c1126f9b61a976ccbc80857868eeceb2", // .factory/hooks/verify-reminder.mjs
   "33dfd3c12360e1887c6472de8e621add221720ac78eb57daea64667c87809905", // .factory/hooks/verify-reminder.mjs
   "5cdcae180fde06162c5e02e1d665c2c787b65e92cf893bc9c8e74484192503c4", // .factory/hooks/verify-reminder.mjs

@@ -8,7 +8,7 @@
 // below, calls decide(), and writes the decision in its host's output shape.
 //
 //   input  { isSubagent, sessionId, cwd, tookWork, backgroundJobs: [{ id, description,
-//            timeoutMs }], sharedGoalMarker, maxContinuations }
+//            timeoutMs, shell }], sharedGoalMarker, maxContinuations }
 //   output { kind: "allow", status? }   // status: one line for the user, wakes no one
 //          | { kind: "say", key, text }   // once per situation, soft
 //          | { kind: "push", reason }     // hard, steers the next turn; a target climb is
@@ -29,6 +29,9 @@ const BG_STOPS_BEFORE_NOTE = 3;
 // A background job whose start states no timeout gets this one. A job past its timeout may
 // hang, and an agent that waits on it forever is the stall this decision exists to end.
 const JOB_TIMEOUT_MS = 60 * 60_000;
+
+// A shell that the agent kept at this many timeout checks is a service, not work in progress.
+const SERVICE_CHECKS = 2;
 
 const ALLOW = { kind: "allow" };
 
@@ -353,11 +356,16 @@ function decideBoard(input) {
   // runs at the end of that turn is one the agent checked and kept: a healthy server or
   // tunnel. Each check doubles the time to the next one, so a long-lived job is asked about
   // rarely, and a job that hangs later is still found.
+  //
+  // A shell that the agent checked and kept SERVICE_CHECKS times is a service: a server or a
+  // tunnel. It never reports back, so it is no reason to wait and it never hides the board
+  // (B074). Its health check continues.
   const jobs = Array.isArray(input.backgroundJobs) ? input.backgroundJobs : [];
   const jobClock = path.join(stateDir, `keep-going-jobs-${session}`);
   const jobChecks = path.join(stateDir, `keep-going-checked-${session}`);
   let next = null;
   let unstarted = false;
+  let working = jobs;
   if (jobs.length) {
     let seen = {};
     try {
@@ -393,9 +401,11 @@ function decideBoard(input) {
     }
 
     next = peek();
-    unstarted = next?.action === "implement" && next.status === "todo" && Number(next.ready) > jobs.length;
+    working = jobs.filter((job) => !(job.shell && checks[job.id] >= SERVICE_CHECKS));
+    if (!working.length) fs.rmSync(bgStops, { force: true });
+    unstarted = next?.action === "implement" && next.status === "todo" && Number(next.ready) > working.length;
   }
-  if (jobs.length && !unstarted) {
+  if (working.length && !unstarted) {
     let stops = 0;
     try {
       stops = Number(fs.readFileSync(bgStops, "utf8")) || 0;
@@ -406,7 +416,7 @@ function decideBoard(input) {
     // agent gets the full list one time for each list; after that the stop is allowed.
     const ready = [...(next?.action === "implement" && next.status === "todo" ? [{ item: next.item, title: next.title, mark: next.mark, overlaps: next.overlaps }] : []), ...(Array.isArray(next?.alsoReady) ? next.alsoReady : [])];
     if (ready.length && remember(`ready:${ready.map((t) => t.item).join(",")}`)) {
-      const head = `Background work runs: ${jobs.map((job) => job.description || job.id).join(", ")}. This work is ready now:`;
+      const head = `Background work runs: ${working.map((job) => job.description || job.id).join(", ")}. This work is ready now:`;
       const end = "Then you can stop: the job's report wakes you.";
       const line = (t) => `- ${t.item} ${quote(t.title, 80)}`;
       // A project that names the files of its tickets gets the list in three groups.
@@ -440,7 +450,7 @@ function decideBoard(input) {
       );
     }
     const free = ready[0];
-    const line = waitLine(`background work: ${jobs.map((job) => job.description || job.id).join(", ")}`);
+    const line = waitLine(`background work: ${working.map((job) => job.description || job.id).join(", ")}`);
     return free ? { ...line, status: line.status.replace("No other action is needed.", `While this runs: ${free.item} ${quote(free.title, 80)}.`) } : line;
   }
   if (!jobs.length) {
