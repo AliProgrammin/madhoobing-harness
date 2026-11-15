@@ -2,6 +2,18 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-15 20:50
+You asked for: Fix the stops, study my interactions, and find the best way to improve the harness inside our rules
+- The tunnel bug is fixed and live in the 9 projects (version 51 and 52): stop hook exit 0 in each
+- The desk is live in the 9 projects: a desk/ folder for each project with one file for each item that waits on you, answers by file or by command, a status file, and a count in your Claude Code status line. Full suite 813 of 813 exit 0 on this machine, release check exit 0, one independent check with 10 defects found and fixed
+- Two rules are shorter: leaving counts as the handoff, and each independent ticket gets its own agent
+- The app list Needs you now shows recorded questions, and a review only with review gates on: 225 of 225 app unit tests, proved in web mode, not checked in the desktop app
+- The app package with version 52 is built and not installed: 14 of 14 package checks, codesign exit 0
+- Not checked: a real agent session that gets an answer from the desk, the second run of the independent check after the fixes, the Codex route
+- Size: 248860 lines, no goal start recorded
+- 92 board ids in product text: ./factory verify ids
+- Waste: 656 files, 11.4 MB: ./factory size --waste
+
 ## 2026-11-13 21:37
 You asked for: know when something is done and where to test it, without asking
 - The harness now tells the agent at the moment a ticket is done: Ready to try, the feature, where it is. Harness version 50, full suite 783 of 783 exit 0 on this machine, release check exit 0

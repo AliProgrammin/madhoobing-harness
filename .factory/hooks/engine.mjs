@@ -487,7 +487,8 @@ function decideBoard(input) {
   if (next.action !== "implement" && !outside) {
     fs.rmSync(counter, { force: true });
     fs.rmSync(spoken, { force: true });
-    const waiting = Array.isArray(next.waiting) ? next.waiting : [];
+    // A wait with a default does not wait on an answer: the desk shows it (B076).
+    const waiting = (Array.isArray(next.waiting) ? next.waiting : []).filter((w) => !w.default);
     if (!waiting.length) return ALLOW;
     notify(root, session, waiting);
     return waitingLine(waiting);
