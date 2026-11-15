@@ -254,7 +254,6 @@ test("F108: a file of the user in desk/ is left alone, and a half-written file b
   const r = p.raw(["status"]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(p.raw(["desk", "--line"]).status, 0);
-  assert.equal(p.read(name), "# the org pol", "the file the user edits stays as it is");
   assert.match(p.ticket("F001"), /^waiting-on: the org/m);
   p.run("ticket", "wait", "F001", "--clear");
   assert.deepEqual(p.files(), ["my-notes.md"], "a file with no answer goes with its item; the foreign file stays");
@@ -303,4 +302,150 @@ test("F108: desk/00-status.md says what runs and what is left, and is never an i
   assert.deepEqual(p.run("desk").data.items.map((i) => i.item), ["F002"]);
   p.run("ticket", "move", "F001", "todo");
   assert.match(fs.readFileSync(path.join(p.desk, "00-status.md"), "utf8"), /^working now:\n- no agent works now$/m, "a board change writes it again");
+});
+
+// ─────────────────────────────────────────── the defects of the independent check
+
+const agentAs = (p, session, ...args) => p.raw(args, { FACTORY_SESSION: session });
+
+test("F108 fix 1: a command with no session id never takes the notice of the agent", (t) => {
+  const p = project(t);
+  agentAs(p, "agent-a", "ask", "approve the plan", "--tried", "x");
+  p.run("desk", "1", "approved");
+  for (const args of [["ticket", "list"], ["status"], ["ask", "--list"], ["next"]]) assert.doesNotMatch(p.raw(args).stderr, /Answer from the user/, args.join(" "));
+  assert.match(agentAs(p, "agent-a", "ticket", "list").stderr, /Answer from the user on Q1: "approved"/);
+});
+
+test("F108 fix 2: the answer goes to the session that asked or holds the item while it is live", (t) => {
+  const p = project(t);
+  agentAs(p, "agent-a", "ask", "approve the plan", "--tried", "x");
+  p.run("ticket", "new", "Vote");
+  agentAs(p, "agent-c", "ticket", "move", "F001", "in-progress");
+  agentAs(p, "agent-c", "ticket", "wait", "F001", WAIT);
+  p.run("desk", "1", "approved");
+  p.run("desk", "2", "yes");
+  const other = agentAs(p, "other-b", "ticket", "list").stderr;
+  assert.doesNotMatch(other, /Answer from the user/, "another session does not take it");
+  assert.match(agentAs(p, "agent-a", "ticket", "list").stderr, /Answer from the user on Q1/);
+  assert.match(agentAs(p, "agent-c", "ticket", "list").stderr, /Answer from the user on F001/);
+  // A session with no heartbeat for 30 minutes is not live: the first agent hears it.
+  agentAs(p, "agent-a", "ask", "second question", "--tried", "x");
+  assert.equal(p.run("desk", String(p.run("desk").data.items[0].n), "fine").data.item, "Q2");
+  // The project has no git, so the heartbeat is in .factory/state.
+  const beat = path.join(p.dir, ".factory/state/heartbeat/agent-a");
+  const old = new Date(Date.now() - 31 * 60_000);
+  fs.utimesSync(beat, old, old);
+  assert.match(agentAs(p, "other-b", "ticket", "list").stderr, /Answer from the user on Q2/);
+});
+
+test("F108 fix 3: the desk list, its JSON and the status file mask every secret", (t) => {
+  const p = project(t);
+  fs.writeFileSync(path.join(p.dir, ".factory/credentials.md"), "admin password: `Sup3rSecretValue`\n");
+  // ask keeps its text as given, so the desk is the place that masks it.
+  p.run("ask", "log in with Sup3rSecretValue fails", "--tried", "x", "--default", "use Sup3rSecretValue again");
+  const human = p.raw(["desk"]).stdout;
+  const json = p.raw(["desk", "--json"]).stdout;
+  assert.doesNotMatch(human + json + fs.readFileSync(path.join(p.desk, "00-status.md"), "utf8"), /Sup3rSecretValue/);
+  assert.match(human, /\[hidden\]/);
+  const ok = p.raw(["desk", "1", "ok"]);
+  assert.doesNotMatch(ok.stdout + ok.stderr, /Sup3rSecretValue/);
+  assert.doesNotMatch(fs.readFileSync(path.join(p.dir, ".factory/state/questions.json"), "utf8").split('"answer"')[1], /Sup3rSecretValue/);
+});
+
+test("F108 fix 4: the status file counts the tickets with no milestone, and sorts milestones by number", (t) => {
+  const p = project(t);
+  for (let i = 1; i <= 10; i++) p.run("milestone", "new", `Stage ${i}`);
+  p.run("ticket", "new", "In ten", "--milestone", "M10");
+  p.run("ticket", "new", "In two", "--milestone", "M2");
+  p.run("ticket", "new", "Loose one");
+  p.run("ticket", "new", "Loose two");
+  const status = fs.readFileSync(path.join(p.desk, "00-status.md"), "utf8");
+  assert.match(status, /^open by milestone:\n- M2 Stage 2: 1 open\n- M10 Stage 10: 1 open\n- no milestone: 2 open$/m);
+});
+
+test("F108 fix 5: an answer in a renamed file is used, and no empty copy appears", (t) => {
+  const p = project(t);
+  p.run("ticket", "new", "One");
+  p.run("ticket", "wait", "F001", WAIT);
+  const [name] = p.files();
+  p.answer(name, "yes, delete them");
+  fs.renameSync(path.join(p.desk, name), path.join(p.desk, "my-answer.md"));
+  p.run("status");
+  assert.match(p.ticket("F001"), /answer: "yes, delete them"/);
+  assert.deepEqual(p.files(), []);
+});
+
+test("F108 fix 5: a renamed file with no answer stays the item's file, and an unusable answer gets a note", (t) => {
+  const p = project(t);
+  p.run("ticket", "new", "One");
+  p.run("ticket", "wait", "F001", "which colour");
+  const [name] = p.files();
+  fs.renameSync(path.join(p.desk, name), path.join(p.desk, "colour.md"));
+  p.run("status");
+  assert.deepEqual(p.files(), ["colour.md"], "no new empty copy");
+  fs.writeFileSync(path.join(p.desk, "colour.md"), p.read("colour.md").replace("answer:", "answer: ok"));
+  p.run("status");
+  assert.match(p.read("colour.md"), /^note: "ok" takes the default, and this item has no default\. Write your answer, or "drop"\.\nanswer: ok$/m);
+  assert.equal(p.read("colour.md").split("note:").length, 2, "one note line");
+});
+
+test("F108 fix 6: a lost desk.json is rebuilt from the files: no copies, no clashing numbers, old files go", (t) => {
+  const p = project(t);
+  p.run("ticket", "new", "One");
+  p.run("ticket", "new", "Two");
+  p.run("ticket", "new", "Three");
+  p.run("ticket", "wait", "F001", WAIT);
+  p.run("ticket", "wait", "F002", "which colour - default: blue");
+  const before = p.files();
+  fs.rmSync(path.join(p.dir, ".factory/state/desk.json"));
+  fs.writeFileSync(path.join(p.desk, "07-F003-an-old-question.md"), "# an old question\n\nfrom: F003 (ticket)\ndefault: x\ntried: -\n\nanswer:\n");
+  p.run("ticket", "new", "Four");
+  p.run("ticket", "wait", "F004", "a name - default: Lunch");
+  assert.deepEqual(p.files(), [...before, "08-F004-a-name.md"], "adopted, the old file is gone, and the new number does not clash");
+  assert.equal(p.run("desk", "2", "drop").data.item, "F002");
+});
+
+test("F108 fix 7: a malformed desk.json is no state, never an error", (t) => {
+  const p = project(t);
+  p.run("ticket", "new", "One");
+  p.run("ticket", "wait", "F001", WAIT);
+  for (const bad of ['{"files":{"a.md":null}}', '{"files":[1],"answers":[null],"last":"x"}', "null", "[", '{"files":{"../../x.md":{"key":"k","n":1}}}']) {
+    fs.writeFileSync(path.join(p.dir, ".factory/state/desk.json"), bad);
+    const r = p.raw(["desk"]);
+    assert.equal(r.status, 0, `${bad}: ${r.stderr}`);
+    assert.deepEqual(p.files(), ["01-F001-the-org-policy-denies-delete-alarms.md"], bad);
+  }
+});
+
+test("F108 fix 8: a file the user emptied or cut short is written again", (t) => {
+  const p = project(t);
+  p.run("ticket", "new", "One");
+  p.run("ticket", "wait", "F001", WAIT);
+  const [name] = p.files();
+  const want = p.read(name);
+  for (const broken of ["", "# the org pol", "from: F001 (ticket)\n"]) {
+    fs.writeFileSync(path.join(p.desk, name), broken);
+    p.run("status");
+    assert.equal(p.read(name), want, JSON.stringify(broken));
+  }
+});
+
+test("F108 fix 9: an answer on a review item goes into the ticket, by file and by command", (t) => {
+  const p = project(t);
+  p.run("skills", "enable", "review-gates");
+  p.run("ticket", "new", "Vote page");
+  p.run("ticket", "new", "Menu");
+  p.run("ticket", "move", "F001", "in-review");
+  p.run("ticket", "move", "F002", "in-review");
+  p.answer("01-F001-review-f001-vote-page.md", "ship it");
+  p.run("status");
+  assert.match(p.ticket("F001"), /## Answer from the user\n\n- .* - question: "Review F001: Vote page" - answer: "ship it"/);
+  p.run("desk", "2", "fix the menu first");
+  assert.match(p.ticket("F002"), /## Answer from the user\n\n- .* - question: "Review F002: Menu" - answer: "fix the menu first"/);
+});
+
+test("F108 fix 10: the file name keeps letters of any script", (t) => {
+  const p = project(t);
+  p.run("ask", "émoji oder Ümlaut? 日本語/テスト", "--tried", "x");
+  assert.deepEqual(p.files(), ["01-Q1-émoji-oder-ümlaut-日本語-テスト.md"]);
 });

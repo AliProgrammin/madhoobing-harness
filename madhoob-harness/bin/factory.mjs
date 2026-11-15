@@ -5561,14 +5561,31 @@ let DESK_LOCKED = false;
 // The user's own desk command does not take the notice that is for the agent.
 let DESK_QUIET = false;
 
+/** The state of the desk. A part of it that has the wrong shape counts as missing: the files
+ *  in desk/ are adopted again (adoptDeskFiles), so a broken state is never an error. */
 function readDeskState(root) {
   let s = {};
   try {
-    s = JSON.parse(fs.readFileSync(path.join(root, HOME, ...DESK_STATE), "utf8")) || {};
+    s = JSON.parse(fs.readFileSync(path.join(root, HOME, ...DESK_STATE), "utf8"));
   } catch {}
-  const list = (v) => (Array.isArray(v) ? v : []);
-  return { last: Number(s.last) || 0, files: s.files && typeof s.files === "object" ? s.files : {}, reviewed: list(s.reviewed), seen: list(s.seen), answers: list(s.answers), status: s.status || null };
+  if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
+  const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  const str = (v) => (typeof v === "string" ? v : "");
+  const files = {};
+  if (s.files && typeof s.files === "object" && !Array.isArray(s.files)) {
+    for (const [name, e] of Object.entries(s.files)) {
+      if (!e || typeof e !== "object" || typeof e.key !== "string" || !Number.isInteger(e.n) || !deskFileName(name)) continue;
+      files[name] = { key: e.key, n: e.n, kind: str(e.kind), item: str(e.item), question: str(e.question), default: str(e.default), text: str(e.text), ...(e.closed === true ? { closed: true } : {}) };
+    }
+  }
+  const answers = Array.isArray(s.answers) ? s.answers.filter((a) => a && typeof a === "object" && typeof a.item === "string").map((a) => ({ item: a.item, question: str(a.question), answer: typeof a.answer === "string" ? a.answer : null, at: str(a.at) })) : [];
+  const status = s.status && typeof s.status === "object" && typeof s.status.key === "string" && Number.isFinite(s.status.at) ? { key: s.status.key, at: s.status.at } : null;
+  const last = Number.isInteger(s.last) && s.last > 0 ? s.last : 0;
+  return { last: Math.max(last, ...Object.values(files).map((e) => e.n)), files, reviewed: strings(s.reviewed), seen: strings(s.seen), answers, status };
 }
+
+/** A name the desk can own: one file in desk/, no path, not the status file. */
+const deskFileName = (name) => typeof name === "string" && name.endsWith(".md") && name === path.basename(name) && !name.includes("\\") && name !== "00-status.md";
 
 function writeDeskState(root, s) {
   const file = path.join(root, HOME, ...DESK_STATE);
@@ -5665,7 +5682,7 @@ function deskApply(root, state, item, answer) {
     return { done: "seen" };
   }
   if (word === "ok" && !item.default) return { why: DESK_OK_NOTE };
-  const said = word === "drop" ? "" : word === "ok" ? `ok - take the default: ${item.default}` : redact(root, answer.replace(/\s+/g, " ").trim());
+  const said = redact(root, word === "drop" ? "" : word === "ok" ? `ok - take the default: ${item.default}` : answer.replace(/\s+/g, " ").trim());
   const at = new Date().toISOString();
   const why = withBoardLock(root, () => {
     if (item.kind === "question") {
@@ -5695,9 +5712,73 @@ function deskApply(root, state, item, answer) {
   return { done: !said ? "dropped" : word === "ok" ? "default" : "answered" };
 }
 
-/** Use each answer that the user wrote in a desk file, and remove the file of each used one. */
+/** The item that a file of the harness shape is for: its from: line names a ticket or a
+ *  question, and the heading names a ready feature or a plan. null for any other file. */
+function deskFileItem(root, text, items) {
+  const t = String(text).replace(/\r\n?/g, "\n");
+  const from = t.match(/^from:[ \t]*([A-Za-z]\d+)[ \t]*\((ticket|question)\)[ \t]*$/m);
+  if (from) {
+    const id = from[1].toUpperCase();
+    const kinds = from[2] === "question" ? ["question"] : ["ticket", "review"];
+    return { id, item: items.find((i) => kinds.includes(i.kind) && i.item.toUpperCase() === id) || null };
+  }
+  const head = t.match(/^# (Ready to try|Plan to review): (.+)$/m);
+  if (!head) return null;
+  const kind = head[1] === "Ready to try" ? "ready" : "plan";
+  return { id: head[2], item: items.find((i) => i.kind === kind && redact(root, i.question) === head[2].trim()) || null };
+}
+
+/** Take into the state each file of the harness shape that the state does not list: a file the
+ *  user renamed, or each file after the state was lost. The file of an open item becomes its file,
+ *  so no copy is made. An old file of a closed item goes when it holds no answer; with an answer it
+ *  stays, with a note (renderDesk). Another file in desk/ is the user's and is left alone. */
+function adoptDeskFiles(root, state, items) {
+  const dir = path.join(root, DESK);
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((n) => deskFileName(n) && !state.files[n]).sort();
+  } catch {}
+  for (const name of names) {
+    let text;
+    try {
+      if (!fs.lstatSync(path.join(dir, name)).isFile()) continue;
+      text = fs.readFileSync(path.join(dir, name), "utf8");
+    } catch {
+      continue;
+    }
+    items ??= deskItems(root, state);
+    const found = deskFileItem(root, text, items);
+    if (!found) continue;
+    const answer = deskAnswer(text);
+    const n = Number((name.match(/^(\d+)-/) || [])[1]) || ++state.last;
+    state.last = Math.max(state.last, n);
+    if (!found.item) {
+      if (answer) state.files[name] = { key: `closed:${found.id}`, n, kind: "closed", item: found.id, question: "", default: "", text: "" };
+      else removeInside(root, DESK, name);
+      continue;
+    }
+    const had = Object.keys(state.files).find((f) => !state.files[f].closed && state.files[f].key === found.item.key);
+    if (had) {
+      let old = null;
+      try {
+        old = fs.readFileSync(path.join(dir, had), "utf8");
+      } catch {}
+      // The listed file stays the item's file, unless this one holds the only answer.
+      if (old !== null && (!answer || deskAnswer(old))) continue;
+      if (old !== null && old === state.files[had].text) removeInside(root, DESK, had);
+      delete state.files[had];
+    }
+    const it = found.item;
+    // With no answer the file counts as written by the harness, so it is brought up to date.
+    state.files[name] = { key: it.key, n, kind: it.kind, item: it.item, question: redact(root, it.question), default: redact(root, it.default || ""), text: answer ? "" : text };
+  }
+  return items;
+}
+
+/** Use each answer that the user wrote in a desk file, and remove the file of each used one. An
+ *  answer that cannot be used stays, with one note line that says why. */
 function applyDeskFiles(root, state) {
-  let items = null;
+  let items = adoptDeskFiles(root, state, null);
   for (const [name, e] of Object.entries(state.files)) {
     if (e.closed) continue;
     let text;
@@ -5710,11 +5791,19 @@ function applyDeskFiles(root, state) {
     if (!answer) continue;
     items ??= deskItems(root, state);
     const item = items.find((i) => i.key === e.key);
-    if (!item || !deskApply(root, state, item, answer).done) continue;
+    if (!item) continue;
+    const r = deskApply(root, state, item, answer);
+    if (r.why) {
+      if (!text.includes(`note: ${r.why}`)) fs.writeFileSync(path.join(root, DESK, name), deskNoted(text, r.why));
+      continue;
+    }
     removeInside(root, DESK, name);
     delete state.files[name];
   }
 }
+
+/** Does a desk file still have its shape: the heading, and the answer line (the url of a plan)? */
+const deskShaped = (text, kind) => /^# \S/.test(text) && (kind === "plan" ? /^url:/m : /^(answer|seen):/m).test(text);
 
 /** Write desk/ for what is open now. A file of the user is never touched, and a file that holds
  *  an answer the harness could not use stays, with a note. */
@@ -5734,7 +5823,7 @@ function renderDesk(root, state) {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, name), text);
   };
-  const items = deskItems(root, state);
+  const items = adoptDeskFiles(root, state, null) || deskItems(root, state);
   const open = new Set(items.map((i) => i.key));
   for (const [name, e] of Object.entries(state.files)) {
     if (!e.closed && open.has(e.key)) continue;
@@ -5754,22 +5843,23 @@ function renderDesk(root, state) {
     if (name) {
       const e = state.files[name];
       const text = read(name);
-      if (text === null || text === e.text) {
+      // A file the user emptied or cut short, with no answer in it, is written again.
+      if (text === null || text === e.text || (!deskAnswer(text) && !deskShaped(text, item.kind))) {
         if (text !== want) write(name, want);
         e.text = want;
-      } else if (deskAnswer(text).toLowerCase() === "ok" && !item.default && !["ready", "plan"].includes(item.kind) && !text.includes(DESK_OK_NOTE)) {
-        write(name, deskNoted(text, DESK_OK_NOTE));
       }
+      Object.assign(e, { question: redact(root, item.question), default: redact(root, item.default || "") });
       continue;
     }
     if (!Object.keys(state.files).length) state.last = 0;
-    const slug = slugify(redact(root, item.question)).slice(0, 40).replace(/-+$/, "");
+    // Letters and numbers of any script stay; anything else, a path separator too, is a dash.
+    const slug = Array.from(redact(root, item.question).normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "")).slice(0, 40).join("").replace(/-+$/, "") || "item";
     const named = (n) => (item.kind === "ready" || item.kind === "plan" ? `${item.kind}-${slug}${n ? `-${n}` : ""}.md` : `${String(n).padStart(2, "0")}-${item.item}-${slug}.md`);
     let n = ++state.last;
     let file = named(item.kind === "ready" || item.kind === "plan" ? 0 : n);
     while (state.files[file] || fs.existsSync(path.join(dir, file))) file = named((n = ++state.last));
     write(file, want);
-    state.files[file] = { key: item.key, n, kind: item.kind, item: item.item, question: item.question, default: item.default || "", text: want };
+    state.files[file] = { key: item.key, n, kind: item.kind, item: item.item, question: redact(root, item.question), default: redact(root, item.default || ""), text: want };
   }
   deskStatus(root, state, write);
 }
@@ -5792,7 +5882,11 @@ function deskStatus(root, state, write) {
   const key = JSON.stringify([newest, counts]);
   const file = path.join(root, DESK, DESK_STATUS);
   if (state.status?.key === key && Date.now() - state.status.at < 5 * 60_000 && fs.existsSync(file)) return;
-  const { inProgress, milestones, estimate } = boardStanding(root, tickets);
+  const standing = boardStanding(root, tickets);
+  const { open, inProgress, estimate } = standing;
+  const known = new Set(readMilestones(root).map((m) => m.id.toUpperCase()));
+  const milestones = standing.milestones.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)) || a.id.localeCompare(b.id));
+  const loose = open.filter((t) => !known.has((t.milestone || "").toUpperCase())).length;
   const stateDir = path.join(root, HOME, "state");
   let names = [];
   try {
@@ -5814,8 +5908,10 @@ function deskStatus(root, state, write) {
     ...(live.length ? live.slice(0, 5).map((t) => `- ${t.item} ${short(t.title)} (session ${t.session.slice(0, 8)}, seen ${clock(Date.now() - t.lastSeenMinutes * 60_000)})`) : ["- no agent works now"]),
     ...(live.length > 5 ? [`- and ${live.length - 5} more`] : []),
     "open by milestone:",
-    ...(milestones.length ? milestones.slice(0, 8).map((m) => `- ${m.id} ${short(m.title)}: ${m.open} open`) : ["- no milestone has open tickets"]),
+    ...milestones.slice(0, 8).map((m) => `- ${m.id} ${short(m.title)}: ${m.open} open`),
     ...(milestones.length > 8 ? [`- and ${milestones.length - 8} more`] : []),
+    ...(loose ? [`- no milestone: ${loose} open`] : []),
+    ...(milestones.length || loose ? [] : ["- nothing is open"]),
     estimateLine(estimate),
     `waits on you: ${counts.wait}` + (deskLine(counts) ? ` - ${deskLine(counts)}` : ""),
   ];
@@ -5849,13 +5945,31 @@ function deskStart(root) {
         return false;
       }
     });
-    if (pending) syncDesk(root);
+    if (pending || fs.readdirSync(path.join(root, DESK)).some((n) => deskFileName(n) && !s.files[n])) syncDesk(root);
+  } catch {}
+  try {
     // Only an agent hears it, and only in plain output: a hook reads --json and shows nobody.
-    if (!DESK_QUIET && !JSON_MODE && envSessions().size && readDeskState(root).answers.length) {
+    const mine = envSessions();
+    if (!DESK_QUIET && !JSON_MODE && mine.size && readDeskState(root).answers.length) {
+      // The answer to a question goes to the session that asked it, and the answer on a ticket to
+      // the session that holds it. When that session is not live, or there is none, the first
+      // agent that runs a command hears it.
+      const questions = readQuestions(root).questions;
+      const tickets = readTickets(root);
+      const owner = (a) => {
+        const q = /^Q\d+$/.test(a.item) ? questions.find((x) => `Q${x.n}` === a.item) : null;
+        const t = q ? null : tickets.find((x) => x.id === a.item);
+        const session = q ? q.session || "" : t ? t.session || readClaim(root, t.id)?.session || "" : "";
+        return session && sessionAlive(root, session) ? session : "";
+      };
       const told = withDeskLock(root, () => {
         const state = readDeskState(root);
-        const answers = state.answers;
-        state.answers = [];
+        const forMe = (a) => {
+          const to = owner(a);
+          return !to || mine.has(to);
+        };
+        const answers = state.answers.filter(forMe);
+        state.answers = state.answers.filter((a) => !forMe(a));
         writeDeskState(root, state);
         return answers;
       });
@@ -5942,7 +6056,7 @@ function cmdDesk(root, positional) {
       return { ...result, item };
     });
     if (r.why) fail(r.item ? "not-applied" : "no-such-item", r.why, { command: `${FACTORY} desk` });
-    const words = { answered: `answered ${r.item.item}`, default: `${r.item.item} takes the default: ${r.item.default}`, dropped: `dropped the question on ${r.item.item}`, seen: `seen: ${r.item.question}` }[r.done];
+    const words = redact(root, { answered: `answered ${r.item.item}`, default: `${r.item.item} takes the default: ${r.item.default}`, dropped: `dropped the question on ${r.item.item}`, seen: `seen: ${r.item.question}` }[r.done]);
     return out(
       { status: "ok", command: "desk", item: r.item.item, kind: r.item.kind, result: r.done, items: entries() },
       words + (r.done === "seen" ? "" : "\n  the agent reads it at its next factory command"),
