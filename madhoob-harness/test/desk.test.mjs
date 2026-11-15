@@ -449,3 +449,12 @@ test("F108 fix 10: the file name keeps letters of any script", (t) => {
   p.run("ask", "émoji oder Ümlaut? 日本語/テスト", "--tried", "x");
   assert.deepEqual(p.files(), ["01-Q1-émoji-oder-ümlaut-日本語-テスト.md"]);
 });
+
+test("F108: a question that names its default in its own text shows the default", (t) => {
+  const p = project(t);
+  p.run("ask", "The package is ready. Say install. - default: wait for your go", "--tried", "x");
+  p.run("desk");
+  const file = p.read(p.files()[0]);
+  assert.match(file, /^# The package is ready\. Say install\.\n/);
+  assert.match(file, /^default: wait for your go$/m);
+});

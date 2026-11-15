@@ -182,6 +182,16 @@ shows the question and sends the user one system notification for the batch. `no
 `.factory/config` turns the notification off. Record the answer with
 `./factory ask --answer <n> "<answer>"`. `./factory ask --list` shows each open question.
 
+The desk shows the user each item that waits on them: `desk/` at the project root has one file
+for each wait, question, ready feature and open plan review, and `desk/00-status.md`. The user
+writes after `answer:` in the file, or runs `./factory desk <n> "<answer>"`. `ok` takes your
+default and `drop` removes the question. Your next `./factory` command prints each new answer
+once: `Answer from the user on <id>: ...`. Act on it at once. The answer on a ticket is also in
+its `## Answer from the user` section. Do not write in `desk/`. `./factory help desk` has the detail.
+Before the user leaves, record each login or access step that the goal needs as a wait, with the
+command that you ran. The user then finds all of them on the desk at one time. When the user asks
+what waits or what is left, answer from `./factory desk` in one or two lines.
+
 ## Work modes
 
 `.factory/config` holds the harness switches, one `key: value` per line. The mode describes

@@ -68,6 +68,8 @@ This section is the one rule for questions. Other sections point here.
 - Before the handoff line, the user is at the keyboard. Record each question, do the other work
   in the goal, then ask them all in one batch, and stop.
 - After the handoff line, the user is gone. Do not stop to ask.
+- "Decide yourself" or "I go to sleep" from the user holds for the rest of the session: the
+  user is gone. Take defaults.
 - Order, priority and reversible choices are not questions. Take a default, record it with
   `./factory memory add`, and continue.
 - Bending a stated limit, budget or rule is always a question, never a default.
@@ -84,8 +86,6 @@ This section is the one rule for questions. Other sections point here.
   default and your attempt in it:
   `./factory ticket wait <id> "<question> - default: <what you do>" --tried "<what you tried>"`.
   Only that ticket stops. A question with no ticket goes to `./factory ask`.
-- When the user says "decide yourself", that holds for the rest of the session. Take defaults and
-  do not ask again.
 - In `mode: cloud`, each question is a `ticket wait`.
 
 ## Replies
@@ -110,9 +110,9 @@ change the source that writes it.
 A spawned subagent does not follow the orchestrator rules. It does its brief, reports, and spawns
 nothing unless the brief says to.
 
-The orchestrator matches the delegation to the work. One agent builds one ticket of about one
-hour. Delegate only work that can run side by side: separate surfaces, separate files, and briefs
-that do not wait on each other. Do a small, serial or tightly coupled change inline. The user
+Give each independent ticket its own agent: separate surfaces, separate files, and briefs that
+do not wait on each other. One agent builds one ticket of about one hour. Do a small, serial or
+tightly coupled change inline. The user
 authorizes delegation for independent work. When the runtime has no subagent tools, do the work
 inline. Before agents run side by side, read the `parallel-agents` skill.
 The orchestrator picks the model and the effort for each subagent from the risk and the size of

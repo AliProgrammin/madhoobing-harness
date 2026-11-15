@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "c5e2064888be06702f1c845b6a2b8d4e97938531",
+  "worktree": "669466ab53ad2697e9969331b09c557f15605cb98514fd717ade82dcac882e74",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-15T17:45:09.896Z",
+  "durationMs": 132906,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "nice npm test",
+      "exitCode": 0,
+      "durationMs": 132905,
+      "tail": "on, next waits on the user, the hook does not push, and the question names the case with a default\nok 808 - B056: after a regression, next waits on the user, the hook does not push, and the question names the case with a default\n  ---\n  duration_ms: 1157.09425\n  type: 'test'\n  ...\n# Subtest: B056: a regression after the target was met stops too, and the run that broke a case is never the best\nok 809 - B056: a regression after the target was met stops too, and the run that broke a case is never the best\n  ---\n  duration_ms: 1824.059459\n  type: 'test'\n  ...\n# Subtest: B056: help for target says a regression stops the climb and asks the user\nok 810 - B056: help for target says a regression stops the climb and asks the user\n  ---\n  duration_ms: 32.916167\n  type: 'test'\n  ...\n# Subtest: B057: status lists a target that waits under waiting on the user and counts it\nok 811 - B057: status lists a target that waits under waiting on the user and counts it\n  ---\n  duration_ms: 907.009041\n  type: 'test'\n  ...\n# Subtest: B057: the hook says milestone for a target wait and does not repeat the id\nok 812 - B057: the hook says milestone for a target wait and does not repeat the id\n  ---\n  duration_ms: 1632.771583\n  type: 'test'\n  ...\n# Subtest: B057: next puts two waits on two lines\nok 813 - B057: next puts two waits on two lines\n  ---\n  duration_ms: 748.135667\n  type: 'test'\n  ...\n1..813\n# tests 813\n# suites 0\n# pass 813\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 132661.56625"
+    }
+  ],
+  "attestation": "executed"
+}

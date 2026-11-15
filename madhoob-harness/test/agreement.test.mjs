@@ -123,7 +123,7 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   assert.match(agreement, /Take a default, record it with\n {2}`\.\/factory memory add`, and continue/);
   assert.match(agreement, /Record a wait only for a ticket whose "Done when" cannot pass without the answer/);
   assert.match(agreement, /default: <what you do>/);
-  assert.match(agreement, /"decide yourself", that holds for the rest of the session/);
+  assert.match(agreement, /"Decide yourself" or "I go to sleep" from the user holds for the rest of the session/);
   // 17892 bytes before C027. The agreement loads on every turn. F060 added the three approved
   // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes. F070 adds the mock-at-once and clear-part rules: 154 bytes. M17 (F071-F075) adds the retire, slot, heavy-setting, known-red-check and e2e clean-up rules: 681 bytes. F076 adds dev-or-staging first, the machine queue and one heavy command for the full e2e: 497 bytes.
   // C038 cut it to 17176 bytes: the reference detail moved to the skill that owns it. B072 put
