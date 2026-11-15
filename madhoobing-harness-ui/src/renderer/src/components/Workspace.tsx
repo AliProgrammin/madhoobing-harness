@@ -10,6 +10,7 @@ import { Dock } from './Dock'
 import { UpdateHarness } from './UpdateHarness'
 import { SourceControl } from './SourceControl'
 import type { Project } from '@shared/types'
+import { waitsOnYou } from '@shared/attention'
 import { storedFold, storeFold, type Fold } from '../fold'
 
 /** The width under which a project is one column (styles.css, "the phone"). */
@@ -60,7 +61,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     setDock(false)
   }
   const open = (state?.tickets ?? []).filter((t) => t.status !== 'done').length
-  const review = (state?.tickets ?? []).filter((t) => t.status === 'in-review').length
+  const review = waitsOnYou(project, state)
 
   // The embedded browser is a native view laid over this window, so it has to be told
   // to get out of the way the moment another panel is showing.
@@ -109,7 +110,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           {review > 0 && (
             <span
               className="chip chip-live"
-              title="Tickets waiting on your review"
+              title="Questions, blocked agents and reviews waiting on you"
               onClick={() => show('board')}
               role="button"
             >

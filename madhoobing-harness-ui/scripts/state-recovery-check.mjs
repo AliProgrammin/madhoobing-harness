@@ -14,6 +14,8 @@ const project = path.join(temp, 'recovery-probe')
 const userData = path.join(temp, 'user-data')
 const shots = path.resolve(root, '../.factory/artifacts')
 execFileSync(process.execPath, [path.join(root, 'resources/harness/bin/factory.mjs'), 'create', project], { stdio: 'ignore' })
+// A ticket in review waits on the user only with the review gates on.
+await fs.mkdir(path.join(project, '.claude/skills/review-gates'), { recursive: true })
 await fs.mkdir(userData)
 await fs.mkdir(shots, { recursive: true })
 const review = path.join(project, '.factory/tickets/in-review/B001-probe.md')

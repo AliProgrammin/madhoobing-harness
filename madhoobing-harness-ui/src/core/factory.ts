@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, Evidence, Handy, HandyNote, Milestone, PlanReview, ProjectState, ReadyFeature, Status, Ticket, UpdateReport } from '../shared/types.js'
+import type { Behind, Board, Evidence, Handy, HandyNote, Milestone, PlanReview, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { host } from './host.js'
 import { realInside } from './files.js'
@@ -152,13 +152,16 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy, review, ready] = await Promise.all([
+  const [tickets, milestones, handy, review, ready, waiting] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
     readReview(dir),
     readReady(dir),
+    readWaiting(dir),
   ])
+  // The CLI makes the same test: the review gates are on when their skill is installed.
+  const gates = existsSync(path.join(dir, '.claude', 'skills', 'review-gates'))
   let next = null
   try {
     // --peek looks without touching: a plain `next` deletes the pause file, and a dashboard
@@ -171,9 +174,20 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, review, ready, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, review, ready, waiting, gates, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, handy, review, ready, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, review, ready, waiting, gates, board: boardOf(tickets), next }
+}
+
+/** What waits on the user, in the harness's own words: ticket waits and recorded questions.
+ *  A CLI from before `waiting` existed, or one that fails, waits on nothing. */
+async function readWaiting(dir: string): Promise<Waiting[]> {
+  try {
+    const { waiting } = await factory(dir, ['status'])
+    return Array.isArray(waiting) ? waiting.map((w: any) => ({ item: String(w.item), on: String(w.on), ...(w.tried ? { tried: String(w.tried) } : {}) })) : []
+  } catch {
+    return []
+  }
 }
 
 /** The plan review that waits for the user. The plan-review skill writes

@@ -14,6 +14,8 @@ const name = path.basename(project)
 
 // A real harness project, with a queue deep enough that the box has to scroll.
 execFileSync('node', [path.join(ROOT, 'resources/harness/bin/factory.mjs'), 'init', project], { stdio: 'ignore' })
+// A ticket in review waits on the user only with the review gates on.
+await fs.mkdir(path.join(project, '.claude/skills/review-gates'), { recursive: true })
 const ids = []
 for (let i = 1; i <= 8; i++) {
   const out = execFileSync('./factory', ['ticket', 'new', `Review me ${i}`, '--json'], { cwd: project, encoding: 'utf8' })

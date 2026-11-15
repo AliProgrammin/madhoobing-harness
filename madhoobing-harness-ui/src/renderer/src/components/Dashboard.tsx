@@ -5,6 +5,7 @@ import { Skills } from './Skills'
 import { Backups } from './Backups'
 import { UpdateHarness } from './UpdateHarness'
 import { markSeen, unseen } from '../ready'
+import { waitsOnYou } from '@shared/attention'
 import type { AgentState, Board, Project, ProjectState } from '@shared/types'
 
 const LABEL: Record<AgentState, string> = {
@@ -190,7 +191,7 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
   const board = state?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
   const agent = state?.agent ?? 'unknown'
   const openTickets = (state?.tickets ?? []).filter((t) => t.status !== 'done')
-  const review = board.review
+  const review = waitsOnYou(project, state)
 
   return (
     <div className="lane" data-open={isOpen}>
@@ -360,8 +361,8 @@ export function Dashboard(): React.JSX.Element {
   const shown = filter ? projects.filter((p) => p.id === filter) : projects
   const list = Object.values(states)
   const working = list.filter((s) => s.agent === 'working').length
-  // What is waiting is what the queue holds - a blocked agent AND a ticket wanting a
-  // look both want you. Counting only blocked agents read zero while the queue had one.
+  // What is waiting is what the queue holds - a blocked agent, a question, and a ticket
+  // wanting a look (with the review gates on) all want you. Counting only blocked agents read zero while the queue had one.
   // A feature ready to try is news, not a wait: it does not count here.
   const waitingProjects = new Set(attention.filter((a) => a.kind !== 'ready').map((a) => a.projectId)).size
   const sum = (k: keyof Board): number => list.reduce((n, s) => n + s.board[k], 0)
@@ -472,6 +473,7 @@ export function Dashboard(): React.JSX.Element {
                     </span>
                     <span className="attn-body">
                       <div className="attn-title">{a.title}</div>
+                      {a.default && <div className="attn-default">Default: {a.default}</div>}
                       <div className="attn-meta" title={a.meta}>
                         <span className="swatch" style={{ background: p?.color ?? '#888' }} />
                         <span className="attn-meta-text">{a.meta}</span>
@@ -593,6 +595,7 @@ function Table({ projects }: { projects: Project[] }): React.JSX.Element {
           const s = states[p.id]
           const agent = s?.agent ?? 'unknown'
           const board = s?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
+          const waits = waitsOnYou(p, s)
           return (
             <tr key={p.id} onClick={() => void open(p.id)}>
               <td>
@@ -617,9 +620,9 @@ function Table({ projects }: { projects: Project[] }): React.JSX.Element {
                 <span className="chip">{p.kind}</span>
               </td>
               <td>
-                {s?.review || board.review ? (
+                {s?.review || waits ? (
                   <span className="need-pill">
-                    {[s?.review && 'plan review', board.review && `${board.review} in review`].filter(Boolean).join(', ')}
+                    {[s?.review && 'plan review', waits && `${waits} awaiting you`].filter(Boolean).join(', ')}
                   </span>
                 ) : (
                   <span className="dim3">—</span>

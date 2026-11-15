@@ -189,6 +189,7 @@ svg{display:block;flex:none}
 }
 .attn-body{flex:1;min-width:0}
 .attn-title{font-weight:550;letter-spacing:-.1px}
+.attn-default{font-size:12px;color:var(--text-2);margin-top:2px}
 .attn-meta{font-size:12px;color:var(--text-3);display:flex;align-items:center;gap:7px;margin-top:2px}
 .attn-actions{display:flex;gap:6px;flex:none}
 .attn-meta-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

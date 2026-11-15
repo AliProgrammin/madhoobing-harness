@@ -119,6 +119,18 @@ export interface ProjectState {
   review?: PlanReview | null
   /** Features that became ready to try, newest first. Only dated entries. */
   ready?: ReadyFeature[]
+  /** What `factory status` lists as waiting on the user: ticket waits and recorded questions. */
+  waiting?: Waiting[]
+  /** The review-gates skill is installed. Only then a ticket in review waits on the user. */
+  gates?: boolean
+}
+
+/** One entry of `waiting` in `factory status --json`. `item` is a ticket id or a question
+ *  id such as Q2. `on` is the question, often with " - default: <what the agent does>". */
+export interface Waiting {
+  item: string
+  on: string
+  tried?: string
 }
 
 /** One dated entry of `.factory/state/ready.json`. */
@@ -150,6 +162,8 @@ export interface Attention {
   url?: string
   /** The key the Seen button stores, for a ready feature. */
   seenKey?: string
+  /** What the agent does without an answer, for a question. */
+  default?: string
 }
 
 export interface FileNode {

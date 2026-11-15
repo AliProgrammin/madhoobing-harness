@@ -22,10 +22,24 @@ export function attentionOf(projects: Project[], states: Record<string, ProjectS
       out.push({ id: `${p.id}:ready:${r.feature}:${r.at}`, projectId: p.id, kind: 'ready', title: `Ready to try: ${r.feature}`,
         meta: r.getTo ? `${p.name} · ${r.getTo}` : p.name, ticket: null, url: r.url ?? undefined, seenKey: `${r.feature}\n${r.at}` })
     }
+    for (const w of state.waiting ?? []) {
+      const at = w.on.lastIndexOf(' - default: ')
+      out.push({ id: `${p.id}:wait:${w.item}`, projectId: p.id, kind: 'question',
+        title: at < 0 ? w.on : w.on.slice(0, at), default: at < 0 ? undefined : w.on.slice(at + 12),
+        meta: `${p.name} · ${w.item}`, ticket: /^Q\d+$/.test(w.item) ? null : w.item })
+    }
+    // With the review gates off, a ticket in review is the agent's work, not the user's.
+    if (!state.gates) continue
     for (const t of state.tickets.filter((t) => t.status === 'in-review')) {
       out.push({ id: `${p.id}:${t.id}`, projectId: p.id, kind: 'review', title: t.title,
         meta: `${p.name} · ${t.id} in review`, ticket: t.id })
     }
   }
   return out
+}
+
+/** The rows of one project that wait on the user: a ready feature is news, and a plan
+ *  review has its own label. */
+export function waitsOnYou(project: Project, state: ProjectState | undefined): number {
+  return state ? attentionOf([project], { [project.id]: state }).filter((a) => a.kind !== 'ready' && a.kind !== 'plan').length : 0
 }
