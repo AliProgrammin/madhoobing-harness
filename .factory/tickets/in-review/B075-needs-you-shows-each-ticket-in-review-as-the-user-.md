@@ -26,3 +26,15 @@ One sentence on what has to become true.
 - [ ] Add a test that failed before the fix
 - [ ] Use it as a user again
 - [ ] Revert what a wrong guess added
+
+## Checks
+
+- 2026-11-15 green: nice npm run typecheck (app), nice npm test (app, 225 of 225), nice npm run build:web
+
+## Commits
+
+- 5233bfc B075 Needs you lists recorded questions, and lists tickets in review only with review gates on
+
+## Evidence
+
+- 2026-11-15 .factory/artifacts/B075-needs-you.png (local only)
