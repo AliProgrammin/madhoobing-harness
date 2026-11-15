@@ -287,7 +287,8 @@ test("F095: report has one Waste line; next says it one time for each goal and p
 
 test("F095: no new top-level command", () => {
   const names = json(["help"]).data.commands.map((c) => c.name).sort();
-  assert.deepEqual(names, ["agent", "ask", "brief", "create", "goal", "help", "init", "memory", "milestone", "next", "pause", "report", "session", "size", "skills", "slot", "status", "target", "ticket", "uninstall", "update", "verify"]);
+  // desk came with F108, as the user decided (D191).
+  assert.deepEqual(names, ["agent", "ask", "brief", "create", "desk", "goal", "help", "init", "memory", "milestone", "next", "pause", "report", "session", "size", "skills", "slot", "status", "target", "ticket", "uninstall", "update", "verify"]);
 });
 
 // ─────────────────────────────────────────── F096: agents know the kinds of waste; ids in strings

@@ -211,7 +211,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line"].includes(name)) {
       flags[name] = true;
     } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts"].includes(name)) {
       const value = argv[++i];
@@ -260,6 +260,7 @@ function requireRoot(flags) {
   beat(root);
   for (const rel of deadScratch(root)) removeInside(root, PATHS.state, path.basename(rel));
   sayTaken(root);
+  deskStart(root);
   return root;
 }
 
@@ -661,7 +662,7 @@ function refreshSkills(root, names) {
 // commits what git will take and nothing else, and a board git is told to ignore is a board
 // that is committed nowhere. These are the only rules the harness needs in a .gitignore -
 // what is transient, private, or regenerable.
-const IGNORE_RULES = [PATHS.state, PATHS.credentials, ...["png", "jpg", "pptx", "mp4", "mov", "webm"].map((x) => `${HOME}/**/*.${x}`)];
+const IGNORE_RULES = [PATHS.state, PATHS.credentials, ...["png", "jpg", "pptx", "mp4", "mov", "webm"].map((x) => `${HOME}/**/*.${x}`), "/desk/"];
 const IGNORE_NOTE = [
   "# The board's text is this project's history and is tracked: tickets, milestones,",
   "# memory.md, plans and verify reports. Only what is transient, private or regenerable",
@@ -5542,6 +5543,425 @@ function cmdAsk(root, positional, flags) {
   });
 }
 
+// ─────────────────────────────────────────── desk: what waits on the user, in one folder
+
+// The user looks in one folder of the project to see what waits on them, and answers there
+// (D191). desk/ holds one small file for each open item: a ticket wait, a question, a ticket in
+// review where review gates are on, a ready feature and an open plan review. The harness keeps
+// the list of the files it wrote in .factory/state/desk.json and never touches another file in
+// desk/. An answer goes into the ticket or the question, and the next command of an agent says
+// it one time. The sync runs on most commands, so it is cheap and it never throws.
+const DESK = "desk";
+const DESK_STATE = ["state", "desk.json"];
+const DESK_NO_DEFAULT = "none - the work waits for you";
+const DESK_OK_NOTE = '"ok" takes the default, and this item has no default. Write your answer, or "drop".';
+const DESK_CLOSED_NOTE = "this item is closed, so the answer was not used. Delete this file.";
+// While this process holds the desk lock, the render at exit does not wait for it.
+let DESK_LOCKED = false;
+// The user's own desk command does not take the notice that is for the agent.
+let DESK_QUIET = false;
+
+function readDeskState(root) {
+  let s = {};
+  try {
+    s = JSON.parse(fs.readFileSync(path.join(root, HOME, ...DESK_STATE), "utf8")) || {};
+  } catch {}
+  const list = (v) => (Array.isArray(v) ? v : []);
+  return { last: Number(s.last) || 0, files: s.files && typeof s.files === "object" ? s.files : {}, reviewed: list(s.reviewed), seen: list(s.seen), answers: list(s.answers), status: s.status || null };
+}
+
+function writeDeskState(root, s) {
+  const file = path.join(root, HOME, ...DESK_STATE);
+  const text = JSON.stringify(s, null, 1) + "\n";
+  try {
+    if (fs.readFileSync(file, "utf8") === text) return;
+  } catch {}
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.${process.pid}.tmp`, text);
+  fs.renameSync(`${file}.${process.pid}.tmp`, file);
+}
+
+function withDeskLock(root, fn) {
+  DESK_LOCKED = true;
+  try {
+    return withDirLock(path.join(root, HOME, "state", "desk.lock"), fn);
+  } finally {
+    DESK_LOCKED = false;
+  }
+}
+
+/** What waits on the user now, each with a key that changes when the question changes. */
+function deskItems(root, state) {
+  const gates = fs.existsSync(path.join(root, ".claude", "skills", "review-gates"));
+  const items = [];
+  const tickets = readTickets(root);
+  // A review mark ends when the ticket leaves in-review: a later review is a new item.
+  state.reviewed = state.reviewed.filter((id) => tickets.some((t) => t.id === id && t.status === "in-review"));
+  for (const t of tickets) {
+    if (!OPEN_STATUSES.includes(t.status)) continue;
+    if (t.waitingOn) {
+      const m = t.waitingOn.match(/^(.*?)\s+-\s+default:\s*(.*)$/i);
+      items.push({ key: `ticket:${t.id}:${t.waitingOn}`, kind: "ticket", item: t.id, question: (m ? m[1] : t.waitingOn).trim(), default: m ? m[2].trim() : "", tried: t.tried });
+    } else if (gates && t.status === "in-review" && !state.reviewed.includes(t.id)) {
+      items.push({ key: `review:${t.id}`, kind: "review", item: t.id, question: `Review ${t.id}: ${t.title}`, default: "", tried: "" });
+    }
+  }
+  for (const q of readQuestions(root).questions.filter(isOpen)) {
+    items.push({ key: `question:${q.n}`, kind: "question", item: `Q${q.n}`, question: String(q.text || ""), default: q.default || "", tried: q.tried || "" });
+  }
+  let ready = [];
+  try {
+    ready = JSON.parse(fs.readFileSync(path.join(root, PATHS.state, "ready.json"), "utf8"));
+  } catch {}
+  ready = Array.isArray(ready) ? ready : [];
+  state.seen = state.seen.filter((f) => ready.some((r) => r?.feature === f));
+  for (const r of ready) {
+    if (r?.at && r.feature && !state.seen.includes(r.feature)) items.push({ key: `ready:${r.feature}`, kind: "ready", item: "ready", question: r.feature, where: r.url || r.getTo || "" });
+  }
+  try {
+    const r = JSON.parse(fs.readFileSync(path.join(root, PATHS.state, "review.json"), "utf8"));
+    const pid = Number(r.pid);
+    if (r.url && Number.isInteger(pid) && pid > 0 && pidAlive(pid)) items.push({ key: `plan:${r.url}`, kind: "plan", item: "plan", question: String(r.title || "a plan"), url: String(r.url), pages: (Array.isArray(r.pages) ? r.pages : []).map(String) });
+  } catch {}
+  return items;
+}
+
+function deskText(root, item, note = "") {
+  if (item.kind === "ready") return redact(root, `# Ready to try: ${item.question}\n\n${item.where ? `where: ${item.where}\n\n` : ""}seen:\n`);
+  if (item.kind === "plan") {
+    return redact(root, `# Plan to review: ${item.question}\n\nurl: ${item.url}\n` + item.pages.map((p) => `page: ${p}\n`).join("") +
+      "\nOpen the url to read the plan and answer it. The page files stay after the review ends. This file goes away when the review closes.\n");
+  }
+  return redact(
+    root,
+    `# ${item.question}\n\nfrom: ${item.item} (${item.kind === "question" ? "question" : "ticket"})\ndefault: ${item.default || DESK_NO_DEFAULT}\ntried: ${item.tried || "-"}\n` +
+      (note ? `note: ${note}\n` : "") + "\nanswer:\n",
+  );
+}
+
+/** The answer of a desk file: the text after the first `answer:` or `seen:` line start, and
+ *  each non-empty line after it to the end of the file. "" when there is none. */
+function deskAnswer(text) {
+  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+  const at = lines.findIndex((l) => /^(answer|seen):/i.test(l));
+  if (at < 0) return "";
+  return [lines[at].replace(/^(answer|seen):/i, ""), ...lines.slice(at + 1)].map((l) => l.trim()).filter(Boolean).join(" ");
+}
+
+/** Put a note line above the answer line, and keep the answer of the user as it is. */
+function deskNoted(text, note) {
+  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+  const at = lines.findIndex((l) => /^(answer|seen):/i.test(l));
+  lines.splice(at < 0 ? lines.length : at, 0, `note: ${note}`);
+  return lines.join("\n");
+}
+
+/** Use one answer on one item. Returns { done } or { why } when it cannot be used. */
+function deskApply(root, state, item, answer) {
+  const word = answer.trim().toLowerCase();
+  if (item.kind === "plan") return { why: `a plan review is view-only: open ${item.url}` };
+  if (item.kind === "ready") {
+    state.seen.push(item.question);
+    return { done: "seen" };
+  }
+  if (word === "ok" && !item.default) return { why: DESK_OK_NOTE };
+  const said = word === "drop" ? "" : word === "ok" ? `ok - take the default: ${item.default}` : redact(root, answer.replace(/\s+/g, " ").trim());
+  const at = new Date().toISOString();
+  const why = withBoardLock(root, () => {
+    if (item.kind === "question") {
+      const data = readQuestions(root);
+      const q = data.questions.find((x) => `Q${x.n}` === item.item);
+      if (!q || !isOpen(q)) return `${item.item} is no longer open`;
+      if (said) {
+        q.answer = said;
+        q.answeredAt = at;
+      } else q.cleared = at;
+      writeQuestions(root, data);
+      return "";
+    }
+    const t = readTickets(root).find((x) => x.id === item.item && OPEN_STATUSES.includes(x.status));
+    if (!t) return `${item.item} is no longer open`;
+    if (!FRONT_RE.test(fs.readFileSync(path.join(root, t.path), "utf8"))) return `${t.id} has no frontmatter`;
+    if (said) setSection(root, t, "Answer from the user", [...readSection(root, t, "Answer from the user"), `- ${today()} - question: "${item.question}" - answer: "${said}"`]);
+    if (item.kind === "review") state.reviewed.push(t.id);
+    else {
+      setField(root, t, "waiting-on", "");
+      if (t.tried) setField(root, t, "tried", "");
+    }
+    return "";
+  });
+  if (why) return { why };
+  state.answers.push({ item: item.item, question: redact(root, item.question), answer: said || null, at });
+  return { done: !said ? "dropped" : word === "ok" ? "default" : "answered" };
+}
+
+/** Use each answer that the user wrote in a desk file, and remove the file of each used one. */
+function applyDeskFiles(root, state) {
+  let items = null;
+  for (const [name, e] of Object.entries(state.files)) {
+    if (e.closed) continue;
+    let text;
+    try {
+      text = fs.readFileSync(path.join(root, DESK, name), "utf8");
+    } catch {
+      continue;
+    }
+    const answer = text === e.text ? "" : deskAnswer(text);
+    if (!answer) continue;
+    items ??= deskItems(root, state);
+    const item = items.find((i) => i.key === e.key);
+    if (!item || !deskApply(root, state, item, answer).done) continue;
+    removeInside(root, DESK, name);
+    delete state.files[name];
+  }
+}
+
+/** Write desk/ for what is open now. A file of the user is never touched, and a file that holds
+ *  an answer the harness could not use stays, with a note. */
+function renderDesk(root, state) {
+  const dir = path.join(root, DESK);
+  try {
+    if (!fs.lstatSync(dir).isDirectory()) return;
+  } catch {}
+  const read = (name) => {
+    try {
+      return fs.readFileSync(path.join(dir, name), "utf8");
+    } catch {
+      return null;
+    }
+  };
+  const write = (name, text) => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, name), text);
+  };
+  const items = deskItems(root, state);
+  const open = new Set(items.map((i) => i.key));
+  for (const [name, e] of Object.entries(state.files)) {
+    if (!e.closed && open.has(e.key)) continue;
+    const text = read(name);
+    if (text === null || text === e.text || !deskAnswer(text)) {
+      if (text !== null) removeInside(root, DESK, name);
+      delete state.files[name];
+    } else if (!e.closed) {
+      e.closed = true;
+      write(name, deskNoted(text, DESK_CLOSED_NOTE));
+    }
+  }
+  const byKey = new Map(Object.entries(state.files).filter(([, e]) => !e.closed).map(([name, e]) => [e.key, name]));
+  for (const item of items) {
+    const want = deskText(root, item);
+    const name = byKey.get(item.key);
+    if (name) {
+      const e = state.files[name];
+      const text = read(name);
+      if (text === null || text === e.text) {
+        if (text !== want) write(name, want);
+        e.text = want;
+      } else if (deskAnswer(text).toLowerCase() === "ok" && !item.default && !["ready", "plan"].includes(item.kind) && !text.includes(DESK_OK_NOTE)) {
+        write(name, deskNoted(text, DESK_OK_NOTE));
+      }
+      continue;
+    }
+    if (!Object.keys(state.files).length) state.last = 0;
+    const slug = slugify(redact(root, item.question)).slice(0, 40).replace(/-+$/, "");
+    const named = (n) => (item.kind === "ready" || item.kind === "plan" ? `${item.kind}-${slug}${n ? `-${n}` : ""}.md` : `${String(n).padStart(2, "0")}-${item.item}-${slug}.md`);
+    let n = ++state.last;
+    let file = named(item.kind === "ready" || item.kind === "plan" ? 0 : n);
+    while (state.files[file] || fs.existsSync(path.join(dir, file))) file = named((n = ++state.last));
+    write(file, want);
+    state.files[file] = { key: item.key, n, kind: item.kind, item: item.item, question: item.question, default: item.default || "", text: want };
+  }
+  deskStatus(root, state, write);
+}
+
+/** desk/00-status.md: is an agent at work, and what is left. View-only, and never an item. The
+ *  estimate reads git history (about 0.2 s on a board of 200 tickets), so the file is written
+ *  again only when a board file or the desk count changed, or after 5 minutes. */
+const DESK_STATUS = "00-status.md";
+function deskStatus(root, state, write) {
+  const counts = deskCounts(Object.values(state.files).filter((e) => !e.closed));
+  const sources = [...[...ALL_STATUSES].map((s) => path.join(root, HOME, "tickets", s)), path.join(root, PATHS.milestones), path.join(root, HOME, ...QUESTIONS_FILE), path.join(root, HOME, ...GOAL_START)];
+  const tickets = readTickets(root);
+  for (const t of tickets) if (OPEN_STATUSES.includes(t.status)) sources.push(path.join(root, t.path));
+  let newest = 0;
+  for (const f of sources) {
+    try {
+      newest = Math.max(newest, fs.statSync(f).mtimeMs);
+    } catch {}
+  }
+  const key = JSON.stringify([newest, counts]);
+  const file = path.join(root, DESK, DESK_STATUS);
+  if (state.status?.key === key && Date.now() - state.status.at < 5 * 60_000 && fs.existsSync(file)) return;
+  const { inProgress, milestones, estimate } = boardStanding(root, tickets);
+  const stateDir = path.join(root, HOME, "state");
+  let names = [];
+  try {
+    names = fs.readdirSync(stateDir);
+  } catch {}
+  const startFile = path.join(root, HOME, ...GOAL_START);
+  const clock = (ms) => new Date(ms).toTimeString().slice(0, 5);
+  const short = (t) => (t.length > 70 ? t.slice(0, 67) + "..." : t);
+  const live = inProgress.filter((t) => t.lastSeenMinutes !== null && t.lastSeenMinutes < 30);
+  const goal = names.some((n) => n.startsWith(GOAL_ALL_PREFIX))
+    ? "every active milestone (the user said continue)"
+    : fs.existsSync(startFile) ? `started ${new Date(fs.statSync(startFile).mtimeMs).toISOString().slice(0, 16).replace("T", " ")} UTC` : "";
+  const lines = [
+    "# Status",
+    "",
+    `updated: ${localStamp()}. The harness writes this file again when the board changes. Do not edit it.`,
+    ...(goal ? [`goal: ${goal}`] : []),
+    "working now:",
+    ...(live.length ? live.slice(0, 5).map((t) => `- ${t.item} ${short(t.title)} (session ${t.session.slice(0, 8)}, seen ${clock(Date.now() - t.lastSeenMinutes * 60_000)})`) : ["- no agent works now"]),
+    ...(live.length > 5 ? [`- and ${live.length - 5} more`] : []),
+    "open by milestone:",
+    ...(milestones.length ? milestones.slice(0, 8).map((m) => `- ${m.id} ${short(m.title)}: ${m.open} open`) : ["- no milestone has open tickets"]),
+    ...(milestones.length > 8 ? [`- and ${milestones.length - 8} more`] : []),
+    estimateLine(estimate),
+    `waits on you: ${counts.wait}` + (deskLine(counts) ? ` - ${deskLine(counts)}` : ""),
+  ];
+  write(DESK_STATUS, redact(root, lines.join("\n") + "\n"));
+  state.status = { key, at: Date.now() };
+}
+
+/** Use the answers in desk/, then write desk/ for what is open now. It never throws. */
+function syncDesk(root) {
+  try {
+    withDeskLock(root, () => {
+      const state = readDeskState(root);
+      applyDeskFiles(root, state);
+      renderDesk(root, state);
+      writeDeskState(root, state);
+    });
+  } catch {}
+}
+
+/** At the start of a command in a project: use a new answer of the user, tell an agent each new
+ *  answer one time, and write the desk again when the command ends. */
+function deskStart(root) {
+  try {
+    const s = readDeskState(root);
+    const pending = Object.entries(s.files).some(([name, e]) => {
+      if (e.closed) return false;
+      try {
+        const text = fs.readFileSync(path.join(root, DESK, name), "utf8");
+        return text !== e.text && deskAnswer(text) !== "";
+      } catch {
+        return false;
+      }
+    });
+    if (pending) syncDesk(root);
+    // Only an agent hears it, and only in plain output: a hook reads --json and shows nobody.
+    if (!DESK_QUIET && !JSON_MODE && envSessions().size && readDeskState(root).answers.length) {
+      const told = withDeskLock(root, () => {
+        const state = readDeskState(root);
+        const answers = state.answers;
+        state.answers = [];
+        writeDeskState(root, state);
+        return answers;
+      });
+      for (const a of told) {
+        process.stderr.write(
+          a.answer
+            ? `Answer from the user on ${a.item}: "${a.answer}" (the question: "${a.question}"). Act on it now.\n`
+            : `The user dropped the question on ${a.item} with no answer (the question: "${a.question}"). It waits no more. Continue without it.\n`,
+        );
+      }
+    }
+  } catch {}
+  process.once("exit", (code) => {
+    // A refused command changed nothing, so it writes nothing. One try, no wait: this process
+    // can still hold a lock that only its own exit frees.
+    if (code || DESK_LOCKED) return;
+    const lock = path.join(root, HOME, "state", "desk.lock");
+    try {
+      fs.mkdirSync(path.dirname(lock), { recursive: true });
+      fs.mkdirSync(lock);
+    } catch {
+      return;
+    }
+    try {
+      fs.writeFileSync(path.join(lock, "owner"), `${process.pid} exit`);
+      const state = readDeskState(root);
+      renderDesk(root, state);
+      writeDeskState(root, state);
+    } catch {
+    } finally {
+      fs.rmSync(lock, { recursive: true, force: true });
+    }
+  });
+}
+
+function deskCounts(entries) {
+  const waits = entries.filter((e) => !["ready", "plan"].includes(e.kind));
+  return { wait: waits.length, noDefault: waits.filter((e) => !e.default).length, ready: entries.filter((e) => e.kind === "ready").length, plan: entries.filter((e) => e.kind === "plan").length };
+}
+
+function deskLine(c) {
+  const parts = [
+    ...(c.wait ? [`${c.wait} wait${c.noDefault ? ` (${c.noDefault} no default)` : ""}`] : []),
+    ...(c.ready ? [`${c.ready} ready`] : []),
+    ...(c.plan ? [`${c.plan} plan`] : []),
+  ];
+  return parts.length ? `desk: ${parts.join(" · ")}` : "";
+}
+
+/** For a shell status line, every few seconds: one short line or nothing, and exit 0 always. */
+function cmdDeskLine(flags) {
+  let counts = { wait: 0, noDefault: 0, ready: 0, plan: 0 };
+  try {
+    const root = findRoot(flags.project || process.cwd());
+    if (root) {
+      syncDesk(root);
+      counts = deskCounts(Object.values(readDeskState(root).files).filter((e) => !e.closed));
+    }
+  } catch {}
+  const line = deskLine(counts);
+  if (JSON_MODE) out({ status: "ok", command: "desk", line, counts }, line);
+  else if (line) process.stdout.write(line + "\n");
+}
+
+function cmdDesk(root, positional) {
+  const [ref, ...rest] = positional;
+  const entries = () => Object.entries(readDeskState(root).files).map(([file, { text, ...e }]) => ({ ...e, file: `${DESK}/${file}` })).sort((a, b) => a.n - b.n);
+  if (ref !== undefined) {
+    const answer = rest.join(" ").trim();
+    if (!answer) fail("bad-args", `say the answer: ${FACTORY} desk ${ref} "<your answer>", or "ok" for the default, or "drop"`, { command: `${FACTORY} help desk` });
+    const r = withDeskLock(root, () => {
+      const state = readDeskState(root);
+      applyDeskFiles(root, state);
+      const wanted = String(ref).replace(/^desk\//, "");
+      const name = Object.keys(state.files).find((f) => !state.files[f].closed && (state.files[f].n === Number(wanted) || f === wanted || f === `${wanted}.md`));
+      const item = name && deskItems(root, state).find((i) => i.key === state.files[name].key);
+      const result = item ? deskApply(root, state, item, answer) : { why: `no open item ${ref} on the desk` };
+      if (result.done) {
+        removeInside(root, DESK, name);
+        delete state.files[name];
+      }
+      renderDesk(root, state);
+      writeDeskState(root, state);
+      return { ...result, item };
+    });
+    if (r.why) fail(r.item ? "not-applied" : "no-such-item", r.why, { command: `${FACTORY} desk` });
+    const words = { answered: `answered ${r.item.item}`, default: `${r.item.item} takes the default: ${r.item.default}`, dropped: `dropped the question on ${r.item.item}`, seen: `seen: ${r.item.question}` }[r.done];
+    return out(
+      { status: "ok", command: "desk", item: r.item.item, kind: r.item.kind, result: r.done, items: entries() },
+      words + (r.done === "seen" ? "" : "\n  the agent reads it at its next factory command"),
+    );
+  }
+  syncDesk(root);
+  const all = entries();
+  const live = all.filter((e) => !e.closed);
+  const counts = deskCounts(live);
+  const tag = (e) => (e.kind === "ready" ? "ready" : e.kind === "plan" ? "plan" : e.default ? `default: ${e.default}` : "no default");
+  const lines = live.length
+    ? [`${DESK}/ - ${deskLine(counts).replace(/^desk: /, "")}. Write after "answer:" in the file, or run ${FACTORY} desk <n> "<answer>".`,
+      ...live.map((e) => `  ${String(e.n).padStart(2, "0")}  ${e.item.padEnd(6)} ${e.question}  (${tag(e)})\n      ${e.file}`)]
+    : ["the desk is empty: nothing waits on you"];
+  const closed = all.filter((e) => e.closed);
+  if (closed.length) lines.push("  not used, the item is closed (delete the file):", ...closed.map((e) => `      ${e.file}`));
+  out({ status: "ok", command: "desk", items: all, counts, line: deskLine(counts) }, lines.join("\n"));
+}
+
 function cmdGoalContinue(root) {
   const session = sessionIdentity();
   const marker = goalAllFile(root, session);
@@ -7080,8 +7500,8 @@ function installNotes(root) {
   return notes;
 }
 
-function cmdStatus(root) {
-  const tickets = readTickets(root);
+/** What runs, what is left and how long it takes, for status and the status file of the desk. */
+function boardStanding(root, tickets) {
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
   const round = (n) => Math.round(n * 10) / 10;
   const inProgress = tickets
@@ -7099,6 +7519,17 @@ function cmdStatus(root) {
   // Work an agent can still build: blocked/ waits on the outside world.
   const left = open.filter((t) => t.status !== "blocked").length;
   const estimate = median === null ? null : { open: left, medianHours: round(median), hours: round(median * left), from: hours.length };
+  return { open, inProgress, milestones, estimate };
+}
+
+const estimateLine = (estimate) =>
+  estimate
+    ? `estimate: about ${estimate.hours} h for ${estimate.open} open ticket${estimate.open === 1 ? "" : "s"} (median ${estimate.medianHours} h per ticket over ${estimate.from} done)`
+    : "estimate: no estimate yet - no done ticket has a start and an end in git history";
+
+function cmdStatus(root) {
+  const tickets = readTickets(root);
+  const { open, inProgress, milestones, estimate } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
   const waiting = [
     ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
@@ -7121,9 +7552,7 @@ function cmdStatus(root) {
         (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
     : ["    nothing"]));
   lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
-  lines.push(estimate
-    ? `  estimate: about ${estimate.hours} h for ${estimate.open} open ticket${estimate.open === 1 ? "" : "s"} (median ${estimate.medianHours} h per ticket over ${estimate.from} done)`
-    : "  estimate: no estimate yet - no done ticket has a start and an end in git history");
+  lines.push(`  ${estimateLine(estimate)}`);
   lines.push("  waiting on the user:", ...(waiting.length ? waiting.map((w) => `    ${w.item.padEnd(6)} ${w.on}` + (w.tried ? `\n           tried: ${w.tried}` : "")) : ["    nothing"]));
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
   const brief = briefStanding(root, tickets);
@@ -7752,6 +8181,12 @@ const HELP = {
     detail:
       "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
   },
+  desk: {
+    usage: 'factory desk [--json]\nfactory desk <n> "<answer>"\nfactory desk --line [--json]',
+    summary: "Show what waits on the user, one file for each item in desk/, and take the answers.",
+    detail:
+      "desk/ at the project root holds one .md file for each open item: a ticket wait (01-F001-<slug>.md), a question of ask (02-Q1-<slug>.md), a ticket in review when the review-gates skill is on, a ready feature of the feature map that the user did not see (ready-<slug>.md) and an open plan review (plan-<slug>.md, with its url and the paths of its pages). desk/00-status.md says what an agent works on now, the open tickets of each milestone, the estimate of status and the count that waits; it is never an item. Git ignores desk/. A question file shows the question, then from:, default:, tried: and an empty answer: line. The user writes after answer:, or runs factory desk <n> \"<answer>\". Any text is the answer. ok takes the default; on an item with no default the command refuses it and the file gets a note. drop clears the wait or the question with no answer. An empty answer changes nothing. An answer on a ticket goes into its `## Answer from the user` section, and the wait is cleared, so next returns the ticket. An answer on a question is recorded as ask --answer does it. For a ready feature, any text after seen: takes it off the desk. A plan file is view-only and goes away when the review closes. Each factory command uses the answers in desk/ and writes the folder again when it ends. The next plain command of an agent (with a session id, and not --json) prints each new answer one time; factory desk itself never takes that notice. A number stays with its item while the item is open. The harness keeps the list of its own files in .factory/state/desk.json and never touches another file in desk/. A file that holds an answer it cannot use stays, with a note. --line prints one line for a shell status line, for example `desk: 3 wait (1 no default) · 1 ready`, or nothing when the desk is empty, and exits 0 also outside a project.",
+  },
   size: {
     usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
     summary: "Count the tracked lines of the product, and list the waste around it.",
@@ -7811,7 +8246,7 @@ function cmdHelp(positional) {
   const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
   // The overview is read in each session, so it names each command once, by its use. The
   // detail is in factory help <command>.
-  const groups = { work: ["next", "ticket", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const groups = { work: ["next", "ticket", "goal", "ask", "desk", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
   const grouped = Object.values(groups).flat();
   groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
   const human = [
@@ -7866,6 +8301,7 @@ function main(argv) {
   if (!command || flags.help || command === "help") return cmdHelp(positional);
 
   selectTemplate(command, positional, flags);
+  DESK_QUIET = command === "desk";
 
   switch (command) {
     case "create":
@@ -7884,6 +8320,8 @@ function main(argv) {
       return cmdAsk(requireRoot(flags), positional, flags);
     case "status":
       return cmdStatus(requireRoot(flags));
+    case "desk":
+      return flags.line ? cmdDeskLine(flags) : cmdDesk(requireRoot(flags), positional);
     case "brief":
       return cmdBrief(requireRoot(flags), positional, flags);
     case "size":
