@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "6f98845c9bc017283ca3ad537d42cfeb34b71fa1",
+  "worktree": "a18ac4e99eef80a1325315b02750814bab14649e156ed9b1a4d018e519634d94",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-15T17:48:19.965Z",
+  "durationMs": 91607,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npm run dist > /tmp/claude-501/app52-dist.log 2>&1 && nice npx vitest run --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=1 > /tmp/claude-501/app52-vitest.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 91605,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}
