@@ -43,3 +43,8 @@ the job count was pushed. Work in progress behind a tunnel was a pause for ever.
 ## Checks
 
 - 2026-11-15 green: nice npm test (repo root, 784 of 784), node madhoob-harness/scripts/release.mjs --check
+
+## Commits
+
+- 924bdd9 B074 Harness version 51: a server or tunnel that stays open does not hide the board
+- ce2450b B074 The third measurement, and the ticket text

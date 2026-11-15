@@ -128,6 +128,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D188 2026-11-13 - A plan review stays open until the user answers
 - D189 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
 - D190 2026-11-13 - The harness tells the user when a feature is ready to try
+- D191 2026-11-15 - The desk is per project, in the terminal, with no notification
 
 ## Entries
 
@@ -800,6 +801,10 @@ A trackpad pinch over a page in the browser panel magnifies the spot under the f
 ### D190 - 2026-11-13 - The harness tells the user when a feature is ready to try
 
 A move to done names each feature of the map in verify.md whose tickets are all done, and tells the agent to say it at once: where it is and how to try it. .factory/state/ready.json keeps the list, status shows the 5 newest, and the app shows them as green rows in Needs you. Why: the user had to ask a Forge agent if anything was ready to test (2026-11-13). The harness stands alone: the CLI owns the list, the app only shows it.
+
+### D191 - 2026-11-15 - The desk is per project, in the terminal, with no notification
+
+The user refused sounds, notifications and a badge (2026-11-15). The user wants a place to look at from the terminal, per project and not per computer: a desk/ folder with one file for each item that waits on the user, an answer line in the file, and one count for the status line. A ticket in review waits on the user only in a project with review gates on.
 
 # Try it yourself
 
