@@ -39,3 +39,7 @@ the job count was pushed. Work in progress behind a tunnel was a pause for ever.
 - [x] Find the cause
 - [x] Make the smallest fix
 - [x] Add a test
+
+## Checks
+
+- 2026-11-15 green: nice npm test (repo root, 784 of 784), node madhoob-harness/scripts/release.mjs --check
