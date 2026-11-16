@@ -468,7 +468,7 @@ test("B057: the hook says milestone for a target wait and does not repeat the id
 
   // A ticket wait and a target wait: each named for what it is.
   json(["ticket", "new", "Needs a key", "--milestone", "M1"], { cwd: dir });
-  json(["ticket", "wait", "F001", "the staging key - default: wait"], { cwd: dir });
+  json(["ticket", "wait", "F001", "the staging key"], { cwd: dir });
   const mixed = (await engine(dir))({ ...INPUT, cwd: dir });
   assert.match(mixed.status, /^Waiting on your answers to 1 ticket and 2 milestones: F001, M1, M2\./);
 });

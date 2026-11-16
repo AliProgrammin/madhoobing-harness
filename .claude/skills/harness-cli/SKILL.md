@@ -192,6 +192,11 @@ Before the user leaves, record each login or access step that the goal needs as 
 command that you ran. The user then finds all of them on the desk at one time. When the user asks
 what waits or what is left, answer from `./factory desk` in one or two lines.
 
+A question with a default holds no work: take the default, continue, and do not ask it again. The
+desk shows it under "On default". A question that is already open is not recorded a second time.
+When the cause of a question ends, for example a login that works again, clear it:
+`./factory ask --clear <n>`. `--blocks-goal` is only for a question with no default.
+
 ## Work modes
 
 `.factory/config` holds the harness switches, one `key: value` per line. The mode describes

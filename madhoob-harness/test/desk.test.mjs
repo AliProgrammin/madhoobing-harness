@@ -186,7 +186,7 @@ test("F108: desk lists the items with numbers, and --line prints one short line 
   fs.writeFileSync(path.join(p.dir, ".factory/state/ready.json"), JSON.stringify([{ feature: "Old", getTo: "", url: null, at: null }, { feature: "Lunch vote", getTo: "open http://localhost:3000/vote", url: "http://localhost:3000/vote", at: new Date().toISOString() }]));
   const line = p.raw(["desk", "--line"]);
   assert.equal(line.status, 0);
-  assert.equal(line.stdout, "desk: 2 wait (1 no default) · 1 ready\n");
+  assert.equal(line.stdout, "desk: 1 need you · 1 on default · 1 ready\n");
   assert.deepEqual(p.run("desk", "--line").data.counts, { wait: 2, noDefault: 1, ready: 1, plan: 0 });
   const list = p.raw(["desk"]).stdout;
   assert.match(list, /^ {2}01 {2}F001 {3}the org policy denies delete alarms {2}\(default: I keep the alarms\)$/m);
@@ -296,7 +296,7 @@ test("F108: desk/00-status.md says what runs and what is left, and is never an i
   assert.match(status, /^working now:\n- F001 Vote page \(session agent-1, seen \d\d:\d\d\)$/m);
   assert.match(status, /^open by milestone:\n- M1 Lunch: 2 open$/m);
   assert.match(status, /^estimate: /m);
-  assert.match(status, /^waits on you: 1 - desk: 1 wait$/m);
+  assert.match(status, /^waits on you: 1 - desk: 1 on default$/m);
   assert.doesNotMatch(status, /^answer:/m);
   assert.ok(status.split("\n").length <= 25);
   assert.deepEqual(p.run("desk").data.items.map((i) => i.item), ["F002"]);
@@ -457,4 +457,22 @@ test("F108: a question that names its default in its own text shows the default"
   const file = p.read(p.files()[0]);
   assert.match(file, /^# The package is ready\. Say install\.\n/);
   assert.match(file, /^default: wait for your go$/m);
+});
+
+test("B076: desk ok takes each default, the list has groups, and a default in any spelling counts", (t) => {
+  const p = project(t);
+  p.run("ticket", "new", "One");
+  p.run("ticket", "new", "Two");
+  p.run("ticket", "wait", "F001", WAIT);
+  p.run("ticket", "wait", "F002", "which colour");
+  p.run("ask", "Rewrite the git history? Default: no rewrite.", "--tried", "the key is dead");
+  assert.equal(p.raw(["desk", "--line"]).stdout, "desk: 1 need you · 2 on default\n");
+  const list = p.raw(["desk"]).stdout;
+  assert.match(list, /^ Need you:\n {2}02 {2}F002 {3}which colour {2}\(no default\)$/m);
+  assert.match(list, /^ On default - the work continues\. Change one, or take all: \.\/factory desk ok\n {2}01 {2}F001 /m);
+  assert.match(list, /^ {2}03 {2}Q1 {5}Rewrite the git history\? {2}\(default: no rewrite\.\)$/m);
+  assert.deepEqual(p.run("desk", "ok").data.taken, ["F001", "Q1"]);
+  assert.equal(p.raw(["desk", "--line"]).stdout, "desk: 1 need you\n");
+  assert.doesNotMatch(p.ticket("F001"), /^waiting-on: \S/m);
+  assert.match(p.ticket("F002"), /^waiting-on: which colour$/m);
 });

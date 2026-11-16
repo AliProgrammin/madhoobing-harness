@@ -2029,13 +2029,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "52";
+const VERSION = "53";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  53: "A question with a default holds no work, an old question no longer stops the board, and desk ok takes all defaults",
   52: "the desk: a folder in the project that shows what waits on the user and takes the answers",
   51: "a server or tunnel that stays open does not hide the board",
   50: "The user learns at once that a feature is ready to try: a move to done names each feature of the map whose tickets are done, status lists the newest, and .factory/state/ready.json keeps them",
@@ -2607,6 +2608,7 @@ const SHIPPED_HOOK_HASHES = [
   "1ee2d0ee96e05e008b40d20f8f8d893acfd951b198f5919277a5b04af6399d09", // .factory/hooks/engine.mjs
   "289bb4097e10ee7631f9864ed819752b3be67bb108a264236502d3bb99218c5c", // .factory/hooks/engine.mjs
   "295b309027ff7be78f6a7753aa009cebbb15d19c6af7415524a3088e95f4616c", // .factory/hooks/engine.mjs
+  "2b8b10549379e593cbf7a0b1020c12142d9ec7c797dd0b8eb4bfbaa2db606c5e", // .factory/hooks/engine.mjs
   "4fc18069ebcc736f2f5b3a7767b1e2f632a70fc0da9e36d70aeda5bf2a435a8f", // .factory/hooks/engine.mjs
   "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508", // .factory/hooks/engine.mjs
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
@@ -2943,50 +2945,50 @@ const SHIPPED_SKILL_FILES = new Set([
   "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "644457c4c4f7", "64cbea818db2", "65e5d753ceb4",
   "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67bf16323a5b",
   "68658cb949db", "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190", "71be31e1c44c",
-  "7293a994851b", "72e73c57d79e", "7322cf8dda42", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d",
-  "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5", "7abc28f3d304",
-  "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e",
-  "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8", "850b018a6b22",
-  "853ab37e23b7", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2",
-  "868d96f850ef", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962",
-  "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b6aa55b3255", "8bb429d14c0e",
-  "8bbf4bb01717", "8ccbf9209977", "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380",
-  "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "9057c207550f", "9216714f5560", "923062ddfd0e",
-  "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7",
-  "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7", "95afe21035cb", "96aef9d20c46", "96bea201747c",
-  "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d",
-  "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068",
-  "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9fbc1793b63f", "a028c1d36163",
-  "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a276d8709676",
-  "a3b871663906", "a400b0385c11", "a5703f1a6ed0", "a5dd4f0555a7", "a6abb64251f7", "a74a2a6146c3",
-  "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47",
-  "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1",
-  "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796", "b090ad1be7ad",
-  "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041",
-  "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db",
-  "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b86e206f8c72",
-  "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba0b853771cb",
-  "ba6dae79b058", "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d",
-  "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890",
-  "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af",
-  "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34",
-  "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c868d9f84181", "c95da2868f39",
-  "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "cd6dba9a9961",
-  "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14", "d0a744c71dd5",
-  "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc",
-  "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
-  "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152", "de6975316107",
-  "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc",
-  "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3cc50387e95", "e426647b7b4c",
-  "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
-  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
-  "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e",
-  "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d", "f33fd6db0cbd",
-  "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d",
-  "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f", "faac631f5459", "fab12236ec60",
-  "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43", "fc9fa661fd59",
-  "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a",
-  "ff4e1134091a",
+  "7293a994851b", "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9",
+  "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5",
+  "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8",
+  "7e7469ca1b7e", "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8",
+  "850b018a6b22", "853ab37e23b7", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
+  "8671a9627eb2", "868d96f850ef", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536",
+  "88cfa5d4d962", "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b6aa55b3255",
+  "8bb429d14c0e", "8bbf4bb01717", "8ccbf9209977", "8ce8be46653f", "8daab3852907", "8db4a13a428c",
+  "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "9057c207550f", "9216714f5560",
+  "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da",
+  "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7", "95afe21035cb", "96aef9d20c46",
+  "96bea201747c", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9abcc58e651d", "9ad0a871f866",
+  "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03",
+  "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9fbc1793b63f",
+  "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb",
+  "a276d8709676", "a3b871663906", "a400b0385c11", "a5703f1a6ed0", "a5dd4f0555a7", "a6abb64251f7",
+  "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "aa1a42ab6dde", "aa1e6dfab074",
+  "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00",
+  "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796",
+  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
+  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
+  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
+  "b86e206f8c72", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9",
+  "ba0b853771cb", "ba6dae79b058", "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31",
+  "bcfc7105f40d", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c",
+  "c05f1e85b890", "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436",
+  "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb",
+  "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c868d9f84181",
+  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
+  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14",
+  "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc",
+  "d3197faf96bc", "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956",
+  "d69febc4ff02", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152",
+  "de6975316107", "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b",
+  "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3cc50387e95",
+  "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488", "e6e6587b03fe",
+  "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
+  "e999335222a3", "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
+  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d",
+  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
+  "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f", "faac631f5459",
+  "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43",
+  "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557",
+  "fef9cc5ece0a", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -4786,6 +4788,8 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     // closed it and the stop hook of every other session leaves the move out of its progress.
     const keep = ticket.session && envSessions().has(ticket.session);
     const closes = status === "in-review" || status === "done";
+    // A session that finishes a ticket after it asked shows that its goal does not wait (B076).
+    if (closes && session) freeGoal(root, session);
     const takes = session && !keep && (status === "in-progress" || (closes && (takenFrom || !ticket.session)));
     if (takes) setField(root, moved, "session", session);
     else if (status === "todo" && ticket.session) setField(root, moved, "session", "");
@@ -5470,6 +5474,26 @@ function writeQuestions(root, data) {
 
 const isOpen = (q) => !q.answer && !q.cleared;
 
+/** A question and the default that its text names: "x - default: y", or "x? Default: y". */
+function splitDefault(text) {
+  const m = String(text || "").match(/^(.*?)(?:\s+-\s+|(?<=[.?!;:)])\s+)default:\s*(.+)$/i);
+  return m ? { question: m[1].trim(), default: m[2].trim() } : { question: String(text || "").trim(), default: "" };
+}
+
+/** The default of a question: its --default, or the one its text names. A question with a
+ *  default holds no work (B076): the agent took the default, and the user can change it. */
+const questionDefault = (q) => q.default || splitDefault(q.text).default;
+
+/** The goal no longer waits on the questions of this session: the user said continue, or the
+ *  session finished a ticket after it asked. The questions stay open (B076). */
+function freeGoal(root, session) {
+  const data = readQuestions(root);
+  const held = data.questions.filter((q) => isOpen(q) && q.blocksGoal && q.session === (session || ""));
+  for (const q of held) delete q.blocksGoal;
+  if (held.length) writeQuestions(root, data);
+  return held.map((q) => q.n);
+}
+
 /** The open questions of one session. shared adds the questions asked with no session id: a
  *  host whose shell has no session id asks them, and only that host's hook says so. */
 function openQuestions(root, session, shared = false) {
@@ -5517,13 +5541,19 @@ function cmdAsk(root, positional, flags) {
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
   withBoardLock(root, () => {
     const data = readQuestions(root);
+    // The same question two times is one question (B076).
+    const twin = data.questions.find((x) => isOpen(x) && String(x.text).toLowerCase() === text.toLowerCase());
+    if (twin) {
+      return out({ status: "ok", command: "ask", question: twin, duplicate: true }, `Q${twin.n} already asks this, and it is open. No new question.`);
+    }
+    const hasDefault = Boolean(dflt || splitDefault(text).default);
     const q = {
       n: data.last + 1,
       session: session || "",
       text,
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
-      ...(flags["blocks-goal"] ? { blocksGoal: true } : {}),
+      ...(flags["blocks-goal"] && !hasDefault ? { blocksGoal: true } : {}),
       at: new Date().toISOString(),
     };
     data.last = q.n;
@@ -5534,6 +5564,8 @@ function cmdAsk(root, positional, flags) {
       `Q${q.n} waits on the user: ${text}` + (tried ? `\n  tried: ${tried}` : "") +
       (q.blocksGoal
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
+        : hasDefault
+        ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it on the desk"
         : `\n  continue the work that needs no answer. When nothing else in the goal can be built, ask all open questions in one batch, and stop`);
     if (!tried) {
       body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
@@ -5622,16 +5654,16 @@ function deskItems(root, state) {
   for (const t of tickets) {
     if (!OPEN_STATUSES.includes(t.status)) continue;
     if (t.waitingOn) {
-      const m = t.waitingOn.match(/^(.*?)\s+-\s+default:\s*(.*)$/i);
-      items.push({ key: `ticket:${t.id}:${t.waitingOn}`, kind: "ticket", item: t.id, question: (m ? m[1] : t.waitingOn).trim(), default: m ? m[2].trim() : "", tried: t.tried });
+      const m = splitDefault(t.waitingOn);
+      items.push({ key: `ticket:${t.id}:${t.waitingOn}`, kind: "ticket", item: t.id, question: m.question, default: m.default, tried: t.tried });
     } else if (gates && t.status === "in-review" && !state.reviewed.includes(t.id)) {
       items.push({ key: `review:${t.id}`, kind: "review", item: t.id, question: `Review ${t.id}: ${t.title}`, default: "", tried: "" });
     }
   }
   for (const q of readQuestions(root).questions.filter(isOpen)) {
     // A question can name its default in its own text, as a ticket wait does.
-    const m = q.default ? null : String(q.text || "").match(/^(.*?)\s+-\s+default:\s*(.*)$/i);
-    items.push({ key: `question:${q.n}`, kind: "question", item: `Q${q.n}`, question: (m ? m[1] : String(q.text || "")).trim(), default: m ? m[2].trim() : q.default || "", tried: q.tried || "" });
+    const m = q.default ? { question: String(q.text || "").trim(), default: q.default } : splitDefault(q.text);
+    items.push({ key: `question:${q.n}`, kind: "question", item: `Q${q.n}`, question: m.question, default: m.default, tried: q.tried || "" });
   }
   let ready = [];
   try {
@@ -6019,7 +6051,8 @@ function deskCounts(entries) {
 
 function deskLine(c) {
   const parts = [
-    ...(c.wait ? [`${c.wait} wait${c.noDefault ? ` (${c.noDefault} no default)` : ""}`] : []),
+    ...(c.noDefault ? [`${c.noDefault} need you`] : []),
+    ...(c.wait - c.noDefault ? [`${c.wait - c.noDefault} on default`] : []),
     ...(c.ready ? [`${c.ready} ready`] : []),
     ...(c.plan ? [`${c.plan} plan`] : []),
   ];
@@ -6042,6 +6075,26 @@ function cmdDeskLine(flags) {
 }
 
 function cmdDesk(root, positional) {
+  // "desk ok" takes the default of each item that has one.
+  if (positional.length === 1 && positional[0].toLowerCase() === "ok") {
+    syncDesk(root);
+    const taken = withDeskLock(root, () => {
+      const state = readDeskState(root);
+      applyDeskFiles(root, state);
+      const done = [];
+      for (const item of deskItems(root, state)) {
+        const name = Object.keys(state.files).find((f) => !state.files[f].closed && state.files[f].key === item.key);
+        if (!name || !item.default || ["ready", "plan"].includes(item.kind) || !deskApply(root, state, item, "ok").done) continue;
+        removeInside(root, DESK, name);
+        delete state.files[name];
+        done.push(item.item);
+      }
+      renderDesk(root, state);
+      writeDeskState(root, state);
+      return done;
+    });
+    return out({ status: "ok", command: "desk", result: "default", taken }, taken.length ? `${taken.join(", ")} ${taken.length === 1 ? "takes its" : "take their"} default\n  the agent reads it at its next factory command` : "no item with a default is on the desk");
+  }
   const [ref, ...rest] = positional;
   const entries = () => Object.entries(readDeskState(root).files).map(([file, { text, ...e }]) => ({ ...e, file: `${DESK}/${file}` })).sort((a, b) => a.n - b.n);
   if (ref !== undefined) {
@@ -6074,9 +6127,14 @@ function cmdDesk(root, positional) {
   const live = all.filter((e) => !e.closed);
   const counts = deskCounts(live);
   const tag = (e) => (e.kind === "ready" ? "ready" : e.kind === "plan" ? "plan" : e.default ? `default: ${e.default}` : "no default");
+  const row = (e) => `  ${String(e.n).padStart(2, "0")}  ${e.item.padEnd(6)} ${e.question}  (${tag(e)})\n      ${e.file}`;
+  const group = (title, list) => (list.length ? [` ${title}`, ...list.map(row)] : []);
+  const look = live.filter((e) => ["ready", "plan"].includes(e.kind));
+  const needs = live.filter((e) => !look.includes(e) && !e.default);
+  const onDefault = live.filter((e) => !look.includes(e) && e.default);
   const lines = live.length
     ? [`${DESK}/ - ${deskLine(counts).replace(/^desk: /, "")}. Write after "answer:" in the file, or run ${FACTORY} desk <n> "<answer>".`,
-      ...live.map((e) => `  ${String(e.n).padStart(2, "0")}  ${e.item.padEnd(6)} ${e.question}  (${tag(e)})\n      ${e.file}`)]
+      ...group("Need you:", needs), ...group(`On default - the work continues. Change one, or take all: ${FACTORY} desk ok`, onDefault), ...group("To look at:", look)]
     : ["the desk is empty: nothing waits on you"];
   const closed = all.filter((e) => e.closed);
   if (closed.length) lines.push("  not used, the item is closed (delete the file):", ...closed.map((e) => `      ${e.file}`));
@@ -6092,9 +6150,10 @@ function cmdGoalContinue(root) {
   // user's own word, so it also lifts the user's pause, whichever session set it.
   fs.rmSync(goalDoneFile(root, session), { force: true });
   fs.rmSync(path.join(root, HOME, ...PAUSE_FILE), { force: true });
+  const freed = withBoardLock(root, () => freeGoal(root, session));
   out(
-    { status: "ok", command: "goal continue", session: session || null },
-    `the goal is every active milestone now; ${FACTORY} goal done is refused while any of them has work this session can build`,
+    { status: "ok", command: "goal continue", session: session || null, ...(freed.length ? { freed } : {}) },
+    (freed.length ? `${freed.map((n) => `Q${n}`).join(", ")} no longer ${freed.length === 1 ? "holds" : "hold"} the goal: the user said continue. ` : "") + `the goal is every active milestone now; ${FACTORY} goal done is refused while any of them has work this session can build`,
   );
 }
 
@@ -7262,7 +7321,8 @@ function nextAnswer(root, flags) {
   // goal that needs no answer is still handed out. A question the goal itself waits on, such
   // as a plan approval, leaves nothing in the goal to build. With no known goal, every free
   // ticket counts, and the stop hook says it once.
-  const asked = openQuestions(root, session, Boolean(flags?.shared));
+  // A question with a default holds no work and stops nothing: the desk shows it (B076).
+  const asked = openQuestions(root, session, Boolean(flags?.shared)).filter((q) => !questionDefault(q));
   const scope = goalScope(root, session, tickets);
   const inGoal = (t) => scope.all || !scope.milestones.size || (session && t.session === session) || scope.milestones.has(t.milestone);
   let handout = unblocked;
@@ -7360,7 +7420,7 @@ function nextAnswer(root, flags) {
         action: "stop",
         item: null,
         reason,
-        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}), ...(t.target ? { kind: "target" } : {}), ...(t.question ? { kind: "question" } : {}) })) } : {}),
+        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}), ...(t.target ? { kind: "target" } : {}), ...(t.question ? { kind: "question" } : {}), ...(!t.target && !t.question && splitDefault(t.waitingOn).default ? { default: true } : {}) })) } : {}),
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
@@ -8294,7 +8354,7 @@ const HELP = {
     usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
-      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
+      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it, and the desk shows it under On default. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
   },
   status: {
     usage: "factory status [--json]",
@@ -8303,10 +8363,10 @@ const HELP = {
       "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
   },
   desk: {
-    usage: 'factory desk [--json]\nfactory desk <n> "<answer>"\nfactory desk --line [--json]',
+    usage: 'factory desk [--json]\nfactory desk <n> "<answer>"\nfactory desk ok\nfactory desk --line [--json]',
     summary: "Show what waits on the user, one file for each item in desk/, and take the answers.",
     detail:
-      "desk/ at the project root holds one .md file for each open item: a ticket wait (01-F001-<slug>.md), a question of ask (02-Q1-<slug>.md), a ticket in review when the review-gates skill is on, a ready feature of the feature map that the user did not see (ready-<slug>.md) and an open plan review (plan-<slug>.md, with its url and the paths of its pages). desk/00-status.md says what an agent works on now, the open tickets of each milestone, the estimate of status and the count that waits; it is never an item. Git ignores desk/. A question file shows the question, then from:, default:, tried: and an empty answer: line. The user writes after answer:, or runs factory desk <n> \"<answer>\". Any text is the answer. ok takes the default; on an item with no default the command refuses it and the file gets a note. drop clears the wait or the question with no answer. An empty answer changes nothing. An answer on a ticket goes into its `## Answer from the user` section, and the wait is cleared, so next returns the ticket. An answer on a question is recorded as ask --answer does it. For a ready feature, any text after seen: takes it off the desk. A plan file is view-only and goes away when the review closes. Each factory command uses the answers in desk/ and writes the folder again when it ends. The next plain command of an agent (with a session id, and not --json) prints each new answer one time; factory desk itself never takes that notice. A number stays with its item while the item is open. The harness keeps the list of its own files in .factory/state/desk.json and never touches another file in desk/. A file that holds an answer it cannot use stays, with a note. --line prints one line for a shell status line, for example `desk: 3 wait (1 no default) · 1 ready`, or nothing when the desk is empty, and exits 0 also outside a project.",
+      "desk/ at the project root holds one .md file for each open item: a ticket wait (01-F001-<slug>.md), a question of ask (02-Q1-<slug>.md), a ticket in review when the review-gates skill is on, a ready feature of the feature map that the user did not see (ready-<slug>.md) and an open plan review (plan-<slug>.md, with its url and the paths of its pages). desk/00-status.md says what an agent works on now, the open tickets of each milestone, the estimate of status and the count that waits; it is never an item. Git ignores desk/. A question file shows the question, then from:, default:, tried: and an empty answer: line. The user writes after answer:, or runs factory desk <n> \"<answer>\". Any text is the answer. ok takes the default; on an item with no default the command refuses it and the file gets a note. factory desk ok takes the default of each item that has one. The list has the groups Need you, On default and To look at. drop clears the wait or the question with no answer. An empty answer changes nothing. An answer on a ticket goes into its `## Answer from the user` section, and the wait is cleared, so next returns the ticket. An answer on a question is recorded as ask --answer does it. For a ready feature, any text after seen: takes it off the desk. A plan file is view-only and goes away when the review closes. Each factory command uses the answers in desk/ and writes the folder again when it ends. The next plain command of an agent (with a session id, and not --json) prints each new answer one time; factory desk itself never takes that notice. A number stays with its item while the item is open. The harness keeps the list of its own files in .factory/state/desk.json and never touches another file in desk/. A file that holds an answer it cannot use stays, with a note. --line prints one line for a shell status line, for example `desk: 1 need you · 2 on default · 1 ready`, or nothing when the desk is empty, and exits 0 also outside a project.",
   },
   size: {
     usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",

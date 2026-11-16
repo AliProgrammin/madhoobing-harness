@@ -518,7 +518,7 @@ test("F047: many waits make one short status line, not every question", () => {
   const long = "a long question that goes on and on about tenants, tokens and regions ".repeat(4);
   for (let i = 1; i <= 13; i++) {
     json(["ticket", "new", `Needs thing ${i}`], { cwd: dir });
-    json(["ticket", "wait", `F${String(i).padStart(3, "0")}`, `${long} ${i} - default: wait`], { cwd: dir });
+    json(["ticket", "wait", `F${String(i).padStart(3, "0")}`, `${long} ${i}`], { cwd: dir });
   }
   const line = hook(dir)?.systemMessage;
   assert.equal(line, "Waiting on your answers to 13 tickets: F001, F002, F003 and 10 more. ./factory status lists them. No other action is needed.");
@@ -1024,7 +1024,7 @@ test("F084: ask records a question with no ticket; list, answer, clear, status a
   const next = json(["next", "--peek", "--session", "s-me"], { cwd: dir }).data;
   assert.equal(next.action, "implement");
   assert.equal(next.item, "F001");
-  assert.deepEqual(next.questions.map((x) => x.n), [1, 2]);
+  assert.deepEqual(next.questions.map((x) => x.n), [2], "Q1 has a default, so it holds nothing (B076)");
   assert.equal(json(["next", "--peek", "--session", "s-other"], { cwd: dir }).data.questions, undefined, "a question belongs to its session");
   // An answer closes a question, from any shell; clear closes the session's others.
   assert.equal(json(["ask", "--answer", "1", "yes, build it"], { cwd: dir }).code, 0);
@@ -1259,4 +1259,48 @@ test("B067: the decision is in the engine, so each adapter gets the same push", 
   for (const adapter of [".factory/hooks/claude.mjs", ".factory/hooks/codex.mjs", ".factory/hooks/cursor.mjs", ".opencode/plugins/keep-going.js"]) {
     assert.match(fs.readFileSync(path.join(dir, adapter), "utf8"), /engine\.mjs/, `${adapter} takes its decision from the engine`);
   }
+});
+
+test("B076: a question with a default stops nothing, and the hook pushes the free work", () => {
+  const dir = project();
+  json(["ticket", "new", "Free work"], { cwd: dir });
+  json(["ask", "Rewrite the git history? Default: no rewrite.", "--tried", "the key is dead", "--blocks-goal"], { cwd: dir, ...as("s-me") });
+  json(["ask", "Delete old code?", "--tried", "a search", "--default", "delete nothing"], { cwd: dir, ...as("s-me") });
+  const next = json(["next", "--peek", "--session", "s-me"], { cwd: dir }).data;
+  assert.equal(next.action, "implement");
+  assert.equal(next.questions, undefined);
+  assert.deepEqual(json(["ask", "--list"], { cwd: dir }).data.questions.map((x) => Boolean(x.blocksGoal)), [false, false]);
+});
+
+test("B076: the same open question is recorded one time", () => {
+  const dir = project();
+  const a = json(["ask", "Which date format?", "--tried", "the spec"], { cwd: dir, ...as("s-me") }).data;
+  const b = json(["ask", "which  date format?", "--tried", "the spec"], { cwd: dir, ...as("s-other") }).data;
+  assert.equal(b.duplicate, true);
+  assert.equal(b.question.n, a.question.n);
+  assert.equal(json(["ask", "--list"], { cwd: dir }).data.questions.length, 1);
+});
+
+test("B076: an old question no longer holds the goal after continue, or after the session finishes a ticket", () => {
+  for (const free of [["goal", "continue"], ["ticket", "move", "F001", "done"]]) {
+    const dir = project();
+    json(["ticket", "new", "First"], { cwd: dir });
+    json(["ticket", "new", "Second"], { cwd: dir });
+    json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("s-me") });
+    json(["ask", "Please log in to AWS", "--tried", "sts says expired", "--blocks-goal"], { cwd: dir, ...as("s-me") });
+    assert.equal(json(["next", "--peek", "--session", "s-me"], { cwd: dir }).data.action, "stop");
+    assert.equal(json(free, { cwd: dir, ...as("s-me") }).code, 0);
+    assert.equal(json(["next", "--peek", "--session", "s-me"], { cwd: dir }).data.action, "implement", free.join(" "));
+    assert.equal(json(["ask", "--list"], { cwd: dir }).data.questions.length, 1, "the question stays open");
+  }
+});
+
+test("B076: a stop on waits that all have a default does not say that it waits on answers", () => {
+  const dir = project();
+  json(["ticket", "new", "Needs a choice"], { cwd: dir });
+  json(["ticket", "wait", "F001", "which rule? - default: no change", "--tried", "read the code"], { cwd: dir });
+  assert.equal(hook(dir)?.systemMessage, undefined);
+  json(["ticket", "new", "Needs a key"], { cwd: dir });
+  json(["ticket", "wait", "F002", "the API key", "--tried", "the CLI"], { cwd: dir });
+  assert.match(hook(dir)?.systemMessage, /^Waiting on your answer: F002 - the API key\./);
 });

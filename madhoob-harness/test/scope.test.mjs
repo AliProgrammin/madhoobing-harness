@@ -471,7 +471,7 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
     say({ stop_hook_active: true });
     cli("ticket", "move", "F001", "in-review");
     say({ stop_hook_active: true });
-    cli("ticket", "wait", "F002", "Which colour? - default: blue", "--tried", "read the docs");
+    cli("ticket", "wait", "F002", "Which colour?", "--tried", "read the docs"); // a wait with a default is no wait line since B076
     cli("ticket", "move", "F001", "done");
     say({ stop_hook_active: true });
     cli("ticket", "wait", "F002", "--clear");
