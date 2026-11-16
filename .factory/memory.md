@@ -130,6 +130,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D190 2026-11-13 - The harness tells the user when a feature is ready to try
 - D191 2026-11-15 - The desk is per project, in the terminal, with no notification
 - D192 2026-11-15 - Leaving counts as the handoff, and each independent ticket gets its own agent
+- D193 2026-11-16 - A question with a default holds no work
 
 ## Entries
 
@@ -810,6 +811,10 @@ The user refused sounds, notifications and a badge (2026-11-15). The user wants 
 ### D192 - 2026-11-15 - Leaving counts as the handoff, and each independent ticket gets its own agent
 
 The user typed 'do not wait, you decide' 12 times and 'use subagents' 5 times in 10 days (study of 2026-11-15, 540 messages). The agreement now says that 'decide yourself' or 'I go to sleep' holds for the rest of the session, and tells the agent to give each independent ticket its own agent. The agreement got shorter (17,491 to 17,441 bytes).
+
+### D193 - 2026-11-16 - A question with a default holds no work
+
+Decision of 2026-11-16, from the Forge stop: a wait or question with a default never stops a session and is not counted as 'need you'. The desk shows it under On default, and desk ok takes all defaults. A --blocks-goal hold ends at goal continue or when the session finishes a ticket. The same open question is recorded one time.
 
 # Try it yourself
 

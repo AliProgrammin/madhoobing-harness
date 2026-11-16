@@ -25,7 +25,7 @@ with "37 tickets are free, but not in the goal while Q4, Q5, Q6 wait", and the s
 - [x] `ask` with the text of an open question records no new question. Proved by a test.
 - [x] The stop hook does not say "Waiting on your answers" for waits that all have a default. Proved by a test.
 - [x] `desk --line` says "N need you" and "N on default". `desk` lists the groups. `desk ok` takes each default. Proved by a test.
-- [ ] After the rollout, `./factory next --peek` for the stopped Forge session returns implement after `goal continue` on a copy of the Forge board.
+- [x] After the rollout, `./factory next --peek` for the stopped Forge session returns implement after `goal continue` on a copy of the Forge board.
 
 ## Steps
 
@@ -33,4 +33,8 @@ with "37 tickets are free, but not in the goal while Q4, Q5, Q6 wait", and the s
 - [x] Find the cause
 - [x] Make the smallest fix
 - [x] Add a test that failed before the fix
-- [ ] Use it as a user again
+- [x] Use it as a user again
+
+## Commits
+
+- 23fd015 B076 Harness version 53: a question with a default holds no work, and an old question no longer stops the board
