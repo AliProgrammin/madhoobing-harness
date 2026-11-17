@@ -95,7 +95,8 @@ The user reads your reply, not the tool output.
 - Explain each new name once: a name you invented, a tool, an abbreviation.
 - Use no ticket id and no code word unless the user used it first.
 - Report once per goal: run `./factory report`, then give the same bullets in your reply.
-- When a feature is ready, tell the user at once where it is and how to try it.
+- After work, start with `Done:`. Give each finished item one line: what a person can do now,
+  and where to try it.
 - A bullet says "live on <environment>" or "not live yet". It names each check, its exit code,
   where it ran and what you did not check. A step for the user names what you tried.
 - Never cut a warning or a risk to keep a reply short.

@@ -260,7 +260,6 @@ function requireRoot(flags) {
   beat(root);
   for (const rel of deadScratch(root)) removeInside(root, PATHS.state, path.basename(rel));
   sayTaken(root);
-  deskStart(root);
   return root;
 }
 
@@ -662,7 +661,7 @@ function refreshSkills(root, names) {
 // commits what git will take and nothing else, and a board git is told to ignore is a board
 // that is committed nowhere. These are the only rules the harness needs in a .gitignore -
 // what is transient, private, or regenerable.
-const IGNORE_RULES = [PATHS.state, PATHS.credentials, ...["png", "jpg", "pptx", "mp4", "mov", "webm"].map((x) => `${HOME}/**/*.${x}`), "/desk/"];
+const IGNORE_RULES = [PATHS.state, PATHS.credentials, ...["png", "jpg", "pptx", "mp4", "mov", "webm"].map((x) => `${HOME}/**/*.${x}`)];
 const IGNORE_NOTE = [
   "# The board's text is this project's history and is tracked: tickets, milestones,",
   "# memory.md, plans and verify reports. Only what is transient, private or regenerable",
@@ -2029,13 +2028,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "53";
+const VERSION = "54";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  54: "The desk is removed, and report lists what was finished so the reply starts with it",
   53: "A question with a default holds no work, an old question no longer stops the board, and desk ok takes all defaults",
   52: "the desk: a folder in the project that shows what waits on the user and takes the answers",
   51: "a server or tunnel that stays open does not hide the board",
@@ -2626,6 +2626,7 @@ const SHIPPED_HOOK_HASHES = [
   "d48130c094e9849acaa5876fde667a85c57fbb6c9fabcbe2cbbcb3d796fb59a0", // .factory/hooks/engine.mjs
   "df6c7203d6b7fcf605bc051a30b00e62b1e20d0526e5151f246fbce3c913ba2c", // .factory/hooks/engine.mjs
   "e4a0c7597a6240b4f7c27358fcb8e268ea79fd890a5cc5d9f4a39724e6044ec8", // .factory/hooks/engine.mjs
+  "e6928083fae3f55beb1716268921c16b869cb188d8e1b0a12c17ed4be07f23e4", // .factory/hooks/engine.mjs
   "f625d27461919c7260395e6826db59a962407f8b1785fea6758254c4b433a25d", // .factory/hooks/engine.mjs
   "ff85f78514002eeb57726511e2f4567d945a02dd650cffedeed45334b2bb9aa3", // .factory/hooks/engine.mjs
   "13bafc31fcd601e33e1d233b3048d3c1c1126f9b61a976ccbc80857868eeceb2", // .factory/hooks/verify-reminder.mjs
@@ -2706,6 +2707,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "ba1d72b759e3c0cec7a1499739a9c206bce5ac48254890c69f2cf10ec89f5a9a", // basic
   "c3e8bf7966fcbced40eb2745d3481fd741e6b88f36fda344afac52b5ba591309", // basic
   "c599f044fe873ecf9722785350e0bd30950c0f94c0017085d661f442784c6e67", // basic
+  "c72ab08a54edbc6428b130bbbe7a219b11fd85e010d922ee6c1be0128d3f9366", // basic
   "c8c2b488fa6d3062f4efdae6fd72aa8e3d8b9780c4aea9743748259e1865a8ea", // basic
   "cc904d0f24f4f03002bba859183838e342ca6ee76158834c104c9e63a11ea3ca", // basic
   "cd1f26c946d7c3c4fe517f75503bcc61e0151f3bd724c0823fe084135ad48187", // basic
@@ -2730,6 +2732,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "92e52af7cb72afa90963a44912f34d13a1415c9875124c83b1f925e61eaffa3c", // marketing
   "97c4c7c527487752de80cff2736d79879269fbd3c57bb2bff63585a3b275c121", // marketing
   "9944765aec68f14873870afd32b4c44379ec72883838f44f18d9f34ea84842b9", // marketing
+  "99bac07b18df392bc73c6fbe17fe60cb2d8c2b1aaa905d292ee74de17d63c0a0", // marketing
   "a4e971e043e4f76d0ba2af30b91656f55fc9ab77183d8b178afc3f735e32a1e1", // marketing
   "a77817e4a61df79f337801a9e3007abe7f6df2dcb02e42564a10530d82a7d96d", // marketing
   "c150d7ffd9efc2aba0330ae01fd3042cb963fa4befde64a38539b117979c1e90", // marketing
@@ -2761,153 +2764,153 @@ const SHIPPED_AGREEMENT_LINES = [
   "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d", "1567745c91fc",
   "1574b4af6b59", "158a08841571", "1618da78d5ac", "1630915b3857", "16372ab24312", "163b8dfd8fcb",
   "1640d3b6f7f8", "1688396d8b7d", "16d5cf78f49f", "16de9763907d", "171cc2216979", "178e96a4e02a",
-  "17a6856d1e2e", "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "19420a5fc51d", "195d1b0cfaf1",
-  "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a70283b149a", "1a9b9e904213",
-  "1aec0be76c08", "1b01f2de33cd", "1b55c270ad16", "1b8976b77bc7", "1c435645d462", "1c4b4c57d430",
-  "1c70d0d766e2", "1c961613d009", "1ca50efaf5a8", "1d322968da5d", "1d626b621818", "1e076119bc4b",
-  "1e38c8f320bd", "1e5d60663879", "1e60a2222318", "1e639c2bac75", "1f723ca6fec6", "1f892836b41d",
-  "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43", "20b2d6f08ca2",
-  "20c4d9650176", "214f460d7e96", "21d9982a4e95", "2212c186ecd8", "2270e122092d", "22c499257757",
-  "22c8a009b6b3", "22d9f4107506", "231739e95a46", "250787050e48", "25247689b427", "263ab8494ac0",
-  "26412017d54b", "26613def45eb", "26ceca0bcfd0", "2705ed21cf20", "27110d95d274", "273592289d94",
-  "274eb8ce6221", "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286d0b0d9c6a", "28b1d2bd6d05",
-  "28ced4006b33", "290e73eef969", "2996964bfd91", "299ce2092012", "29c64c163fa0", "29cefd6d863d",
-  "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f", "2b5142e00d63",
-  "2b5cea34c656", "2b70652b15c3", "2be86c95e411", "2c75637e23e7", "2d40da3289bf", "2dbcd512e341",
-  "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f6cbac7aaf0", "2f791d48fa5e",
-  "2fa950609d6e", "2fb773ec693c", "2fc36904441d", "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb",
-  "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce", "314a283090a3", "31a54244b090",
-  "31bbb3f77fb8", "32025ce1897a", "320cfb26a66b", "32461c51167d", "3262f71bd3cb", "327b573ef100",
-  "32a8e4105a3d", "32e763fa6e00", "3306598d72aa", "3312ae4018b5", "336df39b182a", "33c23e68c076",
-  "33f7512d26ed", "349dd8a5ae15", "3540a2e1d3af", "35afa0867c83", "35bf276abd22", "35e3c83bbebd",
-  "35eb4a7e17e7", "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5", "37bede49c5ba", "37c2efa2fc8b",
-  "37f450494a8e", "3863391941b2", "387615c72f8f", "388575c0503a", "38dc870f533c", "396e02937487",
-  "398310461c69", "3a1004523950", "3aee4ee51625", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53",
-  "3befed8c86ba", "3c49e6dd317a", "3cb9773519a3", "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1",
-  "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3e7500d7d786", "3eb5228977e5",
-  "3ec1b262a2be", "3f460fcefe84", "3f76840cffac", "408939834968", "409bfbde6b2b", "41183f16acc1",
-  "41230308174e", "4205124c97a0", "420e9b5a2886", "4267b732ae4f", "42ca0eee7d5b", "42eedc3cef11",
-  "42f423c9492b", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4",
-  "4478959e6f9c", "449c48de3952", "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6",
-  "45cfde32ede4", "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b", "46f7b11836aa", "4708affb2a97",
-  "47dd403b295f", "47efa2d3c457", "488f437f115c", "489e7053b63c", "48e27e80417c", "48e649901d1b",
-  "49065325ade5", "49107a7de65b", "49351ecbbaf9", "49691191b2e0", "4973d7445f56", "49885e09924b",
-  "4a117c3cefba", "4a3af51ea5e9", "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575",
-  "4b886229c3bb", "4bb6cc3dcd21", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413",
-  "4cf1d2127e37", "4d35f2616768", "4dae949ccfe8", "4e8774561a7d", "4ed88df38b9c", "4f233e714315",
-  "4f9df3196791", "4fea7aa3ab24", "502cd03c2759", "50a254ff4205", "50c055f19d7b", "514284a5c749",
-  "51b55436c4ce", "51f0e4b3954c", "52273061c023", "5231de6b935c", "524b0896f399", "52a009225e33",
-  "536691597cd5", "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "557a5784825b", "557dde286df5",
-  "55a1d829ffcf", "562081e90ea8", "563eca720163", "569a67f5fb03", "56ba313a9217", "575a9fc439b2",
-  "57b25a6606ef", "57e9680c9b42", "580d4ca93b5e", "58381c9ac038", "585ac3dab4ce", "585b13441c47",
-  "58aa89f73000", "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "598335250e11",
-  "59dbc4f4bf4f", "5a076e047b78", "5a122b73578b", "5a7ef0280d90", "5ad2da63b7d2", "5b126ad23bcf",
-  "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e", "5c5ca17cdda3", "5c733789efb6",
-  "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9", "5d73f1558b44", "5d78c691f05f",
-  "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca", "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1",
-  "5f7b2fc69091", "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c", "60cfde6b5b14",
-  "60f730bc46b3", "610a6a74739e", "610d568cc9b6", "615db1e9f441", "61e06e3ae86b", "61e98a40e291",
-  "626aed294d65", "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3", "643241e0fa66",
-  "645b253cff2b", "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7", "6556725fd52d",
-  "65800ace6f14", "65826f9de27c", "65cc3f493cd4", "65d6246f850d", "662f087d4939", "66415173fd24",
-  "666ae7354c21", "669123005658", "669722191722", "68892c98d0c3", "68b9d81ec4b1", "68d42ad0e958",
-  "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250", "6aad235e44c7",
-  "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872",
-  "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb", "6d4e36a7d64c",
-  "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77", "6e8a09cbed17", "6e9df200119a",
-  "6ed25b3e55e8", "6f25aa29d991", "6fc4d4042187", "709458e81f66", "70b6ec178a6b", "70f185174468",
-  "714e5aac2ba8", "720f904dcaf0", "72a0a230cbbf", "72c592569db1", "72e61a32daf3", "738607197341",
-  "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "743be744ac24", "745006c98cc8",
-  "747e2f8e6933", "74ab31748f3c", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d", "75b78ea66b91",
-  "75da855fbf31", "7690d74d87b9", "76b4aedfcf98", "77388329f3db", "776107bda060", "777aabc41766",
-  "77d5336e75f4", "780a750ce39b", "783c0a5778fd", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73",
-  "79b6b7dde584", "79d502ddb7fb", "79e8747457c8", "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928",
-  "7b4744da3eda", "7bbb42590b3e", "7bd0019699d0", "7bf869814254", "7c632671f262", "7d4088883f4c",
-  "7d56aacebf84", "7dc81e159328", "7de494ccb416", "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b",
-  "7edee847f5bd", "7ee2adec9382", "7eeceee94969", "7f4c578e8139", "80a99a9596cb", "810996e7da8f",
-  "817c8bdfee31", "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b",
-  "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c", "83d3457f4571", "84142f394dbc", "84165dddc091",
-  "841cb63d677f", "848887267657", "8509faa003a8", "85137cb42822", "851934486978", "8559a90b01b7",
-  "8582fcc3987f", "85ab234405f5", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9",
-  "87811ee4872b", "882e39ef3b0e", "8841e821e155", "88bb8d83f03b", "88e826630b9d", "890791d6c77d",
-  "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8", "8a6525f70b45",
-  "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709",
-  "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2",
-  "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e1ff34de0ca",
-  "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798",
-  "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02",
-  "923cf0199737", "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b",
-  "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c",
-  "94b4eaf0996e", "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5",
-  "9629b57aa25c", "969420caf53a", "96aefb8a0fe9", "96c2ca59be94", "97335d5f60bc", "9749c68e545a",
-  "9761f076aeb5", "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66", "98208000663b",
-  "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054", "99ad135b9480",
-  "99d56b8811d8", "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b",
-  "9b9ed18c7ee5", "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568", "9c0b1f78eea1", "9c416566038a",
-  "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43", "9d7c03fd9bb4", "9d7c2696a8f8",
-  "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b",
-  "9e8cee7d717b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0d63d057254",
-  "a0e11a72e1b0", "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a", "a142733601e7", "a1caad2293d3",
-  "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c",
-  "a340f975cf3a", "a38fc0b27585", "a49ac94ae9c3", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc",
-  "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73", "a6bfb5055262",
-  "a6d57aaf4795", "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42", "a8bafe328382",
-  "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "abb5980c218c", "abf514c1b607",
-  "ac48c934c9f0", "ac74741a9a1f", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e",
-  "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4",
-  "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd",
-  "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b",
-  "b22478996e84", "b28a023e8980", "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5",
-  "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf",
-  "b3bec8167130", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488", "b53c5731149c",
-  "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b64d7f923ca3", "b69587278b30", "b6d295bae546",
-  "b7a002bf169e", "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b86c7c59565d", "b8b334952464",
-  "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911", "b9525537d631", "b958f4794898",
-  "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9", "ba962064daf2",
-  "babb8eb9285f", "bac206fcebca", "baf660deaffb", "bb6158067d76", "bb7b8097cf95", "bbe19daedbad",
-  "bc5fdeabc158", "bc6c89500fef", "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9",
-  "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75",
-  "beadedd7a38f", "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf8605e222c3",
-  "bf9a486a86b2", "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2", "c03ce4c1aef3",
-  "c05c499f3479", "c15853f50c7d", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e",
-  "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20", "c473785be330", "c4989f167dd0",
-  "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c52bacbb16be", "c55e507b657d", "c5812d25587a",
-  "c593cdba1c80", "c59f9bea5237", "c6192e5c7c92", "c686c0e09036", "c691906c90e1", "c6e8e98abf10",
-  "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d", "c88f564f63f9", "c898db77dd47", "c916828c2ace",
-  "c978603a4f27", "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084",
-  "cad85ee6d5ec", "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e",
-  "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce5f5b8990ce", "ceb198ca798f",
-  "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d08635b4ab27", "d0af1aaab6b8", "d0bae659bd08",
-  "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d277fc9391a7", "d2bd311d8cea",
-  "d324d2f4739c", "d3622c87245b", "d3760c6756b5", "d3d35ee2c353", "d3e6ad528010", "d4a06f28fdf0",
-  "d4a39c81f342", "d4d45e19c469", "d50ba17064e2", "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4",
-  "d61f997d24cc", "d63fde3435de", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d84affcc334a",
-  "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8",
-  "d9ad6c4d2f1f", "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "db009ccb5af5", "db3d0aee0f1f",
-  "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438",
-  "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd89f9fb95e1", "dddfa9e36fa8",
-  "ddf227030346", "de0081d9bf08", "de88da66e40d", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c",
-  "df07d44249ef", "df40fb988ae2", "df9add53612b", "e02ac0fb329b", "e06c96245340", "e0dbc9f57eba",
-  "e104d343ad84", "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24", "e1f4068faffc",
-  "e21a6c3dabe9", "e22570dbb019", "e24381763d71", "e272efc162c8", "e2a8d967b8f9", "e2ced98a6d3c",
-  "e2e7b45891e9", "e4a5369dee2f", "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d", "e6336a75f9b9",
-  "e63dcf365f47", "e66761ac154a", "e751b9233b58", "e7a2c53182fa", "e7b96460d33d", "e7c57b73f4cc",
-  "e7d0eba934eb", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b", "e9b69f7d4b44",
-  "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb86b537bea4", "eba2794738b1", "ebc283bd0451",
-  "ebfd2f445654", "ec1e3ae8b3c0", "ec71f1f20574", "eca735946d79", "ecf48da7fd03", "edc2d9b72546",
-  "ee0546e93ada", "ee1174ec5e3e", "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8",
-  "ee9138f6aafb", "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548", "ef3d5106db11", "ef47f3b27067",
-  "ef8aa2ba957c", "efce407da382", "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60",
-  "f170241e5345", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d",
-  "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f2b90654c798", "f323e48c69e6", "f33f1fa241d7",
-  "f34dc323f4c1", "f37d1e9332b5", "f3b3d6eff427", "f3b7f6e7adfe", "f3cd38ac23b7", "f4254f4dbcec",
-  "f42a49d1e1e6", "f48bb8f0553d", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa",
-  "f633e29fc989", "f6410b268710", "f69735ea7e02", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a",
-  "f7a32a448f3c", "f7e951976ebb", "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f91162c05f2c",
-  "f93d8682a62c", "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0",
-  "fc8dad83444b", "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165",
-  "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6",
-  "ff6b15534dfa", "ffad9e90a63f",
+  "17a6856d1e2e", "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "1908ab0c1855", "19420a5fc51d",
+  "195d1b0cfaf1", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a70283b149a",
+  "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b55c270ad16", "1b8976b77bc7", "1c435645d462",
+  "1c4b4c57d430", "1c70d0d766e2", "1c961613d009", "1ca50efaf5a8", "1d322968da5d", "1d626b621818",
+  "1e076119bc4b", "1e38c8f320bd", "1e5d60663879", "1e60a2222318", "1e639c2bac75", "1f723ca6fec6",
+  "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43",
+  "20b2d6f08ca2", "20c4d9650176", "214f460d7e96", "21d9982a4e95", "2212c186ecd8", "2270e122092d",
+  "22c499257757", "22c8a009b6b3", "22d9f4107506", "231739e95a46", "250787050e48", "25247689b427",
+  "263ab8494ac0", "26412017d54b", "26613def45eb", "26ceca0bcfd0", "2705ed21cf20", "27110d95d274",
+  "273592289d94", "274eb8ce6221", "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286d0b0d9c6a",
+  "28b1d2bd6d05", "28ced4006b33", "290e73eef969", "2996964bfd91", "299ce2092012", "29c64c163fa0",
+  "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f",
+  "2b5142e00d63", "2b5cea34c656", "2b70652b15c3", "2be86c95e411", "2c75637e23e7", "2d40da3289bf",
+  "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f6cbac7aaf0",
+  "2f791d48fa5e", "2fa950609d6e", "2fb773ec693c", "2fc36904441d", "3006ed5681b7", "309ff1255ea5",
+  "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce", "314a283090a3",
+  "31a54244b090", "31bbb3f77fb8", "32025ce1897a", "320cfb26a66b", "32461c51167d", "3262f71bd3cb",
+  "327b573ef100", "32a8e4105a3d", "32e763fa6e00", "3306598d72aa", "3312ae4018b5", "336df39b182a",
+  "33c23e68c076", "33f7512d26ed", "349dd8a5ae15", "3540a2e1d3af", "35afa0867c83", "35bf276abd22",
+  "35e3c83bbebd", "35eb4a7e17e7", "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5", "37bede49c5ba",
+  "37c2efa2fc8b", "37f450494a8e", "3863391941b2", "387615c72f8f", "388575c0503a", "38dc870f533c",
+  "396e02937487", "398310461c69", "3a1004523950", "3aee4ee51625", "3b6ad996d469", "3bc84f7653bc",
+  "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a", "3cb9773519a3", "3d9f492eb45e", "3da21d1116cc",
+  "3da3d6cbfce1", "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3e7500d7d786",
+  "3eb5228977e5", "3ec1b262a2be", "3f460fcefe84", "3f76840cffac", "408939834968", "409bfbde6b2b",
+  "41183f16acc1", "41230308174e", "4205124c97a0", "420e9b5a2886", "4267b732ae4f", "42ca0eee7d5b",
+  "42eedc3cef11", "42f423c9492b", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822",
+  "446e67cce0a4", "4478959e6f9c", "449c48de3952", "44e679bb5a32", "4535553576e1", "45459c0945dd",
+  "4597158c6ee6", "45cfde32ede4", "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b", "46f7b11836aa",
+  "4708affb2a97", "47dd403b295f", "47efa2d3c457", "488f437f115c", "489e7053b63c", "48e27e80417c",
+  "48e649901d1b", "49065325ade5", "49107a7de65b", "49351ecbbaf9", "49691191b2e0", "4973d7445f56",
+  "49885e09924b", "4a117c3cefba", "4a3af51ea5e9", "4a63d1621b1e", "4a79f7031284", "4a9333a07a44",
+  "4ab6b87da575", "4b886229c3bb", "4bb6cc3dcd21", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526",
+  "4c894b9ce413", "4cf1d2127e37", "4d35f2616768", "4dae949ccfe8", "4e8774561a7d", "4ed88df38b9c",
+  "4f233e714315", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759", "50a254ff4205", "50c055f19d7b",
+  "514284a5c749", "51b55436c4ce", "51f0e4b3954c", "52273061c023", "5231de6b935c", "524b0896f399",
+  "52a009225e33", "536691597cd5", "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "557a5784825b",
+  "557dde286df5", "55a1d829ffcf", "562081e90ea8", "563eca720163", "569a67f5fb03", "56ba313a9217",
+  "575a9fc439b2", "57b25a6606ef", "57e9680c9b42", "580d4ca93b5e", "58381c9ac038", "585ac3dab4ce",
+  "585b13441c47", "58aa89f73000", "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca",
+  "598335250e11", "59dbc4f4bf4f", "5a076e047b78", "5a122b73578b", "5a7ef0280d90", "5ad2da63b7d2",
+  "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e", "5c5ca17cdda3",
+  "5c733789efb6", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9", "5d73f1558b44",
+  "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca", "5e44322cb6fd", "5e52d1556662",
+  "5f49d0143bd1", "5f7b2fc69091", "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c",
+  "60cfde6b5b14", "60f730bc46b3", "610a6a74739e", "610d568cc9b6", "615db1e9f441", "61e06e3ae86b",
+  "61e98a40e291", "626aed294d65", "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3",
+  "643241e0fa66", "645b253cff2b", "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7",
+  "6556725fd52d", "65800ace6f14", "65826f9de27c", "65cc3f493cd4", "65d6246f850d", "662f087d4939",
+  "66415173fd24", "666ae7354c21", "669123005658", "669722191722", "68892c98d0c3", "68b9d81ec4b1",
+  "68d42ad0e958", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250",
+  "6aad235e44c7", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af",
+  "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb",
+  "6d4e36a7d64c", "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77", "6e8a09cbed17",
+  "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6fc4d4042187", "709458e81f66", "70b6ec178a6b",
+  "70f185174468", "714e5aac2ba8", "720f904dcaf0", "72a0a230cbbf", "72c592569db1", "72e61a32daf3",
+  "738607197341", "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "743be744ac24",
+  "745006c98cc8", "747e2f8e6933", "74ab31748f3c", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d",
+  "75b78ea66b91", "75da855fbf31", "7690d74d87b9", "76b4aedfcf98", "77388329f3db", "776107bda060",
+  "777aabc41766", "77d5336e75f4", "780a750ce39b", "783c0a5778fd", "7856b83d2a18", "7880782ba5f1",
+  "79836cfa9c73", "79b6b7dde584", "79d502ddb7fb", "79e8747457c8", "7ac539fc8371", "7b1b4ac838c4",
+  "7b3d4830d928", "7b4744da3eda", "7bbb42590b3e", "7bd0019699d0", "7bf869814254", "7c632671f262",
+  "7d4088883f4c", "7d56aacebf84", "7dc81e159328", "7de494ccb416", "7e39b93a45a1", "7eb42e003f25",
+  "7ecb492f380b", "7edee847f5bd", "7ee2adec9382", "7eeceee94969", "7f4c578e8139", "80a99a9596cb",
+  "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7",
+  "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c", "83d3457f4571", "84142f394dbc",
+  "84165dddc091", "841cb63d677f", "848887267657", "8509faa003a8", "85137cb42822", "851934486978",
+  "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9",
+  "876e936ea4b9", "87811ee4872b", "882e39ef3b0e", "8841e821e155", "88bb8d83f03b", "88e826630b9d",
+  "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8",
+  "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc",
+  "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168",
+  "8cc885a440e2", "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2",
+  "8e1ff34de0ca", "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c",
+  "8ff07ec9c798", "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb",
+  "91a454d13a02", "923cf0199737", "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed",
+  "93136a2bb71b", "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06",
+  "9495671d464c", "94b4eaf0996e", "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a",
+  "961e41aab1f5", "9629b57aa25c", "969420caf53a", "96aefb8a0fe9", "96c2ca59be94", "97335d5f60bc",
+  "9749c68e545a", "9761f076aeb5", "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66",
+  "98208000663b", "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054",
+  "99ad135b9480", "99d56b8811d8", "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31",
+  "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568", "9c0b1f78eea1",
+  "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43", "9d7c03fd9bb4",
+  "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126",
+  "9e8b560dbe4b", "9e8cee7d717b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e",
+  "a0d63d057254", "a0e11a72e1b0", "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a", "a142733601e7",
+  "a1caad2293d3", "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2fd3bc9815d", "a307ad344ef2",
+  "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a49ac94ae9c3", "a502ccfa98d5", "a510e4a8bc23",
+  "a512164311dc", "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73",
+  "a6bfb5055262", "a6d57aaf4795", "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42",
+  "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "abb5980c218c",
+  "abf514c1b607", "ac48c934c9f0", "ac74741a9a1f", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a",
+  "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2",
+  "afc79183e7d4", "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3",
+  "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436",
+  "b22013ebfd4b", "b22478996e84", "b28a023e8980", "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787",
+  "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a",
+  "b3a49833cdcf", "b3bec8167130", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488",
+  "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b64d7f923ca3", "b69587278b30",
+  "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b86c7c59565d",
+  "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911", "b9525537d631",
+  "b958f4794898", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9",
+  "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb", "bb6158067d76", "bb7b8097cf95",
+  "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef", "bca398138474", "bd0e3592dce2", "bd31fde37339",
+  "bd4f165509d9", "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3",
+  "be5fcaf56b75", "beadedd7a38f", "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627",
+  "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2",
+  "c03ce4c1aef3", "c05c499f3479", "c15853f50c7d", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc",
+  "c30201e3be1e", "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20", "c473785be330",
+  "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c52bacbb16be", "c55e507b657d",
+  "c5812d25587a", "c593cdba1c80", "c59f9bea5237", "c6192e5c7c92", "c686c0e09036", "c691906c90e1",
+  "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d", "c88f564f63f9", "c898db77dd47",
+  "c916828c2ace", "c978603a4f27", "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c",
+  "cab85f6c4084", "cad85ee6d5ec", "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b",
+  "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce5f5b8990ce",
+  "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d08635b4ab27", "d0af1aaab6b8",
+  "d0bae659bd08", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d277fc9391a7",
+  "d2bd311d8cea", "d324d2f4739c", "d3622c87245b", "d3760c6756b5", "d3d35ee2c353", "d3e6ad528010",
+  "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469", "d50ba17064e2", "d547de1d13cb", "d586e0da3494",
+  "d615e8a0d6b4", "d61f997d24cc", "d63fde3435de", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4",
+  "d84affcc334a", "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f",
+  "d9078a4b5db8", "d9ad6c4d2f1f", "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "db009ccb5af5",
+  "db3d0aee0f1f", "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc65cb644333", "dd13dc50f2de",
+  "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd89f9fb95e1",
+  "dddfa9e36fa8", "ddf227030346", "de0081d9bf08", "de88da66e40d", "de9bf817aa12", "dec126ebce45",
+  "dee2ae0fe93c", "df07d44249ef", "df40fb988ae2", "df9add53612b", "e02ac0fb329b", "e06c96245340",
+  "e0dbc9f57eba", "e104d343ad84", "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24",
+  "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019", "e24381763d71", "e272efc162c8", "e2a8d967b8f9",
+  "e2ced98a6d3c", "e2e7b45891e9", "e4a5369dee2f", "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d",
+  "e6336a75f9b9", "e63dcf365f47", "e66761ac154a", "e751b9233b58", "e75bd1ca7492", "e7a2c53182fa",
+  "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4",
+  "e94eec4e3e6b", "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb86b537bea4",
+  "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0", "ec71f1f20574", "eca735946d79",
+  "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada", "ee1174ec5e3e", "ee1c4b88eba3", "ee2ac4495bbf",
+  "ee41d448f5f6", "ee8c68493be8", "ee9138f6aafb", "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548",
+  "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c", "efce407da382", "efd125ebfdcb", "f02c16ab546a",
+  "f0701cdc9547", "f0af98efcf60", "f170241e5345", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae",
+  "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f2b90654c798",
+  "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b3d6eff427", "f3b7f6e7adfe",
+  "f3cd38ac23b7", "f4254f4dbcec", "f42a49d1e1e6", "f48bb8f0553d", "f4ca7a7d81b8", "f4dcfdcd6ac9",
+  "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02", "f767e9a566d5",
+  "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c", "f7e951976ebb", "f8356fccc8d0", "f863535e5d75",
+  "f895596dd25b", "f91162c05f2c", "f93d8682a62c", "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696",
+  "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b", "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53",
+  "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c",
+  "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
 ];
 const SHIPPED_STYLE_HASHES = [
   "67cccbb2f94703307a50241eba151f3ca893610dec1420f5937d89d883379ae7", // .claude/output-styles/simple-english.md
@@ -2924,71 +2927,71 @@ const SHIPPED_SKILL_FILES = new Set([
   "1861a1aab062", "18975ae41e73", "18fd6b0c9de5", "197992c755dd", "1a21370da52e", "1ab606b3e452",
   "1b21638f0fd2", "1b3116585d80", "1cacd144f333", "1d085fd205c5", "1dd71471a341", "1ddd7028b19d",
   "1f27be8b80e9", "1f99fc001f88", "2091ae71f7ce", "210c730e815b", "210eaecc0536", "2197326faff4",
-  "21a74ee29263", "21dc1125905f", "21e4cd4940cf", "21ed7c99fb11", "2317c6b61a0b", "24a42d2b770a",
-  "250ae03c7b01", "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed", "265eea6c1b35",
-  "26da0169afe1", "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671", "2aa2836c5c1e",
-  "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2cdb900b74f5", "2e47b8a86a68",
-  "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7", "2f783f62a622", "2fc3597707d8",
-  "303e1ac457e7", "3234f201ab18", "339c6c8d94a1", "33da4f9bb104", "3479ba24987c", "34ce566c5a05",
-  "350fa9c6f4cb", "3556dc8beef5", "35f1799c69a7", "362190c7d3f4", "37defe4f29d1", "38347be136da",
-  "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565",
-  "397b81639710", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3db1f710b0d6", "3dc1d38a2d1f",
-  "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "460429f1d0cf", "4610ff358be2",
-  "4753dc17755c", "47e6b148b606", "48e0d02a8a01", "494426367a30", "498e24fd2c27", "49c727db10a8",
-  "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188", "4b82bd146e1d",
-  "4d16bbf46b97", "4e780c380249", "4e8bc700acb2", "4eb05b2c8948", "4ff23f8943af", "501691487b4a",
-  "505616ebf73d", "51319196939e", "5213f799fe30", "52707e218c63", "530e0dec4408", "54a74498cf5f",
-  "55e690ab981e", "56283668947a", "5636d8347312", "56682ea98d78", "567efd379af6", "56adecdc40af",
-  "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "581571c0e4ad", "58220fe7abc8", "587609a76b46",
-  "5878eb11019b", "58f73473ab3a", "592277edb7fd", "59fd621b7fb6", "5a0cf93f13f1", "5a35f7d8a2dd",
-  "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e",
-  "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "644457c4c4f7", "64cbea818db2", "65e5d753ceb4",
-  "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67bf16323a5b",
-  "68658cb949db", "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190", "71be31e1c44c",
-  "7293a994851b", "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9",
-  "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5",
-  "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8",
-  "7e7469ca1b7e", "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8",
-  "850b018a6b22", "853ab37e23b7", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
-  "8671a9627eb2", "868d96f850ef", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536",
-  "88cfa5d4d962", "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b6aa55b3255",
-  "8bb429d14c0e", "8bbf4bb01717", "8ccbf9209977", "8ce8be46653f", "8daab3852907", "8db4a13a428c",
-  "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "9057c207550f", "9216714f5560",
-  "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da",
-  "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7", "95afe21035cb", "96aef9d20c46",
-  "96bea201747c", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9abcc58e651d", "9ad0a871f866",
-  "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03",
-  "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9fbc1793b63f",
-  "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb",
-  "a276d8709676", "a3b871663906", "a400b0385c11", "a5703f1a6ed0", "a5dd4f0555a7", "a6abb64251f7",
-  "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "aa1a42ab6dde", "aa1e6dfab074",
-  "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00",
-  "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796",
-  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
-  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
-  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
-  "b86e206f8c72", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9",
-  "ba0b853771cb", "ba6dae79b058", "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31",
-  "bcfc7105f40d", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c",
-  "c05f1e85b890", "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436",
-  "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb",
-  "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c868d9f84181",
-  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
-  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14",
-  "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc",
-  "d3197faf96bc", "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956",
-  "d69febc4ff02", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152",
-  "de6975316107", "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b",
-  "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3cc50387e95",
-  "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488", "e6e6587b03fe",
-  "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
-  "e999335222a3", "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
-  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d",
-  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
-  "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f", "faac631f5459",
-  "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43",
-  "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557",
-  "fef9cc5ece0a", "ff4e1134091a",
+  "21a74ee29263", "21dc1125905f", "21e4cd4940cf", "21ed7c99fb11", "22ebec5ac4e9", "2317c6b61a0b",
+  "24a42d2b770a", "250ae03c7b01", "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed",
+  "265eea6c1b35", "26da0169afe1", "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671",
+  "2aa2836c5c1e", "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2cdb900b74f5",
+  "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7", "2f783f62a622",
+  "2fc3597707d8", "303e1ac457e7", "3234f201ab18", "339c6c8d94a1", "33da4f9bb104", "3479ba24987c",
+  "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "35f1799c69a7", "362190c7d3f4", "37defe4f29d1",
+  "38347be136da", "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3",
+  "39006087d565", "397b81639710", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3db1f710b0d6",
+  "3dc1d38a2d1f", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "460429f1d0cf",
+  "4610ff358be2", "4753dc17755c", "47e6b148b606", "48e0d02a8a01", "494426367a30", "498e24fd2c27",
+  "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188",
+  "4b82bd146e1d", "4d16bbf46b97", "4e780c380249", "4e8bc700acb2", "4eb05b2c8948", "4ff23f8943af",
+  "501691487b4a", "505616ebf73d", "51319196939e", "5213f799fe30", "52707e218c63", "530e0dec4408",
+  "54a74498cf5f", "55e690ab981e", "56283668947a", "5636d8347312", "56682ea98d78", "567efd379af6",
+  "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "581571c0e4ad", "58220fe7abc8",
+  "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd", "59fd621b7fb6", "5a0cf93f13f1",
+  "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4",
+  "5dcdf4e6693e", "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "644457c4c4f7", "64cbea818db2",
+  "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5",
+  "67bf16323a5b", "68658cb949db", "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190",
+  "71be31e1c44c", "7293a994851b", "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c",
+  "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2",
+  "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607",
+  "7e6327a75ce8", "7e7469ca1b7e", "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea",
+  "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85e8d154751d", "85e947d8461e", "861709bcc4e7",
+  "8638974ced71", "8671a9627eb2", "868d96f850ef", "872abbfd1450", "87e14749104b", "88016418b43b",
+  "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
+  "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8ccbf9209977", "8ce8be46653f", "8daab3852907",
+  "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "9057c207550f",
+  "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51",
+  "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7", "95afe21035cb",
+  "96aef9d20c46", "96bea201747c", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9abcc58e651d",
+  "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7",
+  "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e",
+  "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874",
+  "a13e82d8e3eb", "a276d8709676", "a3b871663906", "a400b0385c11", "a5703f1a6ed0", "a5dd4f0555a7",
+  "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "aa1a42ab6dde",
+  "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35",
+  "ac9621c65f00", "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0",
+  "af8ca9fd3796", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9",
+  "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce",
+  "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333",
+  "b7c552a884f6", "b86e206f8c72", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688",
+  "b9f359aa2ba9", "ba0b853771cb", "ba6dae79b058", "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c",
+  "bce84c2c3c31", "bcfc7105f40d", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333",
+  "bffa706b760c", "c05f1e85b890", "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463",
+  "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e",
+  "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a",
+  "c868d9f84181", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810",
+  "cc66ed229d89", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a",
+  "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999",
+  "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f",
+  "d64b9282b956", "d69febc4ff02", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c",
+  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a",
+  "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f",
+  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488",
+  "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db",
+  "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
+  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
+  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
+  "f67c8827c460", "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f",
+  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
+  "fc5db396eb43", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
+  "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -5017,6 +5020,29 @@ function cmdReport(root, positional, flags) {
     ...(waste?.count ? [wasteLine(waste)] : []),
     ...syncReady(root).map(readyLine),
   ];
+  // What was finished since the last report: each ticket that reached done/ after it (the move
+  // is a rename, and a rename sets the change time of the file). The user
+  // reads this first, so the reply must say it first (C041).
+  // The exact time of the last report is in the state folder. A project with older reports
+  // has only the minute in progress.md.
+  const lastReport = path.join(root, PATHS.state, "last-report");
+  let since = 0;
+  try {
+    since = Number(fs.readFileSync(lastReport, "utf8")) || 0;
+  } catch {}
+  if (!since) try {
+    const last = fs.readFileSync(path.join(root, PATHS.progress), "utf8").match(/^## (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/m);
+    if (last) since = new Date(+last[1], +last[2] - 1, +last[3], +last[4], +last[5]).getTime();
+  } catch {}
+  const finished = !since ? [] : tickets.filter((t) => {
+    try {
+      return t.status === "done" && fs.statSync(path.join(root, t.path)).ctimeMs >= since;
+    } catch {
+      return false;
+    }
+  }).map((t) => ({ item: t.id, title: t.title }));
+  fs.mkdirSync(path.dirname(lastReport), { recursive: true });
+  fs.writeFileSync(lastReport, String(Date.now()));
   const block = progressPrepend(root, [
     `## ${localStamp()}${ticket ? ` - ${ticket}` : ""}`,
     `You asked for: ${asked}`,
@@ -5026,8 +5052,12 @@ function cmdReport(root, positional, flags) {
   const needsUser = tickets
     .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn)
     .map((t) => ({ item: t.id, on: t.waitingOn, tried: t.tried }));
-  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
+  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
+  if (finished.length) {
+    human += "\n  finished since the last report:" + finished.map((f) => `\n    ${f.item} ${f.title}`).join("") +
+      "\n  Start your reply with Done: and one line for each of these: what a person can do now, and where to try it. Use no ticket id and no internal name.";
+  }
   if (needsUser.length) {
     human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
       "\n  Say each of these in your reply, with what you tried.";
@@ -5565,7 +5595,7 @@ function cmdAsk(root, positional, flags) {
       (q.blocksGoal
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
         : hasDefault
-        ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it on the desk"
+        ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it at any time"
         : `\n  continue the work that needs no answer. When nothing else in the goal can be built, ask all open questions in one batch, and stop`);
     if (!tried) {
       body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
@@ -5578,567 +5608,6 @@ function cmdAsk(root, positional, flags) {
     }
     out(body, human);
   });
-}
-
-// ─────────────────────────────────────────── desk: what waits on the user, in one folder
-
-// The user looks in one folder of the project to see what waits on them, and answers there
-// (D191). desk/ holds one small file for each open item: a ticket wait, a question, a ticket in
-// review where review gates are on, a ready feature and an open plan review. The harness keeps
-// the list of the files it wrote in .factory/state/desk.json and never touches another file in
-// desk/. An answer goes into the ticket or the question, and the next command of an agent says
-// it one time. The sync runs on most commands, so it is cheap and it never throws.
-const DESK = "desk";
-const DESK_STATE = ["state", "desk.json"];
-const DESK_NO_DEFAULT = "none - the work waits for you";
-const DESK_OK_NOTE = '"ok" takes the default, and this item has no default. Write your answer, or "drop".';
-const DESK_CLOSED_NOTE = "this item is closed, so the answer was not used. Delete this file.";
-// While this process holds the desk lock, the render at exit does not wait for it.
-let DESK_LOCKED = false;
-// The user's own desk command does not take the notice that is for the agent.
-let DESK_QUIET = false;
-
-/** The state of the desk. A part of it that has the wrong shape counts as missing: the files
- *  in desk/ are adopted again (adoptDeskFiles), so a broken state is never an error. */
-function readDeskState(root) {
-  let s = {};
-  try {
-    s = JSON.parse(fs.readFileSync(path.join(root, HOME, ...DESK_STATE), "utf8"));
-  } catch {}
-  if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
-  const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
-  const str = (v) => (typeof v === "string" ? v : "");
-  const files = {};
-  if (s.files && typeof s.files === "object" && !Array.isArray(s.files)) {
-    for (const [name, e] of Object.entries(s.files)) {
-      if (!e || typeof e !== "object" || typeof e.key !== "string" || !Number.isInteger(e.n) || !deskFileName(name)) continue;
-      files[name] = { key: e.key, n: e.n, kind: str(e.kind), item: str(e.item), question: str(e.question), default: str(e.default), text: str(e.text), ...(e.closed === true ? { closed: true } : {}) };
-    }
-  }
-  const answers = Array.isArray(s.answers) ? s.answers.filter((a) => a && typeof a === "object" && typeof a.item === "string").map((a) => ({ item: a.item, question: str(a.question), answer: typeof a.answer === "string" ? a.answer : null, at: str(a.at) })) : [];
-  const status = s.status && typeof s.status === "object" && typeof s.status.key === "string" && Number.isFinite(s.status.at) ? { key: s.status.key, at: s.status.at } : null;
-  const last = Number.isInteger(s.last) && s.last > 0 ? s.last : 0;
-  return { last: Math.max(last, ...Object.values(files).map((e) => e.n)), files, reviewed: strings(s.reviewed), seen: strings(s.seen), answers, status };
-}
-
-/** A name the desk can own: one file in desk/, no path, not the status file. */
-const deskFileName = (name) => typeof name === "string" && name.endsWith(".md") && name === path.basename(name) && !name.includes("\\") && name !== "00-status.md";
-
-function writeDeskState(root, s) {
-  const file = path.join(root, HOME, ...DESK_STATE);
-  const text = JSON.stringify(s, null, 1) + "\n";
-  try {
-    if (fs.readFileSync(file, "utf8") === text) return;
-  } catch {}
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.${process.pid}.tmp`, text);
-  fs.renameSync(`${file}.${process.pid}.tmp`, file);
-}
-
-function withDeskLock(root, fn) {
-  DESK_LOCKED = true;
-  try {
-    return withDirLock(path.join(root, HOME, "state", "desk.lock"), fn);
-  } finally {
-    DESK_LOCKED = false;
-  }
-}
-
-/** What waits on the user now, each with a key that changes when the question changes. */
-function deskItems(root, state) {
-  const gates = fs.existsSync(path.join(root, ".claude", "skills", "review-gates"));
-  const items = [];
-  const tickets = readTickets(root);
-  // A review mark ends when the ticket leaves in-review: a later review is a new item.
-  state.reviewed = state.reviewed.filter((id) => tickets.some((t) => t.id === id && t.status === "in-review"));
-  for (const t of tickets) {
-    if (!OPEN_STATUSES.includes(t.status)) continue;
-    if (t.waitingOn) {
-      const m = splitDefault(t.waitingOn);
-      items.push({ key: `ticket:${t.id}:${t.waitingOn}`, kind: "ticket", item: t.id, question: m.question, default: m.default, tried: t.tried });
-    } else if (gates && t.status === "in-review" && !state.reviewed.includes(t.id)) {
-      items.push({ key: `review:${t.id}`, kind: "review", item: t.id, question: `Review ${t.id}: ${t.title}`, default: "", tried: "" });
-    }
-  }
-  for (const q of readQuestions(root).questions.filter(isOpen)) {
-    // A question can name its default in its own text, as a ticket wait does.
-    const m = q.default ? { question: String(q.text || "").trim(), default: q.default } : splitDefault(q.text);
-    items.push({ key: `question:${q.n}`, kind: "question", item: `Q${q.n}`, question: m.question, default: m.default, tried: q.tried || "" });
-  }
-  let ready = [];
-  try {
-    ready = JSON.parse(fs.readFileSync(path.join(root, PATHS.state, "ready.json"), "utf8"));
-  } catch {}
-  ready = Array.isArray(ready) ? ready : [];
-  state.seen = state.seen.filter((f) => ready.some((r) => r?.feature === f));
-  for (const r of ready) {
-    if (r?.at && r.feature && !state.seen.includes(r.feature)) items.push({ key: `ready:${r.feature}`, kind: "ready", item: "ready", question: r.feature, where: r.url || r.getTo || "" });
-  }
-  try {
-    const r = JSON.parse(fs.readFileSync(path.join(root, PATHS.state, "review.json"), "utf8"));
-    const pid = Number(r.pid);
-    if (r.url && Number.isInteger(pid) && pid > 0 && pidAlive(pid)) items.push({ key: `plan:${r.url}`, kind: "plan", item: "plan", question: String(r.title || "a plan"), url: String(r.url), pages: (Array.isArray(r.pages) ? r.pages : []).map(String) });
-  } catch {}
-  return items;
-}
-
-function deskText(root, item, note = "") {
-  if (item.kind === "ready") return redact(root, `# Ready to try: ${item.question}\n\n${item.where ? `where: ${item.where}\n\n` : ""}seen:\n`);
-  if (item.kind === "plan") {
-    return redact(root, `# Plan to review: ${item.question}\n\nurl: ${item.url}\n` + item.pages.map((p) => `page: ${p}\n`).join("") +
-      "\nOpen the url to read the plan and answer it. The page files stay after the review ends. This file goes away when the review closes.\n");
-  }
-  return redact(
-    root,
-    `# ${item.question}\n\nfrom: ${item.item} (${item.kind === "question" ? "question" : "ticket"})\ndefault: ${item.default || DESK_NO_DEFAULT}\ntried: ${item.tried || "-"}\n` +
-      (note ? `note: ${note}\n` : "") + "\nanswer:\n",
-  );
-}
-
-/** The answer of a desk file: the text after the first `answer:` or `seen:` line start, and
- *  each non-empty line after it to the end of the file. "" when there is none. */
-function deskAnswer(text) {
-  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
-  const at = lines.findIndex((l) => /^(answer|seen):/i.test(l));
-  if (at < 0) return "";
-  return [lines[at].replace(/^(answer|seen):/i, ""), ...lines.slice(at + 1)].map((l) => l.trim()).filter(Boolean).join(" ");
-}
-
-/** Put a note line above the answer line, and keep the answer of the user as it is. */
-function deskNoted(text, note) {
-  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
-  const at = lines.findIndex((l) => /^(answer|seen):/i.test(l));
-  lines.splice(at < 0 ? lines.length : at, 0, `note: ${note}`);
-  return lines.join("\n");
-}
-
-/** Use one answer on one item. Returns { done } or { why } when it cannot be used. */
-function deskApply(root, state, item, answer) {
-  const word = answer.trim().toLowerCase();
-  if (item.kind === "plan") return { why: `a plan review is view-only: open ${item.url}` };
-  if (item.kind === "ready") {
-    state.seen.push(item.question);
-    return { done: "seen" };
-  }
-  if (word === "ok" && !item.default) return { why: DESK_OK_NOTE };
-  const said = redact(root, word === "drop" ? "" : word === "ok" ? `ok - take the default: ${item.default}` : answer.replace(/\s+/g, " ").trim());
-  const at = new Date().toISOString();
-  const why = withBoardLock(root, () => {
-    if (item.kind === "question") {
-      const data = readQuestions(root);
-      const q = data.questions.find((x) => `Q${x.n}` === item.item);
-      if (!q || !isOpen(q)) return `${item.item} is no longer open`;
-      if (said) {
-        q.answer = said;
-        q.answeredAt = at;
-      } else q.cleared = at;
-      writeQuestions(root, data);
-      return "";
-    }
-    const t = readTickets(root).find((x) => x.id === item.item && OPEN_STATUSES.includes(x.status));
-    if (!t) return `${item.item} is no longer open`;
-    if (!FRONT_RE.test(fs.readFileSync(path.join(root, t.path), "utf8"))) return `${t.id} has no frontmatter`;
-    if (said) setSection(root, t, "Answer from the user", [...readSection(root, t, "Answer from the user"), `- ${today()} - question: "${item.question}" - answer: "${said}"`]);
-    if (item.kind === "review") state.reviewed.push(t.id);
-    else {
-      setField(root, t, "waiting-on", "");
-      if (t.tried) setField(root, t, "tried", "");
-    }
-    return "";
-  });
-  if (why) return { why };
-  state.answers.push({ item: item.item, question: redact(root, item.question), answer: said || null, at });
-  return { done: !said ? "dropped" : word === "ok" ? "default" : "answered" };
-}
-
-/** The item that a file of the harness shape is for: its from: line names a ticket or a
- *  question, and the heading names a ready feature or a plan. null for any other file. */
-function deskFileItem(root, text, items) {
-  const t = String(text).replace(/\r\n?/g, "\n");
-  const from = t.match(/^from:[ \t]*([A-Za-z]\d+)[ \t]*\((ticket|question)\)[ \t]*$/m);
-  if (from) {
-    const id = from[1].toUpperCase();
-    const kinds = from[2] === "question" ? ["question"] : ["ticket", "review"];
-    return { id, item: items.find((i) => kinds.includes(i.kind) && i.item.toUpperCase() === id) || null };
-  }
-  const head = t.match(/^# (Ready to try|Plan to review): (.+)$/m);
-  if (!head) return null;
-  const kind = head[1] === "Ready to try" ? "ready" : "plan";
-  return { id: head[2], item: items.find((i) => i.kind === kind && redact(root, i.question) === head[2].trim()) || null };
-}
-
-/** Take into the state each file of the harness shape that the state does not list: a file the
- *  user renamed, or each file after the state was lost. The file of an open item becomes its file,
- *  so no copy is made. An old file of a closed item goes when it holds no answer; with an answer it
- *  stays, with a note (renderDesk). Another file in desk/ is the user's and is left alone. */
-function adoptDeskFiles(root, state, items) {
-  const dir = path.join(root, DESK);
-  let names = [];
-  try {
-    names = fs.readdirSync(dir).filter((n) => deskFileName(n) && !state.files[n]).sort();
-  } catch {}
-  for (const name of names) {
-    let text;
-    try {
-      if (!fs.lstatSync(path.join(dir, name)).isFile()) continue;
-      text = fs.readFileSync(path.join(dir, name), "utf8");
-    } catch {
-      continue;
-    }
-    items ??= deskItems(root, state);
-    const found = deskFileItem(root, text, items);
-    if (!found) continue;
-    const answer = deskAnswer(text);
-    const n = Number((name.match(/^(\d+)-/) || [])[1]) || ++state.last;
-    state.last = Math.max(state.last, n);
-    if (!found.item) {
-      if (answer) state.files[name] = { key: `closed:${found.id}`, n, kind: "closed", item: found.id, question: "", default: "", text: "" };
-      else removeInside(root, DESK, name);
-      continue;
-    }
-    const had = Object.keys(state.files).find((f) => !state.files[f].closed && state.files[f].key === found.item.key);
-    if (had) {
-      let old = null;
-      try {
-        old = fs.readFileSync(path.join(dir, had), "utf8");
-      } catch {}
-      // The listed file stays the item's file, unless this one holds the only answer.
-      if (old !== null && (!answer || deskAnswer(old))) continue;
-      if (old !== null && old === state.files[had].text) removeInside(root, DESK, had);
-      delete state.files[had];
-    }
-    const it = found.item;
-    // With no answer the file counts as written by the harness, so it is brought up to date.
-    state.files[name] = { key: it.key, n, kind: it.kind, item: it.item, question: redact(root, it.question), default: redact(root, it.default || ""), text: answer ? "" : text };
-  }
-  return items;
-}
-
-/** Use each answer that the user wrote in a desk file, and remove the file of each used one. An
- *  answer that cannot be used stays, with one note line that says why. */
-function applyDeskFiles(root, state) {
-  let items = adoptDeskFiles(root, state, null);
-  for (const [name, e] of Object.entries(state.files)) {
-    if (e.closed) continue;
-    let text;
-    try {
-      text = fs.readFileSync(path.join(root, DESK, name), "utf8");
-    } catch {
-      continue;
-    }
-    const answer = text === e.text ? "" : deskAnswer(text);
-    if (!answer) continue;
-    items ??= deskItems(root, state);
-    const item = items.find((i) => i.key === e.key);
-    if (!item) continue;
-    const r = deskApply(root, state, item, answer);
-    if (r.why) {
-      if (!text.includes(`note: ${r.why}`)) fs.writeFileSync(path.join(root, DESK, name), deskNoted(text, r.why));
-      continue;
-    }
-    removeInside(root, DESK, name);
-    delete state.files[name];
-  }
-}
-
-/** Does a desk file still have its shape: the heading, and the answer line (the url of a plan)? */
-const deskShaped = (text, kind) => /^# \S/.test(text) && (kind === "plan" ? /^url:/m : /^(answer|seen):/m).test(text);
-
-/** Write desk/ for what is open now. A file of the user is never touched, and a file that holds
- *  an answer the harness could not use stays, with a note. */
-function renderDesk(root, state) {
-  const dir = path.join(root, DESK);
-  try {
-    if (!fs.lstatSync(dir).isDirectory()) return;
-  } catch {}
-  const read = (name) => {
-    try {
-      return fs.readFileSync(path.join(dir, name), "utf8");
-    } catch {
-      return null;
-    }
-  };
-  const write = (name, text) => {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, name), text);
-  };
-  const items = adoptDeskFiles(root, state, null) || deskItems(root, state);
-  const open = new Set(items.map((i) => i.key));
-  for (const [name, e] of Object.entries(state.files)) {
-    if (!e.closed && open.has(e.key)) continue;
-    const text = read(name);
-    if (text === null || text === e.text || !deskAnswer(text)) {
-      if (text !== null) removeInside(root, DESK, name);
-      delete state.files[name];
-    } else if (!e.closed) {
-      e.closed = true;
-      write(name, deskNoted(text, DESK_CLOSED_NOTE));
-    }
-  }
-  const byKey = new Map(Object.entries(state.files).filter(([, e]) => !e.closed).map(([name, e]) => [e.key, name]));
-  for (const item of items) {
-    const want = deskText(root, item);
-    const name = byKey.get(item.key);
-    if (name) {
-      const e = state.files[name];
-      const text = read(name);
-      // A file the user emptied or cut short, with no answer in it, is written again.
-      if (text === null || text === e.text || (!deskAnswer(text) && !deskShaped(text, item.kind))) {
-        if (text !== want) write(name, want);
-        e.text = want;
-      }
-      Object.assign(e, { question: redact(root, item.question), default: redact(root, item.default || "") });
-      continue;
-    }
-    if (!Object.keys(state.files).length) state.last = 0;
-    // Letters and numbers of any script stay; anything else, a path separator too, is a dash.
-    const slug = Array.from(redact(root, item.question).normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "")).slice(0, 40).join("").replace(/-+$/, "") || "item";
-    const named = (n) => (item.kind === "ready" || item.kind === "plan" ? `${item.kind}-${slug}${n ? `-${n}` : ""}.md` : `${String(n).padStart(2, "0")}-${item.item}-${slug}.md`);
-    let n = ++state.last;
-    let file = named(item.kind === "ready" || item.kind === "plan" ? 0 : n);
-    while (state.files[file] || fs.existsSync(path.join(dir, file))) file = named((n = ++state.last));
-    write(file, want);
-    state.files[file] = { key: item.key, n, kind: item.kind, item: item.item, question: redact(root, item.question), default: redact(root, item.default || ""), text: want };
-  }
-  deskStatus(root, state, write);
-}
-
-/** desk/00-status.md: is an agent at work, and what is left. View-only, and never an item. The
- *  estimate reads git history (about 0.2 s on a board of 200 tickets), so the file is written
- *  again only when a board file or the desk count changed, or after 5 minutes. */
-const DESK_STATUS = "00-status.md";
-function deskStatus(root, state, write) {
-  const counts = deskCounts(Object.values(state.files).filter((e) => !e.closed));
-  const sources = [...[...ALL_STATUSES].map((s) => path.join(root, HOME, "tickets", s)), path.join(root, PATHS.milestones), path.join(root, HOME, ...QUESTIONS_FILE), path.join(root, HOME, ...GOAL_START)];
-  const tickets = readTickets(root);
-  for (const t of tickets) if (OPEN_STATUSES.includes(t.status)) sources.push(path.join(root, t.path));
-  let newest = 0;
-  for (const f of sources) {
-    try {
-      newest = Math.max(newest, fs.statSync(f).mtimeMs);
-    } catch {}
-  }
-  const key = JSON.stringify([newest, counts]);
-  const file = path.join(root, DESK, DESK_STATUS);
-  if (state.status?.key === key && Date.now() - state.status.at < 5 * 60_000 && fs.existsSync(file)) return;
-  const standing = boardStanding(root, tickets);
-  const { open, inProgress, estimate } = standing;
-  const known = new Set(readMilestones(root).map((m) => m.id.toUpperCase()));
-  const milestones = standing.milestones.sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)) || a.id.localeCompare(b.id));
-  const loose = open.filter((t) => !known.has((t.milestone || "").toUpperCase())).length;
-  const stateDir = path.join(root, HOME, "state");
-  let names = [];
-  try {
-    names = fs.readdirSync(stateDir);
-  } catch {}
-  const startFile = path.join(root, HOME, ...GOAL_START);
-  const clock = (ms) => new Date(ms).toTimeString().slice(0, 5);
-  const short = (t) => (t.length > 70 ? t.slice(0, 67) + "..." : t);
-  const live = inProgress.filter((t) => t.lastSeenMinutes !== null && t.lastSeenMinutes < 30);
-  const goal = names.some((n) => n.startsWith(GOAL_ALL_PREFIX))
-    ? "every active milestone (the user said continue)"
-    : fs.existsSync(startFile) ? `started ${new Date(fs.statSync(startFile).mtimeMs).toISOString().slice(0, 16).replace("T", " ")} UTC` : "";
-  const lines = [
-    "# Status",
-    "",
-    `updated: ${localStamp()}. The harness writes this file again when the board changes. Do not edit it.`,
-    ...(goal ? [`goal: ${goal}`] : []),
-    "working now:",
-    ...(live.length ? live.slice(0, 5).map((t) => `- ${t.item} ${short(t.title)} (session ${t.session.slice(0, 8)}, seen ${clock(Date.now() - t.lastSeenMinutes * 60_000)})`) : ["- no agent works now"]),
-    ...(live.length > 5 ? [`- and ${live.length - 5} more`] : []),
-    "open by milestone:",
-    ...milestones.slice(0, 8).map((m) => `- ${m.id} ${short(m.title)}: ${m.open} open`),
-    ...(milestones.length > 8 ? [`- and ${milestones.length - 8} more`] : []),
-    ...(loose ? [`- no milestone: ${loose} open`] : []),
-    ...(milestones.length || loose ? [] : ["- nothing is open"]),
-    estimateLine(estimate),
-    `waits on you: ${counts.wait}` + (deskLine(counts) ? ` - ${deskLine(counts)}` : ""),
-  ];
-  write(DESK_STATUS, redact(root, lines.join("\n") + "\n"));
-  state.status = { key, at: Date.now() };
-}
-
-/** Use the answers in desk/, then write desk/ for what is open now. It never throws. */
-function syncDesk(root) {
-  try {
-    withDeskLock(root, () => {
-      const state = readDeskState(root);
-      applyDeskFiles(root, state);
-      renderDesk(root, state);
-      writeDeskState(root, state);
-    });
-  } catch {}
-}
-
-/** At the start of a command in a project: use a new answer of the user, tell an agent each new
- *  answer one time, and write the desk again when the command ends. */
-function deskStart(root) {
-  try {
-    const s = readDeskState(root);
-    const pending = Object.entries(s.files).some(([name, e]) => {
-      if (e.closed) return false;
-      try {
-        const text = fs.readFileSync(path.join(root, DESK, name), "utf8");
-        return text !== e.text && deskAnswer(text) !== "";
-      } catch {
-        return false;
-      }
-    });
-    if (pending || fs.readdirSync(path.join(root, DESK)).some((n) => deskFileName(n) && !s.files[n])) syncDesk(root);
-  } catch {}
-  try {
-    // Only an agent hears it, and only in plain output: a hook reads --json and shows nobody.
-    const mine = envSessions();
-    if (!DESK_QUIET && !JSON_MODE && mine.size && readDeskState(root).answers.length) {
-      // The answer to a question goes to the session that asked it, and the answer on a ticket to
-      // the session that holds it. When that session is not live, or there is none, the first
-      // agent that runs a command hears it.
-      const questions = readQuestions(root).questions;
-      const tickets = readTickets(root);
-      const owner = (a) => {
-        const q = /^Q\d+$/.test(a.item) ? questions.find((x) => `Q${x.n}` === a.item) : null;
-        const t = q ? null : tickets.find((x) => x.id === a.item);
-        const session = q ? q.session || "" : t ? t.session || readClaim(root, t.id)?.session || "" : "";
-        return session && sessionAlive(root, session) ? session : "";
-      };
-      const told = withDeskLock(root, () => {
-        const state = readDeskState(root);
-        const forMe = (a) => {
-          const to = owner(a);
-          return !to || mine.has(to);
-        };
-        const answers = state.answers.filter(forMe);
-        state.answers = state.answers.filter((a) => !forMe(a));
-        writeDeskState(root, state);
-        return answers;
-      });
-      for (const a of told) {
-        process.stderr.write(
-          a.answer
-            ? `Answer from the user on ${a.item}: "${a.answer}" (the question: "${a.question}"). Act on it now.\n`
-            : `The user dropped the question on ${a.item} with no answer (the question: "${a.question}"). It waits no more. Continue without it.\n`,
-        );
-      }
-    }
-  } catch {}
-  process.once("exit", (code) => {
-    // A refused command changed nothing, so it writes nothing. One try, no wait: this process
-    // can still hold a lock that only its own exit frees.
-    if (code || DESK_LOCKED) return;
-    const lock = path.join(root, HOME, "state", "desk.lock");
-    try {
-      fs.mkdirSync(path.dirname(lock), { recursive: true });
-      fs.mkdirSync(lock);
-    } catch {
-      return;
-    }
-    try {
-      fs.writeFileSync(path.join(lock, "owner"), `${process.pid} exit`);
-      const state = readDeskState(root);
-      renderDesk(root, state);
-      writeDeskState(root, state);
-    } catch {
-    } finally {
-      fs.rmSync(lock, { recursive: true, force: true });
-    }
-  });
-}
-
-function deskCounts(entries) {
-  const waits = entries.filter((e) => !["ready", "plan"].includes(e.kind));
-  return { wait: waits.length, noDefault: waits.filter((e) => !e.default).length, ready: entries.filter((e) => e.kind === "ready").length, plan: entries.filter((e) => e.kind === "plan").length };
-}
-
-function deskLine(c) {
-  const parts = [
-    ...(c.noDefault ? [`${c.noDefault} need you`] : []),
-    ...(c.wait - c.noDefault ? [`${c.wait - c.noDefault} on default`] : []),
-    ...(c.ready ? [`${c.ready} ready`] : []),
-    ...(c.plan ? [`${c.plan} plan`] : []),
-  ];
-  return parts.length ? `desk: ${parts.join(" · ")}` : "";
-}
-
-/** For a shell status line, every few seconds: one short line or nothing, and exit 0 always. */
-function cmdDeskLine(flags) {
-  let counts = { wait: 0, noDefault: 0, ready: 0, plan: 0 };
-  try {
-    const root = findRoot(flags.project || process.cwd());
-    if (root) {
-      syncDesk(root);
-      counts = deskCounts(Object.values(readDeskState(root).files).filter((e) => !e.closed));
-    }
-  } catch {}
-  const line = deskLine(counts);
-  if (JSON_MODE) out({ status: "ok", command: "desk", line, counts }, line);
-  else if (line) process.stdout.write(line + "\n");
-}
-
-function cmdDesk(root, positional) {
-  // "desk ok" takes the default of each item that has one.
-  if (positional.length === 1 && positional[0].toLowerCase() === "ok") {
-    syncDesk(root);
-    const taken = withDeskLock(root, () => {
-      const state = readDeskState(root);
-      applyDeskFiles(root, state);
-      const done = [];
-      for (const item of deskItems(root, state)) {
-        const name = Object.keys(state.files).find((f) => !state.files[f].closed && state.files[f].key === item.key);
-        if (!name || !item.default || ["ready", "plan"].includes(item.kind) || !deskApply(root, state, item, "ok").done) continue;
-        removeInside(root, DESK, name);
-        delete state.files[name];
-        done.push(item.item);
-      }
-      renderDesk(root, state);
-      writeDeskState(root, state);
-      return done;
-    });
-    return out({ status: "ok", command: "desk", result: "default", taken }, taken.length ? `${taken.join(", ")} ${taken.length === 1 ? "takes its" : "take their"} default\n  the agent reads it at its next factory command` : "no item with a default is on the desk");
-  }
-  const [ref, ...rest] = positional;
-  const entries = () => Object.entries(readDeskState(root).files).map(([file, { text, ...e }]) => ({ ...e, file: `${DESK}/${file}` })).sort((a, b) => a.n - b.n);
-  if (ref !== undefined) {
-    const answer = rest.join(" ").trim();
-    if (!answer) fail("bad-args", `say the answer: ${FACTORY} desk ${ref} "<your answer>", or "ok" for the default, or "drop"`, { command: `${FACTORY} help desk` });
-    const r = withDeskLock(root, () => {
-      const state = readDeskState(root);
-      applyDeskFiles(root, state);
-      const wanted = String(ref).replace(/^desk\//, "");
-      const name = Object.keys(state.files).find((f) => !state.files[f].closed && (state.files[f].n === Number(wanted) || f === wanted || f === `${wanted}.md`));
-      const item = name && deskItems(root, state).find((i) => i.key === state.files[name].key);
-      const result = item ? deskApply(root, state, item, answer) : { why: `no open item ${ref} on the desk` };
-      if (result.done) {
-        removeInside(root, DESK, name);
-        delete state.files[name];
-      }
-      renderDesk(root, state);
-      writeDeskState(root, state);
-      return { ...result, item };
-    });
-    if (r.why) fail(r.item ? "not-applied" : "no-such-item", r.why, { command: `${FACTORY} desk` });
-    const words = redact(root, { answered: `answered ${r.item.item}`, default: `${r.item.item} takes the default: ${r.item.default}`, dropped: `dropped the question on ${r.item.item}`, seen: `seen: ${r.item.question}` }[r.done]);
-    return out(
-      { status: "ok", command: "desk", item: r.item.item, kind: r.item.kind, result: r.done, items: entries() },
-      words + (r.done === "seen" ? "" : "\n  the agent reads it at its next factory command"),
-    );
-  }
-  syncDesk(root);
-  const all = entries();
-  const live = all.filter((e) => !e.closed);
-  const counts = deskCounts(live);
-  const tag = (e) => (e.kind === "ready" ? "ready" : e.kind === "plan" ? "plan" : e.default ? `default: ${e.default}` : "no default");
-  const row = (e) => `  ${String(e.n).padStart(2, "0")}  ${e.item.padEnd(6)} ${e.question}  (${tag(e)})\n      ${e.file}`;
-  const group = (title, list) => (list.length ? [` ${title}`, ...list.map(row)] : []);
-  const look = live.filter((e) => ["ready", "plan"].includes(e.kind));
-  const needs = live.filter((e) => !look.includes(e) && !e.default);
-  const onDefault = live.filter((e) => !look.includes(e) && e.default);
-  const lines = live.length
-    ? [`${DESK}/ - ${deskLine(counts).replace(/^desk: /, "")}. Write after "answer:" in the file, or run ${FACTORY} desk <n> "<answer>".`,
-      ...group("Need you:", needs), ...group(`On default - the work continues. Change one, or take all: ${FACTORY} desk ok`, onDefault), ...group("To look at:", look)]
-    : ["the desk is empty: nothing waits on you"];
-  const closed = all.filter((e) => e.closed);
-  if (closed.length) lines.push("  not used, the item is closed (delete the file):", ...closed.map((e) => `      ${e.file}`));
-  out({ status: "ok", command: "desk", items: all, counts, line: deskLine(counts) }, lines.join("\n"));
 }
 
 function cmdGoalContinue(root) {
@@ -7321,7 +6790,7 @@ function nextAnswer(root, flags) {
   // goal that needs no answer is still handed out. A question the goal itself waits on, such
   // as a plan approval, leaves nothing in the goal to build. With no known goal, every free
   // ticket counts, and the stop hook says it once.
-  // A question with a default holds no work and stops nothing: the desk shows it (B076).
+  // A question with a default holds no work and stops nothing: status shows it (B076).
   const asked = openQuestions(root, session, Boolean(flags?.shared)).filter((q) => !questionDefault(q));
   const scope = goalScope(root, session, tickets);
   const inGoal = (t) => scope.all || !scope.milestones.size || (session && t.session === session) || scope.milestones.has(t.milestone);
@@ -7681,7 +7150,7 @@ function installNotes(root) {
   return notes;
 }
 
-/** What runs, what is left and how long it takes, for status and the status file of the desk. */
+/** What runs, what is left and how long it takes, for status. */
 function boardStanding(root, tickets) {
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
   const round = (n) => Math.round(n * 10) / 10;
@@ -8306,7 +7775,7 @@ const HELP = {
     usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
     summary: "Tell the user where their request stands, in a few plain bullets. Run it when a ticket lands in done.",
     detail:
-      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now and where it is live, what comes next, and what only the user can do, with what you tried. The output lists each open wait of the board under needsUser, with its tried text, so the reply can say it. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply. When the project is in git, the block ends with one size line: the tracked line count, and the lines added and removed since the goal started (factory size). It also says how many open tickets are outside the brief and how many brief lines have no ticket, when .factory/brief.md exists and the count is above 0, and how many board ids are in product text (factory verify ids), when there are any.",
+      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now and where it is live, what comes next, and what only the user can do, with what you tried. The output lists each ticket that reached done since the last report under finished: the reply starts with them, one line each, in the words of a user. The output lists each open wait of the board under needsUser, with its tried text, so the reply can say it. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply. When the project is in git, the block ends with one size line: the tracked line count, and the lines added and removed since the goal started (factory size). It also says how many open tickets are outside the brief and how many brief lines have no ticket, when .factory/brief.md exists and the count is above 0, and how many board ids are in product text (factory verify ids), when there are any.",
   },
   memory: {
     usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | retire <id> "<why>" | show <id> | list | index',
@@ -8354,19 +7823,13 @@ const HELP = {
     usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
-      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it, and the desk shows it under On default. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
+      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
   },
   status: {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
       "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
-  },
-  desk: {
-    usage: 'factory desk [--json]\nfactory desk <n> "<answer>"\nfactory desk ok\nfactory desk --line [--json]',
-    summary: "Show what waits on the user, one file for each item in desk/, and take the answers.",
-    detail:
-      "desk/ at the project root holds one .md file for each open item: a ticket wait (01-F001-<slug>.md), a question of ask (02-Q1-<slug>.md), a ticket in review when the review-gates skill is on, a ready feature of the feature map that the user did not see (ready-<slug>.md) and an open plan review (plan-<slug>.md, with its url and the paths of its pages). desk/00-status.md says what an agent works on now, the open tickets of each milestone, the estimate of status and the count that waits; it is never an item. Git ignores desk/. A question file shows the question, then from:, default:, tried: and an empty answer: line. The user writes after answer:, or runs factory desk <n> \"<answer>\". Any text is the answer. ok takes the default; on an item with no default the command refuses it and the file gets a note. factory desk ok takes the default of each item that has one. The list has the groups Need you, On default and To look at. drop clears the wait or the question with no answer. An empty answer changes nothing. An answer on a ticket goes into its `## Answer from the user` section, and the wait is cleared, so next returns the ticket. An answer on a question is recorded as ask --answer does it. For a ready feature, any text after seen: takes it off the desk. A plan file is view-only and goes away when the review closes. Each factory command uses the answers in desk/ and writes the folder again when it ends. The next plain command of an agent (with a session id, and not --json) prints each new answer one time; factory desk itself never takes that notice. A number stays with its item while the item is open. The harness keeps the list of its own files in .factory/state/desk.json and never touches another file in desk/. A file that holds an answer it cannot use stays, with a note. --line prints one line for a shell status line, for example `desk: 1 need you · 2 on default · 1 ready`, or nothing when the desk is empty, and exits 0 also outside a project.",
   },
   size: {
     usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
@@ -8427,7 +7890,7 @@ function cmdHelp(positional) {
   const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
   // The overview is read in each session, so it names each command once, by its use. The
   // detail is in factory help <command>.
-  const groups = { work: ["next", "ticket", "goal", "ask", "desk", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const groups = { work: ["next", "ticket", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
   const grouped = Object.values(groups).flat();
   groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
   const human = [
@@ -8482,7 +7945,6 @@ function main(argv) {
   if (!command || flags.help || command === "help") return cmdHelp(positional);
 
   selectTemplate(command, positional, flags);
-  DESK_QUIET = command === "desk";
 
   switch (command) {
     case "create":
@@ -8501,8 +7963,6 @@ function main(argv) {
       return cmdAsk(requireRoot(flags), positional, flags);
     case "status":
       return cmdStatus(requireRoot(flags));
-    case "desk":
-      return flags.line ? cmdDeskLine(flags) : cmdDesk(requireRoot(flags), positional);
     case "brief":
       return cmdBrief(requireRoot(flags), positional, flags);
     case "size":

@@ -28,8 +28,6 @@ coverage/
 .factory/**/*.mov
 .factory/**/*.webm
 
-# The desk: one file for each item that waits on you, written by ./factory.
-/desk/
 
 # A new text subfolder under .factory/ tracks itself, which is the point. Test
 # any change here with `git check-ignore -v <path>` before you commit it.

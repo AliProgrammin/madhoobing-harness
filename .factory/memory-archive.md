@@ -477,3 +477,9 @@ D159 (2026-11-13) replaces the rule that every host's wiring is installed always
 Supersedes: D067
 
 Superseded by: D186
+
+### D191 - 2026-11-15 - The desk is per project, in the terminal, with no notification
+
+The user refused sounds, notifications and a badge (2026-11-15). The user wants a place to look at from the terminal, per project and not per computer: a desk/ folder with one file for each item that waits on the user, an answer line in the file, and one count for the status line. A ticket in review waits on the user only in a project with review gates on.
+
+Superseded by: D194

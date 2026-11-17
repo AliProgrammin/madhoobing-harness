@@ -430,3 +430,16 @@ test("the host wiring and the hill-climb detail live in the harness-cli skill", 
   assert.match(cli, /A regression, a plateau, the run cap or a changed target stops the climb and asks the\s+user/);
   assert.ok(Buffer.byteLength(AGREEMENT) <= 17500, `AGENTS.md is ${Buffer.byteLength(AGREEMENT)} bytes; C038 cut it to 17176, B072 put back 3 rules`);
 });
+
+test("C041: report lists what reached done since the last report, and says to start the reply with it", (t) => {
+  const dir = project(t);
+  json(["ticket", "new", "Sign in"], dir);
+  json(["ticket", "new", "Pay"], dir);
+  assert.equal(json(["report", "the login", "nothing yet"], dir).data.finished, undefined, "the first report has no earlier one");
+  json(["ticket", "move", "F001", "in-progress"], dir);
+  json(["ticket", "move", "F001", "done"], dir);
+  const human = run(["report", "the login", "it works on staging"], dir).stdout;
+  assert.match(human, /finished since the last report:\n +F001 Sign in\n +Start your reply with Done: and one line for each of these: what a person can do now, and where to try it\./);
+  assert.equal(json(["report", "the login", "again"], dir).data.finished, undefined, "said one time");
+  assert.equal(json(["desk"], dir).code, 2, "the desk is gone");
+});

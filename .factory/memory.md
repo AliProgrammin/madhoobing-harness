@@ -128,9 +128,9 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D188 2026-11-13 - A plan review stays open until the user answers
 - D189 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
 - D190 2026-11-13 - The harness tells the user when a feature is ready to try
-- D191 2026-11-15 - The desk is per project, in the terminal, with no notification
 - D192 2026-11-15 - Leaving counts as the handoff, and each independent ticket gets its own agent
 - D193 2026-11-16 - A question with a default holds no work
+- D194 2026-11-17 - No desk: the report says what was finished
 
 ## Entries
 
@@ -804,10 +804,6 @@ A trackpad pinch over a page in the browser panel magnifies the spot under the f
 
 A move to done names each feature of the map in verify.md whose tickets are all done, and tells the agent to say it at once: where it is and how to try it. .factory/state/ready.json keeps the list, status shows the 5 newest, and the app shows them as green rows in Needs you. Why: the user had to ask a Forge agent if anything was ready to test (2026-11-13). The harness stands alone: the CLI owns the list, the app only shows it.
 
-### D191 - 2026-11-15 - The desk is per project, in the terminal, with no notification
-
-The user refused sounds, notifications and a badge (2026-11-15). The user wants a place to look at from the terminal, per project and not per computer: a desk/ folder with one file for each item that waits on the user, an answer line in the file, and one count for the status line. A ticket in review waits on the user only in a project with review gates on.
-
 ### D192 - 2026-11-15 - Leaving counts as the handoff, and each independent ticket gets its own agent
 
 The user typed 'do not wait, you decide' 12 times and 'use subagents' 5 times in 10 days (study of 2026-11-15, 540 messages). The agreement now says that 'decide yourself' or 'I go to sleep' holds for the rest of the session, and tells the agent to give each independent ticket its own agent. The agreement got shorter (17,491 to 17,441 bytes).
@@ -815,6 +811,12 @@ The user typed 'do not wait, you decide' 12 times and 'use subagents' 5 times in
 ### D193 - 2026-11-16 - A question with a default holds no work
 
 Decision of 2026-11-16, from the Forge stop: a wait or question with a default never stops a session and is not counted as 'need you'. The desk shows it under On default, and desk ok takes all defaults. A --blocks-goal hold ends at goal continue or when the session finishes a ticket. The same open question is recorded one time.
+
+### D194 - 2026-11-17 - No desk: the report says what was finished
+
+The user said on 2026-11-17: remove the desk. The folder, the command and the status line count are gone in version 54. The user wants each report to start with what was lately finished, in words that show what is implemented: report lists the tickets that reached done since the last report, and the reply starts with Done: and one line for each. Still true from before: no sounds, no notifications, no badge.
+
+Supersedes: D191
 
 # Try it yourself
 

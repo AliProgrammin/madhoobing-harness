@@ -25,10 +25,10 @@ When a user-facing ticket is done, add or correct its entry.
 - Use it: <the steps a user takes>
 - Traps: <what goes wrong, and what a user sees then>
 
-### The desk: what waits on you, in each project (F108)
-- Get to it: the `desk/` folder at the root of a project with harness version 52, or `./factory desk` in that project. The Claude Code status line shows the count.
-- Use it: open a file in `desk/`, write your answer after `answer:` and save. Or run `./factory desk <n> "<answer>"`. `ok` takes the default. `drop` removes the question. `desk/00-status.md` says who works now and what is left.
-- Traps: an empty answer changes nothing. The agent gets your answer at its next `./factory` command, so an idle agent does not start by itself. A session that started before version 52 has the old skill text until a new session starts.
+### Each report starts with what was finished (C041)
+- Get to it: `./factory report "<asked>" "<bullet>"` in a project with harness version 54.
+- Use it: the output lists each ticket that reached done since the last report. The reply of the agent starts with `Done:` and one line for each.
+- Traps: the first report of a project has no list. The desk of version 52 and 53 is removed.
 
 ### Needs you counts only what waits on you (B075)
 - Get to it: the Needs you list of the app, in the source build. The installed app does not have it yet.
