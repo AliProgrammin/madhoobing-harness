@@ -82,6 +82,8 @@ This section is the one rule for questions. Other sections point here.
   `browser-qa`. Never ask the user to connect a browser extension.
 - Search before you ask the user for a fact. Propose the value, and ask for a yes.
 - Run a command yourself before you give it to the user.
+- Never put code in a Bash heredoc (`<<EOF`): the host then asks the user. Write the script to a
+  file, then run it.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer. Name your
   default and your attempt in it:
   `./factory ticket wait <id> "<question> - default: <what you do>" --tried "<what you tried>"`.
@@ -140,9 +142,8 @@ style and inherited dead code as you found them, and mention what you saw. Match
 style. Remove only the imports, variables and functions that your change orphaned.
 
 Write the minimum code that solves the problem. Write it inline until a second caller earns the
-abstraction. Handle the failures that can really happen. If you write 200 lines and 50 can do the
-job, rewrite it. Judge a technical decision by how well it holds up for years, not by its cost
-today.
+abstraction. Handle the failures that can really happen. Judge a technical decision by how well
+it holds up for years, not by its cost today.
 
 ## Do the actual work
 Each feature you touch ships fully working, end to end: frontend, backend and data. Put real
@@ -238,9 +239,9 @@ a log of it with `./factory ticket evidence`. A user-facing change is live only 
 real form submit in a browser. After 2 failed fix rounds on the same problem, change the design
 and say so.
 
-Start a bug fix with a reproduction of the bug, end to end, as a user meets it. A fix built on a
-guess solves a bug that nobody had. Hold the surface you changed to pixel perfection. Apply the
-same standard to its lint, test failures and flaky tests.
+Start a bug fix with a reproduction of the bug, end to end, as a user meets it. Hold the surface
+you changed to pixel perfection. Apply the same standard to its lint, test failures and flaky
+tests.
 
 ## Machine load
 Keep the laptop cool and the token use low.
