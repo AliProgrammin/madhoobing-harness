@@ -131,6 +131,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D192 2026-11-15 - Leaving counts as the handoff, and each independent ticket gets its own agent
 - D193 2026-11-16 - A question with a default holds no work
 - D194 2026-11-17 - No desk: the report says what was finished
+- D195 2026-11-18 - No code in a Bash heredoc
 
 ## Entries
 
@@ -817,6 +818,10 @@ Decision of 2026-11-16, from the Forge stop: a wait or question with a default n
 The user said on 2026-11-17: remove the desk. The folder, the command and the status line count are gone in version 54. The user wants each report to start with what was lately finished, in words that show what is implemented: report lists the tickets that reached done since the last report, and the reply starts with Done: and one line for each. Still true from before: no sounds, no notifications, no badge.
 
 Supersedes: D191
+
+### D195 - 2026-11-18 - No code in a Bash heredoc
+
+The user asked on 2026-11-18 for a rule in the agreement: never put code in a Bash heredoc, write the script to a file and run it. Why: Claude Code asks the user for a heredoc with backticks or a dollar expression, even in bypass mode. To stay under 17,500 bytes, version 55 cut two sentences: the 200 lines to 50 lines sentence and the fix built on a guess sentence.
 
 # Try it yourself
 

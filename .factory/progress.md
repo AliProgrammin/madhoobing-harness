@@ -2,6 +2,15 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-18 21:11
+You asked for: Add the no-heredoc rule to the agreement of each harness project
+- The rule is in the agreement of this repo and of the 9 projects, harness version 55. Checks on this Mac: full harness tests exit 0, release check exit 0, and in each project stop hook, next --peek and status exit 0
+- Two sentences were cut from the agreement to stay under 17,500 bytes: the 200 lines to 50 lines sentence and the fix built on a guess sentence
+- Not checked: a real agent session under the new rule. The installed app still creates new projects with version 54
+- Size: 247727 lines, no goal start recorded
+- 90 board ids in product text: ./factory verify ids
+- Waste: 656 files, 11.3 MB: ./factory size --waste
+
 ## 2026-11-18 18:19
 You asked for: A switch in the top bar of the app to open pages in the Harness browser or in the default browser
 - The switch is in the source build of the app, not live in the installed app yet. Checks on this Mac: type check exit 0, 226 of 226 unit tests, 11 of 11 checks on the built app with the default browser replaced by a recorder
