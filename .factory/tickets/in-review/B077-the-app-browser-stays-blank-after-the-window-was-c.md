@@ -21,3 +21,6 @@ Seen on 2026-11-18: the Browser tab stayed blank white for http://localhost:4395
 - [x] `scripts/browser-zoom-check.mjs` and the 225 unit tests pass on the new build.
 - [ ] The user sees the plan page in the Browser tab of the installed app after a window close and open. Needs the install.
 
+## Commits
+
+- dc9e630 B077 The app browser gets a new view after the window closes, and a failed load shows in its console

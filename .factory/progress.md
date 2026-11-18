@@ -2,6 +2,15 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-18 12:04
+You asked for: fix the harness and everything, and update it to the latest
+- The installed app is the new build: harness version 54 inside, the browser fix, and all app changes since 13 Nov. Package checks 14 of 14 exit 0, codesign exit 0, 225 of 225 unit tests. After the swap all 8 terminal servers, 18 Claude processes and 2 Codex processes still run
+- The 9 projects are on harness version 54: stop hook exit 0 in each
+- Not checked: the Browser tab of the installed app after a window close and open, and a real agent reply under the new Done rule
+- Size: 247522 lines, no goal start recorded
+- 90 board ids in product text: ./factory verify ids
+- Waste: 656 files, 11.3 MB: ./factory size --waste
+
 ## 2026-11-15 20:50
 You asked for: Fix the stops, study my interactions, and find the best way to improve the harness inside our rules
 - The tunnel bug is fixed and live in the 9 projects (version 51 and 52): stop hook exit 0 in each
