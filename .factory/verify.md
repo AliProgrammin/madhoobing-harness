@@ -26,7 +26,7 @@ When a user-facing ticket is done, add or correct its entry.
 - Traps: <what goes wrong, and what a user sees then>
 
 ### A switch says where pages open (F109)
-- Get to it: the top bar of the desktop app, between the theme button and the skills button. The source build has it. The installed app does not have it yet.
+- Get to it: the top bar of the desktop app, between the theme button and the skills button. The installed app has it since 2026-11-18.
 - Use it: click the switch. The globe icon means the Harness browser. The box with an arrow means your default browser. The tooltip says the same. Check: `node scripts/browser-switch-check.mjs` in `madhoobing-harness-ui`, after `npx electron-vite build`.
 - Traps: the address bar of the Browser tab always loads in the app. The web build has no switch. An address that is not http, https or file stays in the app.
 
