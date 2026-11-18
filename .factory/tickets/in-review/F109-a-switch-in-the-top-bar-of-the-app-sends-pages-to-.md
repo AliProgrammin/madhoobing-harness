@@ -23,3 +23,15 @@ Asked on 2026-11-18. Default: the browser of the app, as before.
 - [x] The choice is in `preferences.json` of the app and holds after a restart. Proved by a unit test.
 - [x] The web build has no switch and opens pages as before. Proved by the code and the type check only: no run of the web build.
 - [x] Type check and unit tests exit 0.
+
+## Evidence
+
+- 2026-11-18 .factory/artifacts/F109-switch-on.png - The top bar with the switch on the default browser (local only)
+
+## Checks
+
+- 2026-11-18 green: nice npm run typecheck (madhoobing-harness-ui, exit 0), nice npx vitest run (226 of 226), node scripts/browser-switch-check.mjs (11 of 11, built app)
+
+## Commits
+
+- f76b53f F109 A switch in the top bar sends pages to the Harness browser or to the default browser
