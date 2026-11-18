@@ -174,6 +174,13 @@ export function makeApi(call: Call, on: On, platform: string) {
       get: (id: string) => call<BackupAgent[]>('backups:get', id),
       set: (id: string, list: BackupAgent[]) => call<BackupAgent[]>('backups:set', id, list),
     },
+    /** Where pages open. `open` sends a url there, and answers true when the page went to
+     *  the app's browser panel. The address bar of the panel uses `preview.navigate`. */
+    browser: {
+      outside: () => call<boolean>('browser:outside'),
+      setOutside: (on: boolean) => call<boolean>('browser:setOutside', on),
+      open: (url: string) => call<boolean>('browser:open', url),
+    },
     theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
     on,
   }

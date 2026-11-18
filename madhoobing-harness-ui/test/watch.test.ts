@@ -14,7 +14,7 @@ it('polls board paths only and receives a handoff created after startup', async 
   for (const dir of ['tickets/todo', 'artifacts/render/cache', 'state/scratch/deep'])
     await fs.mkdir(path.join(root, '.factory', dir), { recursive: true })
   const send = vi.fn()
-  const openUrl = vi.fn()
+  const openUrl = vi.fn(() => true)
   setHost({ userData: root, harnessCli: '', node: process.execPath, nodeEnv: {}, send, openUrl })
   const spy = vi.spyOn(chokidar, 'watch')
   watch('probe', root)
@@ -55,6 +55,22 @@ it('polls board paths only and receives a handoff created after startup', async 
   expect(openUrl).not.toHaveBeenCalled()
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
   await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith(url), { timeout: 2500 })
-  expect(send).toHaveBeenCalledWith('project:openUrl', { projectId: 'probe', url })
+  expect(send).toHaveBeenCalledWith('project:openUrl', { projectId: 'probe', url, outside: false })
   server.close()
+}, 10_000)
+
+it('tells the page when the host sent a handed-over page to the default browser', async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'harness-watch-'))
+  await fs.mkdir(path.join(root, '.factory/state'), { recursive: true })
+  const send = vi.fn()
+  // The host answers false: the page did not go to the panel of the app.
+  const openUrl = vi.fn(() => false)
+  setHost({ userData: root, harnessCli: '', node: process.execPath, nodeEnv: {}, send, openUrl })
+  const spy = vi.spyOn(chokidar, 'watch')
+  watch('probe', root)
+  await new Promise<void>((resolve) => spy.mock.results[0].value.once('ready', resolve))
+  const url = 'file:///tmp/page.html'
+  await fs.writeFile(path.join(root, '.factory/state/browser.url'), url)
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:openUrl', { projectId: 'probe', url, outside: true }), { timeout: 2500 })
+  expect(openUrl).toHaveBeenCalledWith(url)
 }, 10_000)

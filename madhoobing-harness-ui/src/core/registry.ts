@@ -120,6 +120,17 @@ async function writePref(key: string, value: unknown): Promise<void> {
   await fs.writeFile(prefsFile(), JSON.stringify(prefs, null, 2))
 }
 
+/** Where a page opens: false is the browser of the app, true is the default browser of the
+ *  machine. */
+export async function browserOutside(): Promise<boolean> {
+  return (await readPrefs()).browserOutside === true
+}
+
+export async function setBrowserOutside(on: boolean): Promise<boolean> {
+  await writePref('browserOutside', on === true)
+  return on === true
+}
+
 export async function skillDefaults(): Promise<string[]> {
   const raw = await readPrefs()
   return Array.isArray(raw.skills) ? raw.skills.map(String) : []

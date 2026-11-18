@@ -73,8 +73,8 @@ async function takeHandoff(changed: string, handoff: string, projectId: string):
   }
   if (!/^https?:\/\/|^file:\/\//.test(url)) return
   await listening(url)
-  host().send('project:openUrl', { projectId, url })
-  host().openUrl(url)
+  const outside = !(await host().openUrl(url))
+  host().send('project:openUrl', { projectId, url, outside })
 }
 
 /** A tool can hand over its address a moment before its server listens: the plan-review

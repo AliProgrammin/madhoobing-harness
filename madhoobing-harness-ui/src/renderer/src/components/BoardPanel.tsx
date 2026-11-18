@@ -83,8 +83,9 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
     if (!r.ok) return warn(r.error)
     if (r.data.kind === 'design') {
       setDetail(null)
-      set('tab', 'browser')
-      void window.harness.preview.navigate(r.data.url)
+      const shown = await window.harness.browser.open(r.data.url)
+      if (shown.ok && shown.data) set('tab', 'browser')
+      else if (shown.ok) say('Opened in your default browser')
       return
     }
     if (r.data.kind === 'image' || r.data.kind === 'video' || r.data.text !== null) {

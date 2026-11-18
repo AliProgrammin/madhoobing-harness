@@ -19,6 +19,7 @@ export function nodeHost(): Host {
     },
     openUrl: (url) => {
       opened.push(url)
+      return true
     },
   }
 }

@@ -19,7 +19,7 @@ function theme(): 'dark' | 'light' {
 }
 
 export function App(): React.JSX.Element {
-  const { openId, projects, loading, toast, toastWarn, toastAction, palette, creating } = useStore()
+  const { openId, projects, loading, toast, toastWarn, toastAction, palette, creating, browserOutside } = useStore()
   const [skills, setSkills] = useState(false)
   const load = useStore((s) => s.load)
   const refresh = useStore((s) => s.refresh)
@@ -31,7 +31,8 @@ export function App(): React.JSX.Element {
       document.documentElement.dataset.theme = 'light'
     document.documentElement.dataset.platform = window.harness.platform
     void load()
-  }, [load])
+    void window.harness.browser.outside().then((r) => r.ok && set('browserOutside', r.data))
+  }, [load, set])
 
   // The agent and the CLI both write .factory while this window is open. The watcher
   // is what keeps the board true without anyone reaching for refresh.
@@ -42,11 +43,13 @@ export function App(): React.JSX.Element {
   // in front, so the user lands on the thing rather than on a notification about it.
   useEffect(
     () =>
-      window.harness.on('project:openUrl', ({ projectId, url }: { projectId: string; url: string }) => {
+      window.harness.on('project:openUrl', ({ projectId, url, outside }: { projectId: string; url: string; outside?: boolean }) => {
         const { openId: current, open, set: setState, say } = useStore.getState()
+        const short = url.replace(/^https?:\/\//, '').slice(0, 46)
+        if (outside) return say(`Opened ${short} in your default browser`)
         if (projectId && projectId !== current) void open(projectId, 'browser')
         else setState('tab', 'browser')
-        say(`Opened ${url.replace(/^https?:\/\//, '').slice(0, 46)}`)
+        say(`Opened ${short}`)
       }),
     [],
   )
@@ -134,6 +137,28 @@ export function App(): React.JSX.Element {
         >
           <Icon name={theme() === 'dark' ? 'sun' : 'moon'} size={15} />
         </button>
+        {window.harness.platform !== 'web' && (
+          <button
+            className="iconbtn"
+            role="switch"
+            aria-checked={browserOutside}
+            aria-label="Open pages in the default browser"
+            title={
+              browserOutside
+                ? 'Pages open in your default browser. Click to use the Harness browser.'
+                : 'Pages open in the Harness browser. Click to use your default browser.'
+            }
+            onClick={() =>
+              void window.harness.browser.setOutside(!browserOutside).then((r) => {
+                if (!r.ok) return useStore.getState().warn(r.error)
+                set('browserOutside', r.data)
+                useStore.getState().say(r.data ? 'Pages now open in your default browser' : 'Pages now open in the Harness browser')
+              })
+            }
+          >
+            <Icon name={browserOutside ? 'external' : 'globe'} size={15} />
+          </button>
+        )}
         <button
           className="iconbtn"
           title="Which skills new projects start with"

@@ -88,13 +88,13 @@ function createWindow(): void {
   // navigate the window would replace the app; handing it to the OS opens a different
   // browser and asks that alarming "this link could be dangerous" question first.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    openInPreview(url)
+    void openUrl(url)
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event, url) => {
     if (url.startsWith('file://') && url.includes('/renderer/')) return
     event.preventDefault()
-    openInPreview(url)
+    void openUrl(url)
   })
 
   // While the Artifacts view shows an artifact it zooms, Cmd +, Cmd - and Cmd 0 (Ctrl
@@ -264,6 +264,17 @@ function openInPreview(url: string): void {
   toRenderer('preview:url', url)
 }
 
+/** Open a url where the user chose. A web page or a local file can go to the default browser
+ *  of the machine; every other address stays in the app. True: the page went to the panel. */
+async function openUrl(url: string): Promise<boolean> {
+  if (/^(https?|file):\/\//i.test(url) && (await registry.browserOutside())) {
+    await shell.openExternal(url)
+    return false
+  }
+  openInPreview(url)
+  return true
+}
+
 function hidePreview(): void {
   if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 })
 }
@@ -369,6 +380,7 @@ function electronHandlers(): Record<string, Handler> {
       hidePreview()
       return true
     },
+    'browser:open': (url: string) => openUrl(url),
     'preview:navigate': (url: string) => {
       openInPreview(url)
       return true
@@ -411,7 +423,7 @@ function register(): void {
     node: process.execPath,
     nodeEnv: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     send: toRenderer,
-    openUrl: openInPreview,
+    openUrl,
   })
   const table = { ...handlers(), ...electronHandlers() }
   for (const [channel, fn] of Object.entries(table)) handle(channel, fn)

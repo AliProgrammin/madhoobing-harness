@@ -74,6 +74,12 @@ describe('the host', () => {
     expect((await registry.list()).some((p) => p.id === added.id)).toBe(false)
     await expect(fs.stat(path.join(dir, 'AGENTS.md'))).resolves.toBeTruthy()
     expect(await registry.skillDefaults()).toEqual(['unslop'])
+    // Where pages open is one more key of the same file: the app's browser until the user says otherwise.
+    expect(await registry.browserOutside()).toBe(false)
+    expect(await registry.setBrowserOutside(true)).toBe(true)
+    expect(await registry.browserOutside()).toBe(true)
+    expect(await registry.skillDefaults()).toEqual(['unslop'])
+    await registry.setBrowserOutside(false)
     await registry.remove('missing-project')
     const restored = await registry.add(dir)
     expect(restored.id).toBe(added.id)
@@ -113,7 +119,7 @@ describe('the host', () => {
     unwatchAll()
     server.close()
     expect(opened).toEqual([url])
-    expect(sent.find((s) => s.channel === 'project:openUrl')?.payload).toEqual({ projectId: id, url })
+    expect(sent.find((s) => s.channel === 'project:openUrl')?.payload).toEqual({ projectId: id, url, outside: false })
   }, 10_000)
 })
 
@@ -126,7 +132,7 @@ describe('the handler table', () => {
         'projects:behind', 'projects:update', 'projects:dirty', 'projects:notNow',
         'projects:skills', 'projects:init', 'projects:create',
         'skills:defaults', 'skills:setDefaults', 'skills:of', 'skills:drift', 'skills:set',
-        'backups:get', 'backups:set',
+        'backups:get', 'backups:set', 'browser:outside', 'browser:setOutside',
         'project:state', 'project:attention',
         'git:status', 'git:diff', 'git:stage', 'git:unstage', 'git:commit',
         'git:changes', 'git:textAt', 'git:fileHistory', 'git:blame', 'git:lineHistory', 'git:revertHunk', 'git:revertFile',
@@ -139,7 +145,7 @@ describe('the handler table', () => {
         'terminal:configureScrolling',
       ].sort(),
     )
-    expect(channels.length).toBe(62)
+    expect(channels.length).toBe(64)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

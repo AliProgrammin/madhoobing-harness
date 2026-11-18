@@ -25,6 +25,11 @@ When a user-facing ticket is done, add or correct its entry.
 - Use it: <the steps a user takes>
 - Traps: <what goes wrong, and what a user sees then>
 
+### A switch says where pages open (F109)
+- Get to it: the top bar of the desktop app, between the theme button and the skills button. The source build has it. The installed app does not have it yet.
+- Use it: click the switch. The globe icon means the Harness browser. The box with an arrow means your default browser. The tooltip says the same. Check: `node scripts/browser-switch-check.mjs` in `madhoobing-harness-ui`, after `npx electron-vite build`.
+- Traps: the address bar of the Browser tab always loads in the app. The web build has no switch. An address that is not http, https or file stays in the app.
+
 ### Each report starts with what was finished (C041)
 - Get to it: `./factory report "<asked>" "<bullet>"` in a project with harness version 54.
 - Use it: the output lists each ticket that reached done since the last report. The reply of the agent starts with `Done:` and one line for each.

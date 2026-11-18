@@ -13,8 +13,9 @@ export interface Host {
   nodeEnv: NodeJS.ProcessEnv
   /** Push an event to the page. */
   send(channel: string, payload?: unknown): void
-  /** Show a url in the app's browser panel. */
-  openUrl(url: string): void
+  /** Open a url where the user chose: the app's browser panel, or the default browser of
+   *  the machine. The answer is true when the page went to the panel. */
+  openUrl(url: string): boolean | Promise<boolean>
 }
 
 let current: Host | null = null

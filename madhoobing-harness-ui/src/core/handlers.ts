@@ -80,6 +80,8 @@ export function handlers(): Record<string, Handler> {
     // Which optional skills a NEW project starts with is this app's preference, not the
     // harness's - the harness has no idea this window exists, and must not grow a global
     // config to serve it. Per project, the CLI stays the only writer.
+    'browser:outside': () => registry.browserOutside(),
+    'browser:setOutside': (on: boolean) => registry.setBrowserOutside(on),
     'skills:defaults': () => registry.skillDefaults(),
     'skills:setDefaults': (names: string[]) => registry.setSkillDefaults(names),
     'backups:get': async (id: string) => registry.backups((await project(id)).id),

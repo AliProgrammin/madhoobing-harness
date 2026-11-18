@@ -144,10 +144,11 @@ function contentPath(url: string): string {
   return `${PREVIEW_PREFIX}/preview/${port}${local[2] || '/'}`
 }
 
-function openInPreview(url: string): void {
+function openInPreview(url: string): boolean {
   previewUrl = contentPath(url)
   broadcast('preview:open', previewUrl)
   broadcast('preview:url', previewUrl)
+  return true
 }
 
 setHost({
@@ -270,6 +271,8 @@ function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string
       return true
     },
     'preview:hide': () => true,
+    // The web has one browser, the one the page is in: a page always goes to the panel.
+    'browser:open': (url: string) => openInPreview(url),
     'preview:navigate': (url: string) => {
       openInPreview(url)
       return true
