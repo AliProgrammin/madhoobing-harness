@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-18 18:19
+You asked for: A switch in the top bar of the app to open pages in the Harness browser or in the default browser
+- The switch is in the source build of the app, not live in the installed app yet. Checks on this Mac: type check exit 0, 226 of 226 unit tests, 11 of 11 checks on the built app with the default browser replaced by a recorder
+- Not checked: a real tab in the default browser, the web build, and the installed app. The install needs a close of the app, so it waits for the word of the user
+- Size: 247717 lines, no goal start recorded
+- 90 board ids in product text: ./factory verify ids
+- Waste: 656 files, 11.3 MB: ./factory size --waste
+
 ## 2026-11-18 12:04
 You asked for: fix the harness and everything, and update it to the latest
 - The installed app is the new build: harness version 54 inside, the browser fix, and all app changes since 13 Nov. Package checks 14 of 14 exit 0, codesign exit 0, 225 of 225 unit tests. After the swap all 8 terminal servers, 18 Claude processes and 2 Codex processes still run
