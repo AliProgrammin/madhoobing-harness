@@ -160,7 +160,10 @@ function zoomPreview(move: ZoomMove): number {
 }
 
 function ensurePreview(): WebContentsView {
-  if (preview) return preview
+  // On macOS the app lives on after its window closes, and a new window opens later. The view
+  // of the closed window is not in the new one, so a new window gets a new view (B077).
+  if (preview && !preview.webContents.isDestroyed() && win?.contentView.children.includes(preview)) return preview
+  if (preview && !preview.webContents.isDestroyed()) preview.webContents.close()
   preview = new WebContentsView({
     webPreferences: {
       partition: 'persist:harness-preview',
@@ -212,6 +215,24 @@ function ensurePreview(): WebContentsView {
     if (!move) return
     event.preventDefault()
     zoomPreview(move)
+  })
+  // A page that does not load, or a page process that dies, leaves a blank view. Say why in
+  // the console of the panel. A dead page process gets one reload.
+  const said = (text: string): void => {
+    consoleLog.push({ level: 'error', text, source: '', line: 0 })
+    toRenderer('preview:console', consoleLog.length)
+  }
+  preview.webContents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
+    // -3 is a load that a newer navigation replaced.
+    if (isMainFrame && code !== -3) said(`The page did not load: ${description} (${code}) ${url}`)
+  })
+  let revived = 0
+  preview.webContents.on('render-process-gone', (_e, details) => {
+    said(`The page process stopped: ${details.reason}`)
+    if (Date.now() - revived > 10_000 && previewUrl) {
+      revived = Date.now()
+      void preview?.webContents.loadURL(previewUrl)
+    }
   })
   preview.setBackgroundColor('#ffffff')
   // The browser tab's menu: history and reload first, then the edit items, and the two link

@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "99a4f4d36e24908388fdfa279cc5f5828e0e6b26",
+  "worktree": "df21532b0fc2fb988b488da548d0dc7c66e9cd8b0969e77ff0d2703fc6dac6ef",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-18T07:41:30.244Z",
+  "durationMs": 48924,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npm run build >/dev/null 2>&1 && nice node scripts/browser-zoom-check.mjs && nice npm test",
+      "exitCode": 0,
+      "durationMs": 48923,
+      "tail": " content: a Dockerfile is text, NUL bytes are binary, and a binary file is not written 450ms\n ✓ test/core.test.ts (9 tests) 7244ms\n   ✓ the core folder > hands market projects to the marketing template for create and init 4774ms\n   ✓ the host > runs the vendored CLI with the node it names 897ms\n   ✓ the host > gets every push: a handoff url reaches the page and the browser through it 1204ms\n ✓ test/git.test.ts (16 tests) 14823ms\n   ✓ stages, previews, unstages and commits on an unborn branch 3491ms\n   ✓ handles partial staging, deleted files, and stale commit snapshots 3057ms\n   ✓ treats Unicode, newlines, and pathspec metacharacters literally 689ms\n   ✓ parses renamed paths and unstages both sides 859ms\n   ✓ shows binary and bounded untracked content without following links 388ms\n   ✓ reports outgoing commits with configured upstream and no-upstream state 736ms\n   ✓ reports conflicts and refuses a commit 516ms\n   ✓ honors hooks and leaves the real index intact when a hook rejects 776ms\n   ✓ refuses a locked index and does not remove another process lock 340ms\n   ✓ keeps concurrent staging out of a reviewed commit 872ms\n   ✓ rejects an unchanged index after HEAD moves 531ms\n   ✓ preserves a repository path ending with \" \" 1174ms\n   ✓ preserves a repository path ending with \"\\n\" 906ms\n\n Test Files  37 passed (37)\n      Tests  225 passed (225)\n   Start at  10:42:03\n   Duration  15.63s (transform 2.32s, setup 0ms, collect 7.25s, tests 54.98s, environment 12.35s, prepare 2.85s)"
+    }
+  ],
+  "attestation": "executed"
+}
