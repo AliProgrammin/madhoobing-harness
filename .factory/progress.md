@@ -2,6 +2,15 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-19 14:22
+You asked for: Why is the browser of the app always dead
+- Cause found and reproduced: a page that closes itself, as a plan page does after the answer, kills the browser view of the app until a restart. The fix is in the source build, not live in the installed app yet. Checks on this Mac, on the built app: 7 of 7 new checks, 36 of 36 zoom checks, 11 of 11 switch checks, 226 of 226 unit tests, type check exit 0
+- Not checked: the installed app, and a real plan page after an answer. The install needs a close of the app, so it waits for the word of the user
+- My fix of 18 Nov repaired a different path and did not fix this fault
+- Size: 247878 lines, no goal start recorded
+- 90 board ids in product text: ./factory verify ids
+- Waste: 656 files, 11.3 MB: ./factory size --waste
+
 ## 2026-11-18 21:11
 You asked for: Add the no-heredoc rule to the agreement of each harness project
 - The rule is in the agreement of this repo and of the 9 projects, harness version 55. Checks on this Mac: full harness tests exit 0, release check exit 0, and in each project stop hook, next --peek and status exit 0
