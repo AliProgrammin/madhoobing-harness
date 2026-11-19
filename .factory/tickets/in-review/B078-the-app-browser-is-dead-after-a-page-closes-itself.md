@@ -23,3 +23,11 @@ Cause, reproduced in the real app with `scripts/browser-close-check.mjs`: a page
 - [x] The console of the panel says "The page closed itself" when that happens.
 - [x] `scripts/browser-zoom-check.mjs` (36 of 36), `scripts/browser-switch-check.mjs` (11 of 11), type check and 226 unit tests pass.
 - [ ] The user sees a plan page in the Browser tab of the installed app after an answered plan. Needs the install.
+
+## Checks
+
+- 2026-11-19 green: node scripts/browser-close-check.mjs (7 of 7, built app), node scripts/browser-zoom-check.mjs (36 of 36), node scripts/browser-switch-check.mjs (11 of 11), nice npx vitest run (226 of 226), nice npm run typecheck (exit 0)
+
+## Commits
+
+- a8be37d B078 The app browser loads again after a page closes itself
