@@ -63,6 +63,8 @@ function toRenderer(channel: string, payload?: unknown): void {
   win.webContents.send(channel, payload)
 }
 let preview: WebContentsView | null = null
+/** Where the Browser panel last put the view. A view made later starts there. */
+let previewBounds = { x: 0, y: 0, width: 0, height: 0 }
 /** True while the Artifacts view shows an artifact that it zooms itself. */
 let artifactKeys = false
 
@@ -162,9 +164,21 @@ function zoomPreview(move: ZoomMove): number {
 function ensurePreview(): WebContentsView {
   // On macOS the app lives on after its window closes, and a new window opens later. The view
   // of the closed window is not in the new one, so a new window gets a new view (B077).
-  if (preview && !preview.webContents.isDestroyed() && win?.contentView.children.includes(preview)) return preview
-  if (preview && !preview.webContents.isDestroyed()) preview.webContents.close()
-  preview = new WebContentsView({
+  // A page can also close itself (`window.close()`), as a plan page does after the answer.
+  // Electron then destroys the page of the view, and `webContents` of the view is undefined:
+  // that view is dead and stays in the window as a white box (B078). So a view is good only
+  // while its page lives and the current window holds it. Each other view goes away.
+  const old = preview
+  if (old) {
+    const page = old.webContents as WebContents | undefined
+    const alive = !!page && !page.isDestroyed()
+    const held = !!win && !win.isDestroyed() && win.contentView.children.includes(old)
+    if (alive && held) return old
+    preview = null
+    if (held) win!.contentView.removeChildView(old)
+    if (alive) page.close()
+  }
+  const view = new WebContentsView({
     webPreferences: {
       partition: 'persist:harness-preview',
       sandbox: true,
@@ -174,14 +188,25 @@ function ensurePreview(): WebContentsView {
       preload: path.join(dir, '../preload/preview.cjs'),
     },
   })
+  preview = view
+  view.setBounds(previewBounds)
+  // The page closed itself: take the dead view out at once and say so. The next load makes
+  // a new view.
+  view.webContents.once('destroyed', () => {
+    if (preview !== view) return
+    preview = null
+    if (win && !win.isDestroyed() && win.contentView.children.includes(view)) win.contentView.removeChildView(view)
+    consoleLog.push({ level: 'info', text: 'The page closed itself. Reload, or load an address, to open a page again.', source: '', line: 0 })
+    toRenderer('preview:console', consoleLog.length)
+  })
   // A pinch magnifies the spot under the fingers. Electron turns that off unless asked.
-  void preview.webContents.setVisualZoomLevelLimits(1, 5)
+  void view.webContents.setVisualZoomLevelLimits(1, 5)
   // The answer to Plannotator's "Choose how plans look" is here before the first page loads.
   const year = Date.now() / 1000 + 365 * 24 * 3600
   for (const host of ['localhost', '127.0.0.1'])
     for (const [name, value] of PLANNOTATOR_COOKIES)
-      void preview.webContents.session.cookies.set({ url: `http://${host}`, name, value, path: '/', sameSite: 'lax', expirationDate: year })
-  preview.webContents.on('console-message', (_e, level, message, line, sourceId) => {
+      void view.webContents.session.cookies.set({ url: `http://${host}`, name, value, path: '/', sameSite: 'lax', expirationDate: year })
+  view.webContents.on('console-message', (_e, level, message, line, sourceId) => {
     // Chromium's levels are 0 verbose, 1 info, 2 warning, 3 error. Getting this order
     // wrong labels every error as info, which is worse than showing nothing.
     const LEVELS = ['log', 'info', 'warn', 'error']
@@ -199,16 +224,16 @@ function ensurePreview(): WebContentsView {
   })
   // about:blank is what a fresh view reports before its real load lands. Reporting it
   // would overwrite the address bar with the wrong answer a moment before the right one.
-  preview.webContents.on('did-navigate', (_e, url) => {
+  view.webContents.on('did-navigate', (_e, url) => {
     if (!url || url === 'about:blank') return
     previewUrl = url
     toRenderer('preview:url', url)
-    preview?.webContents.setZoomFactor(previewZoom)
+    view.webContents.setZoomFactor(previewZoom)
   })
   // Cmd +, Cmd - and Cmd 0 (Ctrl elsewhere) zoom the page while it has focus. Stopping the key
   // here also keeps it from the app menu, so the app keeps its zoom; with the app focused the
   // menu's own zoom applies as before.
-  preview.webContents.on('before-input-event', (event, input) => {
+  view.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || input.alt) return
     if (!(process.platform === 'darwin' ? input.meta : input.control)) return
     const move = zoomKey(input.key)
@@ -222,22 +247,22 @@ function ensurePreview(): WebContentsView {
     consoleLog.push({ level: 'error', text, source: '', line: 0 })
     toRenderer('preview:console', consoleLog.length)
   }
-  preview.webContents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
+  view.webContents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
     // -3 is a load that a newer navigation replaced.
     if (isMainFrame && code !== -3) said(`The page did not load: ${description} (${code}) ${url}`)
   })
   let revived = 0
-  preview.webContents.on('render-process-gone', (_e, details) => {
+  view.webContents.on('render-process-gone', (_e, details) => {
     said(`The page process stopped: ${details.reason}`)
     if (Date.now() - revived > 10_000 && previewUrl) {
       revived = Date.now()
-      void preview?.webContents.loadURL(previewUrl)
+      void view.webContents.loadURL(previewUrl)
     }
   })
-  preview.setBackgroundColor('#ffffff')
+  view.setBackgroundColor('#ffffff')
   // The browser tab's menu: history and reload first, then the edit items, and the two link
   // items on a link. Cmd+C and friends already reach this view through the Edit menu.
-  const wc = preview.webContents
+  const wc = view.webContents
   attachContextMenu(wc, {
     get canGoBack() {
       return wc.navigationHistory.canGoBack()
@@ -251,8 +276,8 @@ function ensurePreview(): WebContentsView {
     onCopyLink: (url) => clipboard.writeText(url),
     onOpenLink: (url) => openInPreview(url),
   })
-  win?.contentView.addChildView(preview)
-  return preview
+  win?.contentView.addChildView(view)
+  return view
 }
 
 /** Show a url in the app's browser panel and put the panel in front of it. */
@@ -276,7 +301,8 @@ async function openUrl(url: string): Promise<boolean> {
 }
 
 function hidePreview(): void {
-  if (preview) preview.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+  previewBounds = { x: 0, y: 0, width: 0, height: 0 }
+  if (preview) preview.setBounds(previewBounds)
 }
 
 function handle(channel: string, fn: Handler): void {
@@ -372,7 +398,8 @@ function electronHandlers(): Record<string, Handler> {
       const view = ensurePreview()
       // The renderer measures in CSS pixels; with the app zoomed, one of those is more or less
       // than one window pixel.
-      view.setBounds(toWindowRect(bounds, win?.webContents.getZoomFactor() ?? 1))
+      previewBounds = toWindowRect(bounds, win?.webContents.getZoomFactor() ?? 1)
+      view.setBounds(previewBounds)
       if (url && view.webContents.getURL() !== url) void view.webContents.loadURL(url)
       return true
     },
@@ -387,7 +414,10 @@ function electronHandlers(): Record<string, Handler> {
     },
     'preview:reload': () => {
       consoleLog.length = 0
-      ensurePreview().webContents.reload()
+      const wc = ensurePreview().webContents
+      // A new view, made after the page closed itself, has no page to load again.
+      if (!wc.getURL() && previewUrl) void wc.loadURL(previewUrl)
+      else wc.reload()
       return true
     },
     'preview:back': () => {
