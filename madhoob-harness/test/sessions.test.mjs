@@ -31,9 +31,16 @@ function json(args, opts = {}) {
 
 const as = (id) => ({ env: { FACTORY_SESSION: id } });
 
+let goldenSessions = null;
 function project() {
+  if (!goldenSessions) {
+    const base = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sessions-golden-")), "app");
+    assert.equal(json(["create", base]).code, 0);
+    goldenSessions = base;
+    process.on("exit", () => fs.rmSync(path.dirname(base), { recursive: true, force: true }));
+  }
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sessions-test-")), "app");
-  assert.equal(json(["create", dir]).code, 0);
+  fs.cpSync(goldenSessions, dir, { recursive: true, verbatimSymlinks: true });
   return dir;
 }
 
@@ -400,7 +407,8 @@ test("F099: a project with no touches line gets the same next and stop hook outp
     const then = spawnSync(process.execPath, [old, ...args], { cwd: dir, encoding: "utf8", env: cleanEnv() });
     const norm = (s) => s
       .replace('./factory start F002', './factory ticket move F002 in-progress')
-      .replace('then ./factory done F001 --behavior \\"<what changed>\\" --where \\"<where>\\".', 'then ./factory ticket move F001 in-review.');
+      .replace('then ./factory done F001 --behavior \\"<what changed>\\" --where \\"<where>\\".', 'then ./factory ticket move F001 in-review.')
+      .replace(' Rules: use slot ports, touch own files only, check worktree base, kill by PID only, never edit memory.md directly (use ./factory memory add).', '');
     assert.equal(norm(now.stdout), then.stdout, args.join(" "));
   }
   // The stop hook with a running job and no ready work: the hook files of version 42 beside the

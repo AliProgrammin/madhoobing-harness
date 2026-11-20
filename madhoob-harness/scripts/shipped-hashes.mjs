@@ -10,6 +10,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { buildCli, findSourceModule, readSources } from "./build-cli.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, "../..");
@@ -79,15 +80,22 @@ const commitsTouching = (paths) =>
 /** The key the CLI gives one agreement line: the first 12 hex digits of its sha256. */
 const lineKey = (line) => sha256(line.trimEnd()).slice(0, 12);
 
-/** Each `<commit>:<path>` that holds a version of a file under one of these template folders. */
-function versionsUnder(folders) {
-  const specs = [];
-  let commit = null;
-  for (const line of git(["log", "--full-history", "-m", "--name-only", "--format=%H", "HEAD", "--", ...folders]).toString().split("\n")) {
-    if (/^[0-9a-f]{40}$/.test(line)) commit = line;
-    else if (line) specs.push(`${commit}:${line}`);
+/** Each unique `(oid, path)` touched in HEAD's history under `paths`. */
+function blobEntriesUnder(paths) {
+  const out = git(["log", "--full-history", "-m", "--raw", "--no-abbrev", "--no-renames", "--format=", "HEAD", "--", ...paths]).toString();
+  const seen = new Map();
+  for (const line of out.split("\n")) {
+    if (!line.startsWith(":")) continue;
+    const tab = line.indexOf("\t");
+    if (tab === -1) continue;
+    const parts = line.slice(1, tab).split(" ");
+    const oid = parts[3];
+    const rel = line.slice(tab + 1);
+    if (!oid || /^0+$/.test(oid) || !rel) continue;
+    const key = `${oid}\0${rel}`;
+    if (!seen.has(key)) seen.set(key, { oid, rel });
   }
-  return [...new Set(specs)];
+  return [...seen.values()];
 }
 
 /** Path to the sorted, unique hashes of each version it shipped, keyed by "hooks", "agents" or
@@ -102,29 +110,55 @@ export function shippedHashes() {
     for (const line of text.split("\n")) if (line.trim()) lines.add(lineKey(line));
   };
   const add = (map, label, hash) => map.set(hash, map.get(hash) || label);
-  const hookRels = hookPaths(fs.readFileSync(CLI, "utf8"));
+  const src = readSources();
+  const hookRels = hookPaths(src.error ? fs.readFileSync(CLI, "utf8") : src.text);
 
-  const hookSources = TEMPLATE_DIRS.flatMap((dir) => hookRels.map((rel) => ({ rel, at: `${dir}/basic/${rel}` })));
-  const hookCommits = commitsTouching(hookSources.map((s) => s.at));
-  const hookSpecs = hookCommits.flatMap((c) => hookSources.map((s) => ({ ...s, spec: `${c}:${s.at}` })));
-  readObjects(hookSpecs.map((s) => s.spec)).forEach((bytes, i) => bytes && add(hooks, hookSpecs[i].rel, sha256(bytes)));
+  // Single git log --raw scan for hooks, agents, skills, and output styles, deduplicated by blob OID.
+  const hookAtToRel = new Map();
+  for (const dir of TEMPLATE_DIRS) for (const rel of hookRels) hookAtToRel.set(`${dir}/basic/${rel}`, rel);
+  const agentPrefixes = TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/agents/`);
+  const skillPrefixes = TEMPLATE_DIRS.flatMap((dir) => [`${dir}/basic/.claude/skills/`, `${dir}/marketing/.claude/skills/`]);
+  const stylePrefixes = TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/output-styles/`);
 
-  // The subagents in .claude/agents/, by whatever name each version had.
-  const agentSpecs = versionsUnder(TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/agents`));
-  readObjects(agentSpecs).forEach((bytes, i) => bytes && add(agents, `.claude/agents/${path.posix.basename(agentSpecs[i])}`, sha256(bytes)));
+  const rawEntries = blobEntriesUnder([
+    ...hookAtToRel.keys(),
+    ...TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/agents`),
+    ...TEMPLATE_DIRS.flatMap((dir) => [`${dir}/basic/.claude/skills`, `${dir}/marketing/.claude/skills`]),
+    ...TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/output-styles`),
+  ]);
 
-  // Each file of each skill folder, as a 12-digit key: update keeps a skill folder with a file
-  // that no version shipped (audit UPD-C4). The output styles count like a hook (UPD-L3).
-  const skillFiles = new Set();
-  const skillSpecs = versionsUnder(TEMPLATE_DIRS.flatMap((dir) => [`${dir}/basic/.claude/skills`, `${dir}/marketing/.claude/skills`]));
-  readObjects(skillSpecs).forEach((bytes) => bytes && skillFiles.add(sha256(bytes).slice(0, 12)));
-  const styleSpecs = versionsUnder(TEMPLATE_DIRS.map((dir) => `${dir}/basic/.claude/output-styles`));
-  readObjects(styleSpecs).forEach((bytes, i) => bytes && add(styles, `.claude/output-styles/${path.posix.basename(styleSpecs[i])}`, sha256(bytes)));
+  const uniqueOids = [...new Set(rawEntries.map((e) => e.oid))];
+  const oidIndex = new Map(uniqueOids.map((oid, i) => [oid, i]));
 
   const agreementSources = TEMPLATE_DIRS.flatMap((dir) => [`${dir}/basic/AGENTS.md`, `${dir}/marketing/AGENTS.md`, `${dir}/marketing/.template.json`]);
   const agreementCommits = commitsTouching(agreementSources);
-  const specs = agreementCommits.flatMap((c) => agreementSources.map((at) => `${c}:${at}`));
-  const files = readObjects(specs).map((b) => b && b.toString("utf8"));
+  const agreementSpecs = agreementCommits.flatMap((c) => agreementSources.map((at) => `${c}:${at}`));
+
+  // One git cat-file --batch call for every unique blob + agreement commit tuple.
+  const allSpecs = [...uniqueOids, ...agreementSpecs];
+  const allBytes = allSpecs.length ? readObjects(allSpecs) : [];
+  const oidHashes = new Map();
+  for (let i = 0; i < uniqueOids.length; i++) {
+    if (allBytes[i]) oidHashes.set(uniqueOids[i], sha256(allBytes[i]));
+  }
+
+  const skillFiles = new Set();
+  for (const { oid, rel } of rawEntries) {
+    const h = oidHashes.get(oid);
+    if (!h) continue;
+    const hookRel = hookAtToRel.get(rel);
+    if (hookRel) {
+      add(hooks, hookRel, h);
+    } else if (agentPrefixes.some((p) => rel.startsWith(p))) {
+      add(agents, `.claude/agents/${path.posix.basename(rel)}`, h);
+    } else if (stylePrefixes.some((p) => rel.startsWith(p))) {
+      add(styles, `.claude/output-styles/${path.posix.basename(rel)}`, h);
+    } else if (skillPrefixes.some((p) => rel.startsWith(p))) {
+      skillFiles.add(h.slice(0, 12));
+    }
+  }
+
+  const files = allBytes.slice(uniqueOids.length).map((b) => b && b.toString("utf8"));
   for (let i = 0; i < files.length; i += 3) {
     const [basic, overlay, manifest] = files.slice(i, i + 3);
     if (basic) add(agreements, "basic", sha256(stripped(basic)));
@@ -205,9 +239,18 @@ export function readBlock(source) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const source = fs.readFileSync(CLI, "utf8");
-  const current = readBlock(source);
-  if (current === null) throw new Error(`${CLI} has no generated block to replace`);
-  fs.writeFileSync(CLI, source.replace(current, () => generatedBlock()));
-  console.log(`wrote the shipped-version hashes into ${path.relative(process.cwd(), CLI)}`);
+  const block = generatedBlock();
+  const srcMod = findSourceModule((content) => readBlock(content) !== null);
+  if (srcMod) {
+    const current = readBlock(srcMod.content);
+    fs.writeFileSync(srcMod.file, srcMod.content.replace(current, () => block));
+    buildCli();
+    console.log(`wrote the shipped-version hashes into ${path.relative(process.cwd(), srcMod.file)} and rebuilt ${path.relative(process.cwd(), CLI)}`);
+  } else {
+    const source = fs.readFileSync(CLI, "utf8");
+    const current = readBlock(source);
+    if (current === null) throw new Error(`${CLI} has no generated block to replace`);
+    fs.writeFileSync(CLI, source.replace(current, () => block));
+    console.log(`wrote the shipped-version hashes into ${path.relative(process.cwd(), CLI)}`);
+  }
 }

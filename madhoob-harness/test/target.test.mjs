@@ -34,21 +34,29 @@ function json(args, opts = {}) {
 
 const as = (id) => ({ env: { FACTORY_SESSION: id } });
 
+let goldenClimbBase = null;
 // A project in git, with milestone M1. The score command prints whatever score.json holds,
 // so each test says the score of the next run.
 function climb(target = "  command: node score.mjs\n  threshold: 0.9\n") {
+  if (!goldenClimbBase) {
+    const base = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "target-golden-")), "app");
+    assert.equal(json(["create", base]).code, 0);
+    const rel = json(["milestone", "new", "Climb"], { cwd: base }).data.path;
+    fs.writeFileSync(path.join(base, "score.mjs"), 'import fs from "node:fs";\nconsole.log("building...");\nconsole.log(fs.readFileSync("score.json", "utf8").trim());\n');
+    const gg = (...a) => execFileSync("git", a, { cwd: base, stdio: "pipe", encoding: "utf8" });
+    gg("init", "-q", "-b", "main");
+    gg("config", "user.email", "test@example.com");
+    gg("config", "user.name", "Test");
+    goldenClimbBase = { base, rel };
+    process.on("exit", () => fs.rmSync(path.dirname(base), { recursive: true, force: true }));
+  }
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "target-test-")), "app");
-  assert.equal(json(["create", dir]).code, 0);
-  const rel = json(["milestone", "new", "Climb"], { cwd: dir }).data.path;
-  const file = path.join(dir, rel);
+  fs.cpSync(goldenClimbBase.base, dir, { recursive: true, verbatimSymlinks: true });
+  const file = path.join(dir, goldenClimbBase.rel);
   if (target !== null) {
     fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("requires: []\n", `requires: []\ntarget:\n${target}`));
   }
-  fs.writeFileSync(path.join(dir, "score.mjs"), 'import fs from "node:fs";\nconsole.log("building...");\nconsole.log(fs.readFileSync("score.json", "utf8").trim());\n');
   const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
-  git("init", "-q", "-b", "main");
-  git("config", "user.email", "test@example.com");
-  git("config", "user.name", "Test");
   git("add", "-A");
   git("commit", "-qm", "F000 initial");
   return { dir, file, git };

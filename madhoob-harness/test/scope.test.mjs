@@ -31,17 +31,26 @@ function json(args, cwd, env) {
   return { code: r.code, data: JSON.parse(r.stdout) };
 }
 
+const goldenScope = {};
 function project({ git = false } = {}) {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "scope-test-")), "app");
-  assert.equal(json(["create", dir]).code, 0);
-  const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
-  if (git) {
-    g("init", "-q", "-b", "main");
-    g("config", "user.email", "test@example.com");
-    g("config", "user.name", "Test");
-    g("add", "-A");
-    g("commit", "-qm", "F000 initial");
+  const key = git ? "git" : "plain";
+  if (!goldenScope[key]) {
+    const base = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "scope-golden-")), "app");
+    assert.equal(json(["create", base]).code, 0);
+    if (git) {
+      const gg = (...a) => execFileSync("git", a, { cwd: base, stdio: "pipe", encoding: "utf8" });
+      gg("init", "-q", "-b", "main");
+      gg("config", "user.email", "test@example.com");
+      gg("config", "user.name", "Test");
+      gg("add", "-A");
+      gg("commit", "-qm", "F000 initial");
+    }
+    goldenScope[key] = base;
+    process.on("exit", () => fs.rmSync(path.dirname(base), { recursive: true, force: true }));
   }
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "scope-test-")), "app");
+  fs.cpSync(goldenScope[key], dir, { recursive: true, verbatimSymlinks: true });
+  const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
   return { dir, git: g };
 }
 

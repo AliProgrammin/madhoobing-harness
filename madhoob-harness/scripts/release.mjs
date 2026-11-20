@@ -3,11 +3,13 @@
 //
 //   node madhoob-harness/scripts/release.mjs <version> "<note>"   make the release
 //   node madhoob-harness/scripts/release.mjs --check               read only, exit 1 on a problem
+//   node madhoob-harness/scripts/release.mjs --sync-bundle         sync bin/ and templates/ into the app bundle
 //
-// A release sets VERSION and its VERSION_NOTES line, writes the shipped-hash block, the
-// template lock and the release lock, runs `factory update` on this repository (the same code
-// every project gets: CLI mirror, hooks, agreement, skills, subagents, .factory/version), and
-// copies bin/ and templates/ into the app bundle.
+// A release sets VERSION and its VERSION_NOTES line in src/, writes the shipped-hash block,
+// rebuilds bin/factory.mjs from src/, updates the template lock and the release lock, runs
+// `factory update` on this repository (the same code every project gets: CLI mirror, hooks,
+// agreement, skills, subagents, .factory/version), and copies bin/ and templates/ into the
+// app bundle.
 //
 // test/release.lock holds one line for each version: `<version> <hash of bin/ and templates/>`.
 // The check fails when the bytes on disk are not the bytes of the line for VERSION, and when
@@ -18,6 +20,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { buildCli, checkCli, findSourceModule, readSources } from "./build-cli.mjs";
 import { generatedBlock, readBlock } from "./shipped-hashes.mjs";
 import { templateHash } from "../test/template-lock.mjs";
 
@@ -100,9 +103,37 @@ function bundleDiff() {
   return diff;
 }
 
+/** Sync madhoob-harness/{bin,templates}/ into the app bundle directory on disk. */
+function syncBundleFiles(onRemove) {
+  const stale = bundleDiff();
+  for (const [file, what] of stale) {
+    const copy = path.join(BUNDLE, file);
+    if (what === "only in the bundle") {
+      fs.rmSync(copy);
+      if (onRemove) onRemove(file);
+    } else {
+      fs.mkdirSync(path.dirname(copy), { recursive: true });
+      const srcFile = path.join(HARNESS, file);
+      fs.copyFileSync(srcFile, copy);
+      fs.chmodSync(copy, fs.statSync(srcFile).mode);
+    }
+  }
+  return stale;
+}
+
+function runSyncBundle() {
+  if (!fs.existsSync(CLI)) buildCli();
+  const stale = syncBundleFiles();
+  console.log(`app bundle: ${stale.length ? `${stale.length} file${stale.length === 1 ? "" : "s"} synced in ${rel(BUNDLE)}` : "already current"}`);
+  return 0;
+}
+
 /** Each part of a release that is stale, one line each. Reads only. */
 function problems() {
   const found = [];
+  const cliState = checkCli();
+  for (const problem of cliState.problems) found.push(problem);
+
   const source = fs.readFileSync(CLI, "utf8");
   const version = versionOf(source);
   const fix = `make release ${Number(version) + 1}: node ${rel(fileURLToPath(import.meta.url))} ${Number(version) + 1} "<note>"`;
@@ -149,7 +180,7 @@ function check() {
 }
 
 function refuse(message) {
-  console.error(`refused: ${message}\nusage: node ${rel(fileURLToPath(import.meta.url))} <version> "<note>"  |  --check`);
+  console.error(`refused: ${message}\nusage: node ${rel(fileURLToPath(import.meta.url))} <version> "<note>"  |  --check  |  --sync-bundle`);
   return 1;
 }
 
@@ -158,7 +189,13 @@ function release(wanted, note) {
   note = (note || "").trim();
   if (!note || note.includes("\n")) return refuse("the note is missing. Give one line that says what this version brings");
 
-  let source = fs.readFileSync(CLI, "utf8");
+  const srcState = readSources();
+  if (srcState.error) return refuse(srcState.error);
+  if (srcState.oversize.length) {
+    return refuse(`source module exceeds line limit: ${srcState.oversize.map((o) => `${o.name} (${o.lines})`).join(", ")}`);
+  }
+
+  let source = srcState.text;
   const current = versionOf(source);
   const head = committed(CLI);
   const headVersion = head ? versionOf(head) : null;
@@ -167,7 +204,7 @@ function release(wanted, note) {
   // The same version again is a rerun. It can finish a release that is not committed, and it
   // can copy a committed release again. It cannot change a committed release.
   if (headVersion !== null && Number(wanted) <= Number(headVersion)) {
-    const same = lockLines(committed(RELEASE_LOCK)).get(wanted) === shippedHash() && existing === JSON.stringify(note);
+    const same = lockLines(committed(RELEASE_LOCK)).get(wanted) === shippedHash() && existing === JSON.stringify(note) && read(CLI) === srcState.text;
     if (!same) return refuse(`version ${wanted} is not higher than the committed version ${headVersion}. A committed version does not change: use ${Number(headVersion) + 1}`);
   }
 
@@ -178,14 +215,21 @@ function release(wanted, note) {
     return "written";
   };
 
-  source = source.replace(/^const VERSION = "\d+";/m, () => `const VERSION = "${wanted}";`);
+  const versionMod = findSourceModule((c) => /^const VERSION = "\d+";/m.test(c));
+  if (!versionMod) return refuse("no src/ module declares VERSION");
+  let versionSource = versionMod.content;
+  versionSource = versionSource.replace(/^const VERSION = "\d+";/m, () => `const VERSION = "${wanted}";`);
   const line = `  ${wanted}: ${JSON.stringify(note)},`;
-  source = existing ? source.replace(noteLine(wanted), () => line) : source.replace(/^const VERSION_NOTES = \{\n/m, (open) => `${open}${line}\n`);
-  const versionResult = write(CLI, source);
+  versionSource = existing ? versionSource.replace(noteLine(wanted), () => line) : versionSource.replace(/^const VERSION_NOTES = \{\n/m, (open) => `${open}${line}\n`);
+  const versionResult = write(versionMod.file, versionSource);
   step("VERSION and VERSION_NOTES", versionResult === "written" ? `${current} -> ${wanted}, note written` : `already ${wanted} with this note`);
 
-  source = fs.readFileSync(CLI, "utf8");
-  step("shipped hashes", write(CLI, source.replace(readBlock(source), () => generatedBlock())));
+  const hashMod = findSourceModule((c) => readBlock(c) !== null);
+  if (!hashMod) return refuse("no src/ module has the shipped-hashes generated block");
+  step("shipped hashes", write(hashMod.file, hashMod.content.replace(readBlock(hashMod.content), () => generatedBlock())));
+
+  const built = buildCli();
+  step("CLI build", built.changed ? `assembled ${built.files.length} modules into ${rel(CLI)}` : "already current");
 
   step("template lock", write(TEMPLATE_LOCK, `${wanted} ${templateHash()}\n`));
 
@@ -206,17 +250,7 @@ function release(wanted, note) {
   step("CLI mirror", read(MIRROR) === fs.readFileSync(CLI, "utf8") ? `${rel(MIRROR)} is equal to the CLI` : "NOT equal");
   step(rel(VERSION_FILE), (read(VERSION_FILE) || "missing").trim());
 
-  const stale = bundleDiff();
-  for (const [file, what] of stale) {
-    const copy = path.join(BUNDLE, file);
-    if (what === "only in the bundle") {
-      fs.rmSync(copy);
-      step("  removed from the bundle", file);
-    } else {
-      fs.mkdirSync(path.dirname(copy), { recursive: true });
-      fs.copyFileSync(path.join(HARNESS, file), copy);
-    }
-  }
+  const stale = syncBundleFiles((file) => step("  removed from the bundle", file));
   step("app bundle", stale.length ? `${stale.length} file${stale.length === 1 ? "" : "s"} brought in step in ${rel(BUNDLE)}` : "already current");
 
   const left = problems();
@@ -230,4 +264,8 @@ function release(wanted, note) {
 }
 
 const args = process.argv.slice(2);
-process.exit(args[0] === "--check" && args.length === 1 ? check() : release(args[0], args[1]));
+const code =
+  args[0] === "--check" && args.length === 1 ? check()
+  : args[0] === "--sync-bundle" && args.length === 1 ? runSyncBundle()
+  : release(args[0], args[1]);
+process.exit(code);

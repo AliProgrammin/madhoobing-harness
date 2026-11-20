@@ -11,7 +11,9 @@
     "templates"
   ],
   "scripts": {
-    "test": "node --import ./test/setup.mjs --test test/*.test.mjs"
+    "build": "node scripts/build-cli.mjs",
+    "build:check": "node scripts/build-cli.mjs --check",
+    "test": "node scripts/run-tests.mjs"
   },
   "engines": {
     "node": ">=18"

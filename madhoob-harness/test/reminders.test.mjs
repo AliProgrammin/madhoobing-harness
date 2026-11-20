@@ -16,22 +16,29 @@ function factory(args, cwd) {
   return execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
+let goldenReminder = null;
 /** A project with the harness in it, a git repository, one covered source file and one test
  *  that names it, all committed. */
 function project() {
+  if (!goldenReminder) {
+    const base = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "reminder-golden-")), "app");
+    factory(["create", base, "--json"]);
+    const g = (...a) => execFileSync("git", a, { cwd: base, stdio: "pipe", encoding: "utf8" });
+    g("init", "-q", "-b", "main");
+    g("config", "user.email", "test@example.com");
+    g("config", "user.name", "Test");
+    g("config", "core.hooksPath", ".githooks");
+    for (const d of ["src", "test"]) fs.mkdirSync(path.join(base, d), { recursive: true });
+    fs.writeFileSync(path.join(base, "src/add.js"), "export const add = (a, b) => a + b;\n");
+    fs.writeFileSync(path.join(base, "test/add.test.mjs"), "// covers add.js\n");
+    g("add", "-A");
+    g("commit", "-qm", "F000 initial");
+    goldenReminder = base;
+    process.on("exit", () => fs.rmSync(path.dirname(base), { recursive: true, force: true }));
+  }
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "reminder-test-")), "app");
-  factory(["create", dir, "--json"]);
+  fs.cpSync(goldenReminder, dir, { recursive: true, verbatimSymlinks: true });
   const git = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
-  git("init", "-q", "-b", "main");
-  git("config", "user.email", "test@example.com");
-  git("config", "user.name", "Test");
-  git("config", "core.hooksPath", ".githooks");
-  // The template already ships a test/ of its own.
-  for (const d of ["src", "test"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
-  fs.writeFileSync(path.join(dir, "src/add.js"), "export const add = (a, b) => a + b;\n");
-  fs.writeFileSync(path.join(dir, "test/add.test.mjs"), "// covers add.js\n");
-  git("add", "-A");
-  git("commit", "-qm", "F000 initial");
   return { dir, git };
 }
 

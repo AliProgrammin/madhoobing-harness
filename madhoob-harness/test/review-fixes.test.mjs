@@ -31,15 +31,24 @@ function json(dir, args, extra) {
   return { code: r.status, data: r.stdout ? JSON.parse(r.stdout) : null, stderr: r.stderr };
 }
 
+const goldenFix = {};
 function project(t, { git = false } = {}) {
-  const dir = path.join(tmp(t), "app");
-  assert.equal(json(path.dirname(dir), ["create", dir, "--hosts", "codex"]).code, 0);
-  if (git) {
-    const g = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8" });
-    g("init", "-q", "-b", "main");
-    g("-c", "user.name=T", "-c", "user.email=t@example.com", "add", "-A");
-    g("-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "F000 initial");
+  const key = git ? "git" : "plain";
+  if (!goldenFix[key]) {
+    const baseRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "factory-b070-golden-")));
+    const base = path.join(baseRoot, "app");
+    assert.equal(json(baseRoot, ["create", base, "--hosts", "codex"]).code, 0);
+    if (git) {
+      const g = (...a) => spawnSync("git", a, { cwd: base, encoding: "utf8" });
+      g("init", "-q", "-b", "main");
+      g("-c", "user.name=T", "-c", "user.email=t@example.com", "add", "-A");
+      g("-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "F000 initial");
+    }
+    goldenFix[key] = base;
+    process.on("exit", () => fs.rmSync(baseRoot, { recursive: true, force: true }));
   }
+  const dir = path.join(tmp(t), "app");
+  fs.cpSync(goldenFix[key], dir, { recursive: true, verbatimSymlinks: true });
   return dir;
 }
 

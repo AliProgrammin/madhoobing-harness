@@ -1,0 +1,377 @@
+// ─────────────────────────────────────────── help
+
+const HELP = {
+  create: {
+    usage: "factory create <directory> [--template basic|marketing] [--with <skill,...>] [--hosts <host,...>]",
+    summary: "Create a new project from the basic or marketing template.",
+    detail: "Defaults to basic. Marketing adds company setup and marketing skills to the shared board, memory, and host adapters. Open the new folder with your agent and use marketing-setup. No service account is required to create it. Refuses a non-empty directory. Claude Code is always wired. Codex, Cursor and OpenCode are wired only when their command is on the PATH, or init finds files of the host in the project. --hosts codex,cursor,opencode sets the list by hand, and .factory/config records it so a later update keeps it.",
+  },
+  uninstall: {
+    usage: "factory uninstall [directory] [--force]",
+    summary: "Remove the harness from a project, leaving the project's own files.",
+    detail:
+      "Deletes .factory/ (the board, memory.md and artifacts), the ./factory shim, the hook, the settings, the skills and subagents that came from the harness, and the .agents/skills link when the harness made it. A file the project wrote is left alone: an AGENTS.md or CLAUDE.md with your own content keeps everything except the lines the harness added. Refuses without --force and prints what it would remove. Follow with init to put a current harness back.",
+  },
+  init: {
+    usage: "factory init [directory] [--template basic|marketing] [--with <skill,...>] [--hosts <host,...>]",
+    summary: "Add the harness to a repository that already exists.",
+    detail:
+      "Writes AGENTS.md, memory.md, .claude/skills/, .claude/agents/, tickets/, milestones/ and the CLI, and links .agents/skills to ../.claude/skills so Codex lists the same skills. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. It warns when a git hook cannot run: your own .githooks/pre-commit or a core.hooksPath that points elsewhere leaves the credentials guard off, and the hooks in .git/hooks stop running when core.hooksPath moves to .githooks. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+  },
+  update: {
+    usage: "factory update [directory] [--dry-run] [--hosts <host,...>]",
+    summary: "Refresh a project's vendored CLI and its harness skills from this harness.",
+    detail:
+      "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, the output styles, the subagents in .claude/agents/, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, a hook file this version no longer ships is removed when it matches a shipped version and its settings entry is replaced by the new one, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. It links .agents/skills to ../.claude/skills, because Codex reads skills only from .agents/skills; a folder or another link already at .agents/skills is the project's, stays, and is reported, and nothing else in .agents/ is touched. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project. Refuses, with nothing written, a project whose .factory/version is higher than this harness: use a newer harness. Before a new version changes a project, it copies the harness files that it can replace to .factory/state/update-backup/, in place of the earlier backup, and deletes the older .factory/state/update-backup-* folders. Each factory command also deletes the scratch files in .factory/state/ of a session with no heartbeat for 7 days.",
+  },
+  report: {
+    usage: 'factory report [--ticket <id>] [--metrics] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
+    summary: "Tell the user where their request stands, in a few plain bullets. Run it when a goal finishes.",
+    detail:
+      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. Marks unreported entries in .factory/changes.json as reported and lists their behavior bullets under Done:. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now and where it is live, what comes next, and what only the user can do, with what you tried. Pass --metrics to also include the tracked line count (Size:), board ids in product text, and Waste: summary. In cloud mode the report also goes out through .factory/state/outbox.jsonl.",
+  },
+  changes: {
+    usage: "factory changes [--all] [--mark-reported] [--json]",
+    summary: "Show the user-facing behavior feed: latest changes, current state, in progress / next, and open decisions.",
+    detail:
+      "Reads .factory/changes.json (auto-mirrored to .factory/changes.md whenever a task finishes via done). Prints four sections: Latest changes (unreported entries, or the last 10 with --all), Current state (Feature | Status | Where table), In progress / Next, and Needs your decision (open waits and questions without defaults). --mark-reported marks all entries in .factory/changes.json as reported.",
+  },
+  start: {
+    usage: "factory start <id> [--slot <name>] [--take] [--as <name>]",
+    summary: "Move a ticket to in-progress, optionally taking a parallel worker slot in the same call.",
+    detail:
+      "Shorthand for `factory ticket move <id> in-progress`. When --slot <name> is passed, also takes a machine-wide slot under that name so parallel workers avoid port and database collisions.",
+  },
+  done: {
+    usage: 'factory done <id> ["<check>"...] [--behavior "<what changed>"] [--where "<where>"] [--status live|built|blocked] [--check "<cmd>"] [--evidence <path> [note]] [--free-slot <name>]',
+    summary: "Record checks/evidence, move a ticket to done, log its user-facing change, and optionally free its slot.",
+    detail:
+      "Shorthand for `factory ticket done <id>`. Appends or updates the ticket in .factory/changes.json (and regenerates .factory/changes.md) with status inferred from --where (live when matching live or http(s)://, blocked when matching blocked, else built) unless --status is passed explicitly.",
+  },
+  memory: {
+    usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | retire <id> "<why>" | show <id> | list | index',
+    summary: "The decisions file with an index a session reads and entries it opens by id. add writes a decision; supersede replaces one; retire removes one that is no longer true.",
+    detail:
+      ".factory/memory.md has two parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. An older `# Try it yourself` section at the end is never touched: its place is now .factory/verify.md. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and always writes: 120 lines is a target, not a refusal, because a file every session reads must stay short and a decision must never be lost. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. add refuses on a file in the shape before version 14 (dated bullets) and says how to convert it. add and supersede then list each open ticket (todo, in-progress, in-review, blocked) whose title or body has every main word of the new title, as whole words in the singular or the plural, without stop words such as no, not, the or remove. Check each one against the decision, and cancel or change the ones that it removes. With no match nothing more is printed.",
+  },
+  brief: {
+    usage: 'factory brief\nfactory brief set "<the request, one need for each line>" | --file <path> [--force]\nfactory brief add "<the user\'s words>"\nfactory brief outside',
+    summary: "Keep the user's request as numbered lines, show which tickets serve each line, and list the tickets outside it.",
+    detail:
+      "set writes .factory/brief.md: one line R1, R2, ... for each line of the text, in the user's words. It refuses to replace a brief without --force, because tickets name its lines. brief prints each line with the count of tickets that serve it and how many of them are done, or no ticket. outside lists the open tickets that serve no line of the brief or say serves: outside, with a count: they wait for the user's yes, in one batch. Outside always means not yet agreed. add appends the next line, R<n>, after the user's yes, and prints its id: then point the ticket at it with ticket serves. brief warns when two lines have the same id. A ticket names its lines with ticket new --serves. A project with no brief sees none of this. Nothing refuses work.",
+  },
+  goal: {
+    usage: 'factory goal done "<what you finished>"\nfactory goal continue',
+    summary: "Say this session's goal is finished. The stop hook then lets this session end; other sessions are untouched.",
+    detail:
+      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. A milestone target that is not met counts as such work until it is met or waits on the user (factory help target). Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means: it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
+  },
+  verify: {
+    usage: 'factory verify run [--heavy] [--scope repository|<paths>] [--label <name>] "<command>"...\nfactory verify ids',
+    summary: "Run the named checks and write the receipt that proves them. A passing repository receipt is the anchor the push reminder trusts.",
+    detail:
+      "verify run executes each command in the project root through the shell, in order, under caffeinate -i on macOS so the Mac stays awake, and records its exit code, its duration and the last lines of its output. The receipt at .factory/artifacts/verify-<label>.json carries scope (repository, or the paths given with --scope), result (pass or fail), the full revision of HEAD, worktree (clean, or a SHA-256 of the uncommitted changes measured before the checks ran), the environment, startedAt, durationMs and the checks, with attestation: executed. A check that exits non-zero makes the result fail and the command exits 1; the receipt is still written so the failure is on record. Only a committed passing receipt with scope repository moves the verification anchor that verify-reminder.mjs uses to say what changed since the last verification, and only for commits that descend from its revision. A scoped receipt is evidence for its paths and nothing more. --label names the file; without it the file is named by the date and time. --heavy marks a full build, a full test suite or an end-to-end run: it takes a heavy lock first, so a limited number of heavy checks run at one time on this machine. `heavy: N` in .factory/config sets that number, 1 by default; the environment variable FACTORY_HEAVY overrides it on one machine, because the config file goes to every machine through git. The first lock is the file /tmp/factory-heavy-<uid>.lock (on Windows, factory-heavy.lock in the temp folder of the user), and lock N is /tmp/factory-heavy-<uid>-N.lock. They are shared by every project and every session of the user on the machine, whatever TMPDIR says. A value that is not a whole number of 1 or more stops with error bad-config. The environment variable FACTORY_HEAVY_LOCK_FILE names another first lock file; tests use it to get locks of their own. A process that cannot write the lock stops with error heavy-lock. A second caller waits until the first one ends, then runs. A heavy check that a heavy check started, such as target run inside a test suite, does not wait for its parent. A lock whose holder process is dead is freed, and a process removes the lock only while it still owns it. The receipt carries heavy (true or false) and lockWaitMs, the milliseconds it waited for the lock. Without --heavy, verify run never waits. This is the one place the CLI runs a check: ticket checks records what you report, verify run records what it saw exit 0. verify ids reads README* at the root, docs/ and each path in the `product-text:` line of .factory/config (comma-separated), and prints file:line and id for each id of this board - a ticket or a decision - that it finds. Milestone ids are not reported, because M1 is also a common name. A product-text path that does not exist, or that leaves the project, is named in one line and is not read. An id that is not on the board, such as a key name F16, is not reported. It exits 0 with nothing found and 1 with a finding. It writes no receipt, and nothing refuses work for a finding.",
+  },
+  target: {
+    usage: 'factory target run <milestone>\nfactory target show [milestone]\nfactory target reset <milestone> ["<the user\'s answer>"]',
+    summary: "Climb toward a measured target: run the milestone's score command, store the score, and say when to stop.",
+    detail:
+      "A milestone carries a target in its frontmatter: a `target:` line, then indented lines `command: <score command>`, `threshold: <number>`, and optional `direction: up|down` (default up), `plateau: <runs>` (default 5) and `cap: <runs>` (default none). The user agrees each value; the CLI judges nothing. run executes the command in the project root through the shell, under caffeinate -i on macOS, and reads the last stdout line that is JSON like {\"score\": 0.7, \"cases\": {\"inward-heelflip\": true, \"grind\": 0.8}}. A case is a pass-fail boolean or a number, and a number passes when it meets the threshold. A run is a heavy check: it waits for the heavy lock first, the same lock as verify run --heavy (factory help verify). It appends one line to .factory/targets/<milestone>.jsonl with the time, the full revision of HEAD, dirty (uncommitted changes outside .factory/), the score, the cases, a SHA-256 of the command, threshold and direction, and lockWaitMs, the milliseconds it waited for the lock. The ledger is tracked in git like the board. A command that fails or prints no score line records nothing and exits 1. A case that passed in an earlier run and fails now is a regression: the run is recorded and named, it exits 1, it never becomes the best run, and it stops the climb, also when the target was met before. The climb stops by itself and becomes a question for the user, with a default: at a regression, at the run cap, after `plateau` runs with no new best score, and when the command, threshold or direction changed after the first run (target changed). A stopped target runs nothing and exits 1; next lists the question under waiting, the stop hook lets the turn end, and in cloud mode the question goes out once through .factory/state/outbox.jsonl. Raising plateau or cap does not change the target; it clears a plateau or cap stop. reset starts a new climb on the current block - only on the user's answer - and the runs before it stay in the ledger. While a target is not met and not stopped and no ticket is buildable, next returns action 'climb' and the stop hook pushes once per new run; goal done is refused until the target is met or waits on the user. show prints each target's runs, best score and state; --json returns targets. The score command can also print a bare number as its last scored line, for example `./factory size --number` for a shrink goal with direction down.",
+  },
+  pause: {
+    usage: "factory pause",
+    summary: "Quiet the keep-going nudge until the session that set it, a shell with no session id or `goal continue` lifts it. Run it when the user says stop, and only then.",
+    detail:
+      "Writes .factory/state/hook-pause, which the Stop hook honors before it looks at the board. The user's stop outranks the loop, and this is how a session says so on disk. The pause is global - every session's hook goes quiet - so the file records which session set it, and the `factory next` that lifts it says who paused. It is never the answer to a push: a finished goal is `factory goal done`, a real human dependency is `factory ticket wait`. A plain `factory next` lifts the pause only when it comes from the session that set it or from a shell with no session id; `factory goal continue` from any session also lifts it. A plain next from another session leaves the pause in place.",
+  },
+  next: {
+    usage: "factory next [--as <owner>] [--session <id>] [--shared] [--peek] [--json]",
+    summary: "Return the next unblocked ticket, or say what to do instead. Lifts a pause only from the session that set it or a shell with no session id; --peek only reads.",
+    detail:
+      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
+  },
+  ask: {
+    usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
+    summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
+    detail:
+      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
+  },
+  status: {
+    usage: "factory status [--json]",
+    summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
+    detail:
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
+  },
+  size: {
+    usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
+    summary: "Count the tracked lines of the product, and list the waste around it.",
+    detail:
+      "Counts the lines of the files that git tracks, less the harness files (.factory/, .claude/, AGENTS.md, CLAUDE.md, the factory shim and the host hook folders), lock files and binary files. The first factory next of a goal records the commit it started on, and goal done clears it. --number prints the line count alone, so a milestone target can use `./factory size --number` as its score command with direction down. A `size: <command>` line in .factory/config names a command of the project: each `name: number` line of its output shows here and in the report. It runs for 30 s at most. A command that passes its limit or exits with an error shows that in one line, with the exit code and the first line of its error output, and its numbers are not shown. The CLI does not judge any of these numbers. --waste is read-only and prints one list for each kind of waste, with a count and a size: tracked files that .gitignore excludes; proof files under .factory/artifacts/ older than 30 days that no ticket, milestone or memory entry names (a verify receipt is never one); exact copies of tracked files; tracked files over 1,500 lines; tracked binary files over 1 MB; old update backups and the scratch of dead sessions; a root README that is still the harness template. A `waste: <command>` line in .factory/config names a command of the project, such as knip or vulture: its output lines show under project checks, with the same 30 s limit and failure line as size. A proof file is linked when a ticket, a milestone, the memory file, the memory archive or a file under .factory/plans/ names the file or a folder above it inside .factory/artifacts/; a tracked old proof is listed with the note to remove it with git. --clean prints a first line with the count and the size, then each path: the update backups, the dead scratch, and the old proof files that git does not track. Without --yes it removes nothing; --yes removes them. It never removes a tracked file and never untracks one: a file added with git add -f can be intended. Everything else stays a list. A path outside .factory/state/ or .factory/artifacts/, or under a symbolic link, is never removed. --dry-run with --yes still removes nothing. The report has one Waste line when the count is above 0. A plain next says it one time for each goal, and proposes one clean-up ticket when a milestone is complete. It judges nothing and always exits 0.",
+  },
+  slot: {
+    usage: "factory slot take [--as <name>] [--session <id>] | free [--as <name>] | list",
+    summary: "A number for each agent that runs side by side, so their ports and names do not collide.",
+    detail:
+      "take gives the session a slot: the lowest whole number from 1 that no live agent of the user on this machine holds, across every project. --as names one agent under the session, for an orchestrator that briefs several agents: each name gets its own slot. Without --as the name is main. Asked again by the same session and name, take returns the same slot. The project turns the number into its ports, stack name and database name, for example web = 3000 + slot * 10, with the rule written once in .factory/project.md, and the orchestrator puts the number into each agent's brief. A slot is live while its session has a heartbeat younger than 30 minutes in its project; after that, take gives the number to the next caller. free gives the slot back at the end of the work. list prints each slot with its project, session, name and state. The slots are files under /tmp/factory-slots-<uid>/, whatever TMPDIR says; FACTORY_SLOT_DIR names another folder, for tests. take needs a session id: the host's own, FACTORY_SESSION or --session. The parallel-agents skill has the rules for agents that run side by side.",
+  },
+  session: {
+    usage: 'factory session limited [--session <id>] [--until <time>] [--note "<text>"]',
+    summary: "Hand on the work of a session that hit its usage limit.",
+    detail:
+      "limited frees each in-progress and in-review ticket of the session at once - no 30-minute wait - and writes a `## Hand-off` section into each: the time, the reset time, the note and the changed files from git status. The session is the one running the command, or --session. --until is the reset time, as an ISO time or epoch seconds. next gives a freed ticket to another session with its hand-off note, and that session takes it with ticket move <id> in-progress. When the limited session asks for work again, a ticket another session took is held there, so it gets other free work. The host hooks run this command: Claude Code's StopFailure hook on rate_limit and the Codex Stop hook. status lists the sessions at a usage limit.",
+  },
+  ticket: {
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--tried "<what you tried>"] [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
+    summary: "Create, list, show, move, close, release, own, and record checks and evidence on tickets.",
+    detail:
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
+  },
+  agent: {
+    usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
+    summary: "Record a spawned agent's brief on disk, so a lost context can respawn it.",
+    detail:
+      "A brief written only in the orchestrator's transcript dies with the transcript, and the working agreement says to respawn a stalled agent with the same brief. start writes .factory/agents/<name>.md with the brief, the ticket and the start time; done stamps it finished and leaves the file; list names the agents still in flight. The folder is tracked in git, unlike .factory/state/, because a brief has to survive both a compaction and a delete.",
+  },
+  milestone: {
+    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>\nfactory milestone requires <id> <ticket-ids...> | --clear\nfactory milestone evidence <id> <path> ["<what it shows>"]\nfactory milestone fold <id>',
+    summary: "Create, list, show, and fold milestones, name the tickets one will not ship without, and record its evidence.",
+    detail:
+      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. The scaffold has a `Runs end to end:` line for the command or the url of the first path that runs. requires names the milestone's required outcomes in its `requires:` frontmatter, and those tickets alone decide whether it is complete - everything else in the milestone is welcome and not load-bearing. With requires empty, every ticket in the milestone decides, less the ones nothing here can move: cancelled work and work a person owns. That is the whole point of the field. Completion used to mean 'no ticket of mine is outside done/', which one cancelled or handed-over ticket made permanently unreachable, so the signal that says 'this is the natural place to verify' would never fire again. list gives each milestone its ticket counts, marks one whose Goal is still the scaffold placeholder as undefined, and marks a complete one complete. show prints the file plus its tickets grouped by status, what it requires, what is still outstanding and what is no longer blocking it. evidence adds a file that proves the milestone - the verify report at its boundary, a screenshot - to its `## Evidence` section, the same line and the same rules as ticket evidence, and show --json returns it as evidence: [{ date, path, note, local }]. fold archives a completed milestone's done/ tickets into one compact .factory/milestones/<id>-archive.md summary and removes the archived done/ files while preserving their ids and evidence links.",
+  },
+  skills: {
+    usage: "factory skills [list|drift|enable <name>|disable <name>|sync]",
+    summary: "Turn a project's harness skills on and off. Each change rewrites the agreement.",
+    detail:
+      "In a project, .factory/cli.mjs has no templates beside it. list and enable then read the templates of the harness that last installed this project (.factory/state/source), when that harness is still on this machine. Without it, list shows the installed skills only and enable says to run it from the harness or the app. sync re-renders the agreement's skills region so a project skill - a folder under .claude/skills/ whose SKILL.md says scope: project, written by this project's own agent from what a ticket taught it, with learned-from naming the tickets - is listed under Skills this project learned. A move to done runs the same render when a new project skill exists. update and uninstall never touch a project skill. A skill is a folder under .claude/skills/. On means the harness's copy is there, off means no folder is there, and yours means a folder by that name is there that the project wrote itself - it carries no harness: true stamp, and no harness command touches it. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work. Enable, disable and sync refuse, with nothing written, a project whose .factory/version is higher than this harness.",
+  },
+  review: {
+    usage: 'factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]',
+    summary: "Open the built-in Harness plan review viewer on localhost and wait for approval or comments.",
+    detail:
+      "Serves a self-contained localhost viewer on ports 4390-4399 (rotating via /tmp/factory-review-port-<uid> unless --port is given) with no external Plannotator binary required. Renders Markdown, Mermaid diagrams, local SVG/PNG assets, interactive decision option cards, and inline section comments. Writes .factory/state/review.json while waiting and writes the user's answer to <plan>.review.json. Also watches <plan>.review.json every 400ms so approvals submitted natively in the Harness App Review tab resolve immediately. Unless --no-open is passed, writes the URL to .factory/state/browser.url. Prints the JSON decision object to stdout and exits 0.",
+  },
+  diagram: {
+    usage: "factory diagram <source> [--out <output.svg>] [--format svg|png]",
+    summary: "Render a Python architecture diagram (.py) into .factory/plans/ or validate a Mermaid file (.mmd/.mermaid).",
+    detail:
+      "For .py files, runs .claude/skills/plan-review/architecture-diagrams/scripts/generate.py into .factory/plans/ (or --out) and prints the generated file path and Markdown embed line. Exits 3 when Graphviz (dot) is missing. For .mmd/.mermaid files, checks basic Mermaid diagram syntax, optionally writes to --out, and prints a ready-to-embed markdown fence.",
+  },
+  help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
+};
+
+function cmdHelp(positional) {
+  const which = positional[0];
+  if (which) {
+    const entry = HELP[which];
+    if (!entry) fail("no-such-command", `no command '${which}'`, { command: "factory help" });
+    return out(
+      { status: "ok", command: "help", subject: which, ...entry },
+      `${entry.usage}\n\n${entry.summary}${entry.detail ? "\n\n" + entry.detail : ""}`,
+    );
+  }
+
+  const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
+  // The overview is read in each session, so it names each command once, by its use. The
+  // detail is in factory help <command>.
+  const groups = { work: ["next", "ticket", "start", "done", "changes", "review", "diagram", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const grouped = Object.values(groups).flat();
+  groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
+  const hereRoot = findRoot(process.cwd());
+  const gates = hasReviewGates(hereRoot);
+  const flow = gates ? STATUSES : ["todo", "in-progress", "done"];
+  const human = [
+    "factory - the work board of this project. factory help <command> for detail. Each command takes --json.",
+    "",
+    ...Object.entries(groups).map(([group, names]) => `  ${group.padEnd(8)} ${names.join(", ")}`),
+    "",
+    `Flow: ${flow.join(" -> ")}.${gates ? "" : " in-review is optional (review-gates: on in .factory/config)."} ${PARKED.join(" and ")} sit off it.`,
+    `Mode: ${PATHS.config} says mode: local or mode: cloud. Missing means local.`,
+    "Exit codes: 0 ok, 2 invalid request, 3 not a factory project, 4 unexpected error.",
+  ].join("\n");
+
+  const stale = staleInstall(hereRoot);
+  const behind = harnessBehind(hereRoot);
+  out(
+    {
+      status: "ok",
+      command: "help",
+      commands,
+      exitCodes: { 0: "ok", 2: "invalid request", 3: "not a factory project", 4: "unexpected error" },
+      // The flow, and the two folders off it. Kept apart because they mean different
+      // things: one is the path work walks, the other is where work leaves the path.
+      statuses: STATUSES,
+      defaultFlow: flow,
+      parkedStatuses: PARKED,
+      modes: { file: PATHS.config, values: ["local", "cloud"], default: "local", outbox: PATHS.outbox },
+      layout: layout(),
+      ...(stale ? { stale } : {}),
+      ...(behind ? { behind } : {}),
+    },
+    human +
+      "\n\nPaths:\n" +
+      Object.entries(layout())
+        .map(([k, v]) => `  ${k.padEnd(11)} ${v}`)
+        .join("\n") +
+      (stale ? `\n\nstale install: ${stale.message}` : "") +
+      (behind ? `\n\nharness behind: ${behind.message}` : ""),
+  );
+}
+
+// ─────────────────────────────────────────── main
+
+function main(argv) {
+  // Before the parse, so a flag error answers in JSON too (audit CLI-L7).
+  JSON_MODE = argv.includes("--json");
+  const { positional, flags } = parseArgs(argv);
+  JSON_MODE = Boolean(flags.json);
+
+  const command = positional.shift();
+
+  // `factory ticket new --help` is the help of ticket (audit CLI-L9).
+  if (flags.help && command && command !== "help") return cmdHelp([command]);
+  if (!command || flags.help || command === "help") return cmdHelp(positional);
+
+  selectTemplate(command, positional, flags);
+
+  switch (command) {
+    case "create":
+      return cmdCreate(positional, flags);
+    case "init":
+      return cmdInit(positional, flags);
+    case "uninstall":
+      return cmdUninstall(positional, flags);
+    case "update":
+      return cmdUpdate(positional, flags);
+    case "next":
+      return cmdNext(requireRoot(flags), flags);
+    case "start":
+      return cmdStart(requireRoot(flags), positional, flags);
+    case "done":
+      return cmdTicketDone(requireRoot(flags), positional, flags);
+    case "changes":
+      return cmdChanges(requireRoot(flags), flags);
+    case "review":
+      return cmdReview(positional, flags);
+    case "diagram":
+      return cmdDiagram(positional, flags);
+    case "pause":
+      return cmdPause(requireRoot(flags));
+    case "ask":
+      return cmdAsk(requireRoot(flags), positional, flags);
+    case "status":
+      return cmdStatus(requireRoot(flags));
+    case "brief":
+      return cmdBrief(requireRoot(flags), positional, flags);
+    case "size":
+      return cmdSize(requireRoot(flags), flags);
+    case "session": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "limited") return cmdSessionLimited(root, flags);
+      return fail("bad-args", "session takes: limited", { command: "factory help session" });
+    }
+    case "slot": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "take") return cmdSlotTake(root, flags);
+      if (sub === "free") return cmdSlotFree(root, flags);
+      if (sub === "list" || !sub) return cmdSlotList();
+      return fail("bad-args", "slot takes: take, free, list", { command: "factory help slot" });
+    }
+    case "memory": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "add") return cmdMemoryAdd(root, positional, flags, null);
+      if (sub === "supersede") return cmdMemoryAdd(root, positional.slice(1), flags, String(positional[0] || "").toUpperCase());
+      if (sub === "retire") return cmdMemoryRetire(root, positional);
+      if (sub === "show") return cmdMemoryShow(root, positional);
+      if (sub === "list" || !sub) return cmdMemoryList(root);
+      if (sub === "index") return cmdMemoryIndex(root);
+      if (sub === "migrate") return fail("removed", "memory migrate left in version 43.");
+      return fail("bad-args", "memory takes: add, supersede, retire, show, list, index", { command: "factory help memory" });
+    }
+    case "goal": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "done") return cmdGoalDone(root, positional);
+      if (sub === "continue") return cmdGoalContinue(root);
+      return fail("bad-args", "goal takes: done, continue", { command: "factory help goal" });
+    }
+    case "verify": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "run") return cmdVerifyRun(root, positional, flags);
+      if (sub === "ids") return cmdVerifyIds(root);
+      return fail("bad-args", "verify takes: run, ids", { command: "factory help verify" });
+    }
+    case "target": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "run") return cmdTargetRun(root, positional);
+      if (sub === "show") return cmdTargetShow(root, positional);
+      if (sub === "reset") return cmdTargetReset(root, positional);
+      return fail("bad-args", "target takes: run, show, reset", { command: "factory help target" });
+    }
+    case "report":
+      return cmdReport(requireRoot(flags), positional, flags);
+    case "skills":
+      return cmdSkills(positional, flags);
+    case "agent": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "start") return cmdAgentStart(root, positional, flags);
+      if (sub === "done") return cmdAgentDone(root, positional);
+      if (sub === "list" || !sub) return cmdAgentList(root, flags);
+      return fail("bad-args", "agent takes: start, done, list", { command: "factory help agent" });
+    }
+    case "ticket": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "new") return cmdTicketNew(root, positional, flags);
+      if (sub === "move") return cmdTicketMove(root, positional, flags);
+      if (sub === "done") return cmdTicketDone(root, positional, flags);
+      if (sub === "release") return cmdTicketRelease(root, positional, flags);
+      if (sub === "wait") return cmdTicketWait(root, positional, flags);
+      if (sub === "own") return cmdTicketOwn(root, positional, flags);
+      if (sub === "block") return cmdTicketBlock(root, positional, flags);
+      if (sub === "list") return cmdTicketList(root, flags);
+      if (sub === "show") return cmdTicketShow(root, positional);
+      if (sub === "serves") return cmdTicketServes(root, positional);
+      if (sub === "touches") return cmdTicketTouches(root, positional);
+      if (sub === "renumber") return fail("removed", "ticket renumber left in version 43.");
+      if (sub === "checks") return cmdTicketChecks(root, positional, flags);
+      if (sub === "evidence") return cmdEvidence(root, "ticket", positional);
+      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, block, serves, touches, checks, evidence, list, show", { command: "factory help ticket" });
+    }
+    case "milestone": {
+      const root = requireRoot(flags);
+      const sub = positional.shift();
+      if (sub === "new") return cmdMilestoneNew(root, positional);
+      if (sub === "list") return cmdMilestoneList(root);
+      if (sub === "show") return cmdMilestoneShow(root, positional);
+      if (sub === "requires") return cmdMilestoneRequires(root, positional, flags);
+      if (sub === "evidence") return cmdEvidence(root, "milestone", positional);
+      if (sub === "fold") return cmdMilestoneFold(root, positional);
+      return fail("bad-args", "milestone takes: new, list, show, requires, evidence, fold", { command: "factory help milestone" });
+    }
+    default:
+      return fail("no-such-command", `no command '${command}'`, { command: "factory help" });
+  }
+}
+
+// fail() exits by itself, so anything landing here is unexpected - a permissions error,
+// a directory that is suddenly a file. It still comes out as the documented error shape
+// and exit code, never as a raw stack trace.
+function handleUnexpected(e) {
+  const body = { status: "error", error: { code: "unexpected", message: e?.message || String(e) } };
+  if (JSON_MODE) process.stdout.write(JSON.stringify(body, null, 2) + "\n");
+  else process.stderr.write(`error: ${body.error.message}\n`);
+  process.exit(EXIT.unexpected);
+}
+
+try {
+  const res = main(process.argv.slice(2));
+  if (res && typeof res.then === "function") res.catch(handleUnexpected);
+} catch (e) {
+  handleUnexpected(e);
+}

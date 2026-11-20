@@ -45,9 +45,16 @@ function runAsync(args, opts = {}) {
   });
 }
 
+let goldenSafety = null;
 function project() {
+  if (!goldenSafety) {
+    const base = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "factory-safety-golden-")), "app");
+    assert.equal(json(["create", base, "--hosts", "codex,cursor,opencode"]).code, 0);
+    goldenSafety = base;
+    process.on("exit", () => fs.rmSync(path.dirname(base), { recursive: true, force: true }));
+  }
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "factory-safety-")), "app");
-  assert.equal(json(["create", dir, "--hosts", "codex,cursor,opencode"]).code, 0);
+  fs.cpSync(goldenSafety, dir, { recursive: true, verbatimSymlinks: true });
   return dir;
 }
 
@@ -616,7 +623,7 @@ test("B049: update replaces the AGENTS.md of baea914 and renders its skills regi
   const shipped = read(path.join(REPO, "madhoob-harness/templates/basic"), "AGENTS.md");
   assert.equal(body.split("<!-- factory:skills -->")[0], shipped.split("<!-- factory:skills -->")[0]);
   const region = body.slice(body.indexOf("<!-- factory:skills -->"), body.indexOf("<!-- /factory:skills -->"));
-  assert.match(region, /`harness-cli`/);
+  assert.match(region, /`grill`/);
 });
 
 test("B049: update keeps and reports an edited hook and an edited agreement", () => {

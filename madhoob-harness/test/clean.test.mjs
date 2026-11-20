@@ -27,17 +27,26 @@ function json(args, cwd, env) {
   return { code: r.code, data: JSON.parse(r.stdout) };
 }
 
+const goldenClean = {};
 function project({ git = false } = {}) {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "clean-test-")), "app");
-  assert.equal(json(["create", dir]).code, 0);
-  const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
-  if (git) {
-    g("init", "-q", "-b", "main");
-    g("config", "user.email", "test@example.com");
-    g("config", "user.name", "Test");
-    g("add", "-A");
-    g("commit", "-qm", "F000 initial");
+  const key = git ? "git" : "plain";
+  if (!goldenClean[key]) {
+    const base = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "clean-golden-")), "app");
+    assert.equal(json(["create", base]).code, 0);
+    if (git) {
+      const gg = (...a) => execFileSync("git", a, { cwd: base, stdio: "pipe", encoding: "utf8" });
+      gg("init", "-q", "-b", "main");
+      gg("config", "user.email", "test@example.com");
+      gg("config", "user.name", "Test");
+      gg("add", "-A");
+      gg("commit", "-qm", "F000 initial");
+    }
+    goldenClean[key] = base;
+    process.on("exit", () => fs.rmSync(path.dirname(base), { recursive: true, force: true }));
   }
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "clean-test-")), "app");
+  fs.cpSync(goldenClean[key], dir, { recursive: true, verbatimSymlinks: true });
+  const g = (...a) => execFileSync("git", a, { cwd: dir, stdio: "pipe", encoding: "utf8" });
   return { dir, git: g };
 }
 
@@ -67,7 +76,7 @@ test("F094: update writes one backup of the files it replaces and deletes the ol
   assert.equal(fs.readFileSync(path.join(backup, ".factory/version"), "utf8"), "41\n");
   assert.equal(fs.readFileSync(path.join(backup, ".factory/hooks/engine.mjs"), "utf8"), before);
   assert.ok(fs.existsSync(path.join(backup, "AGENTS.md")));
-  assert.ok(fs.existsSync(path.join(backup, ".claude/skills/harness-cli/SKILL.md")));
+  assert.ok(fs.existsSync(path.join(backup, ".claude/skills/grill/SKILL.md")));
   assert.ok(!fs.existsSync(path.join(backup, ".factory/memory.md")), "the board and memory are not harness files");
   assert.ok(fs.existsSync(path.join(dir, "notes/update-backup-keep.md")), "nothing outside .factory/state/ is deleted");
   // A second update of a new version replaces the backup; an update with nothing new keeps it.
@@ -288,7 +297,7 @@ test("F095: report has one Waste line with --metrics; next says it one time for 
 
 test("F095: no new top-level command", () => {
   const names = json(["help"]).data.commands.map((c) => c.name).sort();
-  assert.deepEqual(names, ["agent", "ask", "brief", "changes", "create", "done", "goal", "help", "init", "memory", "milestone", "next", "pause", "report", "session", "size", "skills", "slot", "start", "status", "target", "ticket", "uninstall", "update", "verify"]);
+  assert.deepEqual(names, ["agent", "ask", "brief", "changes", "create", "diagram", "done", "goal", "help", "init", "memory", "milestone", "next", "pause", "report", "review", "session", "size", "skills", "slot", "start", "status", "target", "ticket", "uninstall", "update", "verify"]);
 });
 
 // ─────────────────────────────────────────── F096: agents know the kinds of waste; ids in strings

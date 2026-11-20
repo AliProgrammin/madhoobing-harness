@@ -36,3 +36,6 @@ marketing-video/
 .factory/**/*.mov
 .factory/**/*.webm
 
+# Generated app harness bundle - synced from madhoob-harness/{bin,templates}/ on build and test.
+madhoobing-harness-ui/resources/harness/
+
