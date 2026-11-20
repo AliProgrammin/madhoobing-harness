@@ -2,6 +2,16 @@
   "version": 1,
   "entries": [
     {
+      "id": "C045",
+      "title": "Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests",
+      "behavior": "Split factory.mjs into 11 modules under madhoob-harness/src/ (max 1,181 lines) with deterministic build-cli.mjs, stopped tracking 591 duplicate bundle files via automatic sync:harness, and sped up madhoob-harness npm test to 49s (731/731 pass)",
+      "where": "Local repo (harness v58)",
+      "status": "built",
+      "date": "2026-11-20",
+      "reported": false,
+      "session": ""
+    },
+    {
       "id": "F112",
       "title": "Built-in Harness Plannotator with Mermaid, architecture diagrams, and inline comments (app + standalone)",
       "behavior": "Built-in Harness Plannotator works natively in the Harness App Review tab and standalone via ./factory review + ./factory diagram, with Lavish cards, decision pickers, local Mermaid pan/zoom, architecture SVG/PNG zoom, and inline comments saved to .review.json",

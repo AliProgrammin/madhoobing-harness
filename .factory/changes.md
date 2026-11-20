@@ -2,6 +2,7 @@
 
 ## Latest changes
 
+- **Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests** (built - Local repo (harness v58)): Split factory.mjs into 11 modules under madhoob-harness/src/ (max 1,181 lines) with deterministic build-cli.mjs, stopped tracking 591 duplicate bundle files via automatic sync:harness, and sped up madhoob-harness npm test to 49s (731/731 pass) (2026-11-20)
 - **Built-in Harness Plannotator with Mermaid, architecture diagrams, and inline comments (app + standalone)** (built - Local repo and web build (desktop app waits for user go)): Built-in Harness Plannotator works natively in the Harness App Review tab and standalone via ./factory review + ./factory diagram, with Lavish cards, decision pickers, local Mermaid pan/zoom, architecture SVG/PNG zoom, and inline comments saved to .review.json (2026-11-20)
 - **Shrink AGENTS.md to <= 8 KB and trim shipped skills from 16 to 4 core skills** (built - Local repo (harness v58)): AGENTS.md shrunk from 17.5KB to 7.9KB (0 STE lint issues), default skills trimmed from 16 to 4 core skills (grill, plan-review, design-mock, verify with 6-item security check), duplicate frontend-design retired, parallel rules folded into slot/next hints (2026-11-20)
 - **Per-project Browser state in Harness App so switching projects keeps each preview alive** (built - Local repo and web build (desktop app waits for user go)): Each project keeps its own Browser tab URL, console log, and WebContentsView (LRU cap 6) so switching projects never kills or overwrites another project's preview (2026-11-20)
@@ -12,6 +13,7 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests | built | Local repo (harness v58) |
 | Built-in Harness Plannotator with Mermaid, architecture diagrams, and inline comments (app + standalone) | built | Local repo and web build (desktop app waits for user go) |
 | Shrink AGENTS.md to <= 8 KB and trim shipped skills from 16 to 4 core skills | built | Local repo (harness v58) |
 | Per-project Browser state in Harness App so switching projects keeps each preview alive | built | Local repo and web build (desktop app waits for user go) |
