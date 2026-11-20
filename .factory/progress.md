@@ -2,6 +2,15 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-20 20:23 - goal done
+A session finished its goal: Completed all 5 phases of the harness overhaul (v56-v58, 9 tickets, 732 harness tests + 240 UI tests + 89 web checks + blind verification green)
+
+## 2026-11-20 20:23
+You asked for: Audit and overhaul the harness, fix bugs, add auto What Changed feed, Lean Tasks, shrink skills/agreement, build Harness Plannotator and per-project Browser, modularize CLI
+- Hook and machine stability (v56): compaction recovery capped under 6 KB, tunnels/dev servers no longer disable the stop hook or spam timeouts, cloud-guard and block-rm-var stop false blocks and enforce safe heredocs, Codex scans once, global ~/.claude/ and ~/.claude-work/ profiles synced with Glass.aiff removed, UI watcher stops polling done/cancelled tickets, and web-check + handy-check are green (local repo and global ~/.claude/, desktop app waits for your go)
+- Auto What Changed feed + Lean Tasks (v57): ./factory done --behavior --where writes .factory/changes.json and .factory/changes.md, engine.mjs enforces a behavior summary on Stop, Harness App shows a live Changes panel, ./factory start + compound done simplify the loop to 3 lanes by default, memory writes per-decision files with zero worktree merge conflicts, stale agents expire after 24h, goal done auto-prunes old untracked unlinked artifacts, and milestone fold archives completed milestones (local repo and web build)
+- Slim agreement + Built-in Harness Plannotator + Per-project Browser + Modular CLI (v58): AGENTS.md shrunk to 7,956 bytes (0 STE lint issues), default skills cut from 16 to 4 core skills (grill, plan-review, design-mock, verify with 6-item security check), built-in Harness Plannotator works natively in the Harness App Review tab and standalone via ./factory review + ./factory diagram (local Mermaid pan/zoom, architecture SVG/PNG zoom, Lavish cards, decision pickers, inline comments synced via .review.json), each project keeps its own Browser tab state (LRU cap 6), factory.mjs split into 11 modules under madhoob-harness/src/ (<=1,181 lines each), 591 duplicate bundle files untracked with automatic sync:harness, and full test suite cut from 125s to 50s (local repo and web build; desktop app install and rollout to your 8 other projects wait for your go)
+
 ## 2026-11-19 14:22
 You asked for: Why is the browser of the app always dead
 - Cause found and reproduced: a page that closes itself, as a plan page does after the answer, kills the browser view of the app until a restart. The fix is in the source build, not live in the installed app yet. Checks on this Mac, on the built app: 7 of 7 new checks, 36 of 36 zoom checks, 11 of 11 switch checks, 226 of 226 unit tests, type check exit 0

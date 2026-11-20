@@ -1,0 +1,32 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "b5ddc1abcb0e8f1b637486cbea97da5031d203f3",
+  "worktree": "647358d3929b189b35bf9f71ea7c53138db3145e890f3689b7c414b6743f8e84",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-20T17:21:41.030Z",
+  "durationMs": 103201,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "node madhoob-harness/scripts/release.mjs --check",
+      "exitCode": 0,
+      "durationMs": 894,
+      "tail": "release check: ok"
+    },
+    {
+      "command": "cd madhoob-harness && nice -n 10 npm test",
+      "exitCode": 0,
+      "durationMs": 50028,
+      "tail": "\n> madhoob-harness@0.1.0 test\n> node scripts/run-tests.mjs\n\nok   release.test.mjs (9/9, 17.57s)\nok   stop-hook.test.mjs (32/32, 20.58s)\nok   factory-features.test.mjs (50/50, 20.99s)\nok   factory-hooks.test.mjs (51/51, 21.47s)\nok   reminders.test.mjs (18/18, 22.49s)\nok   heavy.test.mjs (13/13, 24.41s)\nok   factory-update.test.mjs (75/75, 26.94s)\nok   stop-hook-policy.test.mjs (33/33, 31.33s)\nok   release-flow.test.mjs (8/8, 18.48s)\nok   scope.test.mjs (35/35, 16.90s)\nok   factory-core.test.mjs (76/76, 17.52s)\nok   sessions.test.mjs (17/17, 16.69s)\nok   review-fixes.test.mjs (21/21, 19.25s)\nok   factory-board.test.mjs (51/51, 15.76s)\nok   target.test.mjs (20/20, 13.99s)\nok   cli-safety.test.mjs (42/42, 11.91s)\nok   clean.test.mjs (13/13, 9.87s)\nok   agreement.test.mjs (22/22, 5.18s)\nok   marketing.test.mjs (5/5, 6.23s)\nok   hooks-b079.test.mjs (8/8, 7.23s)\nok   review-round2.test.mjs (21/21, 9.13s)\nok   guidelines.test.mjs (26/26, 9.06s)\nok   vnext-f110-f111.test.mjs (10/10, 8.54s)\nok   lean.test.mjs (19/19, 4.62s)\nok   instructions.test.mjs (6/6, 0.06s)\nok   judge.test.mjs (4/4, 0.23s)\nok   plan-review.test.mjs (8/8, 1.14s)\nok   ready.test.mjs (3/3, 1.29s)\nok   vnext-c044-f112.test.mjs (5/5, 1.73s)\nok   shipped-agents.test.mjs (9/9, 2.49s)\nok   review-v48.test.mjs (14/14, 3.46s)\nok   proof.test.mjs (8/8, 3.96s)\n# tests 732\n# suites 0\n# pass 732\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 49886"
+    },
+    {
+      "command": "cd madhoobing-harness-ui && nice -n 10 npm run typecheck && nice -n 10 npx vitest run --poolOptions.forks.maxForks=4 --poolOptions.forks.minForks=1 && nice -n 10 npm run build:web && nice -n 10 node scripts/web-check.mjs",
+      "exitCode": 0,
+      "durationMs": 52278,
+      "tail": "refused without the token\nok   the files origin proxies no port — 403\nok   the app origin proxies no port, even with the session — 200\nok   /preview with the token serves the page and remembers the port and token in a cookie — harness_preview=56534.<token>; Path=/; HttpOnly; SameSite=Lax,plannotator-plan-look-v2=resolved; Path=/; Max-Age=31536000; SameSite=Lax,plannotator-plan-look-choice-resolved=true; Path=/; Max-Age=31536000; SameSite=Lax,plannotator-grid-enabled=false; Path=/; Max-Age=31536000; SameSite=Lax\nok   a root path with the port cookie goes to the port — 200 text/javascript\nok   a root path without the port cookie is refused — 403\nok   a port cookie without the token is refused — 403\nok   the page at / stays the app, even for a frame with the port cookie — 200\nok   a port cookie the app was not told about is refused — 403\nok   a redirect from the port stays under /preview — /<token>/preview/56534/second\nok   the session and port cookies never reach the port — theirs=1\nok   a port with nothing listening answers 502 — 502\nok   sign out in the page ends the session — http://127.0.0.1:8724/login\nok   no console errors anywhere\n\n89/89 passed\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+    }
+  ],
+  "attestation": "executed"
+}
