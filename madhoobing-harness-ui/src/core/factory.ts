@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, Evidence, Handy, HandyNote, Milestone, PlanReview, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
+import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanReview, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { host } from './host.js'
 import { realInside } from './files.js'
@@ -152,13 +152,14 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy, review, ready, waiting] = await Promise.all([
+  const [tickets, milestones, handy, review, ready, waiting, changes] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
     readReview(dir),
     readReady(dir),
     readWaiting(dir),
+    readChanges(dir),
   ])
   // The CLI makes the same test: the review gates are on when their skill is installed.
   const gates = existsSync(path.join(dir, '.claude', 'skills', 'review-gates'))
@@ -174,9 +175,9 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, review, ready, waiting, gates, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, handy, review, ready, waiting, gates, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), next }
 }
 
 /** What waits on the user, in the harness's own words: ticket waits and recorded questions.
@@ -224,6 +225,50 @@ export async function readReady(dir: string): Promise<ReadyFeature[]> {
       out.push({ feature: String(e.feature), getTo: String(e.getTo ?? ''), url, at: e.at })
     }
     return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  } catch {
+    return []
+  }
+}
+
+const CHANGE_STATUSES = new Set<ChangeStatus>(['live', 'built', 'blocked'])
+
+/** Plain-English behavior changes recorded in `.factory/changes.json`, newest first.
+ *  Returns an empty list when the file is absent, unreadable, or malformed. */
+export async function readChanges(dir: string): Promise<ChangeEntry[]> {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(dir, FACTORY_DIR, 'changes.json'), 'utf8'))
+    const list = Array.isArray(raw) ? raw : Array.isArray(raw?.entries) ? raw.entries : null
+    if (!list) return []
+    const indexed: { entry: ChangeEntry; index: number; ts: number }[] = []
+    list.forEach((item: any, index: number) => {
+      if (!item || typeof item !== 'object') return
+      const id = typeof item.id === 'string' ? item.id.trim() : ''
+      const title = typeof item.title === 'string' ? item.title.trim() : ''
+      const behavior = typeof item.behavior === 'string' ? item.behavior.trim() : ''
+      if (!id || (!title && !behavior)) return
+      const status: ChangeStatus = CHANGE_STATUSES.has(item.status) ? item.status : 'built'
+      const date = typeof item.date === 'string' ? item.date.trim() : ''
+      const ts = date ? Date.parse(date) : Number.NaN
+      const entry: ChangeEntry = {
+        id,
+        title: title || behavior,
+        behavior,
+        where: typeof item.where === 'string' ? item.where.trim() : '',
+        status,
+        date,
+        reported: Boolean(item.reported),
+        ...(typeof item.session === 'string' && item.session.trim() ? { session: item.session.trim() } : {}),
+      }
+      indexed.push({ entry, index, ts })
+    })
+    indexed.sort((a, b) => {
+      const aValid = !Number.isNaN(a.ts)
+      const bValid = !Number.isNaN(b.ts)
+      if (aValid && bValid && b.ts !== a.ts) return b.ts - a.ts
+      if (aValid !== bValid) return aValid ? -1 : 1
+      return b.index - a.index
+    })
+    return indexed.map((i) => i.entry)
   } catch {
     return []
   }

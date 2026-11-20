@@ -187,7 +187,7 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
   const openInBrowser = (a: Artifact): void => {
     void window.harness.files.read(project.id, a.path).then(async (r) => {
       if (!r.ok) return
-      const shown = await window.harness.browser.open(r.data.url)
+      const shown = await window.harness.browser.open(r.data.url, project.id)
       if (shown.ok && shown.data) set('tab', 'browser')
       say(`Opened ${a.name} in ${shown.ok && !shown.data ? 'your default browser' : 'the browser'}`)
     })

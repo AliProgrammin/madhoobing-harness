@@ -19,6 +19,8 @@ interface State {
   view: View
   filter: string | null
   milestoneFilters: Record<string, string[]>
+  /** Last known browser URL per project, so switching projects restores the bar cleanly. */
+  browserUrls: Record<string, string>
   openLane: string | null
   palette: boolean
   creating: boolean
@@ -45,6 +47,7 @@ interface State {
   /** A toast for a refusal or an error. */
   warn: (message: string, action?: ToastAction) => void
   pollPanes: () => Promise<void>
+  setBrowserUrl: (projectId: string, url: string) => void
   openInBrowser: (url: string, projectId?: string) => Promise<void>
   openFile: (rel: string, projectId?: string, line?: number) => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
@@ -81,6 +84,7 @@ export const useStore = create<State>((set, get) => ({
   view: 'lanes',
   filter: null,
   milestoneFilters: {},
+  browserUrls: {},
   openLane: null,
   palette: false,
   creating: false,
@@ -153,13 +157,16 @@ export const useStore = create<State>((set, get) => ({
     } finally { pollingPanes = false }
   },
 
+  setBrowserUrl: (projectId, url) =>
+    set((s) => (s.browserUrls[projectId] === url ? {} : { browserUrls: { ...s.browserUrls, [projectId]: url } })),
+
   /** A page belongs in the app's own browser, not in whichever browser the agent happened
    *  to launch. Opening one lands you in the project it belongs to. */
   openInBrowser: async (url, projectId) => {
-    const r = await window.harness.browser.open(url)
+    const target = projectId ?? get().openId ?? undefined
+    const r = await window.harness.browser.open(url, target)
     if (!r.ok) return get().warn(r.error)
     if (!r.data) return get().say('Opened in your default browser')
-    const target = projectId ?? get().openId
     if (target && target !== get().openId) await get().open(target, 'browser')
     else set({ tab: 'browser' })
   },

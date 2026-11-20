@@ -9,6 +9,7 @@ import { BrowserPanel } from './BrowserPanel'
 import { Dock } from './Dock'
 import { UpdateHarness } from './UpdateHarness'
 import { SourceControl } from './SourceControl'
+import { ChangesPanel, markAllChangesSeen, seenChangeIds } from './ChangesPanel'
 import type { Project } from '@shared/types'
 import { waitsOnYou } from '@shared/attention'
 import { storedFold, storeFold, type Fold } from '../fold'
@@ -35,6 +36,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const state = states[project.id]
   const handy = state?.handy
   const [notes, setNotes] = useState(false)
+  const [showChanges, setShowChanges] = useState(false)
+  const [seenChanges, setSeenChanges] = useState<Set<string>>(() => seenChangeIds(project.id))
   // On a phone the terminal and the panel take turns; on the desktop this is never read.
   const [dock, setDock] = useState(false)
   const [source, setSource] = useState(false)
@@ -54,7 +57,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   }
   useEffect(() => {
     setNotes(false)
+    setShowChanges(false)
     setSource(false)
+    setSeenChanges(seenChangeIds(project.id))
   }, [project.id])
   const show = (key: Tab): void => {
     set('tab', key)
@@ -62,12 +67,16 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   }
   const open = (state?.tickets ?? []).filter((t) => t.status !== 'done').length
   const review = waitsOnYou(project, state)
+  const changes = state?.changes ?? []
+  const unseenChanges = changes.filter((c) => !seenChanges.has(c.id))
+  const unreportedChanges = unseenChanges.filter((c) => !c.reported)
+  const changesBadge = unreportedChanges.length > 0 ? unreportedChanges.length : unseenChanges.length
 
   // The embedded browser is a native view laid over this window, so it has to be told
   // to get out of the way the moment another panel is showing.
   useEffect(() => {
-    if (tab !== 'browser') void window.harness.preview.hide()
-  }, [tab])
+    if (tab !== 'browser') void window.harness.preview.hide(project.id)
+  }, [tab, project.id])
 
   return (
     <div className="pj" data-show={dock ? 'dock' : 'panel'} data-source={source || undefined}>
@@ -124,6 +133,18 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             </span>
           )}
           <button
+            className="tab changes-toggle"
+            aria-pressed={showChanges}
+            title="Recent behavior changes"
+            onClick={() => setShowChanges(!showChanges)}
+          >
+            <Icon name="pulse" size={13} />
+            <span>Changes</span>
+            {changes.length > 0 && changesBadge > 0 && (
+              <span className={`badge${unreportedChanges.length > 0 ? ' badge-hot' : ''}`}>{changesBadge}</span>
+            )}
+          </button>
+          <button
             className="iconbtn"
             aria-pressed={notes}
             title="What you need to try this project"
@@ -151,6 +172,16 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             Terminal
           </button>
         </div>
+
+        {showChanges && (
+          <ChangesPanel
+            changes={changes}
+            projectId={project.id}
+            seenIds={seenChanges}
+            onMarkAllSeen={() => setSeenChanges(markAllChangesSeen(project.id, changes.map((c) => c.id)))}
+            onClose={() => setShowChanges(false)}
+          />
+        )}
 
         {notes && handy && (
           <HandyPanel handy={handy} projectId={project.id} onClose={() => setNotes(false)} />

@@ -40,6 +40,10 @@ it('polls board paths only and receives a handoff created after startup', async 
   await fs.writeFile(path.join(root, '.factory/state/ready.json'), '[]')
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
   send.mockClear()
+  // changes.json feeds the What Changed strip, so writing it refreshes the project live.
+  await fs.writeFile(path.join(root, '.factory/changes.json'), JSON.stringify({ version: 1, entries: [] }))
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
+  send.mockClear()
   // The address is handed over before its server listens, as the plan-review skill does: the
   // page opens only once the port takes a connection.
   const server = http.createServer((_q, r) => r.end('plan'))
@@ -54,7 +58,7 @@ it('polls board paths only and receives a handoff created after startup', async 
   await new Promise((r) => setTimeout(r, 1500))
   expect(openUrl).not.toHaveBeenCalled()
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
-  await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith(url), { timeout: 2500 })
+  await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith(url, 'probe'), { timeout: 2500 })
   expect(send).toHaveBeenCalledWith('project:openUrl', { projectId: 'probe', url, outside: false })
   server.close()
 }, 10_000)
@@ -72,7 +76,7 @@ it('tells the page when the host sent a handed-over page to the default browser'
   const url = 'file:///tmp/page.html'
   await fs.writeFile(path.join(root, '.factory/state/browser.url'), url)
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:openUrl', { projectId: 'probe', url, outside: true }), { timeout: 2500 })
-  expect(openUrl).toHaveBeenCalledWith(url)
+  expect(openUrl).toHaveBeenCalledWith(url, 'probe')
 }, 10_000)
 
 it('tracks tickets/done and tickets/cancelled by directory mtime without polling their files', async () => {

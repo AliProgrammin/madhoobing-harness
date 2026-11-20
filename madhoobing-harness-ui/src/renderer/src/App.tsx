@@ -56,8 +56,12 @@ export function App(): React.JSX.Element {
 
   useEffect(
     () =>
-      window.harness.on('preview:open', () => {
-        if (useStore.getState().openId) useStore.getState().set('tab', 'browser')
+      window.harness.on('preview:open', (payload?: string | { projectId?: string; url?: string }) => {
+        const pid = typeof payload === 'object' && payload ? payload.projectId : undefined
+        const u = typeof payload === 'string' ? payload : payload?.url
+        const s = useStore.getState()
+        if (pid && pid !== 'default' && u) s.setBrowserUrl(pid, u)
+        if (s.openId && (!pid || pid === 'default' || pid === s.openId)) s.set('tab', 'browser')
       }),
     [],
   )

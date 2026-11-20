@@ -124,7 +124,7 @@ export function Dock({
       scrollback: 0,
       // OSC 8 links - the ones a program marks up itself - go the same way.
       linkHandler: {
-        activate: (_e, uri) => void window.harness.browser.open(uri),
+        activate: (_e, uri) => void window.harness.browser.open(uri, project.id),
         allowNonHttpProtocols: false,
       },
     })
@@ -136,7 +136,7 @@ export function Dock({
     terminal.loadAddon(
       new WebLinksAddon((event, uri) => {
         event.preventDefault()
-        void window.harness.browser.open(uri)
+        void window.harness.browser.open(uri, project.id)
       }),
     )
     terminal.open(host.current)

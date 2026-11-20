@@ -140,18 +140,18 @@ export function makeApi(call: Call, on: On, platform: string) {
       startAgent: (paneId: string, kind: string) => call<void>('herdr:startAgent', paneId, kind),
     },
     preview: {
-      show: (bounds: { x: number; y: number; width: number; height: number }, url: string) =>
-        call<boolean>('preview:show', bounds, url),
-      hide: () => call<boolean>('preview:hide'),
-      navigate: (url: string) => call<boolean>('preview:navigate', url),
-      reload: () => call<boolean>('preview:reload'),
-      back: () => call<boolean>('preview:back'),
-      devtools: () => call<boolean>('preview:devtools'),
-      console: () => call<{ level: string; text: string; source: string; line: number }[]>('preview:console'),
-      current: () => call<string>('preview:current'),
-      clear: () => call<boolean>('preview:clear'),
+      show: (bounds: { x: number; y: number; width: number; height: number }, urlOrProjectId = '', projectId?: string) =>
+        call<boolean>('preview:show', bounds, urlOrProjectId, projectId),
+      hide: (projectId?: string) => call<boolean>('preview:hide', projectId),
+      navigate: (url: string, projectId?: string) => call<boolean>('preview:navigate', url, projectId),
+      reload: (projectId?: string) => call<boolean>('preview:reload', projectId),
+      back: (projectId?: string) => call<boolean>('preview:back', projectId),
+      devtools: (projectId?: string) => call<boolean>('preview:devtools', projectId),
+      console: (projectId?: string) => call<{ level: string; text: string; source: string; line: number }[]>('preview:console', projectId),
+      current: (projectId?: string) => call<string>('preview:current', projectId),
+      clear: (projectId?: string) => call<boolean>('preview:clear', projectId),
       /** The page's own zoom factor after the move, or now when no move is given. */
-      zoom: (move?: ZoomMove) => call<number>('preview:zoom', move),
+      zoom: (move?: ZoomMove, projectId?: string) => call<number>('preview:zoom', move, projectId),
     },
     platform,
     terminal: {
@@ -179,7 +179,7 @@ export function makeApi(call: Call, on: On, platform: string) {
     browser: {
       outside: () => call<boolean>('browser:outside'),
       setOutside: (on: boolean) => call<boolean>('browser:setOutside', on),
-      open: (url: string) => call<boolean>('browser:open', url),
+      open: (url: string, projectId?: string) => call<boolean>('browser:open', url, projectId),
     },
     theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
     on,

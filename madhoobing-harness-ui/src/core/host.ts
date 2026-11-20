@@ -15,7 +15,7 @@ export interface Host {
   send(channel: string, payload?: unknown): void
   /** Open a url where the user chose: the app's browser panel, or the default browser of
    *  the machine. The answer is true when the page went to the panel. */
-  openUrl(url: string): boolean | Promise<boolean>
+  openUrl(url: string, projectId?: string): boolean | Promise<boolean>
 }
 
 let current: Host | null = null

@@ -123,6 +123,22 @@ export interface ProjectState {
   waiting?: Waiting[]
   /** The review-gates skill is installed. Only then a ticket in review waits on the user. */
   gates?: boolean
+  /** Plain-English behavior changes read from `.factory/changes.json`, newest first. */
+  changes?: ChangeEntry[]
+}
+
+export type ChangeStatus = 'live' | 'built' | 'blocked'
+
+/** One entry of `.factory/changes.json`: a user-visible behavior change recorded by an agent. */
+export interface ChangeEntry {
+  id: string
+  title: string
+  behavior: string
+  where: string
+  status: ChangeStatus
+  date: string
+  reported: boolean
+  session?: string
 }
 
 /** One entry of `waiting` in `factory status --json`. `item` is a ticket id or a question

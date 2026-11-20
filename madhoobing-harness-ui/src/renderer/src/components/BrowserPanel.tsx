@@ -16,29 +16,48 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   // steps aside and comes back when it closes.
   const covered = useStore((s) => s.palette || s.creating || s.modal)
   const slot = useRef<HTMLDivElement>(null)
-  const [url, setUrl] = useState('')
-  const [typed, setTyped] = useState('')
+  const initialUrl = useStore.getState().browserUrls[project.id] ?? ''
+  const [url, setUrl] = useState(initialUrl)
+  const [typed, setTyped] = useState(initialUrl)
   const [lines, setLines] = useState<Line[]>([])
   const [showConsole, setShowConsole] = useState(true)
   /** The page's own zoom. The host holds it, so the keys and the wheel on the page
    *  move this percent as well as the buttons do. */
   const [zoom, setZoom] = useState(1)
   const frame = useRef<HTMLIFrameElement>(null)
-  const at = useRef('')
-  const past = useRef<string[]>([])
+  const at = useRef(initialUrl)
+  const pastByProject = useRef(new Map<string, string[]>())
 
   /** Where the frame is. Project pages and previews come from the content origin, another
    *  origin, so the frame's own location is closed to us: this is the url it was sent to,
    *  or the one the server saw it follow. */
   const shown = useRef('')
 
+  const pastFor = (id: string): string[] => {
+    let list = pastByProject.current.get(id)
+    if (!list) {
+      list = []
+      pastByProject.current.set(id, list)
+    }
+    return list
+  }
+
   /** The bar and the frame follow a url. The frame's src is set by hand: React setting it
    *  again would reload a page the frame reached by itself. */
   const land = (u: string, remember = true): void => {
-    if (remember && at.current && u !== at.current) past.current.push(at.current)
+    if (!u) {
+      at.current = ''
+      shown.current = ''
+      setUrl('')
+      setTyped('')
+      if (frame.current && frame.current.src !== 'about:blank') frame.current.src = 'about:blank'
+      return
+    }
+    if (remember && at.current && u !== at.current) pastFor(project.id).push(at.current)
     at.current = u
     setUrl(u)
     setTyped(u)
+    useStore.getState().setBrowserUrl(project.id, u)
     const f = frame.current
     const full = new URL(u, location.href).href
     if (f && shown.current !== full) {
@@ -50,7 +69,8 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   /** A link followed inside the frame: the server saw the frame ask for the page, and says
    *  where it went. */
   const followed = (): void => {
-    void window.harness.preview.current().then((r) => {
+    const id = project.id
+    void window.harness.preview.current(id).then((r) => {
       if (!r.ok || !r.data || r.data === at.current) return
       shown.current = new URL(r.data, location.href).href
       land(r.data)
@@ -58,13 +78,14 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
   }
 
   useEffect(() => {
+    const id = project.id
     const place = (): void => {
       const el = slot.current
       if (!el || covered) return
       const r = el.getBoundingClientRect()
-      void window.harness.preview.show({ x: r.x, y: r.y, width: r.width, height: r.height }, '')
+      void window.harness.preview.show({ x: r.x, y: r.y, width: r.width, height: r.height }, id)
     }
-    if (covered) void window.harness.preview.hide()
+    if (covered) void window.harness.preview.hide(id)
     else place()
     const ro = new ResizeObserver(place)
     if (slot.current) ro.observe(slot.current)
@@ -72,51 +93,82 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
     return () => {
       ro.disconnect()
       window.removeEventListener('resize', place)
-      void window.harness.preview.hide()
+      void window.harness.preview.hide(id)
     }
-  }, [showConsole, covered])
+  }, [project.id, showConsole, covered])
 
   useEffect(() => {
+    const id = project.id
+    let live = true
     const pull = async (): Promise<void> => {
-      const r = await window.harness.preview.console()
-      if (r.ok) setLines(r.data)
+      const r = await window.harness.preview.console(id)
+      if (live && r.ok) setLines(r.data)
     }
     void pull()
-    return window.harness.on('preview:console', () => void pull())
-  }, [])
-
-  useEffect(() => window.harness.on('preview:url', (u: string) => land(u)), [])
+    const off = window.harness.on('preview:console', (payload?: number | { projectId?: string; count: number }) => {
+      const pid = typeof payload === 'object' && payload ? payload.projectId : undefined
+      if (pid && pid !== 'default' && pid !== id) return
+      void pull()
+    })
+    return () => {
+      live = false
+      off()
+    }
+  }, [project.id])
 
   useEffect(() => {
-    void window.harness.preview.zoom().then((r) => r.ok && setZoom(r.data))
+    const id = project.id
+    return window.harness.on('preview:url', (payload: string | { projectId?: string; url: string }) => {
+      const u = typeof payload === 'string' ? payload : payload?.url ?? ''
+      const pid = typeof payload === 'string' ? undefined : payload?.projectId
+      if (pid && pid !== 'default') useStore.getState().setBrowserUrl(pid, u)
+      if (pid && pid !== 'default' && pid !== id) return
+      land(u)
+    })
+  }, [project.id])
+
+  useEffect(() => {
+    void window.harness.preview.zoom(undefined, project.id).then((r) => r.ok && setZoom(r.data))
     return window.harness.on('preview:zoom', (z: number) => setZoom(z))
-  }, [])
+  }, [project.id])
 
   // The page can already be loaded before this panel exists - an agent handing a url over
-  // opens it, then this mounts. Ask what is showing rather than assuming a default.
+  // opens it, then this mounts. Ask what is showing for THIS project rather than assuming
+  // another project's address.
   useEffect(() => {
-    void window.harness.preview.current().then((r) => {
-      if (r.ok && r.data) land(r.data, false)
+    const id = project.id
+    let live = true
+    const remembered = useStore.getState().browserUrls[id] ?? ''
+    if (remembered) land(remembered, false)
+    else land('', false)
+    void window.harness.preview.current(id).then((r) => {
+      if (!live || !r.ok) return
+      if (r.data) land(r.data, false)
+      else if (!remembered) land('', false)
     })
-  }, [])
+    return () => {
+      live = false
+    }
+  }, [project.id])
 
   const go = (target: string): void => {
     const full = /^[a-z]+:\/\//i.test(target) || target.startsWith('file://') || target.startsWith('/') ? target : `http://${target}`
     setUrl(full)
-    void window.harness.preview.navigate(full)
+    useStore.getState().setBrowserUrl(project.id, full)
+    void window.harness.preview.navigate(full, project.id)
   }
 
   const back = (): void => {
-    if (!web) return void window.harness.preview.back()
-    const prev = past.current.pop()
+    if (!web) return void window.harness.preview.back(project.id)
+    const prev = pastFor(project.id).pop()
     if (!prev) return
     land(prev, false)
-    void window.harness.preview.navigate(prev)
+    void window.harness.preview.navigate(prev, project.id)
   }
 
   const reload = (): void => {
     setLines([])
-    if (!web) return void window.harness.preview.reload()
+    if (!web) return void window.harness.preview.reload(project.id)
     const f = frame.current
     if (!f) return
     try {
@@ -164,13 +216,13 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
           />
         </form>
         <div className="br-zoom">
-          <button className="iconbtn" title="Zoom out" onClick={() => void window.harness.preview.zoom('out')}>
+          <button className="iconbtn" title="Zoom out" onClick={() => void window.harness.preview.zoom('out', project.id)}>
             <Icon name="minus" size={14} />
           </button>
-          <button className="br-zoom-pct" title="Reset to 100%" onClick={() => void window.harness.preview.zoom('reset')}>
+          <button className="br-zoom-pct" title="Reset to 100%" onClick={() => void window.harness.preview.zoom('reset', project.id)}>
             {Math.round(zoom * 100)}%
           </button>
-          <button className="iconbtn" title="Zoom in" onClick={() => void window.harness.preview.zoom('in')}>
+          <button className="iconbtn" title="Zoom in" onClick={() => void window.harness.preview.zoom('in', project.id)}>
             <Icon name="plus" size={14} />
           </button>
         </div>
@@ -189,7 +241,7 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
           <Icon name="send" size={12} />
           Send errors
         </button>
-        <button className="btn btn-sm btn-ghost" onClick={() => void window.harness.preview.devtools()}>
+        <button className="btn btn-sm btn-ghost" onClick={() => void window.harness.preview.devtools(project.id)}>
           Devtools
         </button>
       </div>
@@ -233,7 +285,7 @@ export function BrowserPanel({ project }: { project: Project }): React.JSX.Eleme
               className="btn btn-sm btn-ghost"
               onClick={() => {
                 setLines([])
-                void window.harness.preview.clear()
+                void window.harness.preview.clear(project.id)
               }}
             >
               Clear

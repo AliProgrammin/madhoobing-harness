@@ -25,7 +25,7 @@ export function watch(id: string, root: string): void {
   // archived ticket trees can be large, so done/ and cancelled/ are excluded from
   // per-file polling and tracked by their directory mtime instead.
   const factory = path.join(root, '.factory')
-  const inputs = new Set(['tickets', 'milestones', 'memory.md', 'verify.md', 'credentials.md', 'config', 'progress.md', 'version', 'cli.mjs', 'state'])
+  const inputs = new Set(['tickets', 'milestones', 'memory.md', 'verify.md', 'credentials.md', 'changes.json', 'changes.md', 'config', 'progress.md', 'version', 'cli.mjs', 'state'])
   const w = chokidar.watch(factory, {
     ignoreInitial: true,
     depth: 4,
@@ -90,7 +90,7 @@ async function takeHandoff(changed: string, handoff: string, projectId: string):
   }
   if (!/^https?:\/\/|^file:\/\//.test(url)) return
   await listening(url)
-  const outside = !(await host().openUrl(url))
+  const outside = !(await host().openUrl(url, projectId))
   host().send('project:openUrl', { projectId, url, outside })
 }
 

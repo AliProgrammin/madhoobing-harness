@@ -83,7 +83,7 @@ export function BoardPanel({ project }: { project: Project }): React.JSX.Element
     if (!r.ok) return warn(r.error)
     if (r.data.kind === 'design') {
       setDetail(null)
-      const shown = await window.harness.browser.open(r.data.url)
+      const shown = await window.harness.browser.open(r.data.url, project.id)
       if (shown.ok && shown.data) set('tab', 'browser')
       else if (shown.ok) say('Opened in your default browser')
       return

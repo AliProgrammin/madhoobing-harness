@@ -23,6 +23,7 @@ import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
 import { stepZoom, withFrameZoom, type ZoomMove } from '../shared/zoom.js'
 import { PLANNOTATOR_COOKIES } from '../shared/plannotator.js'
+import { PreviewManager, parseShowArgs } from '../shared/preview.js'
 import { AuthStore, RateLimit, Sessions } from './auth.js'
 import { loginPage, setupPage } from './pages.js'
 
@@ -107,21 +108,29 @@ function absolute(bases: Bases, url: string): string {
 /* ── the host ──────────────────────────────────────────────────────────── */
 // Each socket keeps the files and preview origins its browser reaches.
 const sockets = new Map<WebSocket, Bases>()
+function localize(bases: Bases, payload: unknown): unknown {
+  if (typeof payload === 'string') return absolute(bases, payload)
+  if (payload && typeof payload === 'object' && 'url' in payload && typeof (payload as { url?: unknown }).url === 'string') {
+    return { ...(payload as Record<string, unknown>), url: absolute(bases, (payload as { url: string }).url) }
+  }
+  return payload
+}
+
 function broadcast(event: string, payload?: unknown): void {
   for (const [s, bases] of sockets) {
-    const value = typeof payload === 'string' ? absolute(bases, payload) : payload
+    const value = localize(bases, payload)
     if (s.readyState === s.OPEN) s.send(JSON.stringify({ event, payload: value }))
   }
 }
 
-/** Where the browser tab is meant to be: the page keeps a frame on it. A project's own
+/** Where the browser tab is meant to be, per project: the page keeps a frame on it. A project's own
  *  dev server lives on the VM, so `http://localhost:<port>/x` is rewritten to
  *  `/<token>/preview/<port>/x` on the preview origin and proxied, which is how a phone
  *  reaches it. `told` is every port the app was told about this way - by a handoff from a
  *  project in the folder, or by the signed-in user in the address bar - and the only ports
  *  the proxy serves. A port that appears only in a request url is refused, and so are this
  *  server's own three ports. */
-let previewUrl = ''
+const previews = new PreviewManager<null>()
 const told = new Set<number>()
 /** The zoom of the page in the Browser tab. The page scales its frame by it; the browser's
  *  own zoom still covers the whole app. */
@@ -144,10 +153,13 @@ function contentPath(url: string): string {
   return `${PREVIEW_PREFIX}/preview/${port}${local[2] || '/'}`
 }
 
-function openInPreview(url: string): boolean {
-  previewUrl = contentPath(url)
-  broadcast('preview:open', previewUrl)
-  broadcast('preview:url', previewUrl)
+function openInPreview(url: string, projectId?: string): boolean {
+  const id = previews.resolve(projectId)
+  const stored = contentPath(url)
+  previews.setUrl(id, stored)
+  if (projectId) previews.setActive(id)
+  broadcast('preview:open', { projectId: id, url: stored })
+  broadcast('preview:url', { projectId: id, url: stored })
   return true
 }
 
@@ -266,21 +278,23 @@ function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string
       await servable((await project(id)).path, rel)
       return fileUrl(base, id, rel)
     },
-    'preview:show': (_bounds: unknown, url: string) => {
-      if (url && contentPath(url) !== previewUrl) openInPreview(url)
+    'preview:show': (_bounds: unknown, urlOrProjectId = '', projectId?: string) => {
+      const parsed = parseShowArgs(urlOrProjectId, projectId)
+      const id = previews.setActive(parsed.projectId)
+      if (parsed.url && contentPath(parsed.url) !== previews.getUrl(id)) openInPreview(parsed.url, id)
       return true
     },
     'preview:hide': () => true,
     // The web has one browser, the one the page is in: a page always goes to the panel.
-    'browser:open': (url: string) => openInPreview(url),
-    'preview:navigate': (url: string) => {
-      openInPreview(url)
+    'browser:open': (url: string, projectId?: string) => openInPreview(url, projectId),
+    'preview:navigate': (url: string, projectId?: string) => {
+      openInPreview(url, projectId)
       return true
     },
     'preview:reload': () => true,
     'preview:back': () => true,
     'preview:console': () => [],
-    'preview:current': () => absolute(bases, previewUrl),
+    'preview:current': (projectId?: string) => absolute(bases, previews.getUrl(projectId)),
     'preview:clear': () => true,
     'preview:zoom': (move?: ZoomMove) => {
       if (!move) return previewZoom
@@ -468,7 +482,7 @@ function proxy(req: http.IncomingMessage, res: http.ServerResponse, port: number
  *  another origin, so the app cannot read where it is; the app asks `preview:current`. */
 function followed(req: http.IncomingMessage, url: string): void {
   if (req.method === 'GET' && req.headers['sec-fetch-dest'] === 'iframe' && req.headers['sec-fetch-mode'] === 'navigate')
-    previewUrl = url
+    previews.setUrl(previews.active, url)
 }
 
 /** `/preview/<port>/<path>` after the token: the port must be one the app was told about. */

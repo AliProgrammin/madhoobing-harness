@@ -14,6 +14,7 @@ import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
 import { stepZoom, toWindowRect, wheelStep, withFrameZoom, zoomKey, type ZoomMove } from '../shared/zoom.js'
 import { PLANNOTATOR_COOKIES } from '../shared/plannotator.js'
+import { MAX_PREVIEW_VIEWS, PreviewManager, parseShowArgs } from '../shared/preview.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
 const DEV = !!process.env.ELECTRON_RENDERER_URL
@@ -62,7 +63,10 @@ function toRenderer(channel: string, payload?: unknown): void {
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
   win.webContents.send(channel, payload)
 }
-let preview: WebContentsView | null = null
+const previews = new PreviewManager<WebContentsView>(MAX_PREVIEW_VIEWS)
+/** The view currently attached to `win.contentView`. Hidden projects' views stay alive in
+ *  `previews` while detached so switching projects preserves live pages without reloading. */
+let attachedView: WebContentsView | null = null
 /** Where the Browser panel last put the view. A view made later starts there. */
 let previewBounds = { x: 0, y: 0, width: 0, height: 0 }
 /** True while the Artifacts view shows an artifact that it zooms itself. */
@@ -119,6 +123,21 @@ function createWindow(): void {
   // Copy and Select All, plus Paste and Cut inside a field.
   attachContextMenu(win.webContents, {})
 
+  win.on('closed', () => {
+    // On macOS the app stays alive after its window closes. Dispose live views while keeping
+    // remembered URLs so a fresh window later reloads each project cleanly (B077).
+    for (const [id, view] of previews.allViews()) {
+      previews.deleteView(id)
+      if (isAlive(view)) {
+        const current = view.webContents.getURL()
+        if (current && current !== 'about:blank') previews.setUrl(id, current)
+        view.webContents.close()
+      }
+    }
+    attachedView = null
+    win = null
+  })
+
   if (DEV) void win.loadURL(process.env.ELECTRON_RENDERER_URL!)
   else void win.loadFile(path.join(dir, '../renderer/index.html'))
 }
@@ -139,14 +158,9 @@ function attachContextMenu(wc: WebContents, ctx: MenuContext): void {
 }
 
 /* ── the embedded browser ──────────────────────────────────────────────────
-   A real Chromium view on its own partition, laid over the renderer at the rect
-   the Browser panel reports. Its console is readable, which is the point: the
-   agent gets told what actually broke instead of being asked to guess. */
-const consoleLog: { level: string; text: string; source: string; line: number }[] = []
-/** Where the browser is meant to be. A load takes a moment, so asking the view what it is
- *  showing right after a navigation still answers about:blank - and the panel that just
- *  mounted would believe it. */
-let previewUrl = ''
+   One real Chromium view per project on its own partition, laid over the renderer
+   at the rect the Browser panel reports. Up to MAX_PREVIEW_VIEWS live views stay
+   alive across project switches (LRU eviction of hidden views preserves URLs). */
 /** The page's own zoom, apart from the app's. Chromium keeps a zoom per site, so the view is
  *  set to this again on each navigation: the level stays as the user moves between sites. */
 let previewZoom = 1
@@ -154,29 +168,62 @@ let previewZoom = 1
 let wheelPending = 0
 let wheelAt = 0
 
-function zoomPreview(move: ZoomMove): number {
+function isAlive(view: WebContentsView): boolean {
+  const page = view.webContents as WebContents | undefined
+  return !!page && !page.isDestroyed()
+}
+
+function detachView(view: WebContentsView): void {
+  if (win && !win.isDestroyed() && win.contentView.children.includes(view)) {
+    win.contentView.removeChildView(view)
+  }
+  if (attachedView === view) attachedView = null
+}
+
+function attachView(view: WebContentsView, bounds: { x: number; y: number; width: number; height: number }): void {
+  if (!win || win.isDestroyed()) return
+  if (attachedView && attachedView !== view) detachView(attachedView)
+  for (const child of [...win.contentView.children]) {
+    if (child !== view) win.contentView.removeChildView(child)
+  }
+  if (!win.contentView.children.includes(view)) win.contentView.addChildView(view)
+  attachedView = view
+  view.setBounds(bounds)
+}
+
+function disposeView(id: string, view: WebContentsView): void {
+  if (isAlive(view)) {
+    const current = view.webContents.getURL()
+    if (current && current !== 'about:blank') previews.setUrl(id, current)
+  }
+  detachView(view)
+  if (isAlive(view)) view.webContents.close()
+}
+
+function zoomPreview(move: ZoomMove, projectId?: string): number {
   previewZoom = stepZoom(previewZoom, move)
-  preview?.webContents.setZoomFactor(previewZoom)
+  const target = previews.getView(projectId) ?? attachedView
+  if (target && isAlive(target)) target.webContents.setZoomFactor(previewZoom)
   toRenderer('preview:zoom', previewZoom)
   return previewZoom
 }
 
-function ensurePreview(): WebContentsView {
-  // On macOS the app lives on after its window closes, and a new window opens later. The view
-  // of the closed window is not in the new one, so a new window gets a new view (B077).
+function ensurePreview(projectId?: string, opts?: { attach?: boolean }): WebContentsView {
+  // On macOS the app lives on after its window closes, and a new window opens later.
   // A page can also close itself (`window.close()`), as a plan page does after the answer.
   // Electron then destroys the page of the view, and `webContents` of the view is undefined:
-  // that view is dead and stays in the window as a white box (B078). So a view is good only
-  // while its page lives and the current window holds it. Each other view goes away.
-  const old = preview
+  // that view is dead and stays in the window as a white box (B078).
+  const id = previews.resolve(projectId)
+  const shouldAttach = opts?.attach ?? id === previews.active
+  const old = previews.getView(id)
   if (old) {
-    const page = old.webContents as WebContents | undefined
-    const alive = !!page && !page.isDestroyed()
-    const held = !!win && !win.isDestroyed() && win.contentView.children.includes(old)
-    if (alive && held) return old
-    preview = null
-    if (held) win!.contentView.removeChildView(old)
-    if (alive) page.close()
+    if (isAlive(old)) {
+      previews.touch(id)
+      if (shouldAttach) attachView(old, previewBounds)
+      return old
+    }
+    previews.deleteView(id)
+    detachView(old)
   }
   const view = new WebContentsView({
     webPreferences: {
@@ -188,16 +235,21 @@ function ensurePreview(): WebContentsView {
       preload: path.join(dir, '../preload/preview.cjs'),
     },
   })
-  preview = view
-  view.setBounds(previewBounds)
+  const evicted = previews.setView(id, view)
+  for (const item of evicted) disposeView(item.id, item.view)
   // The page closed itself: take the dead view out at once and say so. The next load makes
   // a new view.
   view.webContents.once('destroyed', () => {
-    if (preview !== view) return
-    preview = null
-    if (win && !win.isDestroyed() && win.contentView.children.includes(view)) win.contentView.removeChildView(view)
-    consoleLog.push({ level: 'info', text: 'The page closed itself. Reload, or load an address, to open a page again.', source: '', line: 0 })
-    toRenderer('preview:console', consoleLog.length)
+    if (previews.getView(id) !== view) return
+    previews.deleteView(id)
+    detachView(view)
+    const count = previews.pushLog(id, {
+      level: 'info',
+      text: 'The page closed itself. Reload, or load an address, to open a page again.',
+      source: '',
+      line: 0,
+    })
+    toRenderer('preview:console', { projectId: id, count })
   })
   // A pinch magnifies the spot under the fingers. Electron turns that off unless asked.
   void view.webContents.setVisualZoomLevelLimits(1, 5)
@@ -213,21 +265,20 @@ function ensurePreview(): WebContentsView {
     // Electron warns the embedding app about the preview's own CSP. That is about this
     // container, not about the page being reviewed, so it stays out of the user's console.
     if (message.startsWith('%cElectron Security Warning')) return
-    consoleLog.push({
+    const count = previews.pushLog(id, {
       level: LEVELS[level] ?? 'log',
       text: message,
       source: sourceId?.split('/').pop() || '',
       line,
     })
-    if (consoleLog.length > 400) consoleLog.shift()
-    toRenderer('preview:console', consoleLog.length)
+    toRenderer('preview:console', { projectId: id, count })
   })
   // about:blank is what a fresh view reports before its real load lands. Reporting it
   // would overwrite the address bar with the wrong answer a moment before the right one.
   view.webContents.on('did-navigate', (_e, url) => {
     if (!url || url === 'about:blank') return
-    previewUrl = url
-    toRenderer('preview:url', url)
+    previews.setUrl(id, url)
+    toRenderer('preview:url', { projectId: id, url })
     view.webContents.setZoomFactor(previewZoom)
   })
   // Cmd +, Cmd - and Cmd 0 (Ctrl elsewhere) zoom the page while it has focus. Stopping the key
@@ -239,13 +290,13 @@ function ensurePreview(): WebContentsView {
     const move = zoomKey(input.key)
     if (!move) return
     event.preventDefault()
-    zoomPreview(move)
+    zoomPreview(move, id)
   })
   // A page that does not load, or a page process that dies, leaves a blank view. Say why in
   // the console of the panel. A dead page process gets one reload.
   const said = (text: string): void => {
-    consoleLog.push({ level: 'error', text, source: '', line: 0 })
-    toRenderer('preview:console', consoleLog.length)
+    const count = previews.pushLog(id, { level: 'error', text, source: '', line: 0 })
+    toRenderer('preview:console', { projectId: id, count })
   }
   view.webContents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
     // -3 is a load that a newer navigation replaced.
@@ -254,9 +305,10 @@ function ensurePreview(): WebContentsView {
   let revived = 0
   view.webContents.on('render-process-gone', (_e, details) => {
     said(`The page process stopped: ${details.reason}`)
-    if (Date.now() - revived > 10_000 && previewUrl) {
+    const remembered = previews.getUrl(id)
+    if (Date.now() - revived > 10_000 && remembered) {
       revived = Date.now()
-      void view.webContents.loadURL(previewUrl)
+      void view.webContents.loadURL(remembered)
     }
   })
   view.setBackgroundColor('#ffffff')
@@ -274,35 +326,39 @@ function ensurePreview(): WebContentsView {
     onForward: () => wc.navigationHistory.goForward(),
     onReload: () => wc.reload(),
     onCopyLink: (url) => clipboard.writeText(url),
-    onOpenLink: (url) => openInPreview(url),
+    onOpenLink: (url) => openInPreview(url, id),
   })
-  win?.contentView.addChildView(view)
+  if (shouldAttach) attachView(view, previewBounds)
   return view
 }
 
-/** Show a url in the app's browser panel and put the panel in front of it. */
-function openInPreview(url: string): void {
-  consoleLog.length = 0
-  previewUrl = url
-  void ensurePreview().webContents.loadURL(url)
-  toRenderer('preview:open', url)
-  toRenderer('preview:url', url)
+/** Show a url in the app's browser panel for `projectId` (or the active project). */
+function openInPreview(url: string, projectId?: string): void {
+  const id = previews.resolve(projectId)
+  previews.clearLogs(id)
+  previews.setUrl(id, url)
+  const attach = id === previews.active || !attachedView
+  const view = ensurePreview(id, { attach })
+  void view.webContents.loadURL(url)
+  toRenderer('preview:open', { projectId: id, url })
+  toRenderer('preview:url', { projectId: id, url })
 }
 
 /** Open a url where the user chose. A web page or a local file can go to the default browser
  *  of the machine; every other address stays in the app. True: the page went to the panel. */
-async function openUrl(url: string): Promise<boolean> {
+async function openUrl(url: string, projectId?: string): Promise<boolean> {
   if (/^(https?|file):\/\//i.test(url) && (await registry.browserOutside())) {
     await shell.openExternal(url)
     return false
   }
-  openInPreview(url)
+  openInPreview(url, projectId)
   return true
 }
 
-function hidePreview(): void {
+function hidePreview(projectId?: string): void {
+  if (projectId && projectId !== previews.active) return
   previewBounds = { x: 0, y: 0, width: 0, height: 0 }
-  if (preview) preview.setBounds(previewBounds)
+  if (attachedView && isAlive(attachedView)) attachedView.setBounds(previewBounds)
 }
 
 function handle(channel: string, fn: Handler): void {
@@ -394,46 +450,56 @@ function electronHandlers(): Record<string, Handler> {
       if (!p) throw new Error('Unknown project')
       return thumbnail(await files.realInside(p.path, rel))
     },
-    'preview:show': (bounds: { x: number; y: number; width: number; height: number }, url: string) => {
-      const view = ensurePreview()
+    'preview:show': (bounds: { x: number; y: number; width: number; height: number }, urlOrProjectId = '', projectId?: string) => {
+      const parsed = parseShowArgs(urlOrProjectId, projectId)
+      const id = previews.setActive(parsed.projectId)
       // The renderer measures in CSS pixels; with the app zoomed, one of those is more or less
       // than one window pixel.
       previewBounds = toWindowRect(bounds, win?.webContents.getZoomFactor() ?? 1)
-      view.setBounds(previewBounds)
-      if (url && view.webContents.getURL() !== url) void view.webContents.loadURL(url)
+      const view = ensurePreview(id, { attach: true })
+      const targetUrl = parsed.url || previews.getUrl(id)
+      const loaded = view.webContents.getURL()
+      if (targetUrl && (!loaded || loaded === 'about:blank' || (parsed.url && loaded !== parsed.url))) {
+        previews.setUrl(id, targetUrl)
+        void view.webContents.loadURL(targetUrl)
+      }
       return true
     },
-    'preview:hide': () => {
-      hidePreview()
+    'preview:hide': (projectId?: string) => {
+      hidePreview(projectId)
       return true
     },
-    'browser:open': (url: string) => openUrl(url),
-    'preview:navigate': (url: string) => {
-      openInPreview(url)
+    'browser:open': (url: string, projectId?: string) => openUrl(url, projectId),
+    'preview:navigate': (url: string, projectId?: string) => {
+      openInPreview(url, projectId)
       return true
     },
-    'preview:reload': () => {
-      consoleLog.length = 0
-      const wc = ensurePreview().webContents
-      // A new view, made after the page closed itself, has no page to load again.
-      if (!wc.getURL() && previewUrl) void wc.loadURL(previewUrl)
+    'preview:reload': (projectId?: string) => {
+      const id = previews.resolve(projectId)
+      previews.clearLogs(id)
+      const wc = ensurePreview(id, { attach: id === previews.active }).webContents
+      // A new view, made after the page closed itself or after eviction, has no page yet.
+      const remembered = previews.getUrl(id)
+      if ((!wc.getURL() || wc.getURL() === 'about:blank') && remembered) void wc.loadURL(remembered)
       else wc.reload()
       return true
     },
-    'preview:back': () => {
-      const wc = ensurePreview().webContents
+    'preview:back': (projectId?: string) => {
+      const id = previews.resolve(projectId)
+      const wc = ensurePreview(id, { attach: id === previews.active }).webContents
       if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
       return true
     },
-    'preview:console': () => consoleLog.slice(-200),
-    'preview:current': () => previewUrl,
-    'preview:clear': () => {
-      consoleLog.length = 0
+    'preview:console': (projectId?: string) => previews.getLogs(projectId).slice(-200),
+    'preview:current': (projectId?: string) => previews.getUrl(projectId),
+    'preview:clear': (projectId?: string) => {
+      previews.clearLogs(projectId)
       return true
     },
-    'preview:zoom': (move?: ZoomMove) => (move ? zoomPreview(move) : previewZoom),
-    'preview:devtools': () => {
-      ensurePreview().webContents.openDevTools({ mode: 'detach' })
+    'preview:zoom': (move?: ZoomMove, projectId?: string) => (move ? zoomPreview(move, projectId) : previewZoom),
+    'preview:devtools': (projectId?: string) => {
+      const id = previews.resolve(projectId)
+      ensurePreview(id, { attach: id === previews.active }).webContents.openDevTools({ mode: 'detach' })
       return true
     },
     'theme:set': (mode: 'light' | 'dark' | 'system') => {
@@ -459,12 +525,13 @@ function register(): void {
   for (const [channel, fn] of Object.entries(table)) handle(channel, fn)
   // The page's preload reports each Cmd or Ctrl wheel event; a pause starts a new gesture.
   ipcMain.on('preview:wheel', (e, deltaY: number) => {
-    if (e.sender !== preview?.webContents || !Number.isFinite(deltaY)) return
+    const id = previews.findProjectByView((v) => isAlive(v) && v.webContents === e.sender)
+    if (!id || !Number.isFinite(deltaY)) return
     const now = Date.now()
     const r = wheelStep(now - wheelAt > 300 ? 0 : wheelPending, deltaY)
     wheelPending = r.pending
     wheelAt = now
-    if (r.step) zoomPreview(r.step)
+    if (r.step) zoomPreview(r.step, id)
   })
   // A path is input, never a permission: the file must sit inside the project the url
   // names, symlinks followed, or the frame gets a refusal.
