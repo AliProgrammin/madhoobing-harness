@@ -129,14 +129,14 @@ export function NewProject(): React.JSX.Element {
 
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && !busy && set('creating', false)}>
-      <div className="palette" style={{ width: 'min(580px, 92vw)' }} role="dialog" aria-label="New project">
-        <div className="pal-input" style={{ gap: 10 }}>
+      <div className="palette" style={{ width: 'min(580px, 92vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column' }} role="dialog" aria-label="New project">
+        <div className="pal-input" style={{ gap: 10, flex: 'none' }}>
           <Icon name="plus" size={15} />
           <b style={{ flex: 1, fontSize: 14.5 }}>Add a project</b>
           <span className="kbd">esc</span>
         </div>
 
-        <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 14, overflowY: 'auto', minHeight: 0 }}>
           <div className="seg">
             <button
               style={{ flex: 1, justifyContent: 'center' }}
@@ -290,7 +290,7 @@ export function NewProject(): React.JSX.Element {
           {skills.length > 0 && (
             <div>
               <div className="stat-k" style={{ marginBottom: 7 }}>Extras</div>
-              <div className="picks">
+              <div className="picks" style={{ maxHeight: 190, overflowY: 'auto', paddingRight: 4 }}>
                 {skills.map((s) => (
                   <label key={s.name} className="pick">
                     <input
