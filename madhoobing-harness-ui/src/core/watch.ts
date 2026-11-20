@@ -3,14 +3,16 @@
 // The CLI and the agent both write .factory while the app is open. Watching it is how the
 // board stays true without the user reaching for refresh.
 import path from 'node:path'
-import { promises as fsp } from 'node:fs'
+import fs, { promises as fsp } from 'node:fs'
 import net from 'node:net'
 import chokidar, { type FSWatcher } from 'chokidar'
 import { host } from './host.js'
 import { limitSeen } from './backup.js'
 
 const watchers = new Map<string, FSWatcher>()
+const archiveClosers = new Map<string, Array<() => void>>()
 const timers = new Map<string, NodeJS.Timeout>()
+const archiveTicketDirs = new Set(['done', 'cancelled'])
 
 export function watch(id: string, root: string): void {
   if (watchers.has(id)) return
@@ -19,8 +21,9 @@ export function watch(id: string, root: string): void {
   // which is why the harness can ship this and still work alone.
   const handoff = path.join(root, '.factory', 'state', 'browser.url')
   // Polling is required in the desktop runtime. Watch its board inputs and the exact
-  // handoff path, including when that file does not exist yet. Artifact and scratch
-  // trees can be large and are not inputs to the board.
+  // handoff path, including when that file does not exist yet. Artifact, scratch and
+  // archived ticket trees can be large, so done/ and cancelled/ are excluded from
+  // per-file polling and tracked by their directory mtime instead.
   const factory = path.join(root, '.factory')
   const inputs = new Set(['tickets', 'milestones', 'memory.md', 'verify.md', 'credentials.md', 'config', 'progress.md', 'version', 'cli.mjs', 'state'])
   const w = chokidar.watch(factory, {
@@ -30,7 +33,9 @@ export function watch(id: string, root: string): void {
       const relative = path.relative(factory, file)
       if (!relative || relative.startsWith('..')) return false
       const [first, second] = relative.split(path.sep)
-      return !inputs.has(first) || (first === 'state' && !!second && !['browser.url', 'limited', 'review.json', 'ready.json', 'questions.json'].includes(second))
+      if (!inputs.has(first)) return true
+      if (first === 'tickets' && !!second && archiveTicketDirs.has(second)) return true
+      return first === 'state' && !!second && !['browser.url', 'limited', 'review.json', 'ready.json', 'questions.json'].includes(second)
     },
     usePolling: true,
     interval: 500,
@@ -49,6 +54,18 @@ export function watch(id: string, root: string): void {
     // A ticket move touches several paths at once; one event per burst is enough.
     timers.set(id, setTimeout(() => { timers.delete(id); host().send('project:changed', id) }, 120))
   }
+  // Watch the done/ and cancelled/ directory inodes alone (one stat per dir) so
+  // hundreds of finished tickets are never polled individually, while adding or
+  // removing a file there still refreshes the board.
+  const closers = [...archiveTicketDirs].map((name) => {
+    const dir = path.join(factory, 'tickets', name)
+    const onDir = (curr: fs.Stats, prev: fs.Stats): void => {
+      if (curr.mtimeMs !== prev.mtimeMs || curr.size !== prev.size) ping()
+    }
+    fs.watchFile(dir, { persistent: false, interval: 1000 }, onDir)
+    return () => fs.unwatchFile(dir, onDir)
+  })
+  archiveClosers.set(id, closers)
   // A handoff opens the browser; it does not change the board. A plan review that opens or
   // ends does, and so does a feature that becomes ready to try or a recorded question: each
   // is a row in Needs you.
@@ -104,6 +121,11 @@ async function listening(url: string): Promise<void> {
 export function unwatch(id: string): void {
   clearTimeout(timers.get(id))
   timers.delete(id)
+  const closers = archiveClosers.get(id)
+  if (closers) {
+    for (const stop of closers) stop()
+    archiveClosers.delete(id)
+  }
   const w = watchers.get(id)
   if (!w) return
   void w.close()

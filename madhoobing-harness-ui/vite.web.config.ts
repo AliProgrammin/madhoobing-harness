@@ -10,6 +10,10 @@ export default defineConfig({
   root: 'src/renderer',
   resolve: { alias: { '@shared': resolve('src/shared'), '@': resolve('src/renderer/src') } },
   build: {
+    // Match tsconfig.web.json (ES2022) so esbuild does not lower ES2021 logical
+    // assignment (||=) in @xterm/xterm's requestMode, which triggers an esbuild
+    // 0.25 minifier bug that drops the let declaration and throws at runtime.
+    target: 'es2022',
     outDir: resolve('out/web'),
     emptyOutDir: true,
     rollupOptions: { input: resolve('src/renderer/web.html') },

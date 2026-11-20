@@ -106,7 +106,13 @@ check('reopening the project closes the notes and credentials', (await icon.getA
 const ignore = await fs.readFile(path.join(project, '.gitignore'), 'utf8')
 check('credentials.md is gitignored', /\.factory\/credentials\.md/.test(ignore))
 const agreement = await fs.readFile(path.join(project, 'AGENTS.md'), 'utf8')
-check('and agents are told to leave it alone', /credentials\.md/.test(agreement) && /do not read it/.test(agreement))
+check(
+  'and agents are told never to print or commit its values',
+  /\.factory\/credentials\.md/.test(agreement) &&
+    /gitignored/i.test(agreement) &&
+    /never print/i.test(agreement) &&
+    /never commit/i.test(agreement),
+)
 
 // Stop this run's own app by its pid: a pattern kill also stops the app of another check.
 const pid = app.process().pid
