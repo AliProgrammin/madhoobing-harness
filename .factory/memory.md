@@ -132,6 +132,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D193 2026-11-16 - A question with a default holds no work
 - D194 2026-11-17 - No desk: the report says what was finished
 - D195 2026-11-18 - No code in a Bash heredoc
+- D196 2026-11-20 - Audit overhaul: 5-phase harness, Changes feed, Lean Tasks, Harness Plannotator
 
 ## Entries
 
@@ -822,6 +823,10 @@ Supersedes: D191
 ### D195 - 2026-11-18 - No code in a Bash heredoc
 
 The user asked on 2026-11-18 for a rule in the agreement: never put code in a Bash heredoc, write the script to a file and run it. Why: Claude Code asks the user for a heredoc with backticks or a dollar expression, even in bypass mode. To stay under 17,500 bytes, version 55 cut two sentences: the 200 lines to 50 lines sentence and the fix built on a guess sentence.
+
+### D196 - 2026-11-20 - Audit overhaul: 5-phase harness, Changes feed, Lean Tasks, Harness Plannotator
+
+User approved the full 5-phase overhaul on 2026-11-20: (1) fix compaction cap, tunnel stop-hook bug, cloud-guard/block-rm-var false blocks, CLAUDE.md/profile drift, codex double scan, red UI checks, watch.ts polling; (2) auto What Changed feed (.factory/changes.md + JSON + Stop hook + UI) and Lean Tasks (start/done compound flow, 3-lane default, conflict-free memory, auto-cleanup); (3) shrink AGENTS.md <= 8 KB and 16->4 core skills; (4) built-in Harness Plannotator (Lavish cards + Mermaid + architecture diagrams + inline comments, native app + standalone server) and per-project Browser fix; (5) split factory.mjs monolith and build-time bundle. Defaults taken: start Phase 1 first, keep per-project embedded browser alongside top-bar default-browser switch.
 
 # Try it yourself
 
