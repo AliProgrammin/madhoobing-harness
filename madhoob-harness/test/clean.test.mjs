@@ -265,9 +265,10 @@ test("B069: verify ids does not read the harness files of a project", () => {
   assert.deepEqual(json(["verify", "ids"], dir).data.found.map((f) => f.file), ["src/app.js"]);
 });
 
-test("F095: report has one Waste line; next says it one time for each goal and proposes a clean-up when a milestone is complete", () => {
+test("F095: report has one Waste line with --metrics; next says it one time for each goal and proposes a clean-up when a milestone is complete", () => {
   const { dir } = wasteful();
-  const report = run(["report", "Clean it", "Done"], dir);
+  assert.doesNotMatch(run(["report", "Clean it", "Done"], dir).stdout, /^- Waste:/m);
+  const report = run(["report", "--metrics", "Clean it", "Done"], dir);
   assert.match(report.stdout, /^- Waste: 7 files, 1\.1 MB: \.\/factory size --waste$/m);
   const first = json(["next"], dir);
   assert.equal(first.data.waste.line, "Waste: 7 files, 1.1 MB: ./factory size --waste");
@@ -280,14 +281,14 @@ test("F095: report has one Waste line; next says it one time for each goal and p
   assert.match(done.stdout, /\n\nWaste: 7 files, 1\.1 MB: \.\/factory size --waste\n {2}M1 is complete\. Propose this ticket to the user: \.\/factory ticket new "Clean the waste of the project" --type chore\n {2}Done when:\n {2}- \[ \] \.\/factory size --clean --yes ran/);
   assert.equal(json(["next"], dir).data.waste, undefined, "proposed one time");
   assert.equal(fs.readdirSync(path.join(dir, ".factory/tickets/todo")).filter((f) => f.endsWith(".md")).length, 0, "next creates no ticket");
-  // goal done ends the goal; the next goal hears the line again.
+  // goal done ends the goal (and auto-prunes the 40-day untracked proof); the next goal hears the line again.
   json(["goal", "done", "x"], dir);
-  assert.equal(json(["next"], dir).data.waste?.line, "Waste: 7 files, 1.1 MB: ./factory size --waste");
+  assert.equal(json(["next"], dir).data.waste?.line, "Waste: 6 files, 1.1 MB: ./factory size --waste");
 });
 
 test("F095: no new top-level command", () => {
   const names = json(["help"]).data.commands.map((c) => c.name).sort();
-  assert.deepEqual(names, ["agent", "ask", "brief", "create", "goal", "help", "init", "memory", "milestone", "next", "pause", "report", "session", "size", "skills", "slot", "status", "target", "ticket", "uninstall", "update", "verify"]);
+  assert.deepEqual(names, ["agent", "ask", "brief", "changes", "create", "done", "goal", "help", "init", "memory", "milestone", "next", "pause", "report", "session", "size", "skills", "slot", "start", "status", "target", "ticket", "uninstall", "update", "verify"]);
 });
 
 // ─────────────────────────────────────────── F096: agents know the kinds of waste; ids in strings

@@ -151,6 +151,9 @@ const PATHS = {
   tickets: `${HOME}/tickets/`,
   milestones: `${HOME}/milestones/`,
   memory: `${HOME}/memory.md`,
+  memoryDir: `${HOME}/memory/`,
+  changesJson: `${HOME}/changes.json`,
+  changesMd: `${HOME}/changes.md`,
   brief: `${HOME}/brief.md`,
   verify: `${HOME}/verify.md`,
   memoryArchive: `${HOME}/memory-archive.md`,
@@ -211,16 +214,33 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics"].includes(name)) {
       flags[name] = true;
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts"].includes(name)) {
+    } else if (name === "evidence") {
+      const file = argv[++i];
+      if (file === undefined || file.startsWith("--")) {
+        fail("bad-flag", `--${name} needs a value`);
+      }
+      const seenId = positional.some((p) => /^[FBC]\d{3,}$/i.test(p));
+      let note = "";
+      if (seenId && argv[i + 1] !== undefined && !argv[i + 1].startsWith("--")) {
+        note = argv[++i];
+      }
+      if (!Array.isArray(flags.evidence)) flags.evidence = [];
+      flags.evidence.push({ file, note });
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
       }
-      // --with names a list, and a list said twice is one list. Every other flag is a
-      // single value, and the last one written wins.
-      flags[name] = name === "with" && flags.with ? `${flags.with},${value}` : value;
+      if (name === "check") {
+        if (!Array.isArray(flags.check)) flags.check = [];
+        flags.check.push(value);
+      } else {
+        // --with names a list, and a list said twice is one list. Every other flag is a
+        // single value, and the last one written wins.
+        flags[name] = name === "with" && flags.with ? `${flags.with},${value}` : value;
+      }
     } else {
       fail("bad-flag", `unknown flag --${name}`, { command: "factory help" });
     }
@@ -274,6 +294,16 @@ function readConfig(root) {
     if (m) config[m[1]] = m[2];
   }
   return config;
+}
+
+/** Whether review-gates (and the 4-lane in-review flow) are enabled for this project:
+ *  explicit `review-gates: on|off` in .factory/config, or the legacy review-gates skill. */
+function hasReviewGates(root) {
+  if (!root) return false;
+  const raw = String(readConfig(root)["review-gates"] || "").trim().toLowerCase();
+  if (raw === "on" || raw === "true" || raw === "yes") return true;
+  if (raw === "off" || raw === "false" || raw === "no") return false;
+  return fs.existsSync(path.join(root, ".claude", "skills", "review-gates"));
 }
 
 // Cloud mode: the harness runs on a machine with nobody at the keyboard, and a bridge reads
@@ -1202,7 +1232,7 @@ function removeInside(root, folder, rel) {
 
 // The scratch files of a session carry its id. A session with no heartbeat for 7 days ended,
 // and its files only fill the folder. A file of a live session, or with no session id, stays.
-const SCRATCH = /^(?:goal-done|goal-all|keep-going(?:-said|-board|-bg|-jobs|-checked)?|verify-reminder|notified|brief-said)-(.+)$/;
+const SCRATCH = /^(?:goal-done|goal-all|keep-going(?:-said|-board|-bg|-jobs|-checked)?|verify-reminder|notified|brief-said|compactions)-(.+)$/;
 const SCRATCH_DEAD_MS = 7 * 24 * 60 * 60_000;
 function deadScratch(root) {
   const dir = path.join(root, HOME, "state");
@@ -1495,10 +1525,24 @@ function slugify(title) {
   );
 }
 
-function allocateId(tickets, letter) {
+function archivedTicketIds(root) {
+  const dir = path.join(root, HOME, "milestones");
+  if (!fs.existsSync(dir)) return [];
+  const ids = [];
+  for (const file of fs.readdirSync(dir).sort()) {
+    if (!/-archive\.md$/i.test(file)) continue;
+    try {
+      const text = fs.readFileSync(path.join(dir, file), "utf8");
+      for (const m of text.matchAll(/^- \*\*([FBC]\d{3,})\*\*/gm)) ids.push(m[1].toUpperCase());
+    } catch {}
+  }
+  return ids;
+}
+
+function allocateId(tickets, letter, extraIds = []) {
   let max = 0;
-  for (const t of tickets) {
-    const m = t.id.match(/^([A-Z])(\d+)$/i);
+  for (const id of [...tickets.map((t) => t.id), ...extraIds]) {
+    const m = String(id).match(/^([A-Z])(\d+)$/i);
     if (m && m[1].toUpperCase() === letter) max = Math.max(max, Number(m[2]));
   }
   return letter + String(max + 1).padStart(3, "0");
@@ -1764,7 +1808,7 @@ function readMilestones(root) {
   if (!fs.existsSync(dir)) return [];
   const out = [];
   for (const file of fs.readdirSync(dir).sort()) {
-    if (!file.endsWith(".md")) continue;
+    if (!file.endsWith(".md") || /-archive\.md$/i.test(file)) continue;
     let text;
     try {
       text = fs.readFileSync(path.join(dir, file), "utf8");
@@ -2028,13 +2072,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "56";
+const VERSION = "57";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  57: "Auto What Changed feed (.factory/changes.json/md + Stop hook) and Lean Tasks (start/done, 3-lane default, conflict-free memory, auto-cleanup)",
   56: "Hook stability: 6KB compaction cap, tunnel/service stop-hook fix, safe heredoc guard, single-pass Codex scan",
   55: "the agreement forbids code in a Bash heredoc",
   54: "The desk is removed, and report lists what was finished so the reply starts with it",
@@ -2601,6 +2646,7 @@ const SHIPPED_HOOK_HASHES = [
   "e1299d133302a4d61ef95bcf48de09496d2638206c2b6d797a4eb294cb527bd6", // .factory/hooks/codex.mjs
   "08a525c4ef6ac66e73883ed4c747c62e43827110457263cf5f2bd389d36bc760", // .factory/hooks/context-recovery.mjs
   "133a79f3d44f5bcd12d6e64de73aee73b02f874412cd0cf2b36db3c1ac0b64bf", // .factory/hooks/context-recovery.mjs
+  "2a3c949ce462b618fd336bf38112faf0baf3a6247becee4e5c6eeeef41b26176", // .factory/hooks/context-recovery.mjs
   "5848d72459f0c628fa926bea8883921a5e77d04e4efa9f0a23354f82e5d708ed", // .factory/hooks/context-recovery.mjs
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff", // .factory/hooks/context-recovery.mjs
   "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3", // .factory/hooks/context-recovery.mjs
@@ -2624,6 +2670,7 @@ const SHIPPED_HOOK_HASHES = [
   "921d87886a45b41bd342d30e09da02a447dd5461afd3c40408556027258ff40a", // .factory/hooks/engine.mjs
   "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
   "a48b455a3344cb7ce3553827679a013e9fb1ddfeb46a231d433c946b6e6f9587", // .factory/hooks/engine.mjs
+  "abffed9bc9e3c392aebfa6b3e764218983812ab1a1c92b73dd337f29a231f3d0", // .factory/hooks/engine.mjs
   "b14dc033c49b7ee25adcf8515f3cfa620b8b056fa5494026f089be61a64be4a9", // .factory/hooks/engine.mjs
   "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b", // .factory/hooks/engine.mjs
   "bb1a3966c766518afcc4c918a72f625e958b5eecac6989616849924cf1cb6d41", // .factory/hooks/engine.mjs
@@ -4242,14 +4289,15 @@ function cmdTicketNew(root, positional, flags) {
     // An ambiguous board hands out ids nothing can trust, so it is refused before one is.
     const tickets = readTickets(root);
     refuseIfAmbiguous(tickets);
-    const id = allocateId(tickets, letter);
+    const archivedIds = archivedTicketIds(root);
+    const id = allocateId(tickets, letter, archivedIds);
 
     const blockedBy = (flags["blocked-by"] || "")
       .split(",")
       .map((s) => s.trim().toUpperCase())
       .filter(Boolean);
 
-    const known = new Set(tickets.map((t) => t.id.toUpperCase()));
+    const known = new Set([...tickets.map((t) => t.id.toUpperCase()), ...archivedIds]);
     const unknown = blockedBy.filter((b) => !known.has(b));
     if (unknown.length) {
       fail("unknown-blocker", `no such ticket: ${unknown.join(", ")}`, {
@@ -4523,12 +4571,7 @@ function artifactsNaming(root, id) {
   return found;
 }
 
-/** `ticket evidence <id> <path> ["<what it shows>"]`, and the same for a milestone. */
-function cmdEvidence(root, kind, positional) {
-  const [id, given, note] = positional;
-  if (!id || !given) {
-    fail("bad-args", `${FACTORY} ${kind} evidence <id> <path> ["<what it shows>"]   # a file that proves it`);
-  }
+function resolveEvidencePath(root, given) {
   const rel = path.relative(root, path.resolve(root, given)).split(path.sep).join("/");
   const outside = (r) => r.startsWith("../") || r === ".." || path.isAbsolute(r);
   if (outside(rel)) fail("outside-project", `${given} is outside the project. Copy the proof into ${PATHS.artifacts} first.`);
@@ -4537,6 +4580,16 @@ function cmdEvidence(root, kind, positional) {
   if (outside(path.relative(fs.realpathSync(root), fs.realpathSync(path.join(root, rel))).split(path.sep).join("/"))) {
     fail("outside-project", `${given} is a link to a file outside the project. Copy the proof into ${PATHS.artifacts} first.`);
   }
+  return rel;
+}
+
+/** `ticket evidence <id> <path> ["<what it shows>"]`, and the same for a milestone. */
+function cmdEvidence(root, kind, positional) {
+  const [id, given, note] = positional;
+  if (!id || !given) {
+    fail("bad-args", `${FACTORY} ${kind} evidence <id> <path> ["<what it shows>"]   # a file that proves it`);
+  }
+  const rel = resolveEvidencePath(root, given);
   withBoardLock(root, () => {
     const item =
       kind === "ticket"
@@ -4697,12 +4750,221 @@ function guardHeld(root, ticket, flags) {
   return ticket.session && !ours.has(ticket.session) && ["in-progress", "in-review"].includes(ticket.status) ? ticket.session : null;
 }
 
+// ─────────────────────────────────────────── changes: user-facing behavior feed
+
+const CHANGE_STATUSES = ["live", "built", "blocked"];
+
+function inferChangeStatus(where, explicitStatus) {
+  if (explicitStatus !== undefined) {
+    const s = String(explicitStatus).trim().toLowerCase();
+    if (!CHANGE_STATUSES.includes(s)) {
+      fail("bad-args", `--status must be one of: ${CHANGE_STATUSES.join(", ")}`);
+    }
+    return s;
+  }
+  const w = String(where || "");
+  if (!/\bnot\s+live\b/i.test(w) && /\blive\b|https?:\/\//i.test(w)) return "live";
+  if (/\bblocked\b/i.test(w)) return "blocked";
+  return "built";
+}
+
+function readChanges(root) {
+  const file = path.join(root, PATHS.changesJson);
+  if (!fs.existsSync(file)) return { version: 1, entries: [] };
+  try {
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    return {
+      version: Number(data?.version) || 1,
+      entries: Array.isArray(data?.entries) ? data.entries : [],
+    };
+  } catch {
+    return { version: 1, entries: [] };
+  }
+}
+
+function renderChangesMd(entries) {
+  const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+  const latest = entries.length
+    ? entries.map((e) => `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`)
+    : ["- (no changes recorded yet)"];
+  const rows = entries.map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
+  return [
+    "# Changes",
+    "",
+    "## Latest changes",
+    "",
+    ...latest,
+    "",
+    "## Current state",
+    "",
+    "| Feature | Status | Where |",
+    "| --- | --- | --- |",
+    ...rows,
+    "",
+  ].join("\n");
+}
+
+function writeChanges(root, data) {
+  const payload = { version: 1, entries: Array.isArray(data.entries) ? data.entries : [] };
+  const jsonFile = path.join(root, PATHS.changesJson);
+  const mdFile = path.join(root, PATHS.changesMd);
+  fs.mkdirSync(path.dirname(jsonFile), { recursive: true });
+  fs.writeFileSync(jsonFile, JSON.stringify(payload, null, 2) + "\n");
+  fs.writeFileSync(mdFile, renderChangesMd(payload.entries));
+}
+
+/** Append or update one behavior entry (newest first) and regenerate .factory/changes.md.
+ *  Caller holds the board lock. */
+function recordChange(root, { id, title, behavior, where, status, session }) {
+  const data = readChanges(root);
+  const cleanWhere = redact(root, String(where || "not live yet").replace(/\s+/g, " ").trim()) || "not live yet";
+  const cleanBehavior = redact(root, String(behavior || title || "").replace(/\s+/g, " ").trim()) || String(title || "").trim();
+  const entry = {
+    id: String(id).toUpperCase(),
+    title: String(title || "").trim(),
+    behavior: cleanBehavior,
+    where: cleanWhere,
+    status: inferChangeStatus(cleanWhere, status),
+    date: today(),
+    reported: false,
+    session: session || "",
+  };
+  const rest = data.entries.filter((e) => String(e?.id || "").toUpperCase() !== entry.id);
+  data.entries = [entry, ...rest];
+  writeChanges(root, data);
+  return entry;
+}
+
+/** Mark all unreported entries in .factory/changes.json as reported. Returns the entries marked.
+ *  Caller holds the board lock. */
+function markChangesReported(root) {
+  const file = path.join(root, PATHS.changesJson);
+  if (!fs.existsSync(file)) return [];
+  const data = readChanges(root);
+  const unreported = data.entries.filter((e) => e && e.reported === false);
+  if (!unreported.length) return [];
+  for (const e of data.entries) if (e) e.reported = true;
+  writeChanges(root, data);
+  return unreported;
+}
+
+function cmdChanges(root, flags = {}) {
+  let marked = [];
+  let data;
+  if (flags["mark-reported"]) {
+    withBoardLock(root, () => {
+      marked = markChangesReported(root);
+      data = readChanges(root);
+    });
+  } else {
+    data = readChanges(root);
+  }
+  const entries = data.entries;
+  const latest = flags.all
+    ? entries.slice(0, 10)
+    : flags["mark-reported"]
+      ? marked
+      : entries.filter((e) => e && e.reported === false);
+  const currentState = (flags.all ? entries : entries.slice(0, 10)).map((e) => ({
+    id: e.id,
+    title: e.title,
+    status: e.status,
+    where: e.where,
+  }));
+
+  const tickets = readTickets(root);
+  const doneIds = new Set([...tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()), ...archivedTicketIds(root)]);
+  const inProgress = tickets
+    .filter((t) => t.status === "in-progress" || t.status === "in-review")
+    .map((t) => ({ id: t.id, title: t.title, status: t.status, session: t.session || null }));
+  const nextReadyTicket = tickets
+    .filter(
+      (t) =>
+        t.status === "todo" &&
+        mine(t, "") &&
+        !t.waitingOn &&
+        t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
+    )
+    .sort((a, b) => a.id.localeCompare(b.id))[0] || null;
+  const nextReady = nextReadyTicket ? { id: nextReadyTicket.id, title: nextReadyTicket.title } : null;
+
+  const needsDecision = [
+    ...tickets
+      .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && !splitDefault(t.waitingOn).default)
+      .map((t) => ({ kind: "ticket", item: t.id, question: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
+    ...readQuestions(root)
+      .questions.filter((q) => isOpen(q) && !questionDefault(q))
+      .map((q) => ({ kind: "question", item: `Q${q.n}`, question: q.text, ...(q.tried ? { tried: q.tried } : {}) })),
+    ...allTargets(root)
+      .filter((t) => t.stop)
+      .map((t) => ({ kind: "target", item: t.item, question: t.stop.question })),
+  ];
+
+  const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+  const lines = [];
+  lines.push("## Latest changes");
+  if (latest.length) {
+    for (const e of latest) lines.push(`- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
+  } else {
+    lines.push("- (no unreported changes)");
+  }
+  lines.push("");
+  lines.push("## Current state");
+  if (currentState.length) {
+    lines.push("| Feature | Status | Where |");
+    lines.push("| --- | --- | --- |");
+    for (const e of currentState) lines.push(`| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
+  } else {
+    lines.push("(no changes recorded yet)");
+  }
+  lines.push("");
+  lines.push("## In progress / Next");
+  if (inProgress.length) {
+    for (const t of inProgress) lines.push(`- ${t.id} (${t.status}): ${t.title}`);
+  }
+  if (nextReady) {
+    lines.push(`- Next ready: ${nextReady.id} - ${nextReady.title}`);
+  }
+  if (!inProgress.length && !nextReady) {
+    lines.push("- (none)");
+  }
+  lines.push("");
+  lines.push("## Needs your decision");
+  if (needsDecision.length) {
+    for (const d of needsDecision) lines.push(`- ${d.item}: ${d.question}${d.tried ? ` (tried: ${d.tried})` : ""}`);
+  } else {
+    lines.push("- (none)");
+  }
+  if (flags["mark-reported"]) {
+    lines.push("");
+    lines.push(`Marked ${plural(marked.length, "change")} as reported.`);
+  }
+
+  out(
+    {
+      status: "ok",
+      command: "changes",
+      path: PATHS.changesJson,
+      markdownPath: PATHS.changesMd,
+      latest,
+      currentState,
+      inProgress,
+      nextReady,
+      needsDecision,
+      ...(flags["mark-reported"] ? { markedReported: marked.length } : {}),
+    },
+    lines.join("\n"),
+  );
+}
+
 function cmdTicketMove(root, positional, flags = {}) {
   const [id, status] = positional;
   if (!id || !status) fail("bad-args", "factory ticket move <id> <" + ALL_STATUSES.join("|") + ">");
   if (!ALL_STATUSES.includes(status)) {
     fail("bad-status", `status must be one of: ${ALL_STATUSES.join(", ")}`);
   }
+  const recordFeed = status === "done" && (flags.behavior !== undefined || flags.where !== undefined || flags.status !== undefined);
+  if (recordFeed && flags.status !== undefined) inferChangeStatus(flags.where, flags.status);
   const me = callerOf(flags);
   if (flags.as) beat(root, me);
 
@@ -4711,29 +4973,104 @@ function cmdTicketMove(root, positional, flags = {}) {
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     const from = guardHeld(root, ticket, flags);
     const { body, human } = moveTicket(root, ticket, status, me, from);
+    if (recordFeed) {
+      body.change = recordChange(root, {
+        id: ticket.id,
+        title: ticket.title,
+        behavior: flags.behavior || ticket.title,
+        where: flags.where || "not live yet",
+        status: flags.status,
+        session: me || "",
+      });
+    }
     out(body, human);
   });
 }
 
-/** factory ticket done <id> "<check>"...: record the checks, then move the ticket to done,
- *  with the same warnings as the separate commands. */
-function cmdTicketDone(root, positional, flags = {}) {
-  const [id, ...commands] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket done <id> "<command>"...   # the checks you ran and watched exit 0`);
-  const ran = commands.map((c) => oneLine(String(c), "a command").trim()).filter(Boolean);
+/** factory start <id> [--slot <name>]: move <id> to in-progress, optionally taking a slot. */
+function cmdStart(root, positional, flags = {}) {
+  const [id] = positional;
+  if (!id) fail("bad-args", `${FACTORY} start <id> [--slot <name>] [--take] [--as <name>]`);
   const me = callerOf(flags);
   if (flags.as) beat(root, me);
+
+  let moved;
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    const from = guardHeld(root, ticket, flags);
+    moved = moveTicket(root, ticket, "in-progress", me, from);
+  });
+
+  let slotInfo = null;
+  if (flags.slot) {
+    slotInfo = takeSlot(root, flags, flags.slot);
+  }
+  const slotLine = slotInfo
+    ? `\n  slot ${slotInfo.slot} (${slotInfo.name})${slotInfo.again ? " - already yours" : ""}`
+    : "";
+  out(
+    { ...moved.body, command: "start", ...(slotInfo ? { slot: slotInfo } : {}) },
+    moved.human + slotLine,
+  );
+}
+
+/** factory done <id> / factory ticket done <id> "<check>"...: record checks/evidence,
+ *  move to done, record user-facing change entry, and optionally free a slot. */
+function cmdTicketDone(root, positional, flags = {}) {
+  const [id, ...commands] = positional;
+  if (!id) fail("bad-args", `${FACTORY} done <id> [--behavior "<what changed>"] [--where "<where>"] [--status live|built|blocked] [--check "<cmd>"] [--evidence <path> [note]] [--free-slot <name>]`);
+  const allChecks = [...commands, ...(Array.isArray(flags.check) ? flags.check : [])];
+  const ran = allChecks.map((c) => oneLine(String(c), "a command").trim()).filter(Boolean);
+  if (flags.status !== undefined) inferChangeStatus(flags.where, flags.status);
+  const evidenceItems = (Array.isArray(flags.evidence) ? flags.evidence : []).map(({ file, note }) => ({
+    rel: resolveEvidencePath(root, file),
+    note: String(note || "").replace(/\s+/g, " ").trim(),
+  }));
+  const me = callerOf(flags);
+  if (flags.as) beat(root, me);
+
+  let result;
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     const from = guardHeld(root, ticket, flags);
     if (ran.length) recordChecks(root, ticket, ran);
+    const addedEvidence = evidenceItems.length ? addEvidence(root, ticket, evidenceItems) : [];
     const { body, human } = moveTicket(root, ticket, "done", me, from);
-    out(
-      { ...body, command: "ticket done", ...(ran.length ? { checks: ran } : {}) },
-      (ran.length ? `${ticket.id}  checks recorded: ${ran.join(", ")}\n` : "") + human,
-    );
+    const change = recordChange(root, {
+      id: ticket.id,
+      title: ticket.title,
+      behavior: flags.behavior || ticket.title,
+      where: flags.where || "not live yet",
+      status: flags.status,
+      session: me || "",
+    });
+    result = { ticket, body, human, addedEvidence, change };
   });
+
+  let freedSlot = null;
+  if (flags["free-slot"]) {
+    freedSlot = freeSlot(root, flags, flags["free-slot"]);
+  }
+  const extraLines = [
+    ...(ran.length ? [`${result.ticket.id}  checks recorded: ${ran.join(", ")}`] : []),
+    ...(result.addedEvidence.length ? [`${result.ticket.id}  evidence recorded: ${result.addedEvidence.join(", ")}`] : []),
+  ];
+  const slotNote = freedSlot
+    ? `\n  ${freedSlot.freed.length ? `slot ${freedSlot.freed.join(", ")} (${freedSlot.name}) is free` : `no slot held as ${freedSlot.name}`}`
+    : "";
+  out(
+    {
+      ...result.body,
+      command: "ticket done",
+      ...(ran.length ? { checks: ran } : {}),
+      ...(result.addedEvidence.length ? { evidenceRecorded: result.addedEvidence } : {}),
+      change: result.change,
+      ...(freedSlot ? { slotFreed: freedSlot } : {}),
+    },
+    (extraLines.length ? extraLines.join("\n") + "\n" : "") + result.human + slotNote,
+  );
 }
 
 /** factory ticket release <id>: give a held ticket back. It stays in its folder with no
@@ -4829,7 +5166,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
 
     const body = { status: "ok", command: "ticket move", item: ticket.id, from: ticket.status, to: status, path: rel };
     // A jump past an unfinished blocker is said, never refused (audit CLI-M8).
-    const doneNow = new Set(readTickets(root).filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
+    const doneNow = new Set([...readTickets(root).filter((t) => t.status === "done").map((t) => t.id.toUpperCase()), ...archivedTicketIds(root)]);
     const openBlockers = ["in-progress", "in-review", "done"].includes(status) ? ticket.blockedBy.filter((b) => !doneNow.has(b.toUpperCase())) : [];
     if (openBlockers.length) body.blockersOpen = `${openBlockers.join(", ")} ${openBlockers.length === 1 ? "is" : "are"} not in done, and ${ticket.id} names ${openBlockers.length === 1 ? "it" : "them"} in blocked-by.`;
     if (status === "in-progress" && holder) body.session = holder;
@@ -4953,7 +5290,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
           `${reportHint()} ${ticket.milestone} is complete - ${met}, which is a natural place to verify.${aside} ` +
           `Triage what verifying finds: a finding that breaks a ticket's "Done when" becomes a ticket; ` +
           `everything else goes under "## Parked findings" in ${where}. Two proof-fix rounds per milestone ` +
-          `at the most - append "Proof rounds: N" there as you go. Then ${FACTORY} next.`;
+          `at the most - append "Proof rounds: N" there as you go. To fold its done tickets into one archive: ${FACTORY} milestone fold ${ticket.milestone}. Then ${FACTORY} next.`;
         human += `\n\n  ${body.hint}`;
       } else if (open.length) {
         body.hint = `${open.length} ticket${open.length === 1 ? "" : "s"} still open - run ${FACTORY} next in the same turn. ${reportHint()}`;
@@ -5019,9 +5356,10 @@ function cmdReport(root, positional, flags) {
   // ids in product text. Each one is a fact to weigh, not a verdict.
   const tickets = readTickets(root);
   const brief = briefStanding(root, tickets);
-  const size = productSize(root);
-  const ids = productTextIds(root).found;
-  const waste = projectWaste(root);
+  const includeMetrics = Boolean(flags?.metrics);
+  const size = includeMetrics ? productSize(root) : null;
+  const ids = includeMetrics ? productTextIds(root).found : [];
+  const waste = includeMetrics ? projectWaste(root) : null;
   const facts = [
     ...(size ? [`Size: ${sizeLine(size, sizeNumbers(root))}`] : []),
     ...(brief?.outside ? [`${plural(brief.outside, "open ticket")} ${brief.outside === 1 ? "is" : "are"} outside the brief and ${brief.outside === 1 ? "waits" : "wait"} for your yes: ${brief.tickets.join(", ")}`] : []),
@@ -5030,6 +5368,9 @@ function cmdReport(root, positional, flags) {
     ...(waste?.count ? [wasteLine(waste)] : []),
     ...syncReady(root).map(readyLine),
   ];
+  // Mark any unreported entries in .factory/changes.json as reported so the stop hook
+  // knows the summary went out, and surface their behavior bullets under Done:.
+  const reportedChanges = withBoardLock(root, () => markChangesReported(root));
   // What was finished since the last report: each ticket that reached done/ after it (the move
   // is a rename, and a rename sets the change time of the file). The user
   // reads this first, so the reply must say it first (C041).
@@ -5062,8 +5403,13 @@ function cmdReport(root, positional, flags) {
   const needsUser = tickets
     .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn)
     .map((t) => ({ item: t.id, on: t.waitingOn, tried: t.tried }));
-  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
+  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
+  if (reportedChanges.length) {
+    human +=
+      "\n\nDone:\n" +
+      reportedChanges.map((c) => `- **${c.title}** (${c.status} - ${c.where}): ${c.behavior}`).join("\n");
+  }
   if (finished.length) {
     human += "\n  finished since the last report:" + finished.map((f) => `\n    ${f.item} ${f.title}`).join("") +
       "\n  Start your reply with Done: and one line for each of these: what a person can do now, and where to try it. Use no ticket id and no internal name.";
@@ -5323,6 +5669,74 @@ function cmdMilestoneShow(root, positional) {
   );
 }
 
+function cmdMilestoneFold(root, positional) {
+  const id = positional[0];
+  if (!id) fail("bad-args", `${FACTORY} milestone fold <id>`);
+  const wanted = String(id).toUpperCase();
+  const milestone = readMilestones(root).find((m) => m.id.toUpperCase() === wanted);
+  if (!milestone) {
+    fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
+  }
+  withBoardLock(root, () => {
+    const all = readTickets(root);
+    const standing = milestoneStanding(milestone, all);
+    if (!standing.complete) {
+      fail(
+        "milestone-open",
+        `${milestone.id} is not complete yet (${standing.outstanding.length} still outstanding)`,
+        { command: `${FACTORY} milestone show ${milestone.id}` },
+      );
+    }
+    const doneTickets = all
+      .filter((t) => t.status === "done" && (t.milestone || "").toUpperCase() === milestone.id.toUpperCase())
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const archiveRel = path.join(HOME, "milestones", `${milestone.id}-archive.md`);
+    const archivePath = path.join(root, archiveRel);
+    if (!doneTickets.length) {
+      return out(
+        { status: "ok", command: "milestone fold", id: milestone.id, folded: 0, tickets: [], path: archiveRel, alreadyFolded: fs.existsSync(archivePath) },
+        `${milestone.id} has no done tickets to fold${fs.existsSync(archivePath) ? ` (archive at ${archiveRel})` : ""}`,
+      );
+    }
+    const entries = doneTickets.map((t) => {
+      const raw = fs.readFileSync(path.join(root, t.path), "utf8").replace(/\r\n?/g, "\n");
+      const { body } = parseFrontmatter(raw);
+      const goalAt = sectionRange(body, "Goal");
+      const goal = goalAt
+        ? body
+            .slice(goalAt.start, goalAt.end)
+            .replace(/^## Goal[ \t]*\n/, "")
+            .trim()
+            .split("\n")
+            .find((l) => l.trim()) || ""
+        : "";
+      const checks = readSection(root, t, "Checks");
+      const commits = readSection(root, t, "Commits");
+      const evidence = readSection(root, t, "Evidence");
+      const lines = [`- **${t.id}** - ${t.title}`];
+      if (goal) lines.push(`  - Goal: ${goal.trim()}`);
+      if (checks.length) lines.push(`  - Checks: ${checks.map((l) => l.replace(/^- /, "")).join("; ")}`);
+      if (commits.length) lines.push(`  - Commits: ${commits.map((l) => l.replace(/^- /, "")).join("; ")}`);
+      if (evidence.length) lines.push(`  - Evidence: ${evidence.map((l) => l.replace(/^- /, "")).join("; ")}`);
+      return lines.join("\n");
+    });
+    const prior = fs.existsSync(archivePath) ? fs.readFileSync(archivePath, "utf8").trimEnd() + "\n\n" : "";
+    const head = prior
+      ? ""
+      : `# ${milestone.id} Archive - ${milestone.title}\n\nFolded on ${today()}.\n\n`;
+    fs.mkdirSync(path.dirname(archivePath), { recursive: true });
+    fs.writeFileSync(archivePath, prior + head + entries.join("\n") + "\n");
+    for (const t of doneTickets) {
+      fs.rmSync(path.join(root, t.path), { force: true });
+    }
+    const ids = doneTickets.map((t) => t.id);
+    out(
+      { status: "ok", command: "milestone fold", id: milestone.id, folded: ids.length, tickets: ids, path: archiveRel },
+      `${milestone.id} folded ${plural(ids.length, "done ticket")} into ${archiveRel}: ${ids.join(", ")}`,
+    );
+  });
+}
+
 // The user's stop outranks the loop. `pause` quiets the keep-going hook; a `factory next` from
 // the session that set it or from a shell with no session id lifts it, and so does `goal continue`.
 // ─────────────────────────────────────────── agents
@@ -5348,6 +5762,9 @@ function agentName(given) {
   return name;
 }
 
+// Unfinished agent records older than 24 hours are expired/stale and no longer treated as in flight.
+const AGENT_STALE_MS = 24 * 60 * 60_000;
+
 function readAgents(root) {
   const dir = agentsDir(root);
   if (!fs.existsSync(dir)) return [];
@@ -5364,13 +5781,18 @@ function readAgents(root) {
     const { data, body } = parseFrontmatter(text);
     const at = sectionRange(body, "Brief");
     const brief = (at ? body.slice(at.start, at.end).replace(/^## Brief[ \t]*\n/, "") : body).trim();
+    const started = String(data.started || "").trim();
+    const finished = String(data.finished || "").trim();
+    const startedMs = Date.parse(started);
+    const stale = !finished && Number.isFinite(startedMs) && Date.now() - startedMs > AGENT_STALE_MS;
     agents.push({
       name: data.agent || file.replace(/\.md$/, ""),
       ticket: data.ticket || null,
       kind: data.kind || null,
-      started: String(data.started || "").trim(),
-      finished: String(data.finished || "").trim(),
-      inFlight: !String(data.finished || "").trim(),
+      started,
+      finished,
+      inFlight: !finished && !stale,
+      ...(stale ? { stale: true } : {}),
       brief,
       path: path.join(PATHS.agents, file),
     });
@@ -5439,7 +5861,7 @@ function cmdAgentList(root, flags) {
   const agents = flags.all ? all : all.filter((a) => a.inFlight);
   const human = agents.length
     ? agents
-        .map((a) => `  ${a.name.padEnd(22)} ${a.ticket || "-"}  started ${a.started || "?"}${a.inFlight ? "" : "  finished"}\n    ${a.brief.split("\n")[0]}`)
+        .map((a) => `  ${a.name.padEnd(22)} ${a.ticket || "-"}  started ${a.started || "?"}${a.inFlight ? "" : a.finished ? "  finished" : "  stale"}\n    ${a.brief.split("\n")[0]}`)
         .join("\n")
     : flags.all
       ? "no agent briefs recorded"
@@ -5678,10 +6100,20 @@ function cmdGoalDone(root, positional) {
     `## ${localStamp()} - goal done`,
     `${session ? `Session ${session}` : "A session"} finished its goal: ${summary}`,
   ]);
+  const pruned = pruneOldArtifacts(root);
   out(
-    { status: "ok", command: "goal done", session: session || null, summary, path: PATHS.progress, text: block },
+    {
+      status: "ok",
+      command: "goal done",
+      session: session || null,
+      summary,
+      path: PATHS.progress,
+      text: block,
+      ...(pruned.count ? { pruned } : {}),
+    },
     block.trimEnd() +
-      `\n\n  kept in ${PATHS.progress}\n  the stop hook lets this session end its turn now; ${FACTORY} next starts the next goal and clears this`,
+      `\n\n  kept in ${PATHS.progress}\n  the stop hook lets this session end its turn now; ${FACTORY} next starts the next goal and clears this` +
+      (pruned.count ? `\n  pruned ${plural(pruned.count, "old untracked artifact")} (${megabytes(pruned.bytes)}) from ${PATHS.artifacts}` : ""),
   );
 }
 
@@ -6098,38 +6530,52 @@ function slotRecords() {
     .sort((a, b) => a.slot - b.slot);
 }
 
-function slotOwner(flags) {
-  const session = flags.session ? safeSession(flags.session) : sessionIdentity();
+function slotOwner(flags, nameOverride, allowImplicit = false) {
+  let session = flags.session ? safeSession(flags.session) : sessionIdentity();
+  if (!session && allowImplicit) session = "session";
   if (!session) fail("no-session", "no session id: pass --session <id> or set FACTORY_SESSION", { command: "factory help slot" });
-  const name = flags.as === undefined ? "main" : oneLine(String(flags.as), "--as").trim();
-  if (!name) fail("bad-args", "--as needs a name", { command: "factory help slot" });
+  const rawName = nameOverride !== undefined ? nameOverride : flags.as;
+  const name = rawName === undefined ? "main" : oneLine(String(rawName), nameOverride !== undefined ? "--slot" : "--as").trim();
+  if (!name) fail("bad-args", `${nameOverride !== undefined ? "--slot" : "--as"} needs a name`, { command: "factory help slot" });
   return { session, name };
 }
 
-function cmdSlotTake(root, flags) {
-  const { session, name } = slotOwner(flags);
+function takeSlot(root, flags, nameOverride) {
+  const { session, name } = slotOwner(flags, nameOverride, nameOverride !== undefined);
+  beat(root, session);
   // One taker at a time on the machine: a dead slot handed back while two agents ask went to
   // both of them without it.
-  withDirLock(path.join(slotDir(), ".lock"), () => {
+  return withDirLock(path.join(slotDir(), ".lock"), () => {
     const records = slotRecords();
     const held = records.find((r) => r.live && r.rec.root === root && r.rec.session === session && r.rec.name === name);
-    if (held) return out({ status: "ok", command: "slot take", slot: held.slot, name, again: true }, `slot ${held.slot} (${name}) - already yours`);
+    if (held) return { slot: held.slot, name, again: true };
     const busy = new Set(records.filter((r) => r.live).map((r) => r.slot));
     let n = 1;
     while (busy.has(n)) n++;
     fs.writeFileSync(path.join(slotDir(), `${n}.json`), JSON.stringify({ root, session, name, since: new Date().toISOString() }));
-    out({ status: "ok", command: "slot take", slot: n, name, again: false }, `slot ${n} (${name})\n  Turn it into your ports and names with the rule in ${PATHS.home}project.md. Free it when the work ends: ${FACTORY} slot free${name === "main" ? "" : ` --as ${name}`}`);
+    return { slot: n, name, again: false };
   });
 }
 
-function cmdSlotFree(root, flags) {
-  const { session, name } = slotOwner(flags);
+function freeSlot(root, flags, nameOverride) {
+  const { session, name } = slotOwner(flags, nameOverride, nameOverride !== undefined);
   const held = withDirLock(path.join(slotDir(), ".lock"), () => {
     const mine = slotRecords().filter((r) => r.rec && r.rec.root === root && r.rec.session === session && r.rec.name === name);
     for (const r of mine) fs.rmSync(r.file, { force: true });
     return mine;
   });
-  out({ status: "ok", command: "slot free", freed: held.map((r) => r.slot), name }, held.length ? `slot ${held.map((r) => r.slot).join(", ")} (${name}) is free` : `no slot held as ${name}`);
+  return { freed: held.map((r) => r.slot), name };
+}
+
+function cmdSlotTake(root, flags) {
+  const { slot, name, again } = takeSlot(root, flags);
+  if (again) return out({ status: "ok", command: "slot take", slot, name, again: true }, `slot ${slot} (${name}) - already yours`);
+  out({ status: "ok", command: "slot take", slot, name, again: false }, `slot ${slot} (${name})\n  Turn it into your ports and names with the rule in ${PATHS.home}project.md. Free it when the work ends: ${FACTORY} slot free${name === "main" ? "" : ` --as ${name}`}`);
+}
+
+function cmdSlotFree(root, flags) {
+  const { freed, name } = freeSlot(root, flags);
+  out({ status: "ok", command: "slot free", freed, name }, freed.length ? `slot ${freed.join(", ")} (${name}) is free` : `no slot held as ${name}`);
 }
 
 function cmdSlotList() {
@@ -6174,6 +6620,65 @@ function verifyIsTemplate(root) {
   return !fs.existsSync(file) || /^- Start from zero: </m.test(fs.readFileSync(file, "utf8"));
 }
 
+/** Read per-decision files under .factory/memory/D###[-slug].md. Supports both
+ *  `### D### - YYYY-MM-DD - Title` and YAML frontmatter `id/date/title`. */
+function memoryReadDir(root) {
+  const dir = path.join(root, PATHS.memoryDir);
+  if (!fs.existsSync(dir)) return [];
+  const found = [];
+  for (const file of fs.readdirSync(dir).sort()) {
+    if (!/^D\d{3,}(?:-.+)?\.md$/i.test(file)) continue;
+    let text;
+    try {
+      text = fs.readFileSync(path.join(dir, file), "utf8").replace(/\r\n?/g, "\n");
+    } catch (e) {
+      if (e.code === "ENOENT") continue;
+      throw e;
+    }
+    const parsed = memoryParseEntries(text);
+    if (parsed.length) {
+      found.push(...parsed);
+      continue;
+    }
+    const { data, body } = parseFrontmatter(text);
+    const id = String(data.id || (file.match(/^(D\d{3,})/i) || [])[1] || "").toUpperCase();
+    if (!/^D\d{3,}$/.test(id)) continue;
+    const bodyText = body.trim();
+    const mark = memoryMark(bodyText);
+    found.push({
+      id,
+      date: String(data.date || today()).trim(),
+      title: String(data.title || file.replace(/^D\d{3,}-?/i, "").replace(/\.md$/i, "").replace(/-/g, " ") || id).trim(),
+      text: bodyText,
+      supersededBy: mark.supersededBy,
+      retired: mark.retired,
+    });
+  }
+  return found;
+}
+
+/** Path of the per-decision file for `entry` under .factory/memory/. Reuses an existing file
+ *  for the same id so supersede/retire update it in place without creating duplicates. */
+function memoryEntryFile(root, entry) {
+  const dir = path.join(root, PATHS.memoryDir);
+  if (fs.existsSync(dir)) {
+    const prefix = `${entry.id}-`.toUpperCase();
+    const exact = `${entry.id}.md`.toUpperCase();
+    const existing = fs.readdirSync(dir).find((f) => f.toUpperCase() === exact || f.toUpperCase().startsWith(prefix));
+    if (existing) return path.join(dir, existing);
+  }
+  const s = slugify(entry.title) || "decision";
+  return path.join(dir, `${entry.id}-${s}.md`);
+}
+
+function memoryWriteEntryFile(root, entry) {
+  const file = memoryEntryFile(root, entry);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const content = memoryEntryLines(entry).join("\n").replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n");
+  fs.writeFileSync(file, content);
+  return file;
+}
+
 /** The file as parts. `shape` is "new", "old" (dated bullets, the shape before version 14),
  *  or "empty". `tail` is everything from `# Try it yourself` on, verbatim. */
 function memoryRead(root) {
@@ -6190,17 +6695,28 @@ function memoryRead(root) {
     head += "\n" + tail.slice(stray);
     tail = tail.slice(0, stray);
   }
+  const dirEntries = memoryReadDir(root);
+  const archive = path.join(root, PATHS.memoryArchive);
+  const archived = fs.existsSync(archive) ? memoryParseEntries(fs.readFileSync(archive, "utf8").replace(/\r\n?/g, "\n")) : [];
   const entries = [];
-  if (/^## Entries\s*$/m.test(head)) {
-    const at = head.search(/^## Entries\s*$/m);
-    const body = head.slice(at).replace(/^## Entries[^\n]*\n?/, "");
+  if (/^## Entries\s*$/m.test(head) || dirEntries.length) {
+    const hasEntries = /^## Entries\s*$/m.test(head);
+    const at = hasEntries ? head.search(/^## Entries\s*$/m) : head.length;
+    const body = hasEntries ? head.slice(at).replace(/^## Entries[^\n]*\n?/, "") : "";
     // Text the file holds outside the parts this command writes is a person's, and stays
     // where it was: around the index, and above the first entry (audit C2).
     const first = body.search(/^### D\d{3,} - /m);
     const keep = { ...aroundIndex(head.slice(0, at)), lead: first === -1 ? body : body.slice(0, first) };
-    const archive = path.join(root, PATHS.memoryArchive);
-    const archived = fs.existsSync(archive) ? memoryParseEntries(fs.readFileSync(archive, "utf8").replace(/\r\n?/g, "\n")) : [];
-    const here = memoryParseEntries(body);
+    const fromMd = memoryParseEntries(body);
+    // Merge legacy memory.md entries and per-decision .factory/memory/D###-*.md files.
+    // A per-decision file wins for its id unless the memory.md copy carries a dead marker.
+    const mergedMap = new Map();
+    for (const e of fromMd) mergedMap.set(e.id, e);
+    for (const e of dirEntries) {
+      const prev = mergedMap.get(e.id);
+      if (!prev || !memoryDead(prev) || memoryDead(e)) mergedMap.set(e.id, e);
+    }
+    const here = [...mergedMap.values()];
     // An id in both files is a crash between the two writes: the archive is written first. A
     // retire was then complete. A supersede was not, when its new decision never reached
     // memory.md: the live copy wins, and the half-written archive copy goes.
@@ -6343,18 +6859,25 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     if (mark.supersededBy || mark.retired) {
       fail("bad-args", "the text ends with a line that marks a decision as superseded or retired. Put that line elsewhere in the text.", { command: "factory help memory" });
     }
-    mem.entries.push({ id, date: today(), title: title.trim(), text, supersededBy: null });
+    const entry = { id, date: today(), title: title.trim(), text, supersededBy: null, retired: false };
+    mem.entries.push(entry);
     if (old) {
       old.supersededBy = id;
       old.text = `${old.text}\n\nSuperseded by: ${id}`.trim();
+      if (fs.existsSync(path.join(root, PATHS.memoryDir))) {
+        const oldFile = memoryEntryFile(root, old);
+        if (fs.existsSync(oldFile)) memoryWriteEntryFile(root, old);
+      }
     }
+    const entryFileAbs = memoryWriteEntryFile(root, entry);
+    const entryFileRel = path.relative(root, entryFileAbs).split(path.sep).join("/");
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
     const warn = count >= MEMORY_INDEX_WARN ? memoryWarn(count) : null;
     // A decision such as "no GitHub Actions" leaves a CI ticket open unless somebody looks.
     const naming = ticketsNaming(root, decisionWords(title));
     const hint = `These open tickets name the same thing. Check each one against the decision before other work. Cancel or change the ones that the decision removes: ${FACTORY} ticket move <id> cancelled, with the reason in the ticket.`;
     out(
-      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, ...(warn ? { warning: warn } : {}),
+      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
       `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") +
         (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : ""),
@@ -6467,6 +6990,10 @@ function cmdMemoryRetire(root, positional) {
     if (e.retired) fail("already-retired", `${id} is already retired`, { command: `factory memory show ${id}` });
     e.retired = true;
     e.text = `${e.text}\n\nRetired: ${today()} - ${why}`.trim();
+    if (fs.existsSync(path.join(root, PATHS.memoryDir))) {
+      const f = memoryEntryFile(root, e);
+      if (fs.existsSync(f)) memoryWriteEntryFile(root, e);
+    }
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
     out(
       { status: "ok", command: "memory retire", id, why, index: count, path: PATHS.memoryArchive },
@@ -6696,7 +7223,7 @@ function nextAnswer(root, flags) {
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
-  const doneIds = new Set(tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
+  const doneIds = new Set([...tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()), ...archivedTicketIds(root)]);
   const cancelledIds = new Set(tickets.filter((t) => t.status === "cancelled").map((t) => t.id.toUpperCase()));
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
   const counts = { ...boardCounts(tickets), ...(cancelledIds.size ? { cancelled: cancelledIds.size } : {}) };
@@ -6950,29 +7477,34 @@ function nextAnswer(root, flags) {
         ? `${pick.blockedBy.join(" and ")} ${pick.blockedBy.length === 1 ? "is" : "are"} in done/; ${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`
         : `${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`;
 
-  // in-progress waits on a build; in-review waits on nobody - the agent verifies
-  // and closes it itself. Only a review gate parks work for the user, so the hint
-  // mentions the user exactly when that skill is installed - and never claims that
-  // nothing waits on them while a ticket on this board says it does.
+  // in-progress waits on a build; with review-gates off (default 3-lane flow), tickets go
+  // straight from in-progress to done via `./factory done`. in-review still works when used.
+  const reviewGates = hasReviewGates(root);
   const parked = waiting.length
     ? ` ${waiting.map((t) => t.id).join(" and ")} ${waiting.length === 1 ? "waits" : "wait"} on the user; ${pick.id} does not.`
     : " Nothing on this board waits on the user.";
   let hint =
     pick.status === "todo"
-      ? `${FACTORY} ticket move ${pick.id} in-progress`
+      ? (reviewGates ? `${FACTORY} ticket move ${pick.id} in-progress` : `${FACTORY} start ${pick.id}`)
       : pick.status === "in-progress"
-        ? `Finish what ${pick.id} is waiting on, then ${FACTORY} ticket move ${pick.id} in-review.`
+        ? (reviewGates
+            ? `Finish what ${pick.id} is waiting on, then ${FACTORY} ticket move ${pick.id} in-review.`
+            : `Finish what ${pick.id} is waiting on, then ${FACTORY} done ${pick.id} --behavior "<what changed>" --where "<where>".`)
         : `Review ${pick.id} against its Done when list. Low risk: check it yourself. Normal risk: green checks and one review (your own structured review or a second agent). Use blind verification only at a milestone end, before a push, or for high risk. Use browser-qa for a UI journey. Then ${FACTORY} ticket move ${pick.id} done.` +
-          (fs.existsSync(path.join(root, ".claude", "skills", "review-gates"))
+          (reviewGates
             ? " Only at a review gate before the handoff does it wait: ask, then stop. After the handoff, record it with ticket wait and continue."
             : parked);
 
   const entry = record(pick.id, pick.status);
-  const pending = { todo: "in-progress", "in-progress": "in-review", "in-review": "done" }[pick.status];
+  const pendingMove = reviewGates
+    ? `${FACTORY} ticket move ${pick.id} ${{ todo: "in-progress", "in-progress": "in-review", "in-review": "done" }[pick.status]}`
+    : pick.status === "todo"
+      ? `${FACTORY} start ${pick.id}`
+      : `${FACTORY} done ${pick.id}`;
   const stalled =
     entry.count >= 3 ? { item: pick.id, times: entry.count, since: entry.since } : null;
   if (stalled) {
-    hint += ` Handed out ${entry.count} times without moving - the pending move is ${FACTORY} ticket move ${pick.id} ${pending}.`;
+    hint += ` Handed out ${entry.count} times without moving - the pending move is ${pendingMove}.`;
   }
 
   // Freed by a usage limit: the session that stopped left a note on where it stopped.
@@ -7039,9 +7571,9 @@ function nextAnswer(root, flags) {
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
       ...(freedFrom ? { freedFrom } : {}),
       ...(handoff ? { handoff } : {}),
-      // Whether the review-gates skill is installed here. The stop engine reads it from this
-      // payload so it never has to know where a host keeps its skills.
-      reviewGates: fs.existsSync(path.join(root, ".claude", "skills", "review-gates")),
+      // Whether review-gates are enabled (via `review-gates: on` in config or the legacy skill).
+      // The stop engine reads it from this payload so it never has to know host layout.
+      reviewGates,
       ...(stalled ? { stalled } : {}),
       ...(firstSlice ? { firstSlice: { milestone: home.id, path: home.path } } : {}),
       ...(ordering ? { ordering } : {}),
@@ -7502,6 +8034,7 @@ const WASTE_KINDS = {
   readme: "a root README that is still the harness template",
 };
 const PROOF_AGE_MS = 30 * 24 * 60 * 60_000;
+const AUTO_PRUNE_AGE_MS = 14 * 24 * 60 * 60_000;
 
 function bytesOf(full) {
   try {
@@ -7516,7 +8049,7 @@ function bytesOf(full) {
 /** Old proof files that nothing links to. A link names the file, or a folder above it inside
  *  the artifacts folder. A verify receipt is left out: the push reminder reads it. A file that
  *  git tracks is marked, because only git can remove it for good. */
-function oldProofs(root) {
+function oldProofs(root, ageMs = PROOF_AGE_MS) {
   const links = [];
   const read = (full, all) => {
     for (const e of fs.existsSync(full) ? fs.readdirSync(full, { withFileTypes: true }) : []) {
@@ -7529,22 +8062,42 @@ function oldProofs(root) {
   };
   read(path.join(root, PATHS.tickets), false);
   read(path.join(root, PATHS.milestones), false);
+  read(path.join(root, PATHS.memoryDir), false);
   read(path.join(root, PATHS.plans), true);
   for (const file of [PATHS.memory, PATHS.memoryArchive]) if (fs.existsSync(path.join(root, file))) links.push(fs.readFileSync(path.join(root, file), "utf8"));
   const text = links.join("\n");
   const names = (p) => new RegExp(`${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`).test(text);
-  const tracked = new Set(gitIn(root, "ls-files", "-z", "--", PATHS.artifacts).stdout.split("\0").filter(Boolean));
+  const inGit = gitIn(root, "rev-parse", "--is-inside-work-tree").status === 0;
+  const lsRes = inGit ? gitIn(root, "ls-files", "-z", "--", PATHS.artifacts) : { status: 0, stdout: "" };
+  if (inGit && lsRes.status !== 0) return [];
+  const tracked = new Set(lsRes.stdout.split("\0").filter(Boolean));
   const found = [];
   const walk = (rel, linked) => {
     for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
       const r = `${rel}${e.name}`;
       if (e.isDirectory()) walk(`${r}/`, linked || names(r));
       else if (e.isFile() && e.name !== ".gitkeep" && !/^verify-[^/]+\.json$/.test(e.name) && !linked && !text.includes(e.name) &&
-        Date.now() - fs.lstatSync(path.join(root, r)).mtimeMs >= PROOF_AGE_MS) found.push({ path: r, tracked: tracked.has(r) });
+        Date.now() - fs.lstatSync(path.join(root, r)).mtimeMs >= ageMs) found.push({ path: r, tracked: tracked.has(r) });
     }
   };
   if (fs.existsSync(path.join(root, PATHS.artifacts))) walk(PATHS.artifacts, false);
   return found;
+}
+
+/** Auto-prune untracked, unlinked artifacts older than 14 days (never deletes tracked or linked files). */
+function pruneOldArtifacts(root, ageMs = AUTO_PRUNE_AGE_MS) {
+  const candidates = oldProofs(root, ageMs).filter((p) => !p.tracked);
+  const removed = [];
+  let bytes = 0;
+  for (const p of candidates) {
+    const size = bytesOf(path.join(root, p.path));
+    const rel = path.relative(path.join(root, PATHS.artifacts), path.join(root, p.path));
+    if (removeInside(root, PATHS.artifacts, rel)) {
+      removed.push(p.path);
+      bytes += size;
+    }
+  }
+  return { count: removed.length, bytes, removed };
 }
 
 /** The waste of the project, one list per kind. Null outside git. */
@@ -7782,10 +8335,28 @@ const HELP = {
       "--dry-run gives the same report with nothing written, so a person can see what the update would touch first. Rewrites .factory/cli.mjs and .factory/version so a project adopted before a command existed gets it, and rewrites every installed harness skill under .claude/skills/ that no longer matches the templates, so a skill fix reaches projects that already exist. The same ownership rule covers the hooks, the output styles, the subagents in .claude/agents/, settings.json and the agreement body: what matches a factory-shipped version is refreshed, hook registrations in settings.json are merged additively around the entries the project added, a hook file this version no longer ships is removed when it matches a shipped version and its settings entry is replaced by the new one, and anything the user edited is reported as kept-yours and never overwritten. A shim that lost its exec bit gets it back. It links .agents/skills to ../.claude/skills, because Codex reads skills only from .agents/skills; a folder or another link already at .agents/skills is the project's, stays, and is reported, and nothing else in .agents/ is touched. The .gitignore is covered by the same rule: ignore lines earlier templates shipped that hid the board's own text are withdrawn and the ones the harness needs are appended, but a rule the project wrote is never rewritten - so git is asked afterwards whether the board is still trackable, and any path it would still refuse is reported as a warning rather than passed off as success. It names what it refreshed. A skill the project wrote itself is left byte-identical, an optional skill turned off stays off, and nothing missing is installed. The agreement's skills region is rewritten to match. The board and memory.md are never touched. A project already on this CLI and these skills is told so and nothing is written. Run from a project's own .factory/cli.mjs there are no templates to refresh skills from, and it says so. Refuses outside a project. Refuses, with nothing written, a project whose .factory/version is higher than this harness: use a newer harness. Before a new version changes a project, it copies the harness files that it can replace to .factory/state/update-backup/, in place of the earlier backup, and deletes the older .factory/state/update-backup-* folders. Each factory command also deletes the scratch files in .factory/state/ of a session with no heartbeat for 7 days.",
   },
   report: {
-    usage: 'factory report [--ticket <id>] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
-    summary: "Tell the user where their request stands, in a few plain bullets. Run it when a ticket lands in done.",
+    usage: 'factory report [--ticket <id>] [--metrics] "<what the user asked for>" "<bullet>" ["<bullet>"...]',
+    summary: "Tell the user where their request stands, in a few plain bullets. Run it when a goal finishes.",
     detail:
-      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now and where it is live, what comes next, and what only the user can do, with what you tried. The output lists each ticket that reached done since the last report under finished: the reply starts with them, one line each, in the words of a user. The output lists each open wait of the board under needsUser, with its tried text, so the reply can say it. Write it less technical than the ticket - the user reads this, the ticket is for the agent. The file is the board's and is tracked like memory.md, so the Stop hook commits it. Every move to done/ names this command in its hint. In cloud mode the report also goes out through .factory/state/outbox.jsonl, because nobody reads the reply. When the project is in git, the block ends with one size line: the tracked line count, and the lines added and removed since the goal started (factory size). It also says how many open tickets are outside the brief and how many brief lines have no ticket, when .factory/brief.md exists and the count is above 0, and how many board ids are in product text (factory verify ids), when there are any.",
+      "Keeps the report at the top of .factory/progress.md and prints it back, so a person who was away reads the top and knows. Marks unreported entries in .factory/changes.json as reported and lists their behavior bullets under Done:. The agent must then put the same bullets in its reply: this output is a tool result, and the user never sees a tool result. The first argument is what the user asked for, in their words. Each further argument is one bullet: what works now and where it is live, what comes next, and what only the user can do, with what you tried. Pass --metrics to also include the tracked line count (Size:), board ids in product text, and Waste: summary. In cloud mode the report also goes out through .factory/state/outbox.jsonl.",
+  },
+  changes: {
+    usage: "factory changes [--all] [--mark-reported] [--json]",
+    summary: "Show the user-facing behavior feed: latest changes, current state, in progress / next, and open decisions.",
+    detail:
+      "Reads .factory/changes.json (auto-mirrored to .factory/changes.md whenever a task finishes via done). Prints four sections: Latest changes (unreported entries, or the last 10 with --all), Current state (Feature | Status | Where table), In progress / Next, and Needs your decision (open waits and questions without defaults). --mark-reported marks all entries in .factory/changes.json as reported.",
+  },
+  start: {
+    usage: "factory start <id> [--slot <name>] [--take] [--as <name>]",
+    summary: "Move a ticket to in-progress, optionally taking a parallel worker slot in the same call.",
+    detail:
+      "Shorthand for `factory ticket move <id> in-progress`. When --slot <name> is passed, also takes a machine-wide slot under that name so parallel workers avoid port and database collisions.",
+  },
+  done: {
+    usage: 'factory done <id> ["<check>"...] [--behavior "<what changed>"] [--where "<where>"] [--status live|built|blocked] [--check "<cmd>"] [--evidence <path> [note]] [--free-slot <name>]',
+    summary: "Record checks/evidence, move a ticket to done, log its user-facing change, and optionally free its slot.",
+    detail:
+      "Shorthand for `factory ticket done <id>`. Appends or updates the ticket in .factory/changes.json (and regenerates .factory/changes.md) with status inferred from --where (live when matching live or http(s)://, blocked when matching blocked, else built) unless --status is passed explicitly.",
   },
   memory: {
     usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | retire <id> "<why>" | show <id> | list | index',
@@ -7872,10 +8443,10 @@ const HELP = {
       "A brief written only in the orchestrator's transcript dies with the transcript, and the working agreement says to respawn a stalled agent with the same brief. start writes .factory/agents/<name>.md with the brief, the ticket and the start time; done stamps it finished and leaves the file; list names the agents still in flight. The folder is tracked in git, unlike .factory/state/, because a brief has to survive both a compaction and a delete.",
   },
   milestone: {
-    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>\nfactory milestone requires <id> <ticket-ids...> | --clear\nfactory milestone evidence <id> <path> ["<what it shows>"]',
-    summary: "Create, list, and show milestones, name the tickets one will not ship without, and record its evidence.",
+    usage: 'factory milestone new "<title>"\nfactory milestone list\nfactory milestone show <id>\nfactory milestone requires <id> <ticket-ids...> | --clear\nfactory milestone evidence <id> <path> ["<what it shows>"]\nfactory milestone fold <id>',
+    summary: "Create, list, show, and fold milestones, name the tickets one will not ship without, and record its evidence.",
     detail:
-      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. The scaffold has a `Runs end to end:` line for the command or the url of the first path that runs. requires names the milestone's required outcomes in its `requires:` frontmatter, and those tickets alone decide whether it is complete - everything else in the milestone is welcome and not load-bearing. With requires empty, every ticket in the milestone decides, less the ones nothing here can move: cancelled work and work a person owns. That is the whole point of the field. Completion used to mean 'no ticket of mine is outside done/', which one cancelled or handed-over ticket made permanently unreachable, so the signal that says 'this is the natural place to verify' would never fire again. list gives each milestone its ticket counts, marks one whose Goal is still the scaffold placeholder as undefined, and marks a complete one complete. show prints the file plus its tickets grouped by status, what it requires, what is still outstanding and what is no longer blocking it. evidence adds a file that proves the milestone - the verify report at its boundary, a screenshot - to its `## Evidence` section, the same line and the same rules as ticket evidence, and show --json returns it as evidence: [{ date, path, note, local }].",
+      "Milestones carry no dates and no estimates. Tickets reference one by id. new scaffolds the file and hands back the path: its Goal and 'Ships when' list are written then, before any ticket, because a title alone is not a milestone. The scaffold has a `Runs end to end:` line for the command or the url of the first path that runs. requires names the milestone's required outcomes in its `requires:` frontmatter, and those tickets alone decide whether it is complete - everything else in the milestone is welcome and not load-bearing. With requires empty, every ticket in the milestone decides, less the ones nothing here can move: cancelled work and work a person owns. That is the whole point of the field. Completion used to mean 'no ticket of mine is outside done/', which one cancelled or handed-over ticket made permanently unreachable, so the signal that says 'this is the natural place to verify' would never fire again. list gives each milestone its ticket counts, marks one whose Goal is still the scaffold placeholder as undefined, and marks a complete one complete. show prints the file plus its tickets grouped by status, what it requires, what is still outstanding and what is no longer blocking it. evidence adds a file that proves the milestone - the verify report at its boundary, a screenshot - to its `## Evidence` section, the same line and the same rules as ticket evidence, and show --json returns it as evidence: [{ date, path, note, local }]. fold archives a completed milestone's done/ tickets into one compact .factory/milestones/<id>-archive.md summary and removes the archived done/ files while preserving their ids and evidence links.",
   },
   skills: {
     usage: "factory skills [list|drift|enable <name>|disable <name>|sync]",
@@ -7900,21 +8471,24 @@ function cmdHelp(positional) {
   const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
   // The overview is read in each session, so it names each command once, by its use. The
   // detail is in factory help <command>.
-  const groups = { work: ["next", "ticket", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const groups = { work: ["next", "ticket", "start", "done", "changes", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
   const grouped = Object.values(groups).flat();
   groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
+  const hereRoot = findRoot(process.cwd());
+  const gates = hasReviewGates(hereRoot);
+  const flow = gates ? STATUSES : ["todo", "in-progress", "done"];
   const human = [
     "factory - the work board of this project. factory help <command> for detail. Each command takes --json.",
     "",
     ...Object.entries(groups).map(([group, names]) => `  ${group.padEnd(8)} ${names.join(", ")}`),
     "",
-    `Flow: ${STATUSES.join(" -> ")}. ${PARKED.join(" and ")} sit off it.`,
+    `Flow: ${flow.join(" -> ")}.${gates ? "" : " in-review is optional (review-gates: on in .factory/config)."} ${PARKED.join(" and ")} sit off it.`,
     `Mode: ${PATHS.config} says mode: local or mode: cloud. Missing means local.`,
     "Exit codes: 0 ok, 2 invalid request, 3 not a factory project, 4 unexpected error.",
   ].join("\n");
 
-  const stale = staleInstall(findRoot(process.cwd()));
-  const behind = harnessBehind(findRoot(process.cwd()));
+  const stale = staleInstall(hereRoot);
+  const behind = harnessBehind(hereRoot);
   out(
     {
       status: "ok",
@@ -7924,6 +8498,7 @@ function cmdHelp(positional) {
       // The flow, and the two folders off it. Kept apart because they mean different
       // things: one is the path work walks, the other is where work leaves the path.
       statuses: STATUSES,
+      defaultFlow: flow,
       parkedStatuses: PARKED,
       modes: { file: PATHS.config, values: ["local", "cloud"], default: "local", outbox: PATHS.outbox },
       layout: layout(),
@@ -7967,6 +8542,12 @@ function main(argv) {
       return cmdUpdate(positional, flags);
     case "next":
       return cmdNext(requireRoot(flags), flags);
+    case "start":
+      return cmdStart(requireRoot(flags), positional, flags);
+    case "done":
+      return cmdTicketDone(requireRoot(flags), positional, flags);
+    case "changes":
+      return cmdChanges(requireRoot(flags), flags);
     case "pause":
       return cmdPause(requireRoot(flags));
     case "ask":
@@ -8064,7 +8645,8 @@ function main(argv) {
       if (sub === "show") return cmdMilestoneShow(root, positional);
       if (sub === "requires") return cmdMilestoneRequires(root, positional, flags);
       if (sub === "evidence") return cmdEvidence(root, "milestone", positional);
-      return fail("bad-args", "milestone takes: new, list, show, requires, evidence", { command: "factory help milestone" });
+      if (sub === "fold") return cmdMilestoneFold(root, positional);
+      return fail("bad-args", "milestone takes: new, list, show, requires, evidence, fold", { command: "factory help milestone" });
     }
     default:
       return fail("no-such-command", `no command '${command}'`, { command: "factory help" });

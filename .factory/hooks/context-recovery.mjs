@@ -105,8 +105,8 @@ try {
     const text = fs.readFileSync(path.join(agentsDir, file), "utf8");
     const field = (key) => (text.match(new RegExp(`^${key}:[ \\t]*(.*)$`, "m"))?.[1] || "").trim();
     if (field("finished")) continue;
-    // A record older than a week is not in flight any more (audit HOOK-L14).
-    if (Date.now() - Date.parse(field("started")) > 7 * 24 * 60 * 60_000) continue;
+    // A record older than 24 hours is expired/stale and no longer in flight.
+    if (Date.now() - Date.parse(field("started")) > 24 * 60 * 60_000) continue;
     const brief = (text.split(/^## Brief[ \t]*$/m)[1] || "").trim().split("\n")[0];
     inFlight.push({
       name: file.replace(/\.md$/, ""),
@@ -181,10 +181,44 @@ if (fs.existsSync(cli)) {
   }
 }
 
+// ── fresh-session nudge: track compactions and harness version changes per session
+const sessionKey =
+  /^[\w.:-]+$/.test(String(input.session_id || "")) && !String(input.session_id || "").includes("..")
+    ? String(input.session_id)
+    : "session";
+const compactionsFile = path.join(root, ".factory", "state", `compactions-${sessionKey}`);
+let currentVersion = "";
+try {
+  currentVersion = fs.readFileSync(path.join(root, ".factory", "version"), "utf8").trim();
+} catch {}
+let compactionCount = 0;
+let startVersion = currentVersion;
+try {
+  const raw = fs.readFileSync(compactionsFile, "utf8").trim();
+  if (raw.startsWith("{")) {
+    const parsed = JSON.parse(raw);
+    compactionCount = Number(parsed.count) || 0;
+    startVersion = String(parsed.startVersion || currentVersion);
+  } else {
+    compactionCount = Number(raw) || 0;
+  }
+} catch {}
+compactionCount += 1;
+try {
+  fs.mkdirSync(path.dirname(compactionsFile), { recursive: true });
+  fs.writeFileSync(compactionsFile, JSON.stringify({ count: compactionCount, startVersion }) + "\n");
+} catch {}
+const versionChanged = Boolean(startVersion && currentVersion && startVersion !== currentVersion);
+const freshSessionNudge =
+  compactionCount >= 3 || versionChanged
+    ? `Note: this session compacted ${compactionCount} times${versionChanged ? ` and .factory/version changed (${startVersion} -> ${currentVersion})` : ""}. Consider starting a fresh session - the board on disk keeps all state.`
+    : "";
+
 const clip = (s, max) => (Number.isFinite(max) && s.length > max ? s.slice(0, Math.max(0, max - 3)).trimEnd() + "..." : s);
 const fits = (text) => Buffer.byteLength(envelope(text), "utf8") <= MAX_BYTES;
 
 const state = {
+  nudgeText: freshSessionNudge,
   boardLines: [...board],
   agents: [...inFlight],
   omittedAgents: 0,
@@ -218,6 +252,7 @@ function render() {
     memoryLines.push(...state.memory);
   }
   return [
+    state.nudgeText,
     "The context was compacted. What the transcript held about the work in flight is gone, so here it is again, read from the files.",
     "",
     "The board:",

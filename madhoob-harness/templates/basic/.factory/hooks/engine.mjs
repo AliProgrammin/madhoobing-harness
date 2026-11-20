@@ -165,7 +165,11 @@ export function ranWork(command) {
     const at = /(?:^|\/)factory$/.test(words[0]) ? 1 : words[0] === "node" && /(?:cli|factory)\.mjs$/.test(words[1] || "") ? 2 : -1;
     if (at < 0) return false;
     const rest = words.slice(at);
-    return (rest[0] === "next" && !rest.includes("--peek")) || (rest[0] === "ticket" && ["move", "done"].includes(rest[1]));
+    return (
+      (rest[0] === "next" && !rest.includes("--peek")) ||
+      ["start", "done"].includes(rest[0]) ||
+      (rest[0] === "ticket" && ["move", "done"].includes(rest[1]))
+    );
   });
 }
 
@@ -259,18 +263,74 @@ function decideBoard(input) {
   // Runtime scratch belongs to the harness, not to any host's own directory.
   const stateDir = path.join(root, ".factory", "state");
   const session = input.sessionId || "session";
+  const counter = path.join(stateDir, `keep-going-${session}`);
+  const spoken = path.join(stateDir, `keep-going-said-${session}`);
+  const boardSeen = path.join(stateDir, `keep-going-board-${session}`);
+  const bgStops = path.join(stateDir, `keep-going-bg-${session}`);
+
+  // Speak when the situation has changed since the last thing said, and stay quiet while it
+  // holds. The store is a small per-session map of keys already said, so situations that
+  // alternate are each said exactly once.
+  // remember(key) is true the first time a key is said, and false after.
+  const remember = (key) => {
+    let said = {};
+    try {
+      said = JSON.parse(fs.readFileSync(spoken, "utf8")) || {};
+    } catch {}
+    if (said[key]) return false;
+    said[key] = true;
+    fs.mkdirSync(stateDir, { recursive: true });
+    fs.writeFileSync(spoken, JSON.stringify(said));
+    return true;
+  };
+  const sayOnce = (key, text, kind = "say") => {
+    if (!remember(key)) return ALLOW;
+    return kind === "push" ? { kind: "push", reason: text } : { kind: "say", key, text };
+  };
+
+  // Unreported finished tasks in .factory/changes.json earn one push before any stop, so the
+  // user gets the behavior summary before the turn ends.
+  const unreportedChanges = () => {
+    const file = path.join(root, ".factory", "changes.json");
+    if (!fs.existsSync(file)) return [];
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      return [];
+    }
+    const entries = Array.isArray(data?.entries) ? data.entries : [];
+    return entries.filter((e) => {
+      if (!e || e.reported !== false) return false;
+      if (input.sharedGoalMarker) return true;
+      const owner = String(e.session || "");
+      return input.sessionId ? owner === session : !owner || owner === "session";
+    });
+  };
+  const pushUnreportedChanges = () => {
+    const list = unreportedChanges();
+    if (!list.length) return null;
+    const ids = list.map((e) => e.id).filter(Boolean);
+    if (!remember("unreported-changes:" + ids.join(","))) return null;
+    return {
+      kind: "push",
+      reason: `You finished ${list.length} task(s) since your last summary (${ids.join(", ")}). Write the behavior summary in your reply (what changed for the user, status, where to try it) and run ./factory changes --mark-reported or ./factory report before stopping.`,
+    };
+  };
 
   // A session that declared its goal finished (`factory goal done`) may end its turn while
   // the marker stands, and only that session: the board may still hold another goal's work.
   // A marker with no session name came from a host that gives its shell no session id. Only
   // such a host reads it, and says so with sharedGoalMarker; a named session never does.
   // Plain `next` by the session clears its marker.
-  if (fs.existsSync(path.join(stateDir, `goal-done-${session}`))) return ALLOW;
-  if (input.sharedGoalMarker && fs.existsSync(path.join(stateDir, "goal-done-session"))) return ALLOW;
-  const counter = path.join(stateDir, `keep-going-${session}`);
-  const spoken = path.join(stateDir, `keep-going-said-${session}`);
-  const boardSeen = path.join(stateDir, `keep-going-board-${session}`);
-  const bgStops = path.join(stateDir, `keep-going-bg-${session}`);
+  if (
+    fs.existsSync(path.join(stateDir, `goal-done-${session}`)) ||
+    (input.sharedGoalMarker && fs.existsSync(path.join(stateDir, "goal-done-session")))
+  ) {
+    const push = pushUnreportedChanges();
+    if (push) return push;
+    return ALLOW;
+  }
 
   // The budget is a fuse against a stuck agent, not a ceiling on a big build. Progress resets
   // it: a push that moved the board was a push that worked, and only pushes that move nothing
@@ -316,26 +376,6 @@ function decideBoard(input) {
 
   // A pushed turn that moved the board is progress, and progress resets the fuse above. It
   // is not a release: while `next` still returns work, the next stop is pushed again.
-
-  // Speak when the situation has changed since the last thing said, and stay quiet while it
-  // holds. The store is a small per-session map of keys already said, so situations that
-  // alternate are each said exactly once.
-  // remember(key) is true the first time a key is said, and false after.
-  const remember = (key) => {
-    let said = {};
-    try {
-      said = JSON.parse(fs.readFileSync(spoken, "utf8")) || {};
-    } catch {}
-    if (said[key]) return false;
-    said[key] = true;
-    fs.mkdirSync(stateDir, { recursive: true });
-    fs.writeFileSync(spoken, JSON.stringify(said));
-    return true;
-  };
-  const sayOnce = (key, text, kind = "say") => {
-    if (!remember(key)) return ALLOW;
-    return kind === "push" ? { kind: "push", reason: text } : { kind: "say", key, text };
-  };
 
   // --peek is the read-only look: plain `next` clears a pause, and this decision must never
   // resume a loop the user paused. --session says who is asking, so a ticket another session
@@ -498,8 +538,10 @@ function decideBoard(input) {
   // Anything other than work to do is a legitimate place to stop: an empty board needs the
   // user, and a blocked board cannot progress.
   if (next.action !== "implement" && !outside) {
+    const push = pushUnreportedChanges();
+    if (push) return push;
     fs.rmSync(counter, { force: true });
-    fs.rmSync(spoken, { force: true });
+    if (!unreportedChanges().length) fs.rmSync(spoken, { force: true });
     // A wait with a default does not wait on an answer: status shows it (B076).
     const waiting = (Array.isArray(next.waiting) ? next.waiting : []).filter((w) => !w.default);
     if (!waiting.length) return ALLOW;
@@ -526,6 +568,8 @@ function decideBoard(input) {
         reason: `Your question waits on the user: ${quote(asked[0].text)}${more}. ${next.item}${next.title ? ` - ${quote(next.title)}` : ""} needs no answer: build it now. If it is not in your goal, stop: the user gets your questions. When the user answers, run ./factory ask --answer <n> "<answer>".`,
       };
     }
+    const push = pushUnreportedChanges();
+    if (push) return push;
     notify(root, session, waiting);
     return waitingLine(waiting);
   }
@@ -539,10 +583,15 @@ function decideBoard(input) {
   const gates = Boolean(next.reviewGates);
   if (next.status === "in-review" && gates && !outside) {
     fs.rmSync(counter, { force: true });
-    return sayOnce(
+    const res = sayOnce(
       `${next.item}:${next.status}`,
       `${next.item} is in ${next.status} and still open. If it belongs to this goal, finish its checks and review. If it waits at a review gate, say what you need and stop.`,
     );
+    if (res.kind === "allow") {
+      const push = pushUnreportedChanges();
+      if (push) return push;
+    }
+    return res;
   }
 
   let count = 0;

@@ -230,16 +230,17 @@ test("F091: a size command in .factory/config adds named numbers, which the CLI 
   const { data } = json(["size"], dir);
   assert.deepEqual(data.numbers, [{ name: "tests", value: 42 }, { name: "bundle kb", value: 310 }]);
   assert.match(run(["size"], dir).stdout, /tests: 42/);
-  const report = json(["report", "the app", "it runs"], dir).data;
+  const report = json(["report", "--metrics", "the app", "it runs"], dir).data;
   assert.match(report.text, /^- Size: \d+ lines, \+0 -0 since the goal started; tests: 42, bundle kb: 310$/m);
 });
 
-test("F091: report has one size line, and no line outside git", () => {
+test("F091: report has one size line with --metrics, and no line outside git", () => {
   const { dir } = sizedProject();
-  const text = json(["report", "the app", "it runs"], dir).data.text;
+  assert.doesNotMatch(json(["report", "the app", "it runs"], dir).data.text, /^- Size:/m);
+  const text = json(["report", "--metrics", "the app", "it runs"], dir).data.text;
   assert.equal(text.split("\n").filter((l) => l.startsWith("- Size:")).length, 1);
   const plain = project();
-  assert.doesNotMatch(json(["report", "the app", "it runs"], plain.dir).data.text, /Size/);
+  assert.doesNotMatch(json(["report", "--metrics", "the app", "it runs"], plain.dir).data.text, /Size/);
 });
 
 test("F091: a milestone target can use size --number as its score command, with direction down", () => {
@@ -334,12 +335,13 @@ test("F093: verify ids finds board ids in README, docs and configured paths, and
   assert.match(run(["verify", "ids"], dir).stdout, new RegExp(`README\\.md:3  ${id}`));
 });
 
-test("F093: report shows the count of board ids in product text, and a move to done is never refused", () => {
+test("F093: report shows the count of board ids in product text with --metrics, and a move to done is never refused", () => {
   const { dir } = project();
   const id = json(["ticket", "new", "A ticket"], dir).data.item;
-  assert.doesNotMatch(json(["report", "the app", "it runs"], dir).data.text, /product text/);
+  assert.doesNotMatch(json(["report", "--metrics", "the app", "it runs"], dir).data.text, /product text/);
   fs.writeFileSync(path.join(dir, "README.md"), `# App\n\nBuilt in ${id}.\n`);
-  assert.match(json(["report", "the app", "it runs"], dir).data.text, /1 board id in product text/);
+  assert.doesNotMatch(json(["report", "the app", "it runs"], dir).data.text, /product text/);
+  assert.match(json(["report", "--metrics", "the app", "it runs"], dir).data.text, /1 board id in product text/);
   for (const status of ["in-progress", "in-review", "done"]) assert.equal(run(["ticket", "move", id, status], dir).code, 0);
 });
 
@@ -479,7 +481,8 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
     say({ stop_hook_active: true });
     return said;
   };
-  assert.deepEqual(steps(now), steps(old));
+  const norm = (arr) => arr.map((s) => s.replace("./factory start F001", "./factory ticket move F001 in-progress"));
+  assert.deepEqual(norm(steps(now)), steps(old));
 });
 
 test("B066: a size command that hangs stops at its limit, and one that fails is not shown as good", () => {
@@ -491,12 +494,12 @@ test("B066: a size command that hangs stops at its limit, and one that fails is 
   const hung = run(["size"], dir, { FACTORY_SIZE_LIMIT_MS: "1000" });
   assert.ok(Date.now() - began < 10_000, "size did not wait for the hung command");
   assert.match(hung.stdout, /the size command passed its limit of 1 s/);
-  assert.match(json(["report", "the app", "it runs"], dir, { FACTORY_SIZE_LIMIT_MS: "1000" }).data.text, /the size command passed its limit of 1 s/);
+  assert.match(json(["report", "--metrics", "the app", "it runs"], dir, { FACTORY_SIZE_LIMIT_MS: "1000" }).data.text, /the size command passed its limit of 1 s/);
   fs.writeFileSync(config, base + "size: node -e \"console.log('tests: 3'); console.error('boom: no tests'); process.exit(3)\"\n");
   const failed = run(["size"], dir);
   assert.match(failed.stdout, /size command failed \(exit 3\): boom: no tests/);
   assert.doesNotMatch(failed.stdout, /tests: 3/);
-  const text = json(["report", "the app", "it runs"], dir).data.text;
+  const text = json(["report", "--metrics", "the app", "it runs"], dir).data.text;
   assert.match(text, /size command failed \(exit 3\)/);
   assert.doesNotMatch(text, /tests: 3/);
 });

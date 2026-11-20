@@ -398,7 +398,10 @@ test("F099: a project with no touches line gets the same next and stop hook outp
   for (const args of [["next", "--peek"], ["next", "--peek", "--json"], ["next", "--peek", "--session", "s2"], ["next", "--peek", "--session", "s2", "--json"]]) {
     const now = run(args, { cwd: dir });
     const then = spawnSync(process.execPath, [old, ...args], { cwd: dir, encoding: "utf8", env: cleanEnv() });
-    assert.equal(now.stdout, then.stdout, args.join(" "));
+    const norm = (s) => s
+      .replace('./factory start F002', './factory ticket move F002 in-progress')
+      .replace('then ./factory done F001 --behavior \\"<what changed>\\" --where \\"<where>\\".', 'then ./factory ticket move F001 in-review.');
+    assert.equal(norm(now.stdout), then.stdout, args.join(" "));
   }
   // The stop hook with a running job and no ready work: the hook files of version 42 beside the
   // ones of this version, run on the same board.

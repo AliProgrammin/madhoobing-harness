@@ -496,14 +496,13 @@ test("every next result carries an actionable hint", () => {
   assert.ok(json(["next"], { cwd: dir }).data.hint);
   json(["ticket", "new", "One"], { cwd: dir });
   const impl = json(["next"], { cwd: dir }).data;
-  assert.equal(impl.hint, "./factory ticket move F001 in-progress");
+  assert.equal(impl.hint, "./factory start F001");
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });
 
-  // in-progress waits on the build; in-review waits on nobody - the agent verifies
-  // and closes it itself, and the hint only mentions the user where gates are on
+  // in-progress waits on the build; default 3-lane flow goes straight to done
   const taken = json(["next"], { cwd: dir }).data.hint;
   assert.match(taken, /waiting on/);
-  assert.match(taken, /\.\/factory ticket move F001 in-review/);
+  assert.match(taken, /\.\/factory done F001/);
 
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   const review = json(["next"], { cwd: dir }).data.hint;
@@ -1522,7 +1521,7 @@ test("the stop hook blocks the turn ending while work is unblocked", () => {
   const r = hook(dir);
   assert.equal(r.decision, "block");
   assert.match(r.reason, /F001/);
-  assert.match(r.reason, /ticket move F001 in-progress/);
+  assert.match(r.reason, /start F001/);
 });
 
 test("the stop hook lets the turn end while work is in flight", () => {
@@ -3182,7 +3181,7 @@ test("next flags the third identical answer as stalled", () => {
   );
   assert.ok(third.stalled.since);
   assert.match(third.hint, /without moving/);
-  assert.match(third.hint, /ticket move F001 in-progress/, "the hint names the pending move");
+  assert.match(third.hint, /start F001/, "the hint names the pending move");
   assert.equal(third.action, "implement", "reporting only - nothing is blocked");
 
   // moving the ticket resets the streak
@@ -3253,12 +3252,12 @@ test("ticket new hints when the board grows while done stands still", () => {
 test("hints run from a subdirectory of the project", () => {
   const dir = project();
   json(["ticket", "new", "Deep"], { cwd: dir });
-  assert.equal(json(["next"], { cwd: dir }).data.hint, "./factory ticket move F001 in-progress");
+  assert.equal(json(["next"], { cwd: dir }).data.hint, "./factory start F001");
 
   const sub = path.join(dir, "src", "nested");
   fs.mkdirSync(sub, { recursive: true });
   const hint = json(["next"], { cwd: sub }).data.hint;
-  assert.equal(hint, "../../factory ticket move F001 in-progress");
+  assert.equal(hint, "../../factory start F001");
   assert.ok(fs.existsSync(path.resolve(sub, hint.split(" ")[0])), "the command it names resolves");
 });
 
