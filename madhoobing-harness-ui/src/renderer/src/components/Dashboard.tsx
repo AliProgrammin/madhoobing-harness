@@ -357,7 +357,7 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
 }
 
 export function Dashboard(): React.JSX.Element {
-  const { projects, states, attention, view, filter, set, open, openInBrowser, addProject, scanProjects } = useStore()
+  const { projects, states, attention, view, filter, set, open, openInBrowser, openReview, addProject, scanProjects } = useStore()
   const shown = filter ? projects.filter((p) => p.id === filter) : projects
   const list = Object.values(states)
   const working = list.filter((s) => s.agent === 'working').length
@@ -484,9 +484,11 @@ export function Dashboard(): React.JSX.Element {
                         <button
                           className="btn btn-sm btn-primary"
                           onClick={() =>
-                            void (a.url
-                              ? openInBrowser(a.url, a.projectId)
-                              : open(a.projectId, a.kind === 'review' ? 'artifacts' : 'board'))
+                            void (a.kind === 'plan'
+                              ? openReview(a.projectId, a.plan)
+                              : a.url
+                                ? openInBrowser(a.url, a.projectId)
+                                : open(a.projectId, a.kind === 'review' ? 'artifacts' : 'board'))
                           }
                         >
                           {a.kind === 'review' ? 'Look' : 'Open'}

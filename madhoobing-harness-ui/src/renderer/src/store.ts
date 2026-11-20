@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { Attention, Behind, Project, ProjectState } from '@shared/types'
 import { attentionOf } from '../../shared/attention'
 
-export type Tab = 'board' | 'artifacts' | 'files' | 'browser'
+export type Tab = 'board' | 'review' | 'artifacts' | 'files' | 'browser'
 export type View = 'lanes' | 'table' | 'board'
 
 interface State {
@@ -16,6 +16,8 @@ interface State {
   /** A file the Files tab opens the moment it shows, at a 1-based line when one is known,
    *  then clears. */
   pendingFile: { path: string; line?: number } | null
+  /** A plan relPath the Review tab opens the moment it shows, then clears. */
+  pendingPlan: string | null
   view: View
   filter: string | null
   milestoneFilters: Record<string, string[]>
@@ -50,6 +52,7 @@ interface State {
   setBrowserUrl: (projectId: string, url: string) => void
   openInBrowser: (url: string, projectId?: string) => Promise<void>
   openFile: (rel: string, projectId?: string, line?: number) => Promise<void>
+  openReview: (projectId?: string, relPath?: string) => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
   addProject: () => Promise<void>
   scanProjects: () => Promise<void>
@@ -81,6 +84,7 @@ export const useStore = create<State>((set, get) => ({
   openId: null,
   tab: 'board',
   pendingFile: null,
+  pendingPlan: null,
   view: 'lanes',
   filter: null,
   milestoneFilters: {},
@@ -178,6 +182,14 @@ export const useStore = create<State>((set, get) => ({
     set({ pendingFile: { path: rel, line } })
     if (target && target !== get().openId) await get().open(target, 'files')
     else set({ tab: 'files' })
+  },
+
+  /** Open the native Review tab directly on a plan (or the active waiting plan). */
+  openReview: async (projectId, relPath) => {
+    const target = projectId ?? get().openId
+    if (relPath) set({ pendingPlan: relPath })
+    if (target && target !== get().openId) await get().open(target, 'review')
+    else set({ tab: 'review' })
   },
 
   refresh: async (id) => {

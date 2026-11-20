@@ -262,6 +262,12 @@ function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string
       const r = await files.read(root, rel, asText)
       return { ...r, url: fileUrl(base, id, rel) }
     },
+    'plans:read': async (id: string, relPath: string) => {
+      const root = (await project(id)).path
+      const r = await factoryApi.readPlan(root, relPath)
+      const planDir = path.posix.dirname(r.relPath)
+      return { ...r, assetsBaseUrl: `${fileUrl(base, id, planDir)}/` }
+    },
     'files:open': async (id: string, rel: string) => {
       await servable((await project(id)).path, rel)
       return fileUrl(base, id, rel)

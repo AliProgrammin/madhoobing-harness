@@ -15,8 +15,11 @@ export function attentionOf(projects: Project[], states: Record<string, ProjectS
       })
     }
     if (state.review) {
-      out.push({ id: `${p.id}:plan`, projectId: p.id, kind: 'plan', title: `Plan ready for review: ${state.review.title}`,
-        meta: `${p.name} · plan review`, ticket: null, url: state.review.url })
+      out.push({
+        id: `${p.id}:plan`, projectId: p.id, kind: 'plan', title: `Plan ready for review: ${state.review.title}`,
+        meta: `${p.name} · plan review`, ticket: null, url: state.review.url || undefined,
+        ...(state.review.plan ? { plan: state.review.plan } : {}),
+      })
     }
     for (const r of state.ready ?? []) {
       out.push({ id: `${p.id}:ready:${r.feature}:${r.at}`, projectId: p.id, kind: 'ready', title: `Ready to try: ${r.feature}`,

@@ -162,6 +162,57 @@ export interface ReadyFeature {
 export interface PlanReview {
   url: string
   title: string
+  /** Relative path to the plan inside `.factory/plans/`, when known. */
+  plan?: string
+  /** Relative path to the `.review.json` answer file inside `.factory/plans/`, when known. */
+  reviewFile?: string
+}
+
+export type PlanDecision = 'approved' | 'annotated'
+
+export interface PlanComment {
+  section: string
+  quote?: string
+  text: string
+}
+
+export interface PlanReviewAnswer {
+  version: 1
+  plan: string
+  title: string
+  decision: PlanDecision
+  choices: Record<string, string>
+  comments: PlanComment[]
+  feedback: string
+  at: string
+}
+
+export interface PlanSummary {
+  name: string
+  path: string
+  relPath: string
+  title: string
+  mtime: number
+  waiting: boolean
+  decision: PlanDecision | null
+  reviewFile: string
+}
+
+export interface PlanDetail {
+  relPath: string
+  title: string
+  content: string
+  review: PlanReviewAnswer | null
+  assetsBaseUrl: string
+  waiting: boolean
+}
+
+export interface PlanSubmitPayload {
+  title?: string
+  decision: PlanDecision
+  choices: Record<string, string>
+  comments: PlanComment[]
+  feedback: string
 }
 
 /** 'ready' is news, not a blocker: it does not count as waiting on you. */
@@ -176,6 +227,8 @@ export interface Attention {
   ticket: string | null
   /** The page to open, for a plan review or a ready feature. */
   url?: string
+  /** Relative path to the plan inside `.factory/plans/`, for a native plan review. */
+  plan?: string
   /** The key the Seen button stores, for a ready feature. */
   seenKey?: string
   /** What the agent does without an answer, for a question. */

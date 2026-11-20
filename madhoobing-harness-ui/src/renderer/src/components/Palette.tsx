@@ -39,6 +39,7 @@ export function Palette(): React.JSX.Element {
     if (openId)
       for (const [tab, label] of [
         ['board', 'Board'],
+        ['review', 'Review'],
         ['artifacts', 'Artifacts'],
         ['files', 'Files'],
         ['browser', 'Browser'],

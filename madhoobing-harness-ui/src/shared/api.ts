@@ -12,6 +12,10 @@ import type {
   FileNode,
   OfficeDoc,
   Pane,
+  PlanDetail,
+  PlanReviewAnswer,
+  PlanSubmitPayload,
+  PlanSummary,
   Project,
   ProjectState,
   Status,
@@ -90,6 +94,12 @@ export function makeApi(call: Call, on: On, platform: string) {
       move: (id: string, ticket: string, to: Status) => call<unknown>('ticket:move', id, ticket, to),
       create: (id: string, title: string, type: string) => call<unknown>('ticket:new', id, title, type),
       evidence: (id: string, ticket: string) => call<Evidence[]>('ticket:evidence', id, ticket),
+    },
+    plans: {
+      list: (id: string) => call<PlanSummary[]>('plans:list', id),
+      read: (id: string, relPath: string) => call<PlanDetail>('plans:read', id, relPath),
+      submit: (id: string, relPath: string, payload: PlanSubmitPayload) =>
+        call<PlanReviewAnswer>('plans:submit', id, relPath, payload),
     },
     files: {
       /** The tree from the project root, or below one folder. A folder with no `children`

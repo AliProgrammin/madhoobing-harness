@@ -3,6 +3,7 @@ import { useStore, type Tab } from '../store'
 import type { Handy, HandyNote } from '@shared/types'
 import { Icon } from '../icons'
 import { BoardPanel } from './BoardPanel'
+import { ReviewPanel } from './ReviewPanel'
 import { ArtifactsPanel } from './ArtifactsPanel'
 import { FilesPanel } from './FilesPanel'
 import { BrowserPanel } from './BrowserPanel'
@@ -19,6 +20,7 @@ const NARROW = '(max-width:719px)'
 
 const TABS: [Tab, string, string][] = [
   ['board', 'Board', 'board'],
+  ['review', 'Review', 'review'],
   ['artifacts', 'Artifacts', 'art'],
   ['files', 'Files', 'file'],
   ['browser', 'Browser', 'globe'],
@@ -32,7 +34,7 @@ const TABS: [Tab, string, string][] = [
 const askedBehind = new Set<string>()
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { tab, states, set, openInBrowser } = useStore()
+  const { tab, states, set, openReview } = useStore()
   const state = states[project.id]
   const handy = state?.handy
   const [notes, setNotes] = useState(false)
@@ -100,6 +102,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               <Icon name={icon} size={13} />
               {label}
               {key === 'board' && open > 0 && <span className="badge">{open}</span>}
+              {key === 'review' && state?.review && <span className="dot dot-wait" title={`Waiting: ${state.review.title}`} />}
             </button>
           ))}
           <div className="spacer" />
@@ -109,7 +112,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             <span
               className="chip chip-live"
               title={`Plan ready for review: ${state.review.title}`}
-              onClick={() => void openInBrowser(state.review!.url, project.id)}
+              onClick={() => void openReview(project.id, state.review?.plan)}
               role="button"
             >
               <span className="dot dot-wait" />
@@ -189,6 +192,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
 
         <div className="pj-body">
           {tab === 'board' && <BoardPanel project={project} />}
+          {tab === 'review' && <ReviewPanel project={project} />}
           {tab === 'artifacts' && <ArtifactsPanel project={project} />}
           {tab === 'files' && <FilesPanel project={project} />}
           {tab === 'browser' && <BrowserPanel project={project} />}

@@ -8,9 +8,10 @@ import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanReview, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
+import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSummary, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { host } from './host.js'
 import { realInside } from './files.js'
@@ -191,6 +192,27 @@ async function readWaiting(dir: string): Promise<Waiting[]> {
   }
 }
 
+/** Convert a file path to a project-relative POSIX path when it resolves inside `.factory/plans/`. */
+async function planRelFromAbs(dir: string, candidate: unknown): Promise<string | null> {
+  if (typeof candidate !== 'string' || !candidate.trim()) return null
+  try {
+    const plansDir = await fs.realpath(path.join(dir, FACTORY_DIR, 'plans'))
+    const rawTarget = path.isAbsolute(candidate) ? candidate : path.resolve(dir, candidate)
+    let resolved: string
+    try {
+      resolved = await fs.realpath(rawTarget)
+    } catch {
+      const parent = await fs.realpath(path.dirname(rawTarget))
+      resolved = path.join(parent, path.basename(rawTarget))
+    }
+    const rel = path.relative(plansDir, resolved)
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null
+    return `${FACTORY_DIR}/plans/${rel.split(path.sep).join('/')}`
+  } catch {
+    return null
+  }
+}
+
 /** The plan review that waits for the user. The plan-review skill writes
  *  `.factory/state/review.json` while the review is open and deletes it at the end. A
  *  process that died leaves the file behind, so the file counts only while its pid lives.
@@ -198,13 +220,244 @@ async function readWaiting(dir: string): Promise<Waiting[]> {
 export async function readReview(dir: string): Promise<PlanReview | null> {
   try {
     const data = JSON.parse(await fs.readFile(path.join(dir, FACTORY_DIR, 'state', 'review.json'), 'utf8'))
-    const url = new URL(String(data?.url))
-    if (url.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(url.hostname)) return null
-    if (!Number.isInteger(data.pid) || data.pid <= 0 || !alive(data.pid)) return null
-    return { url: url.href, title: String(data.title || 'Plan') }
+    if (!Number.isInteger(data?.pid) || data.pid <= 0 || !alive(data.pid)) return null
+    const firstPage = Array.isArray(data.pages) ? data.pages[0] : undefined
+    const planRel = await planRelFromAbs(dir, firstPage)
+    const reviewFileRel = await planRelFromAbs(dir, data.reviewFile)
+    const rawUrl = typeof data.url === 'string' ? data.url.trim() : ''
+    let href = ''
+    if (rawUrl) {
+      const url = new URL(rawUrl)
+      if (url.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(url.hostname)) return null
+      href = url.href
+    } else if (!planRel && !reviewFileRel) {
+      return null
+    }
+    const inferredPlan = planRel ?? (reviewFileRel?.endsWith('.review.json') ? `${reviewFileRel.slice(0, -'.review.json'.length)}.md` : undefined)
+    return {
+      url: href,
+      title: String(data.title || 'Plan'),
+      ...(inferredPlan ? { plan: inferredPlan } : {}),
+      ...(reviewFileRel ? { reviewFile: reviewFileRel } : {}),
+    }
   } catch {
     return null
   }
+}
+
+const PLANS_DIR_REL = `${FACTORY_DIR}/plans`
+
+/** Resolve a plan path strictly inside `<dir>/.factory/plans/`, rejecting traversal and symlinks outside it. */
+async function resolvePlanPath(dir: string, relPath: string): Promise<{
+  plansDir: string
+  full: string
+  relPath: string
+  name: string
+  reviewFull: string
+  reviewRel: string
+}> {
+  if (typeof relPath !== 'string' || !relPath.trim() || relPath.includes('\0')) {
+    throw new Error('Plan path must be a non-empty markdown file inside .factory/plans/.')
+  }
+  const norm = relPath.trim().replace(/\\/g, '/').replace(/^\.\//, '')
+  if (path.isAbsolute(norm) || norm.startsWith('/')) {
+    throw new Error('Plan path must stay inside .factory/plans/.')
+  }
+  let sub = ''
+  if (norm.startsWith(`${PLANS_DIR_REL}/`)) {
+    sub = norm.slice(PLANS_DIR_REL.length + 1)
+  } else if (!norm.includes('/')) {
+    sub = norm
+  } else {
+    throw new Error('Plan path must stay inside .factory/plans/.')
+  }
+  const segments = sub.split('/')
+  if (!sub || segments.some((s) => !s || s === '.' || s === '..')) {
+    throw new Error('Plan path must stay inside .factory/plans/.')
+  }
+  if (!sub.toLowerCase().endsWith('.md')) {
+    throw new Error('Plan path must point to a .md file inside .factory/plans/.')
+  }
+  const plansDir = await realInside(dir, PLANS_DIR_REL)
+  const full = await realInside(plansDir, sub)
+  const name = sub.slice(0, -3)
+  const reviewSub = `${name}.review.json`
+  const reviewFull = await realInside(plansDir, reviewSub)
+  return {
+    plansDir,
+    full,
+    relPath: `${PLANS_DIR_REL}/${sub}`,
+    name,
+    reviewFull,
+    reviewRel: `${PLANS_DIR_REL}/${reviewSub}`,
+  }
+}
+
+function planTitleOf(raw: string, file: string): string {
+  try {
+    const { data, content } = matter(raw)
+    if (typeof data.title === 'string' && data.title.trim()) return data.title.trim()
+    return firstHeadingOrName(content, file)
+  } catch {
+    return firstHeadingOrName(raw, file)
+  }
+}
+
+async function readPlanReviewFile(reviewFull: string): Promise<PlanReviewAnswer | null> {
+  try {
+    const parsed = JSON.parse(await fs.readFile(reviewFull, 'utf8'))
+    if (!parsed || typeof parsed !== 'object') return null
+    if (parsed.decision !== 'approved' && parsed.decision !== 'annotated') return null
+    const choices: Record<string, string> = {}
+    if (parsed.choices && typeof parsed.choices === 'object' && !Array.isArray(parsed.choices)) {
+      for (const [k, v] of Object.entries(parsed.choices)) {
+        if (typeof v === 'string') choices[k] = v
+      }
+    }
+    const comments: PlanComment[] = Array.isArray(parsed.comments)
+      ? parsed.comments
+          .filter((c: any) => c && typeof c === 'object' && typeof c.text === 'string')
+          .map((c: any) => ({
+            section: typeof c.section === 'string' ? c.section : 'General',
+            ...(typeof c.quote === 'string' && c.quote ? { quote: c.quote } : {}),
+            text: c.text,
+          }))
+      : []
+    return {
+      version: 1,
+      plan: typeof parsed.plan === 'string' ? parsed.plan : '',
+      title: typeof parsed.title === 'string' ? parsed.title : '',
+      decision: parsed.decision as PlanDecision,
+      choices,
+      comments,
+      feedback: typeof parsed.feedback === 'string' ? parsed.feedback : '',
+      at: typeof parsed.at === 'string' ? parsed.at : '',
+    }
+  } catch {
+    return null
+  }
+}
+
+/** List all markdown plans in `.factory/plans/*.md`, newest first, with waiting and decision state. */
+export async function listPlans(dir: string): Promise<PlanSummary[]> {
+  let plansDir: string
+  try {
+    plansDir = await realInside(dir, PLANS_DIR_REL)
+  } catch {
+    return []
+  }
+  let entries: string[]
+  try {
+    entries = (await fs.readdir(plansDir)).filter((f) => f.toLowerCase().endsWith('.md'))
+  } catch {
+    return []
+  }
+  const activeReview = await readReview(dir)
+  const out: PlanSummary[] = []
+  await Promise.all(
+    entries.map(async (file) => {
+      try {
+        const full = await realInside(plansDir, file)
+        const st = await fs.stat(full)
+        if (!st.isFile()) return
+        const name = file.slice(0, -3)
+        const relPath = `${PLANS_DIR_REL}/${file}`
+        const reviewRel = `${PLANS_DIR_REL}/${name}.review.json`
+        const reviewFull = path.join(plansDir, `${name}.review.json`)
+        const [raw, review] = await Promise.all([
+          fs.readFile(full, 'utf8'),
+          readPlanReviewFile(reviewFull),
+        ])
+        out.push({
+          name,
+          path: full,
+          relPath,
+          title: planTitleOf(raw, file),
+          mtime: st.mtimeMs,
+          waiting: activeReview?.plan === relPath,
+          decision: review?.decision ?? null,
+          reviewFile: reviewRel,
+        })
+      } catch {
+        /* skip unreadable or escaping symlink */
+      }
+    }),
+  )
+  return out.sort((a, b) => b.mtime - a.mtime || a.name.localeCompare(b.name))
+}
+
+/** Read one plan markdown file and its sibling `.review.json` safely from `.factory/plans/`. */
+export async function readPlan(dir: string, relPath: string): Promise<PlanDetail> {
+  const resolved = await resolvePlanPath(dir, relPath)
+  const st = await fs.stat(resolved.full).catch(() => null)
+  if (!st || !st.isFile()) throw new Error('That plan does not exist.')
+  const [content, review, activeReview] = await Promise.all([
+    fs.readFile(resolved.full, 'utf8'),
+    readPlanReviewFile(resolved.reviewFull),
+    readReview(dir),
+  ])
+  const assetsBaseUrl = `${pathToFileURL(path.dirname(resolved.full)).href.replace(/\/+$/, '')}/`
+  return {
+    relPath: resolved.relPath,
+    title: planTitleOf(content, path.basename(resolved.full)),
+    content,
+    review,
+    assetsBaseUrl,
+    waiting: activeReview?.plan === resolved.relPath,
+  }
+}
+
+/** Write `.factory/plans/<name>.review.json` atomically so a waiting `./factory review` wakes immediately. */
+export async function submitPlanReview(
+  dir: string,
+  relPath: string,
+  payload: PlanSubmitPayload,
+): Promise<PlanReviewAnswer> {
+  if (!payload || typeof payload !== 'object') throw new Error('Review payload is required.')
+  if (payload.decision !== 'approved' && payload.decision !== 'annotated') {
+    throw new Error('Decision must be "approved" or "annotated".')
+  }
+  const resolved = await resolvePlanPath(dir, relPath)
+  const st = await fs.stat(resolved.full).catch(() => null)
+  if (!st || !st.isFile()) throw new Error('That plan does not exist.')
+
+  const raw = await fs.readFile(resolved.full, 'utf8')
+  const title = typeof payload.title === 'string' && payload.title.trim()
+    ? payload.title.trim()
+    : planTitleOf(raw, path.basename(resolved.full))
+
+  const choices: Record<string, string> = {}
+  if (payload.choices && typeof payload.choices === 'object' && !Array.isArray(payload.choices)) {
+    for (const [k, v] of Object.entries(payload.choices)) {
+      if (typeof v === 'string' && v.trim()) choices[k] = v.trim()
+    }
+  }
+  const comments: PlanComment[] = Array.isArray(payload.comments)
+    ? payload.comments
+        .filter((c) => c && typeof c === 'object' && typeof c.text === 'string' && c.text.trim().length > 0)
+        .map((c) => ({
+          section: typeof c.section === 'string' && c.section.trim() ? c.section.trim() : 'General',
+          ...(typeof c.quote === 'string' && c.quote.trim() ? { quote: c.quote.trim() } : {}),
+          text: c.text.trim(),
+        }))
+    : []
+  const feedback = typeof payload.feedback === 'string' ? payload.feedback : ''
+
+  const answer: PlanReviewAnswer = {
+    version: 1,
+    plan: resolved.relPath,
+    title,
+    decision: payload.decision,
+    choices,
+    comments,
+    feedback,
+    at: new Date().toISOString(),
+  }
+
+  const tmp = path.join(path.dirname(resolved.reviewFull), `.${path.basename(resolved.reviewFull)}.${process.pid}.${Date.now()}.tmp`)
+  await fs.writeFile(tmp, `${JSON.stringify(answer, null, 2)}\n`, 'utf8')
+  await fs.rename(tmp, resolved.reviewFull)
+  return answer
 }
 
 /** The features that became ready to try, newest first. The CLI writes
