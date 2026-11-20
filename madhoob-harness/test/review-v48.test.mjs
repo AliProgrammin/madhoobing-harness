@@ -66,12 +66,12 @@ test("B072: a project with a filled recipe or no such section hears nothing", (t
   assert.equal((json(dir, ["next"]).data.install || []).join("").includes("start-up facts"), false);
 });
 
-test("B072: the agreement, verify and browser-qa name the old section while the recipe is empty, in one sentence", () => {
-  for (const file of ["AGENTS.md", ".claude/skills/verify/SKILL.md", ".claude/skills/browser-qa/SKILL.md"]) {
+test("B072: verify and browser-qa name the old section while the recipe is empty, and AGENTS.md stays slim", () => {
+  for (const file of [".claude/skills/verify/SKILL.md", ".claude/skills/browser-qa/SKILL.md"]) {
     const text = read(BASIC, file).replace(/\s+/g, " ");
-    assert.match(text, /While its recipe is empty, the facts are in `# Try it yourself` of `memory\.md` \(`\.\/factory memory show try`\): when you next use them, move them into the recipe\./, file);
+    assert.match(text, /While its recipe is empty.*`# Try it yourself`.*`memory\.md`.*`\.\/factory memory show try`.*recipe\./, file);
   }
-  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 17500);
+  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 8000);
 });
 
 // ─────────────────────────────────────────── 2. no secret in a tracked file

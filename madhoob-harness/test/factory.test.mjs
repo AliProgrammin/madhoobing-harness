@@ -151,14 +151,12 @@ test("create writes the whole template", () => {
     ".factory/hooks/cloud-guard.mjs",
     ".factory/config",
     ".githooks/commit-msg",
+    ".claude/output-styles/simple-english.md",
     ".claude/skills/grill/SKILL.md",
-    ".claude/skills/frontend-design/SKILL.md",
     ".claude/skills/design-mock/SKILL.md",
     ".claude/skills/verify/SKILL.md",
     ".claude/skills/plan-review/SKILL.md",
-    ".claude/skills/harness-cli/SKILL.md",
-    ".claude/skills/harness-cli/FORMATS.md",
-    ".claude/skills/browser-qa/SKILL.md",
+    ".claude/skills/plan-review/review.mjs",
   ]) {
     assert.ok(fs.existsSync(path.join(dir, f)), `missing ${f}`);
   }
@@ -1053,13 +1051,13 @@ test("update rewrites a skill that has drifted from the template", () => {
 // Every file of a skill, not just its SKILL.md.
 test("update rewrites the other files a skill carries", () => {
   const dir = project();
-  const formats = path.join(dir, ".claude/skills/harness-cli/FORMATS.md");
-  const template = fs.readFileSync(formats, "utf8");
-  fs.writeFileSync(formats, shippedV44(".claude/skills/harness-cli/FORMATS.md"));
+  const reviewScript = path.join(dir, ".claude/skills/plan-review/review.mjs");
+  const template = fs.readFileSync(reviewScript, "utf8");
+  fs.writeFileSync(reviewScript, shippedV44(".claude/skills/plan-review/review.mjs"));
 
   const r = json(["update", dir]);
-  assert.deepEqual(r.data.skills, ["harness-cli"], "the skill that drifted is the one named");
-  assert.equal(fs.readFileSync(formats, "utf8"), template);
+  assert.deepEqual(r.data.skills, ["plan-review"], "the skill that drifted is the one named");
+  assert.equal(fs.readFileSync(reviewScript, "utf8"), template);
 });
 
 test("update leaves a skill the project wrote itself byte-identical", () => {
@@ -2382,11 +2380,11 @@ test("skills with no stamp are the project's, and every command says so", () => 
   }
   const listed = json(["skills", "list", "--project", dir]).data.skills;
   assert.equal(listed.filter((s) => s.installed).length, 0);
-  // C038: browser merged into browser-qa, and adopt is off at create.
-  assert.equal(listed.filter((s) => s.yours).length, 11);
+  // C044: 4 default core skills ship at create.
+  assert.equal(listed.filter((s) => s.yours).length, 4);
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, [], "nothing rewritten");
-  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 11, "and every one named");
+  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 4, "and every one named");
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined, "the folders are there, so nothing is missing");
 });
 
@@ -3321,7 +3319,7 @@ test("the agreement names the loop skills instead of a positional claim", () => 
   const dir = project();
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.doesNotMatch(agreement, /first four in order/i);
-  assert.match(agreement, /The loop runs on `grill`, `plan-review`, `harness-cli` and `verify`/);
+  assert.match(agreement, /The loop runs on `grill`, `plan-review`, `design-mock` and `verify`/);
 });
 
 // ─────────────────────────────────────────── create reports each file once
@@ -3627,7 +3625,7 @@ test("version 11 upgrades the owned-work wait rule and preserves edited agreemen
   assert.equal(updated.code, 0);
   assert.equal(updated.data.surfaces.agreement, "refreshed");
   const after = fs.readFileSync(file, "utf8");
-  assert.match(after, /A child agent or a running command is work in progress/);
+  assert.match(after, /Wait and collect each child agent and background job before your final reply/);
   assert.doesNotMatch(after, /then end the turn - once/);
   assert.match(fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8"), /@AGENTS.md/);
   assert.equal(json(["update", dir]).data.surfaces.agreement, "already-current");
@@ -3849,14 +3847,14 @@ test("the continuation budget still runs out inside a continuation", () => {
 // failure. An optional skill that is absent is one the user turned off, and stays off.
 test("update installs a required skill the project never had, and leaves an optional one off", () => {
   const dir = project();
-  fs.rmSync(path.join(dir, ".claude/skills/simple-english"), { recursive: true, force: true });
+  fs.rmSync(path.join(dir, ".claude/skills/verify"), { recursive: true, force: true });
   assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")), "optional, never asked for");
 
   const r = json(["update", dir]).data;
-  assert.ok(r.skills.includes("simple-english"), r.skills?.join(", "));
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/simple-english/SKILL.md")));
+  assert.ok(r.skills.includes("verify"), r.skills?.join(", "));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/verify/SKILL.md")));
   assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")), "and the optional one stays off");
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /Simplified Technical English/);
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /- `verify` -/);
   assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "and nothing is stale after");
 });
 
@@ -4395,7 +4393,8 @@ test("help ticket and help milestone mention evidence", () => {
 });
 
 test("update carries the evidence skills into an existing project and leaves the agreement alone", () => {
-  const dir = project();
+  const dir = path.join(tmp(), "app");
+  json(["create", dir, "--with", "browser-qa,harness-cli"]);
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   fs.writeFileSync(path.join(dir, ".factory/version"), "7\n");
   for (const s of ["verify", "browser-qa", "harness-cli"])
@@ -4404,7 +4403,7 @@ test("update carries the evidence skills into an existing project and leaves the
   const r = json(["update", dir]);
   assert.equal(r.data.updated, true);
   assert.deepEqual([...r.data.skills].sort(), ["browser-qa", "harness-cli", "verify"]);
-  assert.match(fs.readFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "utf8"), /## Evidence/);
+  assert.match(fs.readFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "utf8"), /milestone evidence/);
   assert.match(fs.readFileSync(path.join(dir, ".claude/skills/browser-qa/SKILL.md"), "utf8"), /## Evidence/);
   assert.match(fs.readFileSync(path.join(dir, ".claude/skills/harness-cli/FORMATS.md"), "utf8"), /## Evidence/);
   assert.equal(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), agreement, "the agreement did not change");
@@ -4646,7 +4645,9 @@ test("update brings the cloud hooks, their registration and the agreement paragr
   assert.ok(cfg.hooks.PreToolUse[1].hooks[0].command.includes("cloud-guard.mjs"));
   assert.ok(cfg.hooks.Stop.some((e) => e.hooks[0].command === "echo mine"), "their own hook survives");
   assert.equal(r.data.surfaces.agreement, "refreshed", "the prior hash is listed, so the old agreement is recognised as ours");
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /`\.factory\/config` sets the work mode\. In `mode: cloud` nobody is at the keyboard/);
+  const updatedAgreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.match(updatedAgreement, /`\.factory\/config` sets `mode: local` or `mode: cloud`/);
+  assert.match(updatedAgreement, /In `mode: cloud`, each question is a `ticket wait`/);
   assert.equal(fs.readFileSync(path.join(dir, ".factory/version"), "utf8").trim(), VERSION);
 });
 

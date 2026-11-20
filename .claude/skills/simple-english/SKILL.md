@@ -3,8 +3,9 @@ name: simple-english
 description: Write prose in ASD-STE100 Simplified Technical English. Covers agreements, tickets, docs, commit messages, error text, and what you say in the session. Use when you write or rewrite any prose. Use when you check prose someone else wrote.
 menu: writing every word a person reads in Simplified Technical English
 order: 2
+optional: true
 harness: true
-keywords: simplified technical english, asd-ste100, ste
+keywords: simple-english/lint.mjs
 license: MIT
 attribution: Rules and reference tables adapted from AminBlg/SimpleEnglish (MIT), which paraphrases ASD-STE100 Issue 9. The standard itself is a free download at asd-ste100.org.
 ---

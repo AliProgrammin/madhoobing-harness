@@ -148,7 +148,7 @@ test("C038: update removes the unchanged browser skill, keeps a changed one, and
   const old = read(HERE, "fixtures", "browser-v44.md");
   const { dir } = create(t, machine(t, ["claude"]));
   assert.ok(!has(dir, ".claude/skills/browser"), "create writes no browser skill");
-  assert.match(read(dir, ".claude/skills/browser-qa/SKILL.md"), /\.factory\/state\/browser\.url/);
+  assert.match(read(BASIC, ".claude/skills/browser-qa/SKILL.md"), /\.factory\/state\/browser\.url/);
   fs.mkdirSync(path.join(dir, ".claude/skills/browser"));
   fs.writeFileSync(path.join(dir, ".claude/skills/browser/SKILL.md"), old);
   fs.appendFileSync(path.join(dir, "AGENTS.md"), "");
@@ -182,7 +182,7 @@ test("C038: adopt is optional, off at create and on at init", (t) => {
   assert.ok(has(adopted, ".claude/skills/adopt/SKILL.md"));
 });
 
-test("C038: no template names the browser skill, and the agreement is at most 17,500 bytes", () => {
+test("C038 C044: no template names the browser skill, and the agreement is at most 8,000 bytes", () => {
   const hits = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -194,7 +194,7 @@ test("C038: no template names the browser skill, and the agreement is at most 17
   };
   walk(path.join(HARNESS, "templates"));
   assert.deepEqual(hits, []);
-  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 17500, `AGENTS.md is ${Buffer.byteLength(read(BASIC, "AGENTS.md"))} bytes`);
+  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 8000, `AGENTS.md is ${Buffer.byteLength(read(BASIC, "AGENTS.md"))} bytes`);
 });
 
 // ─────────────────────────────────────────── F100: one file to start and drive the app
@@ -339,23 +339,20 @@ test("F102: database-migrations ships optional and off by default", (t) => {
 
 // ─────────────────────────────────────────── F103: grade past sessions, test a rule
 
-test("F103: verify grades past sessions and tests a rule, harness-cli bounds a learned skill, and the agreement did not grow", () => {
+test("F103 C044: verify carries the 6-item security checklist cleanly, harness-cli bounds a learned skill, and the agreement stays <= 8 KB", () => {
   const verify = read(BASIC, ".claude/skills/verify/SKILL.md");
-  const flat = verify.replace(/\s+/g, " ");
-  assert.match(verify, /^## Grade past sessions$/m);
-  for (const where of ["~/.claude/projects/", "~/.codex/sessions/", "~/.cursor/chats/", "~/.local/share/opencode/"]) assert.ok(verify.includes(where), where);
-  for (const mark of ["a wrong guess", "a false done", "work given to the user", "a repeated correction", "a repeated procedure with no skill"])
-    assert.ok(flat.toLowerCase().includes(mark), mark);
-  for (const output of ["Lessons that no agent wrote", "Learned skills to split or cut", "Skills that no session opened"]) assert.ok(flat.includes(output), output);
-  assert.match(verify, /^## Test a rule$/m);
-  assert.match(flat, /three times with the rule, three times without it, and three times with a dummy rule of the same length/);
-  assert.match(flat, /A rule with no effect leaves the agreement/);
+  assert.ok(verify.split("\n").length <= 115, `verify/SKILL.md is ${verify.split("\n").length} lines`);
+  for (const item of ["Auth and tenant boundary", "Secrets and env leaks", "Injection", "XSS, CSRF and CORS", "Rate limits and budgets", "Destructive operations"]) {
+    assert.ok(verify.includes(item), `verify includes ${item}`);
+  }
+  assert.doesNotMatch(verify, /^## Grade past sessions$/m);
+  assert.doesNotMatch(verify, /^## Test a rule$/m);
   const cli = read(BASIC, ".claude/skills/harness-cli/SKILL.md").replace(/\s+/g, " ");
   assert.match(cli, /One procedure, at most 40 lines, steps and not facts/);
   assert.match(cli, /A lesson that is only a fact goes to `\.factory\/memory\.md`/);
-  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 17500, "the agreement stays at its limit");
+  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 8000, "the agreement stays <= 8 KB");
   const names = factory(["help"]).commands.map((c) => c.name);
-  assert.ok(!names.some((n) => /grade|session-grade/.test(n)), "no new command");
+  assert.ok(!names.some((n) => /grade|session-grade/.test(n)), "no grade command");
   assert.deepEqual(fs.readdirSync(path.join(BASIC, ".factory/hooks")).sort(),
     ["board-commit.mjs", "claude.mjs", "cloud-guard.mjs", "cloud-question.mjs", "codex.mjs", "context-recovery.mjs", "cursor.mjs", "engine.mjs", "verify-reminder.mjs"], "no new hook");
 });

@@ -299,10 +299,8 @@ if (parsed.heredocs.some((h) => /`|\$\(|\$\{/.test(h.body))) {
   process.exit(0);
 }
 
-// A direct `plannotator annotate` skips the plan-review skill: its page standard, its fixed
-// address, its closed share setting and the hand-off of the address to the user. An agent once
-// joined four board files into one page on a random port this way. The skill command runs
-// Plannotator itself, without Bash, so it passes.
+// A direct `plannotator annotate` skips the built-in Harness review viewer: its page standard,
+// its fixed address, its .review.json contract, and the hand-off of the address to the user.
 const REVIEW = ".claude/skills/plan-review/review.mjs";
 if (fs.existsSync(path.join(root, REVIEW)) && parsed.commands.some((words) => {
   const w = program(words);
@@ -315,7 +313,7 @@ if (fs.existsSync(path.join(root, REVIEW)) && parsed.commands.some((words) => {
         permissionDecision: "deny",
         permissionDecisionReason:
           "Do not run plannotator annotate directly. Read .claude/skills/plan-review/SKILL.md, make the page to its standard, then run: " +
-          `node ${REVIEW} --title "<title>" <pages>. That command uses one fixed address and gives it to the user.`,
+          './factory review <pages> --title "<title>". That command uses the built-in viewer at one fixed address and gives it to the user.',
       },
     }) + "\n",
   );

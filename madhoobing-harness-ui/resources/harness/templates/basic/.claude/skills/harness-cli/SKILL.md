@@ -3,6 +3,7 @@ name: harness-cli
 description: Use the factory CLI to read this project's work items, write tickets, and pick up the next one. Use at the start of a session, after finishing an item, when writing a ticket, or when unsure what to work on next.
 menu: how to drive the CLI, the ticket format, and the work loop
 order: 3
+optional: true
 harness: true
 ---
 

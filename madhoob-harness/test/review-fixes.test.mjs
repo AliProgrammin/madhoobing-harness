@@ -74,19 +74,34 @@ test("B070: next holds a ticket it asks about, so a second session does not ask 
 
 test("B070: the review port record is one for the user, so a review in a second project takes the next port", async (t) => {
   const dir = tmp(t);
-  const bin = path.join(dir, "bin");
-  fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "plannotator"), `#!${process.execPath}\nconsole.log(JSON.stringify({ decision: "approved", port: process.env.PLANNOTATOR_PORT }));\n`, { mode: 0o755 });
   const record = path.join(dir, "review-port");
-  const review = (name) => {
+  const review = async (name) => {
     const root = path.join(dir, name);
     fs.mkdirSync(path.join(root, ".factory/plans"), { recursive: true });
     fs.writeFileSync(path.join(root, ".factory/plans/plan.md"), "# Plan\n");
-    const r = spawnSync(process.execPath, [REVIEW, "--title", "T", ".factory/plans/plan.md"], {
-      cwd: root, encoding: "utf8", env: { PATH: bin, HOME: dir, FACTORY_REVIEW_PORT_FILE: record },
+    const child = spawn(process.execPath, [REVIEW, "--title", "T", ".factory/plans/plan.md"], {
+      cwd: root, env: { ...process.env, HOME: dir, FACTORY_REVIEW_PORT_FILE: record },
     });
-    assert.equal(r.status, 0, r.stderr);
-    return Number(JSON.parse(r.stdout).port);
+    let err = "";
+    child.stderr.on("data", (d) => (err += d));
+    const url = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no url: ${err}`)), 8000);
+      const check = () => {
+        const m = err.match(/Review:\s*(http:\/\/\S+)/);
+        if (m) { clearTimeout(timer); resolve(m[1]); }
+      };
+      child.stderr.on("data", check);
+      child.once("exit", (c) => { clearTimeout(timer); reject(new Error(`exited ${c}: ${err}`)); });
+    });
+    const res = await fetch(`${url}/api/submit`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision: "approved", choices: {}, comments: [], feedback: "" }),
+    });
+    assert.equal(res.status, 200);
+    const code = await new Promise((resolve) => child.once("close", resolve));
+    assert.equal(code, 0, err);
+    return Number(new URL(url).port);
   };
   const free = (port) => new Promise((resolve) => {
     const probe = net.createServer();
@@ -96,8 +111,8 @@ test("B070: the review port record is one for the user, so a review in a second 
   let frees = 0;
   for (let p = 4390; p <= 4399; p++) if (await free(p)) frees++;
   if (frees < 2) return t.skip("fewer than two free ports from 4390 to 4399");
-  const a = review("one");
-  const b = review("two");
+  const a = await review("one");
+  const b = await review("two");
   assert.notEqual(a, b, "the second project does not reuse the port of the first");
   assert.equal(read(dir, "review-port").trim(), String(b));
 });

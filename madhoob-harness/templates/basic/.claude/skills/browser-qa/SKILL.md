@@ -3,6 +3,7 @@ name: browser-qa
 description: Drive the running app headlessly with playwright-cli to see a UI change, reproduce a bug end to end, or capture evidence for a finding, and hand a page to the user. Use when a change is user-facing, when reproducing a reported bug, when a UI needs looking at before it is called done, or when the user should look at a page.
 menu: driving the app in a headless browser, and handing a page to the user
 order: 6
+optional: true
 harness: true
 ---
 

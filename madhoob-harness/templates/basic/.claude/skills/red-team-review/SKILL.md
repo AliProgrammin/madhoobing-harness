@@ -2,6 +2,7 @@
 name: red-team-review
 description: An adversarial review of a repo by a fresh reviewer that assumes the work is not ready. Only the user starts it.
 disable-model-invocation: true
+optional: true
 harness: true
 ---
 

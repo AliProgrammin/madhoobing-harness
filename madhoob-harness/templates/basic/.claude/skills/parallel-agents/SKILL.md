@@ -3,6 +3,7 @@ name: parallel-agents
 description: Run several agents side by side on one machine without collisions in ports, stacks, databases, processes, commits or disk. Use it before you spawn a second agent that builds, tests or merges. Use it again to merge their work.
 menu: several agents side by side, without collisions in ports, stacks or commits
 order: 11
+optional: true
 harness: true
 ---
 

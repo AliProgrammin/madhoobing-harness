@@ -65,7 +65,7 @@ function assertLinked(dir) {
   assert.ok(lstat(link)?.isSymbolicLink(), `${LINK} is a link`);
   assert.equal(fs.readlinkSync(link), TARGET);
   assert.deepEqual(fs.readdirSync(link).sort(), fs.readdirSync(path.join(dir, ".claude/skills")).sort());
-  assert.ok(fs.existsSync(path.join(link, "red-team-review", "SKILL.md")), "Codex finds the red-team-review skill");
+  assert.ok(fs.existsSync(path.join(link, "verify", "SKILL.md")), "Codex finds the verify skill");
 }
 
 test("create ships .claude/agents/ and links .agents/skills to .claude/skills", (t) => {

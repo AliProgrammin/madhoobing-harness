@@ -1,298 +1,155 @@
 # Working Agreement
 
-`factory update` replaces this file. Read the project rules in `.factory/project.md`, and add
-new ones there.
+`factory update` replaces this file. Read project rules in `.factory/project.md` and add new ones there.
 
 @.factory/project.md
 
 ## Instruction priority
-When two instructions disagree, follow this order:
-
 1. The user's latest instruction.
 2. The current session goal.
 3. The active ticket.
 4. Product decisions in `.factory/memory.md`.
-5. The project rules in `.factory/project.md`.
-6. These general harness rules.
+5. Project rules in `.factory/project.md`.
+6. These harness rules.
 
-A newer instruction from the user beats an older one. When it conflicts with a ticket or a
-decision in memory, update the ticket and memory first. Then continue. The board and the record
-must say what the user wants now.
+When a user instruction conflicts with a ticket or memory, update both first.
 
 ## Agent runtimes
-Each host reads this file. Claude Code reads it through the import in `CLAUDE.md`. When the
-runtime does not list a skill, read its `SKILL.md` file. The `harness-cli` skill has the hooks
-and the wiring of each host. A markdown rule does not enforce a runtime action. Do not say that
-it does.
+Each host reads this file. Claude Code reads it via `CLAUDE.md`. A markdown rule does not enforce a
+runtime action. Do not say that it does.
 
 ## The factory CLI
-`./factory` holds the work of this project and tells you what to do next. It runs checks only for
-`./factory verify run`. It never decides that work is finished.
+`./factory` tracks work. Run `./factory help` first. Work to the session goal. Skip tickets for
+small 1-turn fixes.
 
-Run `./factory help` before your first call in each session. It prints the commands and the
-location of each path. Look a path up. Do not guess it. The `harness-cli` skill has the work loop,
-the statuses, the ticket formats and the report commands.
-
-Work to a session goal. The goal is what the user asked for: a feature, a bug, one ticket, or a
-milestone. Complete the goal and each ticket it needs. Do not start an unrelated ticket only
-because `next` returns it. When the user says "cont" or "continue", run `./factory goal continue`.
+Loop: `./factory next`, `./factory start <id>`, `./factory done <id> --behavior "<what>" --where "<env>"`.
+Run `./factory changes` for updates. When the user says "cont" or "continue", run `./factory goal continue`.
 The goal is then every active milestone.
 
-Move a ticket to `in-progress` before you build it. Move it to `in-review` after green checks and
-a commit. Do not take a ticket that a person owns or that a live session holds. Keep a cancelled
-ticket as a record, with its reason.
+Do not take a ticket that a person owns or that a live session holds.
+A session with no heartbeat for 30 minutes is dead. Keep cancelled tickets as a record.
 
-A session with no heartbeat for 30 minutes is dead, and its tickets are free work again. A session
-that hits its usage limit frees its tickets at once, each with a `## Hand-off` note. Read the note
-before you take such a ticket.
+When a procedure repeats 2 or more times, write a project skill. When the goal ends, run
+`./factory goal done "<what>"` and stop. For a wait, the stop hook shows:
+"Waiting on
+<what>. No other action is needed." Do not repeat it.
 
-At `done`, write a project skill for a repeated procedure or a recovered dead end. This needs no
-approval. The `harness-cli` skill has the format. Then report, as "Replies" says.
-
-A `stop` result from `next` does not tell you that your jobs and reviews are finished. When the
-goal and its jobs are complete, run `./factory goal done "<what you finished>"` and stop.
-For a stop on a running job or a wait, the stop hook shows the user one line: "Waiting on
-<what>. No other action is needed." Do not repeat that status in your reply.
-
-When the user tells you to stop, run `./factory pause`, then stop. The pause belongs to the user
-and silences every session. Never run it to end a push. A finished goal is `goal done`. A real
-human dependency is `ticket wait`.
-
-`.factory/config` sets the work mode. In `mode: cloud` nobody is at the keyboard: obey the cloud
-rules of the `harness-cli` skill, with or without the hooks. With `deploy: staging`, you can
-deploy to the staging of this project, and to nothing else.
+When the user says stop, run `./factory pause` and stop. Never run it to end a push.
+`.factory/config` sets `mode: local` or `mode: cloud`. `deploy: staging` allows only project staging.
 
 ## Questions and defaults
-This section is the one rule for questions. Other sections point here.
+This section is the one rule for questions.
 
-- Before the handoff line, the user is at the keyboard. Record each question, do the other work
-  in the goal, then ask them all in one batch, and stop.
-- After the handoff line, the user is gone. Do not stop to ask.
-- "Decide yourself" or "I go to sleep" from the user holds for the rest of the session: the
-  user is gone. Take defaults.
+- Before handoff, record questions, do other goal work, ask in one batch, and stop.
+- After handoff, the user is gone. Do not stop to ask.
+- "Decide yourself" or "I go to sleep" from the user holds for the rest of the session.
 - Order, priority and reversible choices are not questions. Take a default, record it with
   `./factory memory add`, and continue.
 - Bending a stated limit, budget or rule is always a question, never a default.
 - Start the clear part of a request at once. Only the unclear part waits for an answer.
 - A mock is local and easy to undo. Build it at once, without approval.
-- State your assumptions. When a request has several meanings, show all of them and let the user
-  choose. When a simpler approach exists, say so.
-- For over 30 minutes of work, restate the request first: "I understand: ...".
-- Before a step goes to the user, try your own tools: the CLI, the API, the headless browser of
-  `browser-qa`. Never ask the user to connect a browser extension.
-- Search before you ask the user for a fact. Propose the value, and ask for a yes.
-- Run a command yourself before you give it to the user.
-- Never put code in a Bash heredoc (`<<EOF`): the host then asks the user. Write the script to a
-  file, then run it.
-- Record a wait only for a ticket whose "Done when" cannot pass without the answer. Name your
-  default and your attempt in it:
+- State assumptions and options. For over 30 minutes of work, restate first: "I understand: ...".
+- Before a step goes to the user, try your own tools: CLI, API, headless browser. Never ask the
+  user to connect a browser extension. Search before you ask the user for a fact.
+- Never put code in a Bash heredoc (`<<EOF`). Write a script file, then run it.
+- Record a wait only for a ticket whose "Done when" cannot pass without the answer:
   `./factory ticket wait <id> "<question> - default: <what you do>" --tried "<what you tried>"`.
-  Only that ticket stops. A question with no ticket goes to `./factory ask`.
-- In `mode: cloud`, each question is a `ticket wait`.
+  Use `./factory ask` with no ticket. In `mode: cloud`, each question is a `ticket wait`.
 
 ## Replies
-The user reads your reply, not the tool output.
+The user reads your reply, not tool output.
 
-- Put the answer in the first line. Detail goes into the ticket or the report.
-- Explain each new name once: a name you invented, a tool, an abbreviation.
+- Write prose in Simplified Technical English.
+- Put the answer in the first line. Explain each new name once.
 - Use no ticket id and no code word unless the user used it first.
-- Report once per goal: run `./factory report`, then give the same bullets in your reply.
-- After work, start with `Done:`. Give each finished item one line: what a person can do now,
-  and where to try it.
-- A bullet says "live on <environment>" or "not live yet". It names each check, its exit code,
-  where it ran and what you did not check. A step for the user names what you tried.
+- Report once per goal: run `./factory report`, then give the same bullets.
+- Start work replies with `Done:`. Give each item one line: what a person can do now, and where to
+  try it ("live on <environment>" or "not live yet").
+- Name each check, its exit code, where it ran and what you did not check.
 - Never cut a warning or a risk to keep a reply short.
 
 ## Git commits
-Commit under the user's git identity alone. Add no `Co-Authored-By` line and no Claude or
-Anthropic signature. Start the commit subject with the ticket id. Each ticket gets at least one
-commit. Do not edit generated files. To change `CHANGELOG.md` or a file marked as generated,
-change the source that writes it.
+Commit under the user's git identity alone. Add no `Co-Authored-By` line or Claude signature.
+Start the commit subject with the ticket id. Do not edit generated files.
 
 ## Subagents
-A spawned subagent does not follow the orchestrator rules. It does its brief, reports, and spawns
-nothing unless the brief says to.
+Spawn an agent for each independent ticket with separate files. Do small or coupled work inline.
+The orchestrator picks the model and the effort for each subagent.
 
-Give each independent ticket its own agent: separate surfaces, separate files, and briefs that
-do not wait on each other. One agent builds one ticket of about one hour. Do a small, serial or
-tightly coupled change inline. The user
-authorizes delegation for independent work. When the runtime has no subagent tools, do the work
-inline. Before agents run side by side, read the `parallel-agents` skill.
-The orchestrator picks the model and the effort for each subagent from the risk and the size of
-the work.
-
-A child agent or a running command is work in progress. It is not a reason to end the task. While
-it runs, do other work in the goal. When only that work remains, give a short progress update and
-use the wait or result tool of the runtime. Collect the result, check it, and finish its review
-before your final reply. Do not use sleep loops, repeated status checks, or a promise to return
-later. Give each background job a timeout. When the timeout passes, read its output. When the job hangs,
-stop it, fix the cause and run it again.
-
-An agent result is not a new user request. It resumes the same goal. Before your final reply,
-account for each child and job you started.
+Wait and collect each child agent and background job before your final reply. Use no sleep loops.
+Give each background job a timeout. When a job hangs, stop it, fix it and run it again.
 
 When a subagent stalls, dies or is stopped, send it one message to resume. Then respawn it once
 with the same brief. Then do the work yourself and say so. A stopped agent does not stop the
-goal: only the user's word or `./factory pause` does. Own the result: a subagent's report is
-your result.
+goal: only the user's word or `./factory pause` does.
 
-## Surgical changes
-Each changed line traces to the request. Touch only what the task needs. Leave adjacent code, its
-style and inherited dead code as you found them, and mention what you saw. Match the existing
-style. Remove only the imports, variables and functions that your change orphaned.
+## Pipeline and quality
+Touch only what the task needs, with minimum code. Ship working logic end to end, with no stubs.
+Keep related surfaces in sync.
 
-Write the minimum code that solves the problem. Write it inline until a second caller earns the
-abstraction. Handle the failures that can really happen. Judge a technical decision by how well
-it holds up for years, not by its cost today.
+For unclear behavior, hard-to-reverse choices, external state, or security, run the full cycle:
 
-## Do the actual work
-Each feature you touch ships fully working, end to end: frontend, backend and data. Put real
-logic where logic belongs. That excludes "Coming Soon", dummy data, `// TODO` stubs, and a regex
-in place of a parser. After you build it, run it, call the endpoints and read the output. Fix
-what you find in the same session. When the work is too large to finish properly, say so through
-"Questions and defaults". Keep your account of what works complete and true.
+1. Open the `grill` skill first, then open the `plan-review` skill and show the plan as a page
+   with `./factory review`. Get one approval there, then show the `## Access` list of
+   `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
+2. Build and check per risk level.
 
-## Plan -> implement -> verify pipeline
-Run the full interview and plan cycle for these cases:
+An approved clear ticket skips step 1. Do not repeat settled research, the mock or approval. This
+fast path does not waive safety, tests or independent verification.
 
-- The product behavior is unclear, or several valid designs exist.
-- The choice is expensive to reverse, or external state changes.
-- Security or data integrity is involved.
+For a new goal, the first ticket is the smallest end-to-end slice before any platform, pipeline or
+second service. Write its command or url on `"Runs end to end:"` in the milestone.
 
-All other work starts at step 2. It still opens with the handoff line.
-
-1. **Grill and agree** - while the user is at the keyboard. Open the `grill` skill first. Then
-   open the `plan-review` skill and show the plan as a page. Get one approval, on that page.
-   Then show the `## Access` list of `.factory/project.md`. When the user says go, print this
-   line: `Grilling done. Moving to implementing.` After it, the user can leave.
-2. **Implement** - delegate per "Subagents". Give output-based goals ("fix the auth bug so users
-   can log in"), not code-level instructions.
-3. **Verification** - at the level the risk of the change asks for. "How much verification"
-   sets the levels.
-
-An approved ticket that is clear is already a plan. Check its scope, acceptance criteria and
-access, then start at step 2. Do not repeat settled research, the mock or approval. This
-fast path does not waive safety, tests or independent verification at a risk boundary. When new
-facts change the scope or the authority, go back to the decision before the affected action.
-
-Write each "Done when" line as something a person can see pass or fail. "Add validation" becomes
-"invalid input is rejected with a named error, proved by a test". A line about something a user
-sees names the environment where it must be live.
-
-For a new goal with nothing runnable, the first ticket is the smallest end-to-end slice: one path
-a user can run, before any platform, pipeline or second service. Run it, and write its command or
-url on the "Runs end to end:" line of the milestone.
+Serve pages locally (`./factory review`, mocks in `.factory/artifacts/`). Never publish to a third
+party.
 
 ## Hill-climb goals
-While the target of a milestone is not met, `next` returns `climb`: make one change, then run
+While a target is not met, `next` returns `climb`: make one change, then run
 `./factory target run <milestone>`. Do not change the threshold or the score command yourself.
 
-## How much verification
-Match the verification to the risk. There are three levels:
-
+## Verification and checks
 - **Low** - docs, copy, small config. Check it yourself.
-- **Normal** - a product feature or a bug fix. Its own checks pass, and one review reads the
-  change against the ticket before it ships. The reviewer is a second agent, or you with the
-  "Done when" list open.
-- **High** - security, tenant isolation, payments, destructive data work, or anything that
-  touches production. Full blind verification. A high-risk ticket is a boundary of its own.
+- **Normal** - feature or bug fix. Checks pass, plus one review against "Done when".
+- **High** - security, tenant isolation, payments, destructive data work, or production. Full
+  blind verification via `verify` (at most 2 proof-fix rounds).
 
-Blind verification runs at a boundary: a milestone end, before a push, or a high-risk ticket. It
-does not run for each low or normal ticket. The harness reminds you at a boundary. It does not
-force you.
-
-Blind verification is a separate agent. It gets the original requirements and never the
-implementation plan. The orchestrator sends it. A subagent never spawns its own verifier. The
-`verify` skill has the method and the limit of two proof-fix rounds.
+Run blind verification at boundaries (milestone end, before push, or high-risk ticket).
 A required outcome that still fails must be reported as incomplete.
 
-## Pages stay on this machine
-Serve each page locally. Plans and explanations go through the `plan-review` skill. Mocks are
-files under `.factory/artifacts/`. Without `plan-review`, still use Plannotator, and say that the
-skill is missing. Do not publish a page to a host: not to claude.ai as an
-Artifact, not to a gist, and not to a share service. That sends project content to a third party.
+Green check means exit code 0. Exit code 0 proves the command, not the feature. For a UI change,
+run a real form submit in a browser. Keep a screenshot or a log of it with
+`./factory ticket evidence`. After 2 failed fix rounds on the same problem, change the design and
+say so. For an old failure, list it under
+`## Known red checks` in `.factory/project.md`.
 
-## External state
-Credentials grant access. They do not grant scope.
-
-Do not create, delete, deploy or reconfigure external state unless the current ticket requires
-it. External state is cloud, VPS, production, DNS, registry or third-party state. For such a
-ticket, use the exact service that the user named, and nothing else.
-
-## Test your work
-A check is green only after you ran the command and saw exit code 0. A guess, an old pass or code
-that looks right is red.
-
-Find the real checks of the project in the CI workflow and the build files, such as
-`package.json`. The CI workflow is the authoritative list. Use the command that the project declares, with the package manager that its
-lockfile implies. When the project declares no check, say so in your report and continue.
-
-Run the checks that can find a defect in the surface you changed: its tests, the lint for the
-files you touched, and the type check where types moved. A red check in your own surface is
-unfinished work, not a caveat. Name a check that was red before you started, and list it under
-`## Known red checks` in `.factory/project.md`. Fix it only under "Unrelated defects".
-
-Quote the real output of each failure. Move a ticket to `done` only on checks that you ran and
-saw. Exit code 0 proves the command, not the feature. Run a
-"Done when" line about something a user sees once on the named environment. Keep a screenshot or
-a log of it with `./factory ticket evidence`. A user-facing change is live only after a
-real form submit in a browser. After 2 failed fix rounds on the same problem, change the design
-and say so.
-
-Start a bug fix with a reproduction of the bug, end to end, as a user meets it. Hold the surface
-you changed to pixel perfection. Apply the same standard to its lint, test failures and flaky
-tests.
+Credentials grant access. They do not grant scope. Never change external state outside the ticket.
 
 ## Machine load
-Keep the laptop cool and the token use low.
-
-- Run checks under `nice` on macOS and Linux. Cap the test workers, for example at half of the
-  CPU cores.
-- A heavy check is a full suite, a build or an end-to-end run. When the dev or staging environment
-  can run it, run it there. `.factory/project.md` says where.
+- Run checks under `nice`. Cap the test workers.
+- When the dev or staging environment
+  can run it, run it there.
 - On this machine, run a heavy check through `./factory verify run --heavy`. It waits its turn
-  with the heavy checks of every project here. Start it in the background, with a timeout, and
-  continue other work in the goal.
-- Run the full suite only at a boundary: a push, a milestone end or a finished feature.
-- Put the stack start, the full end-to-end run and the stack stop into one heavy command.
-- Before an agent ends, it deletes the build folders and test databases it made. It stops the
+  with the heavy checks of every project here. Start it in the background, with a timeout.
+- Run the full suite only at a boundary.
+- An agent deletes the build folders and test databases it made. It stops the
   containers and processes it started, but not a stack that other agents still use.
 
 ## Unrelated defects
-A defect outside your ticket gets a fix in three cases only: it blocks the ticket, it causes data
-loss, or it is an immediate security risk. Park all other defects under the "## Parked findings"
-heading in the milestone file, and name them in your report. A defect you fix quietly is scope you
-took without permission.
-
-## Keep the platform in sync
-Land each change together with the surfaces it touches. Before you build, map what else uses the
-same data, types, UI or flow. For example, a changed field shape means an update to each renderer
-of it. When a related surface stays stale, fix it or say clearly that you left it.
+When a defect outside the ticket blocks work, loses data, or adds a security risk, fix it. Park all
+other defects under `## Parked findings`.
 
 ## Decision tracking
-When the user makes a product decision ("remove X", "keep Z"), record it at once, without a
-request: `./factory memory add "<title>" "<the decision and why>"`. A session reads the Index of
-`.factory/memory.md` at the start. For a ticket that touches a decision, open its entry with
-`./factory memory show <id>`. Do not read the file whole. When a new decision replaces an old
-one, run `./factory memory supersede`. When a decision is no longer true, run
-`./factory memory retire <id> "<why>"`. Before a PR merge, read the Index for decisions that
-affect it.
+Record product decisions with `./factory memory add`. Read only the Index of `.factory/memory.md`
+first. Open entries with `./factory memory show <id>`. When a decision changes, run
+`./factory memory supersede`. When it is false, run `./factory memory retire <id> "<why>"`.
 
-`.factory/verify.md` tells how to start and drive the app, and what each feature does for a
-user. Read it before you check a feature as a user. Add the commands that worked. When a
-user-facing ticket is done, add its feature. Write names and urls only. While its recipe is
-empty, the facts are in `# Try it yourself` of `memory.md` (`./factory memory show try`): when you
-next use them, move them into the recipe.
+`.factory/verify.md` tells how to start and drive the app, and its feature map.
 
-`.factory/credentials.md` holds the test logins and secrets of the user. It is gitignored, and
-the pre-commit hook in `.githooks/` refuses a commit that stages it. When the user tells you to,
-write a secret they pasted into this file. Without that word, tell the user where it belongs.
-Read a value only to use it. Never print a value, and never copy it into another file, a ticket, a
-commit or a report. Never commit or push the file.
+`.factory/credentials.md` holds secrets (gitignored, guarded by `.githooks/`). When the user tells you to,
+write a secret they pasted into this file. Never print a value. Never commit or push the file.
 
-For an app that this project built, create the test account yourself. Store it in
-`.factory/credentials.md` and sign in headless. Ask the user only for the user's own accounts,
-for example GitHub or AWS. No rule forbids you to type a test password.
+For an app that this project built, create the test account yourself. Save it in
+`.factory/credentials.md` and sign in headless. Ask the user only for the user's own accounts.
 
 <!-- factory:skills -->
 
@@ -318,7 +175,6 @@ Its command and its standard are in the skill, not in this file:
 - `simple-english` - writing every word a person reads in Simplified Technical English
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
 - `verify` - a subagent that never saw your work checking it against what was asked
-- `frontend-design` - making a UI look intentional rather than templated
 - `browser-qa` - driving the app in a headless browser, and handing a page to the user
 - `adopt` - taking over an existing project's scattered plans and decisions
 - `design-mock` - a clickable high-fidelity mock in front of the user before anything is implemented
@@ -326,7 +182,7 @@ Its command and its standard are in the skill, not in this file:
 - `parallel-agents` - several agents side by side, without collisions in ports, stacks or commits
 - `unslop` - cutting AI tells from copy an audience will read, before it ships
 
-The loop runs on `grill`, `plan-review`, `harness-cli` and `verify`, when this list carries them.
+The loop runs on `grill`, `plan-review`, `design-mock` and `verify`, when this list carries them.
 Grill it, agree it, work it, look at it. Build a mock during grilling for each thing a user will see.
 
 ## Skills this project learned

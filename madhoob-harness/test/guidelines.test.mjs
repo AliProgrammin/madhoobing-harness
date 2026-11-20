@@ -419,7 +419,6 @@ test("the host wiring and the hill-climb detail live in the harness-cli skill", 
   const agreement = flat(AGREEMENT);
   const cli = skill("harness-cli");
   assert.match(agreement, /A markdown rule does not\s+enforce a runtime action\. Do not say that it does\./);
-  assert.match(agreement, /The `harness-cli` skill has the hooks and the wiring of each host/);
   for (const moved of [/Codex runs a hook only after a person trusts it/, /`opencode serve`/, /at most 5 pushes in a row/, /A `cursor-agent -p` run fires no stop hook/]) {
     assert.doesNotMatch(agreement, moved);
     assert.match(cli, moved);
@@ -428,7 +427,7 @@ test("the host wiring and the hill-climb detail live in the harness-cli skill", 
   assert.match(agreement, /Do not change the threshold or the\s+score command yourself/);
   assert.doesNotMatch(agreement, /A regression, a plateau, the run cap/);
   assert.match(cli, /A regression, a plateau, the run cap or a changed target stops the climb and asks the\s+user/);
-  assert.ok(Buffer.byteLength(AGREEMENT) <= 17500, `AGENTS.md is ${Buffer.byteLength(AGREEMENT)} bytes; C038 cut it to 17176, B072 put back 3 rules`);
+  assert.ok(Buffer.byteLength(AGREEMENT) <= 8000, `AGENTS.md is ${Buffer.byteLength(AGREEMENT)} bytes; C044 shrunk it to <= 8,000 bytes`);
 });
 
 test("C041: report lists what reached done since the last report, and says to start the reply with it", (t) => {

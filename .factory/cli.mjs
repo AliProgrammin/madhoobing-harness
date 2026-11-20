@@ -2,6 +2,8 @@
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -214,7 +216,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open"].includes(name)) {
       flags[name] = true;
     } else if (name === "evidence") {
       const file = argv[++i];
@@ -228,7 +230,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -477,7 +479,7 @@ function renderRegion(dir) {
           "Start with `marketing-setup`. Use `marketing-work` to select the skill for each activity.",
           "Use `grill`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
         ] : [
-          "The loop runs on `grill`, `plan-review`, `harness-cli` and `verify`, when this list carries them.",
+          "The loop runs on `grill`, `plan-review`, `design-mock` and `verify`, when this list carries them.",
           "Grill it, agree it, work it, look at it. Build a mock during grilling for each thing a user will see.",
         ]),
       ].join("\n")
@@ -1038,8 +1040,8 @@ function findLingering(root, skill) {
       // the words is the thing doing the reporting, so reporting it is a loop. Matched by
       // content as well as by path, because a repo that vendors the harness has the same
       // file under a name this cannot guess.
-      if (rel.startsWith(".claude/skills/") || rel === "AGENTS.md" || rel === `${HOME}/working-agreement.md`) continue;
-      if (rel === PATHS.cli || rel === "factory") continue;
+      if (rel.startsWith(".claude/skills/") || rel.startsWith(".claude/output-styles/") || rel === "AGENTS.md" || rel === `${HOME}/working-agreement.md`) continue;
+      if (rel === PATHS.cli || rel === "factory" || rel.startsWith(`${HOME}/hooks/`)) continue;
       if (!/\.(md|mdx|txt|mjs|cjs|js|jsx|ts|tsx|py|rb|go|rs|sh|bash|zsh|yml|yaml|toml|json|env\.example)$/.test(rel))
         continue;
       candidates.push(path.join(root, rel));
@@ -2072,13 +2074,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "57";
+const VERSION = "58";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  58: "Slim AGENTS.md (<=8KB), 4 core skills, built-in Harness Plannotator (review + diagram)",
   57: "Auto What Changed feed (.factory/changes.json/md + Stop hook) and Lean Tasks (start/done, 3-lane default, conflict-free memory, auto-cleanup)",
   56: "Hook stability: 6KB compaction cap, tunnel/service stop-hook fix, safe heredoc guard, single-pass Codex scan",
   55: "the agreement forbids code in a Bash heredoc",
@@ -2631,6 +2634,7 @@ const SHIPPED_HOOK_HASHES = [
   "42c6c1267ec6fc6783969a80045613c1f3dd8199f342af266763b1eba79a8d6a", // .factory/hooks/cloud-guard.mjs
   "4f54d89c129a61b762057b89d01115dac5eaaf3ca06ba59559ff979a4f754db3", // .factory/hooks/cloud-guard.mjs
   "570c5343f4221c21e0d4a32f191a3b30edef7dd7429e1e2213b2f0c810539883", // .factory/hooks/cloud-guard.mjs
+  "9d750d4a5ea7a4d9951cdf91caa8152b1efe3286a1556bc55ca5438f55907ad5", // .factory/hooks/cloud-guard.mjs
   "bf89b6d10c6b9b2e2dda406584f5a52e07da9a1eef26df78aec6b16716f34296", // .factory/hooks/cloud-guard.mjs
   "f992105e833f57bf7021f4df9533b6994823b7a7e0c6debbec8492a3f77d45bf", // .factory/hooks/cloud-guard.mjs
   "d37d657382684bd8d54f93a309abf3277778b6de03861235fc62ed5449de554b", // .factory/hooks/cloud-question.mjs
@@ -2723,6 +2727,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "375f0143188d662c3c530d04402cf8896879c8bd100e47305c6179fb79709cf9", // basic
   "405619c894da7caedd6fa2ae595bd6109cc1ad70f373115392157916db242e78", // basic
   "4b1ba0aad1103c395fad18e64dcf7d027973906ff5748f16db35c7684b3839a0", // basic
+  "4c87953aa57d65861088edfef81604d95fdb8e6a2ed27652e88f5e25a2f6e028", // basic
   "4e2e2dab24263e1a84ed36d357e79fd7426182e33c203e0d86a5b17f73480f75", // basic
   "58642cb1ad4b865957bd6eb1f92b2e26e5d3815c49c73958b6e63288e59f43a9", // basic
   "594c9e02a5ddf6149e5ea0de090c07742f360785437ce12548b4d2d0a1b713ca", // basic
@@ -2799,92 +2804,101 @@ const SHIPPED_AGREEMENT_HASHES = [
   "ea8faa753b77775f72da564ff00b0826f6c6b5cbb429b1b534e140d74e1c378a", // marketing
   "ecca6e9b52e5e938d4f695128f5052338100326ea925e25d493a005fbb060560", // marketing
   "f24e4eba6dd562c3cb5bccb388d2d6a1b2abee5e9e461db39339b7e796660bad", // marketing
+  "f4ab1fb1b40bf4caea2afb799e60e715e208616d497955c6bcd8e85a1998d41a", // marketing
   "fb5a38d407ece6fe4d9c35144fcb1f0ace36e740e0bb1ca46494095e739e5aa5", // marketing
 ];
 // Each non-blank line of each agreement version, as lineKey writes it.
 const SHIPPED_AGREEMENT_LINES = [
-  "000937a12ef5", "004b95b451e8", "00c13f1faa9a", "00d35c550e79", "010d4111368d", "016398c67852",
-  "017378da834c", "017571b90d67", "017ce1a87459", "018a37cfa0c8", "0219d79fc956", "022adb205c7c",
-  "023380a4dc6a", "0295c1c9b127", "02b1e3edf14b", "02db9a32805a", "02eb7058c482", "030ecf4adf2b",
-  "038d5c85981a", "03af4f002d1f", "04a8989a57ac", "0516d1aa6de4", "052f1046f2ea", "053f161722cf",
-  "05fd1a38b84d", "061dbe15a58c", "06604f6958c4", "06623d071797", "066b425963c7", "06774721be52",
-  "069c9e5f7e4d", "069e701d246c", "06cd57ae58ea", "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60",
-  "07a5c4d42eac", "07bfd1c4cba8", "07f445af7a65", "086909a7c65e", "08717c849c34", "08996a76525d",
-  "08a4e8cd2f47", "08b0bb8daf9b", "08b9ee82f5dc", "09127585bdc0", "09dcec3685fb", "0a0635195048",
-  "0a0c9cd73ddb", "0a458c7a222f", "0a47075cd469", "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0",
-  "0c47d1096eb6", "0cfb94b42c78", "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd",
-  "0e8ff1a68979", "0f4a7af7687c", "0f550a6c19e0", "0f79bec49551", "0f8cad1af12b", "0f93d83d86f6",
-  "0fd05b85433e", "100012fc9a45", "102f27a7750b", "10308bf9117e", "103bdfabf175", "103be7378994",
-  "104bd0bc1bc2", "10573df624f8", "10cded5550ab", "111bd265e1f3", "119cc4ae7652", "11cbe17d7f6f",
-  "1252fc1bc4cd", "125ccafc4f5e", "129f43ef6508", "12e0eecad06e", "1308d33b1bb0", "1351891d5985",
-  "13723fb3f9f7", "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d",
-  "1567745c91fc", "1574b4af6b59", "158a08841571", "1618da78d5ac", "1630915b3857", "16372ab24312",
-  "163b8dfd8fcb", "1640d3b6f7f8", "1688396d8b7d", "16d5cf78f49f", "16de9763907d", "171cc2216979",
-  "178e96a4e02a", "17a6856d1e2e", "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "1908ab0c1855",
-  "19420a5fc51d", "195d1b0cfaf1", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5",
-  "1a70283b149a", "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b55c270ad16", "1b8976b77bc7",
-  "1c435645d462", "1c4b4c57d430", "1c70d0d766e2", "1c961613d009", "1ca50efaf5a8", "1d322968da5d",
-  "1d626b621818", "1e076119bc4b", "1e38c8f320bd", "1e5d60663879", "1e60a2222318", "1e639c2bac75",
-  "1f723ca6fec6", "1f775fffac5a", "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4",
-  "201b0d4823af", "203ba213de43", "20b2d6f08ca2", "20c4d9650176", "214f460d7e96", "21d9982a4e95",
-  "2212c186ecd8", "2270e122092d", "22c499257757", "22c8a009b6b3", "22d9f4107506", "231739e95a46",
-  "250787050e48", "25247689b427", "263ab8494ac0", "26412017d54b", "26613def45eb", "26ceca0bcfd0",
-  "2705ed21cf20", "27110d95d274", "273592289d94", "274eb8ce6221", "276d7dccb414", "27d2fc081b4b",
-  "27f4302b00de", "286d0b0d9c6a", "28b1d2bd6d05", "28ced4006b33", "290e73eef969", "2996964bfd91",
-  "299ce2092012", "29c64c163fa0", "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59",
-  "2af3ab290334", "2b1b1570e82f", "2b5142e00d63", "2b5cea34c656", "2b70652b15c3", "2be86c95e411",
-  "2c75637e23e7", "2d40da3289bf", "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad",
-  "2f1257147a0a", "2f6cbac7aaf0", "2f791d48fa5e", "2fa950609d6e", "2fb773ec693c", "2fc36904441d",
-  "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341",
-  "3119490fedce", "314a283090a3", "31a54244b090", "31bbb3f77fb8", "32025ce1897a", "320cfb26a66b",
-  "32461c51167d", "3262f71bd3cb", "327b573ef100", "32a8e4105a3d", "32e763fa6e00", "3306598d72aa",
-  "3312ae4018b5", "336df39b182a", "33c23e68c076", "33f7512d26ed", "343c74e208ae", "349dd8a5ae15",
-  "3540a2e1d3af", "35afa0867c83", "35bf276abd22", "35e3c83bbebd", "35eb4a7e17e7", "36f8d1bf9fa4",
-  "378eae3a10f5", "37aa88f371b5", "37bede49c5ba", "37c2efa2fc8b", "37f450494a8e", "3863391941b2",
-  "387615c72f8f", "388575c0503a", "38dc870f533c", "396e02937487", "398310461c69", "3a1004523950",
-  "3aee4ee51625", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a",
-  "3cb9773519a3", "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1", "3ddbdfba14de", "3e008c1173fc",
-  "3e1d02c8da11", "3e21dcc28b66", "3e7500d7d786", "3eb5228977e5", "3ec1b262a2be", "3f460fcefe84",
+  "000937a12ef5", "004b95b451e8", "00c13f1faa9a", "00cb567bb445", "00d35c550e79", "010d4111368d",
+  "016398c67852", "017378da834c", "017571b90d67", "017ce1a87459", "018a37cfa0c8", "0219d79fc956",
+  "022adb205c7c", "022bb08e10f1", "023380a4dc6a", "0295c1c9b127", "02b1e3edf14b", "02db9a32805a",
+  "02eb7058c482", "030ecf4adf2b", "038d5c85981a", "03af4f002d1f", "04a8989a57ac", "0516d1aa6de4",
+  "052f1046f2ea", "053f161722cf", "0595f4fa3721", "05fd1a38b84d", "061dbe15a58c", "06604f6958c4",
+  "06623d071797", "066b425963c7", "06774721be52", "069c9e5f7e4d", "069e701d246c", "06cd57ae58ea",
+  "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60", "07a5c4d42eac", "07bfd1c4cba8", "07f445af7a65",
+  "086909a7c65e", "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b", "08b9ee82f5dc",
+  "09127585bdc0", "09dcec3685fb", "0a0635195048", "0a0c9cd73ddb", "0a458c7a222f", "0a47075cd469",
+  "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0", "0ae925760f95", "0c47d1096eb6", "0cfb94b42c78",
+  "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd", "0e8ff1a68979", "0ec642509125",
+  "0f4a7af7687c", "0f550a6c19e0", "0f79bec49551", "0f8cad1af12b", "0f93d83d86f6", "0fd05b85433e",
+  "100012fc9a45", "102f27a7750b", "10308bf9117e", "103bdfabf175", "103be7378994", "104bd0bc1bc2",
+  "104c8b26cd20", "1050fa6d0a3a", "10573df624f8", "10691eb7c34f", "10cded5550ab", "111bd265e1f3",
+  "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "125ccafc4f5e", "129f43ef6508", "12e0eecad06e",
+  "1308d33b1bb0", "1351891d5985", "13723fb3f9f7", "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9",
+  "1492549c5468", "14dac1e3bf7d", "1567745c91fc", "1574b4af6b59", "158a08841571", "1618da78d5ac",
+  "1630915b3857", "16372ab24312", "163b8dfd8fcb", "1640d3b6f7f8", "1688396d8b7d", "16d5cf78f49f",
+  "16de9763907d", "171cc2216979", "178e96a4e02a", "17a6856d1e2e", "182154c8449b", "182fe4f3da6d",
+  "18fa8493d63d", "1908ab0c1855", "19420a5fc51d", "195d1b0cfaf1", "19c61cfbf7b8", "19eb5627854a",
+  "19ff43a3e282", "1a1728c801f5", "1a70283b149a", "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd",
+  "1b5240a568df", "1b55c270ad16", "1b8976b77bc7", "1c435645d462", "1c4b4c57d430", "1c70d0d766e2",
+  "1c961613d009", "1ca50efaf5a8", "1d322968da5d", "1d381bf6fb69", "1d626b621818", "1e076119bc4b",
+  "1e38c8f320bd", "1e5d60663879", "1e60a2222318", "1e639c2bac75", "1f723ca6fec6", "1f775fffac5a",
+  "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43",
+  "203bcf43e769", "20b2d6f08ca2", "20c4d9650176", "214f460d7e96", "21d9982a4e95", "2212c186ecd8",
+  "2270e122092d", "22c499257757", "22c8a009b6b3", "22d9f4107506", "231739e95a46", "2334d0f366b9",
+  "250787050e48", "25247689b427", "263ab8494ac0", "263c9ec18333", "26412017d54b", "26613def45eb",
+  "266143efb89a", "26ceca0bcfd0", "26ddb16f217a", "2705ed21cf20", "27110d95d274", "273592289d94",
+  "274eb8ce6221", "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286ce47e1a71", "286d0b0d9c6a",
+  "28b1d2bd6d05", "28ced4006b33", "290e73eef969", "2996964bfd91", "299ce2092012", "29c64c163fa0",
+  "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f",
+  "2b5142e00d63", "2b5cea34c656", "2b70652b15c3", "2be86c95e411", "2c58b70dfd13", "2c75637e23e7",
+  "2d40da3289bf", "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a",
+  "2f6cbac7aaf0", "2f791d48fa5e", "2fa950609d6e", "2fb773ec693c", "2fc36904441d", "3006ed5681b7",
+  "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce",
+  "314a283090a3", "31a54244b090", "31bbb3f77fb8", "32025ce1897a", "320cfb26a66b", "32461c51167d",
+  "3262f71bd3cb", "327b573ef100", "32a8e4105a3d", "32e763fa6e00", "3306598d72aa", "3312ae4018b5",
+  "336df39b182a", "33a09c6b4d8a", "33c23e68c076", "33f7512d26ed", "33fbd9dd1df9", "343c74e208ae",
+  "349dd8a5ae15", "3540a2e1d3af", "354766c345fc", "35afa0867c83", "35bf276abd22", "35e0f81d99ba",
+  "35e3c83bbebd", "35eb4a7e17e7", "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5", "37bede49c5ba",
+  "37c2efa2fc8b", "37f450494a8e", "384db9036503", "3863391941b2", "387615c72f8f", "388575c0503a",
+  "38dc870f533c", "396e02937487", "398310461c69", "3a1004523950", "3aee4ee51625", "3b6ad996d469",
+  "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a", "3cb9773519a3", "3d9f492eb45e",
+  "3da21d1116cc", "3da3d6cbfce1", "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66",
+  "3e7500d7d786", "3e77961de718", "3eb5228977e5", "3ec1b262a2be", "3f3e30ed42fd", "3f460fcefe84",
   "3f76840cffac", "408939834968", "409bfbde6b2b", "41183f16acc1", "41230308174e", "4205124c97a0",
-  "420e9b5a2886", "4267b732ae4f", "42ca0eee7d5b", "42eedc3cef11", "42f423c9492b", "439cd4f704f2",
-  "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4", "4478959e6f9c", "449c48de3952",
-  "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6", "45cfde32ede4", "46a4a8d65e69",
-  "46b4b8950f37", "46e4cca7d70b", "46f7b11836aa", "4708affb2a97", "47dd403b295f", "47efa2d3c457",
-  "488f437f115c", "489e7053b63c", "48e27e80417c", "48e649901d1b", "49065325ade5", "49107a7de65b",
-  "49351ecbbaf9", "49691191b2e0", "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9",
-  "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4b886229c3bb", "4bb6cc3dcd21",
-  "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413", "4cf1d2127e37", "4d35f2616768",
-  "4dae949ccfe8", "4e8774561a7d", "4ed88df38b9c", "4f233e714315", "4f9df3196791", "4fea7aa3ab24",
-  "502cd03c2759", "50a254ff4205", "50c055f19d7b", "514284a5c749", "51b55436c4ce", "51f0e4b3954c",
-  "52273061c023", "5231de6b935c", "524b0896f399", "52a009225e33", "536691597cd5", "53daed6bc460",
-  "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "557a5784825b", "557dde286df5", "55a1d829ffcf",
-  "562081e90ea8", "563eca720163", "569a67f5fb03", "56ba313a9217", "575a9fc439b2", "57b25a6606ef",
-  "57e9680c9b42", "580d4ca93b5e", "58381c9ac038", "585ac3dab4ce", "585b13441c47", "58aa89f73000",
-  "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "598335250e11", "59dbc4f4bf4f",
-  "5a076e047b78", "5a122b73578b", "5a7ef0280d90", "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27",
-  "5bb33c04075e", "5c12cef16050", "5c3e156e908e", "5c5ca17cdda3", "5c733789efb6", "5d23813cc4da",
-  "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9", "5d73f1558b44", "5d78c691f05f", "5db52ac8e21a",
-  "5ddc5d175bc6", "5e170e8405ca", "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091",
-  "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c", "60cfde6b5b14", "60f730bc46b3",
-  "610a6a74739e", "610d568cc9b6", "615db1e9f441", "61e06e3ae86b", "61e98a40e291", "626aed294d65",
-  "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3", "643241e0fa66", "645b253cff2b",
-  "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7", "6556725fd52d", "65800ace6f14",
-  "65826f9de27c", "65cc3f493cd4", "65d6246f850d", "662f087d4939", "66415173fd24", "666ae7354c21",
-  "669123005658", "669722191722", "68892c98d0c3", "68b9d81ec4b1", "68d42ad0e958", "68fe99b89cbb",
-  "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250", "6aad235e44c7", "6b4e28e94d91",
-  "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585",
-  "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb", "6d4e36a7d64c", "6d9a07eac2e7",
-  "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8",
-  "6f25aa29d991", "6fc4d4042187", "709458e81f66", "70b6ec178a6b", "70f185174468", "714e5aac2ba8",
-  "720f904dcaf0", "72a0a230cbbf", "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8",
-  "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "743be744ac24", "745006c98cc8", "747e2f8e6933",
-  "74ab31748f3c", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d", "75b78ea66b91", "75da855fbf31",
+  "420e9b5a2886", "4267b732ae4f", "42a9ab4bba18", "42ca0eee7d5b", "42eedc3cef11", "42f423c9492b",
+  "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4", "4478959e6f9c",
+  "449c48de3952", "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6", "45cfde32ede4",
+  "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b", "46f7b11836aa", "4708affb2a97", "4785c1437edd",
+  "47dd403b295f", "47efa2d3c457", "488f437f115c", "489e7053b63c", "48e27e80417c", "48e649901d1b",
+  "49065325ade5", "49107a7de65b", "49351ecbbaf9", "49691191b2e0", "496bed1991ab", "4973d7445f56",
+  "49885e09924b", "4a117c3cefba", "4a3af51ea5e9", "4a63d1621b1e", "4a79f7031284", "4a9333a07a44",
+  "4ab6b87da575", "4b886229c3bb", "4bb6cc3dcd21", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526",
+  "4c894b9ce413", "4cf1d2127e37", "4d3561dc3938", "4d35f2616768", "4dae949ccfe8", "4e8774561a7d",
+  "4ed88df38b9c", "4f233e714315", "4f9c15ce528d", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759",
+  "50a254ff4205", "50c055f19d7b", "514284a5c749", "51b55436c4ce", "51dd1afa2bac", "51f0e4b3954c",
+  "51ff31f8979b", "52273061c023", "5231de6b935c", "524b0896f399", "525754f35afd", "52a009225e33",
+  "536691597cd5", "53daed6bc460", "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "557a5784825b",
+  "557dde286df5", "55a1d829ffcf", "562081e90ea8", "563eca720163", "569a67f5fb03", "56ba313a9217",
+  "575a9fc439b2", "57b25a6606ef", "57e9680c9b42", "580d4ca93b5e", "58381c9ac038", "58515f6d9c12",
+  "585ac3dab4ce", "585b13441c47", "58aa89f73000", "58eb1abed046", "5904f337a98c", "590eb91ebc9d",
+  "5916e13cb1ca", "593746d533a7", "598335250e11", "59dbc4f4bf4f", "5a076e047b78", "5a122b73578b",
+  "5a7ef0280d90", "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050",
+  "5c3e156e908e", "5c5ca17cdda3", "5c733789efb6", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8",
+  "5d661f13f5c9", "5d73f1558b44", "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca",
+  "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091", "5fc121a74d6d", "5fdcfe7b04a5",
+  "60269f0674f3", "607c2e689f0c", "60cfde6b5b14", "60f730bc46b3", "610a6a74739e", "610d568cc9b6",
+  "615db1e9f441", "61e06e3ae86b", "61e98a40e291", "626aed294d65", "6314876b71b0", "63a853665623",
+  "63d3e0c126dd", "64276567e3f3", "643241e0fa66", "643eac789faf", "645b253cff2b", "645dddc3ad40",
+  "64f327ce1242", "650a45aca300", "65223164a5a7", "6556725fd52d", "65800ace6f14", "65826f9de27c",
+  "65cc3f493cd4", "65d6246f850d", "662f087d4939", "66415173fd24", "666ae7354c21", "669123005658",
+  "66948c3ce71d", "669722191722", "673e0a9cd1db", "68892c98d0c3", "68b9d81ec4b1", "68d42ad0e958",
+  "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250", "6aad235e44c7",
+  "6b181f4b7df9", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af",
+  "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb",
+  "6d4e36a7d64c", "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77", "6df8d9fd7b72",
+  "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6f5be16501a0", "6fc4d4042187",
+  "709458e81f66", "70b6ec178a6b", "70f185174468", "714e5aac2ba8", "720f904dcaf0", "72a0a230cbbf",
+  "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b",
+  "73e869f54b48", "740507f1aa02", "743be744ac24", "745006c98cc8", "747e2f8e6933", "74ab31748f3c",
+  "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d", "75b78ea66b91", "75da855fbf31", "75f152dcf93e",
   "7690d74d87b9", "76b4aedfcf98", "77388329f3db", "776107bda060", "777aabc41766", "77d5336e75f4",
   "780a750ce39b", "783c0a5778fd", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79b6b7dde584",
-  "79d502ddb7fb", "79e8747457c8", "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928", "7b4744da3eda",
-  "7bbb42590b3e", "7bd0019699d0", "7bf869814254", "7c632671f262", "7d4088883f4c", "7d56aacebf84",
-  "7dc81e159328", "7de494ccb416", "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b", "7edee847f5bd",
-  "7ee2adec9382", "7eeceee94969", "7f4c578e8139", "80a99a9596cb", "810996e7da8f", "817c8bdfee31",
+  "79d502ddb7fb", "79e8747457c8", "7a4585865cd2", "7ab73d272a05", "7ac539fc8371", "7b1b4ac838c4",
+  "7b3d4830d928", "7b4744da3eda", "7bbb42590b3e", "7bd0019699d0", "7bd175b17a1d", "7bf869814254",
+  "7c6042bb2864", "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7da06e2e9618", "7dc81e159328",
+  "7de494ccb416", "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b", "7edee847f5bd", "7ee2adec9382",
+  "7eeceee94969", "7f4c578e8139", "7f6ae5a4d845", "80a99a9596cb", "810996e7da8f", "817c8bdfee31",
   "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa",
   "83b8fc031cd3", "83c4a98e671c", "83d3457f4571", "84142f394dbc", "84165dddc091", "841cb63d677f",
   "848887267657", "8509faa003a8", "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f",
@@ -2892,82 +2906,88 @@ const SHIPPED_AGREEMENT_LINES = [
   "882e39ef3b0e", "8841e821e155", "88bb8d83f03b", "88e826630b9d", "890791d6c77d", "890b7a72484a",
   "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8", "8a6525f70b45", "8a95e984ff96",
   "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf",
-  "8c80f6c55eb2", "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2", "8ccd46dfbe0e",
-  "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e1ff34de0ca", "8e3efd8a3990",
-  "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798", "9062cc2044ae",
-  "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02", "923cf0199737",
-  "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b", "9336b1bcc087",
-  "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c", "94b4eaf0996e",
-  "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c",
-  "969420caf53a", "96aefb8a0fe9", "96c2ca59be94", "97335d5f60bc", "9749c68e545a", "9761f076aeb5",
-  "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66", "98208000663b", "983816d149b9",
-  "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054", "99ad135b9480", "99d56b8811d8",
-  "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5",
-  "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568", "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6",
-  "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43", "9d7c03fd9bb4", "9d7c2696a8f8", "9db72824dc01",
-  "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b", "9e8cee7d717b",
-  "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0d63d057254", "a0e11a72e1b0",
-  "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a", "a142733601e7", "a1caad2293d3", "a1d969f73983",
-  "a2924b0746f6", "a29a8e0e7d25", "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c", "a340f975cf3a",
-  "a38fc0b27585", "a49ac94ae9c3", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc", "a5753ff60d29",
-  "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73", "a6bfb5055262", "a6d57aaf4795",
-  "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42", "a8bafe328382", "a902d9801fa6",
-  "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "abb5980c218c", "abf514c1b607", "ac48c934c9f0",
-  "ac74741a9a1f", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e", "aee32e5f59ce",
-  "aeea394485c4", "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4", "afd7925d0709",
-  "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd", "b163433c5d5e",
-  "b164f6241da2", "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b", "b22478996e84",
-  "b28a023e8980", "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5", "b3366ca7c0cd",
-  "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf", "b3bec8167130",
-  "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488", "b53c5731149c", "b54bcf7118dd",
-  "b631153981f0", "b6314dd2e573", "b64d7f923ca3", "b69587278b30", "b6d295bae546", "b7a002bf169e",
-  "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b86c7c59565d", "b8b334952464", "b8fc0735ca4e",
-  "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911", "b9525537d631", "b958f4794898", "b9865198db77",
-  "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f",
-  "bac206fcebca", "baf660deaffb", "bb6158067d76", "bb7b8097cf95", "bbe19daedbad", "bc5fdeabc158",
-  "bc6c89500fef", "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd7ebaefa745",
-  "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75", "beadedd7a38f",
-  "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf8605e222c3", "bf9a486a86b2",
-  "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2", "c03ce4c1aef3", "c05c499f3479",
-  "c15853f50c7d", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e", "c319150f0de8",
+  "8c80f6c55eb2", "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2", "8cca0cf30c54",
+  "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e1ff34de0ca",
+  "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798",
+  "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02",
+  "923cf0199737", "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b",
+  "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c",
+  "94a2d85cdfd0", "94b4eaf0996e", "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a",
+  "961e41aab1f5", "9629b57aa25c", "969420caf53a", "96ad3fa0f644", "96aefb8a0fe9", "96c2ca59be94",
+  "970f530d1f16", "97335d5f60bc", "9749c68e545a", "9761f076aeb5", "9770173be48a", "97aa553c8699",
+  "97b8d370be12", "97d26a40de66", "98208000663b", "983816d149b9", "98cd3cb282c1", "9922d927bd9e",
+  "9943e3c8204a", "9965c732c054", "99ad135b9480", "99d56b8811d8", "99d8eb3642f8", "9a300cf85dfb",
+  "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24", "9bb4ad3515d7",
+  "9bbc06c2a568", "9bf00f9237dc", "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7",
+  "9d2158ebcbbc", "9d479b58fa43", "9d7c03fd9bb4", "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f",
+  "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b", "9e8cee7d717b", "9e8ec56d8f30",
+  "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0d63d057254", "a0e11a72e1b0", "a0f4ed508f38",
+  "a125c48c8b2f", "a13f503ad55a", "a142733601e7", "a1caad2293d3", "a1d969f73983", "a2924b0746f6",
+  "a29a8e0e7d25", "a2bc6259706f", "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c", "a340f975cf3a",
+  "a38fc0b27585", "a49ac94ae9c3", "a4e90c255d09", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc",
+  "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73", "a6bfb5055262",
+  "a6d57aaf4795", "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42", "a8bafe328382",
+  "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "aa4eecce9824", "ab52bd513b44",
+  "ab7725cff8dd", "abb5980c218c", "abf514c1b607", "ac48c934c9f0", "ac55d2372af3", "ac74741a9a1f",
+  "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4",
+  "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4", "afd7925d0709", "afd7a9909a24",
+  "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2",
+  "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b", "b22478996e84", "b28a023e8980",
+  "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a",
+  "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf", "b3bec8167130", "b40c29ab5f1f",
+  "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488", "b514faf6556f", "b53c5731149c",
+  "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b63f790b106a", "b64d7f923ca3", "b69587278b30",
+  "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b86c7c59565d",
+  "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911", "b9525537d631",
+  "b958f4794898", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9",
+  "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb", "bb6158067d76", "bb7b8097cf95",
+  "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef", "bc77927b3b60", "bca398138474", "bd0e3592dce2",
+  "bd31fde37339", "bd4f165509d9", "bd62024d55fd", "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7",
+  "be1054297998", "be1ec56d66a3", "be5fcaf56b75", "beadedd7a38f", "bec3ba489471", "bec4c0f12198",
+  "bece65a96cd5", "bed61dc85627", "bf7882d9067b", "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81",
+  "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2", "c03ce4c1aef3", "c05c499f3479", "c15853f50c7d",
+  "c180af21a869", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e", "c319150f0de8",
   "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20", "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc",
   "c4d649af1776", "c4e3d29633e2", "c52bacbb16be", "c55e507b657d", "c5812d25587a", "c593cdba1c80",
-  "c59f9bea5237", "c6192e5c7c92", "c686c0e09036", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54",
-  "c7d37cd689e6", "c831b00a096d", "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c978603a4f27",
-  "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084", "cad85ee6d5ec",
-  "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff",
-  "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce5f5b8990ce", "ceb198ca798f", "cec0b430c8bb",
-  "cef364ecb98a", "cfb90c807ad4", "d08635b4ab27", "d0af1aaab6b8", "d0bae659bd08", "d0d254f181d9",
-  "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d277fc9391a7", "d2bd311d8cea", "d324d2f4739c",
-  "d3622c87245b", "d3760c6756b5", "d3d35ee2c353", "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342",
-  "d4d45e19c469", "d50ba17064e2", "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc",
-  "d63fde3435de", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7", "d84affcc334a",
+  "c59835c4a5a1", "c59f9bea5237", "c6192e5c7c92", "c686c0e09036", "c691906c90e1", "c6e8e98abf10",
+  "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d", "c8823d61dee7", "c88f564f63f9", "c898db77dd47",
+  "c916828c2ace", "c978603a4f27", "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c",
+  "cab85f6c4084", "cad85ee6d5ec", "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b",
+  "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce5f5b8990ce",
+  "ce92d9b23038", "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d0829db718e6",
+  "d08635b4ab27", "d0af1aaab6b8", "d0bae659bd08", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1",
+  "d20a213ab420", "d277fc9391a7", "d2bd311d8cea", "d324d2f4739c", "d3622c87245b", "d3760c6756b5",
+  "d3d35ee2c353", "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469", "d50ba17064e2",
+  "d50f1ae6bae9", "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc", "d63fde3435de",
+  "d64aac66324a", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7", "d84affcc334a",
   "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8",
   "d9ad6c4d2f1f", "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "db009ccb5af5", "db3d0aee0f1f",
-  "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438",
-  "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd89f9fb95e1", "dddfa9e36fa8",
-  "ddf227030346", "de0081d9bf08", "de88da66e40d", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c",
-  "df07d44249ef", "df40fb988ae2", "df9add53612b", "e02ac0fb329b", "e06c96245340", "e0dbc9f57eba",
-  "e104d343ad84", "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24", "e1f4068faffc",
-  "e21a6c3dabe9", "e22570dbb019", "e24381763d71", "e272efc162c8", "e2a8d967b8f9", "e2ced98a6d3c",
-  "e2e7b45891e9", "e4a5369dee2f", "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d", "e6336a75f9b9",
+  "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc079fd2e22f", "dc65cb644333", "dd13dc50f2de",
+  "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd7fbb485e85",
+  "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08", "de0e6615f4e2", "de88da66e40d",
+  "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c", "df07d44249ef", "df40fb988ae2", "df9add53612b",
+  "e02ac0fb329b", "e06c96245340", "e09b49a3751d", "e0dbc9f57eba", "e104d343ad84", "e1710434913e",
+  "e18d6a014863", "e1cb364e4525", "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019",
+  "e235e92c52da", "e24381763d71", "e272efc162c8", "e2a8d967b8f9", "e2ced98a6d3c", "e2e7b45891e9",
+  "e4a5369dee2f", "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d", "e6336a75f9b9", "e63953cb5d7d",
   "e63dcf365f47", "e66761ac154a", "e751b9233b58", "e75bd1ca7492", "e7a2c53182fa", "e7b96460d33d",
   "e7c57b73f4cc", "e7d0eba934eb", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b",
-  "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb86b537bea4", "eba2794738b1",
-  "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0", "ec71f1f20574", "eca735946d79", "ecf48da7fd03",
-  "edc2d9b72546", "ee0546e93ada", "ee1174ec5e3e", "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6",
-  "ee8c68493be8", "ee9138f6aafb", "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548", "ef3d5106db11",
-  "ef47f3b27067", "ef8aa2ba957c", "efce407da382", "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547",
-  "f0af98efcf60", "f170241e5345", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d",
-  "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f2b90654c798", "f323e48c69e6",
-  "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b3d6eff427", "f3b7f6e7adfe", "f3cd38ac23b7",
-  "f4254f4dbcec", "f42a49d1e1e6", "f48bb8f0553d", "f4c6107083ee", "f4ca7a7d81b8", "f4dcfdcd6ac9",
-  "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02", "f767e9a566d5",
+  "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb24f64904fe", "eb63a7d91d02",
+  "eb6e7c51cb7c", "eb86b537bea4", "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0",
+  "ec43c22accd5", "ec71f1f20574", "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada",
+  "ee1174ec5e3e", "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8", "ee9138f6aafb",
+  "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548", "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c",
+  "efce407da382", "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f170241e5345",
+  "f1b41a51f285", "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f",
+  "f28a54ca5f04", "f2b554f17efc", "f2b90654c798", "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1",
+  "f37d1e9332b5", "f3b3d6eff427", "f3b7f6e7adfe", "f3cd38ac23b7", "f4254f4dbcec", "f42a49d1e1e6",
+  "f4483b853d0f", "f48bb8f0553d", "f4c6107083ee", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596",
+  "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02", "f6facd0f94d4", "f767e9a566d5",
   "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c", "f7bb3c4cc429", "f7e951976ebb", "f8356fccc8d0",
-  "f863535e5d75", "f895596dd25b", "f91162c05f2c", "f93d8682a62c", "fa4566e13c1c", "faf3fc60861e",
-  "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b", "fd3e697324fb", "fd48ae99e332",
-  "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d",
-  "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
+  "f863535e5d75", "f895596dd25b", "f8b4bc330c27", "f91162c05f2c", "f93d8682a62c", "fa4566e13c1c",
+  "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b", "fd3e697324fb",
+  "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e",
+  "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
 ];
 const SHIPPED_STYLE_HASHES = [
   "67cccbb2f94703307a50241eba151f3ca893610dec1420f5937d89d883379ae7", // .claude/output-styles/simple-english.md
@@ -2977,78 +2997,80 @@ const SHIPPED_STYLE_HASHES = [
 const SHIPPED_SKILL_FILES = new Set([
   "02cb1b64b1ff", "02f08897e4aa", "03ed3a126f4a", "04224240fae9", "046b4bd69a6a", "05d3653065ca",
   "065625e03d08", "06e3d0a6f3e9", "07a726d3f66d", "07b0534b579c", "0805baf6623c", "0810080788be",
-  "0874890cd0f1", "08f18652938e", "09720c455076", "0a267edd483e", "0aa61c7a7936", "0c5e55c0992d",
-  "0d542e0c8804", "0d56d0088c7f", "0d6363e62136", "0db92e69da50", "0e0a054840cd", "0fc3b1416907",
-  "107ef2245c8b", "112da3383243", "12f7ec21a574", "130a0298371e", "13e26ba98361", "145cccee75b2",
-  "1498815fc390", "14c7d2241281", "15c9055c00d7", "1608ea77fbb6", "17b4fc4f78ef", "17d689ab70e8",
-  "1861a1aab062", "18975ae41e73", "18fd6b0c9de5", "197992c755dd", "1a21370da52e", "1ab606b3e452",
-  "1b21638f0fd2", "1b3116585d80", "1cacd144f333", "1d085fd205c5", "1dd71471a341", "1ddd7028b19d",
-  "1f27be8b80e9", "1f99fc001f88", "2091ae71f7ce", "210c730e815b", "210eaecc0536", "2197326faff4",
-  "21a74ee29263", "21dc1125905f", "21e4cd4940cf", "21ed7c99fb11", "22ebec5ac4e9", "2317c6b61a0b",
-  "24a42d2b770a", "250ae03c7b01", "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed",
-  "265eea6c1b35", "26da0169afe1", "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671",
-  "2aa2836c5c1e", "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2cdb900b74f5",
-  "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7", "2f783f62a622",
-  "2fc3597707d8", "303e1ac457e7", "3234f201ab18", "339c6c8d94a1", "33da4f9bb104", "3479ba24987c",
-  "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "35f1799c69a7", "362190c7d3f4", "37defe4f29d1",
-  "38347be136da", "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3",
-  "39006087d565", "397b81639710", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3db1f710b0d6",
-  "3dc1d38a2d1f", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "460429f1d0cf",
-  "4610ff358be2", "4753dc17755c", "47e6b148b606", "48e0d02a8a01", "494426367a30", "498e24fd2c27",
-  "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188",
-  "4b82bd146e1d", "4d16bbf46b97", "4e780c380249", "4e8bc700acb2", "4eb05b2c8948", "4ff23f8943af",
-  "501691487b4a", "505616ebf73d", "51319196939e", "5213f799fe30", "52707e218c63", "530e0dec4408",
-  "54a74498cf5f", "55e690ab981e", "56283668947a", "5636d8347312", "56682ea98d78", "567efd379af6",
-  "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "581571c0e4ad", "58220fe7abc8",
-  "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd", "59fd621b7fb6", "5a0cf93f13f1",
-  "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4",
-  "5dcdf4e6693e", "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "644457c4c4f7", "64cbea818db2",
-  "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5",
-  "67bf16323a5b", "68658cb949db", "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190",
-  "71be31e1c44c", "7293a994851b", "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c",
-  "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2",
-  "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607",
-  "7e6327a75ce8", "7e7469ca1b7e", "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea",
-  "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85e8d154751d", "85e947d8461e", "861709bcc4e7",
-  "8638974ced71", "8671a9627eb2", "868d96f850ef", "872abbfd1450", "87e14749104b", "88016418b43b",
+  "0874890cd0f1", "08f18652938e", "09720c455076", "09bfe3619e96", "0a267edd483e", "0aa61c7a7936",
+  "0c5e55c0992d", "0d542e0c8804", "0d56d0088c7f", "0d6363e62136", "0db92e69da50", "0e0a054840cd",
+  "0fc3b1416907", "107ef2245c8b", "112da3383243", "12f7ec21a574", "130a0298371e", "13e26ba98361",
+  "145cccee75b2", "1498815fc390", "14c7d2241281", "14f1e812bff1", "15c9055c00d7", "1608ea77fbb6",
+  "17b4fc4f78ef", "17d689ab70e8", "1861a1aab062", "18975ae41e73", "18fd6b0c9de5", "197992c755dd",
+  "1a21370da52e", "1ab606b3e452", "1b21638f0fd2", "1b3116585d80", "1cacd144f333", "1d085fd205c5",
+  "1dd71471a341", "1ddd7028b19d", "1f27be8b80e9", "1f99fc001f88", "2091ae71f7ce", "210c730e815b",
+  "210eaecc0536", "2197326faff4", "21a74ee29263", "21dc1125905f", "21e4cd4940cf", "21ed7c99fb11",
+  "22ebec5ac4e9", "2317c6b61a0b", "24a42d2b770a", "250ae03c7b01", "25134019649f", "256f5425b602",
+  "257b85f668db", "261671ea41ed", "265eea6c1b35", "26da0169afe1", "2793b68cd67f", "27f7b079b531",
+  "27fb81d27731", "285fec5c1671", "2aa2836c5c1e", "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8",
+  "2baad60cdb25", "2cdb900b74f5", "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530",
+  "2efa772709b7", "2f783f62a622", "2fc3597707d8", "303e1ac457e7", "3234f201ab18", "339c6c8d94a1",
+  "33da4f9bb104", "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "35f1799c69a7",
+  "362190c7d3f4", "37defe4f29d1", "38347be136da", "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8",
+  "38a5cfcb5033", "38e7de4049f3", "39006087d565", "397b81639710", "3b5c586c356d", "3c3cd7ce5e31",
+  "3c4e1b15717a", "3db1f710b0d6", "3dc1d38a2d1f", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b",
+  "401f65d709ce", "460429f1d0cf", "4610ff358be2", "4753dc17755c", "47e6b148b606", "48e0d02a8a01",
+  "494426367a30", "498e24fd2c27", "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17",
+  "4abcab5b8ee9", "4abe51a54188", "4b82bd146e1d", "4d16bbf46b97", "4e780c380249", "4e8bc700acb2",
+  "4eb05b2c8948", "4ff23f8943af", "501691487b4a", "505616ebf73d", "51319196939e", "5213f799fe30",
+  "52707e218c63", "530e0dec4408", "54a74498cf5f", "55e690ab981e", "56283668947a", "5636d8347312",
+  "56682ea98d78", "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93",
+  "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd",
+  "59fd621b7fb6", "5a0cf93f13f1", "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa",
+  "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e", "607561090d61", "60790fbfe2fd", "60ee849849a7",
+  "63c002257ee1", "644457c4c4f7", "64b40d73626b", "64cbea818db2", "65e5d753ceb4", "6664fe3422ff",
+  "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67bf16323a5b", "68658cb949db",
+  "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190", "71be31e1c44c", "7293a994851b",
+  "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d",
+  "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5", "7abc28f3d304",
+  "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e",
+  "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8", "850b018a6b22",
+  "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
+  "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b",
   "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
-  "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8ccbf9209977", "8ce8be46653f", "8daab3852907",
-  "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "9057c207550f",
-  "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51",
-  "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7", "95afe21035cb",
-  "96aef9d20c46", "96bea201747c", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9abcc58e651d",
-  "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7",
-  "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e",
-  "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874",
-  "a13e82d8e3eb", "a276d8709676", "a3b871663906", "a400b0385c11", "a5703f1a6ed0", "a5dd4f0555a7",
-  "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "aa1a42ab6dde",
-  "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35",
-  "ac9621c65f00", "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0",
-  "af8ca9fd3796", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9",
-  "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce",
-  "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333",
-  "b7c552a884f6", "b86e206f8c72", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688",
-  "b9f359aa2ba9", "ba0b853771cb", "ba6dae79b058", "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c",
-  "bce84c2c3c31", "bcfc7105f40d", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333",
-  "bffa706b760c", "c05f1e85b890", "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463",
-  "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e",
-  "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a",
-  "c868d9f84181", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810",
-  "cc66ed229d89", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a",
-  "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999",
-  "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f",
-  "d64b9282b956", "d69febc4ff02", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c",
-  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a",
-  "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f",
-  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488",
-  "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db",
-  "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
-  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
-  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
-  "f67c8827c460", "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f",
-  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
-  "fc5db396eb43", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
-  "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
+  "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8ccbf9209977", "8ce8be46653f",
+  "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7",
+  "9057c207550f", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a",
+  "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7",
+  "95afe21035cb", "96aef9d20c46", "96bea201747c", "98de7e524fa6", "9a3854be402a", "9a506816d87e",
+  "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b",
+  "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce",
+  "9daafe59171e", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed",
+  "a129c60e4874", "a13e82d8e3eb", "a276d8709676", "a3b871663906", "a400b0385c11", "a5703f1a6ed0",
+  "a5dd4f0555a7", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287",
+  "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860",
+  "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a",
+  "ae80df8da7e0", "af8ca9fd3796", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70",
+  "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6",
+  "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537",
+  "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53",
+  "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba0b853771cb", "ba6dae79b058",
+  "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d", "bd5f232b5485",
+  "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890", "c0a7b87f47c8",
+  "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3",
+  "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03",
+  "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c7507868bf47", "c868d9f84181", "c95da2868f39",
+  "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "cd6dba9a9961",
+  "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14", "d0a744c71dd5",
+  "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc",
+  "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
+  "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152", "de6975316107",
+  "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc",
+  "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3cc50387e95", "e426647b7b4c",
+  "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
+  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
+  "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e",
+  "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d", "f33fd6db0cbd",
+  "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d",
+  "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f", "faac631f5459", "fab12236ec60",
+  "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43", "fc9fa661fd59",
+  "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a",
+  "ff4e1134091a",
 ]);
 // </generated>
 
@@ -3218,6 +3240,13 @@ const RETIRED_SKILLS = {
     "a836d07680146c29465211de037a12f64307e89a98eb9cae4ef4dd918a79eea4",
     "fe89e2e071d7a76c6eb674ac525b7b1341acefad179a425eb180bce2002064be",
   ],
+  // C044 removed frontend-design because it duplicates the global skill.
+  "frontend-design": [
+    "f5a619b368f45b47b2174fe279ccaddb2b79fcd83458f38aeb8b4a56ef5ad795",
+    "60ee849849a7df5576df0c1bd47815ad3ede7d7eb8d2c710610eb688578dddc8",
+    "1608ea77fbb6fc30d13a97d12cfa8ebf31358d40f0dd97beed24829d6b3f45dd",
+    "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+  ],
 };
 
 function retireSkills(root) {
@@ -3226,7 +3255,7 @@ function retireSkills(root) {
     const dir = path.join(skillsDir(root), name);
     if (!fs.existsSync(dir)) continue;
     const files = dirFiles(dir);
-    const shipped = files.size === 1 && files.has("SKILL.md") && hashes.includes(sha256(files.get("SKILL.md")));
+    const shipped = files.size > 0 && files.has("SKILL.md") && [...files.values()].every((bytes) => hashes.includes(sha256(bytes)));
     report[`.claude/skills/${name}`] = shipped && removeInside(root, ".claude/skills", name) ? "retired" : "kept-yours";
   }
   return report;
@@ -3236,6 +3265,7 @@ function retireSkills(root) {
 const RETIRED_HOOK_NOTES = {
   ".claude/hooks/keep-going.mjs": `its replacement is in ${HOME}/hooks/`,
   ".claude/skills/browser": "browser-qa hands a page to the user now",
+  ".claude/skills/frontend-design": "duplicates the global skill",
 };
 
 /** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be
@@ -6567,10 +6597,16 @@ function freeSlot(root, flags, nameOverride) {
   return { freed: held.map((r) => r.slot), name };
 }
 
+const PARALLEL_RULES =
+  "Rules: use slot ports, touch own files only, check worktree base, kill by PID only, never edit memory.md directly (use ./factory memory add).";
+
 function cmdSlotTake(root, flags) {
   const { slot, name, again } = takeSlot(root, flags);
-  if (again) return out({ status: "ok", command: "slot take", slot, name, again: true }, `slot ${slot} (${name}) - already yours`);
-  out({ status: "ok", command: "slot take", slot, name, again: false }, `slot ${slot} (${name})\n  Turn it into your ports and names with the rule in ${PATHS.home}project.md. Free it when the work ends: ${FACTORY} slot free${name === "main" ? "" : ` --as ${name}`}`);
+  if (again) return out({ status: "ok", command: "slot take", slot, name, again: true, rules: PARALLEL_RULES }, `slot ${slot} (${name}) - already yours\n  ${PARALLEL_RULES}`);
+  out(
+    { status: "ok", command: "slot take", slot, name, again: false, rules: PARALLEL_RULES },
+    `slot ${slot} (${name})\n  Turn it into your ports and names with the rule in ${PATHS.home}project.md. Free it when the work ends: ${FACTORY} slot free${name === "main" ? "" : ` --as ${name}`}\n  ${PARALLEL_RULES}`,
+  );
 }
 
 function cmdSlotFree(root, flags) {
@@ -7544,7 +7580,7 @@ function nextAnswer(root, flags) {
     alsoReady = [...alsoReady.filter((t) => t.mark === "free"), ...alsoReady.filter((t) => t.mark !== "free")];
   }
   const markWords = (t) => (t.mark === "free" ? "free: start it now" : t.mark === "overlaps" ? `overlaps ${t.overlaps.join(", ")}: it waits` : "names no files: you judge");
-  const parallel = `Start an agent for each one that touches other files than ${pick.id}, and take a slot for each: ${FACTORY} slot take --as <name>.`;
+  const parallel = `Start an agent for each one that touches other files than ${pick.id}, and take a slot for each: ${FACTORY} slot take --as <name>. ${PARALLEL_RULES}`;
 
   const ordering = orderingProse(root, pick);
   // The shape of what is being handed out, said at the moment somebody is about to build
@@ -8308,6 +8344,1006 @@ function cmdVerifyIds(root) {
   if (found.length) process.exit(1);
 }
 
+// ─────────────────────────────────────────── review & diagram (built-in Harness Plannotator)
+
+const REVIEW_PORTS = Array.from({ length: 10 }, (_, i) => 4390 + i);
+const REVIEW_ASSET_MIME = {
+  ".svg": "image/svg+xml; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+};
+const MERMAID_HEADER_RE =
+  /^(?:flowchart(?:\s+(?:TB|TD|BT|RL|LR))?|graph(?:\s+(?:TB|TD|BT|RL|LR))?|sequenceDiagram|architecture-beta|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|erDiagram|stateDiagram(?:-v2)?|classDiagram|gantt|pie(?:\s+showData)?|gitGraph|mindmap|timeline|journey|quadrantChart|requirementDiagram|sankey-beta|xychart-beta|block-beta|packet-beta|kanban|zenuml)\b/;
+
+function reviewPortRecord() {
+  return (
+    process.env.FACTORY_REVIEW_PORT_FILE ||
+    (process.platform === "win32" ? path.join(os.tmpdir(), "factory-review-port") : `/tmp/factory-review-port-${process.getuid()}`)
+  );
+}
+
+function isPortFree(port) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once("error", () => resolve(false));
+    probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+  });
+}
+
+async function pickReviewPort(explicit) {
+  if (explicit !== undefined) {
+    const n = Number(explicit);
+    if (!Number.isInteger(n) || n < 1 || n > 65535) {
+      fail("bad-flag", `--port must be an integer between 1 and 65535`);
+    }
+    if (!(await isPortFree(n))) {
+      process.stderr.write(`error: port ${n} is busy.\n`);
+      process.exit(4);
+    }
+    return n;
+  }
+  const record = reviewPortRecord();
+  let last = -1;
+  try {
+    last = REVIEW_PORTS.indexOf(Number(fs.readFileSync(record, "utf8")));
+  } catch {}
+  for (let i = 1; i <= REVIEW_PORTS.length; i++) {
+    const candidate = REVIEW_PORTS[(last + i) % REVIEW_PORTS.length];
+    if (await isPortFree(candidate)) {
+      try {
+        fs.writeFileSync(record, candidate + "\n");
+      } catch {}
+      return candidate;
+    }
+  }
+  process.stderr.write(`error: each port from ${REVIEW_PORTS[0]} to ${REVIEW_PORTS.at(-1)} is busy. Close a finished review and try again.\n`);
+  process.exit(4);
+}
+
+function reviewFileFor(absPlanPath) {
+  const stripped = absPlanPath.replace(/\.(?:md|markdown|html|htm)$/i, "");
+  return `${stripped}.review.json`;
+}
+
+function extractPlanDecisions(markdown) {
+  const lines = String(markdown || "").replace(/\r\n?/g, "\n").split("\n");
+  const decisions = [];
+  let current = null;
+  let inCode = false;
+  let seq = 0;
+
+  const flush = () => {
+    if (current && current.options.length > 0) decisions.push(current);
+    current = null;
+  };
+
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+
+    const hMatch = line.match(/^(#{2,4})\s+(.+)$/);
+    if (hMatch) {
+      const level = hMatch[1].length;
+      const heading = hMatch[2].trim();
+      const decMatch = heading.match(/^(?:(Q\d+)\s*[:\-–—]\s*(.+)|(?:Decision|Question)\s*(\d*)\s*[:\-–—]\s*(.+))$/i);
+      if (decMatch) {
+        flush();
+        seq++;
+        const id = decMatch[1] ? decMatch[1].toUpperCase() : decMatch[3] ? `Q${decMatch[3]}` : `Q${seq}`;
+        const label = (decMatch[2] || decMatch[4] || heading).trim();
+        current = { id, level, heading, prompt: label, notes: [], options: [] };
+      } else if (current && level <= current.level) {
+        flush();
+      }
+      continue;
+    }
+
+    if (!current) continue;
+
+    const optMatch =
+      line.match(/^\s*[-*]\s+\[[ xX]\]\s+(?:\*\*([^*]+)\*\*|([^:\-–—]+?))(?:\s*[:\-–—]\s*(.*))?$/) ||
+      line.match(/^\s*(?:[-*]|\d+\.)\s+\*\*([^*]+)\*\*(?:\s*[:.\-–—]\s*(.*))?$/);
+    if (optMatch) {
+      const rawLabel = (optMatch[1] || optMatch[2] || "").replace(/[.:]+$/, "").trim();
+      const desc = (optMatch[3] || "").trim();
+      const full = `${rawLabel} ${desc}`;
+      const recommended = /\brecommended\b/i.test(full);
+      const cleanLabel = rawLabel.replace(/\s*\(recommended\)/i, "").trim();
+      if (cleanLabel) {
+        current.options.push({
+          key: cleanLabel,
+          label: cleanLabel,
+          description: desc.replace(/\s*\(recommended\)/i, "").trim(),
+          recommended,
+        });
+      }
+      continue;
+    }
+
+    if (line.trim() && current.options.length === 0) {
+      current.notes.push(line.trim());
+    }
+  }
+  flush();
+  return decisions;
+}
+
+function safeAssetPath(baseDirs, rawRel, preferredIndex = 0) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(rawRel);
+  } catch {
+    return null;
+  }
+  if (!decoded || decoded.includes("\0") || decoded.startsWith("/") || decoded.startsWith("\\") || /^[a-zA-Z]:/.test(decoded)) {
+    return null;
+  }
+  const parts = decoded.split(/[\\/]+/);
+  if (parts.some((p) => !p || p === "." || p === "..")) return null;
+  const ext = path.extname(decoded).toLowerCase();
+  const mime = REVIEW_ASSET_MIME[ext];
+  if (!mime) return null;
+
+  const ordered = [];
+  if (baseDirs[preferredIndex]) ordered.push(baseDirs[preferredIndex]);
+  for (const d of baseDirs) if (!ordered.includes(d)) ordered.push(d);
+
+  for (const base of ordered) {
+    const resolved = path.resolve(base, decoded);
+    if (resolved !== base && resolved.startsWith(base + path.sep) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+      return { file: resolved, mime };
+    }
+  }
+  return { missing: true, mime };
+}
+
+function formatReviewFeedback(review) {
+  const parts = [];
+  const choiceEntries = Object.entries(review.choices || {}).filter(([, v]) => String(v || "").trim());
+  if (choiceEntries.length) {
+    parts.push("### Choices\n" + choiceEntries.map(([k, v]) => `- **${k}**: ${v}`).join("\n"));
+  }
+  if (Array.isArray(review.comments) && review.comments.length) {
+    parts.push(
+      "### Inline comments\n" +
+        review.comments
+          .map((c) => `- **${c.section || "General"}**${c.quote ? ` ("${c.quote.slice(0, 80)}")` : ""}: ${c.text}`)
+          .join("\n"),
+    );
+  }
+  return parts.join("\n\n");
+}
+
+function renderReviewHtml(title) {
+  const safeTitle = String(title || "Plan review").replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${safeTitle} - Harness Plan Review</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #171a22; --surface-2: #1f2430; --border: #2a3040;
+    --text: #e8ecf4; --muted: #939db2; --accent: #6aa6ff; --accent-soft: rgba(106,166,255,0.14);
+    --ok: #34c77b; --warn: #f2a93b; --danger: #f06565; --shadow: 0 12px 32px rgba(0,0,0,0.35);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  [data-theme="light"] {
+    --bg: #f6f7fa; --surface: #ffffff; --surface-2: #eef1f6; --border: #d8dee9;
+    --text: #161b26; --muted: #5a6578; --accent: #1d63dc; --accent-soft: rgba(29,99,220,0.10);
+    --ok: #1b8a52; --warn: #b86e00; --danger: #c63636; --shadow: 0 10px 26px rgba(15,23,42,0.08);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.6; }
+  header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .badge { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .title { font-size: 17px; font-weight: 650; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .btn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.14s ease; }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary { background: var(--ok); border-color: var(--ok); color: #071b10; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-warn { background: transparent; border-color: var(--warn); color: var(--warn); }
+  .btn-warn:hover { background: rgba(242,169,59,0.12); }
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr) 300px; gap: 20px; max-width: 1440px; margin: 0 auto; padding: 20px 24px 128px; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .toc, .comments-rail { position: static; } }
+  .toc, .comments-rail { position: sticky; top: 72px; align-self: start; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; max-height: calc(100vh - 190px); overflow: auto; }
+  .rail-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 0 10px; }
+  .toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toc a:hover { color: var(--text); background: var(--surface-2); }
+  .toc a.lvl-3 { padding-left: 18px; font-size: 12px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; }
+  .tab.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 26px 30px; box-shadow: var(--shadow); }
+  .block { position: relative; border-radius: 8px; padding: 4px 8px; margin: 4px -8px; transition: background 0.12s ease; }
+  .block:hover { background: var(--accent-soft); }
+  .block-comment-btn { position: absolute; right: 8px; top: 4px; opacity: 0; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; }
+  .block:hover .block-comment-btn { opacity: 1; }
+  .doc h1 { font-size: 26px; margin: 4px 0 14px; line-height: 1.25; }
+  .doc h2 { font-size: 20px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .doc h3 { font-size: 16px; margin: 18px 0 8px; }
+  .doc p { margin: 8px 0; }
+  .doc ul, .doc ol { margin: 8px 0; padding-left: 22px; }
+  .doc li { margin: 4px 0; }
+  .doc code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2); padding: 2px 6px; border-radius: 5px; }
+  .doc pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow: auto; font-family: var(--mono); font-size: 13px; }
+  .doc pre code { background: none; padding: 0; }
+  .doc blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 8px 8px 0; color: var(--muted); }
+  .doc table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  .doc th, .doc td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  .doc th { background: var(--surface-2); font-weight: 650; }
+  .diagram-card { border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px; padding: 12px; margin: 14px 0; }
+  .diagram-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+  .diagram-stage { overflow: auto; background: var(--bg); border-radius: 8px; padding: 12px; text-align: center; cursor: zoom-in; }
+  .diagram-stage img, .diagram-stage svg { max-width: 100%; height: auto; transition: transform 0.15s ease; transform-origin: top center; }
+  .decisions { margin-top: 20px; display: grid; gap: 14px; }
+  .decision-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .decision-card h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .opt-grid { display: grid; gap: 8px; }
+  .opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; background: var(--surface-2); }
+  .opt.selected { border-color: var(--accent); background: var(--accent-soft); }
+  .opt input[type="radio"] { margin-top: 3px; }
+  .opt-label { font-weight: 650; font-size: 14px; }
+  .opt-rec { font-size: 11px; color: var(--ok); margin-left: 6px; font-weight: 700; }
+  .opt-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .other-input { width: 100%; margin-top: 6px; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; }
+  .comment-item { border: 1px solid var(--border); background: var(--surface-2); border-radius: 9px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
+  .comment-sec { font-size: 11px; font-weight: 700; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+  .comment-quote { font-size: 12px; color: var(--muted); border-left: 2px solid var(--border); padding-left: 8px; margin: 5px 0; }
+  .comment-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; }
+  .comment-del:hover { color: var(--danger); }
+  .inline-composer { margin-top: 8px; padding: 10px; border-radius: 9px; border: 1px solid var(--accent); background: var(--surface); }
+  .inline-composer textarea, footer textarea { width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); padding: 8px 10px; font-family: var(--font); font-size: 13px; resize: vertical; }
+  footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--border); padding: 12px 24px; }
+  .footer-inner { max-width: 1440px; margin: 0 auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .footer-inner textarea { flex: 1; min-width: 240px; min-height: 40px; max-height: 90px; }
+  .footer-meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.82); display: none; align-items: center; justify-content: center; padding: 24px; }
+  .modal.open { display: flex; }
+  .modal-body { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 94vw; max-height: 90vh; overflow: auto; padding: 18px; position: relative; }
+  .done-banner { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(10,12,18,0.88); align-items: center; justify-content: center; }
+  .done-banner.open { display: flex; }
+  .done-card { background: var(--surface); border: 1px solid var(--ok); border-radius: 14px; padding: 28px 34px; text-align: center; max-width: 440px; }
+  iframe.html-page { width: 100%; min-height: 70vh; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="badge">Harness Review</span>
+    <h1 class="title" id="pageTitle">${safeTitle}</h1>
+  </div>
+  <div class="header-actions">
+    <button class="btn" id="themeToggle" type="button">Light / Dark</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="toc">
+    <div class="rail-title">Contents</div>
+    <nav id="tocList"></nav>
+  </aside>
+
+  <main>
+    <div class="tabs" id="pageTabs"></div>
+    <article class="card doc" id="docRoot">Loading plan...</article>
+    <section class="decisions" id="decisionsRoot"></section>
+  </main>
+
+  <aside class="comments-rail">
+    <div class="rail-title">Comments (<span id="commentCount">0</span>)</div>
+    <div id="commentsList"><div style="font-size:13px;color:var(--muted)">Click any section, paragraph, or diagram to add an inline comment.</div></div>
+  </aside>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <textarea id="generalFeedback" placeholder="Optional overall feedback or notes..."></textarea>
+    <span class="footer-meta" id="footerMeta">0 comments</span>
+    <button class="btn btn-warn" id="btnChanges" type="button">Request changes</button>
+    <button class="btn btn-primary" id="btnApprove" type="button">Approve</button>
+  </div>
+</footer>
+
+<div class="modal" id="zoomModal"><div class="modal-body" id="zoomBody"></div></div>
+<div class="done-banner" id="doneBanner">
+  <div class="done-card">
+    <h2 id="doneHeading" style="margin:0 0 8px">Submitted</h2>
+    <p id="doneSub" style="color:var(--muted);margin:0">Your review was saved and returned to the agent. You can close this tab.</p>
+  </div>
+</div>
+
+<script>
+const state = { plan: null, pageIndex: 0, choices: {}, otherText: {}, comments: [], mermaidMod: null };
+
+const savedTheme = localStorage.getItem("harness-review-theme") || "dark";
+document.documentElement.dataset.theme = savedTheme;
+document.getElementById("themeToggle").onclick = () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("harness-review-theme", next);
+};
+
+const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function inlineMd(text) {
+  let out = esc(text);
+  out = out.replace(/\`([^\`]+)\`/g, "<code>$1</code>");
+  out = out.replace(/\\*\\*([^*]+)\\*\\*/g, "<strong>$1</strong>");
+  out = out.replace(/\\*([^*]+)\\*/g, "<em>$1</em>");
+  out = out.replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">$1</a>');
+  return out;
+}
+
+function renderMarkdown(md, pageIdx) {
+  const lines = String(md || "").replace(/\\r\\n?/g, "\\n").split("\\n");
+  const blocks = [];
+  const toc = [];
+  let currentSection = "Overview";
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+
+    // Fenced code / mermaid
+    const fence = line.match(/^\\s*\`\`\`(\\S*)\\s*$/);
+    if (fence) {
+      const lang = (fence[1] || "").toLowerCase();
+      const buf = [];
+      i++;
+      while (i < lines.length && !/^\\s*\`\`\`\\s*$/.test(lines[i])) { buf.push(lines[i]); i++; }
+      i++;
+      const code = buf.join("\\n");
+      if (lang === "mermaid") {
+        blocks.push({ type: "mermaid", section: currentSection, quote: code.split("\\n")[0] || "Mermaid diagram", code });
+      } else {
+        blocks.push({ type: "code", section: currentSection, quote: code.slice(0, 80), lang, code });
+      }
+      continue;
+    }
+
+    // Heading
+    const hm = line.match(/^(#{1,4})\\s+(.+)$/);
+    if (hm) {
+      const lvl = hm[1].length;
+      const text = hm[2].trim();
+      const id = "sec-" + toc.length;
+      currentSection = text;
+      toc.push({ id, lvl, text });
+      blocks.push({ type: "heading", lvl, id, section: text, quote: text, html: "<h" + lvl + ' id="' + id + '">' + inlineMd(text) + "</h" + lvl + ">" });
+      i++;
+      continue;
+    }
+
+    // Image line
+    const im = line.match(/^\\s*!\\[([^\\]]*)\\]\\(([^)]+)\\)\\s*$/);
+    if (im) {
+      const alt = im[1] || "Diagram";
+      const src = im[2].trim();
+      const resolved = /^(?:https?:|data:)/.test(src) ? src : "/assets/" + encodeURI(src.replace(/^\\.\\//, "")) + "?page=" + pageIdx;
+      blocks.push({ type: "image", section: currentSection, quote: alt, alt, src: resolved });
+      i++;
+      continue;
+    }
+
+    // Table
+    if (line.includes("|") && i + 1 < lines.length && /^\\s*\\|?[\\s:-]+\\|[\\s|:-]+$/.test(lines[i + 1])) {
+      const rows = [];
+      const parseRow = (r) => r.trim().replace(/^\\|/, "").replace(/\\|$/, "").split("|").map((c) => c.trim());
+      const head = parseRow(line);
+      i += 2;
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) { rows.push(parseRow(lines[i])); i++; }
+      const th = "<tr>" + head.map((c) => "<th>" + inlineMd(c) + "</th>").join("") + "</tr>";
+      const tb = rows.map((r) => "<tr>" + r.map((c) => "<td>" + inlineMd(c) + "</td>").join("") + "</tr>").join("");
+      blocks.push({ type: "html", section: currentSection, quote: head.join(" | "), html: "<table><thead>" + th + "</thead><tbody>" + tb + "</tbody></table>" });
+      continue;
+    }
+
+    // Blockquote
+    if (/^\\s*>/.test(line)) {
+      const q = [];
+      while (i < lines.length && /^\\s*>/.test(lines[i])) { q.push(lines[i].replace(/^\\s*>\\s?/, "")); i++; }
+      const text = q.join(" ");
+      blocks.push({ type: "html", section: currentSection, quote: text.slice(0, 80), html: "<blockquote>" + inlineMd(text) + "</blockquote>" });
+      continue;
+    }
+
+    // List
+    if (/^\\s*(?:[-*]|\\d+\\.)\\s+/.test(line)) {
+      const ordered = /^\\s*\\d+\\./.test(line);
+      const items = [];
+      while (i < lines.length && /^\\s*(?:[-*]|\\d+\\.)\\s+/.test(lines[i])) {
+        const body = lines[i].replace(/^\\s*(?:[-*]|\\d+\\.)\\s+/, "");
+        const chk = body.match(/^\\[([ xX])\\]\\s+(.*)$/);
+        items.push(chk ? "<li>" + (chk[1].toLowerCase() === "x" ? "[x] " : "[ ] ") + inlineMd(chk[2]) + "</li>" : "<li>" + inlineMd(body) + "</li>");
+        i++;
+      }
+      const tag = ordered ? "ol" : "ul";
+      blocks.push({ type: "html", section: currentSection, quote: items[0].replace(/<[^>]+>/g, "").slice(0, 80), html: "<" + tag + ">" + items.join("") + "</" + tag + ">" });
+      continue;
+    }
+
+    // Paragraph
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^(?:#{1,4}\\s|\\s*\`\`\`|\\s*>|\\s*(?:[-*]|\\d+\\.)\\s|\\s*!\\[)/.test(lines[i])) {
+      para.push(lines[i].trim());
+      i++;
+    }
+    const text = para.join(" ");
+    blocks.push({ type: "html", section: currentSection, quote: text.slice(0, 100), html: "<p>" + inlineMd(text) + "</p>" });
+  }
+  return { blocks, toc };
+}
+
+function openCommentComposer(hostEl, section, quote) {
+  const existing = hostEl.querySelector(".inline-composer");
+  if (existing) { existing.remove(); return; }
+  const box = document.createElement("div");
+  box.className = "inline-composer";
+  box.innerHTML = '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Comment on <strong>' + esc(section) + '</strong></div>' +
+    '<textarea rows="2" placeholder="Write your comment..."></textarea>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="btn" type="button" data-act="cancel">Cancel</button><button class="btn btn-primary" type="button" data-act="save">Add comment</button></div>';
+  hostEl.appendChild(box);
+  const ta = box.querySelector("textarea");
+  ta.focus();
+  box.querySelector('[data-act="cancel"]').onclick = (e) => { e.stopPropagation(); box.remove(); };
+  box.querySelector('[data-act="save"]').onclick = (e) => {
+    e.stopPropagation();
+    const text = ta.value.trim();
+    if (!text) return;
+    state.comments.push({ section, quote, text });
+    box.remove();
+    renderComments();
+  };
+}
+
+function renderComments() {
+  const list = document.getElementById("commentsList");
+  document.getElementById("commentCount").textContent = String(state.comments.length);
+  const chosenCount = Object.values(state.choices).filter((v) => String(v || "").trim()).length;
+  document.getElementById("footerMeta").textContent = state.comments.length + " comment" + (state.comments.length === 1 ? "" : "s") + (chosenCount ? " · " + chosenCount + " choice" + (chosenCount === 1 ? "" : "s") : "");
+  if (!state.comments.length) {
+    list.innerHTML = '<div style="font-size:13px;color:var(--muted)">Click any section, paragraph, or diagram to add an inline comment.</div>';
+    return;
+  }
+  list.innerHTML = "";
+  state.comments.forEach((c, idx) => {
+    const el = document.createElement("div");
+    el.className = "comment-item";
+    el.innerHTML = '<div class="comment-sec"><span>' + esc(c.section || "General") + '</span><button class="comment-del" type="button">Remove</button></div>' +
+      (c.quote ? '<div class="comment-quote">' + esc(c.quote.slice(0, 90)) + "</div>" : "") +
+      "<div>" + esc(c.text) + "</div>";
+    el.querySelector(".comment-del").onclick = () => { state.comments.splice(idx, 1); renderComments(); };
+    list.appendChild(el);
+  });
+}
+
+function openZoom(htmlNode) {
+  const modal = document.getElementById("zoomModal");
+  const body = document.getElementById("zoomBody");
+  body.innerHTML = "";
+  body.appendChild(htmlNode);
+  modal.classList.add("open");
+}
+document.getElementById("zoomModal").onclick = (e) => { if (e.target.id === "zoomModal") e.target.classList.remove("open"); };
+
+async function renderMermaidBlocks() {
+  const nodes = [...document.querySelectorAll(".mermaid-stage[data-code]")];
+  if (!nodes.length) return;
+  try {
+    if (!state.mermaidMod) {
+      const m = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs");
+      state.mermaidMod = m.default || m;
+      state.mermaidMod.initialize({ startOnLoad: false, theme: document.documentElement.dataset.theme === "light" ? "default" : "dark" });
+    }
+    for (let idx = 0; idx < nodes.length; idx++) {
+      const n = nodes[idx];
+      const { svg } = await state.mermaidMod.render("mmd-" + Date.now() + "-" + idx, n.dataset.code);
+      n.innerHTML = svg;
+    }
+  } catch {
+    // Offline fallback stays rendered cleanly as a code card.
+  }
+}
+
+function renderDecisions() {
+  const root = document.getElementById("decisionsRoot");
+  root.innerHTML = "";
+  const all = (state.plan?.pages || []).flatMap((p) => p.decisions || []);
+  for (const d of all) {
+    const card = document.createElement("div");
+    card.className = "decision-card";
+    const h = document.createElement("h3");
+    h.innerHTML = '<span class="badge">' + esc(d.id) + "</span> " + esc(d.prompt);
+    card.appendChild(h);
+    const grid = document.createElement("div");
+    grid.className = "opt-grid";
+
+    const current = state.choices[d.id] || "";
+    const isPreset = d.options.some((o) => o.key === current);
+    const isOther = Boolean(current) && !isPreset;
+
+    const rebuild = () => renderDecisions();
+
+    for (const o of d.options) {
+      const row = document.createElement("label");
+      row.className = "opt" + (current === o.key ? " selected" : "");
+      row.innerHTML = '<input type="radio" name="dec-' + esc(d.id) + '"' + (current === o.key ? " checked" : "") + '>' +
+        '<div><div class="opt-label">' + esc(o.label) + (o.recommended ? '<span class="opt-rec">Recommended</span>' : "") + "</div>" +
+        (o.description ? '<div class="opt-desc">' + esc(o.description) + "</div>" : "") + "</div>";
+      row.querySelector("input").onchange = () => { state.choices[d.id] = o.key; renderComments(); rebuild(); };
+      grid.appendChild(row);
+    }
+
+    const otherRow = document.createElement("label");
+    otherRow.className = "opt" + (isOther ? " selected" : "");
+    otherRow.innerHTML = '<input type="radio" name="dec-' + esc(d.id) + '"' + (isOther ? " checked" : "") + '>' +
+      '<div style="flex:1"><div class="opt-label">Something else</div>' +
+      '<input class="other-input" type="text" placeholder="Type your choice..." value="' + esc(isOther ? current : state.otherText[d.id] || "") + '"></div>';
+    const inp = otherRow.querySelector(".other-input");
+    const rad = otherRow.querySelector('input[type="radio"]');
+    inp.onfocus = () => { rad.checked = true; state.choices[d.id] = inp.value || state.otherText[d.id] || "Other"; renderComments(); };
+    inp.oninput = () => { state.otherText[d.id] = inp.value; state.choices[d.id] = inp.value; renderComments(); };
+    rad.onchange = () => { state.choices[d.id] = inp.value || "Other"; inp.focus(); renderComments(); };
+    grid.appendChild(otherRow);
+
+    card.appendChild(grid);
+    root.appendChild(card);
+  }
+}
+
+function renderPage() {
+  const page = state.plan.pages[state.pageIndex];
+  const tabs = document.getElementById("pageTabs");
+  tabs.innerHTML = "";
+  if (state.plan.pages.length > 1) {
+    state.plan.pages.forEach((p, idx) => {
+      const b = document.createElement("button");
+      b.className = "tab" + (idx === state.pageIndex ? " active" : "");
+      b.textContent = p.name;
+      b.onclick = () => { state.pageIndex = idx; renderPage(); };
+      tabs.appendChild(b);
+    });
+  }
+
+  const docRoot = document.getElementById("docRoot");
+  const tocList = document.getElementById("tocList");
+  docRoot.innerHTML = "";
+  tocList.innerHTML = "";
+
+  if (page.kind === "html") {
+    const frame = document.createElement("iframe");
+    frame.className = "html-page";
+    frame.sandbox = "allow-scripts";
+    frame.srcdoc = page.content;
+    docRoot.appendChild(frame);
+    const btn = document.createElement("button");
+    btn.className = "btn";
+    btn.style.marginTop = "10px";
+    btn.textContent = "+ Add comment on this page";
+    btn.onclick = () => openCommentComposer(docRoot, page.name, page.name);
+    docRoot.appendChild(btn);
+    return;
+  }
+
+  const { blocks, toc } = renderMarkdown(page.content, state.pageIndex);
+  for (const t of toc) {
+    const a = document.createElement("a");
+    a.href = "#" + t.id;
+    a.className = "lvl-" + t.lvl;
+    a.textContent = t.text;
+    tocList.appendChild(a);
+  }
+
+  for (const b of blocks) {
+    const wrap = document.createElement("div");
+    wrap.className = "block";
+    if (b.type === "mermaid") {
+      let scale = 1;
+      wrap.innerHTML = '<div class="diagram-card"><div class="diagram-toolbar"><span>Mermaid diagram</span><div>' +
+        '<button class="btn" type="button" data-z="-">-</button> ' +
+        '<button class="btn" type="button" data-z="+">+</button> ' +
+        '<button class="btn" type="button" data-z="full">Fullscreen</button> ' +
+        '<button class="btn" type="button" data-z="comment">Comment</button></div></div>' +
+        '<div class="diagram-stage mermaid-stage"><pre style="text-align:left;margin:0"><code>' + esc(b.code) + "</code></pre></div></div>";
+      const stage = wrap.querySelector(".mermaid-stage");
+      stage.dataset.code = b.code;
+      const applyZoom = () => { const svg = stage.querySelector("svg"); if (svg) svg.style.transform = "scale(" + scale + ")"; };
+      wrap.querySelector('[data-z="-"]').onclick = () => { scale = Math.max(0.5, scale - 0.2); applyZoom(); };
+      wrap.querySelector('[data-z="+"]').onclick = () => { scale = Math.min(2.5, scale + 0.2); applyZoom(); };
+      wrap.querySelector('[data-z="full"]').onclick = () => openZoom(stage.cloneNode(true));
+      wrap.querySelector('[data-z="comment"]').onclick = () => openCommentComposer(wrap, b.section, b.quote);
+    } else if (b.type === "image") {
+      wrap.innerHTML = '<div class="diagram-card"><div class="diagram-toolbar"><span>' + esc(b.alt) + '</span><div>' +
+        '<button class="btn" type="button" data-z="full">Zoom</button> ' +
+        '<button class="btn" type="button" data-z="comment">Comment</button></div></div>' +
+        '<div class="diagram-stage"><img src="' + esc(b.src) + '" alt="' + esc(b.alt) + '"></div></div>';
+      const openImg = () => { const img = document.createElement("img"); img.src = b.src; img.alt = b.alt; img.style.maxWidth = "88vw"; openZoom(img); };
+      wrap.querySelector(".diagram-stage").onclick = openImg;
+      wrap.querySelector('[data-z="full"]').onclick = openImg;
+      wrap.querySelector('[data-z="comment"]').onclick = () => openCommentComposer(wrap, b.section, b.quote);
+    } else if (b.type === "code") {
+      wrap.innerHTML = "<pre><code>" + esc(b.code) + '</code></pre><button class="block-comment-btn" type="button">+ Comment</button>';
+      wrap.querySelector(".block-comment-btn").onclick = (e) => { e.stopPropagation(); openCommentComposer(wrap, b.section, b.quote); };
+    } else {
+      wrap.innerHTML = b.html + '<button class="block-comment-btn" type="button">+ Comment</button>';
+      wrap.querySelector(".block-comment-btn").onclick = (e) => { e.stopPropagation(); openCommentComposer(wrap, b.section, b.quote); };
+    }
+    docRoot.appendChild(wrap);
+  }
+  renderMermaidBlocks();
+}
+
+async function submitReview(decision) {
+  const feedback = document.getElementById("generalFeedback").value.trim();
+  const res = await fetch("/api/submit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decision, choices: state.choices, comments: state.comments, feedback }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { alert(data.error || "Could not submit review."); return; }
+  document.getElementById("doneHeading").textContent = decision === "approved" ? "Plan approved" : "Changes requested";
+  document.getElementById("doneBanner").classList.add("open");
+}
+
+document.getElementById("btnApprove").onclick = () => submitReview("approved");
+document.getElementById("btnChanges").onclick = () => submitReview("annotated");
+document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submitReview(state.comments.length ? "annotated" : "approved"); });
+
+fetch("/api/plan").then((r) => r.json()).then((data) => {
+  state.plan = data;
+  document.getElementById("pageTitle").textContent = data.title || "Plan review";
+  if (data.existingReview) {
+    if (data.existingReview.choices) state.choices = { ...data.existingReview.choices };
+    if (Array.isArray(data.existingReview.comments)) state.comments = [...data.existingReview.comments];
+    if (data.existingReview.feedback) document.getElementById("generalFeedback").value = data.existingReview.feedback;
+  }
+  renderPage();
+  renderDecisions();
+  renderComments();
+});
+</script>
+</body>
+</html>`;
+}
+
+async function cmdReview(positional, flags) {
+  const files = positional.map((f) => path.resolve(f));
+  if (!files.length) {
+    fail("bad-args", 'review needs at least one plan page: factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]', {
+      command: "factory help review",
+    });
+  }
+  const missing = files.filter((f) => !fs.existsSync(f) || !fs.statSync(f).isFile());
+  if (missing.length) {
+    fail("no-such-file", `no such page: ${missing.join(", ")}`);
+  }
+
+  const root = findRoot(flags.project || process.cwd());
+  const firstContent = fs.readFileSync(files[0], "utf8");
+  const inferredTitle = firstContent.match(/^#\s+(.+)$/m)?.[1]?.trim() || path.basename(files[0], path.extname(files[0]));
+  const title = flags.title !== undefined ? String(flags.title).trim() : inferredTitle;
+  if (!title) fail("bad-flag", "--title cannot be empty");
+
+  const relPlan = root && files[0].startsWith(root + path.sep) ? path.relative(root, files[0]).split(path.sep).join("/") : files[0];
+  const reviewFile = reviewFileFor(files[0]);
+  const baseDirs = [...new Set(files.map((f) => path.dirname(f)))];
+  const startedAt = new Date().toISOString();
+  const startedAtMs = Date.parse(startedAt);
+  let initialReviewRaw = null;
+  try {
+    if (fs.existsSync(reviewFile)) initialReviewRaw = fs.readFileSync(reviewFile, "utf8");
+  } catch {}
+
+  const port = await pickReviewPort(flags.port);
+  const url = `http://127.0.0.1:${port}`;
+  const stateDir = root ? path.join(root, HOME, "state") : null;
+  const reviewStateFile = stateDir ? path.join(stateDir, "review.json") : null;
+
+  let done = false;
+  let poller = null;
+  let server = null;
+
+  const cleanupState = () => {
+    try {
+      if (reviewStateFile && fs.existsSync(reviewStateFile)) {
+        const cur = JSON.parse(fs.readFileSync(reviewStateFile, "utf8"));
+        if (cur.pid === process.pid) fs.rmSync(reviewStateFile, { force: true });
+      }
+    } catch {}
+  };
+
+  const finish = (review, code = 0) => {
+    if (done) return;
+    done = true;
+    if (poller) clearInterval(poller);
+    cleanupState();
+    if (review) process.stdout.write(JSON.stringify(review) + "\n");
+    const closeTimer = setTimeout(() => process.exit(code), 400);
+    closeTimer.unref();
+    if (server) {
+      try {
+        server.closeAllConnections?.();
+        server.close(() => process.exit(code));
+      } catch {
+        process.exit(code);
+      }
+    } else {
+      process.exit(code);
+    }
+  };
+
+  server = http.createServer((req, res) => {
+    const parsedUrl = new URL(req.url || "/", url);
+    const pathname = parsedUrl.pathname;
+
+    if (req.method === "GET" && pathname === "/") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(renderReviewHtml(title));
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/api/plan") {
+      let existingReview = null;
+      try {
+        if (fs.existsSync(reviewFile)) existingReview = JSON.parse(fs.readFileSync(reviewFile, "utf8"));
+      } catch {}
+      const pages = files.map((abs, index) => {
+        const content = fs.readFileSync(abs, "utf8");
+        const ext = path.extname(abs).toLowerCase();
+        const kind = ext === ".html" || ext === ".htm" ? "html" : "markdown";
+        const rel = root && abs.startsWith(root + path.sep) ? path.relative(root, abs).split(path.sep).join("/") : abs;
+        return {
+          index,
+          name: path.basename(abs),
+          path: rel,
+          kind,
+          content,
+          decisions: kind === "markdown" ? extractPlanDecisions(content) : [],
+        };
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ title, startedAt, reviewFile, pages, existingReview }));
+      return;
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/assets/")) {
+      const rawRel = pathname.slice("/assets/".length);
+      const pageIdx = Math.max(0, Number(parsedUrl.searchParams.get("page") || 0) || 0);
+      const hit = safeAssetPath(baseDirs, rawRel, pageIdx);
+      if (!hit) {
+        res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Forbidden");
+        return;
+      }
+      if (hit.missing) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Not found");
+        return;
+      }
+      res.writeHead(200, { "Content-Type": hit.mime, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+      res.end(fs.readFileSync(hit.file));
+      return;
+    }
+
+    if (req.method === "POST" && pathname === "/api/submit") {
+      const chunks = [];
+      let bytes = 0;
+      req.on("data", (chunk) => {
+        bytes += chunk.length;
+        if (bytes <= 2 * 1024 * 1024) chunks.push(chunk);
+      });
+      req.on("end", () => {
+        if (bytes > 2 * 1024 * 1024) {
+          res.writeHead(413, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: false, error: "Payload too large" }));
+          return;
+        }
+        let body;
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+        } catch {
+          res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: false, error: "Invalid JSON body" }));
+          return;
+        }
+        if (body.decision !== "approved" && body.decision !== "annotated") {
+          res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: false, error: 'decision must be "approved" or "annotated"' }));
+          return;
+        }
+        const choices = body.choices && typeof body.choices === "object" && !Array.isArray(body.choices) ? body.choices : {};
+        const comments = Array.isArray(body.comments)
+          ? body.comments
+              .filter((c) => c && typeof c.text === "string" && c.text.trim())
+              .map((c) => ({
+                section: String(c.section || ""),
+                quote: String(c.quote || ""),
+                text: String(c.text).trim(),
+              }))
+          : [];
+        const review = {
+          version: 1,
+          plan: relPlan,
+          title,
+          decision: body.decision,
+          choices,
+          comments,
+          feedback: typeof body.feedback === "string" ? body.feedback.trim() : "",
+          at: new Date().toISOString(),
+        };
+        if (!review.feedback) review.feedback = formatReviewFeedback(review);
+        fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
+        fs.writeFileSync(reviewFile, JSON.stringify(review, null, 2) + "\n");
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.on("finish", () => finish(review, 0));
+        res.end(JSON.stringify({ ok: true, review }));
+      });
+      return;
+    }
+
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Not found");
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
+  });
+
+  if (stateDir) {
+    fs.mkdirSync(stateDir, { recursive: true });
+    fs.writeFileSync(reviewStateFile, JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, startedAt }) + "\n");
+    if (!flags["no-open"]) {
+      fs.writeFileSync(path.join(stateDir, "browser.url"), url + "\n");
+    }
+  }
+  process.stderr.write(`Review: ${url}\n`);
+
+  // Watch .review.json every 400ms so approvals written directly by the Harness App Review tab resolve immediately.
+  poller = setInterval(() => {
+    if (done || !fs.existsSync(reviewFile)) return;
+    try {
+      const raw = fs.readFileSync(reviewFile, "utf8");
+      if (raw === initialReviewRaw) return;
+      const rec = JSON.parse(raw);
+      if ((rec.decision === "approved" || rec.decision === "annotated") && typeof rec.at === "string" && Date.parse(rec.at) >= startedAtMs) {
+        finish(rec, 0);
+      }
+    } catch {}
+  }, 400);
+
+  for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+    process.on(sig, () => finish(null, 0));
+  }
+
+  await new Promise(() => {});
+}
+
+function validateMermaid(text) {
+  const raw = String(text || "").replace(/\r\n?/g, "\n").trim();
+  if (!raw) return { ok: false, reason: "Mermaid file is empty" };
+  let lines = raw.split("\n");
+  // Skip optional YAML frontmatter
+  if (lines[0].trim() === "---") {
+    const end = lines.indexOf("---", 1);
+    if (end !== -1) lines = lines.slice(end + 1);
+  }
+  const meaningful = lines.map((l) => l.trim()).filter((l) => l && !l.startsWith("%%"));
+  if (!meaningful.length) return { ok: false, reason: "Mermaid file has no diagram statements" };
+  const header = meaningful[0];
+  if (!MERMAID_HEADER_RE.test(header)) {
+    return {
+      ok: false,
+      reason: `unrecognized Mermaid diagram header "${header.slice(0, 40)}" (expected flowchart, graph, sequenceDiagram, architecture-beta, C4Context, erDiagram, stateDiagram, classDiagram, etc.)`,
+    };
+  }
+  if (meaningful.length < 2) {
+    return { ok: false, reason: `Mermaid diagram "${header}" has no body statements` };
+  }
+  return { ok: true, diagramType: header.split(/\s+/)[0], content: raw };
+}
+
+function cmdDiagram(positional, flags) {
+  const srcArg = positional[0];
+  if (!srcArg) {
+    fail("bad-args", "diagram needs a source file (.py, .mmd, or .mermaid)", { command: "factory help diagram" });
+  }
+  const sourcePath = path.resolve(srcArg);
+  if (!fs.existsSync(sourcePath) || !fs.statSync(sourcePath).isFile()) {
+    fail("no-such-file", `diagram source not found: ${srcArg}`);
+  }
+  const root = findRoot(flags.project || process.cwd());
+  const relSource = root && sourcePath.startsWith(root + path.sep) ? path.relative(root, sourcePath).split(path.sep).join("/") : sourcePath;
+  const ext = path.extname(sourcePath).toLowerCase();
+
+  if (flags.format && !["svg", "png"].includes(String(flags.format).toLowerCase())) {
+    fail("bad-flag", "--format must be svg or png");
+  }
+
+  if (ext === ".mmd" || ext === ".mermaid") {
+    const raw = fs.readFileSync(sourcePath, "utf8");
+    const check = validateMermaid(raw);
+    if (!check.ok) fail("invalid-mermaid", check.reason);
+    let outRel = null;
+    if (flags.out) {
+      const outPath = path.resolve(flags.out);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      const body = path.extname(outPath).toLowerCase() === ".md" ? "```mermaid\n" + check.content + "\n```\n" : check.content + "\n";
+      fs.writeFileSync(outPath, body);
+      outRel = root && outPath.startsWith(root + path.sep) ? path.relative(root, outPath).split(path.sep).join("/") : outPath;
+    }
+    const fence = "```mermaid\n" + check.content + "\n```";
+    return out(
+      {
+        status: "ok",
+        command: "diagram",
+        kind: "mermaid",
+        diagramType: check.diagramType,
+        source: relSource,
+        ...(outRel ? { output: outRel } : {}),
+        fence,
+      },
+      (outRel ? `Wrote ${outRel}\n\n` : "") + fence,
+    );
+  }
+
+  if (ext === ".py") {
+    const candidates = [
+      ...(root ? [path.join(root, ".claude", "skills", "plan-review", "architecture-diagrams", "scripts", "generate.py")] : []),
+      path.join(TEMPLATES, "basic", ".claude", "skills", "plan-review", "architecture-diagrams", "scripts", "generate.py"),
+    ];
+    const gen = candidates.find((p) => fs.existsSync(p));
+    if (!gen) {
+      fail("missing-generator", "architecture-diagrams/scripts/generate.py not found in this project");
+    }
+    const inferredFmt = flags.out ? path.extname(flags.out).slice(1).toLowerCase() : "";
+    const format = String(flags.format || (["svg", "png"].includes(inferredFmt) ? inferredFmt : "svg")).toLowerCase();
+    const outDir = flags.out ? path.dirname(path.resolve(flags.out)) : root ? path.join(root, PATHS.plans) : path.dirname(sourcePath);
+    const name = flags.out ? path.basename(flags.out, path.extname(flags.out)) : path.basename(sourcePath, ".py");
+    fs.mkdirSync(outDir, { recursive: true });
+
+    const r = spawnSync("python3", [gen, sourcePath, "--outformat", format, "--output-dir", outDir, "--name", name], {
+      cwd: root || process.cwd(),
+      encoding: "utf8",
+    });
+    if (r.status === 3) {
+      const msg = (r.stdout || r.stderr || "Graphviz (dot) is missing. Install with: brew install graphviz").trim();
+      if (JSON_MODE) process.stdout.write(JSON.stringify({ status: "error", error: { code: "graphviz-missing", message: msg } }, null, 2) + "\n");
+      else process.stderr.write(`error: ${msg}\n`);
+      process.exit(3);
+    }
+    if (r.status !== 0) {
+      fail("diagram-failed", (r.stderr || r.stdout || "diagram generation failed").trim());
+    }
+    const outFile = path.join(outDir, `${name}.${format}`);
+    const relOut = root && outFile.startsWith(root + path.sep) ? path.relative(root, outFile).split(path.sep).join("/") : outFile;
+    const plansDir = root ? path.join(root, PATHS.plans) : null;
+    const embedTarget = plansDir && outFile.startsWith(plansDir) ? path.relative(plansDir, outFile).split(path.sep).join("/") : relOut;
+    const embed = `![${name}](${embedTarget})`;
+    return out(
+      { status: "ok", command: "diagram", kind: "python", source: relSource, output: relOut, format, embed },
+      `Generated ${relOut}\nEmbed: ${embed}`,
+    );
+  }
+
+  fail("unsupported-diagram", `unsupported diagram file '${path.basename(sourcePath)}'; use .py, .mmd, or .mermaid`, {
+    command: "factory help diagram",
+  });
+}
+
 // ─────────────────────────────────────────── help
 
 const HELP = {
@@ -8454,6 +9490,18 @@ const HELP = {
     detail:
       "In a project, .factory/cli.mjs has no templates beside it. list and enable then read the templates of the harness that last installed this project (.factory/state/source), when that harness is still on this machine. Without it, list shows the installed skills only and enable says to run it from the harness or the app. sync re-renders the agreement's skills region so a project skill - a folder under .claude/skills/ whose SKILL.md says scope: project, written by this project's own agent from what a ticket taught it, with learned-from naming the tickets - is listed under Skills this project learned. A move to done runs the same render when a new project skill exists. update and uninstall never touch a project skill. A skill is a folder under .claude/skills/. On means the harness's copy is there, off means no folder is there, and yours means a folder by that name is there that the project wrote itself - it carries no harness: true stamp, and no harness command touches it. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work. Enable, disable and sync refuse, with nothing written, a project whose .factory/version is higher than this harness.",
   },
+  review: {
+    usage: 'factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]',
+    summary: "Open the built-in Harness plan review viewer on localhost and wait for approval or comments.",
+    detail:
+      "Serves a self-contained localhost viewer on ports 4390-4399 (rotating via /tmp/factory-review-port-<uid> unless --port is given) with no external Plannotator binary required. Renders Markdown, Mermaid diagrams, local SVG/PNG assets, interactive decision option cards, and inline section comments. Writes .factory/state/review.json while waiting and writes the user's answer to <plan>.review.json. Also watches <plan>.review.json every 400ms so approvals submitted natively in the Harness App Review tab resolve immediately. Unless --no-open is passed, writes the URL to .factory/state/browser.url. Prints the JSON decision object to stdout and exits 0.",
+  },
+  diagram: {
+    usage: "factory diagram <source> [--out <output.svg>] [--format svg|png]",
+    summary: "Render a Python architecture diagram (.py) into .factory/plans/ or validate a Mermaid file (.mmd/.mermaid).",
+    detail:
+      "For .py files, runs .claude/skills/plan-review/architecture-diagrams/scripts/generate.py into .factory/plans/ (or --out) and prints the generated file path and Markdown embed line. Exits 3 when Graphviz (dot) is missing. For .mmd/.mermaid files, checks basic Mermaid diagram syntax, optionally writes to --out, and prints a ready-to-embed markdown fence.",
+  },
   help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
 };
 
@@ -8471,7 +9519,7 @@ function cmdHelp(positional) {
   const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
   // The overview is read in each session, so it names each command once, by its use. The
   // detail is in factory help <command>.
-  const groups = { work: ["next", "ticket", "start", "done", "changes", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const groups = { work: ["next", "ticket", "start", "done", "changes", "review", "diagram", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
   const grouped = Object.values(groups).flat();
   groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
   const hereRoot = findRoot(process.cwd());
@@ -8548,6 +9596,10 @@ function main(argv) {
       return cmdTicketDone(requireRoot(flags), positional, flags);
     case "changes":
       return cmdChanges(requireRoot(flags), flags);
+    case "review":
+      return cmdReview(positional, flags);
+    case "diagram":
+      return cmdDiagram(positional, flags);
     case "pause":
       return cmdPause(requireRoot(flags));
     case "ask":
@@ -8656,11 +9708,16 @@ function main(argv) {
 // fail() exits by itself, so anything landing here is unexpected - a permissions error,
 // a directory that is suddenly a file. It still comes out as the documented error shape
 // and exit code, never as a raw stack trace.
-try {
-  main(process.argv.slice(2));
-} catch (e) {
+function handleUnexpected(e) {
   const body = { status: "error", error: { code: "unexpected", message: e?.message || String(e) } };
   if (JSON_MODE) process.stdout.write(JSON.stringify(body, null, 2) + "\n");
   else process.stderr.write(`error: ${body.error.message}\n`);
   process.exit(EXIT.unexpected);
+}
+
+try {
+  const res = main(process.argv.slice(2));
+  if (res && typeof res.then === "function") res.catch(handleUnexpected);
+} catch (e) {
+  handleUnexpected(e);
 }

@@ -124,11 +124,9 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   assert.match(agreement, /Record a wait only for a ticket whose "Done when" cannot pass without the answer/);
   assert.match(agreement, /default: <what you do>/);
   assert.match(agreement, /"Decide yourself" or "I go to sleep" from the user holds for the rest of the session/);
-  // 17892 bytes before C027. The agreement loads on every turn. F060 added the three approved
-  // rules (bent limits, warnings, proof before "ready"): 242 bytes. F060 also ranks .factory/project.md in the priority list: 47 bytes. F069 adds the hill-climb section: 413 bytes. F070 adds the mock-at-once and clear-part rules: 154 bytes. M17 (F071-F075) adds the retire, slot, heavy-setting, known-red-check and e2e clean-up rules: 681 bytes. F076 adds dev-or-staging first, the machine queue and one heavy command for the full e2e: 497 bytes.
-  // C038 cut it to 17176 bytes: the reference detail moved to the skill that owns it. B072 put
-  // back the hung-job and one-heavy-command rules and the pointer to the old start-up facts.
-  assert.ok(Buffer.byteLength(agreement) <= 17500, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  // C044 shrunk AGENTS.md to <= 8 KB (template without skills region <= 8,500 bytes, whole template <= 8,000 bytes).
+  assert.ok(Buffer.byteLength(withoutRegion(agreement)) <= 8500, `AGENTS.md without skills region is ${Buffer.byteLength(withoutRegion(agreement))} bytes`);
+  assert.ok(Buffer.byteLength(agreement) <= 8000, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
   const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
   assert.match(grill, /Order, priority\nand reversible choices are not questions/);
   assert.match(grill, /smallest useful option first/);
@@ -391,9 +389,9 @@ test("F089: a plan goes through the plan-review skill, and approval waits for th
   assert.ok(!agreement.includes("plannotator annotate"), "the agreement names no raw Plannotator command");
 });
 
-test("a browser task goes to the headless browser of browser-qa, never to a browser extension", () => {
+test("a browser task goes to a headless browser, never to a browser extension", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
-  assert.match(agreement, /try your own tools: the CLI, the API, the headless browser of `browser-qa`/);
+  assert.match(agreement, /try your own tools: CLI, API, headless browser/);
   assert.match(agreement, /Never ask the user to connect a browser extension/);
   const skill = read(BASIC, ".claude/skills/browser-qa/SKILL.md").replace(/\s+/g, " ");
   assert.match(skill, /never ask the user to connect one/);

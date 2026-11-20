@@ -45,9 +45,10 @@ test("marketing creation carries a portable board, setup, and marketing skills",
     assert.match(read(dir, `.claude/skills/${skill.name}/LICENSE`), /MIT License/);
   }
   assert.match(read(dir, ".claude/tools/LICENSE"), /MIT License/);
-  for (const name of ["marketing-setup", "marketing-work", "grill", "verify", "harness-cli", "events", "public-relations", "analytics", "ads", "image", "video"]) {
+  for (const name of ["marketing-setup", "marketing-work", "grill", "verify", "events", "public-relations", "analytics", "ads", "image", "video"]) {
     assert.ok(skills.some((s) => s.name === name && s.installed), `${name} travels with the project`);
   }
+  assert.ok(skills.some((s) => s.name === "harness-cli" && s.optional && !s.installed), "harness-cli is optional and off by default");
   const ticket = run(dir, ["ticket", "new", "Plan an event"], vendored);
   assert.ok(ticket);
   assert.equal(run(dir, ["next", "--peek"], vendored).action, "implement");

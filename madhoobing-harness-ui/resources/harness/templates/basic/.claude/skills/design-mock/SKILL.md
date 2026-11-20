@@ -20,8 +20,8 @@ decision left vague in it gets made accidentally at build time by whoever is typ
 
 ## 1. Ground it before you style it
 
-Read the `frontend-design` skill and take your aesthetic direction from it. Ground that direction in
-the subject: what this product is, who opens it, and what they feel when it works.
+Read your frontend design skill if installed, and take your aesthetic direction from the subject:
+what this product is, who opens it, and what they feel when it works.
 
 **Done when:** you can name the direction in one sentence and say what it rules out.
 

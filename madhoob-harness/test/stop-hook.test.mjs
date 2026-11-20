@@ -367,7 +367,7 @@ test("F089: the guard sends a direct plannotator annotate to the plan-review com
   for (const command of ["plannotator annotate .factory/plans/plan.md", "PLANNOTATOR_PORT=4390 plannotator annotate a.md b.md --gate", "cd docs && nice plannotator annotate plan.md"]) {
     const r = bash(dir, command);
     assert.equal(r?.permissionDecision, "deny", `${command} must be refused`);
-    assert.match(r.permissionDecisionReason, /node \.claude\/skills\/plan-review\/review\.mjs --title/);
+    assert.match(r.permissionDecisionReason, /\.\/factory review <pages> --title/);
   }
   for (const command of ['node .claude/skills/plan-review/review.mjs --title "Plan" .factory/plans/plan.md', "plannotator --version", "plannotator update --check", 'git commit -m "use plannotator annotate"']) {
     assert.equal(bash(dir, command), null, `${command} must pass`);
