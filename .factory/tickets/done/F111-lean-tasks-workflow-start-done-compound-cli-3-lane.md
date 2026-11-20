@@ -24,3 +24,11 @@ One sentence on what has to become true.
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Checks
+
+- 2026-11-20 green: vnext-f110-f111.test.mjs 10/10, cli-safety 42/42, release check ok
+
+## Commits
+
+- 764d8f8 F110 F111 Harness v57: auto What Changed feed (.factory/changes), Stop hook enforcement, Lean Tasks, conflict-free memory, auto-cleanup

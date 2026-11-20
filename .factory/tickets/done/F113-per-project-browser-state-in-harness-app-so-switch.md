@@ -24,3 +24,11 @@ One sentence on what has to become true.
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Checks
+
+- 2026-11-20 green: vitest 234/234, web-check 89/89
+
+## Commits
+
+- 711f161 F113 F110 Per-project Browser state (PreviewManager) and live Changes panel in Harness App

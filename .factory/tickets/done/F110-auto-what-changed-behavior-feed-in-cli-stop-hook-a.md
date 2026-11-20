@@ -24,3 +24,12 @@ One sentence on what has to become true.
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Checks
+
+- 2026-11-20 green: vnext-f110-f111.test.mjs 10/10, vitest 234/234, web-check 89/89
+
+## Commits
+
+- 764d8f8 F110 F111 Harness v57: auto What Changed feed (.factory/changes), Stop hook enforcement, Lean Tasks, conflict-free memory, auto-cleanup
+- 711f161 F113 F110 Per-project Browser state (PreviewManager) and live Changes panel in Harness App
