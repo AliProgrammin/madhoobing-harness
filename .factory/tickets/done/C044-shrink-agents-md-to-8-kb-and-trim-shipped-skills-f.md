@@ -22,3 +22,11 @@ One sentence on what has to become true.
 - [ ] Say what must not change
 - [ ] Do it
 - [ ] Run the checks that cover it
+
+## Checks
+
+- 2026-11-20 green: factory.test.mjs 303/303, agreement/marketing/vnext 32/32, review-v48/fixes/shipped-agents 44/44, release check ok
+
+## Commits
+
+- 10936bb C044 F112 Harness v58: slim AGENTS.md (<=8KB), 4 core skills, built-in Harness Plannotator (review + diagram)

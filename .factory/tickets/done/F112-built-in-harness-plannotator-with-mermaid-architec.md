@@ -24,3 +24,12 @@ One sentence on what has to become true.
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Checks
+
+- 2026-11-20 green: vnext-c044-f112 5/5, plan-review 8/8, vitest 240/240, web-check 89/89, Playwright smoke check pass
+
+## Commits
+
+- 10936bb C044 F112 Harness v58: slim AGENTS.md (<=8KB), 4 core skills, built-in Harness Plannotator (review + diagram)
+- 986d655 F112 Native Harness Plannotator Review tab in Harness App with local Mermaid, architecture diagrams, and inline comments
