@@ -194,7 +194,9 @@ test("a running background job is owned work, pushed again once its stated timeo
   assert.equal(r?.decision, "block", "past its stated timeout");
   assert.match(r.reason, /e2e tests/);
   assert.match(r.reason, /10 min/);
-  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "the push restarts the clock, so it is not a loop");
+  const after = hook(dir, bg);
+  assert.doesNotMatch(after?.reason || "", /has run past its timeout/, "the push restarts the clock and promotes the kept shell, so it is not a timeout loop");
+  assert.match(after?.reason || "", /The board still has unblocked work: F001/, "B079: a shell kept after 1 check becomes a service");
 });
 
 test("a background job with no stated timeout gets the default one", () => {
@@ -872,77 +874,73 @@ test("B062: todo work behind a running background job that is not late is still 
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
   json(["ticket", "new", "Two"], { cwd: dir });
-  const bg = { background_tasks: [{ id: "srv", type: "shell", status: "running", description: "dev server", command: "npm run dev" }] };
+  const bg = { background_tasks: [{ id: "bld", type: "shell", status: "running", description: "build job", command: "npm run build" }] };
   const r = hook(dir, bg);
   assert.equal(r?.decision, "block", JSON.stringify(r));
   assert.match(r.reason, /F001/);
-  // Own work in progress with a job running is a pause, as before.
+  // Own work in progress with a non-service job running is a pause, as before.
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
-  assert.match(hook(dir, bg)?.reason, /^Background work runs: dev server\. This work is ready now:\n- F002 "Two"\n/, "B067: the free ticket, one time");
-  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work: dev server/);
+  assert.match(hook(dir, bg)?.reason, /^Background work runs: build job\. This work is ready now:\n- F002 "Two"\n/, "B067: the free ticket, one time");
+  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work: build job/);
 });
 
 test("B062: a job the agent checked and left running is asked about again only after twice as long", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
-  const started = JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "ssm tunnel", run_in_background: true, timeout: 600_000 } }] } });
-  const transcript_path = transcriptOf(WORK_LINE, started);
-  const tunnel = { id: "t1", type: "shell", status: "running", description: "tunnel", command: "ssm tunnel" };
-  const bg = { transcript_path, background_tasks: [tunnel] };
+  const worker = { id: "w1", type: "subagent", status: "running", description: "worker" };
+  const bg = { background_tasks: [worker] };
   assert.equal(hook(dir, bg)?.decision, "block", "B067: the ready work is listed one time");
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/);
-  backdate(dir, "test", 11 * 60_000);
+  backdate(dir, "test", 61 * 60_000);
   assert.equal(hook(dir, bg)?.decision, "block", "past its timeout: check it");
   // The agent checked it and left it running: that turn ends with the job still there.
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/);
-  // 11 minutes after the check: inside the doubled wait of 20 minutes, so no false alarm.
-  backdate(dir, "test", 11 * 60_000);
+  // 61 minutes after the check: inside the doubled wait of 120 minutes, so no false alarm.
+  backdate(dir, "test", 61 * 60_000);
   assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "a healthy job is not a false alarm");
-  // 22 minutes after the check: a job that hangs later is still found.
-  backdate(dir, "test", 11 * 60_000);
+  // 122 minutes after the check: a job that hangs later is still found.
+  backdate(dir, "test", 61 * 60_000);
   assert.equal(hook(dir, bg)?.decision, "block", "asked again after twice the timeout");
-  // The next wait is 40 minutes: 33 minutes after the second check, no health check comes.
-  // The agent kept the shell twice, so it is a service and the open work is pushed (B074).
+  // The next wait is 240 minutes: 183 minutes after the second check, no health check comes.
   for (let i = 0; i < 3; i++) {
-    backdate(dir, "test", 11 * 60_000);
-    assert.match(hook(dir, bg)?.reason, /^The board still has unblocked work: F001/, "the wait doubles after each check");
+    backdate(dir, "test", 61 * 60_000);
+    assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work/, "the wait doubles after each check");
   }
   // A new job still gets its own timeout check.
   const build = { id: "b2", type: "subagent", status: "running", description: "build" };
-  hook(dir, { transcript_path, background_tasks: [tunnel, build] });
+  hook(dir, { background_tasks: [worker, build] });
   backdate(dir, "test", 61 * 60_000);
-  const r = hook(dir, { transcript_path, background_tasks: [tunnel, build] });
+  const r = hook(dir, { background_tasks: [worker, build] });
   assert.equal(r?.decision, "block");
   assert.match(r.reason, /Background job build has run past/);
-  // 61 more minutes also pass the tunnel's doubled wait of 40 minutes, so it is named too.
-  assert.match(r.reason, /Background job tunnel has run past/);
+  // 244 minutes total since check 2 also pass worker's doubled wait of 240 minutes, so it is named too.
+  assert.match(r.reason, /Background job worker has run past/);
 });
 
-test("B074: a shell that the agent kept at two timeout checks is a service, and it does not hide the board", () => {
+test("B074/B079: a shell that the agent kept at one timeout check is a service, does not hide the board, and stops timeout spam", () => {
   const dir = project();
   json(["ticket", "new", "Mine"], { cwd: dir });
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });
-  const started = JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "ssm tunnel", run_in_background: true, timeout: 600_000 } }] } });
+  const started = JSON.stringify({ message: { content: [{ type: "tool_use", name: "Bash", input: { command: "node scripts/proxy.mjs", run_in_background: true, timeout: 600_000 } }] } });
   const transcript_path = transcriptOf(WORK_LINE, started);
-  const tunnel = { id: "t1", type: "shell", status: "running", description: "tunnel", command: "ssm tunnel" };
+  const proxy = { id: "p1", type: "shell", status: "running", description: "proxy", command: "node scripts/proxy.mjs" };
   const agent = { id: "a1", type: "subagent", status: "running", description: "build" };
-  const bg = { transcript_path, background_tasks: [tunnel] };
-  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work: tunnel/, "a new job is a pause");
+  const bg = { transcript_path, background_tasks: [proxy] };
+  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work: proxy/, "a new non-service shell job is a pause");
   backdate(dir, "test", 11 * 60_000);
-  assert.match(hook(dir, bg)?.reason, /Background job tunnel has run past/, "check 1");
-  assert.match(hook(dir, bg)?.systemMessage, /^Waiting on background work: tunnel/, "one check: still a job");
-  backdate(dir, "test", 21 * 60_000);
-  assert.match(hook(dir, bg)?.reason, /Background job tunnel has run past/, "check 2");
-  // Kept twice: a service. The board is not hidden behind it.
+  assert.match(hook(dir, bg)?.reason, /Background job proxy has run past/, "check 1");
+  // Kept after 1 check: a service. The board is not hidden behind it.
   const r = hook(dir, bg);
   assert.equal(r?.decision, "block", JSON.stringify(r));
   assert.match(r.reason, /The board still has unblocked work: F001/);
   // A subagent reports back, so a stop with one is still a pause, and the wait names it alone.
-  const both = hook(dir, { transcript_path, background_tasks: [tunnel, agent] });
+  const both = hook(dir, { transcript_path, background_tasks: [proxy, agent] });
   assert.match(both?.systemMessage || "", /^Waiting on background work: build\./, JSON.stringify(both));
-  // The health check of the service continues.
+  // Once recognized as a service, it no longer spams bg_timeout.
   backdate(dir, "test", 41 * 60_000);
-  assert.match(hook(dir, bg)?.reason, /Background job tunnel has run past/, "check 3");
+  const later = hook(dir, bg);
+  assert.doesNotMatch(later?.reason || "", /Background job proxy has run past/, "no bg_timeout spam for service");
+  assert.match(later?.reason || "", /The board still has unblocked work: F001/);
 });
 
 test("B062: .codex/hooks.json runs the hook in a project with no git repository, and in its subfolder", () => {

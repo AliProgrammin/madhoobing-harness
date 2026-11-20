@@ -21,46 +21,46 @@ try {
 }
 if (!input || typeof input !== "object" || typeof (input.cwd ?? "") !== "string") process.exit(0);
 
-// Did this session run `next` or move a ticket? Codex's rollout transcript records every
-// executed command as an item_completed event whose item is a CommandExecution carrying the
-// argv it ran. Only those count - never message prose, which quotes the same words. The whole
-// transcript is read: an early `next` is still work taken.
-function tookWork(transcriptPath) {
-  let took = false;
+// Read Codex's rollout transcript in one pass:
+// 1. Whether this session ran `next` or moved a ticket (executed CommandExecution items only,
+//    never message prose, which quotes the same words).
+// 2. The latest account rate-limit snapshot from token_count lines. When the latest one says a
+//    limit was reached, this session cannot work until the reset: its tickets go free at once,
+//    and the stop is allowed, because a push into a limited session only fails again.
+function readTranscript(transcriptPath) {
+  let tookWork = false;
+  let limits = null;
   scanLines(transcriptPath, (line) => {
-    if (!line.includes("CommandExecution") || !line.includes("factory")) return false;
+    const checkWork = !tookWork && line.includes("CommandExecution") && line.includes("factory");
+    const checkLimits = line.includes('"token_count"');
+    if (!checkWork && !checkLimits) return;
     let entry;
     try {
       entry = JSON.parse(line);
     } catch {
-      return false;
+      return;
     }
-    const item = entry?.payload?.item;
-    if (item?.type !== "CommandExecution") return false;
-    const cmd = Array.isArray(item.command) ? item.command.join(" ") : String(item.command || "");
-    // ./factory, factory.mjs, or the vendored .factory/cli.mjs, quoted or not.
-    took = ranWork(cmd);
-    return took;
+    if (checkWork) {
+      const item = entry?.payload?.item;
+      if (item?.type === "CommandExecution") {
+        const cmd = Array.isArray(item.command) ? item.command.join(" ") : String(item.command || "");
+        // ./factory, factory.mjs, or the vendored .factory/cli.mjs, quoted or not.
+        if (ranWork(cmd)) tookWork = true;
+      }
+    }
+    if (checkLimits) {
+      const rl = entry?.payload?.rate_limits;
+      if (rl) limits = rl;
+    }
   });
-  return took;
+  return { tookWork, limits };
 }
 
 // Codex runs no hook of ours on a tool call, so a stop is where this session says it is alive.
 // A turn longer than 30 minutes with no factory command in it can still lose its ticket.
 beat(findRoot(input.cwd), input.session_id);
 
-// The session log records the account's limits on each token_count line. When the latest one
-// says a limit was reached, this session cannot work until the reset: its tickets go free at
-// once, and the stop is allowed, because a push into a limited session only fails again. The
-// reset time is the latest resets_at of a window that is full.
-let limits = null;
-scanLines(input.transcript_path, (line) => {
-  if (!line.includes('"token_count"')) return;
-  try {
-    const rl = JSON.parse(line)?.payload?.rate_limits;
-    if (rl) limits = rl;
-  } catch {}
-});
+const { tookWork, limits } = readTranscript(input.transcript_path);
 if (limits?.rate_limit_reached_type) {
   const full = [limits.primary, limits.secondary].filter((w) => w && Number(w.used_percent) >= 100 && w.resets_at);
   const until = full.length ? Math.max(...full.map((w) => Number(w.resets_at))) : undefined;
@@ -75,7 +75,7 @@ const decision = decide({
   isSubagent: false,
   sessionId: input.session_id,
   cwd: input.cwd,
-  tookWork: tookWork(input.transcript_path),
+  tookWork,
   // Codex's Stop payload carries no list of background jobs, so the engine never sees one on
   // this host. A wait on an owned job is the agreement's rule here, not the hook's.
   maxContinuations: MAX_CONTINUATIONS,

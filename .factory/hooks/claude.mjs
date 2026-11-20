@@ -99,7 +99,8 @@ const decision = decide({
   backgroundJobs: tasks.map((t) => ({
     id: String(t.id),
     description: t.description,
-    shell: Boolean(t.command),
+    command: t.command,
+    shell: Boolean(t.command || t.type === "shell"),
     timeoutMs: t.command ? transcript.timeouts.get(String(t.command).slice(0, COMMAND_CLIP)) : undefined,
   })),
   maxContinuations: MAX_CONTINUATIONS,

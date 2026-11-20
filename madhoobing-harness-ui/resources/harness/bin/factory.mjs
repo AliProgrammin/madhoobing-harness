@@ -2028,13 +2028,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "55";
+const VERSION = "56";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  56: "Hook stability: 6KB compaction cap, tunnel/service stop-hook fix, safe heredoc guard, single-pass Codex scan",
   55: "the agreement forbids code in a Bash heredoc",
   54: "The desk is removed, and report lists what was finished so the reply starts with it",
   53: "A question with a default holds no work, an old question no longer stops the board, and desk ok takes all defaults",
@@ -2574,6 +2575,7 @@ const SHIPPED_HOOK_HASHES = [
   "94a2d7918fc072a56641910cdc799569676eda6936b48f2ed25247ae67fbc705", // .factory/hooks/claude.mjs
   "962f9431c34a5b268bbbfd7ad448ee1ec41a9f6264180e3f9759e30c9712eff6", // .factory/hooks/claude.mjs
   "9ca4557ba27e5406696c8f7bcbe5af950e89753fafb9707aa6927b7f83a89fc5", // .factory/hooks/claude.mjs
+  "a2dab19e616542718cc6b0be2ce91ebb8edf5cd02ca6f86c7fc9d303b11e1967", // .factory/hooks/claude.mjs
   "d2ddca4bbe4ff09b7c13738f58e62f6ec3ffb07cee32b1dcf43af3758a9fa94e", // .factory/hooks/claude.mjs
   "e6e8576390fd7884333c850db6b40ec79ae2a12a641db62e04ec28c7d05b5882", // .factory/hooks/claude.mjs
   "ea113c22cbe7c6f913d0e462b72e3a6bba160c1a0d52cb321e5e158129510946", // .factory/hooks/claude.mjs
@@ -2584,11 +2586,13 @@ const SHIPPED_HOOK_HASHES = [
   "42c6c1267ec6fc6783969a80045613c1f3dd8199f342af266763b1eba79a8d6a", // .factory/hooks/cloud-guard.mjs
   "4f54d89c129a61b762057b89d01115dac5eaaf3ca06ba59559ff979a4f754db3", // .factory/hooks/cloud-guard.mjs
   "570c5343f4221c21e0d4a32f191a3b30edef7dd7429e1e2213b2f0c810539883", // .factory/hooks/cloud-guard.mjs
+  "bf89b6d10c6b9b2e2dda406584f5a52e07da9a1eef26df78aec6b16716f34296", // .factory/hooks/cloud-guard.mjs
   "f992105e833f57bf7021f4df9533b6994823b7a7e0c6debbec8492a3f77d45bf", // .factory/hooks/cloud-guard.mjs
   "d37d657382684bd8d54f93a309abf3277778b6de03861235fc62ed5449de554b", // .factory/hooks/cloud-question.mjs
   "3375cc44cd341354ff91b295c57f8e1f021f4d60c11d1ab4f2aa3f48021b1b90", // .factory/hooks/codex.mjs
   "38dea70c13cb7074a5d058767af8b7539a2f8791dfe5bbba94f7a4aa02a31dff", // .factory/hooks/codex.mjs
   "3e836db11279369210aa96e32bd6bbfa0f3d8a1046954da61eccf495a4bd18e5", // .factory/hooks/codex.mjs
+  "7ece0b189493d647ba06662693bc4f08099a9d61de482ed6bbe9e9733d75dd49", // .factory/hooks/codex.mjs
   "8704cb98748c7b2b72a000cefdda8bbd825ab61fd29936ce09ef6d830f87c902", // .factory/hooks/codex.mjs
   "b6670050e62f5d6aac56192185bb0f87e4bef587ac7c4cbbb24038c4303da308", // .factory/hooks/codex.mjs
   "bdafce8c1b992a029bde6aa4c852259a21104f60440ce6ca4e005150fc1659ab", // .factory/hooks/codex.mjs
@@ -2596,6 +2600,7 @@ const SHIPPED_HOOK_HASHES = [
   "d332e79db6cc041b69b4c0c4aaed9eec6d870752e9d5110f5eb1cf8ec5393d2d", // .factory/hooks/codex.mjs
   "e1299d133302a4d61ef95bcf48de09496d2638206c2b6d797a4eb294cb527bd6", // .factory/hooks/codex.mjs
   "08a525c4ef6ac66e73883ed4c747c62e43827110457263cf5f2bd389d36bc760", // .factory/hooks/context-recovery.mjs
+  "133a79f3d44f5bcd12d6e64de73aee73b02f874412cd0cf2b36db3c1ac0b64bf", // .factory/hooks/context-recovery.mjs
   "5848d72459f0c628fa926bea8883921a5e77d04e4efa9f0a23354f82e5d708ed", // .factory/hooks/context-recovery.mjs
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff", // .factory/hooks/context-recovery.mjs
   "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3", // .factory/hooks/context-recovery.mjs
@@ -2615,6 +2620,7 @@ const SHIPPED_HOOK_HASHES = [
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
   "831b60c6ffbbd3bdf01c3c2055b974af2f9815c1c0fb2310dd1579f4d00b8f30", // .factory/hooks/engine.mjs
   "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
+  "88ca579bff64d2446f979c8ef38e09c7bd099aaf0e5633f29523eceda8294b20", // .factory/hooks/engine.mjs
   "921d87886a45b41bd342d30e09da02a447dd5461afd3c40408556027258ff40a", // .factory/hooks/engine.mjs
   "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
   "a48b455a3344cb7ce3553827679a013e9fb1ddfeb46a231d433c946b6e6f9587", // .factory/hooks/engine.mjs

@@ -8,7 +8,7 @@
 // below, calls decide(), and writes the decision in its host's output shape.
 //
 //   input  { isSubagent, sessionId, cwd, tookWork, backgroundJobs: [{ id, description,
-//            timeoutMs, shell }], sharedGoalMarker, maxContinuations }
+//            timeoutMs, shell, command }], sharedGoalMarker, maxContinuations }
 //   output { kind: "allow", status? }   // status: one line for the user, wakes no one
 //          | { kind: "say", key, text }   // once per situation, soft
 //          | { kind: "push", reason }     // hard, steers the next turn; a target climb is
@@ -31,7 +31,18 @@ const BG_STOPS_BEFORE_NOTE = 3;
 const JOB_TIMEOUT_MS = 60 * 60_000;
 
 // A shell that the agent kept at this many timeout checks is a service, not work in progress.
-const SERVICE_CHECKS = 2;
+const SERVICE_CHECKS = 1;
+
+// Persistent background shells (tunnels, port-forwards, dev servers, watchers) never report
+// back, so they are treated as long-lived services from the start.
+const SERVICE_COMMAND = /\b(?:ssm|port-forward|http\.server|vite|watch|tunnel|serve)\b|\bssh\b[^\n]*\s-[a-zA-Z]*[LDR]\b|\bnext\s+dev\b|(?:^|[\s:"'=])dev(?=$|[\s:"'])/i;
+
+function isService(job, checks) {
+  if (!job.shell) return false;
+  if ((checks[job.id] || 0) >= SERVICE_CHECKS) return true;
+  const text = `${job.command || ""} ${job.description || ""}`;
+  return SERVICE_COMMAND.test(text);
+}
 
 const ALLOW = { kind: "allow" };
 
@@ -357,9 +368,9 @@ function decideBoard(input) {
   // tunnel. Each check doubles the time to the next one, so a long-lived job is asked about
   // rarely, and a job that hangs later is still found.
   //
-  // A shell that the agent checked and kept SERVICE_CHECKS times is a service: a server or a
-  // tunnel. It never reports back, so it is no reason to wait and it never hides the board
-  // (B074). Its health check continues.
+  // A shell matching a persistent tunnel/server/watch pattern, or one that the agent checked
+  // and kept SERVICE_CHECKS times, is a service. It never reports back, so it is no reason to
+  // wait, never hides the board, and never spams timeout pushes (B074, B079).
   const jobs = Array.isArray(input.backgroundJobs) ? input.backgroundJobs : [];
   const jobClock = path.join(stateDir, `keep-going-jobs-${session}`);
   const jobChecks = path.join(stateDir, `keep-going-checked-${session}`);
@@ -382,7 +393,7 @@ function decideBoard(input) {
     const checks = {};
     for (const job of jobs) if (Number(pushed[job.id]) > 0) checks[job.id] = Number(pushed[job.id]);
     const limit = (job) => Number(job.timeoutMs) || JOB_TIMEOUT_MS;
-    const late = jobs.filter((job) => now - clock[job.id] >= limit(job) * 2 ** (checks[job.id] || 0));
+    const late = jobs.filter((job) => !isService(job, checks) && now - clock[job.id] >= limit(job) * 2 ** (checks[job.id] || 0));
     for (const job of late) {
       clock[job.id] = now;
       checks[job.id] = (checks[job.id] || 0) + 1;
@@ -401,9 +412,11 @@ function decideBoard(input) {
     }
 
     next = peek();
-    working = jobs.filter((job) => !(job.shell && checks[job.id] >= SERVICE_CHECKS));
+    working = jobs.filter((job) => !isService(job, checks));
     if (!working.length) fs.rmSync(bgStops, { force: true });
-    unstarted = next?.action === "implement" && next.status === "todo" && Number(next.ready) > working.length;
+    unstarted =
+      next?.action === "implement" &&
+      (working.length === 0 || (next.status === "todo" && Number(next.ready) > working.length));
   }
   if (working.length && !unstarted) {
     let stops = 0;

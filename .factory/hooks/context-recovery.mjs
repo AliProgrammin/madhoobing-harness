@@ -21,14 +21,23 @@ const STATUSES = ["in-progress", "in-review", "blocked", "todo"];
 // Enough todo ids to orient without pasting a twenty-line board into every recovery.
 const TODO_SHOWN = 8;
 
+// Keep the full JSON payload strictly under 6,000 bytes so Claude Code never drops
+// compaction recovery with `<persisted-output> Output too large`.
+const MAX_BYTES = 5999;
+
+// Show at most the newest 20 decisions from memory.md; older ones stay one CLI call away.
+const MEMORY_SHOWN = 20;
+
+function envelope(text) {
+  return (
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text },
+    }) + "\n"
+  );
+}
+
 function say(text) {
-  if (text) {
-    process.stdout.write(
-      JSON.stringify({
-        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text },
-      }) + "\n",
-    );
-  }
+  if (text) process.stdout.write(envelope(text));
   process.exit(0);
 }
 
@@ -99,11 +108,13 @@ try {
     // A record older than a week is not in flight any more (audit HOOK-L14).
     if (Date.now() - Date.parse(field("started")) > 7 * 24 * 60 * 60_000) continue;
     const brief = (text.split(/^## Brief[ \t]*$/m)[1] || "").trim().split("\n")[0];
-    inFlight.push(
-      `  ${file.replace(/\.md$/, "")}  ticket ${field("ticket") || "-"}  started ${field("started") || "?"}` +
-        `\n    ${brief}` +
-        `\n    brief: .factory/agents/${file}`,
-    );
+    inFlight.push({
+      name: file.replace(/\.md$/, ""),
+      ticket: field("ticket") || "-",
+      started: field("started") || "?",
+      brief,
+      file,
+    });
   }
 } catch {
   // No agents folder means nothing was ever spawned through the CLI.
@@ -135,14 +146,14 @@ for (const status of [...STATUSES, "done"]) {
 
 // ── the memory index
 // The Index is the part of memory.md a session reads; the entries below it are opened by id
-// when a ticket touches one. Only the index goes back in, never the file.
+// when a ticket touches one. Only the newest MEMORY_SHOWN lines go back in, never the file.
 const memoryIndex = [];
 try {
   const text = fs.readFileSync(path.join(root, ".factory", "memory.md"), "utf8");
   const section = text.split(/^## Index\s*$/m)[1];
   if (section) {
     for (const line of section.split(/^## /m)[0].split(/\r\n?|\n/)) {
-      if (/^- D\d{3} /.test(line)) memoryIndex.push("  " + line.slice(2));
+      if (/^- D\d{3,} /.test(line)) memoryIndex.push("  " + line.slice(2));
     }
   }
 } catch {
@@ -170,32 +181,96 @@ if (fs.existsSync(cli)) {
   }
 }
 
-say(
-  [
+const clip = (s, max) => (Number.isFinite(max) && s.length > max ? s.slice(0, Math.max(0, max - 3)).trimEnd() + "..." : s);
+const fits = (text) => Buffer.byteLength(envelope(text), "utf8") <= MAX_BYTES;
+
+const state = {
+  boardLines: [...board],
+  agents: [...inFlight],
+  omittedAgents: 0,
+  briefCap: Infinity,
+  checksText: lastChecks
+    ? `Last recorded green check run: ${lastChecks.date} on ${lastChecks.ticket} - ${lastChecks.commands}`
+    : "No green check run is recorded on any ticket. Treat every check as red until you run it and watch it exit 0.",
+  memory: memoryIndex.slice(-MEMORY_SHOWN),
+  omittedMemory: Math.max(0, memoryIndex.length - MEMORY_SHOWN),
+  hintText: hint,
+};
+
+function render() {
+  const hasAgents = state.agents.length > 0 || state.omittedAgents > 0;
+  const agentLines = state.agents.map(
+    (a) =>
+      `  ${a.name}  ticket ${a.ticket}  started ${a.started}` +
+      `\n    ${clip(a.brief, state.briefCap)}` +
+      `\n    brief: .factory/agents/${a.file}`,
+  );
+  if (state.omittedAgents > 0) {
+    agentLines.push(`  ... +${state.omittedAgents} more agents in .factory/agents/`);
+  }
+  const hasMemory = state.memory.length > 0 || state.omittedMemory > 0;
+  const memoryLines = [];
+  if (hasMemory) {
+    memoryLines.push("The memory index - open an entry with ./factory memory show <id> when a ticket touches it:");
+    if (state.omittedMemory > 0) {
+      memoryLines.push(`  ... +${state.omittedMemory} older decisions; run ./factory memory list`);
+    }
+    memoryLines.push(...state.memory);
+  }
+  return [
     "The context was compacted. What the transcript held about the work in flight is gone, so here it is again, read from the files.",
     "",
     "The board:",
-    ...board,
+    ...state.boardLines,
     "",
-    inFlight.length ? "Agents still in flight - no report recorded, so each is either running or lost:" : "No agent is in flight.",
-    ...inFlight,
-    inFlight.length
+    hasAgents ? "Agents still in flight - no report recorded, so each is either running or lost:" : "No agent is in flight.",
+    ...agentLines,
+    hasAgents
       ? "  Message one to resume it, or respawn it once with the brief above. After the second loss, do that work yourself and say so."
       : "",
     "",
-    lastChecks
-      ? `Last recorded green check run: ${lastChecks.date} on ${lastChecks.ticket} - ${lastChecks.commands}`
-      : "No green check run is recorded on any ticket. Treat every check as red until you run it and watch it exit 0.",
+    state.checksText,
     "",
     "Nothing above is proof that a check is green now. Re-run what your change can reach.",
     "",
-    memoryIndex.length ? "The memory index - open an entry with ./factory memory show <id> when a ticket touches it:" : "",
-    ...memoryIndex,
+    ...memoryLines,
     "",
-    hint ? `Next: ${hint}` : "",
+    state.hintText ? `Next: ${state.hintText}` : "",
   ]
     .join("\n")
     // A conditional line that came out empty leaves a double blank; one blank is enough.
     .replace(/\n{3,}/g, "\n\n")
-    .trim(),
-);
+    .trim();
+}
+
+let output = render();
+for (const cap of [160, 80]) {
+  if (fits(output)) break;
+  state.briefCap = cap;
+  output = render();
+}
+while (!fits(output) && state.memory.length > 0) {
+  state.memory.shift();
+  state.omittedMemory += 1;
+  output = render();
+}
+while (!fits(output) && state.agents.length > 0) {
+  state.agents.pop();
+  state.omittedAgents += 1;
+  output = render();
+}
+if (!fits(output) && state.omittedMemory > 0) {
+  state.omittedMemory = 0;
+  output = render();
+}
+if (!fits(output)) {
+  state.checksText = clip(state.checksText, 240);
+  state.boardLines = state.boardLines.map((l) => clip(l, 240));
+  state.hintText = clip(state.hintText, 400);
+  output = render();
+}
+while (!fits(output) && output.length > 0) {
+  output = output.slice(0, Math.max(0, output.length - 100)).trimEnd() + "...";
+}
+
+say(output);
