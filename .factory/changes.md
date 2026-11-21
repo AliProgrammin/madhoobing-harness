@@ -2,6 +2,7 @@
 
 ## Latest changes
 
+- **Brownfield trust: ./factory scout, init --quarantine, Verify Before Trusting adopt, v59 rollout, and desktop app install** (live - Live on /Applications/Harness.app and all 9 harness repos (v59)): Added ./factory scout, ./factory init --quarantine, automatic brownfield trust banner in ./factory next, Verify Before Trusting in adopt and verify, rolled out v59 to all 8 active projects with beyon-cyber wired into the 6 Beyon projects, and packaged + installed the signed Harness desktop app to /Applications/Harness.app (2026-11-21)
 - **Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests** (built - Local repo (harness v58)): Split factory.mjs into 11 modules under madhoob-harness/src/ (max 1,181 lines) with deterministic build-cli.mjs, stopped tracking 591 duplicate bundle files via automatic sync:harness, and sped up madhoob-harness npm test to 49s (731/731 pass) (2026-11-20)
 - **Built-in Harness Plannotator with Mermaid, architecture diagrams, and inline comments (app + standalone)** (built - Local repo and web build (desktop app waits for user go)): Built-in Harness Plannotator works natively in the Harness App Review tab and standalone via ./factory review + ./factory diagram, with Lavish cards, decision pickers, local Mermaid pan/zoom, architecture SVG/PNG zoom, and inline comments saved to .review.json (2026-11-20)
 - **Shrink AGENTS.md to <= 8 KB and trim shipped skills from 16 to 4 core skills** (built - Local repo (harness v58)): AGENTS.md shrunk from 17.5KB to 7.9KB (0 STE lint issues), default skills trimmed from 16 to 4 core skills (grill, plan-review, design-mock, verify with 6-item security check), duplicate frontend-design retired, parallel rules folded into slot/next hints (2026-11-20)
@@ -13,6 +14,7 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| Brownfield trust: ./factory scout, init --quarantine, Verify Before Trusting adopt, v59 rollout, and desktop app install | live | Live on /Applications/Harness.app and all 9 harness repos (v59) |
 | Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests | built | Local repo (harness v58) |
 | Built-in Harness Plannotator with Mermaid, architecture diagrams, and inline comments (app + standalone) | built | Local repo and web build (desktop app waits for user go) |
 | Shrink AGENTS.md to <= 8 KB and trim shipped skills from 16 to 4 core skills | built | Local repo (harness v58) |

@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-21 20:34 - goal done
+A session finished its goal: Shipped v59 brownfield trust, rolled out to 8 active projects with beyon-cyber rules, packaged and installed signed Harness.app
+
+## 2026-11-21 20:34
+You asked for: Add brownfield trust checks, wire beyon-cyber, roll out v59 to active projects, and install Harness desktop app
+- Live on /Applications/Harness.app: installed the signed desktop app with native Harness Plannotator Review tab, live Changes feed, per-project Browser state, fixed watcher, and bundled v59 harness (herdr sessions kept alive)
+- Live on all 9 repos (v59): ./factory scout, ./factory init --quarantine, automatic next brownfield trust banner, upgraded adopt/verify trust rules, and beyon-cyber Design/Audit rules in .factory/project.md of the 6 Beyon projects
+
 ## 2026-11-20 20:23 - goal done
 A session finished its goal: Completed all 5 phases of the harness overhaul (v56-v58, 9 tickets, 732 harness tests + 240 UI tests + 89 web checks + blind verification green)
 

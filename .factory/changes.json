@@ -2,6 +2,16 @@
   "version": 1,
   "entries": [
     {
+      "id": "F114",
+      "title": "Brownfield trust: ./factory scout, init --quarantine, Verify Before Trusting adopt, v59 rollout, and desktop app install",
+      "behavior": "Added ./factory scout, ./factory init --quarantine, automatic brownfield trust banner in ./factory next, Verify Before Trusting in adopt and verify, rolled out v59 to all 8 active projects with beyon-cyber wired into the 6 Beyon projects, and packaged + installed the signed Harness desktop app to /Applications/Harness.app",
+      "where": "Live on /Applications/Harness.app and all 9 harness repos (v59)",
+      "status": "live",
+      "date": "2026-11-21",
+      "reported": true,
+      "session": ""
+    },
+    {
       "id": "C045",
       "title": "Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests",
       "behavior": "Split factory.mjs into 11 modules under madhoob-harness/src/ (max 1,181 lines) with deterministic build-cli.mjs, stopped tracking 591 duplicate bundle files via automatic sync:harness, and sped up madhoob-harness npm test to 49s (731/731 pass)",
