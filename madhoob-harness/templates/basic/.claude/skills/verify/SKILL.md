@@ -43,6 +43,9 @@ For a UI, drive the running app headlessly with `playwright-cli` (real clicks, f
 reload). Otherwise drive the CLI, tests, or API as a user would. Every **Done when** line gets a
 verdict backed by a screenshot, trace, or command output.
 
+For brownfield or inherited repositories, test against the user's real domain rules and security baseline, not old comments or bug-locking tests.
+Prove each bug fix with a test that fails before the fix and passes after it.
+
 For any high-risk, auth, payment, upload, or public-facing change, check these 6 security items in
 the real code and running app:
 

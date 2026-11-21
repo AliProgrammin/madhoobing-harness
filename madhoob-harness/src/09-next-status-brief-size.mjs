@@ -157,9 +157,14 @@ function nextAnswer(root, flags) {
     fs.mkdirSync(path.dirname(trySaid), { recursive: true });
     fs.writeFileSync(trySaid, new Date().toISOString() + "\n");
   }
+  const scoutNotice = readScoutBanner(root, doneIds.size);
+  const scoutLine = scoutNotice
+    ? `Brownfield trust check: ${scoutNotice.file} found ${scoutNotice.summary}. Verify claims against code, schema, and git before trusting inherited docs, comments, or tests.`
+    : "";
   const say = (obj, human) => {
-    const body = { command: "next", ...obj, ...counts, ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
-    out(body, human + (readme ? `\n\nreadme: ${readme}` : "") +
+    const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
+    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
+    out(body, human + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
       (newUserPass ? `\n${waste ? "" : "\n"}  ${newUserPass.hint}` : "") +
       (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : "") +

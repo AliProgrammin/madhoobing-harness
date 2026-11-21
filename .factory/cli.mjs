@@ -51,7 +51,7 @@ function templateRoot() {
 
 function selectTemplate(command, positional, flags) {
   const creating = command === "create" || command === "init";
-  const from = ["update", "uninstall"].includes(command) ? positional[0] : null;
+  const from = ["update", "uninstall", "scout"].includes(command) ? positional[0] : null;
   const root = creating ? null : findRoot(from || flags.project || process.cwd());
   const declared = root ? readConfig(root).template || "basic" : "basic";
   const listing = command === "skills" && (!positional[0] || positional[0] === "list");
@@ -168,6 +168,7 @@ const PATHS = {
   config: `${HOME}/config`,
   outbox: `${HOME}/state/outbox.jsonl`,
   targets: `${HOME}/targets/`,
+  scout: `${HOME}/scout.md`,
 };
 const TYPES = { feature: "F", bug: "B", chore: "C" };
 // The short steps of each kind of ticket, written into the ticket by `ticket new`.
@@ -216,7 +217,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "write", "no-write", "ack", "quarantine", "untrusted"].includes(name)) {
       flags[name] = true;
     } else if (name === "evidence") {
       const file = argv[++i];
@@ -2074,13 +2075,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "58";
+const VERSION = "59";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  59: "Brownfield trust: ./factory scout, init --quarantine, next trust banner, upgraded adopt and verify",
   58: "Slim AGENTS.md (<=8KB), 4 core skills, built-in Harness Plannotator (review + diagram)",
   57: "Auto What Changed feed (.factory/changes.json/md + Stop hook) and Lean Tasks (start/done, 3-lane default, conflict-free memory, auto-cleanup)",
   56: "Hook stability: 6KB compaction cap, tunnel/service stop-hook fix, safe heredoc guard, single-pass Codex scan",
@@ -3005,72 +3007,72 @@ const SHIPPED_SKILL_FILES = new Set([
   "1a21370da52e", "1ab606b3e452", "1b21638f0fd2", "1b3116585d80", "1cacd144f333", "1d085fd205c5",
   "1dd71471a341", "1ddd7028b19d", "1f27be8b80e9", "1f99fc001f88", "2091ae71f7ce", "210c730e815b",
   "210eaecc0536", "2197326faff4", "21a74ee29263", "21dc1125905f", "21e4cd4940cf", "21ed7c99fb11",
-  "22ebec5ac4e9", "2317c6b61a0b", "24a42d2b770a", "250ae03c7b01", "25134019649f", "256f5425b602",
-  "257b85f668db", "261671ea41ed", "265eea6c1b35", "26da0169afe1", "2793b68cd67f", "27f7b079b531",
-  "27fb81d27731", "285fec5c1671", "2aa2836c5c1e", "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8",
-  "2baad60cdb25", "2cdb900b74f5", "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530",
-  "2efa772709b7", "2f783f62a622", "2fc3597707d8", "303e1ac457e7", "3234f201ab18", "339c6c8d94a1",
-  "33da4f9bb104", "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "35f1799c69a7",
-  "362190c7d3f4", "37defe4f29d1", "38347be136da", "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8",
-  "38a5cfcb5033", "38e7de4049f3", "39006087d565", "397b81639710", "3b5c586c356d", "3c3cd7ce5e31",
-  "3c4e1b15717a", "3db1f710b0d6", "3dc1d38a2d1f", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b",
-  "401f65d709ce", "460429f1d0cf", "4610ff358be2", "4753dc17755c", "47e6b148b606", "48e0d02a8a01",
-  "494426367a30", "498e24fd2c27", "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17",
-  "4abcab5b8ee9", "4abe51a54188", "4b82bd146e1d", "4d16bbf46b97", "4e780c380249", "4e8bc700acb2",
-  "4eb05b2c8948", "4ff23f8943af", "501691487b4a", "505616ebf73d", "51319196939e", "5213f799fe30",
-  "52707e218c63", "530e0dec4408", "54a74498cf5f", "55e690ab981e", "56283668947a", "5636d8347312",
-  "56682ea98d78", "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93",
-  "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd",
-  "59fd621b7fb6", "5a0cf93f13f1", "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa",
-  "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e", "607561090d61", "60790fbfe2fd", "60ee849849a7",
-  "63c002257ee1", "644457c4c4f7", "64b40d73626b", "64cbea818db2", "65e5d753ceb4", "6664fe3422ff",
-  "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67bf16323a5b", "68658cb949db",
-  "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190", "71be31e1c44c", "7293a994851b",
-  "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d",
-  "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5", "7abc28f3d304",
-  "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e",
-  "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8", "850b018a6b22",
-  "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
-  "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b",
-  "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
-  "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8ccbf9209977", "8ce8be46653f",
-  "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7",
-  "9057c207550f", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a",
-  "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7",
-  "95afe21035cb", "96aef9d20c46", "96bea201747c", "98de7e524fa6", "9a3854be402a", "9a506816d87e",
-  "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b",
-  "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce",
-  "9daafe59171e", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed",
-  "a129c60e4874", "a13e82d8e3eb", "a276d8709676", "a3b871663906", "a400b0385c11", "a5703f1a6ed0",
-  "a5dd4f0555a7", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287",
-  "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860",
-  "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a",
-  "ae80df8da7e0", "af8ca9fd3796", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70",
-  "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6",
-  "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537",
-  "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53",
-  "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba0b853771cb", "ba6dae79b058",
-  "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d", "bd5f232b5485",
-  "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890", "c0a7b87f47c8",
-  "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3",
-  "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03",
-  "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c7507868bf47", "c868d9f84181", "c95da2868f39",
-  "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "cd6dba9a9961",
-  "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14", "d0a744c71dd5",
-  "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc",
-  "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
-  "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152", "de6975316107",
-  "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc",
-  "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3cc50387e95", "e426647b7b4c",
-  "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
-  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
-  "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e",
-  "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d", "f33fd6db0cbd",
-  "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d",
-  "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f", "faac631f5459", "fab12236ec60",
-  "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43", "fc9fa661fd59",
-  "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a",
-  "ff4e1134091a",
+  "22ebec5ac4e9", "2317c6b61a0b", "24a42d2b770a", "24ee4d7f72b2", "250ae03c7b01", "25134019649f",
+  "256f5425b602", "257b85f668db", "261671ea41ed", "265eea6c1b35", "26da0169afe1", "2793b68cd67f",
+  "27f7b079b531", "27fb81d27731", "285fec5c1671", "2aa2836c5c1e", "2ac7dcee52aa", "2b4bdd84dee6",
+  "2b844b74f3f8", "2baad60cdb25", "2cdb900b74f5", "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5",
+  "2eb2259b9530", "2efa772709b7", "2f783f62a622", "2fc3597707d8", "303e1ac457e7", "3234f201ab18",
+  "339c6c8d94a1", "33da4f9bb104", "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5",
+  "35f1799c69a7", "362190c7d3f4", "37defe4f29d1", "38347be136da", "3869418a784e", "389b5c2c6a96",
+  "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565", "397b81639710", "3b5c586c356d",
+  "3c3cd7ce5e31", "3c4e1b15717a", "3db1f710b0d6", "3dc1d38a2d1f", "3edbdf9889c9", "3f26a342c4de",
+  "3f3e54cae72b", "401f65d709ce", "460429f1d0cf", "4610ff358be2", "4753dc17755c", "47e6b148b606",
+  "48e0d02a8a01", "494426367a30", "498e24fd2c27", "49c727db10a8", "49f073653ac3", "4a16fff7c261",
+  "4a8678058c17", "4abcab5b8ee9", "4abe51a54188", "4b82bd146e1d", "4d16bbf46b97", "4e780c380249",
+  "4e8bc700acb2", "4eb05b2c8948", "4ff23f8943af", "501691487b4a", "505616ebf73d", "51319196939e",
+  "5213f799fe30", "52707e218c63", "530e0dec4408", "54a74498cf5f", "55e690ab981e", "56283668947a",
+  "5636d8347312", "56682ea98d78", "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b",
+  "57da67f12c93", "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a",
+  "592277edb7fd", "59fd621b7fb6", "5a0cf93f13f1", "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529",
+  "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e", "607561090d61", "60790fbfe2fd",
+  "60ee849849a7", "63c002257ee1", "644457c4c4f7", "64b40d73626b", "64cbea818db2", "65e5d753ceb4",
+  "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67bf16323a5b",
+  "68658cb949db", "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190", "71be31e1c44c",
+  "7293a994851b", "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9",
+  "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5",
+  "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8",
+  "7e7469ca1b7e", "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8",
+  "850b018a6b22", "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7",
+  "8638974ced71", "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b",
+  "88016418b43b", "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e",
+  "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8ccbf9209977",
+  "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe",
+  "8f367433afe7", "9057c207550f", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258",
+  "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b",
+  "945d8d523ee7", "95afe21035cb", "96aef9d20c46", "96bea201747c", "98de7e524fa6", "9a3854be402a",
+  "9a506816d87e", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8",
+  "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1",
+  "9d5049c7a7ce", "9daafe59171e", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a",
+  "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a276d8709676", "a3b871663906", "a400b0385c11",
+  "a5703f1a6ed0", "a5dd4f0555a7", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014",
+  "a93cdb67d287", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710",
+  "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60",
+  "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a",
+  "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca",
+  "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40",
+  "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99",
+  "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba0b853771cb",
+  "ba6dae79b058", "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d",
+  "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890",
+  "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af",
+  "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34",
+  "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c7507868bf47", "c868d9f84181",
+  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
+  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14",
+  "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc",
+  "d3197faf96bc", "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956",
+  "d69febc4ff02", "d93db82165a1", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c",
+  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a",
+  "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f",
+  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488",
+  "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db",
+  "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
+  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
+  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
+  "f67c8827c460", "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f",
+  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
+  "fc5db396eb43", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
+  "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -4131,6 +4133,8 @@ function cmdInit(positional, flags) {
   wantedSkills(flags);
   // Read before a file is copied in: a host folder here now holds the project's own files.
   const hostNames = wantedHosts(dir, flags);
+  const quarantine = Boolean(flags.quarantine || flags.untrusted);
+  const quarantined = quarantine ? quarantineInheritedAi(dir) : [];
   const template = path.join(templateRoot());
   const added = [];
   const skipped = [];
@@ -4260,6 +4264,25 @@ function cmdInit(positional, flags) {
   refreshTemplateSupport(dir);
   rememberMarketingAgreement(dir);
 
+  const scout = scoutRepo(dir, { quarantined });
+  writeScoutReport(dir, scout);
+  added.push(PATHS.scout);
+  const inheritedAiInstructions = scout.inheritedAi.filter((x) => x.kind === "ai-instructions").map((x) => x.path);
+  const inheritedAiWarning = !quarantine && inheritedAiInstructions.length
+    ? `inherited AI instruction files found: ${inheritedAiInstructions.join(", ")}. Review them against real code before trusting, or re-run with ./factory init --quarantine to move them into ${HOME}/inherited-ai/.`
+    : null;
+  const scoutSummary = {
+    file: PATHS.scout,
+    warnings: scout.warnings,
+    inheritedAi: scout.inheritedAi.length,
+    suspiciousComments: scout.suspiciousComments.length,
+    ghostCommits: scout.ghostCommits.length,
+    skippedTests: scout.skippedTests.length,
+    todoCount: scout.todoCounts.total,
+    truthSources: scout.truthSources.total,
+    summary: scout.summary,
+  };
+
   // The list is read back off the disk before it is printed. Init once named a skill under
   // "left alone" and deleted it in the same run, and the report is the reason nobody
   // noticed: a claim about a file that is never checked against the file is a check that
@@ -4280,10 +4303,16 @@ function cmdInit(positional, flags) {
 
   out(
     { status: "ok", command: "init", template: ACTIVE_TEMPLATE, project: dir, added, skipped: left, gitHooks, codexSkills, layout: layout(),
+      scout: scoutSummary,
+      ...(quarantined.length ? { quarantined } : {}),
+      ...(inheritedAiWarning ? { inheritedAiWarning } : {}),
       ...(codexNote ? { codexSkillsNote: codexNote } : {}),
       gitignore: ignore.state, ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
       ...(warning ? { warning } : {}), ...(hookWarnings.length ? { hookWarnings } : {}), ...(gone.length ? { gone } : {}), next: { kind: ACTIVE_TEMPLATE === "marketing" ? "marketing-setup" : "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
+      (quarantined.length ? `quarantined into ${HOME}/inherited-ai/: ${quarantined.join(", ")}\n\n` : "") +
+      `scout: ${PATHS.scout} (${scout.summary})\n\n` +
+      (inheritedAiWarning ? `warning: ${inheritedAiWarning}\n\n` : "") +
       (gitHooks === "pending" ? `not a git repo yet - for the commit-msg warning run:\n  ${HOOKS_PATH_HINT}\n\n` : "") +
       (gitHooks === "kept-yours" ? "core.hooksPath already points elsewhere - yours, so it stays\n\n" : "") +
       hookWarnings.map((w) => `warning: ${w}\n\n`).join("") +
@@ -4294,6 +4323,678 @@ function cmdInit(positional, flags) {
   );
 }
 
+// ─────────────────────────────────────────── scout: deterministic brownfield trust check
+
+const SCOUT_SKIP_DIRS = new Set([".git", "node_modules", ".factory", "dist", "build", ".next", "vendor", ".venv"]);
+const SCOUT_MAX_FILE_BYTES = 256 * 1024;
+const SCOUT_MAX_MATCHES = 200;
+const SCOUT_MAX_FILES = 5000;
+const SCOUT_MAX_HASHES = 200;
+
+const SCOUT_BINARY_EXTS = new Set([
+  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".svgz",
+  ".pdf", ".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z",
+  ".wasm", ".exe", ".dll", ".so", ".dylib", ".bin", ".o", ".a",
+  ".woff", ".woff2", ".ttf", ".otf", ".eot",
+  ".mp3", ".mp4", ".mov", ".avi", ".mkv", ".webm", ".wav", ".ogg",
+  ".sqlite", ".sqlite3", ".db", ".lockb", ".pyc", ".pyo", ".class", ".jar",
+]);
+
+const SCOUT_SOURCE_EXTS = new Set([
+  ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx",
+  ".py", ".go", ".rs", ".java", ".kt", ".kts", ".rb", ".php",
+  ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".cs", ".swift", ".scala",
+  ".sh", ".bash", ".zsh", ".sql", ".vue", ".svelte", ".dart",
+  ".ex", ".exs", ".lua", ".r", ".pl", ".pm", ".tf", ".hcl", ".yaml", ".yml",
+]);
+
+const SCOUT_HASH_COMMENT_EXTS = new Set([
+  ".py", ".rb", ".sh", ".bash", ".zsh", ".r", ".pl", ".pm", ".ex", ".exs", ".yaml", ".yml", ".tf", ".hcl",
+]);
+
+const SCOUT_DASH_COMMENT_EXTS = new Set([".sql", ".lua"]);
+
+const AI_INSTRUCTION_EXACT = [
+  "AGENTS.md",
+  "CLAUDE.md",
+  ".cursorrules",
+  ".github/copilot-instructions.md",
+  ".windsurfrules",
+  ".clinerules",
+];
+
+const SUSPICIOUS_COMMENT_RE = /\b(intentional|claude says|per claude|gpt says|never edit tests|do not change tests|do not touch)\b/i;
+const TODO_MARKER_RE = /\b(TODO|FIXME|HACK|XXX)\b/g;
+const COMMIT_REF_RE = /(?:\b[Cc][Oo][Mm][Mm][Ii][Tt]\s+([0-9a-fA-F]{7,40})|[#`(]([0-9a-f]{7,40}))(?![0-9a-fA-F])/g;
+
+const SKIPPED_TEST_RULES = [
+  { marker: "@pytest.mark.skip", re: /@pytest\.mark\.skip\b/, ignoreSlashComment: false },
+  { marker: "#[ignore]", re: /#\[ignore\b/, ignoreSlashComment: false },
+  { marker: ".skip(", re: /\.skip\s*\(/, ignoreSlashComment: true },
+  { marker: "xit(", re: /\bxit\s*\(/, ignoreSlashComment: true },
+  { marker: "xdescribe(", re: /\bxdescribe\s*\(/, ignoreSlashComment: true },
+  { marker: "xtest(", re: /\bxtest\s*\(/, ignoreSlashComment: true },
+  { marker: "t.Skip(", re: /\bt\.Skip(?:f|Now)?\s*\(/, ignoreSlashComment: true },
+];
+
+function isBinaryBuffer(buf) {
+  const len = Math.min(buf.length, 8192);
+  for (let i = 0; i < len; i++) {
+    if (buf[i] === 0) return true;
+  }
+  return false;
+}
+
+function readScoutText(full, maxBytes = SCOUT_MAX_FILE_BYTES) {
+  try {
+    const stat = fs.statSync(full);
+    if (!stat.isFile() || stat.size > maxBytes) return null;
+    const ext = path.extname(full).toLowerCase();
+    if (SCOUT_BINARY_EXTS.has(ext)) return null;
+    const buf = fs.readFileSync(full);
+    if (isBinaryBuffer(buf)) return null;
+    return buf.toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+function isAiInstructionFile(rel) {
+  return AI_INSTRUCTION_EXACT.includes(rel) || rel.startsWith(".cursor/rules/");
+}
+
+/** True when a detected AI/hook file belongs to our harness (not inherited from the repo). */
+function isHarnessOwnedAiFile(dir, rel) {
+  const full = path.join(dir, rel);
+  if (!fs.existsSync(full)) return false;
+  const templates = shippedTemplates(dir);
+
+  if (rel === "AGENTS.md") {
+    const body = agreementBody(fs.readFileSync(full, "utf8"));
+    const record = path.join(dir, HOME, "template-agreement");
+    return (
+      templates.some((t) => fs.existsSync(path.join(t, "AGENTS.md")) && body === strippedAgreement(fs.readFileSync(path.join(t, "AGENTS.md"), "utf8"))) ||
+      PRIOR_AGREEMENT_HASHES.includes(sha256(body)) ||
+      (fs.existsSync(record) && fs.readFileSync(record, "utf8").trim() === sha256(body))
+    );
+  }
+
+  if (rel === "CLAUDE.md") {
+    const rest = fs
+      .readFileSync(full, "utf8")
+      .replace(/<!-- The working agreement lives in \S+ so every agent reads the same one\.\n\s*Claude-specific notes can go below this line\. -->/, "")
+      .replace(/^@(AGENTS\.md|\.factory\/working-agreement\.md)[ \t]*$/m, "");
+    return !rest.trim();
+  }
+
+  if (rel === ".claude/settings.json") {
+    const bytes = fs.readFileSync(full);
+    if (templates.some((t) => fs.existsSync(path.join(t, rel)) && bytes.equals(fs.readFileSync(path.join(t, rel))))) return true;
+    try {
+      const parsed = JSON.parse(bytes.toString("utf8"));
+      stripOurHooks(parsed.hooks);
+      if (parsed.hooks && !Object.keys(parsed.hooks).length) delete parsed.hooks;
+      if (parsed.outputStyle === "simple-english") delete parsed.outputStyle;
+      return Object.keys(parsed).length === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  if (rel.startsWith(".claude/hooks/") || rel.startsWith(".githooks/")) {
+    const bytes = fs.readFileSync(full);
+    if (PRIOR_HOOK_HASHES.includes(sha256(bytes))) return true;
+    return templates.some((t) => fs.existsSync(path.join(t, rel)) && bytes.equals(fs.readFileSync(path.join(t, rel))));
+  }
+
+  return false;
+}
+
+/** Walk the repository once, skipping build/vendor/git/.factory dirs and symlink loops. */
+function walkScoutTree(dir) {
+  const files = [];
+  const dirs = [];
+  const walk = (current) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const full = path.join(current, entry.name);
+      const rel = path.relative(dir, full).split(path.sep).join("/");
+      if (entry.isDirectory()) {
+        if (SCOUT_SKIP_DIRS.has(entry.name)) continue;
+        dirs.push(rel);
+        walk(full);
+      } else if (entry.isFile()) {
+        files.push(rel);
+      }
+    }
+  };
+  walk(dir);
+  return { files, dirs };
+}
+
+/** Check 1: inherited AI instructions, settings, and hooks not owned by this harness. */
+function detectInheritedAi(dir, files) {
+  const found = [];
+  for (const rel of files) {
+    const isCandidate =
+      isAiInstructionFile(rel) ||
+      /^\.claude\/settings[^/]*\.json$/.test(rel) ||
+      rel.startsWith(".claude/hooks/") ||
+      rel.startsWith(".githooks/");
+    if (!isCandidate) continue;
+    if (isHarnessOwnedAiFile(dir, rel)) continue;
+    const kind = isAiInstructionFile(rel)
+      ? "ai-instructions"
+      : rel.startsWith(".claude/settings")
+        ? "ai-settings"
+        : "hook";
+    found.push({ path: rel, kind });
+  }
+  return found;
+}
+
+/** Move existing untrusted AI instruction files into .factory/inherited-ai/ before scaffolding. */
+function quarantineInheritedAi(dir) {
+  const { files } = walkScoutTree(dir);
+  const targets = files.filter((rel) => isAiInstructionFile(rel) && !isHarnessOwnedAiFile(dir, rel));
+  const moved = [];
+  const destRoot = path.join(dir, HOME, "inherited-ai");
+  for (const rel of targets) {
+    const src = path.join(dir, rel);
+    if (!fs.existsSync(src)) continue;
+    let dest = path.join(destRoot, rel);
+    if (fs.existsSync(dest)) {
+      const ext = path.extname(dest);
+      const base = dest.slice(0, dest.length - ext.length);
+      dest = `${base}-${Date.now()}${ext}`;
+    }
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    try {
+      fs.renameSync(src, dest);
+    } catch {
+      fs.copyFileSync(src, dest);
+      fs.rmSync(src, { force: true });
+    }
+    moved.push(rel);
+  }
+  // Remove empty .cursor/rules/ directory left behind after moving rule files out.
+  const cursorRulesDir = path.join(dir, ".cursor", "rules");
+  try {
+    if (fs.existsSync(cursorRulesDir) && fs.readdirSync(cursorRulesDir).length === 0) {
+      fs.rmdirSync(cursorRulesDir);
+    }
+  } catch {}
+  return moved;
+}
+
+/** Extract comment segments per line from source text (handles //, /* * /, #, --). */
+function extractCommentLines(text, ext) {
+  const useHash = SCOUT_HASH_COMMENT_EXTS.has(ext);
+  const useDash = SCOUT_DASH_COMMENT_EXTS.has(ext);
+  const useCStyle = !useHash && !useDash;
+  const lines = text.split(/\r\n?|\n/);
+  const result = [];
+  let inBlock = false;
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
+    const chunks = [];
+    let i = 0;
+    let quote = null;
+
+    while (i < line.length) {
+      if (inBlock) {
+        const end = line.indexOf("*/", i);
+        if (end === -1) {
+          chunks.push(line.slice(i));
+          i = line.length;
+        } else {
+          chunks.push(line.slice(i, end));
+          inBlock = false;
+          i = end + 2;
+        }
+        continue;
+      }
+      const ch = line[i];
+      if (quote) {
+        if (ch === "\\" && quote !== "`") {
+          i += 2;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        i++;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || (useCStyle && ch === "`")) {
+        quote = ch;
+        i++;
+        continue;
+      }
+      if (useCStyle && ch === "/" && line[i + 1] === "/") {
+        chunks.push(line.slice(i + 2));
+        break;
+      }
+      if (useCStyle && ch === "/" && line[i + 1] === "*") {
+        inBlock = true;
+        i += 2;
+        continue;
+      }
+      if (useHash && ch === "#") {
+        chunks.push(line.slice(i + 1));
+        break;
+      }
+      if (useDash && ch === "-" && line[i + 1] === "-") {
+        chunks.push(line.slice(i + 2));
+        break;
+      }
+      i++;
+    }
+
+    if (chunks.length) {
+      const comment = chunks.join(" ").trim();
+      if (comment) result.push({ line: idx + 1, comment });
+    }
+  }
+  return result;
+}
+
+/** Check 2: suspicious justification comments + TODO/FIXME/HACK/XXX counts in source files. */
+function scanSuspiciousComments(dir, files) {
+  const suspicious = [];
+  const todoCounts = { TODO: 0, FIXME: 0, HACK: 0, XXX: 0, total: 0 };
+  let scannedFiles = 0;
+  let truncated = false;
+
+  for (const rel of files) {
+    if (scannedFiles >= SCOUT_MAX_FILES) {
+      truncated = true;
+      break;
+    }
+    const ext = path.extname(rel).toLowerCase();
+    if (!SCOUT_SOURCE_EXTS.has(ext)) continue;
+    const text = readScoutText(path.join(dir, rel));
+    if (text === null) continue;
+    scannedFiles++;
+
+    for (const { line, comment } of extractCommentLines(text, ext)) {
+      const sus = comment.match(SUSPICIOUS_COMMENT_RE);
+      if (sus) {
+        if (suspicious.length < SCOUT_MAX_MATCHES) {
+          suspicious.push({ file: rel, line, pattern: sus[1].toLowerCase(), text: comment.slice(0, 140) });
+        } else {
+          truncated = true;
+        }
+      }
+      TODO_MARKER_RE.lastIndex = 0;
+      let m;
+      while ((m = TODO_MARKER_RE.exec(comment)) !== null) {
+        todoCounts[m[1]]++;
+        todoCounts.total++;
+      }
+    }
+  }
+
+  return { suspicious, todoCounts, truncated };
+}
+
+function isGhostDocFile(rel) {
+  if (/^docs\/.*\.md$/i.test(rel)) return true;
+  const base = path.basename(rel);
+  return /^(changelog|history|readme)(\b|[._-]|$)/i.test(base);
+}
+
+/** Check 3: ghost commit hashes in docs/changelogs verified against git. */
+function detectGhostCommits(dir, files) {
+  const insideGit = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 5_000,
+  });
+  const gitRepo = insideGit.status === 0 && insideGit.stdout.trim() === "true";
+  if (!gitRepo) return { gitRepo: false, ghostCommits: [], verifiedCount: 0 };
+
+  const refs = [];
+  const uniqueHashes = new Set();
+  for (const rel of files) {
+    if (!isGhostDocFile(rel)) continue;
+    const text = readScoutText(path.join(dir, rel));
+    if (text === null) continue;
+    const lines = text.split(/\r\n?|\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      COMMIT_REF_RE.lastIndex = 0;
+      let m;
+      while ((m = COMMIT_REF_RE.exec(line)) !== null) {
+        const hash = (m[1] || m[2] || "").toLowerCase();
+        if (!hash) continue;
+        if (!uniqueHashes.has(hash) && uniqueHashes.size >= SCOUT_MAX_HASHES) continue;
+        uniqueHashes.add(hash);
+        refs.push({ file: rel, line: i + 1, hash, context: line.trim().slice(0, 140) });
+      }
+    }
+  }
+
+  if (!uniqueHashes.size) return { gitRepo: true, ghostCommits: [], verifiedCount: 0 };
+
+  const hashList = [...uniqueHashes];
+  const input = hashList.map((h) => `${h}^{commit}\n`).join("");
+  const check = spawnSync("git", ["cat-file", "--batch-check"], {
+    cwd: dir,
+    input,
+    encoding: "utf8",
+    timeout: 10_000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (check.status !== 0) return { gitRepo: true, ghostCommits: [], verifiedCount: 0 };
+
+  const missing = new Set();
+  const outLines = check.stdout.split("\n");
+  for (let i = 0; i < hashList.length; i++) {
+    const outLine = (outLines[i] || "").trim();
+    if (!outLine || outLine.endsWith(" missing")) missing.add(hashList[i]);
+  }
+
+  const ghostCommits = refs.filter((r) => missing.has(r.hash)).slice(0, SCOUT_MAX_MATCHES);
+  return { gitRepo: true, ghostCommits, verifiedCount: hashList.length - missing.size };
+}
+
+function isScoutTestFile(rel) {
+  const base = path.basename(rel);
+  return /\.(test|spec)\.[^.]+$/i.test(base) || /^test_[^/]+\.[^.]+$/i.test(base) || /_test\.[^.]+$/i.test(base);
+}
+
+/** Check 4: skipped or disabled tests in test files. */
+function scanSkippedTests(dir, files) {
+  const skipped = [];
+  for (const rel of files) {
+    if (skipped.length >= SCOUT_MAX_MATCHES) break;
+    if (!isScoutTestFile(rel)) continue;
+    const text = readScoutText(path.join(dir, rel));
+    if (text === null) continue;
+    const lines = text.split(/\r\n?|\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
+      if (!trimmed) continue;
+      const isSlashComment = trimmed.startsWith("//") || trimmed.startsWith("*");
+      for (const rule of SKIPPED_TEST_RULES) {
+        if (rule.ignoreSlashComment && isSlashComment) continue;
+        if (rule.re.test(trimmed)) {
+          skipped.push({ file: rel, line: i + 1, marker: rule.marker, text: trimmed.slice(0, 140) });
+          break;
+        }
+      }
+      if (skipped.length >= SCOUT_MAX_MATCHES) break;
+    }
+  }
+  return skipped;
+}
+
+/** Check 5: real runnable truth sources (CI workflows, schemas/migrations, build/test manifests). */
+function detectTruthSources(dir, files, dirs) {
+  const ci = files.filter((rel) => /^\.github\/workflows\/.+/.test(rel));
+  const schemaDirs = dirs
+    .filter((d) => {
+      const base = path.posix.basename(d).toLowerCase();
+      return base === "migrations" || base === "alembic";
+    })
+    .map((d) => `${d}/`);
+  const schemaFiles = files.filter((rel) => {
+    const base = path.posix.basename(rel).toLowerCase();
+    return base === "schema.prisma" || base.endsWith(".sql");
+  });
+  const schemas = [...new Set([...schemaDirs, ...schemaFiles])].slice(0, 50);
+
+  const manifests = [];
+  for (const rel of files) {
+    const base = path.posix.basename(rel);
+    if (base === "package.json") {
+      let scripts = [];
+      try {
+        const parsed = JSON.parse(fs.readFileSync(path.join(dir, rel), "utf8"));
+        if (parsed && typeof parsed.scripts === "object" && parsed.scripts !== null) {
+          scripts = Object.keys(parsed.scripts);
+        }
+      } catch {}
+      manifests.push({ path: rel, kind: "npm", scripts });
+    } else if (base === "go.mod") {
+      manifests.push({ path: rel, kind: "go" });
+    } else if (base === "pyproject.toml") {
+      manifests.push({ path: rel, kind: "python" });
+    } else if (base === "Makefile") {
+      manifests.push({ path: rel, kind: "make" });
+    }
+  }
+
+  return {
+    ci,
+    schemas,
+    manifests,
+    total: ci.length + schemas.length + manifests.length,
+  };
+}
+
+function scoutSummaryLine(counts) {
+  const parts = [];
+  if (counts.inheritedAi) parts.push(plural(counts.inheritedAi, "inherited AI file"));
+  if (counts.suspiciousComments) parts.push(plural(counts.suspiciousComments, "suspicious comment"));
+  if (counts.ghostCommits) parts.push(plural(counts.ghostCommits, "ghost commit"));
+  if (counts.skippedTests) parts.push(plural(counts.skippedTests, "skipped test"));
+  return parts.length ? parts.join(", ") : "0 warnings";
+}
+
+/** Run all 5 deterministic brownfield trust checks on `dir`. */
+function scoutRepo(dir, opts = {}) {
+  const { files, dirs } = walkScoutTree(dir);
+  const inheritedAi = detectInheritedAi(dir, files);
+  const { suspicious: suspiciousComments, todoCounts, truncated: commentsTruncated } = scanSuspiciousComments(dir, files);
+  const { gitRepo, ghostCommits, verifiedCount: verifiedCommits } = detectGhostCommits(dir, files);
+  const skippedTests = scanSkippedTests(dir, files);
+  const truthSources = detectTruthSources(dir, files, dirs);
+  const quarantined = Array.isArray(opts.quarantined) ? opts.quarantined : [];
+
+  const counts = {
+    inheritedAi: inheritedAi.length,
+    suspiciousComments: suspiciousComments.length,
+    ghostCommits: ghostCommits.length,
+    skippedTests: skippedTests.length,
+  };
+  const warnings = counts.inheritedAi + counts.suspiciousComments + counts.ghostCommits + counts.skippedTests;
+  const summary = scoutSummaryLine(counts);
+
+  return {
+    project: dir,
+    warnings,
+    summary,
+    gitRepo,
+    verifiedCommits,
+    quarantined,
+    inheritedAi,
+    suspiciousComments,
+    commentsTruncated,
+    todoCounts,
+    ghostCommits,
+    skippedTests,
+    truthSources,
+  };
+}
+
+function renderScoutMd(report) {
+  const lines = [
+    "---",
+    `warnings: ${report.warnings}`,
+    `inherited_ai: ${report.inheritedAi.length}`,
+    `suspicious_comments: ${report.suspiciousComments.length}`,
+    `ghost_commits: ${report.ghostCommits.length}`,
+    `skipped_tests: ${report.skippedTests.length}`,
+    `summary: ${report.summary}`,
+    "---",
+    "",
+    "# Brownfield Trust Scout",
+    "",
+    "Automated zero-LLM trust check. Verify claims against running code, schemas, and git history before trusting inherited docs, comments, or tests.",
+    "",
+    "## Summary",
+    "",
+    `- Warnings: ${report.warnings} (${report.summary})`,
+    `- Inherited AI files and hooks: ${report.inheritedAi.length}`,
+    `- Suspicious justification comments: ${report.suspiciousComments.length}`,
+    `- Ghost commit hashes in docs: ${report.ghostCommits.length}${report.gitRepo ? ` (${report.verifiedCommits} verified in git)` : " (not a git repo)"}`,
+    `- Skipped or disabled tests: ${report.skippedTests.length}`,
+    `- Code markers (TODO/FIXME/HACK/XXX): ${report.todoCounts.total} (TODO: ${report.todoCounts.TODO}, FIXME: ${report.todoCounts.FIXME}, HACK: ${report.todoCounts.HACK}, XXX: ${report.todoCounts.XXX})`,
+    `- Runnable truth sources detected: ${report.truthSources.total}`,
+  ];
+
+  if (report.quarantined.length) {
+    lines.push("", "## Quarantined AI Files", "", "Moved out of active auto-load paths into `.factory/inherited-ai/` during `init --quarantine`:", "");
+    for (const rel of report.quarantined) {
+      lines.push(`- \`${rel}\` -> \`.factory/inherited-ai/${rel}\``);
+    }
+  }
+
+  lines.push("", "## 1. Inherited AI Files and Hooks", "");
+  if (report.inheritedAi.length) {
+    for (const item of report.inheritedAi) lines.push(`- \`${item.path}\` (${item.kind})`);
+  } else {
+    lines.push("- None detected.");
+  }
+
+  lines.push("", "## 2. Suspicious Justification Comments", "");
+  if (report.suspiciousComments.length) {
+    for (const item of report.suspiciousComments) {
+      lines.push(`- \`${item.file}:${item.line}\` [${item.pattern}] - ${item.text}`);
+    }
+    if (report.commentsTruncated) lines.push("- (Truncated at scan cap.)");
+  } else {
+    lines.push("- None detected.");
+  }
+
+  lines.push("", "## 3. Ghost Commit Hashes in Docs", "");
+  if (!report.gitRepo) {
+    lines.push("- Skipped: directory is not a git repository.");
+  } else if (report.ghostCommits.length) {
+    for (const item of report.ghostCommits) {
+      lines.push(`- \`${item.file}:${item.line}\` missing commit \`${item.hash}\` - ${item.context}`);
+    }
+  } else {
+    lines.push("- None detected.");
+  }
+
+  lines.push("", "## 4. Skipped or Disabled Tests", "");
+  if (report.skippedTests.length) {
+    for (const item of report.skippedTests) {
+      lines.push(`- \`${item.file}:${item.line}\` [${item.marker}] - ${item.text}`);
+    }
+  } else {
+    lines.push("- None detected.");
+  }
+
+  lines.push("", "## 5. Real Runnable Truth Sources", "");
+  if (report.truthSources.ci.length) {
+    lines.push("- CI workflows: " + report.truthSources.ci.map((p) => `\`${p}\``).join(", "));
+  }
+  if (report.truthSources.schemas.length) {
+    lines.push("- Schemas and migrations: " + report.truthSources.schemas.map((p) => `\`${p}\``).join(", "));
+  }
+  if (report.truthSources.manifests.length) {
+    for (const m of report.truthSources.manifests) {
+      const scripts = m.scripts?.length ? ` (scripts: ${m.scripts.join(", ")})` : "";
+      lines.push(`- Manifest: \`${m.path}\`${scripts}`);
+    }
+  }
+  if (!report.truthSources.total) {
+    lines.push("- None detected.");
+  }
+
+  lines.push(
+    "",
+    "## Verify Before Trusting Checklist",
+    "",
+    "- [ ] Read real code, database schemas, and CI workflows before adopting rules from inherited AI files.",
+    "- [ ] Verify every suspicious justification comment against actual runtime behavior and domain requirements.",
+    "- [ ] Check cited commit hashes in changelogs and docs against `git log` before relying on them.",
+    "- [ ] Inspect skipped tests and challenge existing tests that contradict real domain rules or security.",
+    "- [ ] Run `./factory scout --ack` once reviewed (or move your first ticket to `done`) to clear the `next` banner.",
+    "",
+  );
+  return lines.join("\n");
+}
+
+function writeScoutReport(dir, report) {
+  const file = path.join(dir, PATHS.scout);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, renderScoutMd(report));
+  return PATHS.scout;
+}
+
+/** Read .factory/scout.md banner state for `next`. Returns null when acked, 0 warnings, or doneCount > 0. */
+function readScoutBanner(root, doneCount) {
+  if (doneCount > 0) return null;
+  if (fs.existsSync(path.join(root, HOME, "state", "scout-ack"))) return null;
+  const file = path.join(root, PATHS.scout);
+  if (!fs.existsSync(file)) return null;
+  let text;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+  const { data } = parseFrontmatter(text);
+  const warnings = Number(data.warnings || (text.match(/^- Warnings:\s*(\d+)/m) || [])[1] || 0);
+  if (!Number.isFinite(warnings) || warnings < 1) return null;
+  const summary = String(data.summary || "").trim() || `${plural(warnings, "warning")}`;
+  return { file: PATHS.scout, warnings, summary };
+}
+
+function cmdScout(positional, flags) {
+  const target = positional[0] ? path.resolve(positional[0]) : flags.project ? path.resolve(flags.project) : findRoot(process.cwd()) || process.cwd();
+  if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
+    fail("no-such-directory", `${target} does not exist`);
+  }
+  if (findRoot(target) === target) setFactoryPrefix(target);
+
+  if (flags.ack) {
+    const ackFile = path.join(target, HOME, "state", "scout-ack");
+    fs.mkdirSync(path.dirname(ackFile), { recursive: true });
+    fs.writeFileSync(ackFile, new Date().toISOString() + "\n");
+    return out(
+      { status: "ok", command: "scout", project: target, acknowledged: true, file: PATHS.scout },
+      `scout acknowledged: ${PATHS.scout} will no longer show a trust banner in next.`,
+    );
+  }
+
+  const report = scoutRepo(target);
+  const wrote = !flags["no-write"];
+  if (wrote) writeScoutReport(target, report);
+
+  const lines = [
+    `scout ${target}`,
+    `  warnings: ${report.warnings} (${report.summary})`,
+    `  inherited AI files/hooks: ${report.inheritedAi.length}` + (report.inheritedAi.length ? ` (${report.inheritedAi.map((x) => x.path).join(", ")})` : ""),
+    `  suspicious comments: ${report.suspiciousComments.length}`,
+    `  ghost commits: ${report.ghostCommits.length}` + (report.gitRepo ? "" : " (not a git repo)"),
+    `  skipped tests: ${report.skippedTests.length}`,
+    `  TODO/FIXME/HACK/XXX: ${report.todoCounts.total}`,
+    `  truth sources: ${report.truthSources.total} (CI: ${report.truthSources.ci.length}, schemas: ${report.truthSources.schemas.length}, manifests: ${report.truthSources.manifests.length})`,
+  ];
+  if (wrote) lines.push(`  wrote: ${PATHS.scout}`);
+
+  out(
+    {
+      status: "ok",
+      command: "scout",
+      ...report,
+      file: wrote ? PATHS.scout : null,
+      written: wrote,
+    },
+    lines.join("\n"),
+  );
+}
 function cmdTicketNew(root, positional, flags) {
   const title = positional[0];
   if (!title) fail("bad-args", 'factory ticket new needs a title: factory ticket new "Add login"');
@@ -7322,9 +8023,14 @@ function nextAnswer(root, flags) {
     fs.mkdirSync(path.dirname(trySaid), { recursive: true });
     fs.writeFileSync(trySaid, new Date().toISOString() + "\n");
   }
+  const scoutNotice = readScoutBanner(root, doneIds.size);
+  const scoutLine = scoutNotice
+    ? `Brownfield trust check: ${scoutNotice.file} found ${scoutNotice.summary}. Verify claims against code, schema, and git before trusting inherited docs, comments, or tests.`
+    : "";
   const say = (obj, human) => {
-    const body = { command: "next", ...obj, ...counts, ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
-    out(body, human + (readme ? `\n\nreadme: ${readme}` : "") +
+    const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
+    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
+    out(body, human + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
       (newUserPass ? `\n${waste ? "" : "\n"}  ${newUserPass.hint}` : "") +
       (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : "") +
@@ -9359,10 +10065,16 @@ const HELP = {
       "Deletes .factory/ (the board, memory.md and artifacts), the ./factory shim, the hook, the settings, the skills and subagents that came from the harness, and the .agents/skills link when the harness made it. A file the project wrote is left alone: an AGENTS.md or CLAUDE.md with your own content keeps everything except the lines the harness added. Refuses without --force and prints what it would remove. Follow with init to put a current harness back.",
   },
   init: {
-    usage: "factory init [directory] [--template basic|marketing] [--with <skill,...>] [--hosts <host,...>]",
+    usage: "factory init [directory] [--template basic|marketing] [--with <skill,...>] [--hosts <host,...>] [--quarantine|--untrusted]",
     summary: "Add the harness to a repository that already exists.",
     detail:
-      "Writes AGENTS.md, memory.md, .claude/skills/, .claude/agents/, tickets/, milestones/ and the CLI, and links .agents/skills to ../.claude/skills so Codex lists the same skills. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. It warns when a git hook cannot run: your own .githooks/pre-commit or a core.hooksPath that points elsewhere leaves the credentials guard off, and the hooks in .git/hooks stop running when core.hooksPath moves to .githooks. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+      "Writes AGENTS.md, memory.md, .claude/skills/, .claude/agents/, tickets/, milestones/ and the CLI, links .agents/skills to ../.claude/skills so Codex lists the same skills, and runs scout to write .factory/scout.md. Without --quarantine, never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and inherited AI instruction files are flagged with a warning. With --quarantine (or --untrusted), moves existing untrusted AI instruction files (CLAUDE.md, AGENTS.md, .cursorrules, .cursor/rules/*, .github/copilot-instructions.md, .windsurfrules, .clinerules) into .factory/inherited-ai/ before scaffolding clean AGENTS.md and CLAUDE.md. The only other exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. It warns when a git hook cannot run: your own .githooks/pre-commit or a core.hooksPath that points elsewhere leaves the credentials guard off, and the hooks in .git/hooks stop running when core.hooksPath moves to .githooks. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+  },
+  scout: {
+    usage: "factory scout [directory] [--write|--no-write] [--ack] [--json]",
+    summary: "Run fast, zero-LLM brownfield trust checks and write .factory/scout.md.",
+    detail:
+      "Scans the repository (skipping .git, node_modules, .factory, dist, build, .next, vendor, .venv, and binary files) for five trust signals: inherited AI instruction files and hooks not owned by this harness; suspicious justification comments in source files plus TODO/FIXME/HACK/XXX counts; ghost commit hashes in changelogs and docs verified against git; skipped or disabled tests; and real runnable truth sources (CI workflows, schemas/migrations, build/test manifests). Writes .factory/scout.md by default unless --no-write is passed. When .factory/scout.md has warnings and the board has 0 done tickets, factory next surfaces a brownfield trust banner until you run factory scout --ack or move the first ticket to done.",
   },
   update: {
     usage: "factory update [directory] [--dry-run] [--hosts <host,...>]",
@@ -9584,6 +10296,8 @@ function main(argv) {
       return cmdCreate(positional, flags);
     case "init":
       return cmdInit(positional, flags);
+    case "scout":
+      return cmdScout(positional, flags);
     case "uninstall":
       return cmdUninstall(positional, flags);
     case "update":

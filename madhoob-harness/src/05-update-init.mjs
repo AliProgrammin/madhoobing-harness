@@ -881,6 +881,8 @@ function cmdInit(positional, flags) {
   wantedSkills(flags);
   // Read before a file is copied in: a host folder here now holds the project's own files.
   const hostNames = wantedHosts(dir, flags);
+  const quarantine = Boolean(flags.quarantine || flags.untrusted);
+  const quarantined = quarantine ? quarantineInheritedAi(dir) : [];
   const template = path.join(templateRoot());
   const added = [];
   const skipped = [];
@@ -1010,6 +1012,25 @@ function cmdInit(positional, flags) {
   refreshTemplateSupport(dir);
   rememberMarketingAgreement(dir);
 
+  const scout = scoutRepo(dir, { quarantined });
+  writeScoutReport(dir, scout);
+  added.push(PATHS.scout);
+  const inheritedAiInstructions = scout.inheritedAi.filter((x) => x.kind === "ai-instructions").map((x) => x.path);
+  const inheritedAiWarning = !quarantine && inheritedAiInstructions.length
+    ? `inherited AI instruction files found: ${inheritedAiInstructions.join(", ")}. Review them against real code before trusting, or re-run with ./factory init --quarantine to move them into ${HOME}/inherited-ai/.`
+    : null;
+  const scoutSummary = {
+    file: PATHS.scout,
+    warnings: scout.warnings,
+    inheritedAi: scout.inheritedAi.length,
+    suspiciousComments: scout.suspiciousComments.length,
+    ghostCommits: scout.ghostCommits.length,
+    skippedTests: scout.skippedTests.length,
+    todoCount: scout.todoCounts.total,
+    truthSources: scout.truthSources.total,
+    summary: scout.summary,
+  };
+
   // The list is read back off the disk before it is printed. Init once named a skill under
   // "left alone" and deleted it in the same run, and the report is the reason nobody
   // noticed: a claim about a file that is never checked against the file is a check that
@@ -1030,10 +1051,16 @@ function cmdInit(positional, flags) {
 
   out(
     { status: "ok", command: "init", template: ACTIVE_TEMPLATE, project: dir, added, skipped: left, gitHooks, codexSkills, layout: layout(),
+      scout: scoutSummary,
+      ...(quarantined.length ? { quarantined } : {}),
+      ...(inheritedAiWarning ? { inheritedAiWarning } : {}),
       ...(codexNote ? { codexSkillsNote: codexNote } : {}),
       gitignore: ignore.state, ...(ignore.blocked?.length ? { boardIgnored: ignore.blocked } : {}),
       ...(warning ? { warning } : {}), ...(hookWarnings.length ? { hookWarnings } : {}), ...(gone.length ? { gone } : {}), next: { kind: ACTIVE_TEMPLATE === "marketing" ? "marketing-setup" : "adopt" } },
     `initialised ${dir}\n\n${added.map((f) => "  + " + f).join("\n")}\n\n${note}\n\n` +
+      (quarantined.length ? `quarantined into ${HOME}/inherited-ai/: ${quarantined.join(", ")}\n\n` : "") +
+      `scout: ${PATHS.scout} (${scout.summary})\n\n` +
+      (inheritedAiWarning ? `warning: ${inheritedAiWarning}\n\n` : "") +
       (gitHooks === "pending" ? `not a git repo yet - for the commit-msg warning run:\n  ${HOOKS_PATH_HINT}\n\n` : "") +
       (gitHooks === "kept-yours" ? "core.hooksPath already points elsewhere - yours, so it stays\n\n" : "") +
       hookWarnings.map((w) => `warning: ${w}\n\n`).join("") +

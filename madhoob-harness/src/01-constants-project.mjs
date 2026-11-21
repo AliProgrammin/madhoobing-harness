@@ -51,7 +51,7 @@ function templateRoot() {
 
 function selectTemplate(command, positional, flags) {
   const creating = command === "create" || command === "init";
-  const from = ["update", "uninstall"].includes(command) ? positional[0] : null;
+  const from = ["update", "uninstall", "scout"].includes(command) ? positional[0] : null;
   const root = creating ? null : findRoot(from || flags.project || process.cwd());
   const declared = root ? readConfig(root).template || "basic" : "basic";
   const listing = command === "skills" && (!positional[0] || positional[0] === "list");
@@ -168,6 +168,7 @@ const PATHS = {
   config: `${HOME}/config`,
   outbox: `${HOME}/state/outbox.jsonl`,
   targets: `${HOME}/targets/`,
+  scout: `${HOME}/scout.md`,
 };
 const TYPES = { feature: "F", bug: "B", chore: "C" };
 // The short steps of each kind of ticket, written into the ticket by `ticket new`.
@@ -216,7 +217,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "write", "no-write", "ack", "quarantine", "untrusted"].includes(name)) {
       flags[name] = true;
     } else if (name === "evidence") {
       const file = argv[++i];

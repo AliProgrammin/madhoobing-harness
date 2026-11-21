@@ -13,10 +13,16 @@ const HELP = {
       "Deletes .factory/ (the board, memory.md and artifacts), the ./factory shim, the hook, the settings, the skills and subagents that came from the harness, and the .agents/skills link when the harness made it. A file the project wrote is left alone: an AGENTS.md or CLAUDE.md with your own content keeps everything except the lines the harness added. Refuses without --force and prints what it would remove. Follow with init to put a current harness back.",
   },
   init: {
-    usage: "factory init [directory] [--template basic|marketing] [--with <skill,...>] [--hosts <host,...>]",
+    usage: "factory init [directory] [--template basic|marketing] [--with <skill,...>] [--hosts <host,...>] [--quarantine|--untrusted]",
     summary: "Add the harness to a repository that already exists.",
     detail:
-      "Writes AGENTS.md, memory.md, .claude/skills/, .claude/agents/, tickets/, milestones/ and the CLI, and links .agents/skills to ../.claude/skills so Codex lists the same skills. Never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and a skill folder that was already there stays even when the harness ships an optional skill of the same name. The only exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. It warns when a git hook cannot run: your own .githooks/pre-commit or a core.hooksPath that points elsewhere leaves the credentials guard off, and the hooks in .git/hooks stop running when core.hooksPath moves to .githooks. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+      "Writes AGENTS.md, memory.md, .claude/skills/, .claude/agents/, tickets/, milestones/ and the CLI, links .agents/skills to ../.claude/skills so Codex lists the same skills, and runs scout to write .factory/scout.md. Without --quarantine, never overwrites and never removes a file the project already has; anything present is left alone and listed as skipped, and inherited AI instruction files are flagged with a warning. With --quarantine (or --untrusted), moves existing untrusted AI instruction files (CLAUDE.md, AGENTS.md, .cursorrules, .cursor/rules/*, .github/copilot-instructions.md, .windsurfrules, .clinerules) into .factory/inherited-ai/ before scaffolding clean AGENTS.md and CLAUDE.md. The only other exception is ./factory, which has to point at the CLI just installed, and it is reported. The .gitignore is the one file it adds to: the board's text has to be trackable for the Stop hook to commit it, so the rules that keep the scratch state, your logins and captured images out are appended and nothing else in the file is changed. It warns when a git hook cannot run: your own .githooks/pre-commit or a core.hooksPath that points elsewhere leaves the credentials guard off, and the hooks in .git/hooks stop running when core.hooksPath moves to .githooks. Follow it with the adopt skill to map existing decisions and todos into tickets.",
+  },
+  scout: {
+    usage: "factory scout [directory] [--write|--no-write] [--ack] [--json]",
+    summary: "Run fast, zero-LLM brownfield trust checks and write .factory/scout.md.",
+    detail:
+      "Scans the repository (skipping .git, node_modules, .factory, dist, build, .next, vendor, .venv, and binary files) for five trust signals: inherited AI instruction files and hooks not owned by this harness; suspicious justification comments in source files plus TODO/FIXME/HACK/XXX counts; ghost commit hashes in changelogs and docs verified against git; skipped or disabled tests; and real runnable truth sources (CI workflows, schemas/migrations, build/test manifests). Writes .factory/scout.md by default unless --no-write is passed. When .factory/scout.md has warnings and the board has 0 done tickets, factory next surfaces a brownfield trust banner until you run factory scout --ack or move the first ticket to done.",
   },
   update: {
     usage: "factory update [directory] [--dry-run] [--hosts <host,...>]",
@@ -238,6 +244,8 @@ function main(argv) {
       return cmdCreate(positional, flags);
     case "init":
       return cmdInit(positional, flags);
+    case "scout":
+      return cmdScout(positional, flags);
     case "uninstall":
       return cmdUninstall(positional, flags);
     case "update":
