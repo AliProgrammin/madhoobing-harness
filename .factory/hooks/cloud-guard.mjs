@@ -46,6 +46,8 @@ try {
   config = fs.readFileSync(path.join(root, ".factory", "config"), "utf8");
 } catch {}
 const mode = config.match(/^mode:[ \t]*(\S+)/m)?.[1] || "local";
+const checksMode = (config.match(/^checks:[ \t]*(\S+)/m)?.[1] || "local").toLowerCase();
+const remoteCheck = (config.match(/^remote-check:[ \t]*(.+?)[ \t]*$/m)?.[1] || "").trim();
 const command = String(input.tool_input?.command || "");
 
 // The simple commands and heredocs that a shell line runs, each command as its words with the
@@ -318,6 +320,201 @@ if (fs.existsSync(path.join(root, REVIEW)) && parsed.commands.some((words) => {
     }) + "\n",
   );
   process.exit(0);
+}
+
+// When .factory/config sets `checks: remote`, refuse local tests, lint, type checks, builds,
+// and test stacks in EVERY mode (local and cloud, before and after handoff). Also guard
+// `git push` when the repository's own .githooks/pre-push runs local test/docker commands
+// without respecting `checks: remote`.
+if (checksMode === "remote") {
+  const REMOTE_BINS = new Set(["aws", "ssh", "kubectl", "gh", "curl", "terraform", "tofu", "cdk", "sam"]);
+  const PM_BINS = new Set(["npm", "pnpm", "yarn", "bun"]);
+  const PM_VALUE_FLAGS = new Set(["-C", "--dir", "--cwd", "--prefix", "--filter", "-F", "--workspace"]);
+  const NPX_VALUE_FLAGS = new Set(["-p", "--package", "-c", "--call", "--cache", "--userconfig"]);
+  const GIT_VALUE_FLAGS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
+  const DOCKER_COMPOSE_VALUE_FLAGS = new Set(["-f", "--file", "-p", "--project-name", "--env-file", "--profile", "--project-directory"]);
+  const LOCAL_SCRIPT_RE = /^(?:t|(?:test|build|lint|typecheck|type-check|check|check-types|e2e|coverage|dev|start)(?:[:_-].*)?)$/;
+  const LOCAL_EXEC_BINS = new Set([
+    "vitest", "jest", "mocha", "ava", "playwright", "cypress",
+    "tsc", "eslint", "biome", "oxlint", "turbo",
+    "pytest", "mypy", "ruff", "flake8", "rspec", "phpunit",
+  ]);
+  const PYTHON_MOD_BINS = new Set(["pytest", "unittest", "mypy", "ruff", "flake8"]);
+  const remoteCheckCommands = remoteCheck
+    ? parseShell(remoteCheck).commands.map((c) => program(c)).filter((c) => c.length)
+    : [];
+
+  const stripLeadingFlags = (args, valueFlags) => {
+    let i = 0;
+    while (i < args.length) {
+      if (args[i] === "--") { i++; break; }
+      if (valueFlags.has(args[i]) && i + 1 < args.length) { i += 2; continue; }
+      if (args[i].startsWith("-")) { i++; continue; }
+      break;
+    }
+    return args.slice(i);
+  };
+
+  const matchesRemoteCheck = (words, w) => {
+    if (!remoteCheck) return false;
+    const raw = words.join(" ");
+    const norm = w.join(" ");
+    if (raw === remoteCheck || raw.startsWith(remoteCheck + " ")) return true;
+    if (norm === remoteCheck || norm.startsWith(remoteCheck + " ")) return true;
+    return remoteCheckCommands.some(
+      (rc) => w.length >= rc.length && rc.every((tok, idx) => w[idx] === tok),
+    );
+  };
+
+  const isBlockedLocalBinary = (args) => {
+    if (!args.length) return false;
+    const bin = path.basename(args[0]);
+    if (LOCAL_EXEC_BINS.has(bin)) return true;
+    if (bin === "next") {
+      const sub = args.slice(1).find((a) => !a.startsWith("-"));
+      return !sub || sub === "build" || sub === "dev" || sub === "start" || sub === "lint";
+    }
+    if (bin === "vite") {
+      const sub = args.slice(1).find((a) => !a.startsWith("-"));
+      return !sub || sub === "build" || sub === "dev" || sub === "preview";
+    }
+    if (bin === "go") {
+      const sub = args.slice(1).find((a) => !a.startsWith("-"));
+      return sub === "test" || sub === "build";
+    }
+    if (bin === "cargo") {
+      const sub = args.slice(1).find((a) => !a.startsWith("-"));
+      return sub === "test" || sub === "build" || sub === "check";
+    }
+    if (bin === "mvn" || bin === "mvnw" || bin === "gradle" || bin === "gradlew") {
+      return args.slice(1).some((a) => !a.startsWith("-") && (a === "test" || a.endsWith(":test")));
+    }
+    if (bin === "python" || bin === "python3") {
+      for (let i = 1; i < args.length; i++) {
+        if (args[i] === "-m" && args[i + 1]) return PYTHON_MOD_BINS.has(args[i + 1]);
+        if (!args[i].startsWith("-")) break;
+      }
+      return false;
+    }
+    if (bin === "docker") {
+      const rest = args.slice(1);
+      const sub = rest.find((a) => !a.startsWith("-"));
+      if (sub === "build") return true;
+      if (sub === "buildx") {
+        const idx = rest.indexOf("buildx");
+        return rest.slice(idx + 1).find((a) => !a.startsWith("-")) === "build";
+      }
+      if (sub === "compose") {
+        const idx = rest.indexOf("compose");
+        const after = stripLeadingFlags(rest.slice(idx + 1), DOCKER_COMPOSE_VALUE_FLAGS);
+        return after[0] === "up";
+      }
+      return false;
+    }
+    if (bin === "docker-compose") {
+      const after = stripLeadingFlags(args.slice(1), DOCKER_COMPOSE_VALUE_FLAGS);
+      return after[0] === "up";
+    }
+    return false;
+  };
+
+  const isLocalCheckCommand = (words) => {
+    const w = program(words);
+    if (!w.length) return false;
+    const bin = path.basename(w[0]);
+    if (matchesRemoteCheck(words, w)) return false;
+    if (REMOTE_BINS.has(bin)) return false;
+    if (bin === "factory") return false;
+    if (bin === "node" && w[1] && /(?:^|\/)(?:\.factory\/cli|factory)\.mjs$/.test(w[1])) return false;
+    if (bin === "npx" || bin === "pnpx" || bin === "bunx") {
+      const target = stripLeadingFlags(w.slice(1), NPX_VALUE_FLAGS);
+      if (!target.length) return false;
+      const pkg = target[0].replace(/^@[^/]+\//, "").replace(/@[^@]+$/, "");
+      return isBlockedLocalBinary([pkg, ...target.slice(1)]);
+    }
+    if (PM_BINS.has(bin)) {
+      const rest = stripLeadingFlags(w.slice(1), PM_VALUE_FLAGS);
+      if (!rest.length) return false;
+      const sub = rest[0];
+      if (sub === "run" || sub === "run-script") {
+        const script = stripLeadingFlags(rest.slice(1), PM_VALUE_FLAGS)[0];
+        return Boolean(script && LOCAL_SCRIPT_RE.test(script));
+      }
+      if (sub === "exec" || sub === "dlx" || (bin === "bun" && sub === "x")) {
+        const target = stripLeadingFlags(rest.slice(1), NPX_VALUE_FLAGS);
+        return isBlockedLocalBinary(target);
+      }
+      if (LOCAL_SCRIPT_RE.test(sub)) return true;
+      return isBlockedLocalBinary(rest);
+    }
+    return isBlockedLocalBinary(w);
+  };
+
+  const isGitPushWithoutBypass = (words) => {
+    const w = program(words);
+    if (!w.length || path.basename(w[0]) !== "git") return false;
+    const rest = stripLeadingFlags(w.slice(1), GIT_VALUE_FLAGS);
+    if (rest[0] !== "push") return false;
+    if (rest.slice(1).includes("--no-verify")) return false;
+    if (words.some((tok) => tok === "SKIP_GATE=1")) return false;
+    if (/(?:^|[\s;&|()])SKIP_GATE=1(?=$|[\s;&|()])/.test(command)) return false;
+    return true;
+  };
+
+  const prePushRunsLocalChecks = () => {
+    const hookPath = path.join(root, ".githooks", "pre-push");
+    if (!fs.existsSync(hookPath)) return false;
+    let text = "";
+    try {
+      text = fs.readFileSync(hookPath, "utf8");
+    } catch {
+      return false;
+    }
+    const activeLines = text.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    const hasLocalCmd = /\b(?:npm|pnpm|yarn|vitest|jest|pytest|docker(?:-compose)?|cargo)\b|\bgo\s+test\b/.test(activeLines);
+    if (!hasLocalCmd) return false;
+    const respectsRemote = /checks:/i.test(activeLines) && /\bremote\b/i.test(activeLines);
+    return !respectsRemote;
+  };
+
+  if (parsed.commands.some(isLocalCheckCommand)) {
+    if (mode === "cloud") {
+      const outbox = path.join(root, ".factory", "state", "outbox.jsonl");
+      fs.mkdirSync(path.dirname(outbox), { recursive: true });
+      fs.appendFileSync(outbox, JSON.stringify({ kind: "refused", command, rule: "checks: remote", at: new Date().toISOString() }) + "\n");
+    }
+    process.stdout.write(
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason:
+            "This project sets checks: remote in .factory/config. Do not run tests, lint, type checks, builds, or local stacks on this laptop. Run them remotely instead" +
+            (remoteCheck ? `: ${remoteCheck}.` : " (for example AWS CodeBuild, staging, or CI)."),
+        },
+      }) + "\n",
+    );
+    process.exit(0);
+  }
+
+  if (parsed.commands.some(isGitPushWithoutBypass) && prePushRunsLocalChecks()) {
+    if (mode === "cloud") {
+      const outbox = path.join(root, ".factory", "state", "outbox.jsonl");
+      fs.mkdirSync(path.dirname(outbox), { recursive: true });
+      fs.appendFileSync(outbox, JSON.stringify({ kind: "refused", command, rule: "checks: remote pre-push", at: new Date().toISOString() }) + "\n");
+    }
+    process.stdout.write(
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason:
+            `This project sets checks: remote in .factory/config, and its .githooks/pre-push runs checks on this laptop. Run the remote check first (${remoteCheck || "AWS/CodeBuild/CI"}), then push with SKIP_GATE=1 git push or git push --no-verify.`,
+        },
+      }) + "\n",
+    );
+    process.exit(0);
+  }
 }
 
 // Did this session print the handoff line? Before it the user is at the keyboard and is the

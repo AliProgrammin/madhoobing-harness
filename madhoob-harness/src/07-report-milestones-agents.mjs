@@ -779,8 +779,37 @@ function cmdGoalDone(root, positional) {
 // says what exited 0, on which commit, in which tree. The user chose this on 2026-09-12
 // (D105) after the M10 reminder found no trusted anchor at all.
 function cmdVerifyRun(root, positional, flags) {
-  const commands = positional.map((c) => String(c).trim()).filter(Boolean);
+  const cfg = readConfig(root);
+  const checksMode = String(cfg.checks || "local").trim().toLowerCase();
+  const remoteCheck = String(cfg["remote-check"] || "").trim();
+  let commands = positional.map((c) => String(c).trim()).filter(Boolean);
+  let remote = Boolean(flags.remote);
+
+  if (checksMode === "remote") {
+    if (!commands.length && remoteCheck) {
+      commands = [remoteCheck];
+      remote = true;
+    } else if (commands.length && !remote) {
+      const isRemoteCommand = (cmd) => {
+        if (remoteCheck && (cmd === remoteCheck || cmd.startsWith(remoteCheck + " "))) return true;
+        return /^(?:aws|gh|ssh|kubectl)\s/.test(cmd);
+      };
+      if (commands.every(isRemoteCommand)) {
+        remote = true;
+      } else {
+        const hintCmd = remoteCheck ? `${FACTORY} verify run` : `${FACTORY} verify run --remote "<cmd>"`;
+        const msg = remoteCheck
+          ? `This project sets checks: remote. Run your remote test command with ${FACTORY} verify run --remote "<cmd>", or run ${FACTORY} verify run (${remoteCheck}).`
+          : `This project sets checks: remote. Run your remote test command with ${FACTORY} verify run --remote "<cmd>".`;
+        fail("remote-checks-only", msg, { command: hintCmd });
+      }
+    }
+  }
+
   if (!commands.length) {
+    if (checksMode === "remote") {
+      fail("bad-args", `This project sets checks: remote. Set remote-check: <cmd> in .factory/config or run: ${FACTORY} verify run --remote "<cmd>"`, { command: "factory help verify" });
+    }
     fail("bad-args", `name the checks to run: ${FACTORY} verify run "npm test" "npm run typecheck"`, { command: "factory help verify" });
   }
   // The default name carries the second and the pid, so two runs in one minute keep both
@@ -797,16 +826,18 @@ function cmdVerifyRun(root, positional, flags) {
     fail("not-a-repository", "verify run needs a git repository with at least one commit; the receipt names the commit it tested", { command: "git log -1" });
   }
   // A heavy check waits its turn before anything is measured, so the receipt names the tree
-  // the checks really ran on.
+  // the checks really ran on. Remote checks run off-machine, so they skip the local heavy lock.
   const heavy = Boolean(flags.heavy);
-  const lockWaitMs = heavy ? takeHeavyLock(root, commands.join(" && ")) : 0;
+  const lockWaitMs = heavy && !remote ? takeHeavyLock(root, commands.join(" && ")) : 0;
   const revision = git("rev-parse", "HEAD").stdout.trim();
   // The tree is measured before the checks run, so a build output cannot change the answer.
   const status = git("status", "--porcelain", "--untracked-files=all").stdout || "";
   const worktree = status.trim()
     ? crypto.createHash("sha256").update(status).update(git("diff", "HEAD").stdout || "").digest("hex")
     : "clean";
-  const environment = `${os.platform()} ${os.release()} ${os.arch()} node ${process.version}`;
+  const environment = remote
+    ? `remote (triggered from ${os.platform()} ${os.release()} ${os.arch()} node ${process.version})`
+    : `${os.platform()} ${os.release()} ${os.arch()} node ${process.version}`;
   const startedAt = new Date();
   const checks = [];
   for (const command of commands) {
@@ -832,6 +863,7 @@ function cmdVerifyRun(root, positional, flags) {
     startedAt: startedAt.toISOString(),
     durationMs: Date.now() - startedAt.getTime(),
     heavy,
+    ...(remote ? { remote: true } : {}),
     lockWaitMs,
     checks,
     attestation: "executed",

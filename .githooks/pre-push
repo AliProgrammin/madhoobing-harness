@@ -10,12 +10,20 @@
 # All the reading is in .factory/hooks/verify-reminder.mjs, which the Stop hook runs too.
 # This file only says "a push is a boundary".
 set -u
-hook="$(git rev-parse --show-toplevel)/.factory/hooks/verify-reminder.mjs"
+top="$(git rev-parse --show-toplevel)"
+hook="$top/.factory/hooks/verify-reminder.mjs"
 [ -f "$hook" ] && command -v node >/dev/null 2>&1 && node "$hook" --push
+cfg="$top/.factory/config"
+if [ -f "$cfg" ] && grep -qE '^checks:[[:space:]]*remote([[:space:]]|$)' "$cfg"; then
+  remote_cmd="$(awk '/^remote-check:[ \t]*/{sub(/^remote-check:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit}' "$cfg")"
+  if [ -n "$remote_cmd" ]; then
+    printf 'factory: checks: remote is active - run remote check: %s\n' "$remote_cmd" >&2
+  fi
+fi
 # Only the harness repository has this file. There a push is also the moment a half release
 # leaves the machine, so the hook prints what `node madhoob-harness/scripts/release.mjs
 # --check` finds: a shipped file with no new version, or a stale mirror, bundle, lock or note.
-release="$(git rev-parse --show-toplevel)/madhoob-harness/scripts/release.mjs"
+release="$top/madhoob-harness/scripts/release.mjs"
 if [ -f "$release" ] && command -v node >/dev/null 2>&1; then
   found="$(node "$release" --check 2>&1)" || printf '%s\n' "$found" >&2
 fi

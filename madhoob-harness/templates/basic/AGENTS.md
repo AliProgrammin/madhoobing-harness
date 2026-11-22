@@ -1,6 +1,6 @@
 # Working Agreement
 
-`factory update` replaces this file. Read project rules in `.factory/project.md` and add new ones there.
+`factory update` replaces this file. Put project rules in `.factory/project.md`.
 
 @.factory/project.md
 
@@ -38,8 +38,6 @@ When the user says stop, run `./factory pause` and stop. Never run it to end a p
 `.factory/config` sets `mode: local` or `mode: cloud`. `deploy: staging` allows only project staging.
 
 ## Questions and defaults
-This section is the one rule for questions.
-
 - Before handoff, record questions, do other goal work, ask in one batch, and stop.
 - After handoff, the user is gone. Do not stop to ask.
 - "Decide yourself" or "I go to sleep" from the user holds for the rest of the session.
@@ -84,7 +82,7 @@ with the same brief. Then do the work yourself and say so. A stopped agent does 
 goal: only the user's word or `./factory pause` does.
 
 ## Pipeline and quality
-Touch only what the task needs, with minimum code. Ship working logic end to end, with no stubs.
+Touch only what the task needs. Ship working logic end to end, with no stubs.
 Keep related surfaces in sync.
 
 For unclear behavior, hard-to-reverse choices, external state, or security, run the full cycle:
@@ -125,6 +123,7 @@ say so. For an old failure, list it under
 Credentials grant access. They do not grant scope. Never change external state outside the ticket.
 
 ## Machine load
+- With `checks: remote` in `.factory/config`, run tests, lint, type checks and builds remotely, never on this machine.
 - Run checks under `nice`. Cap the test workers.
 - When the dev or staging environment
   can run it, run it there.

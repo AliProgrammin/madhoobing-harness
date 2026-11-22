@@ -13,4 +13,6 @@
 #               beside README* and docs/.
 # hosts: claude, codex   the agent hosts this project wires. create, init and update write it.
 # review-gates: on   enable the in-review lane and review-gate pause hints (default: off, 3-lane flow).
+# checks: remote   never run tests, lint, type checks, builds or test stacks on this laptop; run them remotely (AWS, CodeBuild, staging, CI).
+# remote-check: <command>   the remote check command (for example an AWS CodeBuild or CI trigger) that ./factory verify run uses when checks: remote is set.
 mode: local
