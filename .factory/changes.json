@@ -2,6 +2,16 @@
   "version": 1,
   "entries": [
     {
+      "id": "F115",
+      "title": "Harness-level checks: remote enforcement in cloud-guard, verify run, config, AGENTS.md, and Agentic-lab pre-push",
+      "behavior": "Added harness-level checks: remote (+ optional remote-check: <cmd>) in .factory/config: cloud-guard denies local tests/lint/typecheck/build/Docker and unsafe local-test git pushes, verify run enforces --remote or runs remote-check, pre-push skips local laptop gates when checks: remote is set, rolled out v60 to all 8 active projects, and enabled checks: remote in Agentic-lab so git push skips local tests cleanly",
+      "where": "Live on all 9 repos (v60) and Agentic-lab",
+      "status": "live",
+      "date": "2026-11-22",
+      "reported": true,
+      "session": ""
+    },
+    {
       "id": "F114",
       "title": "Brownfield trust: ./factory scout, init --quarantine, Verify Before Trusting adopt, v59 rollout, and desktop app install",
       "behavior": "Added ./factory scout, ./factory init --quarantine, automatic brownfield trust banner in ./factory next, Verify Before Trusting in adopt and verify, rolled out v59 to all 8 active projects with beyon-cyber wired into the 6 Beyon projects, and packaged + installed the signed Harness desktop app to /Applications/Harness.app",

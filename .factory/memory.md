@@ -133,6 +133,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D194 2026-11-17 - No desk: the report says what was finished
 - D195 2026-11-18 - No code in a Bash heredoc
 - D196 2026-11-20 - Audit overhaul: 5-phase harness, Changes feed, Lean Tasks, Harness Plannotator
+- D197 2026-11-22 - Remote checks enforcement: checks: remote in .factory/config
 
 ## Entries
 
@@ -827,6 +828,10 @@ The user asked on 2026-11-18 for a rule in the agreement: never put code in a Ba
 ### D196 - 2026-11-20 - Audit overhaul: 5-phase harness, Changes feed, Lean Tasks, Harness Plannotator
 
 User approved the full 5-phase overhaul on 2026-11-20: (1) fix compaction cap, tunnel stop-hook bug, cloud-guard/block-rm-var false blocks, CLAUDE.md/profile drift, codex double scan, red UI checks, watch.ts polling; (2) auto What Changed feed (.factory/changes.md + JSON + Stop hook + UI) and Lean Tasks (start/done compound flow, 3-lane default, conflict-free memory, auto-cleanup); (3) shrink AGENTS.md <= 8 KB and 16->4 core skills; (4) built-in Harness Plannotator (Lavish cards + Mermaid + architecture diagrams + inline comments, native app + standalone server) and per-project Browser fix; (5) split factory.mjs monolith and build-time bundle. Defaults taken: start Phase 1 first, keep per-project embedded browser alongside top-bar default-browser switch.
+
+### D197 - 2026-11-22 - Remote checks enforcement: checks: remote in .factory/config
+
+User requested 2026-11-22 after Agentic-lab ran pre-push local tests/Docker on the laptop: add harness-level checks: remote (+ optional remote-check: <cmd>) in .factory/config. cloud-guard.mjs blocks local test/lint/typecheck/build/docker-up commands and local-test git pushes, verify run enforces --remote or runs remote-check, and pre-push skips local laptop gates when checks: remote is set.
 
 # Try it yourself
 

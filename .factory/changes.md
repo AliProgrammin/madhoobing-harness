@@ -2,6 +2,7 @@
 
 ## Latest changes
 
+- **Harness-level checks: remote enforcement in cloud-guard, verify run, config, AGENTS.md, and Agentic-lab pre-push** (live - Live on all 9 repos (v60) and Agentic-lab): Added harness-level checks: remote (+ optional remote-check: <cmd>) in .factory/config: cloud-guard denies local tests/lint/typecheck/build/Docker and unsafe local-test git pushes, verify run enforces --remote or runs remote-check, pre-push skips local laptop gates when checks: remote is set, rolled out v60 to all 8 active projects, and enabled checks: remote in Agentic-lab so git push skips local tests cleanly (2026-11-22)
 - **Brownfield trust: ./factory scout, init --quarantine, Verify Before Trusting adopt, v59 rollout, and desktop app install** (live - Live on /Applications/Harness.app and all 9 harness repos (v59)): Added ./factory scout, ./factory init --quarantine, automatic brownfield trust banner in ./factory next, Verify Before Trusting in adopt and verify, rolled out v59 to all 8 active projects with beyon-cyber wired into the 6 Beyon projects, and packaged + installed the signed Harness desktop app to /Applications/Harness.app (2026-11-21)
 - **Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests** (built - Local repo (harness v58)): Split factory.mjs into 11 modules under madhoob-harness/src/ (max 1,181 lines) with deterministic build-cli.mjs, stopped tracking 591 duplicate bundle files via automatic sync:harness, and sped up madhoob-harness npm test to 49s (731/731 pass) (2026-11-20)
 - **Built-in Harness Plannotator with Mermaid, architecture diagrams, and inline comments (app + standalone)** (built - Local repo and web build (desktop app waits for user go)): Built-in Harness Plannotator works natively in the Harness App Review tab and standalone via ./factory review + ./factory diagram, with Lavish cards, decision pickers, local Mermaid pan/zoom, architecture SVG/PNG zoom, and inline comments saved to .review.json (2026-11-20)
@@ -14,6 +15,7 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| Harness-level checks: remote enforcement in cloud-guard, verify run, config, AGENTS.md, and Agentic-lab pre-push | live | Live on all 9 repos (v60) and Agentic-lab |
 | Brownfield trust: ./factory scout, init --quarantine, Verify Before Trusting adopt, v59 rollout, and desktop app install | live | Live on /Applications/Harness.app and all 9 harness repos (v59) |
 | Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests | built | Local repo (harness v58) |
 | Built-in Harness Plannotator with Mermaid, architecture diagrams, and inline comments (app + standalone) | built | Local repo and web build (desktop app waits for user go) |

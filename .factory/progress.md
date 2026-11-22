@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-11-22 20:05 - goal done
+A session finished its goal: Shipped v60 checks: remote enforcement across all 9 repos and enabled it in Agentic-lab
+
+## 2026-11-22 20:05
+You asked for: Fix remote testing and git push at harness level so agents test in AWS and never run local tests on the laptop
+- Live on all 9 repos (v60): .factory/config now supports checks: remote and remote-check: <cmd>. When checks: remote is on, cloud-guard blocks local tests/lint/typecheck/builds/Docker and blocks plain git push if a custom pre-push hook would run local tests; ./factory verify run enforces --remote or executes remote-check; and AGENTS.md carries the rule while staying under 8 KB (7,987 bytes)
+- Live in Agentic-lab: updated to v60, set checks: remote in .factory/config, and updated .githooks/pre-push to skip the local Postgres/MinIO/test gate when checks: remote is active so git push works immediately without touching the laptop
+
 ## 2026-11-21 20:34 - goal done
 A session finished its goal: Shipped v59 brownfield trust, rolled out to 8 active projects with beyon-cyber rules, packaged and installed signed Harness.app
 
