@@ -55,6 +55,17 @@ Superseded by: D163
 
 Superseded by: D165
 
+### D012 - 2026-08-05 - The CLI never hardcodes judgement about a project
+
+**The CLI never hardcodes judgement about a project.** It reports the state of the
+  board and hands back an instruction telling the agent what to weigh. It does not inspect source,
+  scan for known filenames, or guess what a project is. A heuristic list of "legacy work files"
+  (`TODO.md`, `ROADMAP.md`, `adr/` ...) was built into `next` and then removed for this reason:
+  the CLI is feedback for the agent, and the agent does the judging. Anything the harness wants an
+  agent to consider belongs in a `hint`, in AGENTS.md, or in a skill, never in a lookup table.
+
+Superseded by: D199
+
 ### D015 - 2026-08-05 - Nothing is installed globally
 
 **Nothing is installed globally.** `create` and `init` copy the CLI into the project
@@ -232,6 +243,12 @@ The user asked on 2026-09-07 that the icon inside the app matches the new octopu
 
 Superseded by: D080
 
+### D081 - 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
+
+On 2026-09-07 the user chose no named users yet: the colleague signs in with the user's password and works in the user's orbit session on the runner, under the user's Claude login. Named users scoped to one project and a tab per person are parked until the user asks. The setup itself must be proved working first, which M8 did.
+
+Retired: 2026-11-25 - Cloud runner was destroyed (D113)
+
 ### D082 - 2026-09-07 - The runner ships Orbit to production on the user's ship
 
 Decided 2026-09-07. The session on the runner builds Orbit's image and restarts the ECS services in orbit-prod when the user says ship on a ticket, through the instance role factory-runner-role and nothing else. Production is built from the branch factory-door until it merges into main; the user pushes it from the orbit-qa worktree. Every deploy tags the image with the commit and as latest, so a rollback is a retag of an older image as latest and a restart. An image rollback does not undo a database migration.
@@ -319,6 +336,18 @@ Retired: 2026-11-13 - Its rule is merged into the new entry that superseded D095
 After the marketing template implementation and verification, create /Users/alihussain/Desktop/marketing from that template. Keep it company-neutral and ready for setup through grilling. Do not configure a company or provider account.
 
 Retired: 2026-11-13 - It was a one-time task, and the workspace exists as Desktop/my-marketing.
+
+### D098 - 2026-09-10 - Cloud Claude launchers use bypass mode
+
+The user requests bypass-permissions mode, not auto mode, for ccw, ccp, and yas on the existing cloud Harness runner. Preserve their separate account profiles, credentials, and running sessions. This changes launcher permissions only, not AWS access or project deployment scope.
+
+Retired: 2026-11-25 - Cloud runner was destroyed (D113)
+
+### D101 - 2026-09-11 - Cloud Harness lists only Orbit
+
+The user requests only /home/ubuntu/projects/orbit in the cloud Harness list. Hide factory-todo, harness-proof-cloud, madhoobdev, madhoobing-harness, orbit-C016, and todolist. Preserve all folders and agent services. A later explicit add can restore a hidden project.
+
+Retired: 2026-11-25 - Cloud runner was destroyed (D113)
 
 ### D102 - 2026-09-11 - Milestone filters before named scopes
 
@@ -422,6 +451,14 @@ Superseded by: D125
 
 Superseded by: D125
 
+### D125 - 2026-10-20 - Octa Harness showcase film
+
+2026-10-20, all film decisions in one place. A 50 s narrated showcase of Octa Harness for LinkedIn and X, in the user's cloned Higgsfield voice Ali-voice-v2. Contrast: a native agent in grey, then Octa Harness in colour. Show outcomes only, never the mechanism: no file paths, CLI commands, hook text or skill file format. No 'built in my free time', no personal name, no host count. Real logos of Claude Code, Codex, OpenCode, Cursor, Pi and Gemini CLI show as supported, by the user's choice, after being told only the first three work today. The usage-limit hand-off merges into the switch-agents beat. End card: 'You direct. Agents build. Octa Harness.' with the six logos. Replaces D116-D124.
+
+Supersedes: D116
+
+Retired: 2026-11-25 - One-time Octa Harness showcase film decisions already shipped
+
 ### D128 - 2026-10-20 - Usage-limit hand-off plan approved
 
 2026-10-20: user approved the F053 plan and asked to keep it simple. Phase 1 (F053): factory session limited frees the session's tickets at once with a Hand-off note; Claude Code StopFailure, Codex log and OpenCode session.error adapters; a woken limited session does not take the ticket back. Phase 2 (F055): an ordered backup-agents list in the app, same agent on another account first; nudge a live backup or start one; if all are limited, wait and resume at the earliest reset. Plan page: .factory/plans/F053-usage-limit-handoff.html
@@ -433,6 +470,14 @@ Retired: 2026-11-13 - It was a plan approval; F053 and F055 are done, and D126 a
 The audit covers all projects. Fixes go only to Madhoobing-harness and the 8 projects in the harness app. Other projects are audited only. Source: the user's Lavish comments on the Agent Setup Audit v4, 3 Nov 2026.
 
 Superseded by: D135
+
+### D134 - 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
+
+Agent misbehavior gets a fix in the agreement or a skill, not in a deny-hook (D007: a PreToolUse hook against sleep polls was rejected as not needed). The Agent Setup Audit fixes follow the same rule: no cloud-guard change (H11), no strict gate (H5), no global hooks (K1, K2). Proof before ready (check D) is an AGENTS.md rule that verify checks. Source: the user's Lavish comments on the Agent Setup Audit v5, 3 Nov 2026.
+
+Supersedes: D007
+
+Retired: 2026-11-25 - Replaced by the updated hard-gates decision covering cloud-guard.mjs v56-v60
 
 ### D135 - 2026-11-03 - Agent setup audit: scope, order and rollout
 
@@ -458,17 +503,79 @@ Supersedes: D136
 
 Superseded by: D138
 
+### D138 - 2026-11-04 - Agent setup audit: scope, order, rollout, speed and the v27 install
+
+Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches; AGENTS.md imports it; update never overwrites an edited AGENTS.md but names the extra lines to move; it keeps the Next.js block that next dev writes. Speed comes first: always on are only the project.md split, three short rules (a bent limit is a question, a warning is never cut, list the proof before ready) and the target loop when a milestone sets a target. red-team-review, with the repo trust check, ships in every project but only the user starts it (/red-team-review); the harness and agents never start it. judge runs only as the score command of a target the user set. One heavy build at a time applies only with --heavy. Order: M15 (audit) first, then hill-climb goals. Milestone A may extend engine.mjs; that is not a new hook. Clean-up packs client work into local zips; nothing goes to GitHub. Milestone A open questions take the recommended defaults: all 6 tickets, push until met or plateau or run cap, plateau 5 runs, judges are runtime subagents plus Codex when installed, remote VMs parked. Source: the user's answers, 3 Nov 2026. Default taken by the agent (reversible): in the instruction priority list, .factory/project.md ranks below product decisions in memory and above the general harness rules. 2026-11-04: the user said go to rebuild and reinstall the Harness app with harness version 27 (meets D114). The F063 rollout covers only beyonway-surf for now; the other 7 projects wait.
+
+Supersedes: D137
+
+Retired: 2026-11-25 - Completed one-time v27 audit rollout plan
+
+### D140 - 2026-11-08 - Agent speed plan H1-H5 approved
+
+On 2026-11-08 the user approved the agent speed plan (.factory/plans/agent-speed-feedback.html), from the orlan-claude feedback. Keep the rule of D104: speed never weakens proof, and independent verification stays at high-risk and integration boundaries. The 5 changes: H1 memory retire and an archive; H2 a shipped parallel-agents skill and ./factory slot take; H3 a heavy: setting in .factory/config, default 1, with a lock for each machine; H4 a Known red checks section in project.md; H5 cheap e2e runs (reuse a running stack, run the specs of the changed surface, full suite at a boundary) and clean-up: an agent stops each container, server and process it started when its ticket or session ends, a shared stack stays up until the last user, and container names start with the agent's slot. The user approved the plan without answering the 4 questions, so the recommended answers hold: keep the cap at 120, the skill and the slot command, heavy default 1, version 29 goes to the harness, then orlan-claude and Agentic-lab after a hand check of their uncommitted harness files. The other 6 projects wait.
+
+Supersedes: D104
+
+Retired: 2026-11-25 - Completed one-time H1-H5 speed plan (v29)
+
 ### D142 - 2026-11-08 - The full e2e runs on the laptop, in the machine queue, and closes after
 
 2026-11-08: the user wants the full e2e suite to run on the laptop and the stack to close after the run. It must wait its turn with the heavy checks of the other projects on the laptop. So an agent runs the stack start, the full e2e and the stack stop as one ./factory verify run --heavy command. While it waits, it runs the light checks and continues other work. Applies to every harness project from version 30.
 
 Superseded by: D143
 
+### D144 - 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
+
+On 2026-11-09, after read-only audits of 15 projects, the user chose: (1) plan a harness clean-up mechanism with all 3 parts - ./factory audit (a read-only report), a prune command for old local proof files, and an agreement rule that a ticket that retires a feature also removes its code; (2) add the video idea (Ben Holmes, Warp): grade a sample of past sessions against rubrics and propose skill fixes as tickets; (3) do the project clean-ups now: free disk (show the list first), close stale tickets (the user approves the list), open tickets to remove retired code in orlan and Agentic-lab, commit the half-applied harness updates in atlas, cg-dev and igrafx; (4) archive blueprism-port, factory-todo and marketing-research to an Archive folder, delete nothing. Why: the audits found most decay in the agent setup (stale tickets, retired features in code, 58 GB of old proof files, uncommitted harness updates), and nothing in the harness checks for it.
+
+Retired: 2026-11-25 - Completed one-time codebase hygiene plan
+
+### D146 - 2026-11-12 - Plans and explanations are reviewed in Plannotator, one address per review
+
+On 2026-11-12 the user chose Plannotator in place of Lavish for the harness skill plan-review: 'i want everything in 1 localhost ... lets make it as the skill instead of lavish'. Rules: (1) all pages of one review open in ONE Plannotator session at one fixed port (4390, then 4391 to 4399 when busy), never one session per page. (2) The page is a short markdown plan by default, or a visual page made with the visual-explainer skill when a picture explains it better. The user's standard for a page: understood in about 10 seconds, big pictures and few words. (3) The command is 'plannotator annotate <files> --gate --json' with PLANNOTATOR_SHARE=disabled. No Plannotator Inbox, no plugin, no hook. The server runs only during a review. (4) The harness installs nothing: when the plannotator binary is missing, the skill names the install command and hands over the file path. (5) Lavish, the codex-lavish hook and the Lavish panel of the app go away in the same change or a follow-up ticket. Why: the user did not like how pages explained things in Lavish, the Lavish poll broke 5 times in one week, and Plannotator also reviews markdown and diffs. Measured: Lavish 49 MB and Plannotator 117 MB, only while a review is open.
+
+Supersedes: D027
+
+Retired: 2026-11-25 - Replaced by built-in Harness review server (./factory review) in D196 (v58)
+
+### D147 - 2026-11-12 - Harness repair and speed plan approved
+
+On 2026-11-12 the user approved the plan in one Plannotator review (4 pages: harness-vs-plain, harness-upgrade, the editor mock editor-a-changes, forge-vs-madhoob). The user chose no option in the page decisions, so the page defaults are the plan: (1) the 8 changes in the page order - questions do not stop work and the stop hook sends a macOS notification (harness level, no app needed, the user's words: 'can we keep them at harness level'), a working result on day one, the agent tries before it hands a step over, done means seen working, less record keeping, the stop hook pushes only when it helps, tickets side by side with a claim guard, plain words and a real README; (2) six steps: today (memory cap as a warning, downgrade guard, Chrome off by default, app reinstall), safe releases, speed and behavior, true record, the rest, roll out and measure again; (3) one harness version per step, rolled to orlan-claude and Agentic-lab first, my-marketing last with a folder copy; (4) the editor of mock A with change tracking is built after the 8 changes. Each bug gets a test that fails first. The plan pages are in .factory/plans/.
+
+Retired: 2026-11-25 - Completed one-time v34-v39 repair plan
+
+### D150 - 2026-11-12 - Version 39 goes to every active project and into the installed app
+
+On 2026-11-12 the user said: update all and install the new version. Scope: the 9 active projects (Agentic-lab, orlan-claude, docker-manged-agent, igrafx-trial, beyonway-surf, atlas-platform, cg-dev, orlan-codex, my-marketing) and the app in /Applications. The archived projects stay as they are. Why: the agents in the old projects did not know the try-first rule and asked for a browser extension.
+
+Retired: 2026-11-25 - Completed one-time v39 rollout
+
+### D151 - 2026-11-12 - Plannotator plans open in the Clean look, with no dialog
+
+On 2026-11-12 the user chose Clean for 'Choose how plans look' and wants it always. Plannotator keeps the choice in cookies of the localhost host, so the app browser sets these cookies itself. Why: the dialog came back in the app browser and stopped the review.
+
+Retired: 2026-11-25 - External Plannotator cookies are obsolete after built-in ./factory review (D196)
+
 ### D152 - 2026-11-12 - The Files editor shows an uncommitted edit as agent unknown
 
 Git records no agent for an edit before commit, and the board records no file per ticket. So the Changes view groups uncommitted files under 'Agent unknown'. Committed changes group by the ticket id at the start of the commit subject, or by git author. Default taken by the M20 build on 2026-11-12; change it only with a real record of which session wrote which file.
 
 Superseded by: D154
+
+### D159 - 2026-11-13 - Plan approved: a smaller harness that keeps projects clean
+
+On 2026-11-13 the user approved the plan in .factory/plans/clean-verify-editor-plan.md in the chat: 'alright perfect man i want you to make the harness perfect'. The user answered one question on the page (the business/ folder leaves orlan-claude) and chose no other option, so my recommendations on the page are the plan: board ids leave text for users and models and stay in comments; a second agent for user-facing tickets as a warning, not a refusal; a Codex check at a milestone end where Codex is installed; order 0, 1, 2, 3, 5, then 4; ECC gives 3 ideas and 1 optional skill, no install; full plan, then measure, then remove what did not earn its cost; host wiring only for hosts on the machine (this replaces D067 for new installs); browser merges into browser-qa and adopt becomes optional; each review gets its own address. Rule of the plan: each harness version ships smaller than the one before. Part 6 (the test of one app on Forge and on Madhoob) spends money on AWS and model calls, so it waits for the user's explicit go.
+
+Retired: 2026-11-25 - Completed one-time M22 plan approval
+
+### D162 - 2026-11-13 - The harness sets guidelines; it gates only in a few named places
+
+The project owns its truth through its own test, lint and build commands. AGENTS.md and the skills own the behavior of agents. The CLI owns the work state. It runs checks only when an agent asks for a receipt with verify run (D105). A fault in agent behavior gets a fix in the agreement or a skill, not a new hook that refuses (D134). The gates that exist on purpose are these: goal done is refused while the goal still has work that this session can build; after the handoff line, the cloud-guard hook refuses a command that matches a guard line of the project. All else warns and does not refuse: ticket moves, memory add above the 120-line target, and the second agent for a ticket that a user sees (D159). Replaces the old text that said verify was removed and the CLI never runs a check.
+
+Supersedes: D016
+
+Superseded by: D198
 
 ### D171 - 2026-11-13 - Host wiring: for the hosts on the machine in a new install
 
@@ -477,6 +584,12 @@ D159 (2026-11-13) replaces the rule that every host's wiring is installed always
 Supersedes: D067
 
 Superseded by: D186
+
+### D188 - 2026-11-13 - A plan review stays open until the user answers
+
+Plannotator ends a review as dismissed 30 seconds after the last tab with the page goes away. The app has one browser pane for all projects, so a page of another project closes it. review.mjs starts the review again at the same address, and .factory/state/review.json says that a plan waits. The app shows that file as a row in Needs you with an Open button. Why: in igrafx-trial on 2026-11-13 the user did not find the plan.
+
+Retired: 2026-11-25 - External Plannotator 30s dismiss restart is obsolete after built-in ./factory review (D196)
 
 ### D191 - 2026-11-15 - The desk is per project, in the terminal, with no notification
 

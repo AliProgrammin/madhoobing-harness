@@ -23,23 +23,21 @@ this skill does not restate them.
 ## The loop
 
 ```
-./factory next --json                      ->  the next unblocked item, or nothing
-./factory ticket move <id> in-progress
+./factory next --json                                      ->  the next unblocked item, or nothing
+./factory start <id>                                       ->  move to in-progress (and take a slot with --slot)
    build it
-   test it, per AGENTS.md "Test your work"
+   test it, per AGENTS.md "Verification and checks"
    commit it - the commit lands only after the checks ran green
-./factory ticket move <id> in-review
-   check it: its own checks green, and a review at normal risk
-   (blind verification waits for the milestone end or the push - the `verify` skill)
-./factory ticket evidence <id> <path> "<what it shows>"   ->  a file that proves it
-./factory ticket move <id> done            ->  may report milestoneComplete
-./factory next --json                      ->  again
-./factory report "<asked>" "<bullet>"...   ->  once, when the goal is done
+./factory done <id> --behavior "<what>" --where "<env>"    ->  record checks/evidence, log change, move to done
+./factory changes                                          ->  show finished behavior summaries
+./factory report "<asked>" "<bullet>"...                   ->  once, when the goal is done
 ```
 
-`./factory ticket done <id> "<check>"...` is the short form of the last three moves. It records the
-checks you watched exit 0 and moves the ticket to `done`, with the same warnings. Review the
-work first.
+`./factory start <id>` and `./factory done <id>` are the lean compound commands. The lower-level
+commands (`./factory ticket move <id> in-progress|in-review|done`, `./factory ticket checks`,
+`./factory ticket evidence`) still work when review gates are enabled or when attaching extra proof.
+Other useful commands: `./factory review <pages> --title "<title>"` opens the built-in local review
+page, and `./factory scout` runs a deterministic brownfield trust scan on inherited repositories.
 
 `next` also lists `alsoReady`: the other free tickets of the goal. Start an agent for each one
 that touches other files, with a slot for each. The `parallel-agents` skill has the rules.
@@ -179,8 +177,8 @@ with `./factory ask "<question>" --tried "<what you tried>" [--default "<what yo
 `--blocks-goal` for a question that the goal itself waits on. While a question is open, `next`
 hands out only free work in the goal. The stop hook pushes that work once, not 6 times. Is
 nothing else in the goal free? Then ask all open questions in one batch, and stop. The stop hook then
-shows the question and sends the user one system notification for the batch. `notify: off` in
-`.factory/config` turns the notification off. Record the answer with
+shows the question line. OS notifications are off by default; `notify: on` in `.factory/config`
+turns them on for open question batches. Record the answer with
 `./factory ask --answer <n> "<answer>"`. `./factory ask --list` shows each open question.
 
 Before the user leaves, record each login or access step that the goal needs as a wait, with the
@@ -228,10 +226,12 @@ for a clone without them, or `factory update` for an existing harness project.
 - `./factory ticket move <id> in-review` and `done` append `{ kind: "status", ticket, title, from, to, at }`.
 - A refused command appends `{ kind: "refused", command, rule, at }`.
 
-Two PreToolUse hooks do the refusing in cloud mode. In each mode, the command guard also refuses
-`pkill`, `killall` and a kill of the PIDs that `pgrep` or `pidof` finds. `AskUserQuestion` is
-denied, its text is sent to the outbox, and the answer tells you to record it with `ticket wait`
-and go on. Bash is denied for `git push --force`, `rm -rf` outside
+Two PreToolUse hooks do the refusing on Claude Code. In every mode, `cloud-guard.mjs` refuses
+`pkill`, `killall` and a kill of the PIDs that `pgrep` or `pidof` finds, Bash heredocs containing
+backticks/`$(`/`${`, direct `plannotator annotate` calls, and (when `checks: remote` is set in
+`.factory/config`) local tests, lint, type checks, builds and local Docker stacks. In cloud mode,
+`AskUserQuestion` is denied, its text is sent to the outbox, and the answer tells you to record it
+with `ticket wait` and go on. Bash is also denied for `git push --force`, `rm -rf` outside
 the project, `DROP TABLE`, `DROP DATABASE`, `TRUNCATE`, `terraform destroy`, `sst remove`, and any
 command naming a stage called `prod` or `production`. `deploy: staging` in the config names the
 one environment you can deploy to without another approval. A normal push to `main` or `master`
@@ -246,6 +246,10 @@ Claude Code is wired in each project. Codex, Cursor and OpenCode are wired only 
 is on the PATH or the project has their files. `hosts:` in `.factory/config` records the list.
 `factory update --hosts codex,cursor` changes it, and removes the unchanged wiring of a host that
 leaves the list.
+
+`cloud-guard.mjs` (including `checks: remote`), `cloud-question.mjs`, `context-recovery.mjs`,
+`board-commit.mjs` and `verify-reminder.mjs` run on Claude Code only today. On Codex, Cursor and
+OpenCode, `checks: remote` and command rules are agreement guidelines, not hook enforcement.
 
 - Claude Code: `.claude/settings.json` connects it.
 - Codex: `.codex/hooks.json` connects it. It finds the project from the folder Codex runs in, so

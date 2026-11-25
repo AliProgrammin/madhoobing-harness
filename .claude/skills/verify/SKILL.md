@@ -41,7 +41,9 @@ it stalls, message once, respawn once, then verify yourself and say so.
 
 For a UI, drive the running app headlessly with `playwright-cli` (real clicks, form submit,
 reload). Otherwise drive the CLI, tests, or API as a user would. Every **Done when** line gets a
-verdict backed by a screenshot, trace, or command output.
+verdict backed by a screenshot, trace, or command output. At a milestone end, verify from a clean
+start (build, start from zero, health check, user journey, stop and clean up) rather than trusting
+an already-warm dev process.
 
 For brownfield or inherited repositories, test against the user's real domain rules and security baseline, not old comments or bug-locking tests.
 Prove each bug fix with a test that fails before the fix and passes after it.
@@ -77,6 +79,12 @@ the product as the README says, uses it, and lists every friction point for step
 
 Where Codex is installed (`codex` on the PATH), run the milestone-end check there too, with the
 same brief.
+
+## Turn repeated mistakes into checks
+
+When the user corrects the same mistake a second time, or an architecture rule matters (module
+boundary, authorization guard, schema contract), add a fast runnable test or lint rule instead of
+adding prompt text. List it under `## Rules and their checks` in `.factory/project.md`.
 
 ## Repository receipt
 

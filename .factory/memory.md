@@ -10,7 +10,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D005 2026-09-05 - Check memory and the working baseline before a fix
 - D010 2026-08-19 - The stop hook is supportive, never an enforcer
 - D011 2026-08-19 - Proof rounds converge by triage and a cap
-- D012 2026-08-05 - The CLI never hardcodes judgement about a project
 - D013 2026-08-05 - The agent owns a ticket the whole way to done
 - D014 2026-08-05 - next orders by id, not by milestone
 - D018 2026-08-09 - AGENTS.md is the agreement; CLAUDE.md is the doorway
@@ -57,50 +56,36 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D073 2026-09-05 - goal done is the agent's end of a goal; pause is the user's stop
 - D074 2026-09-05 - Tickets are vertical slices, never layers
 - D080 2026-09-07 - The in-app mark and the web favicon are the whole Dock icon
-- D081 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
 - D083 2026-09-07 - The runner ships Orbit to production from main on the user's ship
 - D089 2026-09-08 - Show full URLs in Codex replies
-- D098 2026-09-10 - Cloud Claude launchers use bypass mode
 - D099 2026-09-11 - Orbit deployment skill stays on the cloud runner
 - D100 2026-09-11 - Each cloud project gets a Git-ignored deployment skill
-- D101 2026-09-11 - Cloud Harness lists only Orbit
 - D105 2026-09-12 - The verify receipt command runs the checks itself
 - D107 2026-10-01 - Agents may store secrets in credentials.md
 - D108 2026-10-01 - Continue means all active milestones
 - D109 2026-10-01 - The main agent picks subagent models
 - D111 2026-10-02 - Project files and previews live on a separate content origin
 - D113 2026-10-02 - No cloud runner to configure
-- D125 2026-10-20 - Octa Harness showcase film
 - D126 2026-10-20 - A usage limit never stalls the work
 - D127 2026-10-20 - Board and terminal split collapses
 - D129 2026-10-20 - A freed ticket returns to its own session
 - D130 2026-10-23 - Artifacts sort and age filter
 - D131 2026-10-24 - Pages open in the app browser, enforced
 - D132 2026-10-24 - Artifacts read the whole project
-- D134 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
-- D138 2026-11-04 - Agent setup audit: scope, order, rollout, speed and the v27 install
 - D139 2026-11-07 - A UI gets a mock at once, before approval
-- D140 2026-11-08 - Agent speed plan H1-H5 approved
 - D141 2026-11-08 - memory.md has an index, retire and an archive
 - D143 2026-11-08 - Heavy checks run on dev or staging first, else in the laptop queue
-- D144 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
 - D145 2026-11-11 - The new editor follows mock A (classic), with change tracking
-- D146 2026-11-12 - Plans and explanations are reviewed in Plannotator, one address per review
-- D147 2026-11-12 - Harness repair and speed plan approved
 - D148 2026-11-12 - Subagents run on Opus 5.5, not on Fable 5.2
 - D149 2026-11-12 - Defaults of the stop hook in harness version 35
-- D150 2026-11-12 - Version 39 goes to every active project and into the installed app
-- D151 2026-11-12 - Plannotator plans open in the Clean look, with no dialog
 - D153 2026-11-12 - The Files editor saves on Cmd+S, not on blur
 - D154 2026-11-12 - The Files editor names the agent of an uncommitted edit from its transcript
 - D155 2026-11-13 - The harness keeps a product small and close to the brief
 - D156 2026-11-13 - The Changes view groups by ticket, by agent or by author
 - D157 2026-11-13 - The harness cleans up after itself each time
 - D158 2026-11-13 - Content that is not product leaves the product repo, and agents know the kinds of waste
-- D159 2026-11-13 - Plan approved: a smaller harness that keeps projects clean
 - D160 2026-11-13 - The editor runs the light checks of a project, one at a time, on a click
 - D161 2026-11-13 - A file path on the Board, in Artifacts and in Source Control has an Open in the editor action
-- D162 2026-11-13 - The harness sets guidelines; it gates only in a few named places
 - D163 2026-11-13 - The stop hook names a wait to the user; the agent does not repeat it
 - D164 2026-11-13 - The stop hook pushes open work of its own; a running job is a wait
 - D165 2026-11-13 - A verifier writes its findings as it goes; the parent collects them
@@ -125,7 +110,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D185 2026-11-13 - App: an older project harness asks at the door
 - D186 2026-11-13 - Host wiring only for the hosts that a project uses
 - D187 2026-11-13 - Defaults of B070 round 2: ticket show status, the order of next, edited harness skills
-- D188 2026-11-13 - A plan review stays open until the user answers
 - D189 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
 - D190 2026-11-13 - The harness tells the user when a feature is ready to try
 - D192 2026-11-15 - Leaving counts as the handoff, and each independent ticket gets its own agent
@@ -134,6 +118,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D195 2026-11-18 - No code in a Bash heredoc
 - D196 2026-11-20 - Audit overhaul: 5-phase harness, Changes feed, Lean Tasks, Harness Plannotator
 - D197 2026-11-22 - Remote checks enforcement: checks: remote in .factory/config
+- D198 2026-11-25 - Intentional hard gates and guidelines
+- D199 2026-11-25 - Board routing stays source-blind; explicit audit commands inspect on demand
 
 ## Entries
 
@@ -163,15 +149,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
   Chosen over gating every new milestone on the user, which was rejected for costing the autonomy
   the harness exists for. Reason: marketing-folder ran proof -> tickets -> proof for three
   milestones (M6-M8), filing 17 tickets while closing 0.
-
-### D012 - 2026-08-05 - The CLI never hardcodes judgement about a project
-
-**The CLI never hardcodes judgement about a project.** It reports the state of the
-  board and hands back an instruction telling the agent what to weigh. It does not inspect source,
-  scan for known filenames, or guess what a project is. A heuristic list of "legacy work files"
-  (`TODO.md`, `ROADMAP.md`, `adr/` ...) was built into `next` and then removed for this reason:
-  the CLI is feedback for the agent, and the agent does the judging. Anything the harness wants an
-  agent to consider belongs in a `hint`, in AGENTS.md, or in a skill, never in a lookup table.
 
 ### D013 - 2026-08-05 - The agent owns a ticket the whole way to done
 
@@ -473,10 +450,6 @@ The user saw the head crop as cut off on 2026-09-07. The mark in the top bar and
 
 Supersedes: D079
 
-### D081 - 2026-09-07 - One cloud Harness setup, the user's own, shared with a colleague
-
-On 2026-09-07 the user chose no named users yet: the colleague signs in with the user's password and works in the user's orbit session on the runner, under the user's Claude login. Named users scoped to one project and a tab per person are parked until the user asks. The setup itself must be proved working first, which M8 did.
-
 ### D083 - 2026-09-07 - The runner ships Orbit to production from main on the user's ship
 
 Decided 2026-09-07. factory-door was merged into main and pushed the same day, so main is Orbit's production source: commit 78ea914 is on it. The session on the runner builds Orbit's image and restarts the ECS services in orbit-prod when the user says ship on a ticket, through the instance role factory-runner-role and nothing else. Every deploy tags the image with the commit and as latest, so a rollback is a retag of an older image as latest and a restart. An image rollback does not undo a database migration.
@@ -487,10 +460,6 @@ Supersedes: D082
 
 The user wants full copyable URLs and actual login steps, not URLs hidden behind Markdown labels. Apply this preference in personal Codex instructions. Distinguish documentation links from real account login URLs.
 
-### D098 - 2026-09-10 - Cloud Claude launchers use bypass mode
-
-The user requests bypass-permissions mode, not auto mode, for ccw, ccp, and yas on the existing cloud Harness runner. Preserve their separate account profiles, credentials, and running sessions. This changes launcher permissions only, not AWS access or project deployment scope.
-
 ### D099 - 2026-09-11 - Orbit deployment skill stays on the cloud runner
 
 The user wants cloud Orbit agents to use orbit-release through a cloud-only skill. Do not install this skill in local agent catalogs or shared templates. Do not remove other cloud projects without resolving the keep list and deletion scope.
@@ -498,10 +467,6 @@ The user wants cloud Orbit agents to use orbit-release through a cloud-only skil
 ### D100 - 2026-09-11 - Each cloud project gets a Git-ignored deployment skill
 
 After a cloud project has its release command and access set up, create a project-specific deployment skill on that runner and ignore it in Git. Keep it out of shared templates and local setups. Apply to Orbit now; do not configure other projects before their setup.
-
-### D101 - 2026-09-11 - Cloud Harness lists only Orbit
-
-The user requests only /home/ubuntu/projects/orbit in the cloud Harness list. Hide factory-todo, harness-proof-cloud, madhoobdev, madhoobing-harness, orbit-C016, and todolist. Preserve all folders and agent services. A later explicit add can restore a hidden project.
 
 ### D105 - 2026-09-12 - The verify receipt command runs the checks itself
 
@@ -527,12 +492,6 @@ The harness hard-codes no model names. The orchestrator picks the model and effo
 
 2026-10-02: the user says the CloudFront cloud runner is likely destroyed. The --content-origin and --preview-origin setup for it is dropped, not pending. If a runner comes back, the setup is in factory-bridge/README.md.
 
-### D125 - 2026-10-20 - Octa Harness showcase film
-
-2026-10-20, all film decisions in one place. A 50 s narrated showcase of Octa Harness for LinkedIn and X, in the user's cloned Higgsfield voice Ali-voice-v2. Contrast: a native agent in grey, then Octa Harness in colour. Show outcomes only, never the mechanism: no file paths, CLI commands, hook text or skill file format. No 'built in my free time', no personal name, no host count. Real logos of Claude Code, Codex, OpenCode, Cursor, Pi and Gemini CLI show as supported, by the user's choice, after being told only the first three work today. The usage-limit hand-off merges into the switch-agents beat. End card: 'You direct. Agents build. Octa Harness.' with the six logos. Replaces D116-D124.
-
-Supersedes: D116
-
 ### D126 - 2026-10-20 - A usage limit never stalls the work
 
 2026-10-20 user decision: when an agent session hits its usage or session limit, Octa Harness knows which ticket that session holds, and another agent host or account the user has picks the work up where it stopped. The work must not wait for the limit to reset when another agent is free.
@@ -557,29 +516,11 @@ Each terminal and herdr pane the app starts gets an open wrapper first on PATH a
 
 The Artifacts panel walks the whole project from the root, also git-ignored folders. Outside .factory/artifacts it lists only files a person can view: pages, images, videos, PDF and Office files. It skips node_modules, .git, hidden folders and build output. Why: agents save deliverables in other folders (igrafx-trial videos/), and the panel missed them.
 
-### D134 - 2026-11-03 - Guidelines, not gates, for agent behavior and the setup audit: no new hooks
-
-Agent misbehavior gets a fix in the agreement or a skill, not in a deny-hook (D007: a PreToolUse hook against sleep polls was rejected as not needed). The Agent Setup Audit fixes follow the same rule: no cloud-guard change (H11), no strict gate (H5), no global hooks (K1, K2). Proof before ready (check D) is an AGENTS.md rule that verify checks. Source: the user's Lavish comments on the Agent Setup Audit v5, 3 Nov 2026.
-
-Supersedes: D007
-
-### D138 - 2026-11-04 - Agent setup audit: scope, order, rollout, speed and the v27 install
-
-Fixes go only to Madhoobing-harness and the 8 projects in the harness app; other projects are audited only. The agreement splits: AGENTS.md holds the harness part only and factory update always refreshes it; each project's own lines move to .factory/project.md, which update never touches; AGENTS.md imports it; update never overwrites an edited AGENTS.md but names the extra lines to move; it keeps the Next.js block that next dev writes. Speed comes first: always on are only the project.md split, three short rules (a bent limit is a question, a warning is never cut, list the proof before ready) and the target loop when a milestone sets a target. red-team-review, with the repo trust check, ships in every project but only the user starts it (/red-team-review); the harness and agents never start it. judge runs only as the score command of a target the user set. One heavy build at a time applies only with --heavy. Order: M15 (audit) first, then hill-climb goals. Milestone A may extend engine.mjs; that is not a new hook. Clean-up packs client work into local zips; nothing goes to GitHub. Milestone A open questions take the recommended defaults: all 6 tickets, push until met or plateau or run cap, plateau 5 runs, judges are runtime subagents plus Codex when installed, remote VMs parked. Source: the user's answers, 3 Nov 2026. Default taken by the agent (reversible): in the instruction priority list, .factory/project.md ranks below product decisions in memory and above the general harness rules. 2026-11-04: the user said go to rebuild and reinstall the Harness app with harness version 27 (meets D114). The F063 rollout covers only beyonway-surf for now; the other 7 projects wait.
-
-Supersedes: D137
-
 ### D139 - 2026-11-07 - A UI gets a mock at once, before approval
 
 2026-11-07: during grilling, the agent builds the local mock for each new visible interface at once, without asking, and asks its questions with the mock open. A mock is local and easy to undo, so it needs no approval. The user can say no mock. The clear part of a request starts at once; only the unclear part waits for an answer. Replaces the offer-a-mock rule. Source: the user, after the orlan-claude F196 mock waited for go.
 
 Supersedes: D025
-
-### D140 - 2026-11-08 - Agent speed plan H1-H5 approved
-
-On 2026-11-08 the user approved the agent speed plan (.factory/plans/agent-speed-feedback.html), from the orlan-claude feedback. Keep the rule of D104: speed never weakens proof, and independent verification stays at high-risk and integration boundaries. The 5 changes: H1 memory retire and an archive; H2 a shipped parallel-agents skill and ./factory slot take; H3 a heavy: setting in .factory/config, default 1, with a lock for each machine; H4 a Known red checks section in project.md; H5 cheap e2e runs (reuse a running stack, run the specs of the changed surface, full suite at a boundary) and clean-up: an agent stops each container, server and process it started when its ticket or session ends, a shared stack stays up until the last user, and container names start with the agent's slot. The user approved the plan without answering the 4 questions, so the recommended answers hold: keep the cap at 120, the skill and the slot command, heavy default 1, version 29 goes to the harness, then orlan-claude and Agentic-lab after a hand check of their uncommitted harness files. The other 6 projects wait.
-
-Supersedes: D104
 
 ### D141 - 2026-11-08 - memory.md has an index, retire and an archive
 
@@ -593,23 +534,9 @@ Supersedes: D076
 
 Supersedes: D142
 
-### D144 - 2026-11-09 - Codebase hygiene: plan an audit, a prune rule, a retire rule and session grading
-
-On 2026-11-09, after read-only audits of 15 projects, the user chose: (1) plan a harness clean-up mechanism with all 3 parts - ./factory audit (a read-only report), a prune command for old local proof files, and an agreement rule that a ticket that retires a feature also removes its code; (2) add the video idea (Ben Holmes, Warp): grade a sample of past sessions against rubrics and propose skill fixes as tickets; (3) do the project clean-ups now: free disk (show the list first), close stale tickets (the user approves the list), open tickets to remove retired code in orlan and Agentic-lab, commit the half-applied harness updates in atlas, cg-dev and igrafx; (4) archive blueprism-port, factory-todo and marketing-research to an Archive folder, delete nothing. Why: the audits found most decay in the agent setup (stale tickets, retired features in code, 58 GB of old proof files, uncommitted harness updates), and nothing in the harness checks for it.
-
 ### D145 - 2026-11-11 - The new editor follows mock A (classic), with change tracking
 
 On 2026-11-11 the user chose mock A (.factory/artifacts/design/editor-a-classic.html) as the direction for the new Files editor: the VS Code-like frame (activity bar, tree, tabs, breadcrumbs, minimap, split, status bar), and memory efficient. The user asked how changes are tracked, so the editor also gets a Changes view. Engine recommendation: CodeMirror 6, because it draws only the visible lines and is much smaller than Monaco. Mocks B and C stay as a record.
-
-### D146 - 2026-11-12 - Plans and explanations are reviewed in Plannotator, one address per review
-
-On 2026-11-12 the user chose Plannotator in place of Lavish for the harness skill plan-review: 'i want everything in 1 localhost ... lets make it as the skill instead of lavish'. Rules: (1) all pages of one review open in ONE Plannotator session at one fixed port (4390, then 4391 to 4399 when busy), never one session per page. (2) The page is a short markdown plan by default, or a visual page made with the visual-explainer skill when a picture explains it better. The user's standard for a page: understood in about 10 seconds, big pictures and few words. (3) The command is 'plannotator annotate <files> --gate --json' with PLANNOTATOR_SHARE=disabled. No Plannotator Inbox, no plugin, no hook. The server runs only during a review. (4) The harness installs nothing: when the plannotator binary is missing, the skill names the install command and hands over the file path. (5) Lavish, the codex-lavish hook and the Lavish panel of the app go away in the same change or a follow-up ticket. Why: the user did not like how pages explained things in Lavish, the Lavish poll broke 5 times in one week, and Plannotator also reviews markdown and diffs. Measured: Lavish 49 MB and Plannotator 117 MB, only while a review is open.
-
-Supersedes: D027
-
-### D147 - 2026-11-12 - Harness repair and speed plan approved
-
-On 2026-11-12 the user approved the plan in one Plannotator review (4 pages: harness-vs-plain, harness-upgrade, the editor mock editor-a-changes, forge-vs-madhoob). The user chose no option in the page decisions, so the page defaults are the plan: (1) the 8 changes in the page order - questions do not stop work and the stop hook sends a macOS notification (harness level, no app needed, the user's words: 'can we keep them at harness level'), a working result on day one, the agent tries before it hands a step over, done means seen working, less record keeping, the stop hook pushes only when it helps, tickets side by side with a claim guard, plain words and a real README; (2) six steps: today (memory cap as a warning, downgrade guard, Chrome off by default, app reinstall), safe releases, speed and behavior, true record, the rest, roll out and measure again; (3) one harness version per step, rolled to orlan-claude and Agentic-lab first, my-marketing last with a folder copy; (4) the editor of mock A with change tracking is built after the 8 changes. Each bug gets a test that fails first. The plan pages are in .factory/plans/.
 
 ### D148 - 2026-11-12 - Subagents run on Opus 5.5, not on Fable 5.2
 
@@ -618,14 +545,6 @@ On 2026-11-12 the user said: 'can u spin opus 5.5 agents to do the work' and 'do
 ### D149 - 2026-11-12 - Defaults of the stop hook in harness version 35
 
 Agent defaults, to confirm. (1) Todo work behind running background jobs is pushed when the free todo tickets are more than the jobs: each job can hold one ticket. (2) A job that still runs at the end of the turn after its timeout push counts as checked and healthy, and is not pushed for its timeout again. (3) The system notification covers questions from factory ask only, not ticket waits, so tests with waits never notify. (4) A plain next lifts a pause only from the session that set it or from a shell with no session; goal continue lifts any pause. (5) A session with no known goal counts every free ticket as goal work while a question is open; --blocks-goal says the goal waits.
-
-### D150 - 2026-11-12 - Version 39 goes to every active project and into the installed app
-
-On 2026-11-12 the user said: update all and install the new version. Scope: the 9 active projects (Agentic-lab, orlan-claude, docker-manged-agent, igrafx-trial, beyonway-surf, atlas-platform, cg-dev, orlan-codex, my-marketing) and the app in /Applications. The archived projects stay as they are. Why: the agents in the old projects did not know the try-first rule and asked for a browser extension.
-
-### D151 - 2026-11-12 - Plannotator plans open in the Clean look, with no dialog
-
-On 2026-11-12 the user chose Clean for 'Choose how plans look' and wants it always. Plannotator keeps the choice in cookies of the localhost host, so the app browser sets these cookies itself. Why: the dialog came back in the app browser and stopped the review.
 
 ### D153 - 2026-11-12 - The Files editor saves on Cmd+S, not on blur
 
@@ -653,10 +572,6 @@ On 2026-11-13 the user said yes to the deletion of the old update backups and ad
 
 On 2026-11-13, in the plan review, the user answered the question about the 31,000 lines of course transcripts in orlan-claude business/: 'yes we need to fix this, and we need the agents in the harness to be aware of these'. So: the folder moves out of the orlan-claude repo (a ticket in that project, the user approves the list before a deletion), and the harness tells each agent the kinds of waste found in the audit of 13 Nov (content that is not product, board ids in product text, hand copies, tool output, one-off scripts, very large files, template leftovers) and shows the waste count in the work loop. Why: agents wrote clean code but left waste around it, and no rule named it.
 
-### D159 - 2026-11-13 - Plan approved: a smaller harness that keeps projects clean
-
-On 2026-11-13 the user approved the plan in .factory/plans/clean-verify-editor-plan.md in the chat: 'alright perfect man i want you to make the harness perfect'. The user answered one question on the page (the business/ folder leaves orlan-claude) and chose no other option, so my recommendations on the page are the plan: board ids leave text for users and models and stay in comments; a second agent for user-facing tickets as a warning, not a refusal; a Codex check at a milestone end where Codex is installed; order 0, 1, 2, 3, 5, then 4; ECC gives 3 ideas and 1 optional skill, no install; full plan, then measure, then remove what did not earn its cost; host wiring only for hosts on the machine (this replaces D067 for new installs); browser merges into browser-qa and adopt becomes optional; each review gets its own address. Rule of the plan: each harness version ships smaller than the one before. Part 6 (the test of one app on Forge and on Madhoob) spends money on AWS and model calls, so it waits for the user's explicit go.
-
 ### D160 - 2026-11-13 - The editor runs the light checks of a project, one at a time, on a click
 
 The Problems panel of the Files editor runs the bullets of the '## Checks' section of .factory/project.md whose label names tests, lint or type check, and not end-to-end, heavy, stack, slot or where. Each command in backticks is one command. When the section names none, it runs the typecheck, type-check, check-types and lint scripts of package.json with the package manager of the lockfile. A run starts only on the Run checks click, in the project folder, in the login shell of the user under nice -n 10, one run at a time for the whole app, with a Stop button and a 10 minute timeout. A file:line line with no level word (go vet, ruff) is a warning; error is an error; a note is not a problem. A line whose file is not a file of the project stays in Output only. Default taken by the editor3 session for F097 on 2026-11-13.
@@ -664,12 +579,6 @@ The Problems panel of the Files editor runs the bullets of the '## Checks' secti
 ### D161 - 2026-11-13 - A file path on the Board, in Artifacts and in Source Control has an Open in the editor action
 
 F098: the ticket sheet, each evidence row, the evidence viewer, the Artifacts header and the Source Control diff header have an 'Open in the editor' button. A click on an evidence path still opens the quick viewer over the ticket, as before (evidence-check proves it). Source Control opens the file at the line of its first change. Default taken by the editor3 session on 2026-11-13.
-
-### D162 - 2026-11-13 - The harness sets guidelines; it gates only in a few named places
-
-The project owns its truth through its own test, lint and build commands. AGENTS.md and the skills own the behavior of agents. The CLI owns the work state. It runs checks only when an agent asks for a receipt with verify run (D105). A fault in agent behavior gets a fix in the agreement or a skill, not a new hook that refuses (D134). The gates that exist on purpose are these: goal done is refused while the goal still has work that this session can build; after the handoff line, the cloud-guard hook refuses a command that matches a guard line of the project. All else warns and does not refuse: ticket moves, memory add above the 120-line target, and the second agent for a ticket that a user sees (D159). Replaces the old text that said verify was removed and the CLI never runs a check.
-
-Supersedes: D016
 
 ### D163 - 2026-11-13 - The stop hook names a wait to the user; the agent does not repeat it
 
@@ -795,10 +704,6 @@ Supersedes: D171
 
 Defaults taken on 2026-11-13 for harness version 47, each reversible and each keeps the behavior of the 9 live projects. (1) ticket show --json keeps status as the folder of the ticket (the app reads it); the help now says so. (2) next keeps the order status rank, then the id as text, so B and C tickets come before F tickets; the help, the code comment and harness-cli now say so. (3) update keeps a harness skill folder that holds a file no harness version shipped, and names each such file, in place of a rewrite of the folder; no live project had such a file.
 
-### D188 - 2026-11-13 - A plan review stays open until the user answers
-
-Plannotator ends a review as dismissed 30 seconds after the last tab with the page goes away. The app has one browser pane for all projects, so a page of another project closes it. review.mjs starts the review again at the same address, and .factory/state/review.json says that a plan waits. The app shows that file as a row in Needs you with an Open button. Why: in igrafx-trial on 2026-11-13 the user did not find the plan.
-
 ### D189 - 2026-11-13 - App: a pinch in the browser panel magnifies, it does not change the zoom level
 
 A trackpad pinch over a page in the browser panel magnifies the spot under the fingers, as in a browser, and the percent stays. The buttons, Cmd + and -, and Cmd or Ctrl with the wheel still change the zoom level in steps. The user asked for this on 2026-11-13. The Artifacts view still zooms in steps on a pinch.
@@ -832,6 +737,18 @@ User approved the full 5-phase overhaul on 2026-11-20: (1) fix compaction cap, t
 ### D197 - 2026-11-22 - Remote checks enforcement: checks: remote in .factory/config
 
 User requested 2026-11-22 after Agentic-lab ran pre-push local tests/Docker on the laptop: add harness-level checks: remote (+ optional remote-check: <cmd>) in .factory/config. cloud-guard.mjs blocks local test/lint/typecheck/build/docker-up commands and local-test git pushes, verify run enforces --remote or runs remote-check, and pre-push skips local laptop gates when checks: remote is set.
+
+### D198 - 2026-11-25 - Intentional hard gates and guidelines
+
+The harness uses guidelines by default and enforces hard gates only where prose failed or leaks cannot be undone: cloud-guard.mjs (pkill/pattern kill, heredocs with backticks/$(/${, checks: remote, direct plannotator annotate, post-handoff guard: lines, and cloud-mode destructive commands), .githooks/pre-commit (blocks .factory/credentials.md), and goal done (blocks while goal work remains). PreToolUse guards run on Claude Code only today; other hosts get stop decisions and agreement guidelines (D168). Replaces D134 and D162.
+
+Supersedes: D162
+
+### D199 - 2026-11-25 - Board routing stays source-blind; explicit audit commands inspect on demand
+
+Board routing (./factory next) never hardcodes project judgement or inspects source code; the agent judges. Explicit inspection commands (./factory scout, ./factory size --waste, ./factory verify ids) scan tracked files deterministically when called. Narrows D012 after v59 scout.
+
+Supersedes: D012
 
 # Try it yourself
 

@@ -676,11 +676,24 @@ function outsideBrief(brief, tickets) {
   return tickets.filter((t) => OPEN_STATUSES.includes(t.status) && !t.serves.some((s) => ids.has(s)));
 }
 
-/** Each brief line with the count of tickets that serve it, and how many of those are done. */
-function briefCoverage(brief, tickets) {
+/** True when a ticket carries recorded proof: a green line in `## Checks` or an entry in `## Evidence`. */
+function ticketHasProof(root, ticket) {
+  if (!root) return false;
+  try {
+    if (readSection(root, ticket, "Checks").some((l) => /^-\s*\d{4}-\d{2}-\d{2}\s+green:/.test(l))) return true;
+    return readEvidence(root, ticket).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Each brief line with the count of tickets that serve it, how many are done, and how many carry proof. */
+function briefCoverage(brief, tickets, root) {
   return brief.map((l) => {
     const serving = tickets.filter((t) => t.status !== "cancelled" && t.serves.includes(l.id));
-    return { ...l, tickets: serving.length, done: serving.filter((t) => t.status === "done").length };
+    const doneTickets = serving.filter((t) => t.status === "done");
+    const verified = root ? doneTickets.filter((t) => ticketHasProof(root, t)).length : 0;
+    return { ...l, tickets: serving.length, done: doneTickets.length, verified };
   });
 }
 
@@ -818,15 +831,23 @@ function cmdBrief(root, positional, flags) {
       say + rows.map((r) => `\n  ${r.item.padEnd(6)} ${r.status.padEnd(12)} ${r.title}  (serves ${r.serves})`).join("") + (outside.length ? `\n  ${hint}` : ""),
     );
   }
-  const lines = briefCoverage(brief, tickets);
+  const lines = briefCoverage(brief, tickets, root);
   const noTicket = lines.filter((l) => !l.tickets).length;
+  const unverifiedDone = lines.reduce((sum, l) => sum + Math.max(0, l.done - l.verified), 0);
   const twice = [...new Set(lines.map((l) => l.id).filter((id, i, all) => all.indexOf(id) !== i))];
   const warning = twice.length ? `${twice.join(", ")} ${twice.length === 1 ? "is" : "are"} in the brief more than once. Give each line its own id.` : "";
+  const formatLine = (l) => {
+    if (!l.tickets) return "no ticket";
+    if (!l.done) return `${plural(l.tickets, "ticket")}, 0 done`;
+    return `${plural(l.tickets, "ticket")}, ${l.done} done, ${l.verified} verified`;
+  };
   out(
-    { status: "ok", command: sub === "set" ? "brief set" : "brief", path: PATHS.brief, lines, noTicket, outside: outside.length, ...(warning ? { warning } : {}) },
+    { status: "ok", command: sub === "set" ? "brief set" : "brief", path: PATHS.brief, lines, noTicket, unverifiedDone, outside: outside.length, ...(warning ? { warning } : {}) },
     `brief  ${PATHS.brief}\n` +
-      lines.map((l) => `  ${l.id}  ${l.text}\n      ${l.tickets ? `${plural(l.tickets, "ticket")}, ${l.done} done` : "no ticket"}`).join("\n") +
-      `\n  ${plural(lines.length, "line")}, ${noTicket} with no ticket; ${plural(outside.length, "open ticket")} outside the brief` +
+      lines.map((l) => `  ${l.id}  ${l.text}\n      ${formatLine(l)}`).join("\n") +
+      `\n  ${plural(lines.length, "line")}, ${noTicket} with no ticket` +
+      (unverifiedDone ? `, ${unverifiedDone} done with no recorded proof` : "") +
+      `; ${plural(outside.length, "open ticket")} outside the brief` +
       (outside.length ? `: ${FACTORY} brief outside` : "") +
       (warning ? `\n  warning: ${warning}` : ""),
   );

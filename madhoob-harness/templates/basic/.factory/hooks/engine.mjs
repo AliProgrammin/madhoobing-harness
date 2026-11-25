@@ -103,16 +103,19 @@ function waitingLine(waiting) {
 }
 
 // The user hears about a batch of open questions (factory ask) once, from the stop that ends
-// with nothing left to build. A new question makes a new batch. The text goes to the notifier
-// as an argument and never as script source. `notify: off` in .factory/config turns it off. A
-// notifier that is missing or fails changes nothing.
+// with nothing left to build, only when `.factory/config` opts in with `notify: on` (D194:
+// notifications stay off by default). A new question makes a new batch. The text goes to the
+// notifier as an argument and never as script source. A notifier that is missing or fails
+// changes nothing.
 function notify(root, session, waiting) {
   const questions = waiting.filter((w) => w.kind === "question");
   if (!questions.length) return;
   const stateDir = path.join(root, ".factory", "state");
+  let config = "";
   try {
-    if (/^notify:[ \t]*off[ \t]*$/m.test(fs.readFileSync(path.join(root, ".factory", "config"), "utf8"))) return;
+    config = fs.readFileSync(path.join(root, ".factory", "config"), "utf8");
   } catch {}
+  if (!/^notify:[ \t]*on[ \t]*$/m.test(config)) return;
   const batch = path.join(stateDir, `notified-${session}`);
   const key = questions.map((w) => w.item).join(",");
   try {
@@ -606,7 +609,7 @@ function decideBoard(input) {
     // legitimate reset.
     return sayOnce(
       `spent:${next.item}`,
-      `${maxContinuations} automatic continuations are spent. This hook will not force another turn. The goal may still be unfinished: collect owned jobs and report the exact remaining state. ./factory next still returns ${next.item}.`,
+      `${maxContinuations} automatic continuations are spent. This hook will not force another turn. The goal may still be unfinished: collect owned jobs and report the exact remaining state. ./factory next still returns ${next.item}. Classify why work stalled (project bug, harness/board loop, or env/access blocker) and name the root cause in your reply.`,
     );
   }
 

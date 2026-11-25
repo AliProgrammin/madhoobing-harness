@@ -73,7 +73,7 @@ test("F090: brief set writes numbered lines in the user's words and brief prints
   fs.writeFileSync(path.join(dir, "ask.txt"), "One line only\n");
   assert.equal(json(["brief", "set", "--file", "ask.txt"], dir).data.error.code, "brief-exists");
   assert.equal(json(["brief", "set", "--file", "ask.txt", "--force"], dir).code, 0);
-  assert.deepEqual(json(["brief"], dir).data.lines, [{ id: "R1", text: "One line only", tickets: 0, done: 0 }]);
+  assert.deepEqual(json(["brief"], dir).data.lines, [{ id: "R1", text: "One line only", tickets: 0, done: 0, verified: 0 }]);
 });
 
 test("F090: the help names the brief command and its path", () => {
@@ -129,6 +129,30 @@ test("F090: brief shows the coverage of each line, and report counts the lines w
   const report = json(["report", "the app", "it runs"], dir).data;
   assert.equal(report.brief.noTicket, 1);
   assert.match(report.text, /1 line of the brief has no ticket: R2/);
+});
+
+test("brief tracks verified proof for done tickets and flags unverified done work", () => {
+  const { dir } = project();
+  run(["brief", "set", "First need\nSecond need"], dir);
+  const a = json(["ticket", "new", "A", "--serves", "R1"], dir).data.item;
+  const b = json(["ticket", "new", "B", "--serves", "R2"], dir).data.item;
+  run(["ticket", "move", a, "done"], dir);
+  run(["ticket", "move", b, "done"], dir);
+  const before = json(["brief"], dir).data;
+  assert.equal(before.unverifiedDone, 2);
+  assert.deepEqual(before.lines.map((l) => [l.id, l.done, l.verified]), [["R1", 1, 0], ["R2", 1, 0]]);
+  assert.match(run(["brief"], dir).stdout, /2 done with no recorded proof/);
+
+  // Checks satisfy proof on A; evidence satisfies proof on B.
+  assert.equal(run(["ticket", "checks", a, "npm test"], dir).code, 0);
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/b-proof.txt"), "ok\n");
+  assert.equal(run(["ticket", "evidence", b, ".factory/artifacts/b-proof.txt", "live run"], dir).code, 0);
+
+  const after = json(["brief"], dir).data;
+  assert.equal(after.unverifiedDone, 0);
+  assert.deepEqual(after.lines.map((l) => [l.id, l.done, l.verified]), [["R1", 1, 1], ["R2", 1, 1]]);
+  assert.match(run(["brief"], dir).stdout, /1 ticket, 1 done, 1 verified/);
+  assert.doesNotMatch(run(["brief"], dir).stdout, /done with no recorded proof/);
 });
 
 test("F090: status, report and next show the tickets outside the brief, and next says it once", () => {

@@ -52,8 +52,12 @@ Note for Windows: the `./factory` shim is a shell script. Use WSL or Git Bash, o
 ## Claude Code, Codex, OpenCode and Cursor
 
 The harness runs on four hosts today. Each reads the same agreement, `AGENTS.md`. Each gets the
-same stop decision, `.factory/hooks/engine.mjs`, through an adapter for that host. `create` and
-`init` install all four wirings. An unused one costs nothing.
+same stop decision, `.factory/hooks/engine.mjs`, through an adapter for that host. `create`, `init`
+and `update` wire Claude Code always, and wire Codex, Cursor and OpenCode when their command is on
+`PATH` or requested with `--hosts`. PreToolUse command guards (`cloud-guard.mjs`, including `pkill`,
+heredocs and `checks: remote`), compaction recovery (`context-recovery.mjs`), `board-commit.mjs` and
+`verify-reminder.mjs` run on Claude Code only today; other hosts get the stop decision and the
+agreement rules.
 
 | Host | Reads the agreement | Stop decision | What you must do |
 |---|---|---|---|
@@ -88,10 +92,11 @@ a running session loaded the old files.
 
 ```
 madhoob-harness/        the harness itself
-  bin/factory.mjs       the CLI, copied into every project it creates
+  src/                  the 12 modular CLI sources compiled into bin/factory.mjs
+  bin/factory.mjs       the built CLI, copied into every project it creates
   templates/basic/      AGENTS.md, .claude/skills/, the hooks, .gitignore
   templates/marketing/  an overlay on basic for marketing work
-  scripts/              the release, hash and measurement scripts
+  scripts/              the release, hash, build and measurement scripts
   docs/                 how the harness is measured
   test/                 the test suite
 madhoobing-harness-ui/  the optional Harness app (desktop and web), with its own README
