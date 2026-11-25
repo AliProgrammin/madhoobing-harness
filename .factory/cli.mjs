@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -2075,13 +2075,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "61";
+const VERSION = "62";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  62: "Review page auto-closes its tab (window.close + macOS browser tab close) and exits its server process cleanly on submit",
   61: "Notifications off by default (notify: on opt-in), spent-budget fault diagnosis, brief verified counts, clean-start and check rules in verify, synced docs",
   60: "Harness-level checks: remote enforcement in cloud-guard, verify run, pre-push, config, and AGENTS.md",
   59: "Brownfield trust: ./factory scout, init --quarantine, next trust banner, upgraded adopt and verify",
@@ -9753,16 +9754,42 @@ function renderPage() {
 }
 
 async function submitReview(decision) {
+  const btnA = document.getElementById("btnApprove");
+  const btnC = document.getElementById("btnChanges");
+  btnA.disabled = true;
+  btnC.disabled = true;
   const feedback = document.getElementById("generalFeedback").value.trim();
-  const res = await fetch("/api/submit", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ decision, choices: state.choices, comments: state.comments, feedback }),
-  });
-  const data = await res.json();
-  if (!res.ok || !data.ok) { alert(data.error || "Could not submit review."); return; }
+  let res, data;
+  try {
+    res = await fetch("/api/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision, choices: state.choices, comments: state.comments, feedback }),
+    });
+    data = await res.json();
+  } catch {
+    btnA.disabled = false;
+    btnC.disabled = false;
+    alert("Could not reach the review server.");
+    return;
+  }
+  if (!res.ok || !data.ok) {
+    btnA.disabled = false;
+    btnC.disabled = false;
+    alert(data.error || "Could not submit review.");
+    return;
+  }
   document.getElementById("doneHeading").textContent = decision === "approved" ? "Plan approved" : "Changes requested";
+  document.getElementById("doneSub").textContent = "Your review was saved and returned to the agent. Closing this tab...";
   document.getElementById("doneBanner").classList.add("open");
+  setTimeout(() => {
+    try { window.open("", "_self"); } catch {}
+    try { window.close(); } catch {}
+  }, 300);
+  setTimeout(() => {
+    const sub = document.getElementById("doneSub");
+    if (sub) sub.textContent = "Your review was saved and the server stopped. You can close this tab.";
+  }, 1200);
 }
 
 document.getElementById("btnApprove").onclick = () => submitReview("approved");
@@ -9784,6 +9811,44 @@ fetch("/api/plan").then((r) => r.json()).then((data) => {
 </script>
 </body>
 </html>`;
+}
+
+// On macOS, external browsers ignore window.close() for tabs not opened by JS. Close only tabs
+// matching this review's exact localhost origin in already-running browsers, detached so the
+// review server exits immediately. Never runs when --no-open or FACTORY_REVIEW_NO_CLOSE_TAB=1.
+function closeReviewTab(port) {
+  if (process.platform !== "darwin" || process.env.FACTORY_REVIEW_NO_CLOSE_TAB === "1") return;
+  const script = [
+    "function run(argv) {",
+    "  delay(0.4);",
+    "  var p1 = argv[0], p2 = argv[1], p3 = argv[2], p4 = argv[3];",
+    "  var match = function(u) { return u === p1 || u.indexOf(p2) === 0 || u === p3 || u.indexOf(p4) === 0; };",
+    '  var se = Application("System Events");',
+    "  var procs = se.processes.name();",
+    '  var apps = ["Brave Browser", "Google Chrome", "Arc", "Microsoft Edge", "Safari"];',
+    "  for (var i = 0; i < apps.length; i++) {",
+    "    if (procs.indexOf(apps[i]) === -1) continue;",
+    "    try {",
+    "      var app = Application(apps[i]);",
+    "      var wins = app.windows();",
+    "      for (var w = 0; w < wins.length; w++) {",
+    "        var tabs = wins[w].tabs();",
+    "        for (var t = tabs.length - 1; t >= 0; t--) {",
+    '          try { var u = String(tabs[t].url() || ""); if (match(u)) tabs[t].close(); } catch (e) {}',
+    "        }",
+    "      }",
+    "    } catch (e) {}",
+    "  }",
+    "}",
+  ].join("\n");
+  try {
+    const closer = spawn(
+      "osascript",
+      ["-l", "JavaScript", "-e", script, `http://127.0.0.1:${port}`, `http://127.0.0.1:${port}/`, `http://localhost:${port}`, `http://localhost:${port}/`],
+      { detached: true, stdio: "ignore" },
+    );
+    closer.unref();
+  } catch {}
 }
 
 async function cmdReview(positional, flags) {
@@ -9837,8 +9902,11 @@ async function cmdReview(positional, flags) {
     done = true;
     if (poller) clearInterval(poller);
     cleanupState();
-    if (review) process.stdout.write(JSON.stringify(review) + "\n");
-    const closeTimer = setTimeout(() => process.exit(code), 400);
+    if (review) {
+      process.stdout.write(JSON.stringify(review) + "\n");
+      if (!flags["no-open"]) closeReviewTab(port);
+    }
+    const closeTimer = setTimeout(() => process.exit(code), 300);
     closeTimer.unref();
     if (server) {
       try {
@@ -9954,8 +10022,11 @@ async function cmdReview(positional, flags) {
         if (!review.feedback) review.feedback = formatReviewFeedback(review);
         fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
         fs.writeFileSync(reviewFile, JSON.stringify(review, null, 2) + "\n");
-        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        res.on("finish", () => finish(review, 0));
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", Connection: "close" });
+        res.on("finish", () => {
+          if (flags["no-open"]) finish(review, 0);
+          else setTimeout(() => finish(review, 0), 60);
+        });
         res.end(JSON.stringify({ ok: true, review }));
       });
       return;

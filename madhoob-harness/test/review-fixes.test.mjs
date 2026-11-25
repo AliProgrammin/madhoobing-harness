@@ -20,7 +20,7 @@ function tmp(t) {
 }
 
 function env(extra = {}) {
-  const e = { ...process.env, ...extra };
+  const e = { ...process.env, FACTORY_REVIEW_NO_CLOSE_TAB: "1", ...extra };
   for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "CODEX_THREAD_ID", "FACTORY_SESSION", "FACTORY_HEAVY_LOCK"]) if (!(k in extra)) delete e[k];
   return e;
 }

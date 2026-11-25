@@ -33,7 +33,7 @@ function fixture(t) {
   fs.writeFileSync(path.join(root, ".factory/plans/plan.md"), "# Checkout plan\n\n### Q1: Payment provider\n- [ ] **Stripe** - Built-in webhooks (Recommended)\n- [ ] **Paddle** - Merchant of record\n");
   fs.writeFileSync(path.join(root, ".factory/plans/how.html"), "<h1>How</h1>\n");
   const record = path.join(dir, "review-port");
-  const env = { ...process.env, FACTORY_REVIEW_PORT_FILE: record };
+  const env = { ...process.env, FACTORY_REVIEW_PORT_FILE: record, FACTORY_REVIEW_NO_CLOSE_TAB: "1" };
   const runSync = (...args) => spawnSync(process.execPath, [REVIEW, ...args], { cwd: root, encoding: "utf8", env });
   const start = (...args) => {
     const child = spawn(process.execPath, [REVIEW, ...args], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -82,6 +82,9 @@ test("F078 F112: review.mjs opens every page on the built-in server at the first
   assert.deepEqual(waits.pages, [path.join(f.root, ".factory/plans/plan.md"), path.join(f.root, ".factory/plans/how.html")]);
   assert.equal(waits.reviewFile, path.join(f.root, ".factory/plans/plan.review.json"));
 
+  const html = await fetch(`${url}/`).then((r) => r.text());
+  assert.match(html, /window\.close\(\)/, "review page closes itself after submit");
+
   const planResp = await fetch(`${url}/api/plan`).then((r) => r.json());
   assert.equal(planResp.pages.length, 2);
   assert.equal(planResp.pages[0].decisions.length, 1);
@@ -100,6 +103,7 @@ test("F078 F112: review.mjs opens every page on the built-in server at the first
   assert.equal(got.decision, "approved");
   assert.deepEqual(got.choices, { Q1: "Stripe" });
   assert.ok(!fs.existsSync(path.join(f.root, ".factory/state/review.json")), "state review.json is removed on completion");
+  assert.equal(await free(port), true, "server process exited and released its port");
   assert.equal(JSON.parse(read(f.root, ".factory/plans/plan.review.json")).decision, "approved");
 });
 

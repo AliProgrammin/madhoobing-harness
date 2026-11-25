@@ -1,12 +1,13 @@
 // ─────────────────────────────────────────── commands
 
-const VERSION = "61";
+const VERSION = "62";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  62: "Review page auto-closes its tab (window.close + macOS browser tab close) and exits its server process cleanly on submit",
   61: "Notifications off by default (notify: on opt-in), spent-budget fault diagnosis, brief verified counts, clean-start and check rules in verify, synced docs",
   60: "Harness-level checks: remote enforcement in cloud-guard, verify run, pre-push, config, and AGENTS.md",
   59: "Brownfield trust: ./factory scout, init --quarantine, next trust banner, upgraded adopt and verify",
