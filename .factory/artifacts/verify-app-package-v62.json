@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "a1e2560e3a96625e4ee3ccaf7a4875f6f5e01798",
+  "worktree": "de431426720d2c27538cff8ab00548e970f4a7e8aa266636b6fbdf43cb71f154",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-26T10:47:27.095Z",
+  "durationMs": 84943,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoobing-harness-ui && nice npm run dist",
+      "exitCode": 0,
+      "durationMs": 84942,
+      "tail": " 10.12+\n  • building block map  blockMapFile=dist/Harness-0.1.0-arm64.dmg.blockmap\n  • building block map  blockMapFile=dist/Harness-0.1.0-arm64.zip.blockmap\nPASS changed builds satisfy the same certificate-backed Harness requirement\nPASS original and changed bundles pass strict nested signature verification\nPASS an unlisted ad hoc build with the same app identifier is rejected\nPASS ad hoc signing is refused\nok   the packaged app opens its window\nok   it reads a real project\nok   the board comes off disk — packaged-probe-pk-probe-AUozIP · …3ffd3w80000gn/T/pk-probe-A\nok   the CLI runs from inside the bundle — 2 tickets\nok   the terminal binding loads\nok   herdr runs in the packaged terminal —  spaces │ 1 + │alihussain@Alis-MacBook-Pro package\nok   the harness ships with the app\nok   every skill ships with it — 15 skills\nok   the bundled harness can scaffold a project\nok   and it has its ticket tree — tickets/todo\nok   and the rest of the tree\nok   and the output style that says how the agent speaks\nok   asked for by name in its settings — {\n  \"outputStyle\": \"simple-english\",\n  \"hooks\": {\n    \"PreTo\nok   no console errors\n\n14/14 packaged checks passed\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+    }
+  ],
+  "attestation": "executed"
+}
