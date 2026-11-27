@@ -217,7 +217,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "write", "no-write", "ack", "quarantine", "untrusted"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted"].includes(name)) {
       flags[name] = true;
     } else if (name === "evidence") {
       const file = argv[++i];
@@ -2075,13 +2075,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "64";
+const VERSION = "65";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  65: "Use forked plannotator binary as primary ./factory review engine (with diagrams, :::question cards, Clean default, auto-close, PLANNOTATOR_NO_DISMISS=1, and built-in fallback)",
   64: "Fix review page narrow-viewport CSS overlap and add check-live-state rule to AGENTS.md",
   63: "Add optional retro skill, intended-vs-implemented in security-check, triage/isolation/serving-build/redundant-test rules in verify, and skill description budget test",
   62: "Review page auto-closes its tab (window.close + macOS browser tab close) and exits its server process cleanly on submit",
@@ -3041,53 +3042,53 @@ const SHIPPED_SKILL_FILES = new Set([
   "5a0cf93f13f1", "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa", "5d55c96ae985",
   "5dac6a99cbc4", "5dcdf4e6693e", "607561090d61", "60790fbfe2fd", "60ee849849a7", "63c002257ee1",
   "644457c4c4f7", "64b40d73626b", "64cbea818db2", "65e5d753ceb4", "6664fe3422ff", "667d87198dcd",
-  "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67bf16323a5b", "68658cb949db", "695fde57b9b0",
-  "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190", "71be31e1c44c", "7293a994851b", "72e73c57d79e",
-  "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d",
-  "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c",
-  "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "81b541672293",
-  "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7",
-  "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2",
-  "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536",
-  "88cfa5d4d962", "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b",
-  "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8c438acaf113", "8ccbf9209977", "8ce8be46653f",
-  "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7",
-  "9057c207550f", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a",
-  "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7",
-  "95afe21035cb", "96aef9d20c46", "96bea201747c", "98de7e524fa6", "9a3854be402a", "9a506816d87e",
-  "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b",
-  "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce",
-  "9daafe59171e", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed",
-  "a129c60e4874", "a13e82d8e3eb", "a276d8709676", "a3b871663906", "a400b0385c11", "a5703f1a6ed0",
-  "a5dd4f0555a7", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287",
-  "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860",
-  "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a",
-  "ae80df8da7e0", "af8ca9fd3796", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70",
-  "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6",
-  "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537",
-  "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53",
-  "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba0b853771cb", "ba6dae79b058",
-  "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d", "bd5f232b5485",
-  "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890", "c0a7b87f47c8",
-  "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3",
-  "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03",
-  "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c7507868bf47", "c868d9f84181", "c95da2868f39",
-  "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "cd6dba9a9961",
-  "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14", "d0a744c71dd5",
-  "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc",
-  "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
-  "d93db82165a1", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152",
-  "de6975316107", "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b",
-  "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3cc50387e95",
-  "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488", "e6e6587b03fe",
-  "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
-  "e999335222a3", "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
-  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d",
-  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
-  "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f", "faac631f5459",
-  "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43",
-  "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557",
-  "fef9cc5ece0a", "ff4e1134091a",
+  "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67bf16323a5b", "68658cb949db", "68d065d371e8",
+  "695fde57b9b0", "6d5feb22da4d", "6ecc6b40ff82", "710d78cb5190", "71be31e1c44c", "7293a994851b",
+  "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d",
+  "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "7a8ea193e6c5", "7abc28f3d304",
+  "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e",
+  "81b541672293", "83371582d4b5", "833f8ba49193", "843db9b10fea", "843e8ce38ae8", "850b018a6b22",
+  "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
+  "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b",
+  "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
+  "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8c438acaf113", "8ccbf9209977",
+  "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe",
+  "8f367433afe7", "9057c207550f", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258",
+  "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b",
+  "945d8d523ee7", "95afe21035cb", "96aef9d20c46", "96bea201747c", "98de7e524fa6", "9a3854be402a",
+  "9a506816d87e", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8",
+  "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1",
+  "9d5049c7a7ce", "9daafe59171e", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a",
+  "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a276d8709676", "a3b871663906", "a400b0385c11",
+  "a5703f1a6ed0", "a5dd4f0555a7", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014",
+  "a93cdb67d287", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710",
+  "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "accd7fc589ad", "ad0470a25f60",
+  "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a",
+  "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca",
+  "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40",
+  "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99",
+  "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba0b853771cb",
+  "ba6dae79b058", "bac1f91cee19", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d",
+  "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890",
+  "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af",
+  "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34",
+  "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c7507868bf47", "c868d9f84181",
+  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
+  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "cf3636761d8a", "d08a2652ac14",
+  "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc",
+  "d3197faf96bc", "d47b12e263ad", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956",
+  "d69febc4ff02", "d93db82165a1", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c",
+  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e0cdfeffc41a", "e18522629c6a",
+  "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f",
+  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e581c8501176", "e66ff635a488",
+  "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db",
+  "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
+  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
+  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
+  "f67c8827c460", "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f98541b9fe5f",
+  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
+  "fc5db396eb43", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
+  "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -9858,6 +9859,176 @@ function closeReviewTab(port) {
   } catch {}
 }
 
+function findPlannotatorBin(flags) {
+  if (flags.builtin || process.env.FACTORY_REVIEW_BUILTIN === "1") return null;
+  const explicit = process.env.FACTORY_PLANNOTATOR_BIN;
+  if (explicit) return fs.existsSync(explicit) ? explicit : null;
+  const dirs = [
+    ...(process.env.PATH || "").split(path.delimiter).filter(Boolean),
+    path.join(os.homedir(), ".local", "bin"),
+  ];
+  const exe = process.platform === "win32" ? "plannotator.exe" : "plannotator";
+  for (const d of dirs) {
+    const candidate = path.join(d, exe);
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+    } catch {}
+  }
+  return null;
+}
+
+async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
+  fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
+  const args = ["annotate", ...files, "--title", title, "--gate", "--json", "--result-file", reviewFile];
+  const child = spawn(bin, args, {
+    cwd: path.dirname(files[0]),
+    env: {
+      ...process.env,
+      PLANNOTATOR_PORT: String(port),
+      PLANNOTATOR_SHARE: "disabled",
+      PLANNOTATOR_BROWSER: "none",
+      PLANNOTATOR_NO_DISMISS: "1",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  let stdout = "";
+  let stderr = "";
+  let announced = false;
+  let done = false;
+  let poller = null;
+  let readyTimer = null;
+
+  const announce = () => {
+    if (announced || done) return;
+    announced = true;
+    if (stateDir) {
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(
+        reviewStateFile,
+        JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, engine: "plannotator", startedAt }) + "\n",
+      );
+      if (!flags["no-open"]) fs.writeFileSync(path.join(stateDir, "browser.url"), url + "\n");
+    }
+    process.stderr.write(`Review: ${url}\n`);
+  };
+
+  const cleanupState = () => {
+    try {
+      if (reviewStateFile && fs.existsSync(reviewStateFile)) {
+        const cur = JSON.parse(fs.readFileSync(reviewStateFile, "utf8"));
+        if (cur.pid === process.pid) fs.rmSync(reviewStateFile, { force: true });
+      }
+    } catch {}
+  };
+
+  const normalizeReview = (rawRec) => {
+    const rec = rawRec && typeof rawRec === "object" ? rawRec : {};
+    const decision = rec.decision === "approved" || rec.decision === "annotated" || rec.decision === "dismissed" ? rec.decision : "annotated";
+    return {
+      version: 1,
+      plan: relPlan,
+      title,
+      ...rec,
+      decision,
+      feedback: typeof rec.feedback === "string" ? rec.feedback : "",
+      at: typeof rec.at === "string" ? rec.at : new Date().toISOString(),
+    };
+  };
+
+  const finish = (review, code = 0, killChild = false) => {
+    if (done) return;
+    done = true;
+    if (poller) clearInterval(poller);
+    if (readyTimer) clearInterval(readyTimer);
+    cleanupState();
+    if (killChild) {
+      try { child.kill("SIGTERM"); } catch {}
+    }
+    if (review) {
+      const normalized = normalizeReview(review);
+      try { fs.writeFileSync(reviewFile, JSON.stringify(normalized, null, 2) + "\n"); } catch {}
+      process.stdout.write(JSON.stringify(normalized) + "\n");
+      if (!flags["no-open"] && normalized.decision !== "dismissed") closeReviewTab(port);
+    }
+    process.exit(code);
+  };
+
+  child.stdout.on("data", (d) => { stdout += d.toString("utf8"); });
+  child.stderr.on("data", (d) => {
+    stderr += d.toString("utf8");
+    if (!announced && /(?:https?:\/\/(?:127\.0\.0\.1|localhost):\d+)/.test(stderr)) announce();
+  });
+
+  // Poll HTTP readiness so `Review: <url>` prints as soon as Plannotator binds its port.
+  readyTimer = setInterval(() => {
+    if (announced || done) {
+      clearInterval(readyTimer);
+      return;
+    }
+    const req = http.get(`${url}/api/plan`, (res) => {
+      res.resume();
+      if (res.statusCode && res.statusCode < 500) {
+        clearInterval(readyTimer);
+        announce();
+      }
+    });
+    req.on("error", () => {});
+    req.setTimeout(300, () => req.destroy());
+  }, 80);
+
+  // Also watch .review.json so an answer written directly by the Harness App Review tab resolves immediately.
+  poller = setInterval(() => {
+    if (done || !fs.existsSync(reviewFile)) return;
+    try {
+      const raw = fs.readFileSync(reviewFile, "utf8");
+      if (raw === initialReviewRaw) return;
+      const rec = JSON.parse(raw);
+      if ((rec.decision === "approved" || rec.decision === "annotated") && typeof rec.at === "string" && Date.parse(rec.at) >= startedAtMs) {
+        finish(rec, 0, true);
+      }
+    } catch {}
+  }, 400);
+
+  for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+    process.on(sig, () => finish(null, 0, true));
+  }
+
+  await new Promise((resolve) => {
+    child.on("close", (code) => {
+      if (done) return resolve();
+      let parsed = null;
+      try {
+        if (fs.existsSync(reviewFile)) {
+          const raw = fs.readFileSync(reviewFile, "utf8");
+          if (raw !== initialReviewRaw) parsed = JSON.parse(raw);
+        }
+      } catch {}
+      if (!parsed) {
+        const lines = stdout.trim().split("\n").filter(Boolean);
+        for (let i = lines.length - 1; i >= 0; i--) {
+          try {
+            const obj = JSON.parse(lines[i]);
+            if (obj && typeof obj === "object" && obj.decision) { parsed = obj; break; }
+          } catch {}
+        }
+      }
+      if (parsed) {
+        finish(parsed, code ?? 0, false);
+      } else {
+        if (stderr.trim()) process.stderr.write(stderr);
+        finish(null, code ?? 1, false);
+      }
+      resolve();
+    });
+    child.on("error", (err) => {
+      process.stderr.write(`error: could not start plannotator: ${err.message}\n`);
+      finish(null, 4, false);
+      resolve();
+    });
+  });
+}
+
 async function cmdReview(positional, flags) {
   const files = positional.map((f) => path.resolve(f));
   if (!files.length) {
@@ -9890,6 +10061,25 @@ async function cmdReview(positional, flags) {
   const url = `http://127.0.0.1:${port}`;
   const stateDir = root ? path.join(root, HOME, "state") : null;
   const reviewStateFile = stateDir ? path.join(stateDir, "review.json") : null;
+
+  const plannotatorBin = findPlannotatorBin(flags);
+  if (plannotatorBin) {
+    return runPlannotatorReview({
+      bin: plannotatorBin,
+      files,
+      title,
+      relPlan,
+      reviewFile,
+      port,
+      url,
+      stateDir,
+      reviewStateFile,
+      flags,
+      startedAt,
+      startedAtMs,
+      initialReviewRaw,
+    });
+  }
 
   let done = false;
   let poller = null;
@@ -10342,10 +10532,10 @@ const HELP = {
       "In a project, .factory/cli.mjs has no templates beside it. list and enable then read the templates of the harness that last installed this project (.factory/state/source), when that harness is still on this machine. Without it, list shows the installed skills only and enable says to run it from the harness or the app. sync re-renders the agreement's skills region so a project skill - a folder under .claude/skills/ whose SKILL.md says scope: project, written by this project's own agent from what a ticket taught it, with learned-from naming the tickets - is listed under Skills this project learned. A move to done runs the same render when a new project skill exists. update and uninstall never touch a project skill. A skill is a folder under .claude/skills/. On means the harness's copy is there, off means no folder is there, and yours means a folder by that name is there that the project wrote itself - it carries no harness: true stamp, and no harness command touches it. Enable copies it in, disable removes it, and both rewrite the agreement's skills region, so the agents' list and the disk never disagree. An optional skill starts off and is installed with --with at create or init, or with enable after. A skill marked default on starts on in every new project and is the same per-project switch: disable turns it off, and its words leave the agreement with it. A skill the agreement leans on cannot be turned off. Disable also names any memory lines or open tickets that still mention the skill's tool, so they can be reworded before an agent relearns it from them. Enable needs the harness's templates; from a project's vendored CLI only list and disable work. Enable, disable and sync refuse, with nothing written, a project whose .factory/version is higher than this harness.",
   },
   review: {
-    usage: 'factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]',
-    summary: "Open the built-in Harness plan review viewer on localhost and wait for approval or comments.",
+    usage: 'factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open] [--builtin]',
+    summary: "Open plan review on localhost (forked plannotator when installed, built-in fallback otherwise) and wait for approval or comments.",
     detail:
-      "Serves a self-contained localhost viewer on ports 4390-4399 (rotating via /tmp/factory-review-port-<uid> unless --port is given) with no external Plannotator binary required. Renders Markdown, Mermaid diagrams, local SVG/PNG assets, interactive decision option cards, and inline section comments. Writes .factory/state/review.json while waiting and writes the user's answer to <plan>.review.json. Also watches <plan>.review.json every 400ms so approvals submitted natively in the Harness App Review tab resolve immediately. Unless --no-open is passed, writes the URL to .factory/state/browser.url. Prints the JSON decision object to stdout and exits 0.",
+      "Uses the installed forked `plannotator` binary on ports 4390-4399 (rotating via /tmp/factory-review-port-<uid> unless --port is given) with PLANNOTATOR_SHARE=disabled, PLANNOTATOR_BROWSER=none, and PLANNOTATOR_NO_DISMISS=1, falling back to the built-in localhost viewer when plannotator is absent (or --builtin is passed). Renders Markdown, Plannotator diagrams, Mermaid, local SVG/PNG assets, clickable decision cards (:::question or ### Q1:), and inline comments. Writes .factory/state/review.json while waiting and writes the user's answer to <plan>.review.json. Also watches <plan>.review.json every 400ms so approvals submitted natively in the Harness App Review tab resolve immediately. Auto-closes its tab and exits on submit.",
   },
   diagram: {
     usage: "factory diagram <source> [--out <output.svg>] [--format svg|png]",

@@ -120,6 +120,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D197 2026-11-22 - Remote checks enforcement: checks: remote in .factory/config
 - D198 2026-11-25 - Intentional hard gates and guidelines
 - D199 2026-11-25 - Board routing stays source-blind; explicit audit commands inspect on demand
+- D200 2026-11-27 - Plan review uses forked AliProgrammin/plannotator as plannotator/ submodule
 
 ## Entries
 
@@ -749,6 +750,10 @@ Supersedes: D162
 Board routing (./factory next) never hardcodes project judgement or inspects source code; the agent judges. Explicit inspection commands (./factory scout, ./factory size --waste, ./factory verify ids) scan tracked files deterministically when called. Narrows D012 after v59 scout.
 
 Supersedes: D012
+
+### D200 - 2026-11-27 - Plan review uses forked AliProgrammin/plannotator as plannotator/ submodule
+
+User chose to fork backnotprop/plannotator into AliProgrammin/plannotator (mounted as git submodule plannotator/ inside Madhoobing-harness) and use it as the primary ./factory review engine instead of maintaining a custom viewer from scratch. The fork adds clickable Q1 decision cards with Something else write-in, Clean default theme with no first-run dialog, no 30s tab-switch dismiss, and auto-close tab on submit; the built-in viewer remains as fallback when plannotator is not installed.
 
 # Try it yourself
 
