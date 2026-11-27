@@ -32,15 +32,22 @@ Write each page into `.factory/plans/`. One review can hold several pages.
 
 | Content | Page |
 |---|---|
-| A plan | A short markdown file with ` ```mermaid ` diagrams and `### Q1:` option cards. |
+| A plan | A short markdown file with ` ```mermaid ` / ` ```dot ` diagrams and `:::question` cards. |
 | How something works | A visual page from `visual-explainer` (or concise markdown if absent). |
-| Cloud or system architecture | A diagram rendered via `./factory diagram` and embedded as `![...](name.svg)`. |
+| Cloud or system architecture | A ` ```mermaid ` / ` ```graphviz ` block, or a provider-icon SVG via `./factory diagram` (`![...](name.svg)`). |
 
-**Decisions in markdown:** write `### Q1: <question>` followed by `- [ ] **Option A** - <why>`
-bullets. The built-in viewer turns them into clickable decision cards with a "Something else"
-write-in input.
+**Decisions in markdown:** use Plannotator `:::question` blocks (radio choices, `(Recommended)` badge,
+and built-in "Other..." write-in):
 
-**Diagrams:** use `./factory diagram`:
+```markdown
+:::question
+Which billing provider should we use?
+- [ ] **Stripe** - Built-in webhooks (Recommended)
+- [ ] **Paddle** - Merchant of record
+:::
+```
+
+**Diagrams:** embed ` ```mermaid ` or ` ```graphviz ` (`dot`) directly (Plannotator renders them with zoom and annotations), or render provider-icon SVGs via `./factory diagram`:
 
 ```
 ./factory diagram .factory/plans/<name>.py --format svg
@@ -59,17 +66,14 @@ fall back to Mermaid or `visual-explainer`.
 ```
 
 (`node .claude/skills/plan-review/review.mjs --title "<title>" <pages>` delegates to the same
-built-in server. No external Plannotator binary is required.)
+command. Uses your forked `plannotator` binary when installed; falls back to the built-in viewer if absent.)
 
-How the built-in viewer runs:
+How `./factory review` runs:
 
-- Serves locally on a free port in the range 4390 to 4399. Each review takes the next free port
-  after the port of the last review, recorded in `/tmp/factory-review-port-<uid>`.
-- Stays strictly on localhost (`127.0.0.1`). No third-party share service, no Inbox, no plugin, no hook.
-- Writes the address to `.factory/state/browser.url` (unless `--no-open`) and records live review
-  state in `.factory/state/review.json`.
-- Also watches `.factory/plans/<plan>.review.json` every 400ms so approvals submitted natively in
-  the Harness App Review tab resolve immediately.
+- Serves locally on a free port in 4390 to 4399, rotating via `/tmp/factory-review-port-<uid>`.
+- Stays strictly on localhost (`127.0.0.1`): `PLANNOTATOR_SHARE=disabled`, `PLANNOTATOR_NO_DISMISS=1`, no Inbox, no plugin, no hook.
+- Writes the address to `.factory/state/browser.url` (unless `--no-open`) and live state to `.factory/state/review.json`.
+- Watches `.factory/plans/<plan>.review.json` every 400ms so approvals from the Harness App Review tab resolve immediately. Auto-closes the tab and exits on submit.
 
 In your reply, give the address and the file path of each page. When the user asks where the plan
 is, read `.factory/state/review.json`. Do not open a second review while one is open.

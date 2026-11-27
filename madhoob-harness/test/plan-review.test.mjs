@@ -33,7 +33,7 @@ function fixture(t) {
   fs.writeFileSync(path.join(root, ".factory/plans/plan.md"), "# Checkout plan\n\n### Q1: Payment provider\n- [ ] **Stripe** - Built-in webhooks (Recommended)\n- [ ] **Paddle** - Merchant of record\n");
   fs.writeFileSync(path.join(root, ".factory/plans/how.html"), "<h1>How</h1>\n");
   const record = path.join(dir, "review-port");
-  const env = { ...process.env, FACTORY_REVIEW_PORT_FILE: record, FACTORY_REVIEW_NO_CLOSE_TAB: "1" };
+  const env = { ...process.env, FACTORY_REVIEW_PORT_FILE: record, FACTORY_REVIEW_NO_CLOSE_TAB: "1", FACTORY_REVIEW_BUILTIN: "1" };
   const runSync = (...args) => spawnSync(process.execPath, [REVIEW, ...args], { cwd: root, encoding: "utf8", env });
   const start = (...args) => {
     const child = spawn(process.execPath, [REVIEW, ...args], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -241,4 +241,89 @@ test("B068 F112: two reviews in a row get different ports, and the port is recor
   fs.writeFileSync(f.record, "4399\n");
   const wrap = await runOne("Three");
   if (await free(4390)) assert.equal(wrap.port, 4390);
+});
+
+test("review uses installed plannotator binary with PLANNOTATOR_NO_DISMISS=1, fixed port, and result-file sync", async (t) => {
+  const f = fixture(t);
+  const port = await firstFree();
+  if (port === null) return t.skip("each port from 4390 to 4399 is busy on this machine");
+
+  const stub = path.join(path.dirname(f.root), "fake-plannotator.mjs");
+  const seenFile = path.join(path.dirname(f.root), "seen.json");
+  fs.writeFileSync(
+    stub,
+    [
+      "#!/usr/bin/env node",
+      'import fs from "node:fs";',
+      'import http from "node:http";',
+      "const args = process.argv.slice(2);",
+      "const rf = args[args.indexOf('--result-file') + 1];",
+      "const port = Number(process.env.PLANNOTATOR_PORT);",
+      `fs.writeFileSync(${JSON.stringify(seenFile)}, JSON.stringify({ args, env: { port: process.env.PLANNOTATOR_PORT, share: process.env.PLANNOTATOR_SHARE, browser: process.env.PLANNOTATOR_BROWSER, noDismiss: process.env.PLANNOTATOR_NO_DISMISS } }));`,
+      "const server = http.createServer((req, res) => {",
+      "  if (req.url === '/api/plan') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true })); return; }",
+      "  if (req.url === '/api/approve' && req.method === 'POST') {",
+      "    const rec = { decision: 'approved', feedback: 'Looks great' };",
+      "    fs.writeFileSync(rf, JSON.stringify(rec));",
+      "    res.writeHead(200, { 'Content-Type': 'application/json' });",
+      "    res.end(JSON.stringify({ ok: true }));",
+      "    server.close(() => { process.stdout.write(JSON.stringify(rec) + '\\n'); process.exit(0); });",
+      "    return;",
+      "  }",
+      "  res.writeHead(404); res.end();",
+      "});",
+      "server.listen(port, '127.0.0.1');",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+
+  const env = {
+    ...process.env,
+    FACTORY_REVIEW_PORT_FILE: f.record,
+    FACTORY_REVIEW_NO_CLOSE_TAB: "1",
+    FACTORY_PLANNOTATOR_BIN: stub,
+  };
+  delete env.FACTORY_REVIEW_BUILTIN;
+
+  const child = spawn(process.execPath, [CLI, "review", ".factory/plans/plan.md", "--title", "Checkout plan", "--port", String(port)], {
+    cwd: f.root,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(() => { try { child.kill("SIGTERM"); } catch {} });
+
+  let stdout = "";
+  let stderr = "";
+  const url = await new Promise((resolve, reject) => {
+    child.stdout.on("data", (d) => { stdout += d.toString("utf8"); });
+    child.stderr.on("data", (d) => {
+      stderr += d.toString("utf8");
+      const m = stderr.match(/Review:\s+(http:\/\/127\.0\.0\.1:\d+)/);
+      if (m) resolve(m[1]);
+    });
+    child.once("exit", (code) => reject(new Error(`exited ${code}: ${stderr}`)));
+  });
+
+  assert.equal(url, `http://127.0.0.1:${port}`);
+  const live = JSON.parse(read(f.root, ".factory/state/review.json"));
+  assert.equal(live.engine, "plannotator");
+  assert.equal(live.url, url);
+
+  const approve = await fetch(`${url}/api/approve`, { method: "POST" });
+  assert.equal(approve.status, 200);
+
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  assert.equal(code, 0, stderr);
+  const out = JSON.parse(stdout.trim());
+  assert.equal(out.decision, "approved");
+  assert.equal(out.feedback, "Looks great");
+  assert.equal(out.plan, ".factory/plans/plan.md");
+  assert.ok(!fs.existsSync(path.join(f.root, ".factory/state/review.json")), "state review.json cleaned up");
+
+  const seen = JSON.parse(fs.readFileSync(seenFile, "utf8"));
+  assert.equal(seen.env.port, String(port));
+  assert.equal(seen.env.share, "disabled");
+  assert.equal(seen.env.browser, "none");
+  assert.equal(seen.env.noDismiss, "1");
+  assert.ok(seen.args.includes("--gate") && seen.args.includes("--json") && seen.args.includes("--result-file"));
 });

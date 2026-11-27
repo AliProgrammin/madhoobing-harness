@@ -20,7 +20,7 @@ function tmp(t) {
 }
 
 function env(extra = {}) {
-  const e = { ...process.env, FACTORY_REVIEW_NO_CLOSE_TAB: "1", ...extra };
+  const e = { ...process.env, FACTORY_REVIEW_NO_CLOSE_TAB: "1", FACTORY_REVIEW_BUILTIN: "1", ...extra };
   for (const k of ["CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CURSOR_CONVERSATION_ID", "CODEX_THREAD_ID", "FACTORY_SESSION", "FACTORY_HEAVY_LOCK"]) if (!(k in extra)) delete e[k];
   return e;
 }
@@ -89,7 +89,7 @@ test("B070: the review port record is one for the user, so a review in a second 
     fs.mkdirSync(path.join(root, ".factory/plans"), { recursive: true });
     fs.writeFileSync(path.join(root, ".factory/plans/plan.md"), "# Plan\n");
     const child = spawn(process.execPath, [REVIEW, "--title", "T", ".factory/plans/plan.md"], {
-      cwd: root, env: { ...process.env, HOME: dir, FACTORY_REVIEW_PORT_FILE: record },
+      cwd: root, env: { ...process.env, HOME: dir, FACTORY_REVIEW_PORT_FILE: record, FACTORY_REVIEW_BUILTIN: "1", FACTORY_REVIEW_NO_CLOSE_TAB: "1" },
     });
     let err = "";
     child.stderr.on("data", (d) => (err += d));

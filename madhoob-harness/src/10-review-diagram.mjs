@@ -738,6 +738,176 @@ function closeReviewTab(port) {
   } catch {}
 }
 
+function findPlannotatorBin(flags) {
+  if (flags.builtin || process.env.FACTORY_REVIEW_BUILTIN === "1") return null;
+  const explicit = process.env.FACTORY_PLANNOTATOR_BIN;
+  if (explicit) return fs.existsSync(explicit) ? explicit : null;
+  const dirs = [
+    ...(process.env.PATH || "").split(path.delimiter).filter(Boolean),
+    path.join(os.homedir(), ".local", "bin"),
+  ];
+  const exe = process.platform === "win32" ? "plannotator.exe" : "plannotator";
+  for (const d of dirs) {
+    const candidate = path.join(d, exe);
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+    } catch {}
+  }
+  return null;
+}
+
+async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
+  fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
+  const args = ["annotate", ...files, "--title", title, "--gate", "--json", "--result-file", reviewFile];
+  const child = spawn(bin, args, {
+    cwd: path.dirname(files[0]),
+    env: {
+      ...process.env,
+      PLANNOTATOR_PORT: String(port),
+      PLANNOTATOR_SHARE: "disabled",
+      PLANNOTATOR_BROWSER: "none",
+      PLANNOTATOR_NO_DISMISS: "1",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  let stdout = "";
+  let stderr = "";
+  let announced = false;
+  let done = false;
+  let poller = null;
+  let readyTimer = null;
+
+  const announce = () => {
+    if (announced || done) return;
+    announced = true;
+    if (stateDir) {
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(
+        reviewStateFile,
+        JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, engine: "plannotator", startedAt }) + "\n",
+      );
+      if (!flags["no-open"]) fs.writeFileSync(path.join(stateDir, "browser.url"), url + "\n");
+    }
+    process.stderr.write(`Review: ${url}\n`);
+  };
+
+  const cleanupState = () => {
+    try {
+      if (reviewStateFile && fs.existsSync(reviewStateFile)) {
+        const cur = JSON.parse(fs.readFileSync(reviewStateFile, "utf8"));
+        if (cur.pid === process.pid) fs.rmSync(reviewStateFile, { force: true });
+      }
+    } catch {}
+  };
+
+  const normalizeReview = (rawRec) => {
+    const rec = rawRec && typeof rawRec === "object" ? rawRec : {};
+    const decision = rec.decision === "approved" || rec.decision === "annotated" || rec.decision === "dismissed" ? rec.decision : "annotated";
+    return {
+      version: 1,
+      plan: relPlan,
+      title,
+      ...rec,
+      decision,
+      feedback: typeof rec.feedback === "string" ? rec.feedback : "",
+      at: typeof rec.at === "string" ? rec.at : new Date().toISOString(),
+    };
+  };
+
+  const finish = (review, code = 0, killChild = false) => {
+    if (done) return;
+    done = true;
+    if (poller) clearInterval(poller);
+    if (readyTimer) clearInterval(readyTimer);
+    cleanupState();
+    if (killChild) {
+      try { child.kill("SIGTERM"); } catch {}
+    }
+    if (review) {
+      const normalized = normalizeReview(review);
+      try { fs.writeFileSync(reviewFile, JSON.stringify(normalized, null, 2) + "\n"); } catch {}
+      process.stdout.write(JSON.stringify(normalized) + "\n");
+      if (!flags["no-open"] && normalized.decision !== "dismissed") closeReviewTab(port);
+    }
+    process.exit(code);
+  };
+
+  child.stdout.on("data", (d) => { stdout += d.toString("utf8"); });
+  child.stderr.on("data", (d) => {
+    stderr += d.toString("utf8");
+    if (!announced && /(?:https?:\/\/(?:127\.0\.0\.1|localhost):\d+)/.test(stderr)) announce();
+  });
+
+  // Poll HTTP readiness so `Review: <url>` prints as soon as Plannotator binds its port.
+  readyTimer = setInterval(() => {
+    if (announced || done) {
+      clearInterval(readyTimer);
+      return;
+    }
+    const req = http.get(`${url}/api/plan`, (res) => {
+      res.resume();
+      if (res.statusCode && res.statusCode < 500) {
+        clearInterval(readyTimer);
+        announce();
+      }
+    });
+    req.on("error", () => {});
+    req.setTimeout(300, () => req.destroy());
+  }, 80);
+
+  // Also watch .review.json so an answer written directly by the Harness App Review tab resolves immediately.
+  poller = setInterval(() => {
+    if (done || !fs.existsSync(reviewFile)) return;
+    try {
+      const raw = fs.readFileSync(reviewFile, "utf8");
+      if (raw === initialReviewRaw) return;
+      const rec = JSON.parse(raw);
+      if ((rec.decision === "approved" || rec.decision === "annotated") && typeof rec.at === "string" && Date.parse(rec.at) >= startedAtMs) {
+        finish(rec, 0, true);
+      }
+    } catch {}
+  }, 400);
+
+  for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+    process.on(sig, () => finish(null, 0, true));
+  }
+
+  await new Promise((resolve) => {
+    child.on("close", (code) => {
+      if (done) return resolve();
+      let parsed = null;
+      try {
+        if (fs.existsSync(reviewFile)) {
+          const raw = fs.readFileSync(reviewFile, "utf8");
+          if (raw !== initialReviewRaw) parsed = JSON.parse(raw);
+        }
+      } catch {}
+      if (!parsed) {
+        const lines = stdout.trim().split("\n").filter(Boolean);
+        for (let i = lines.length - 1; i >= 0; i--) {
+          try {
+            const obj = JSON.parse(lines[i]);
+            if (obj && typeof obj === "object" && obj.decision) { parsed = obj; break; }
+          } catch {}
+        }
+      }
+      if (parsed) {
+        finish(parsed, code ?? 0, false);
+      } else {
+        if (stderr.trim()) process.stderr.write(stderr);
+        finish(null, code ?? 1, false);
+      }
+      resolve();
+    });
+    child.on("error", (err) => {
+      process.stderr.write(`error: could not start plannotator: ${err.message}\n`);
+      finish(null, 4, false);
+      resolve();
+    });
+  });
+}
+
 async function cmdReview(positional, flags) {
   const files = positional.map((f) => path.resolve(f));
   if (!files.length) {
@@ -770,6 +940,25 @@ async function cmdReview(positional, flags) {
   const url = `http://127.0.0.1:${port}`;
   const stateDir = root ? path.join(root, HOME, "state") : null;
   const reviewStateFile = stateDir ? path.join(stateDir, "review.json") : null;
+
+  const plannotatorBin = findPlannotatorBin(flags);
+  if (plannotatorBin) {
+    return runPlannotatorReview({
+      bin: plannotatorBin,
+      files,
+      title,
+      relPlan,
+      reviewFile,
+      port,
+      url,
+      stateDir,
+      reviewStateFile,
+      flags,
+      startedAt,
+      startedAtMs,
+      initialReviewRaw,
+    });
+  }
 
   let done = false;
   let poller = null;
