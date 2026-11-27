@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/2026-11-27-impeccable-pm-plannotator-ui.md",
+  "title": "Harness v66: Grilling + PM Skills + Impeccable + Plannotator UI",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\n## Answers to your questions\n\n4 of 4 questions answered.\n\n### Q1. Which `phuryn/pm-skills` should be vendored verbatim into every new project template? (line 37)\nAnswer: **Focused Product Design pack (10 skills)**\n\n### Q2. Also include Matt Pocock's `grill-me` (7-line user-invoked `/grill-me` slash command) alongside `grilling`? (line 44)\nAnswer: **Yes\n\n### Q3. Where should clicking \"Open in Plannotator\" / \"Review in Plannotator\" in the Harness UI open? (line 50)\nAnswer: **Follow the existing top-bar switch (Harness Browser or Default Browser)**\n\n### Q4. Should we retire `grill`, `design-mock`, and `plan-review` completely (1 line each in `AGENTS.md`), leaving `verify` as the only harness-written core skill? (line 57)\nAnswer: **Yes\n\n### Should we retire `design-mock` and `plan-review` completely (1 line each in `AGENTS.md`), and keep only `grill` + `verify` as harness-written core skills? (this question is no longer in the document)\nAnswer: **Yes\n\n---\n",
+  "at": "2026-11-27T16:21:26.490Z"
+}
