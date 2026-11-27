@@ -209,8 +209,9 @@ function renderReviewHtml(title) {
   .btn-warn { background: transparent; border-color: var(--warn); color: var(--warn); }
   .btn-warn:hover { background: rgba(242,169,59,0.12); }
   .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr) 300px; gap: 20px; max-width: 1440px; margin: 0 auto; padding: 20px 24px 128px; }
-  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .toc, .comments-rail { position: static; } }
   .toc, .comments-rail { position: sticky; top: 72px; align-self: start; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; max-height: calc(100vh - 190px); overflow: auto; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .toc, .comments-rail { position: static; top: auto; max-height: none; overflow: visible; } }
+  .doc h1, .doc h2, .doc h3, .decision-card { scroll-margin-top: 84px; }
   .rail-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 0 10px; }
   .toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .toc a:hover { color: var(--text); background: var(--surface-2); }

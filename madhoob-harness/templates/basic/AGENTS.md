@@ -64,6 +64,7 @@ The user reads your reply, not tool output.
 - Start work replies with `Done:`. Give each item one line: what a person can do now, and where to
   try it ("live on <environment>" or "not live yet").
 - Name each check, its exit code, where it ran and what you did not check.
+- Check live state (logins, services, processes, blockers) first. Never repeat an old note as fact.
 - Never cut a warning or a risk to keep a reply short.
 
 ## Git commits
@@ -71,7 +72,7 @@ Commit under the user's git identity alone. Add no `Co-Authored-By` line or Clau
 Start the commit subject with the ticket id. Do not edit generated files.
 
 ## Subagents
-Spawn an agent for each independent ticket with separate files. Do small or coupled work inline.
+Spawn one agent per independent ticket with separate files. Do small or coupled work inline.
 The orchestrator picks the model and the effort for each subagent.
 
 Wait and collect each child agent and background job before your final reply. Use no sleep loops.
@@ -102,7 +103,7 @@ Serve pages locally (`./factory review`, mocks in `.factory/artifacts/`). Never 
 party.
 
 ## Hill-climb goals
-While a target is not met, `next` returns `climb`: make one change, then run
+While a target is unmet, `next` returns `climb`: make one change, then run
 `./factory target run <milestone>`. Do not change the threshold or the score command yourself.
 
 ## Verification and checks
@@ -134,13 +135,12 @@ Credentials grant access. They do not grant scope. Never change external state o
   containers and processes it started, but not a stack that other agents still use.
 
 ## Unrelated defects
-When a defect outside the ticket blocks work, loses data, or adds a security risk, fix it. Park all
-other defects under `## Parked findings`.
+If an unrelated defect blocks work, loses data, or adds security risk, fix it. Park others under
+`## Parked findings`.
 
 ## Decision tracking
-Record product decisions with `./factory memory add`. Read only the Index of `.factory/memory.md`
-first. Open entries with `./factory memory show <id>`. When a decision changes, run
-`./factory memory supersede`. When it is false, run `./factory memory retire <id> "<why>"`.
+Record decisions with `./factory memory add`. Read only the Index of `.factory/memory.md`. Open one
+with `./factory memory show <id>`. Supersede changed ones, or run `./factory memory retire <id> "<why>"`.
 
 `.factory/verify.md` tells how to start and drive the app, and its feature map.
 

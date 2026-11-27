@@ -84,6 +84,10 @@ test("F078 F112: review.mjs opens every page on the built-in server at the first
 
   const html = await fetch(`${url}/`).then((r) => r.text());
   assert.match(html, /window\.close\(\)/, "review page closes itself after submit");
+  const stickyAt = html.indexOf(".toc, .comments-rail { position: sticky;");
+  const mediaAt = html.indexOf("@media (max-width: 1100px)");
+  assert.ok(stickyAt > 0 && mediaAt > stickyAt, "narrow-viewport @media rule comes after base sticky rule so TOC does not overlap text");
+  assert.match(html.slice(mediaAt), /\.toc,\s*\.comments-rail\s*\{[^}]*position:\s*static/);
 
   const planResp = await fetch(`${url}/api/plan`).then((r) => r.json());
   assert.equal(planResp.pages.length, 2);
