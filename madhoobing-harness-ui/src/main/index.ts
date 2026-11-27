@@ -14,6 +14,7 @@ import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
 import { stepZoom, toWindowRect, wheelStep, withFrameZoom, zoomKey, type ZoomMove } from '../shared/zoom.js'
 import { PLANNOTATOR_COOKIES } from '../shared/plannotator.js'
+import * as plannotator from '../core/plannotator.js'
 import { MAX_PREVIEW_VIEWS, PreviewManager, parseShowArgs } from '../shared/preview.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
@@ -564,8 +565,13 @@ app.whenReady().then(() => {
   })
 })
 
+app.on('before-quit', () => {
+  plannotator.stopAll()
+})
+
 app.on('window-all-closed', () => {
   unwatchAll()
+  plannotator.stopAll()
   // Detaching leaves every herdr session running, which is the point of herdr owning them.
   terminal.detachAll()
   if (E2E || process.platform !== 'darwin') app.quit()

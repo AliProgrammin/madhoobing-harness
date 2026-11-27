@@ -432,8 +432,7 @@ test("F099: a project with no touches line gets the same next and stop hook outp
   assert.match(now, /Waiting on background work: build F001\. No other action is needed\./);
 });
 
-test("F099: grill asks for a touches line, and parallel-agents says free is about files only", () => {
+test("F099: parallel-agents says free is about files only", () => {
   const skill = (name) => fs.readFileSync(path.resolve(here, "../templates/basic/.claude/skills", name, "SKILL.md"), "utf8").replace(/\s+/g, " ");
-  assert.match(skill("grill"), /Give each new ticket its `touches:` line/);
   assert.match(skill("parallel-agents"), /`free` is about files only\. A shared deploy, a shared database migration or a shared port is still your judgement\./);
 });

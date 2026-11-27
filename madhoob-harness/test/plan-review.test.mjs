@@ -13,9 +13,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(here, "../bin/factory.mjs");
 const TEMPLATES = path.resolve(here, "../templates");
-const SKILL = path.join(TEMPLATES, "basic/.claude/skills/plan-review");
-const REVIEW = path.join(SKILL, "review.mjs");
-const DIAGRAMS = path.join(SKILL, "architecture-diagrams");
+const DIAGRAMS = path.join(TEMPLATES, "basic/.factory/tools/architecture-diagrams");
 const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
 
 function tmp(t) {
@@ -34,9 +32,9 @@ function fixture(t) {
   fs.writeFileSync(path.join(root, ".factory/plans/how.html"), "<h1>How</h1>\n");
   const record = path.join(dir, "review-port");
   const env = { ...process.env, FACTORY_REVIEW_PORT_FILE: record, FACTORY_REVIEW_NO_CLOSE_TAB: "1", FACTORY_REVIEW_BUILTIN: "1" };
-  const runSync = (...args) => spawnSync(process.execPath, [REVIEW, ...args], { cwd: root, encoding: "utf8", env });
+  const runSync = (...args) => spawnSync(process.execPath, [CLI, "review", ...args], { cwd: root, encoding: "utf8", env });
   const start = (...args) => {
-    const child = spawn(process.execPath, [REVIEW, ...args], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [CLI, "review", ...args], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
     t.after(() => { try { child.kill("SIGTERM"); } catch {} });
     let stdout = "";
     let stderr = "";
@@ -134,39 +132,19 @@ test("F078 F112: a busy port moves the review to the next port of the fixed rang
   assert.equal(r.status, 0, r.stderr);
 });
 
-test("F078: a missing page or a missing title is a usage error, before any session opens", (t) => {
+test("F078: a missing page is a usage error, before any session opens", (t) => {
   const f = fixture(t);
   assert.equal(f.runSync("--title", "Plan", ".factory/plans/none.md").status, 2);
-  assert.equal(f.runSync(".factory/plans/plan.md").status, 2);
   assert.equal(f.runSync("--title", "Plan").status, 2);
 });
 
-test("F078 F112: the skill names ./factory review, ./factory diagram, its rules and its routes", () => {
-  const skill = read(SKILL, "SKILL.md");
-  for (const text of [
-    "./factory review",
-    "./factory diagram",
-    "4390",
-    "4399",
-    "/tmp/factory-review-port-<uid>",
-    "visual-explainer",
-    "architecture-diagrams",
-    "`approved`",
-    "`annotated`",
-    "Claude Code",
-    "Codex",
-    "10 seconds",
-    "brew install graphviz",
-    ".factory/state/architecture-diagrams/.venv",
-    "review.json",
-  ]) {
-    assert.ok(skill.includes(text), `the skill names ${text}`);
-  }
-  assert.match(skill, /no Inbox/i);
-  assert.match(skill, /no plugin/i);
-  assert.match(skill, /no hook/i);
-  assert.match(skill, /Do not open a second review/);
-  assert.ok(skill.split("\n").length <= 105, "the skill stays short");
+test("F078 F112: AGENTS.md points directly to ./factory review (Plannotator) and CLI help documents review + diagram", () => {
+  const agreement = read(TEMPLATES, "basic/AGENTS.md");
+  assert.match(agreement, /Review the plan in Plannotator with `\.\/factory review`/);
+  const reviewHelp = spawnSync(process.execPath, [CLI, "help", "review"], { encoding: "utf8" }).stdout;
+  const diagramHelp = spawnSync(process.execPath, [CLI, "help", "diagram"], { encoding: "utf8" }).stdout;
+  assert.match(reviewHelp, /4390/);
+  assert.match(diagramHelp, /\.factory\/tools\/architecture-diagrams\/scripts\/generate\.py/);
 });
 
 test("F078: the architecture-diagrams tool is embedded without its Python environment", () => {
@@ -177,7 +155,7 @@ test("F078: the architecture-diagrams tool is embedded without its Python enviro
   assert.ok(!fs.existsSync(path.join(DIAGRAMS, ".venv")), "no .venv is shipped");
   const reference = read(DIAGRAMS, "SKILL.md");
   assert.ok(reference.includes(".factory/state/architecture-diagrams/.venv"));
-  assert.ok(reference.includes(".claude/skills/plan-review/architecture-diagrams/scripts/generate.py"));
+  assert.ok(reference.includes(".factory/tools/architecture-diagrams/scripts/generate.py"));
   assert.doesNotMatch(reference, /~\/\.claude\/skills\/architecture-diagrams/, "no path to a global copy");
   for (const script of ["scripts/generate.py", "scripts/setup.sh"]) {
     assert.ok(read(DIAGRAMS, script).includes("architecture-diagrams"), script);
@@ -189,8 +167,7 @@ test("F078: a new project carries the embedded tool, and git ignores its Python 
   const dir = path.join(tmp(t), "app");
   const r = spawnSync(process.execPath, [CLI, "create", dir, "--json"], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/plan-review/review.mjs")));
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/plan-review/architecture-diagrams/scripts/generate.py")));
+  assert.ok(fs.existsSync(path.join(dir, ".factory/tools/architecture-diagrams/scripts/generate.py")));
   spawnSync("git", ["init", "-q"], { cwd: dir });
   const ignored = spawnSync("git", ["check-ignore", "-q", ".factory/state/architecture-diagrams/.venv/bin/python"], { cwd: dir });
   assert.equal(ignored.status, 0, "the environment is inside .factory/state/, which git ignores");

@@ -623,7 +623,7 @@ test("B049: update replaces the AGENTS.md of baea914 and renders its skills regi
   const shipped = read(path.join(REPO, "madhoob-harness/templates/basic"), "AGENTS.md");
   assert.equal(body.split("<!-- factory:skills -->")[0], shipped.split("<!-- factory:skills -->")[0]);
   const region = body.slice(body.indexOf("<!-- factory:skills -->"), body.indexOf("<!-- /factory:skills -->"));
-  assert.match(region, /`grill`/);
+  assert.match(region, /`verify`/);
 });
 
 test("B049: update keeps and reports an edited hook and an edited agreement", () => {

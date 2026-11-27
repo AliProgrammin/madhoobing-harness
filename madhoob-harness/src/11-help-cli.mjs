@@ -160,7 +160,7 @@ const HELP = {
     usage: "factory diagram <source> [--out <output.svg>] [--format svg|png]",
     summary: "Render a Python architecture diagram (.py) into .factory/plans/ or validate a Mermaid file (.mmd/.mermaid).",
     detail:
-      "For .py files, runs .claude/skills/plan-review/architecture-diagrams/scripts/generate.py into .factory/plans/ (or --out) and prints the generated file path and Markdown embed line. Exits 3 when Graphviz (dot) is missing. For .mmd/.mermaid files, checks basic Mermaid diagram syntax, optionally writes to --out, and prints a ready-to-embed markdown fence.",
+      "For .py files, runs .factory/tools/architecture-diagrams/scripts/generate.py into .factory/plans/ (or --out) and prints the generated file path and Markdown embed line. Exits 3 when Graphviz (dot) is missing. For .mmd/.mermaid files, checks basic Mermaid diagram syntax, optionally writes to --out, and prints a ready-to-embed markdown fence.",
   },
   help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
 };

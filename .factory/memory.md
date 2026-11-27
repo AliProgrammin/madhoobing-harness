@@ -121,6 +121,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D198 2026-11-25 - Intentional hard gates and guidelines
 - D199 2026-11-25 - Board routing stays source-blind; explicit audit commands inspect on demand
 - D200 2026-11-27 - Plan review uses forked AliProgrammin/plannotator as plannotator/ submodule
+- D201 2026-11-27 - Harness v66 vendors verbatim upstream skills and integrates Plannotator in Harness UI
 
 ## Entries
 
@@ -754,6 +755,10 @@ Supersedes: D012
 ### D200 - 2026-11-27 - Plan review uses forked AliProgrammin/plannotator as plannotator/ submodule
 
 User chose to fork backnotprop/plannotator into AliProgrammin/plannotator (mounted as git submodule plannotator/ inside Madhoobing-harness) and use it as the primary ./factory review engine instead of maintaining a custom viewer from scratch. The fork adds clickable Q1 decision cards with Something else write-in, Clean default theme with no first-run dialog, no 30s tab-switch dismiss, and auto-close tab on submit; the built-in viewer remains as fallback when plannotator is not installed.
+
+### D201 - 2026-11-27 - Harness v66 vendors verbatim upstream skills and integrates Plannotator in Harness UI
+
+Retire custom grill, design-mock, and plan-review skills in favor of 1-line AGENTS.md instructions backed by verbatim pinned upstream skills: mattpocock/skills grilling + grill-me (6f7f7831, MIT), phuryn/pm-skills 10-skill Product Design pack (9af7bfd0, MIT), and pbakaus/impeccable (2fc5e145, Apache-2.0), tracked in .factory/vendor-skills.json. Move architecture-diagrams to .factory/tools/architecture-diagrams/. Add mandatory Product Design step after grilling. Integrate plannotator annotate and plannotator review directly into Harness UI (Files tree, Editor header/menus, Changes view, Source Control, Artifacts, Workspace top bar) following the top-bar browser switch.
 
 # Try it yourself
 

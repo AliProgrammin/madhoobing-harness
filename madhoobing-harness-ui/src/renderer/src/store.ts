@@ -53,6 +53,8 @@ interface State {
   openInBrowser: (url: string, projectId?: string) => Promise<void>
   openFile: (rel: string, projectId?: string, line?: number) => Promise<void>
   openReview: (projectId?: string, relPath?: string) => Promise<void>
+  openInPlannotator: (rel: string, projectId?: string) => Promise<void>
+  reviewInPlannotator: (projectId?: string) => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
   addProject: () => Promise<void>
   scanProjects: () => Promise<void>
@@ -190,6 +192,26 @@ export const useStore = create<State>((set, get) => ({
     if (relPath) set({ pendingPlan: relPath })
     if (target && target !== get().openId) await get().open(target, 'review')
     else set({ tab: 'review' })
+  },
+
+  /** Open any project file in Plannotator Annotate, following the top-bar browser switch. */
+  openInPlannotator: async (rel, projectId) => {
+    const target = projectId ?? get().openId
+    if (!target) return
+    get().say(`Opening ${rel.split('/').pop() ?? rel} in Plannotator...`)
+    const r = await window.harness.plannotator.annotate(target, rel)
+    if (!r.ok) return get().warn(r.error)
+    await get().openInBrowser(r.data.url, target)
+  },
+
+  /** Open Plannotator Review on the project's current before-and-after git diff. */
+  reviewInPlannotator: async (projectId) => {
+    const target = projectId ?? get().openId
+    if (!target) return
+    get().say('Opening diff review in Plannotator...')
+    const r = await window.harness.plannotator.review(target)
+    if (!r.ok) return get().warn(r.error)
+    await get().openInBrowser(r.data.url, target)
   },
 
   refresh: async (id) => {

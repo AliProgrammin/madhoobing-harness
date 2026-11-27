@@ -266,7 +266,7 @@ test("the agreement names the loop skills instead of a positional claim", () => 
   const dir = project();
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.doesNotMatch(agreement, /first four in order/i);
-  assert.match(agreement, /The loop runs on `grill`, `plan-review`, `design-mock` and `verify`/);
+  assert.match(agreement, /The loop runs on `grilling`, Product Design \(`pm-skills`\), `impeccable`, `\.\/factory review` \(Plannotator\), and `verify`/);
 });
 
 // ─────────────────────────────────────────── create reports each file once
@@ -543,7 +543,7 @@ test("update refreshes an agreement that matches a prior shipped version", () =>
   assert.equal(r.surfaces.agreement, "refreshed");
   const after = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.match(after, /A newer shipped line\./);
-  assert.match(after, /- `grill` - /, "and the skills region is re-rendered");
+  assert.match(after, /- `verify` - /, "and the skills region is re-rendered");
 });
 
 test("update keeps an edited agreement and reports the divergence", () => {

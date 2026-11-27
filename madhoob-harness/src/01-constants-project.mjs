@@ -76,21 +76,32 @@ function declareTemplate(dir) {
 // Upstream tool references travel beside the skills. Track only these shipped files,
 // so update can refresh them without claiming company files or edited integrations.
 function refreshTemplateSupport(root) {
-  if (ACTIVE_TEMPLATE !== "marketing" || !haveTemplates()) return {};
+  if (!haveTemplates()) return {};
   const index = path.join(root, HOME, "template-support.json");
   const before = fs.existsSync(index) ? fs.readFileSync(index, "utf8") : "{}";
   const previous = JSON.parse(before);
   const files = new Map();
-  const support = path.join(templateRoot(), ".claude/tools");
-  if (fs.existsSync(support)) for (const [rel, bytes] of dirFiles(support)) files.set(`.claude/tools/${rel}`, bytes);
-  for (const rel of ["VENDOR.md"]) {
-    const source = path.join(templateRoot(), rel);
-    if (fs.existsSync(source)) files.set(rel, fs.readFileSync(source));
+  const toolsDir = path.join(templateRoot(), HOME, "tools");
+  if (fs.existsSync(toolsDir)) for (const [rel, bytes] of dirFiles(toolsDir)) files.set(`${HOME}/tools/${rel}`, bytes);
+  const vendorManifest = path.join(templateRoot(), HOME, "vendor-skills.json");
+  if (fs.existsSync(vendorManifest)) files.set(`${HOME}/vendor-skills.json`, fs.readFileSync(vendorManifest));
+  if (ACTIVE_TEMPLATE === "marketing") {
+    const support = path.join(templateRoot(), ".claude/tools");
+    if (fs.existsSync(support)) for (const [rel, bytes] of dirFiles(support)) files.set(`.claude/tools/${rel}`, bytes);
+    for (const rel of ["VENDOR.md"]) {
+      const source = path.join(templateRoot(), rel);
+      if (fs.existsSync(source)) files.set(rel, fs.readFileSync(source));
+    }
   }
+  const allowed = (rel) =>
+    !rel.split("/").some((s) => s === ".." || !s) &&
+    (rel.startsWith(`${HOME}/tools/`) ||
+      rel === `${HOME}/vendor-skills.json` ||
+      (ACTIVE_TEMPLATE === "marketing" && (rel === "VENDOR.md" || rel.startsWith(".claude/tools/"))));
   const states = {};
   const next = {};
   for (const rel of new Set([...files.keys(), ...Object.keys(previous)])) {
-    if (rel !== "VENDOR.md" && (!rel.startsWith(".claude/tools/") || rel.split("/").some((s) => s === ".." || !s))) continue;
+    if (!allowed(rel)) continue;
     const file = path.join(root, rel);
     const bytes = files.get(rel);
     const digest = bytes ? sha256(bytes) : null;
@@ -335,7 +346,11 @@ function missingSkills(root) {
   const agreement = [path.join(root, HOME, "working-agreement.md"), path.join(root, "AGENTS.md")]
     .find((p) => fs.existsSync(p));
   if (!agreement) return [];
-  const named = [...fs.readFileSync(agreement, "utf8").matchAll(/^- `([a-z0-9-]+)`/gm)].map((m) => m[1]);
+  const text = fs.readFileSync(agreement, "utf8");
+  const named = [
+    ...[...text.matchAll(/^- `([a-z0-9-]+)`/gm)].map((m) => m[1]),
+    ...[...text.matchAll(/`\.claude\/skills\/([a-z0-9-]+)\/`/g)].map((m) => m[1]),
+  ];
   return [...new Set(named)].filter((s) => !fs.existsSync(path.join(root, ".claude", "skills", s)));
 }
 

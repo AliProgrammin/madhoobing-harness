@@ -9,6 +9,7 @@ import * as git from './git.js'
 import * as terminal from './terminal.js'
 import * as checks from './checks.js'
 import * as backup from './backup.js'
+import * as plannotator from './plannotator.js'
 import { watch, unwatch } from './watch.js'
 import { host } from './host.js'
 import type { Attention, BackupAgent, Behind, Project, Status } from '../shared/types.js'
@@ -200,5 +201,7 @@ export function handlers(): Record<string, Handler> {
       return herdr.newPane(p.path, p.name)
     },
     'herdr:startAgent': (paneId: string, kind: string) => herdr.startAgent(paneId, kind),
+    'plannotator:annotate': async (id: string, rel: string) => plannotator.annotate((await project(id)).path, rel),
+    'plannotator:review': async (id: string) => plannotator.review((await project(id)).path),
   }
 }

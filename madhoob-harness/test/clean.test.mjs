@@ -76,7 +76,7 @@ test("F094: update writes one backup of the files it replaces and deletes the ol
   assert.equal(fs.readFileSync(path.join(backup, ".factory/version"), "utf8"), "41\n");
   assert.equal(fs.readFileSync(path.join(backup, ".factory/hooks/engine.mjs"), "utf8"), before);
   assert.ok(fs.existsSync(path.join(backup, "AGENTS.md")));
-  assert.ok(fs.existsSync(path.join(backup, ".claude/skills/grill/SKILL.md")));
+  assert.ok(fs.existsSync(path.join(backup, ".claude/skills/grilling/SKILL.md")));
   assert.ok(!fs.existsSync(path.join(backup, ".factory/memory.md")), "the board and memory are not harness files");
   assert.ok(fs.existsSync(path.join(dir, "notes/update-backup-keep.md")), "nothing outside .factory/state/ is deleted");
   // A second update of a new version replaces the backup; an update with nothing new keeps it.

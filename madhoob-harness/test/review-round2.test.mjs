@@ -79,16 +79,15 @@ test("B070 UPD-C2: the settings merge keeps a project command in a harness group
 
 test("B070 UPD-C4: update keeps a harness skill folder that holds an edit, and names the files", (t) => {
   const dir = project(t);
-  fs.appendFileSync(path.join(dir, ".claude/skills/grill/SKILL.md"), "\nOur own rule.\n");
-  fs.writeFileSync(path.join(dir, ".claude/skills/grill/team-notes.md"), "Notes.\n");
-  fs.appendFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "");
+  fs.appendFileSync(path.join(dir, ".claude/skills/grilling/SKILL.md"), "\nOur own rule.\n");
+  fs.writeFileSync(path.join(dir, ".claude/skills/grilling/team-notes.md"), "Notes.\n");
   fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), read(dir, ".claude/skills/verify/SKILL.md").replace("# Verify", "# Verify (old)"));
   const r = json(dir, ["update", dir]);
   assert.equal(r.code, 0);
-  assert.match(read(dir, ".claude/skills/grill/SKILL.md"), /Our own rule/);
-  assert.equal(read(dir, ".claude/skills/grill/team-notes.md"), "Notes.\n");
-  for (const f of [".claude/skills/grill/SKILL.md", ".claude/skills/grill/team-notes.md"]) assert.ok(r.data.kept.includes(f), `${f} is named`);
-  assert.ok(!(r.data.skills || []).includes("grill"), "the folder is not rewritten");
+  assert.match(read(dir, ".claude/skills/grilling/SKILL.md"), /Our own rule/);
+  assert.equal(read(dir, ".claude/skills/grilling/team-notes.md"), "Notes.\n");
+  for (const f of [".claude/skills/grilling/SKILL.md", ".claude/skills/grilling/team-notes.md"]) assert.ok(r.data.kept.includes(f), `${f} is named`);
+  assert.ok(!(r.data.skills || []).includes("grilling"), "the folder is not rewritten");
 });
 
 test("B070 UPD-H2: status and next say that the agreement is kept at an old version", (t) => {
@@ -113,12 +112,12 @@ test("B070 UPD-M1: update runs, and keeps ./factory, when ./factory is a folder 
 test("B070 UPD-L1 and L4: create copies no scratch state, and a dry run names the agreement once", (t) => {
   const dir = project(t);
   assert.deepEqual(fs.readdirSync(path.join(dir, ".factory/state")).filter((f) => ![".gitkeep", "source"].includes(f)), []);
-  // Version 44: an older grill and an older agreement, both as the harness shipped them.
+  // Version 44: an older verify and an older agreement, both as the harness shipped them.
   const old = (rel) => spawnSync("git", ["show", `940b888:madhoob-harness/templates/basic/${rel}`], { cwd: HERE, encoding: "utf8" }).stdout;
-  fs.writeFileSync(path.join(dir, ".claude/skills/grill/SKILL.md"), old(".claude/skills/grill/SKILL.md"));
+  fs.writeFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), old(".claude/skills/verify/SKILL.md"));
   fs.writeFileSync(path.join(dir, "AGENTS.md"), old("AGENTS.md"));
   const dry = run(dir, ["update", dir, "--dry-run"]).stdout;
-  assert.match(dry, /\.claude\/skills\/grill/);
+  assert.match(dry, /\.claude\/skills\/verify/);
   assert.equal((dry.match(/^ {2}AGENTS\.md/gm) || []).length, 1, dry);
 });
 

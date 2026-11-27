@@ -101,6 +101,12 @@ export function makeApi(call: Call, on: On, platform: string) {
       submit: (id: string, relPath: string, payload: PlanSubmitPayload) =>
         call<PlanReviewAnswer>('plans:submit', id, relPath, payload),
     },
+    plannotator: {
+      annotate: (id: string, rel: string) =>
+        call<{ url: string; mode: 'annotate'; file?: string }>('plannotator:annotate', id, rel),
+      review: (id: string) =>
+        call<{ url: string; mode: 'review' }>('plannotator:review', id),
+    },
     files: {
       /** The tree from the project root, or below one folder. A folder with no `children`
        *  is not read yet. */

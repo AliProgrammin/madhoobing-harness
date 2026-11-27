@@ -5,6 +5,7 @@ import { ensureSyntaxTree } from '@codemirror/language'
 import type { FileNode } from '@shared/types'
 import { FileTag, Ic, Status } from './bits'
 import { curDoc, emit, openFile, type Session } from './model'
+import { useStore } from '../store'
 
 /** Only what the harness owns, or everything. The harness view is the one you want most
  *  days: tickets, milestones, memory and the agreed artifacts. */
@@ -111,20 +112,33 @@ export function TreeView({ s, tree, setTree }: { s: Session; tree: FileNode[]; s
             const d = s.docs.get(n.path)
             const st = status.get(n.path)
             return (
-              <button
-                key={n.path}
-                className={`tnode${d?.dirty ? ' dirty' : ''}`}
-                role="treeitem"
-                aria-current={cur === n.path}
-                title={n.path + (d?.dirty ? ' · unsaved changes' : '')}
-                style={{ paddingLeft: pad + 13 }}
-                onClick={() => void openFile(s, n.path)}
-              >
-                <FileTag path={n.path} />
-                <span className="tname">{n.name}</span>
-                {d?.dirty && <span className="udot" title="Unsaved changes" />}
-                {st && <Status code={st} />}
-              </button>
+              <div key={n.path} className="trow">
+                <button
+                  className={`tnode${d?.dirty ? ' dirty' : ''}`}
+                  role="treeitem"
+                  aria-current={cur === n.path}
+                  title={n.path + (d?.dirty ? ' · unsaved changes' : '')}
+                  style={{ paddingLeft: pad + 13 }}
+                  onClick={() => void openFile(s, n.path)}
+                >
+                  <FileTag path={n.path} />
+                  <span className="tname">{n.name}</span>
+                  {d?.dirty && <span className="udot" title="Unsaved changes" />}
+                  {st && <Status code={st} />}
+                </button>
+                <button
+                  className="tact"
+                  tabIndex={-1}
+                  title={`Open ${n.name} in Plannotator`}
+                  aria-label={`Open ${n.name} in Plannotator`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void useStore.getState().openInPlannotator(n.path, s.id)
+                  }}
+                >
+                  <Ic name="annotate" size={12} />
+                </button>
+              </div>
             )
           })
         ) : (

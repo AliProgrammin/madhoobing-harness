@@ -194,10 +194,9 @@ test("F090: a project with no brief sees no change in any output", () => {
   assert.equal(json(["brief"], dir).data.error.code, "no-brief");
 });
 
-test("F090: the grill skill says when to write the brief, and harness-cli has its format", () => {
-  const grill = skill("grill");
-  assert.match(grill, /`\.\/factory brief set`/);
-  assert.match(grill, /A ticket outside the brief goes to the user in one batch/);
+test("F090: the agreement names brief set, and harness-cli has its format", () => {
+  const agreement = fs.readFileSync(path.resolve(here, "../templates/basic/AGENTS.md"), "utf8");
+  assert.match(agreement, /`\.\/factory brief set`/);
   const cli = skill("harness-cli");
   assert.match(cli, /R1\. <a line of the request, in the user's words>/);
   assert.match(cli, /`serves: \[R1, R3\]`/);
@@ -339,10 +338,10 @@ test("F092: the harness-cli skill says a decision that removes something cancels
 
 // ─────────────────────────────────────────── F093: the smallest shape, and no board ids in product text
 
-test("F093: the grill skill recommends the smallest option and names the brief line for a larger one", () => {
-  const grill = skill("grill");
-  assert.match(grill, /Recommend the smallest option/);
-  assert.match(grill, /Recommend a larger one only when a named line of the brief needs it, and name that line/);
+test("F093: vendored grilling skill drives frontier rounds with recommended answers", () => {
+  const grilling = skill("grilling");
+  assert.match(grilling, /recommended answer/);
+  assert.match(grilling, /frontier/);
 });
 
 test("F093: verify ids finds board ids in README, docs and configured paths, and exits 0 with none", () => {
@@ -584,10 +583,8 @@ test("B066: the config template and harness-cli name the size and product-text k
   assert.match(cli, /`product-text:`/);
 });
 
-test("B066: the skills say that a yes makes the brief grow and that outside means not yet agreed", () => {
-  for (const name of ["grill", "harness-cli"]) {
-    const text = skill(name);
-    assert.match(text, /The user's yes makes the brief grow/, name);
-    assert.match(text, /`outside` always means not yet agreed/, name);
-  }
+test("B066: harness-cli says that a yes makes the brief grow and that outside means not yet agreed", () => {
+  const text = skill("harness-cli");
+  assert.match(text, /The user's yes makes the brief grow/);
+  assert.match(text, /`outside` always means not yet agreed/);
 });

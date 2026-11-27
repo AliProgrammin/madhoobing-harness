@@ -92,6 +92,14 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
   const tab = (
     <div className="cv-head">
       <TabSwitch s={s} />
+      <button
+        className="iconbtn"
+        title="Review before-and-after changes in Plannotator"
+        aria-label="Review changes in Plannotator"
+        onClick={() => void useStore.getState().reviewInPlannotator(s.id)}
+      >
+        <Ic name="annotate" size={14} />
+      </button>
     </div>
   )
   if (!ch) return <div className="cv">{tab}<div className="cv-none">Reading git...</div></div>
@@ -125,7 +133,15 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
                 <em>{dirOf(f.path)}</em>
                 {f.binary ? <span className="stat" title="Binary file: git counts no lines">bin</span> : <Stat plus={f.plus} minus={f.minus} />}
               </button>
-              {review && (
+                <button
+                  className="cf-rev"
+                  title={`Open ${nameOf(f.path)} in Plannotator`}
+                  aria-label={`Open ${nameOf(f.path)} in Plannotator`}
+                  onClick={() => void useStore.getState().openInPlannotator(f.path, s.id)}
+                >
+                  <Ic name="annotate" size={12} />
+                </button>
+                {review && (
                 <button
                   className="cf-rev"
                   aria-pressed={rev}

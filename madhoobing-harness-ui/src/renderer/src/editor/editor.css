@@ -37,6 +37,11 @@
 .fx .tnode:hover{background:var(--track);color:var(--text)}
 .fx .tnode:focus-visible{outline-offset:-2px}
 .fx .tnode[aria-current="true"]{background:var(--accent-bg);color:var(--accent);font-weight:550}
+.fx .trow{position:relative;display:flex;align-items:center}
+.fx .trow .tnode{flex:1;min-width:0;padding-right:26px}
+.fx .tact{position:absolute;right:4px;top:2px;width:20px;height:20px;display:grid;place-items:center;border-radius:var(--r-sm);color:var(--text-3);opacity:0;transition:opacity var(--dur) var(--ease)}
+.fx .trow:hover .tact,.fx .trow:focus-within .tact{opacity:1}
+.fx .tact:hover{background:var(--surface);color:var(--accent)}
 .fx .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fx .twist{width:13px;flex:none;display:grid;place-items:center;color:var(--text-3);transition:transform var(--dur) var(--ease)}
 .fx .tnode[aria-expanded="true"] .twist{transform:rotate(90deg)}

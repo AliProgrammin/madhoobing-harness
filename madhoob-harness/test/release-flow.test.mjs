@@ -25,10 +25,10 @@ import {
 
 test("check: a stale harness skill, subagent and agreement in this repository", () => {
   const dir = cleanCopy();
-  append(dir, ".claude/skills/grill/SKILL.md", "\nplanted\n");
+  append(dir, ".claude/skills/verify/SKILL.md", "\nplanted\n");
   fs.rmSync(path.join(dir, ".claude/agents/red-team-reviewer.md"));
   // B070 UPD-C4: an edited harness skill is kept, and the check names the edited file.
-  const found = fails(dir, /update keeps it as an edited file: \.claude\/skills\/grill\/SKILL\.md/);
+  const found = fails(dir, /update keeps it as an edited file: \.claude\/skills\/verify\/SKILL\.md/);
   assert.match(found.join("\n"), /stale in this repository.*\.claude\/agents\/red-team-reviewer\.md/);
   write(dir, "AGENTS.md", read(dir, "AGENTS.md").replace("# Working Agreement\n", "# Working Agreement\n\nA planted rule that the harness never shipped.\n"));
   fails(dir, /update keeps it as an edited file: AGENTS\.md/);
@@ -115,7 +115,7 @@ test("a release does each step, and a second run of the same release changes not
   const dir = cleanCopy();
   const version = String(Number(versionIn(dir)) + 1);
   append(dir, `${TEMPLATE}/${HOOK}`);
-  append(dir, `${TEMPLATE}/.claude/skills/grill/SKILL.md`, "\nplanted\n");
+  append(dir, `${TEMPLATE}/.claude/skills/verify/SKILL.md`, "\nplanted\n");
   write(dir, `${BUNDLE}/templates/basic/extra.md`, "planted\n");
   assert.equal(release(dir, "--check").code, 1);
 
@@ -128,7 +128,7 @@ test("a release does each step, and a second run of the same release changes not
   assert.equal(read(dir, ".factory/version"), version + "\n");
   assert.equal(read(dir, ".factory/cli.mjs"), read(dir, CLI));
   assert.equal(read(dir, HOOK), read(dir, `${TEMPLATE}/${HOOK}`), "the root hook came from the template");
-  assert.equal(read(dir, ".claude/skills/grill/SKILL.md"), read(dir, `${TEMPLATE}/.claude/skills/grill/SKILL.md`));
+  assert.equal(read(dir, ".claude/skills/verify/SKILL.md"), read(dir, `${TEMPLATE}/.claude/skills/verify/SKILL.md`));
   assert.equal(read(dir, `${BUNDLE}/${"templates/basic"}/${HOOK}`), read(dir, `${TEMPLATE}/${HOOK}`));
   assert.ok(!fs.existsSync(path.join(dir, BUNDLE, "templates/basic/extra.md")), "a file that is only in the bundle goes");
   assert.match(read(dir, LEDGER), new RegExp(`^${version} [0-9a-f]{64}$`, "m"));

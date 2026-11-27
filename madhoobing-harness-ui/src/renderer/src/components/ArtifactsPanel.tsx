@@ -326,6 +326,9 @@ export const ArtifactsPanel = memo(function ArtifactsPanel({ project }: { projec
                     Open in browser
                   </button>
                 )}
+                <button className="btn btn-sm btn-ghost" title="Open this file in Plannotator" onClick={() => void useStore.getState().openInPlannotator(current.path, project.id)}>
+                  Plannotator
+                </button>
                 <button className="btn btn-sm btn-ghost" onClick={() => void useStore.getState().openFile(current.path, project.id)}>
                   Open in the editor
                 </button>

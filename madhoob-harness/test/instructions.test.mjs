@@ -19,17 +19,13 @@ test('approved work has a fast path without losing authority or checks', () => {
   assert.match(agreement, /required outcome that still fails must be reported as incomplete/)
 })
 
-test('grill starts from project evidence and has a material-uncertainty stop condition', () => {
-  const grill = read(basic + '.claude/skills/grill/SKILL.md')
-  assert.match(grill, /Start with repository evidence and project decisions/)
-  assert.match(grill, /Stop research when each material question has evidence/)
-  assert.match(grill, /Unrelated questions do not extend the loop/)
-  assert.match(grill, /tenant boundary is unclear/)
-  assert.match(grill, /Do not spend credits, deploy or change external state/)
-  assert.doesNotMatch(grill, /Research always creates new questions|\*\*The internet\.\*\*/)
-  assert.match(grill, /build the local mock at once through `design-mock`\. Do not ask/)
-  assert.match(grill, /Start the clear part of the request at once/)
-  assert.doesNotMatch(grill, /offer a local mock/)
+test('vendored grilling skill ships verbatim with design-tree rounds and sub-agent fact lookup', () => {
+  const grilling = read(basic + '.claude/skills/grilling/SKILL.md')
+  assert.match(grilling, /design tree/)
+  assert.match(grilling, /frontier/)
+  assert.match(grilling, /Finding _facts_ is your job, never the user's/)
+  const grillMe = read(basic + '.claude/skills/grill-me/SKILL.md')
+  assert.match(grillMe, /Call the Skill tool with "grilling"/)
 })
 
 test('verification keeps independent boundaries and requires targeted defect retests', () => {
@@ -43,7 +39,7 @@ test('verification keeps independent boundaries and requires targeted defect ret
 })
 
 test('existing root skill mirrors match the basic template', () => {
-  for (const name of ['grill', 'verify', 'harness-cli']) {
+  for (const name of ['grilling', 'grill-me', 'impeccable', 'create-prd', 'verify', 'harness-cli']) {
     const suffix = `.claude/skills/${name}/SKILL.md`
     assert.equal(read(suffix), read(basic + suffix), fileURLToPath(new URL(suffix, root)))
   }

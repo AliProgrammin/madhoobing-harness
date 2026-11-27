@@ -102,16 +102,12 @@ test("F048: the pre-commit hook refuses a commit that stages .factory/credential
   assert.doesNotMatch(git(dir, "log", "--all", "--name-only", "--format=").stdout, /^\.factory\/credentials\.md$/m);
 });
 
-test("F048: the agreement and grill follow D107 on pasted secrets", () => {
+test("F048: the agreement follows D107 on pasted secrets", () => {
   const agreement = read(BASIC, "AGENTS.md");
   assert.match(agreement, /When the user tells you to,\nwrite a secret they pasted into this file/);
   assert.match(agreement, /Never print a value/);
   assert.match(agreement, /Never commit or push the file/);
   assert.doesNotMatch(agreement, /do not read it, do not print it, do not write to it/);
-  const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
-  assert.match(grill, /Collect all access before the handoff/);
-  assert.match(grill, /account\nstep, credential and dev test login/);
-  assert.match(grill, /Check that each access can renew itself/);
 });
 
 // ─────────────────────────────────────────── F045, F046, B031, F049: the rules in the agreement
@@ -127,9 +123,6 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   // C044 shrunk AGENTS.md to <= 8 KB (template without skills region <= 8,500 bytes, whole template <= 8,000 bytes).
   assert.ok(Buffer.byteLength(withoutRegion(agreement)) <= 8500, `AGENTS.md without skills region is ${Buffer.byteLength(withoutRegion(agreement))} bytes`);
   assert.ok(Buffer.byteLength(agreement) <= 8000, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
-  const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
-  assert.match(grill, /Order, priority\nand reversible choices are not questions/);
-  assert.match(grill, /smallest useful option first/);
 });
 
 test("D108 F046 B031 C027: continue, job timeouts, heartbeats and live reports", () => {
@@ -188,10 +181,14 @@ test("F049: load defaults, clean-up, model choice and the two-round limit", () =
 
 test("D109: no model name in the rules, skills or hooks the harness ships", () => {
   const MODEL = /\b(?:opus|sonnet|haiku|gpt-?\d[\w.-]*|gemini|claude-(?:\d|opus|sonnet|haiku)[\w.-]*)\b/i;
+  const vendorManifest = JSON.parse(read(BASIC, ".factory/vendor-skills.json"));
+  const vendorDirs = new Set(Object.keys(vendorManifest.skills));
   const files = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, e.name);
+      const relFromSkills = path.relative(path.join(BASIC, ".claude/skills"), full);
+      if (e.isDirectory() && !relFromSkills.startsWith("..") && vendorDirs.has(relFromSkills)) continue;
       if (e.isDirectory()) walk(full);
       else files.push(full);
     }
@@ -342,7 +339,7 @@ test("F059: the Next.js block and the skills region survive an update and are no
   assert.equal(r.extraLines, undefined);
   const after = read(dir, "AGENTS.md");
   assert.ok(after.includes(NEXTJS.trimEnd()), "the Next.js block is kept whole");
-  assert.match(after, /<!-- factory:skills -->[\s\S]*- `grill` - [\s\S]*<!-- \/factory:skills -->/, "the skills region is rendered");
+  assert.match(after, /<!-- factory:skills -->[\s\S]*- `verify` - [\s\S]*<!-- \/factory:skills -->/, "the skills region is rendered");
   assert.equal(after.split("BEGIN:nextjs-agent-rules").length - 1, 1);
   const again = factory(["update", dir], dir);
   assert.equal(again.surfaces.agreement, "already-current", "the block is not an edit");
@@ -379,13 +376,12 @@ test("B065: a stopped subagent does not stop the goal", () => {
   assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Do not wait to ask the user about it/);
 });
 
-test("F089: a plan goes through the plan-review skill, and approval waits for the open page", () => {
+test("F089: the agreement points to grilling, Product Design PM skills, impeccable, and Plannotator via ./factory review", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
-  assert.match(agreement, /Open the `grill` skill first/);
-  assert.match(agreement, /open the `plan-review` skill and show the plan as a page/);
-  const review = read(BASIC, ".claude/skills/plan-review/SKILL.md").replace(/\s+/g, " ");
-  assert.match(review, /Do not ask for approval in the chat before the page is open/);
-  assert.match(review, /not with Plannotator directly/);
+  assert.match(agreement, /Grill with `\.claude\/skills\/grilling\/`/);
+  assert.match(agreement, /run Product Design with the PM skills in `\.claude\/skills\/`/);
+  assert.match(agreement, /use `\.claude\/skills\/impeccable\/`/);
+  assert.match(agreement, /Review the plan in Plannotator with `\.\/factory review`/);
   assert.ok(!agreement.includes("plannotator annotate"), "the agreement names no raw Plannotator command");
 });
 
@@ -397,13 +393,15 @@ test("a browser task goes to a headless browser, never to a browser extension", 
   assert.match(skill, /never ask the user to connect one/);
 });
 
-test("shipped skill descriptions stay within budget so hosts never truncate triggers", (t) => {
+test("shipped harness skill descriptions stay within budget so hosts never truncate triggers", (t) => {
   const base = path.join(BASIC, ".claude/skills");
+  const vendorDirs = new Set(Object.keys(JSON.parse(read(BASIC, ".factory/vendor-skills.json")).skills));
   let total = 0;
   let coreTotal = 0;
   const names = fs.readdirSync(base).sort();
   assert.ok(names.includes("retro"), "retro ships in the template catalog");
   for (const name of names) {
+    if (vendorDirs.has(name)) continue;
     const text = read(base, name, "SKILL.md");
     const desc = (text.match(/^description:[ \t]*(.*)$/m) || [])[1]?.trim() || "";
     assert.ok(desc.length > 0, `${name} has a description`);

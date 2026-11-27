@@ -12,22 +12,21 @@
 5. Project rules in `.factory/project.md`.
 6. These harness rules.
 
-When a user instruction conflicts with a ticket or memory, update both first.
+If a user instruction conflicts with a ticket or memory, update both.
 
 ## Agent runtimes
 Each host reads this file. Claude Code reads it via `CLAUDE.md`. A markdown rule does not enforce a
 runtime action. Do not say that it does.
 
 ## The factory CLI
-`./factory` tracks work. Run `./factory help` first. Work to the session goal. Skip tickets for
-small 1-turn fixes.
+`./factory` tracks work. Run `./factory help` first. Work to the session goal. Skip tickets for 1-turn fixes.
 
 Loop: `./factory next`, `./factory start <id>`, `./factory done <id> --behavior "<what>" --where "<env>"`.
 Run `./factory changes` for updates. When the user says "cont" or "continue", run `./factory goal continue`.
 The goal is then every active milestone.
 
 Do not take a ticket that a person owns or that a live session holds.
-A session with no heartbeat for 30 minutes is dead. Keep cancelled tickets as a record.
+A session with no heartbeat for 30 minutes is dead. Keep cancelled tickets.
 
 When a procedure repeats 2 or more times, write a project skill. When the goal ends, run
 `./factory goal done "<what>"` and stop. For a wait, the stop hook shows:
@@ -68,39 +67,38 @@ The user reads your reply, not tool output.
 - Never cut a warning or a risk to keep a reply short.
 
 ## Git commits
-Commit under the user's git identity alone. Add no `Co-Authored-By` line or Claude signature.
-Start the commit subject with the ticket id. Do not edit generated files.
+Use the user's git identity. Add no `Co-Authored-By` line or Claude signature.
+Start commit subjects with the ticket id. Do not edit generated files.
 
 ## Subagents
-Spawn one agent per independent ticket with separate files. Do small or coupled work inline.
+Spawn one agent per independent ticket with separate files. Do small work inline.
 The orchestrator picks the model and the effort for each subagent.
 
 Wait and collect each child agent and background job before your final reply. Use no sleep loops.
-Give each background job a timeout. When a job hangs, stop it, fix it and run it again.
+Give each background job a timeout. Stop, fix, and rerun hanging jobs.
 
 When a subagent stalls, dies or is stopped, send it one message to resume. Then respawn it once
 with the same brief. Then do the work yourself and say so. A stopped agent does not stop the
 goal: only the user's word or `./factory pause` does.
 
 ## Pipeline and quality
-Touch only what the task needs. Ship working logic end to end, with no stubs.
-Keep related surfaces in sync.
+Touch only what the task needs. Ship working logic end to end, with no stubs. Keep related surfaces in sync.
 
-For unclear behavior, hard-to-reverse choices, external state, or security, run the full cycle:
+For unclear behavior, costly choices, external state, or security, run the full cycle:
 
-1. Open the `grill` skill first, then open the `plan-review` skill and show the plan as a page
-   with `./factory review`. Get one approval there, then show the `## Access` list of
-   `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
-2. Build and check per risk level.
+1. Grill with `.claude/skills/grilling/` (or `/grill-me`). Record needs with `./factory brief set`.
+2. For new projects or features, run Product Design with the PM skills in `.claude/skills/`.
+3. For UI design or mocks, use `.claude/skills/impeccable/`.
+4. Review the plan in Plannotator with `./factory review`. Show the `## Access` list of `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
+5. Build and check per risk level.
 
-An approved clear ticket skips step 1. Do not repeat settled research, the mock or approval. This
-fast path does not waive safety, tests or independent verification.
+An approved clear ticket skips steps 1-4. Do not repeat settled research, the mock or approval. This
+does not waive safety, tests or independent verification.
 
 For a new goal, the first ticket is the smallest end-to-end slice before any platform, pipeline or
 second service. Write its command or url on `"Runs end to end:"` in the milestone.
 
-Serve pages locally (`./factory review`, mocks in `.factory/artifacts/`). Never publish to a third
-party.
+Serve pages locally (`./factory review`, `.factory/artifacts/`). Never publish to a third party.
 
 ## Hill-climb goals
 While a target is unmet, `next` returns `climb`: make one change, then run
@@ -135,8 +133,7 @@ Credentials grant access. They do not grant scope. Never change external state o
   containers and processes it started, but not a stack that other agents still use.
 
 ## Unrelated defects
-If an unrelated defect blocks work, loses data, or adds security risk, fix it. Park others under
-`## Parked findings`.
+Fix unrelated defects that block work, lose data, or add security risk. Park others under `## Parked findings`.
 
 ## Decision tracking
 Record decisions with `./factory memory add`. Read only the Index of `.factory/memory.md`. Open one
@@ -169,20 +166,16 @@ in Simplified Technical English.
 `.claude/skills/` holds the working skills for this project. Open a skill before its work starts.
 Its command and its standard are in the skill, not in this file:
 
-- `grill` - turning a vague requirement into buildable tickets, by research before asking
-- `plan-review` - showing the plan as a page the user can annotate, before you build
 - `simple-english` - writing every word a person reads in Simplified Technical English
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
 - `verify` - a subagent that never saw your work checking it against what was asked
 - `browser-qa` - driving the app in a headless browser, and handing a page to the user
 - `adopt` - taking over an existing project's scattered plans and decisions
-- `design-mock` - a clickable high-fidelity mock in front of the user before anything is implemented
 - `security-check` - the seven checks that catch most leaks and exploits, before anything goes live
 - `parallel-agents` - several agents side by side, without collisions in ports, stacks or commits
 - `unslop` - cutting AI tells from copy an audience will read, before it ships
 
-The loop runs on `grill`, `plan-review`, `design-mock` and `verify`, when this list carries them.
-Grill it, agree it, work it, look at it. Build a mock during grilling for each thing a user will see.
+The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Plannotator), and `verify`.
 
 ## Skills this project learned
 Written by this project's own agents from their experience here, and read like any other skill:

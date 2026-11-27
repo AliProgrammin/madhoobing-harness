@@ -23,6 +23,7 @@ import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
 import { stepZoom, withFrameZoom, type ZoomMove } from '../shared/zoom.js'
 import { PLANNOTATOR_COOKIES } from '../shared/plannotator.js'
+import * as plannotator from '../core/plannotator.js'
 import { PreviewManager, parseShowArgs } from '../shared/preview.js'
 import { AuthStore, RateLimit, Sessions } from './auth.js'
 import { loginPage, setupPage } from './pages.js'
@@ -860,3 +861,9 @@ previewServer.listen(PREVIEW_PORT, HOST, () => {
   const pub = PREVIEW_ORIGIN ? `, public at ${PREVIEW_ORIGIN}` : ''
   console.log(`harness web: previews on http://${HOST}:${PREVIEW_PORT}${pub}`)
 })
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, () => {
+    plannotator.stopAll()
+    process.exit(0)
+  })
+}

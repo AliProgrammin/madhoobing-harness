@@ -312,17 +312,13 @@ test("F101: project.md has the rules and their checks, and update leaves an exis
 
 // ─────────────────────────────────────────── F102: click paths, the new-user pass, search first
 
-test("F102: the skills carry the click paths, the new-user pass, the Codex check and the search for an existing tool", () => {
+test("F102: the skills carry the click paths, the new-user pass, and the Codex check", () => {
   const flat = (name) => read(BASIC, ".claude/skills", name, "SKILL.md").replace(/\s+/g, " ");
   assert.match(flat("browser-qa"), /Follow each click path of the surface you changed, not only "the page loads"/);
   assert.match(flat("browser-qa"), /the first use, a second use, an undo, an error and a reload/);
   assert.match(flat("verify"), /## The new-user pass, at a milestone end/);
   assert.match(flat("verify"), /One fresh agent gets only the product and its README/);
   assert.match(flat("verify"), /Where Codex is installed \(`codex` on the PATH\), run the milestone-end check there too/);
-  const grill = read(BASIC, ".claude/skills/grill/SKILL.md");
-  const at = grill.indexOf("Before you plan a new part, look for one that exists");
-  assert.ok(at !== -1);
-  assert.ok(grill.slice(at).split("\n\n")[0].split("\n").length <= 3, "at most 3 lines");
 });
 
 test("F102: database-migrations ships optional and off by default", (t) => {

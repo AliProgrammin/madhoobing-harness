@@ -306,20 +306,19 @@ test("before the handoff line, local mode lets everything through except a kill 
   assert.equal(bash(dir, "pkill -f node")?.permissionDecision, "deny", "no transcript, still refused");
 });
 
-test("F089: the guard sends a direct plannotator annotate to the plan-review command", () => {
+test("F089: the guard sends a direct plannotator annotate to ./factory review", () => {
   const dir = project();
-  const has = fs.existsSync(path.join(dir, ".claude/skills/plan-review/review.mjs"));
-  assert.ok(has, "the project carries the plan-review command");
+  assert.ok(fs.existsSync(path.join(dir, ".factory/cli.mjs")), "the project carries the harness CLI");
   for (const command of ["plannotator annotate .factory/plans/plan.md", "PLANNOTATOR_PORT=4390 plannotator annotate a.md b.md --gate", "cd docs && nice plannotator annotate plan.md"]) {
     const r = bash(dir, command);
     assert.equal(r?.permissionDecision, "deny", `${command} must be refused`);
     assert.match(r.permissionDecisionReason, /\.\/factory review <pages> --title/);
   }
-  for (const command of ['node .claude/skills/plan-review/review.mjs --title "Plan" .factory/plans/plan.md', "plannotator --version", "plannotator update --check", 'git commit -m "use plannotator annotate"']) {
+  for (const command of ['./factory review .factory/plans/plan.md --title "Plan"', "plannotator --version", "plannotator update --check", 'git commit -m "use plannotator annotate"']) {
     assert.equal(bash(dir, command), null, `${command} must pass`);
   }
-  fs.rmSync(path.join(dir, ".claude/skills/plan-review"), { recursive: true });
-  assert.equal(bash(dir, "plannotator annotate plan.md"), null, "without the skill, Plannotator runs directly");
+  fs.rmSync(path.join(dir, ".factory/cli.mjs"));
+  assert.equal(bash(dir, "plannotator annotate plan.md"), null, "without the harness CLI, Plannotator runs directly");
 });
 
 test("B064: the guard refuses a kill by pattern through pgrep, and a kill by pid still passes", () => {

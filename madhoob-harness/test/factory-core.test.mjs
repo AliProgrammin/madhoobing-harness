@@ -97,11 +97,13 @@ test("create writes the whole template", () => {
     ".factory/config",
     ".githooks/commit-msg",
     ".claude/output-styles/simple-english.md",
-    ".claude/skills/grill/SKILL.md",
-    ".claude/skills/design-mock/SKILL.md",
+    ".claude/skills/grilling/SKILL.md",
+    ".claude/skills/grill-me/SKILL.md",
+    ".claude/skills/impeccable/SKILL.md",
+    ".claude/skills/create-prd/SKILL.md",
     ".claude/skills/verify/SKILL.md",
-    ".claude/skills/plan-review/SKILL.md",
-    ".claude/skills/plan-review/review.mjs",
+    ".factory/vendor-skills.json",
+    ".factory/tools/architecture-diagrams/scripts/generate.py",
   ]) {
     assert.ok(fs.existsSync(path.join(dir, f)), `missing ${f}`);
   }

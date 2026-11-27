@@ -166,6 +166,14 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           <button className="iconbtn fold-btn" title="Fold the board" onClick={() => setFold('board')}>
             <Icon name="foldl" size={14} />
           </button>
+          <button
+            className="tab"
+            title="Review before-and-after git changes in Plannotator"
+            onClick={() => void useStore.getState().reviewInPlannotator(project.id)}
+          >
+            <Icon name="review" size={13} />
+            <span>Diff</span>
+          </button>
           <button className="tab source-toggle" aria-label="Toggle Source Control" title="Source Control" aria-pressed={source} onClick={() => setSource(!source)}>
             <Icon name="branch" size={14} /><span>Source</span>
           </button>

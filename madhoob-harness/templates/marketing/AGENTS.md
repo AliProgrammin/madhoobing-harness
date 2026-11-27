@@ -14,7 +14,7 @@ Update the context and memory together when a decision changes a company fact.
 
 ## Agree, execute, check
 
-Use `grill` to read available material, research open facts, and ask only what is missing.
+Use `grilling` to read available material, research open facts, and ask only what is missing.
 Agree the objective, audience, deliverable, limits, and evidence in chat. Save the agreed brief
 with the ticket. No review service or account is required. Show local previews for visual work.
 After agreement, say: `Grilling done. Moving to implementing.` Then finish the agreed work.

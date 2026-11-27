@@ -5,7 +5,11 @@ function retireSkills(root) {
     const dir = path.join(skillsDir(root), name);
     if (!fs.existsSync(dir)) continue;
     const files = dirFiles(dir);
-    const shipped = files.size > 0 && files.has("SKILL.md") && [...files.values()].every((bytes) => hashes.includes(sha256(bytes)));
+    const isOurs = Boolean(readSkill(skillsDir(root), name)?.ours);
+    const shipped =
+      files.size > 0 &&
+      files.has("SKILL.md") &&
+      [...files.values()].every((bytes) => hashes.includes(sha256(bytes)) || (isOurs && SHIPPED_SKILL_FILES.has(sha256(bytes).slice(0, 12))));
     report[`.claude/skills/${name}`] = shipped && removeInside(root, ".claude/skills", name) ? "retired" : "kept-yours";
   }
   return report;
@@ -16,6 +20,9 @@ const RETIRED_HOOK_NOTES = {
   ".claude/hooks/keep-going.mjs": `its replacement is in ${HOME}/hooks/`,
   ".claude/skills/browser": "browser-qa hands a page to the user now",
   ".claude/skills/frontend-design": "duplicates the global skill",
+  ".claude/skills/grill": "replaced by vendored grilling and grill-me skills",
+  ".claude/skills/design-mock": "replaced by vendored impeccable skill",
+  ".claude/skills/plan-review": "replaced by direct ./factory review (Plannotator) and .factory/tools/architecture-diagrams",
 };
 
 /** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be

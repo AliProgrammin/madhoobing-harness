@@ -301,10 +301,9 @@ if (parsed.heredocs.some((h) => /`|\$\(|\$\{/.test(h.body))) {
   process.exit(0);
 }
 
-// A direct `plannotator annotate` skips the built-in Harness review viewer: its page standard,
-// its fixed address, its .review.json contract, and the hand-off of the address to the user.
-const REVIEW = ".claude/skills/plan-review/review.mjs";
-if (fs.existsSync(path.join(root, REVIEW)) && parsed.commands.some((words) => {
+// A direct `plannotator annotate` skips `./factory review`: its fixed port range,
+// its .review.json contract, and the hand-off of the address to the user.
+if (fs.existsSync(path.join(root, ".factory", "cli.mjs")) && parsed.commands.some((words) => {
   const w = program(words);
   return path.basename(w[0] || "") === "plannotator" && w[1] === "annotate";
 })) {
@@ -314,8 +313,8 @@ if (fs.existsSync(path.join(root, REVIEW)) && parsed.commands.some((words) => {
         hookEventName: "PreToolUse",
         permissionDecision: "deny",
         permissionDecisionReason:
-          "Do not run plannotator annotate directly. Read .claude/skills/plan-review/SKILL.md, make the page to its standard, then run: " +
-          './factory review <pages> --title "<title>". That command uses the built-in viewer at one fixed address and gives it to the user.',
+          "Do not run plannotator annotate directly. Run: " +
+          './factory review <pages> --title "<title>". That command launches Plannotator on a fixed port, writes .review.json, and hands the URL to the user.',
       },
     }) + "\n",
   );

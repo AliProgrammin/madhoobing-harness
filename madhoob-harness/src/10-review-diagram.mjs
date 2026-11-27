@@ -1216,8 +1216,9 @@ function cmdDiagram(positional, flags) {
 
   if (ext === ".py") {
     const candidates = [
+      ...(root ? [path.join(root, HOME, "tools", "architecture-diagrams", "scripts", "generate.py")] : []),
       ...(root ? [path.join(root, ".claude", "skills", "plan-review", "architecture-diagrams", "scripts", "generate.py")] : []),
-      path.join(TEMPLATES, "basic", ".claude", "skills", "plan-review", "architecture-diagrams", "scripts", "generate.py"),
+      path.join(TEMPLATES, "basic", HOME, "tools", "architecture-diagrams", "scripts", "generate.py"),
     ];
     const gen = candidates.find((p) => fs.existsSync(p));
     if (!gen) {

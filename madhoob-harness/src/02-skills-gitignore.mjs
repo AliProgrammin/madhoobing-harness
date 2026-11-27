@@ -10,16 +10,36 @@ function skillsDir(dir) {
   return path.join(dir, ".claude", "skills");
 }
 
+// Upstream skills vendored verbatim into templates/basic/.claude/skills/. Their SKILL.md
+// files stay untouched, so ownership and UI summaries live here instead of frontmatter.
+const VENDOR_SKILLS = {
+  grilling: { order: 1, summary: "interview the user in frontier rounds until every design decision is settled (mattpocock/skills)" },
+  "grill-me": { order: 2, summary: "user-invoked /grill-me shortcut for grilling (mattpocock/skills)" },
+  "create-prd": { order: 10, summary: "write a structured product requirements document (phuryn/pm-skills)" },
+  "opportunity-solution-tree": { order: 11, summary: "map outcomes, opportunities, solutions, and experiments (phuryn/pm-skills)" },
+  "identify-assumptions-new": { order: 12, summary: "surface product assumptions for a new product or feature (phuryn/pm-skills)" },
+  "identify-assumptions-existing": { order: 13, summary: "surface assumptions for an existing product change (phuryn/pm-skills)" },
+  "prioritize-assumptions": { order: 14, summary: "rank assumptions by risk and uncertainty (phuryn/pm-skills)" },
+  "prioritize-features": { order: 15, summary: "prioritize candidate features against impact and effort (phuryn/pm-skills)" },
+  "value-proposition": { order: 16, summary: "define customer jobs, pains, gains, and value proposition (phuryn/pm-skills)" },
+  "customer-journey-map": { order: 17, summary: "map end-to-end user journey, touchpoints, and friction (phuryn/pm-skills)" },
+  "user-stories": { order: 18, summary: "write clear user stories with acceptance criteria (phuryn/pm-skills)" },
+  "job-stories": { order: 19, summary: "frame requirements as situation, motivation, and outcome (phuryn/pm-skills)" },
+  impeccable: { order: 20, summary: "UI design, visual direction, mocks, critique, and frontend polish (pbakaus/impeccable)" },
+};
+
 function readSkill(from, name) {
   const file = path.join(from, name, "SKILL.md");
   if (!fs.existsSync(file)) return null;
   const text = fs.readFileSync(file, "utf8");
   const { data } = parseFrontmatter(text);
+  const vendor = VENDOR_SKILLS[name] || null;
   const agreement = text.match(/<!-- agreement\n([\s\S]*?)\n-->/);
   return {
     name,
     menu: data.menu || "",
-    order: Number(data.order || 999),
+    summary: data.menu || vendor?.summary || data.description || "",
+    order: Number(data.order || vendor?.order || 999),
     optional: String(data.optional) === "true",
     // An optional skill is off until asked for; `default: on` flips that one way - it is
     // installed at create and init, and stays a per-project switch the user can turn off.
@@ -30,9 +50,10 @@ function readSkill(from, name) {
     // tickets for them, because a memory line naming the tool keeps teaching it after
     // the project turned it off.
     keywords: String(data.keywords || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
-    // Stamped into every skill the harness ships, so a project's own skills stay its own
-    // even when this CLI is the copy inside .factory and has no templates to compare with.
-    ours: String(data.harness) === "true",
+    // Stamped into every harness-written skill, or listed in VENDOR_SKILLS for verbatim
+    // pinned upstream skills, so a project's own skills stay its own.
+    ours: String(data.harness) === "true" || Boolean(vendor),
+    vendor: Boolean(vendor),
     // A skill this project's agent wrote from its own experience: `scope: project`, with the
     // tickets it was learned from. Never shipped, never refreshed, listed in its own block.
     project: String(data.scope) === "project",
@@ -125,10 +146,9 @@ function renderRegion(dir) {
         "",
         ...(ACTIVE_TEMPLATE === "marketing" ? [
           "Start with `marketing-setup`. Use `marketing-work` to select the skill for each activity.",
-          "Use `grill`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
+          "Use `grilling`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
         ] : [
-          "The loop runs on `grill`, `plan-review`, `design-mock` and `verify`, when this list carries them.",
-          "Grill it, agree it, work it, look at it. Build a mock during grilling for each thing a user will see.",
+          "The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Plannotator), and `verify`.",
         ]),
       ].join("\n")
     : "";
@@ -492,7 +512,7 @@ function cmdSkills(positional, flags) {
     default: s.defaultOn,
     installed: have.has(s.name),
     ...(yours.has(s.name) ? { yours: true } : {}),
-    summary: s.menu,
+    summary: s.summary || s.menu,
   }));
 
   if (!sub || sub === "list") {

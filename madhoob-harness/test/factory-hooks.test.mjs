@@ -278,7 +278,7 @@ test("turning a skill off on a pre-marker project takes its old words too", () =
   assert.equal(after.split(SKILLS_MARKER).length - 1, 1, "and one generated region");
   assert.match(after, /## Our own rule\nWe use pnpm here\./, "their own sections survive");
   assert.match(after, /## Test your work/);
-  assert.match(after, /- `grill` - /, "and the remaining skills are listed");
+  assert.match(after, /- `verify` - /, "and the remaining skills are listed");
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined);
 });
 
@@ -318,15 +318,15 @@ test("skills with no stamp are the project's, and every command says so", () => 
   for (const name of fs.readdirSync(path.join(dir, ".claude/skills"))) {
     const file = path.join(dir, ".claude/skills", name, "SKILL.md");
     const text = fs.readFileSync(file, "utf8");
-    fs.writeFileSync(file, text.replace(/^(menu|order|harness|optional):.*\n/gm, ""));
+    fs.writeFileSync(file, text.replace(/^(menu|order|harness|optional):.*\n/gm, "") + "\n# project edit\n");
   }
   const listed = json(["skills", "list", "--project", dir]).data.skills;
-  assert.equal(listed.filter((s) => s.installed).length, 0);
-  // C044: 4 default core skills ship at create.
-  assert.equal(listed.filter((s) => s.yours).length, 4);
+  // verify loses its harness: true stamp -> yours; the 13 verbatim vendored skills keep their
+  // manifest ownership and become edited -> kept-yours on update.
+  assert.equal(listed.filter((s) => s.yours).length, 1);
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, [], "nothing rewritten");
-  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 4, "and every one named");
+  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 14, "and every one named");
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined, "the folders are there, so nothing is missing");
 });
 

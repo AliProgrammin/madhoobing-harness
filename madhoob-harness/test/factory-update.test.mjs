@@ -88,14 +88,14 @@ test("update outside a project refuses and says so", () => {
 // only ever reaches the ones created after it.
 test("update rewrites a skill that has drifted from the template", () => {
   const dir = project();
-  const skill = path.join(dir, ".claude/skills/plan-review/SKILL.md");
+  const skill = path.join(dir, ".claude/skills/verify/SKILL.md");
   const template = fs.readFileSync(skill, "utf8");
-  fs.writeFileSync(skill, shippedV44(".claude/skills/plan-review/SKILL.md"));
+  fs.writeFileSync(skill, shippedV44(".claude/skills/verify/SKILL.md"));
 
   const r = json(["update", dir]);
   assert.equal(r.data.updated, true);
-  assert.deepEqual(r.data.skills, ["plan-review"]);
-  assert.match(r.stdout, /\.claude\/skills\/plan-review/);
+  assert.deepEqual(r.data.skills, ["verify"]);
+  assert.match(r.stdout, /\.claude\/skills\/verify/);
   assert.equal(fs.readFileSync(skill, "utf8"), template, "the template text is back");
   assert.ok(r.data.agreement, "and the agreement's skills region was rewritten");
 });
@@ -103,13 +103,14 @@ test("update rewrites a skill that has drifted from the template", () => {
 // Every file of a skill, not just its SKILL.md.
 test("update rewrites the other files a skill carries", () => {
   const dir = project();
-  const reviewScript = path.join(dir, ".claude/skills/plan-review/review.mjs");
-  const template = fs.readFileSync(reviewScript, "utf8");
-  fs.writeFileSync(reviewScript, shippedV44(".claude/skills/plan-review/review.mjs"));
+  json(["skills", "enable", "harness-cli", "--project", dir]);
+  const formats = path.join(dir, ".claude/skills/harness-cli/FORMATS.md");
+  const template = fs.readFileSync(formats, "utf8");
+  fs.writeFileSync(formats, shippedV44(".claude/skills/harness-cli/FORMATS.md"));
 
   const r = json(["update", dir]);
-  assert.deepEqual(r.data.skills, ["plan-review"], "the skill that drifted is the one named");
-  assert.equal(fs.readFileSync(reviewScript, "utf8"), template);
+  assert.deepEqual(r.data.skills, ["harness-cli"], "the skill that drifted is the one named");
+  assert.equal(fs.readFileSync(formats, "utf8"), template);
 });
 
 test("update leaves a skill the project wrote itself byte-identical", () => {
@@ -677,9 +678,9 @@ test("factory works from a subdirectory of the project", () => {
 // substitute an hour into the work. The CLI is asked what to do far earlier than that.
 test("next reports skills the agreement names but the project lacks", () => {
   const dir = project();
-  fs.rmSync(path.join(dir, ".claude/skills/plan-review"), { recursive: true });
+  fs.rmSync(path.join(dir, ".claude/skills/grilling"), { recursive: true });
   const r = json(["next"], { cwd: dir });
-  assert.deepEqual(r.data.stale.missing, ["plan-review"]);
+  assert.deepEqual(r.data.stale.missing, ["grilling"]);
   assert.match(r.data.stale.message, /stale/);
 });
 
@@ -843,7 +844,9 @@ test("init installs the skills even when the project already has a .claude", () 
   fs.writeFileSync(path.join(dir, ".claude/settings.json"), '{"theirs":true}\n');
   json(["init", dir]);
 
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/plan-review/SKILL.md")));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/grilling/SKILL.md")));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/impeccable/SKILL.md")));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/create-prd/SKILL.md")));
   assert.ok(fs.existsSync(path.join(dir, ".claude/skills/theirs/SKILL.md")), "and theirs stays");
   assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "so nothing is stale");
 
@@ -892,7 +895,7 @@ test("a new project has no optional skill unless it asks for one", () => {
   assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/review-gates")));
   assert.ok(!/## Review gates/.test(agreement), "and nothing about it in the agreement");
   assert.ok(!/`review-gates`/.test(agreement), "nor in the skills list");
-  assert.ok(/`grill`/.test(agreement), "while the rest are still listed");
+  assert.ok(/`grilling`/.test(agreement), "while the rest are still listed");
 
   // An unchecked skill is unmentionable: a scaffold that name-drops one sends the agent
   // reaching for something the project has not got. Sweep everything the harness wrote.
@@ -1057,9 +1060,9 @@ test("drift refuses a skill this project has installed", () => {
 
 test("a skill the agreement depends on cannot be turned off", () => {
   const dir = project();
-  const r = json(["skills", "disable", "grill", "--project", dir]);
+  const r = json(["skills", "disable", "grilling", "--project", dir]);
   assert.equal(r.data.error.code, "not-optional");
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/grill")));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/grilling")));
 });
 
 test("the generated region leaves the rest of the agreement alone", () => {
@@ -1077,7 +1080,7 @@ test("taking over a repo never writes the region into their AGENTS.md", () => {
   json(["init", dir]);
   const theirs = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.ok(!theirs.includes("factory:skills"), "their file only gains the pointer line");
-  assert.match(fs.readFileSync(path.join(dir, ".factory/working-agreement.md"), "utf8"), /`grill`/);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/working-agreement.md"), "utf8"), /`grilling`/);
 });
 
 // ─────────────────────────────────────────── the user's own credentials

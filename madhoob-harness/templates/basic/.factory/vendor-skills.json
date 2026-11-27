@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "note": "Pinned unmodified upstream skills vendored into .claude/skills/. Do not edit upstream skill files.",
+  "skills": {
+    "grilling": {
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a",
+      "path": "skills/productivity/grilling",
+      "license": "MIT",
+      "stage": "grill"
+    },
+    "grill-me": {
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a",
+      "path": "skills/productivity/grill-me",
+      "license": "MIT",
+      "stage": "grill"
+    },
+    "impeccable": {
+      "repository": "https://github.com/pbakaus/impeccable",
+      "commit": "2fc5e1459efbbf06d92c7306517c286bf12490cf",
+      "path": ".claude/skills/impeccable",
+      "license": "Apache-2.0",
+      "stage": "design"
+    },
+    "create-prd": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-execution/skills/create-prd",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "opportunity-solution-tree": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-product-discovery/skills/opportunity-solution-tree",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "identify-assumptions-new": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-product-discovery/skills/identify-assumptions-new",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "identify-assumptions-existing": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-product-discovery/skills/identify-assumptions-existing",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "prioritize-assumptions": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-product-discovery/skills/prioritize-assumptions",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "prioritize-features": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-product-discovery/skills/prioritize-features",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "value-proposition": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-product-strategy/skills/value-proposition",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "customer-journey-map": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-market-research/skills/customer-journey-map",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "user-stories": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-execution/skills/user-stories",
+      "license": "MIT",
+      "stage": "product-design"
+    },
+    "job-stories": {
+      "repository": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "path": "pm-execution/skills/job-stories",
+      "license": "MIT",
+      "stage": "product-design"
+    }
+  }
+}

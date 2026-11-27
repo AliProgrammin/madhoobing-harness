@@ -10,7 +10,6 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(HERE, "../bin/factory.mjs");
-const REVIEW = path.resolve(HERE, "../templates/basic/.claude/skills/plan-review/review.mjs");
 const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
 
 function tmp(t) {
@@ -88,7 +87,7 @@ test("B070: the review port record is one for the user, so a review in a second 
     const root = path.join(dir, name);
     fs.mkdirSync(path.join(root, ".factory/plans"), { recursive: true });
     fs.writeFileSync(path.join(root, ".factory/plans/plan.md"), "# Plan\n");
-    const child = spawn(process.execPath, [REVIEW, "--title", "T", ".factory/plans/plan.md"], {
+    const child = spawn(process.execPath, [CLI, "review", "--title", "T", ".factory/plans/plan.md"], {
       cwd: root, env: { ...process.env, HOME: dir, FACTORY_REVIEW_PORT_FILE: record, FACTORY_REVIEW_BUILTIN: "1", FACTORY_REVIEW_NO_CLOSE_TAB: "1" },
     });
     let err = "";

@@ -120,17 +120,11 @@ test("a milestone file from before this version, with no end-to-end line, brings
   assert.doesNotMatch(r.data.hint, /Runs end to end/);
 });
 
-test("the agreement and grill put the smallest end-to-end slice first, with the reason", () => {
+test("the agreement puts the smallest end-to-end slice first", () => {
   const agreement = flat(AGREEMENT);
   assert.match(agreement, /the first ticket is the smallest end-to-end slice/);
   assert.match(agreement, /before any platform, pipeline or second service/);
   assert.match(agreement, /"Runs end to end:"/);
-  const grill = skill("grill");
-  // C038: the reason lives in grill, which plans the slice.
-  assert.match(grill, /shows a wrong direction in hours, not days/);
-  assert.match(grill, /smallest end-to-end slice/);
-  assert.match(grill, /before any platform, pipeline or second service/);
-  assert.match(grill, /Runs end to end:/);
   assert.match(skill("harness-cli", "FORMATS.md"), /Runs end to end: npm start/);
 });
 
@@ -224,8 +218,7 @@ test("project.md has an Access section and the handoff rule shows it", (t) => {
   assert.match(scaffold, /how it renews/);
   assert.match(read(project(t), ".factory/project.md"), /^## Access$/m);
   const agreement = flat(AGREEMENT);
-  assert.match(agreement, /show the `## Access` list of `\.factory\/project\.md`/);
-  assert.match(skill("grill"), /`## Access`/);
+  assert.match(agreement, /Show the `## Access` list of `\.factory\/project\.md`/);
 });
 
 // ─────────────────────────────────────────── done means the agent saw it work

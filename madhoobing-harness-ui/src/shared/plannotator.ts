@@ -5,4 +5,5 @@ export const PLANNOTATOR_COOKIES: ReadonlyArray<readonly [name: string, value: s
   ['plannotator-plan-look-v2', 'resolved'],
   ['plannotator-plan-look-choice-resolved', 'true'],
   ['plannotator-grid-enabled', 'false'],
+  ['plannotator-diff-style', 'split'],
 ]

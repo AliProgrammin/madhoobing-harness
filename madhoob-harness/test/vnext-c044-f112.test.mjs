@@ -98,10 +98,25 @@ test("C044: template AGENTS.md is <= 8,000 bytes and passes simple-english/lint.
   assert.equal(parsed.total, 0, `expected 0 lint issues, got ${JSON.stringify(parsed.counts)}`);
 });
 
-test("C044: default create installs only the 4 core skills, keeps output-styles/simple-english.md, and folds parallel rules into slot/next", (t) => {
+test("C044: default create installs verify + 13 verbatim vendored skills, keeps output-styles/simple-english.md, and folds parallel rules into slot/next", (t) => {
   const { dir } = project(t);
   const installed = fs.readdirSync(path.join(dir, ".claude/skills")).sort();
-  assert.deepEqual(installed, ["design-mock", "grill", "plan-review", "verify"]);
+  assert.deepEqual(installed, [
+    "create-prd",
+    "customer-journey-map",
+    "grill-me",
+    "grilling",
+    "identify-assumptions-existing",
+    "identify-assumptions-new",
+    "impeccable",
+    "job-stories",
+    "opportunity-solution-tree",
+    "prioritize-assumptions",
+    "prioritize-features",
+    "user-stories",
+    "value-proposition",
+    "verify",
+  ]);
 
   // Output style and settings.json still intact
   assert.ok(fs.existsSync(path.join(dir, ".claude/output-styles/simple-english.md")));
