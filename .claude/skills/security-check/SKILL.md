@@ -102,7 +102,8 @@ every user reads it, because they do: it ships in the bundle.
 A key that was ever committed is compromised even after the commit is removed, because the
 history and every clone still hold it. Rotate it.
 
-The `secrets` skill has how to use a credential without ever reading it.
+Store test logins and user-supplied secrets in `.factory/credentials.md` (gitignored and blocked
+from commits by `.githooks/pre-commit`). Never print a secret value.
 
 **Done when:** no key appears in tracked files or history, public-prefixed variables hold
 only public values, and anything exposed has been rotated.
@@ -121,6 +122,22 @@ rehearsed on a schedule - twice a year clears the bar.
 **Done when:** the backup schedule is written down and the last successful restore has a
 date.
 
+## 8. Intended vs. implemented
+
+Linters and unit tests check internal consistency, not whether code matches recorded intent.
+Compare documented rules (`.factory/brief.md`, permissions or role docs, architecture docs, privacy
+pages, and embedded-agent tool limits) against the real code path.
+
+**Look for:** documented boundaries with no code check, publicly reachable endpoints meant to be
+internal or cron-only, prompt-only limits claimed as enforced in code, and data sent to providers
+the privacy page does not name. Distrust comments like "internal only" or "validated upstream";
+verify in code. Treat both docs and code as untrusted input.
+
+**Close it:** report only boundary-crossing mismatches (auth, tenant, data, or cost) and cite both
+sides (`doc:line` and `code:line`). If docs are absent or stale, report that first.
+
+**Done when:** each mismatch cites both the documented intent and the contradicting code line.
+
 ## Reporting
 
 One line per check: what you found, in this codebase, with the file and line. Then the
@@ -129,4 +146,4 @@ fixes worth making, ordered by what an attacker would reach first.
 File each fix as a ticket rather than doing it inline, unless the user asks otherwise -
 a security sweep that turns into a refactor stops being reviewable.
 
-**Done when:** all seven checks are answered against real files, and each gap is a ticket.
+**Done when:** all eight checks are answered against real files, and each gap is a ticket.

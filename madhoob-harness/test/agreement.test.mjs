@@ -396,3 +396,30 @@ test("a browser task goes to a headless browser, never to a browser extension", 
   const skill = read(BASIC, ".claude/skills/browser-qa/SKILL.md").replace(/\s+/g, " ");
   assert.match(skill, /never ask the user to connect one/);
 });
+
+test("shipped skill descriptions stay within budget so hosts never truncate triggers", (t) => {
+  const base = path.join(BASIC, ".claude/skills");
+  let total = 0;
+  let coreTotal = 0;
+  const names = fs.readdirSync(base).sort();
+  assert.ok(names.includes("retro"), "retro ships in the template catalog");
+  for (const name of names) {
+    const text = read(base, name, "SKILL.md");
+    const desc = (text.match(/^description:[ \t]*(.*)$/m) || [])[1]?.trim() || "";
+    assert.ok(desc.length > 0, `${name} has a description`);
+    assert.ok(desc.length <= 350, `${name} description is ${desc.length} chars (limit 350)`);
+    total += desc.length;
+    if (!/^optional:[ \t]*true$/m.test(text)) coreTotal += desc.length;
+  }
+  assert.ok(coreTotal <= 1400, `core skill descriptions total ${coreTotal} chars (limit 1400)`);
+  assert.ok(total <= 5500, `all skill descriptions total ${total} chars (limit 5500)`);
+
+  // retro is optional and off by default, and can be enabled per project
+  const dir = newProject(t);
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/retro")), "retro is off on default create");
+  const listed = factory(["skills", "list"], dir).skills;
+  const retro = listed.find((s) => s.name === "retro");
+  assert.ok(retro && retro.optional && !retro.installed, "retro appears in optional skills list");
+  assert.doesNotMatch(read(BASIC, ".claude/skills/security-check/SKILL.md"), /The `secrets` skill/, "retired secrets skill pointer removed");
+  assert.match(read(BASIC, ".claude/skills/security-check/SKILL.md"), /## 8\. Intended vs\. implemented/);
+});

@@ -46,7 +46,8 @@ start (build, start from zero, health check, user journey, stop and clean up) ra
 an already-warm dev process.
 
 For brownfield or inherited repositories, test against the user's real domain rules and security baseline, not old comments or bug-locking tests.
-Prove each bug fix with a test that fails before the fix and passes after it.
+Prove each bug fix with a test that fails before the fix and passes after it (run it on broken code first; if it passes, the diagnosis is wrong).
+After a deploy, check one added and one removed marker on the live response to rule out a stale build. Flag redundant or low-signal tests that add bulk without testing new behavior.
 
 For any high-risk, auth, payment, upload, or public-facing change, check these 6 security items in
 the real code and running app:
@@ -59,6 +60,10 @@ the real code and running app:
 6. **Destructive operations** - deletes, billing, and external writes verify intent and scope.
 
 ## 4. Triage findings and cap rounds
+
+Before fixing a finding, state in one sentence what breaks for a real user, with literal steps and
+an actor. Dismiss speculative claims that cross no data, auth, or work-loss boundary, and record
+disproved findings.
 
 Every finding that breaks a **Done when** line becomes a bug ticket (`./factory ticket new "<bug>" --type bug`)
 with evidence in `Notes`. Park polish and non-blockers under `## Parked findings` in the milestone
@@ -77,8 +82,9 @@ When a milestone is complete, `next` proposes this pass one time. Ask the user o
 agent gets only the product and its README: no board, no code tour, no feature map. It installs
 the product as the README says, uses it, and lists every friction point for step 4.
 
-Where Codex is installed (`codex` on the PATH), run the milestone-end check there too, with the
-same brief.
+Where Codex is installed (`codex` on the PATH), run the milestone-end check there too, as an
+isolated read-only session (MCP servers and memory off), using the exact `git diff <base>..HEAD`
+and `git status` as its subject.
 
 ## Turn repeated mistakes into checks
 
