@@ -2075,13 +2075,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "63";
+const VERSION = "64";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  64: "Fix review page narrow-viewport CSS cascade so Contents rail never overlaps plan text on scroll",
   63: "Add optional retro skill, intended-vs-implemented in security-check, triage/isolation/serving-build/redundant-test rules in verify, and skill description budget test",
   62: "Review page auto-closes its tab (window.close + macOS browser tab close) and exits its server process cleanly on submit",
   61: "Notifications off by default (notify: on opt-in), spent-budget fault diagnosis, brief verified counts, clean-start and check rules in verify, synced docs",
@@ -9325,8 +9326,9 @@ function renderReviewHtml(title) {
   .btn-warn { background: transparent; border-color: var(--warn); color: var(--warn); }
   .btn-warn:hover { background: rgba(242,169,59,0.12); }
   .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr) 300px; gap: 20px; max-width: 1440px; margin: 0 auto; padding: 20px 24px 128px; }
-  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .toc, .comments-rail { position: static; } }
   .toc, .comments-rail { position: sticky; top: 72px; align-self: start; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; max-height: calc(100vh - 190px); overflow: auto; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .toc, .comments-rail { position: static; top: auto; max-height: none; overflow: visible; } }
+  .doc h1, .doc h2, .doc h3, .decision-card { scroll-margin-top: 84px; }
   .rail-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 0 10px; }
   .toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .toc a:hover { color: var(--text); background: var(--surface-2); }
