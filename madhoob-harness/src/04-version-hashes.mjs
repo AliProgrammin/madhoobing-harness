@@ -1,12 +1,13 @@
 // ─────────────────────────────────────────── commands
 
-const VERSION = "66";
+const VERSION = "67";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  67: "factory review says when the Harness app opened the page, so an agent does not open a second tab, and warns when a plan has question headings that are not answer cards; factory ask tells a session to put 3 or more open questions in a plan as :::question blocks",
   66: "Replace custom grill, design-mock, and plan-review with verbatim pinned grilling/grill-me, pm-skills Product Design pack, impeccable, and direct ./factory review (Plannotator)",
   65: "Use forked plannotator binary as primary ./factory review engine (with diagrams, :::question cards, Clean default, auto-close, PLANNOTATOR_NO_DISMISS=1, and built-in fallback)",
   64: "Fix review page narrow-viewport CSS overlap and add check-live-state rule to AGENTS.md",

@@ -188,6 +188,37 @@ test("F078: without Graphviz the diagram command names the install command and t
   assert.ok(!fs.existsSync(path.join(dir, ".factory/state")), "no environment is made");
 });
 
+test("review says that the page is open only when a viewer took the hand-off, so an agent does not open a second tab", async (t) => {
+  const f = fixture(t);
+  if ((await firstFree()) === null) return t.skip("each port from 4390 to 4399 is busy on this machine");
+  const approve = (url) => fetch(`${url}/api/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decision: "approved" }),
+  });
+  const OPENED = /Opened: the Harness app shows this page\. Do not open it again\./;
+
+  // A viewer reads the file and deletes it, as the Harness app does.
+  const taken = f.start(".factory/plans/plan.md");
+  const takenUrl = await taken.ready;
+  fs.rmSync(path.join(f.root, ".factory/state/browser.url"), { force: true });
+  await new Promise((r) => setTimeout(r, 400));
+  await approve(takenUrl);
+  const takenRes = await taken.done;
+  assert.equal(takenRes.status, 0, takenRes.stderr);
+  assert.match(takenRes.stderr, OPENED);
+  assert.equal(takenRes.stderr.match(new RegExp(OPENED, "g")).length, 1, "said once");
+
+  // With no viewer the file stays, and the command claims nothing.
+  const alone = f.start(".factory/plans/plan.md");
+  const aloneUrl = await alone.ready;
+  await new Promise((r) => setTimeout(r, 400));
+  await approve(aloneUrl);
+  const aloneRes = await alone.done;
+  assert.equal(aloneRes.status, 0, aloneRes.stderr);
+  assert.doesNotMatch(aloneRes.stderr, OPENED);
+});
+
 test("B068 F112: two reviews in a row get different ports, and the port is recorded for the user", async (t) => {
   const f = fixture(t);
   if ((await firstFree()) === null) return t.skip("each port from 4390 to 4399 is busy on this machine");
@@ -282,6 +313,10 @@ test("review uses installed plannotator binary with PLANNOTATOR_NO_DISMISS=1, fi
   });
 
   assert.equal(url, `http://127.0.0.1:${port}`);
+  // The plan has a "### Q1:" heading and no :::question block: Plannotator shows no answer card.
+  assert.match(stderr, /Warning: 1 question heading\(s\) such as "### Q1:" are not answer cards\./);
+  assert.match(stderr, /a line ":::question"/);
+  assert.ok(stderr.indexOf("Warning:") < stderr.indexOf("Review:"), "the warning comes before the address");
   const live = JSON.parse(read(f.root, ".factory/state/review.json"));
   assert.equal(live.engine, "plannotator");
   assert.equal(live.url, url);

@@ -687,6 +687,13 @@ function cmdAsk(root, positional, flags) {
       body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
       human += `\n  warning: ${body.warning}`;
     }
+    // Three or more decisions are a plan. A list in the chat is hard to answer: the review
+    // page has a card for each decision.
+    const openHere = data.questions.filter((x) => isOpen(x) && x.session === q.session).length;
+    if (openHere >= 3) {
+      body.plan = `${openHere} questions are open in this session. Put them in one plan in ${HOME}/plans/, each as a block the user can answer with a click: ${QUESTION_FORMAT}. Then run: ${FACTORY} review <plan>. Do not ask them as a list in the chat.`;
+      human += `\n  plan: ${body.plan}`;
+    }
     const to = flags.to && QUESTION_TO.includes(flags.to) ? flags.to : ADMIN_WORDS.test(text) ? "admin" : "requester";
     if (outboxAppend(root, { kind: "question", to, question: q.n, text, ...(tried ? { tried } : {}) })) {
       body.outbox = PATHS.outbox;

@@ -738,6 +738,48 @@ function closeReviewTab(port) {
   } catch {}
 }
 
+// A viewer (the Harness app) reads browser.url, opens the page and deletes the file. An agent
+// that reads `Review: <url>` then opens the same page again: two tabs. So when the file is
+// gone, say that the page is open. With no viewer the file stays and nothing is said.
+function handOffReview(stateDir, url) {
+  const file = path.join(stateDir, "browser.url");
+  fs.writeFileSync(file, url + "\n");
+  let checks = 0;
+  const timer = setInterval(() => {
+    let taken = false;
+    try {
+      taken = !fs.existsSync(file) || fs.readFileSync(file, "utf8").trim() !== url;
+    } catch {
+      taken = true;
+    }
+    if (taken) process.stderr.write("Opened: the Harness app shows this page. Do not open it again.\n");
+    if (taken || ++checks >= 50) clearInterval(timer);
+  }, 100);
+  timer.unref();
+}
+
+// Plannotator shows a question as an answer card only when it is a `:::question` block. A
+// "### Q1:" heading is plain text there, and the user cannot select an answer.
+const QUESTION_FORMAT =
+  'a line ":::question", then the question, then one "- [ ] <option> - <why>" line for each option, then "Recommended: <option>", then a line ":::"';
+
+function plainQuestions(files) {
+  let headings = 0;
+  let blocks = 0;
+  for (const file of files) {
+    if (/\.html?$/i.test(file)) continue;
+    let text = "";
+    try {
+      text = fs.readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    headings += (text.match(/^#{1,6}[ \t]+Q\d+\b/gm) || []).length;
+    blocks += (text.match(/^:::question/gm) || []).length;
+  }
+  return headings > blocks ? headings - blocks : 0;
+}
+
 function findPlannotatorBin(flags) {
   if (flags.builtin || process.env.FACTORY_REVIEW_BUILTIN === "1") return null;
   const explicit = process.env.FACTORY_PLANNOTATOR_BIN;
@@ -758,6 +800,12 @@ function findPlannotatorBin(flags) {
 
 async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
   fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
+  const plain = plainQuestions(files);
+  if (plain) {
+    process.stderr.write(
+      `Warning: ${plain} question heading(s) such as "### Q1:" are not answer cards. The user cannot select an answer. Stop this review, write each question as a block (${QUESTION_FORMAT}), and run the review again.\n`,
+    );
+  }
   const args = ["annotate", ...files, "--title", title, "--gate", "--json", "--result-file", reviewFile];
   const child = spawn(bin, args, {
     cwd: path.dirname(files[0]),
@@ -787,8 +835,9 @@ async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, po
         reviewStateFile,
         JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, engine: "plannotator", startedAt }) + "\n",
       );
-      if (!flags["no-open"]) fs.writeFileSync(path.join(stateDir, "browser.url"), url + "\n");
     }
+    // The file first: a viewer can take it the moment the address is printed.
+    if (stateDir && !flags["no-open"]) handOffReview(stateDir, url);
     process.stderr.write(`Review: ${url}\n`);
   };
 
@@ -1120,10 +1169,8 @@ async function cmdReview(positional, flags) {
   if (stateDir) {
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(reviewStateFile, JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, startedAt }) + "\n");
-    if (!flags["no-open"]) {
-      fs.writeFileSync(path.join(stateDir, "browser.url"), url + "\n");
-    }
   }
+  if (stateDir && !flags["no-open"]) handOffReview(stateDir, url);
   process.stderr.write(`Review: ${url}\n`);
 
   // Watch .review.json every 400ms so approvals written directly by the Harness App Review tab resolve immediately.

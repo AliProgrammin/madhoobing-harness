@@ -157,6 +157,25 @@ test("F110: done writes changes.json and changes.md with inferred status, newest
   assert.match(md, /\| Password reset \| live \| live on https:\/\/app\.example\.com\/reset \|/);
 });
 
+test("ask tells the session to put its questions in a plan from the third open question", (t) => {
+  const { dir } = project(t);
+  const env = { FACTORY_SESSION: "sess-plan" };
+  const ask = (text, e = env) => json(["ask", text, "--tried", "read the config"], { cwd: dir, env: e });
+  assert.equal(ask("Which node size?").data.plan, undefined);
+  assert.equal(ask("Which database?").data.plan, undefined);
+  // The question of another session does not count.
+  assert.equal(ask("Which region?", { FACTORY_SESSION: "sess-other" }).data.plan, undefined);
+  const third = ask("Which DNS record?");
+  assert.match(third.data.plan, /^3 questions are open in this session\. Put them in one plan/);
+  assert.match(third.data.plan, /review <plan>/);
+  const human = run(["ask", "Which monitor?", "--tried", "read the config"], { cwd: dir, env }).stdout;
+  assert.match(human, /plan: 4 questions are open in this session/);
+  // An answered question frees a place.
+  json(["ask", "--answer", "1", "small"], { cwd: dir, env });
+  json(["ask", "--answer", "2", "Postgres"], { cwd: dir, env });
+  assert.equal(ask("Which bucket?").data.plan, "3 questions are open in this session." + third.data.plan.slice("3 questions are open in this session.".length));
+});
+
 test("F110: changes command prints 4 sections, supports --all and --mark-reported, and help documents it", (t) => {
   const { dir } = project(t);
   const env = { FACTORY_SESSION: "sess-c" };
