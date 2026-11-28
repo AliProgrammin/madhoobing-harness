@@ -364,6 +364,12 @@ function cmdTicketWait(root, positional, flags) {
     let human = value
       ? `${ticket.id} waits on the user: ${value}` + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
       : `${ticket.id} waits on nobody - it is back in the queue`;
+    // A wait on one ticket does not stop the session: name the work that is free.
+    const free = value ? freeWorkLine(root) : "";
+    if (free) {
+      body.freeWork = free;
+      human += `\n  ${free}`;
+    }
     // One question asked on two tickets is asked twice. Said, never refused.
     const same = value.toLowerCase();
     const twins = value

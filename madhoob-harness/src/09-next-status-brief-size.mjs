@@ -60,6 +60,61 @@ function wasteOnce(root, milestones, tickets) {
   };
 }
 
+/** Waits with the same words are one decision for the user: one answer frees each ticket in
+ *  the group. `textOf` reads the wait text and `idOf` the ticket id of one entry. */
+function groupWaits(list, textOf, idOf) {
+  const groups = new Map();
+  for (const w of list) {
+    const key = String(textOf(w) || "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!groups.has(key)) groups.set(key, { on: textOf(w), items: [], first: w });
+    groups.get(key).items.push(idOf(w));
+  }
+  return [...groups.values()];
+}
+
+// A session with no sign of life for this long does not come back. Its tickets in
+// in-progress go back to todo, so the board shows the work that is free.
+const DEAD_SESSION_MS = 3 * 24 * 60 * 60_000;
+
+/** Put the in-progress tickets of a dead session back in todo. The ticket keeps its text and
+ *  its wait: only the place and the session change. A session with no heartbeat file is
+ *  unknown, not dead, and keeps its tickets. Returns what moved. */
+function freeDeadTickets(root) {
+  const freed = [];
+  const ours = envSessions();
+  for (const ticket of readTickets(root)) {
+    if (ticket.status !== "in-progress" || !ticket.session || ours.has(ticket.session)) continue;
+    const age = heartbeatAge(root, ticket.session);
+    if (age === null || age < DEAD_SESSION_MS) continue;
+    try {
+      const from = path.join(root, ticket.path);
+      const rel = path.join(HOME, "tickets", "todo", ticket.file);
+      fs.mkdirSync(path.join(root, HOME, "tickets", "todo"), { recursive: true });
+      setField(root, { ...ticket }, "session", "");
+      fs.renameSync(from, path.join(root, rel));
+      dropClaim(root, ticket.id);
+      const days = Math.floor(age / (24 * 60 * 60_000));
+      noteTaken(root, ticket.session, ticket.id, `the board (no sign of life for ${days} days: back in todo)`);
+      freed.push({ item: ticket.id, session: ticket.session, days });
+    } catch {}
+  }
+  return freed;
+}
+
+/** The work that is free now, as one line for a session that just recorded a question. It
+ *  reads `next --peek` in a child process, so it changes nothing. "" when nothing is free. */
+function freeWorkLine(root) {
+  try {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "next", "--peek", "--json"], { cwd: root, encoding: "utf8", timeout: 15_000 });
+    const next = JSON.parse(r.stdout);
+    if (!next.item || next.action === "stop") return "";
+    const more = (next.alsoReady || []).filter((t) => t.mark === "free").length;
+    return `free work now: ${next.item} ${next.title || ""}`.trim() + `. Do not stop for this question: run ${next.hint || `${FACTORY} start ${next.item}`}` + (more ? ` (${more} more free)` : "");
+  } catch {
+    return "";
+  }
+}
+
 function cmdNext(root, flags) {
   // A plain next of a session claims what it hands out. The board lock makes two such calls
   // one after the other, so the second one sees the first claim and gets other work.
@@ -90,6 +145,15 @@ function nextAnswer(root, flags) {
   // with every shape `next` can return rather than only the ones that happen to be quiet.
   const stale = staleInstall(root);
   const behind = harnessBehind(root);
+
+  // Said on stderr, so the answer of next keeps its form.
+  const freed = peek ? [] : freeDeadTickets(root);
+  if (freed.length) {
+    process.stderr.write(
+      `freed: ${freed.map((f) => f.item).join(", ")} went back to todo. ` +
+        `${[...new Set(freed.map((f) => f.session))].map((s) => `Session ${s}`).join(", ")} had no sign of life for ${Math.min(...freed.map((f) => f.days))} days or more.\n`,
+    );
+  }
 
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
@@ -292,7 +356,14 @@ function nextAnswer(root, flags) {
     for (const t of stalledOutside) parts.push(`${t.id} is blocked on something outside this board.`);
     for (const t of theirs) parts.push(`${t.id} belongs to ${t.owner}, not to you.`);
     for (const t of held) parts.push(t.status === "todo" ? `${t.id} was handed to another session, ${t.session}.` : `${t.id} is in ${t.status === "in-review" ? "review" : "progress"} under another session, ${t.session}.`);
-    for (const t of waiting) parts.push(`${t.id} waits on you: ${t.waitingOn}` + (t.tried ? ` (tried: ${t.tried})` : ""));
+    for (const g of groupWaits(waiting, (t) => t.waitingOn, (t) => t.id)) {
+      const t = g.first;
+      parts.push(
+        g.items.length === 1
+          ? `${t.id} waits on you: ${t.waitingOn}` + (t.tried ? ` (tried: ${t.tried})` : "")
+          : `1 answer frees ${g.items.length} tickets (${g.items.join(", ")}): ${g.on}`,
+      );
+    }
     if (unblocked.length) {
       parts.push(`${unblocked.map((t) => t.id).join(", ")} ${unblocked.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
     }
@@ -621,7 +692,17 @@ function cmdStatus(root) {
     : ["    nothing"]));
   lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
   lines.push(`  ${estimateLine(estimate)}`);
-  lines.push("  waiting on the user:", ...(waiting.length ? waiting.map((w) => `    ${w.item.padEnd(6)} ${w.on}` + (w.tried ? `\n           tried: ${w.tried}` : "")) : ["    nothing"]));
+  const waitGroups = groupWaits(waiting, (w) => w.on, (w) => w.item);
+  const shared = waitGroups.filter((g) => g.items.length > 1);
+  lines.push(
+    `  waiting on the user:${shared.length ? ` ${waitGroups.length} decision${waitGroups.length === 1 ? "" : "s"} for ${waiting.length} waits` : ""}`,
+    ...(waiting.length
+      ? waitGroups.map((g) =>
+          g.items.length === 1
+            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
+            : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
+      : ["    nothing"]),
+  );
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
   const brief = briefStanding(root, tickets);
   if (brief) {
@@ -650,7 +731,7 @@ function cmdStatus(root) {
   );
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited, ...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line

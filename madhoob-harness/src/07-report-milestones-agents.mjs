@@ -683,6 +683,12 @@ function cmdAsk(root, positional, flags) {
         : hasDefault
         ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it at any time"
         : `\n  continue the work that needs no answer. When nothing else in the goal can be built, ask all open questions in one batch, and stop`);
+    // The question does not stop the session while work is free: name that work.
+    const free = q.blocksGoal ? "" : freeWorkLine(root);
+    if (free) {
+      body.freeWork = free;
+      human += `\n  ${free}`;
+    }
     if (!tried) {
       body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
       human += `\n  warning: ${body.warning}`;

@@ -2110,13 +2110,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "67";
+const VERSION = "68";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  68: "Waits with the same words show as one decision; next puts the tickets of a session that is dead for 3 days back in todo; ask and ticket wait name the free work so a session does not stop for a question",
   67: "factory review says when the Harness app opened the page, so an agent does not open a second tab, and warns when a plan has question headings that are not answer cards; factory ask tells a session to put 3 or more open questions in a plan as :::question blocks",
   66: "Replace custom grill, design-mock, and plan-review with verbatim pinned grilling/grill-me, pm-skills Product Design pack, impeccable, and direct ./factory review (Plannotator)",
   65: "Use forked plannotator binary as primary ./factory review engine (with diagrams, :::question cards, Clean default, auto-close, PLANNOTATOR_NO_DISMISS=1, and built-in fallback)",
@@ -5445,6 +5446,12 @@ function cmdTicketWait(root, positional, flags) {
     let human = value
       ? `${ticket.id} waits on the user: ${value}` + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
       : `${ticket.id} waits on nobody - it is back in the queue`;
+    // A wait on one ticket does not stop the session: name the work that is free.
+    const free = value ? freeWorkLine(root) : "";
+    if (free) {
+      body.freeWork = free;
+      human += `\n  ${free}`;
+    }
     // One question asked on two tickets is asked twice. Said, never refused.
     const same = value.toLowerCase();
     const twins = value
@@ -6844,6 +6851,12 @@ function cmdAsk(root, positional, flags) {
         : hasDefault
         ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it at any time"
         : `\n  continue the work that needs no answer. When nothing else in the goal can be built, ask all open questions in one batch, and stop`);
+    // The question does not stop the session while work is free: name that work.
+    const free = q.blocksGoal ? "" : freeWorkLine(root);
+    if (free) {
+      body.freeWork = free;
+      human += `\n  ${free}`;
+    }
     if (!tried) {
       body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
       human += `\n  warning: ${body.warning}`;
@@ -8049,6 +8062,61 @@ function wasteOnce(root, milestones, tickets) {
   };
 }
 
+/** Waits with the same words are one decision for the user: one answer frees each ticket in
+ *  the group. `textOf` reads the wait text and `idOf` the ticket id of one entry. */
+function groupWaits(list, textOf, idOf) {
+  const groups = new Map();
+  for (const w of list) {
+    const key = String(textOf(w) || "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!groups.has(key)) groups.set(key, { on: textOf(w), items: [], first: w });
+    groups.get(key).items.push(idOf(w));
+  }
+  return [...groups.values()];
+}
+
+// A session with no sign of life for this long does not come back. Its tickets in
+// in-progress go back to todo, so the board shows the work that is free.
+const DEAD_SESSION_MS = 3 * 24 * 60 * 60_000;
+
+/** Put the in-progress tickets of a dead session back in todo. The ticket keeps its text and
+ *  its wait: only the place and the session change. A session with no heartbeat file is
+ *  unknown, not dead, and keeps its tickets. Returns what moved. */
+function freeDeadTickets(root) {
+  const freed = [];
+  const ours = envSessions();
+  for (const ticket of readTickets(root)) {
+    if (ticket.status !== "in-progress" || !ticket.session || ours.has(ticket.session)) continue;
+    const age = heartbeatAge(root, ticket.session);
+    if (age === null || age < DEAD_SESSION_MS) continue;
+    try {
+      const from = path.join(root, ticket.path);
+      const rel = path.join(HOME, "tickets", "todo", ticket.file);
+      fs.mkdirSync(path.join(root, HOME, "tickets", "todo"), { recursive: true });
+      setField(root, { ...ticket }, "session", "");
+      fs.renameSync(from, path.join(root, rel));
+      dropClaim(root, ticket.id);
+      const days = Math.floor(age / (24 * 60 * 60_000));
+      noteTaken(root, ticket.session, ticket.id, `the board (no sign of life for ${days} days: back in todo)`);
+      freed.push({ item: ticket.id, session: ticket.session, days });
+    } catch {}
+  }
+  return freed;
+}
+
+/** The work that is free now, as one line for a session that just recorded a question. It
+ *  reads `next --peek` in a child process, so it changes nothing. "" when nothing is free. */
+function freeWorkLine(root) {
+  try {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "next", "--peek", "--json"], { cwd: root, encoding: "utf8", timeout: 15_000 });
+    const next = JSON.parse(r.stdout);
+    if (!next.item || next.action === "stop") return "";
+    const more = (next.alsoReady || []).filter((t) => t.mark === "free").length;
+    return `free work now: ${next.item} ${next.title || ""}`.trim() + `. Do not stop for this question: run ${next.hint || `${FACTORY} start ${next.item}`}` + (more ? ` (${more} more free)` : "");
+  } catch {
+    return "";
+  }
+}
+
 function cmdNext(root, flags) {
   // A plain next of a session claims what it hands out. The board lock makes two such calls
   // one after the other, so the second one sees the first claim and gets other work.
@@ -8079,6 +8147,15 @@ function nextAnswer(root, flags) {
   // with every shape `next` can return rather than only the ones that happen to be quiet.
   const stale = staleInstall(root);
   const behind = harnessBehind(root);
+
+  // Said on stderr, so the answer of next keeps its form.
+  const freed = peek ? [] : freeDeadTickets(root);
+  if (freed.length) {
+    process.stderr.write(
+      `freed: ${freed.map((f) => f.item).join(", ")} went back to todo. ` +
+        `${[...new Set(freed.map((f) => f.session))].map((s) => `Session ${s}`).join(", ")} had no sign of life for ${Math.min(...freed.map((f) => f.days))} days or more.\n`,
+    );
+  }
 
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
@@ -8281,7 +8358,14 @@ function nextAnswer(root, flags) {
     for (const t of stalledOutside) parts.push(`${t.id} is blocked on something outside this board.`);
     for (const t of theirs) parts.push(`${t.id} belongs to ${t.owner}, not to you.`);
     for (const t of held) parts.push(t.status === "todo" ? `${t.id} was handed to another session, ${t.session}.` : `${t.id} is in ${t.status === "in-review" ? "review" : "progress"} under another session, ${t.session}.`);
-    for (const t of waiting) parts.push(`${t.id} waits on you: ${t.waitingOn}` + (t.tried ? ` (tried: ${t.tried})` : ""));
+    for (const g of groupWaits(waiting, (t) => t.waitingOn, (t) => t.id)) {
+      const t = g.first;
+      parts.push(
+        g.items.length === 1
+          ? `${t.id} waits on you: ${t.waitingOn}` + (t.tried ? ` (tried: ${t.tried})` : "")
+          : `1 answer frees ${g.items.length} tickets (${g.items.join(", ")}): ${g.on}`,
+      );
+    }
     if (unblocked.length) {
       parts.push(`${unblocked.map((t) => t.id).join(", ")} ${unblocked.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
     }
@@ -8610,7 +8694,17 @@ function cmdStatus(root) {
     : ["    nothing"]));
   lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
   lines.push(`  ${estimateLine(estimate)}`);
-  lines.push("  waiting on the user:", ...(waiting.length ? waiting.map((w) => `    ${w.item.padEnd(6)} ${w.on}` + (w.tried ? `\n           tried: ${w.tried}` : "")) : ["    nothing"]));
+  const waitGroups = groupWaits(waiting, (w) => w.on, (w) => w.item);
+  const shared = waitGroups.filter((g) => g.items.length > 1);
+  lines.push(
+    `  waiting on the user:${shared.length ? ` ${waitGroups.length} decision${waitGroups.length === 1 ? "" : "s"} for ${waiting.length} waits` : ""}`,
+    ...(waiting.length
+      ? waitGroups.map((g) =>
+          g.items.length === 1
+            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
+            : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
+      : ["    nothing"]),
+  );
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
   const brief = briefStanding(root, tickets);
   if (brief) {
@@ -8639,7 +8733,7 @@ function cmdStatus(root) {
   );
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, limited, ...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -10598,13 +10692,13 @@ const HELP = {
     usage: "factory next [--as <owner>] [--session <id>] [--shared] [--peek] [--json]",
     summary: "Return the next unblocked ticket, or say what to do instead. Lifts a pause only from the session that set it or a shell with no session id; --peek only reads.",
     detail:
-      "Scans the ticket folders every call; there is no plan file. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
+      "Scans the ticket folders every call; there is no plan file. A plain next first puts the in-progress tickets of a session with no sign of life for 3 days back in todo, with their waits, and names them on stderr; --peek moves nothing. Waits with the same words show as one line: 1 answer frees N tickets. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
   },
   ask: {
     usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
-      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. From the third open question of a session, ask prints a plan line: put the questions in one plan as :::question blocks and open it with factory review, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
+      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question.From the third open question of a session, ask prints a plan line: put the questions in one plan as :::question blocks and open it with factory review, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
   },
   status: {
     usage: "factory status [--json]",

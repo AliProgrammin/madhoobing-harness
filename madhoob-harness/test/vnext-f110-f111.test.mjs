@@ -176,6 +176,81 @@ test("ask tells the session to put its questions in a plan from the third open q
   assert.equal(ask("Which bucket?").data.plan, "3 questions are open in this session." + third.data.plan.slice("3 questions are open in this session.".length));
 });
 
+test("waits with the same words show as one decision in status and in next", (t) => {
+  const { dir } = project(t);
+  const env = { FACTORY_SESSION: "sess-group" };
+  for (const title of ["Pay by card", "Refund an order", "Send a receipt"]) json(["ticket", "new", title], { cwd: dir, env });
+  const paid = "Run one paid session (about 3 USD)? - default: no paid session";
+  json(["ticket", "wait", "F001", paid, "--tried", "tests are green"], { cwd: dir, env });
+  json(["ticket", "wait", "F002", paid, "--tried", "tests are green"], { cwd: dir, env });
+  json(["ticket", "wait", "F003", "Which mail sender? - default: the test sender", "--tried", "read the config"], { cwd: dir, env });
+
+  const status = json(["status"], { cwd: dir, env });
+  assert.deepEqual(status.data.waitGroups, [
+    { on: paid, items: ["F001", "F002"] },
+    { on: "Which mail sender? - default: the test sender", items: ["F003"] },
+  ]);
+  assert.equal(status.data.waiting.length, 3, "the list of single waits stays");
+  const human = run(["status"], { cwd: dir, env }).stdout;
+  assert.match(human, /waiting on the user: 2 decisions for 3 waits/);
+  assert.match(human, /1 answer frees 2 tickets: Run one paid session/);
+  assert.match(human, /tickets: F001, F002/);
+  assert.match(human, /F003 +Which mail sender\?/);
+
+  const next = json(["next", "--peek"], { cwd: dir, env });
+  assert.equal(next.data.action, "stop");
+  assert.match(next.data.reason, /1 answer frees 2 tickets \(F001, F002\): Run one paid session/);
+  assert.match(next.data.reason, /F003 waits on you: Which mail sender\?/);
+});
+
+test("next puts the in-progress tickets of a session that is dead for days back in todo, and keeps the wait", (t) => {
+  const { dir } = project(t);
+  const dead = { FACTORY_SESSION: "sess-dead" };
+  const idle = { FACTORY_SESSION: "sess-idle" };
+  const live = { FACTORY_SESSION: "sess-live" };
+  json(["ticket", "new", "Pay by card"], { cwd: dir, env: dead });
+  json(["ticket", "new", "Refund an order"], { cwd: dir, env: dead });
+  json(["start", "F001"], { cwd: dir, env: dead });
+  json(["ticket", "wait", "F001", "Which bank? - default: the test bank", "--tried", "read the docs"], { cwd: dir, env: dead });
+  json(["start", "F002"], { cwd: dir, env: idle });
+  const beat = (session, hoursAgo) => {
+    const file = path.join(dir, ".factory/state/heartbeat", session);
+    assert.ok(fs.existsSync(file), `${session} has a heartbeat file`);
+    const at = new Date(Date.now() - hoursAgo * 3_600_000);
+    fs.utimesSync(file, at, at);
+  };
+  beat("sess-dead", 4 * 24);
+  beat("sess-idle", 2);
+  const inProgress = () => fs.readdirSync(path.join(dir, ".factory/tickets/in-progress")).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, 4)).sort();
+
+  // A peek changes nothing.
+  run(["next", "--peek"], { cwd: dir, env: live });
+  assert.deepEqual(inProgress(), ["F001", "F002"]);
+
+  const next = run(["next"], { cwd: dir, env: live });
+  assert.match(next.stderr, /freed: F001 went back to todo\. Session sess-dead had no sign of life for 4 days or more\./);
+  assert.deepEqual(inProgress(), ["F002"], "a session that is idle for 2 hours keeps its ticket");
+  const file = fs.readdirSync(path.join(dir, ".factory/tickets/todo")).find((f) => f.startsWith("F001"));
+  const text = fs.readFileSync(path.join(dir, ".factory/tickets/todo", file), "utf8");
+  assert.match(text, /Which bank\? - default: the test bank/, "the wait stays");
+  assert.doesNotMatch(text, /sess-dead/, "the session is cleared");
+});
+
+test("a recorded question or wait names the free work, so the session does not stop for it", (t) => {
+  const { dir } = project(t);
+  const env = { FACTORY_SESSION: "sess-free" };
+  json(["ticket", "new", "Pay by card"], { cwd: dir, env });
+  json(["ticket", "new", "Refund an order"], { cwd: dir, env });
+  const wait = json(["ticket", "wait", "F001", "Which bank? - default: the test bank", "--tried", "read the docs"], { cwd: dir, env });
+  assert.match(wait.data.freeWork, /^free work now: F002 Refund an order\. Do not stop for this question: run .*start F002/);
+  const ask = json(["ask", "Which region?", "--tried", "read the config"], { cwd: dir, env });
+  assert.match(ask.data.freeWork, /^free work now: F002 Refund an order/);
+  // With nothing free, the line is absent.
+  json(["ticket", "wait", "F002", "Which refund rule? - default: full refund", "--tried", "read the docs"], { cwd: dir, env });
+  const last = json(["ask", "Which currency?", "--tried", "read the config"], { cwd: dir, env });
+  assert.equal(last.data.freeWork, undefined);
+});
+
 test("F110: changes command prints 4 sections, supports --all and --mark-reported, and help documents it", (t) => {
   const { dir } = project(t);
   const env = { FACTORY_SESSION: "sess-c" };
