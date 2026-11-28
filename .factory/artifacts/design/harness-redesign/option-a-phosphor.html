@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en" data-phosphor="amber">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1100">
+<title>Harness - Phosphor (option A)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0905; --bg2:#1a130a; --line:#4d3614; --faint:#7d5a22; --dim:#bb8833; --fg:#f0aa3c; --hi:#ffd590;
+  --ok:#66e88e; --hot:#ff5672; --page:#f3ede2; --ink:#221a10;
+  --f:"Azeret Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --s0:11px; --s1:12px; --s2:13px; --s3:15px; --s4:20px; --s5:34px;
+  --dock:480px;
+}
+html[data-phosphor="green"]{
+  --bg:#050b07; --bg2:#0c1a11; --line:#17442a; --faint:#2a7347; --dim:#4fb277; --fg:#62e08f; --hi:#c4ffd6;
+  --ok:#f2c14e; --hot:#ff5672;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:400 var(--s2)/1.5 var(--f);
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+::selection{background:var(--fg);color:var(--bg)}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+button,input,textarea,select{font:inherit;color:inherit;background:none;border:0;border-radius:0}
+button{cursor:pointer;text-align:left}
+input,textarea{caret-color:var(--hi)}
+input::placeholder,textarea::placeholder{color:var(--dim);opacity:1}
+:focus{outline:none}
+:focus-visible{outline:1px solid var(--hi);outline-offset:1px}
+a{color:var(--hi);text-underline-offset:3px}
+h1,h2,h3{font-weight:700}
+b,strong{font-weight:700;color:var(--hi)}
+
+#app{display:grid;grid-template-rows:26px minmax(0,1fr) 24px 28px;height:100vh;min-width:1100px;position:relative}
+/* scanlines: 1px dark line every 3px, under the text contrast budget */
+#app::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;
+  background:repeating-linear-gradient(to bottom,transparent 0 2px,rgba(0,0,0,.16) 2px 3px)}
+
+/* ---- top status bar ---- */
+#top{display:flex;align-items:stretch;border-bottom:1px solid var(--line);font-size:var(--s1);white-space:nowrap;overflow:hidden}
+#top .brand{background:var(--fg);color:var(--bg);font-weight:700;padding:0 10px;display:flex;align-items:center;letter-spacing:.12em}
+#top .win{padding:0 10px;display:flex;align-items:center;gap:5px;color:var(--dim)}
+#top .win:hover{color:var(--hi);background:var(--bg2)}
+#top .win[aria-current="true"]{color:var(--bg);background:var(--dim);font-weight:700}
+#top .win .n{opacity:.8}
+#top .win .bang{color:var(--hot);font-weight:700}
+#top .win[aria-current="true"] .bang{color:var(--bg)}
+#top .sp{flex:1}
+#top .seg{padding:0 10px;display:flex;align-items:center;gap:6px;color:var(--dim);border-left:1px solid var(--line)}
+#top button.seg:hover{color:var(--hi);background:var(--bg2)}
+#top .needs{background:var(--hot);color:var(--bg);font-weight:700;padding:0 12px;display:flex;align-items:center;gap:8px;letter-spacing:.06em}
+#top .needs.zero{background:none;color:var(--ok);font-weight:500;border-left:1px solid var(--line)}
+#top .needs.fresh{animation:blink 1s steps(2,jump-none) 5}
+@keyframes blink{50%{background:var(--bg);color:var(--hot)}}
+
+/* ---- panes ---- */
+#body{display:grid;min-height:0}
+.pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.pane+.pane.v,.v{border-left:1px solid var(--line)}
+.sm{display:none}
+.rule{display:flex;align-items:center;gap:8px;height:24px;flex:none;overflow:hidden;color:var(--faint);white-space:nowrap;font-size:var(--s1);padding-right:8px}
+.rule::before{content:"──"}
+.rule .rt{color:var(--hi);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.rule .rs{color:var(--dim)}
+.rule .fill{flex:1;overflow:hidden;min-width:12px;height:1.5em}
+.rule .fill::before,.minirule::after{content:"────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"}
+.pane.act>.rule .rt{background:var(--fg);color:var(--bg);padding:0 6px}
+.pb{flex:1;min-height:0;overflow:auto}
+.pad{padding:8px 14px}
+.minirule{display:flex;gap:8px;color:var(--faint);white-space:nowrap;overflow:hidden;font-size:var(--s0);margin:14px 0 4px}
+.minirule span{color:var(--dim);letter-spacing:.1em;text-transform:uppercase;font-weight:500}
+.minirule:first-child{margin-top:2px}
+
+/* ---- controls ---- */
+.b{color:var(--hi);white-space:nowrap;padding:0 2px;font-size:var(--s1)}
+.b::before{content:"[ ";color:var(--faint)} .b::after{content:" ]";color:var(--faint)}
+.b:hover:not(:disabled){background:var(--fg);color:var(--bg)}
+.b:hover:not(:disabled)::before,.b:hover:not(:disabled)::after{color:var(--bg)}
+.b:active:not(:disabled){background:var(--hi)}
+.b.p{background:var(--fg);color:var(--bg);font-weight:700}
+.b.p::before,.b.p::after{color:var(--bg)}
+.b.p:hover:not(:disabled){background:var(--hi)}
+.b.hot{color:var(--hot)} .b.hot:hover:not(:disabled){background:var(--hot);color:var(--bg)}
+.b.hotp{background:var(--hot);color:var(--bg);font-weight:700}.b.hotp::before,.b.hotp::after{color:var(--bg)}
+.b:disabled,.b.p:disabled{color:var(--dim);background:none;font-weight:400;cursor:not-allowed}
+.b.p:disabled::before,.b.p:disabled::after{color:var(--faint)}
+.b[aria-pressed="true"]{background:var(--dim);color:var(--bg)}
+.b[aria-pressed="true"]::before,.b[aria-pressed="true"]::after,.b[aria-pressed="true"] *{color:var(--bg)}
+.lnk{color:var(--hi);text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+.lnk:hover{background:var(--fg);color:var(--bg)}
+kbd{font:inherit;font-size:var(--s0);color:var(--bg);background:var(--dim);padding:0 4px;font-weight:700}
+.in{border-bottom:1px solid var(--faint);padding:2px 4px;width:100%;color:var(--hi)}
+.in:focus{border-bottom-color:var(--hi);background:var(--bg2)}
+textarea.in{border:1px solid var(--faint);resize:vertical;min-height:64px;display:block;padding:6px 8px}
+.tabs{display:flex;gap:2px}
+.tab{padding:0 7px;color:var(--dim);font-size:var(--s1);letter-spacing:.06em;text-transform:uppercase;height:20px;display:flex;align-items:center;gap:5px}
+.tab .k{color:var(--faint)}
+.tab:hover{color:var(--hi);background:var(--bg2)}
+.tab[aria-selected="true"]{background:var(--fg);color:var(--bg);font-weight:700}
+.tab[aria-selected="true"] .k{color:var(--bg)}
+.tab .mk{color:var(--hot);font-weight:700}.tab[aria-selected="true"] .mk{color:var(--bg)}
+.dim{color:var(--dim)} .hi{color:var(--hi)} .ok{color:var(--ok)} .hot{color:var(--hot)} .faint{color:var(--faint)}
+.tag{font-size:var(--s0);letter-spacing:.06em;text-transform:uppercase;font-weight:700;white-space:nowrap}
+.tag.run{color:var(--ok)} .tag.idle{color:var(--dim)} .tag.lim{color:var(--hot)}
+.tag.wait{background:var(--hot);color:var(--bg);padding:0 5px}
+.el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.row{display:flex;gap:10px;align-items:baseline}
+.grow{flex:1;min-width:0}
+.small{font-size:var(--s1)} .tiny{font-size:var(--s0)}
+.measure{max-width:72ch}
+
+/* ---- home ---- */
+.home{grid-template-columns:minmax(0,1fr) var(--dock)}
+.home .left{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0}
+.logo{font:700 15px/1 var(--f);color:var(--fg);white-space:pre;text-shadow:0 0 12px color-mix(in srgb,var(--fg) 45%,transparent);letter-spacing:0}
+.now{display:flex;gap:28px;align-items:center;padding:10px 14px 12px}
+.now dl{display:grid;grid-template-columns:auto 1fr;gap:0 14px;font-size:var(--s2)}
+.now dt{color:var(--dim)} .now dd{color:var(--hi)}
+.prow{display:grid;grid-template-columns:22px minmax(120px,1.1fr) 70px 150px minmax(0,1.5fr) minmax(0,1.2fr) 104px;gap:12px;align-items:baseline;padding:7px 14px;border-bottom:1px dotted var(--line);width:100%}
+.prow.head{color:var(--dim);font-size:var(--s0);letter-spacing:.1em;text-transform:uppercase;padding-top:2px;padding-bottom:2px}
+button.prow:hover,.arow:hover{background:var(--bg2)}
+.prow .nm{font-size:var(--s3);font-weight:700;color:var(--hi)}
+.bar{letter-spacing:-1px;white-space:nowrap}
+.drawer{padding:4px 14px 12px 48px;border-bottom:1px dotted var(--line);background:var(--bg2)}
+.tk{display:inline-flex;gap:6px;margin:0 14px 2px 0;font-size:var(--s1)}
+.arow{display:grid;grid-template-columns:104px 70px 120px 56px 64px minmax(0,1fr);gap:12px;padding:3px 14px;align-items:baseline;width:100%;font-size:var(--s1)}
+.arow.head{color:var(--dim);font-size:var(--s0);letter-spacing:.1em;text-transform:uppercase}
+.xb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:100%}
+.col{min-width:0;display:flex;flex-direction:column;min-height:0}
+.col+.col{border-left:1px solid var(--line)}
+.col h3{font-size:var(--s0);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:4px 10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;font-weight:500}
+.col .cb{overflow:auto;flex:1}
+.t{display:block;width:100%;padding:7px 10px 8px;border-bottom:1px dotted var(--line)}
+.t:hover{background:var(--bg2)}
+.t[aria-current="true"]{background:var(--bg2);box-shadow:inset 0 0 0 1px var(--fg)}
+.t .id{font-weight:700;color:var(--hi);font-size:var(--s1)}
+.t .ti{display:block;color:var(--fg);line-height:1.4;margin-top:1px}
+.t .ag{display:block;font-size:var(--s0);margin-top:3px}
+.t.done .ti{color:var(--dim)}
+
+/* ---- needs you ---- */
+.need{padding:10px 14px 12px;border-bottom:1px dotted var(--line)}
+.need .q{font-size:var(--s3);font-weight:700;color:var(--hi);line-height:1.35;margin:2px 0 3px;text-wrap:balance}
+.need.news .q{font-size:var(--s2);font-weight:500}
+.need .acts{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:8px;align-items:center}
+.empty{padding:36px 24px;text-align:center;color:var(--dim)}
+.empty pre{font:inherit;color:var(--fg);line-height:1.2;margin-bottom:12px}
+.empty h3{color:var(--hi);font-size:var(--s3);margin-bottom:4px}
+.empty p{max-width:56ch;margin:0 auto 12px}
+.err h3{color:var(--hot)}
+.skel{padding:8px 10px;color:var(--line);animation:pulse 1.2s steps(3) infinite;white-space:nowrap;overflow:hidden}
+@keyframes pulse{50%{color:var(--faint)}}
+
+/* ---- project ---- */
+.proj{grid-template-columns:minmax(0,1fr) var(--dock)}
+.proj.nodock{grid-template-columns:minmax(0,1fr) 30px}
+.proj.zoom{grid-template-columns:0 minmax(0,1fr)}
+.proj.zoom>.main{display:none}
+.foldrail{writing-mode:vertical-rl;color:var(--dim);padding:10px 5px;letter-spacing:.14em;font-size:var(--s1);text-transform:uppercase;width:30px}
+.foldrail:hover{background:var(--bg2);color:var(--hi)}
+.dock{display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0}
+.ag{display:grid;grid-template-columns:104px 54px 54px minmax(0,1fr);gap:10px;padding:3px 12px;width:100%;align-items:baseline;font-size:var(--s1)}
+button.ag:hover{background:var(--bg2)}
+button.ag[aria-current="true"]{background:var(--bg2);box-shadow:inset 2px 0 0 var(--fg)}
+.term{font-size:var(--s1);line-height:1.55;padding:6px 12px;white-space:pre-wrap;word-break:break-word}
+.term .c{color:var(--dim)} .term .u{color:var(--hi);font-weight:700}
+.tin{display:flex;gap:8px;padding:5px 12px;border-top:1px solid var(--line);align-items:center;font-size:var(--s1)}
+.tin input{flex:1;color:var(--hi)}
+.cur{display:inline-block;width:.6em;height:1.1em;background:var(--fg);vertical-align:text-bottom;animation:cur 1s steps(2,jump-none) infinite}
+@keyframes cur{50%{opacity:0}}
+.board{display:grid;grid-template-columns:minmax(0,1fr);height:100%}
+.board.withd{grid-template-columns:minmax(0,1fr) 340px}
+.detail{border-left:1px solid var(--line);overflow:auto}
+.detail h2{font-size:var(--s4);line-height:1.25;color:var(--hi);margin:4px 0 8px;text-wrap:balance}
+.toolbar{display:flex;gap:10px;align-items:center;padding:4px 12px;border-bottom:1px solid var(--line);font-size:var(--s1);flex-wrap:wrap;min-height:28px}
+
+/* files */
+.files{display:grid;grid-template-columns:250px minmax(0,1fr);height:100%}
+.side .tab{font-size:var(--s0);letter-spacing:0;padding:0 3px}.side>.toolbar{flex-wrap:nowrap}
+.side{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tree button{display:flex;gap:6px;width:100%;padding:1px 10px;font-size:var(--s1);white-space:nowrap}
+.tree button:hover{background:var(--bg2)}
+.tree button[aria-current="true"],.tree button[aria-current="true"] *{background:var(--fg);color:var(--bg)}
+.tree .dir{color:var(--dim)}
+.ed{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;min-height:0;min-width:0}
+.code{font-size:var(--s1);line-height:1.6;overflow:auto;white-space:pre;padding:6px 0}
+.ln{display:grid;grid-template-columns:44px 16px minmax(0,1fr);padding-right:12px}
+.ln .no{color:var(--faint);text-align:right;padding-right:10px;user-select:none}
+.ln.add{background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok)}
+.ln.del{background:color-mix(in srgb,var(--hot) 13%,transparent);color:var(--hot)}
+.ln .cm{color:var(--dim)} .ln .kw{color:var(--hi);font-weight:700}
+.sbs{display:grid;grid-template-columns:1fr 1fr}
+.sbs>div+div{border-left:1px solid var(--line)}
+.status{display:flex;gap:16px;padding:2px 12px;border-top:1px solid var(--line);font-size:var(--s0);color:var(--dim);white-space:nowrap;overflow:hidden}
+.prob{border-top:1px solid var(--line);max-height:150px;overflow:auto;font-size:var(--s1)}
+/* browser */
+.page{background:var(--page);color:var(--ink);font:400 13px/1.5 ui-sans-serif,system-ui,sans-serif;margin:10px 12px;padding:22px 26px;min-height:300px}
+.page h1{font-size:20px;margin-bottom:12px;color:var(--ink)} .page table{width:100%;border-collapse:collapse}
+.page td,.page th{text-align:left;padding:7px 8px;border-bottom:1px solid #d8cfbf} .page th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#6b5d47}
+.page b{color:var(--ink)}
+/* review */
+.stack{display:flex;flex-direction:column;height:100%;min-height:0}.stack>.toolbar{flex:none}.stack>.empty{margin:auto}
+.rev{display:grid;grid-template-columns:210px minmax(0,1fr) 270px;flex:1;min-height:0}
+.rev>*{min-height:0;overflow:auto}
+.rev>*+*{border-left:1px solid var(--line)}
+.plan{padding:14px 22px 40px}
+.plan h1{font-size:var(--s4);color:var(--hi);line-height:1.25;margin-bottom:4px;text-wrap:balance}
+.plan h2{font-size:var(--s3);color:var(--hi);margin:22px 0 6px;display:flex;gap:10px;align-items:baseline}
+.plan h2::before{content:"##";color:var(--faint)}
+.plan p,.plan li{max-width:70ch}
+.plan ol,.plan ul{padding-left:3ch;margin:4px 0}
+.plan pre{font:inherit;font-size:var(--s1);line-height:1.25;color:var(--fg);border:1px dashed var(--line);padding:10px 12px;margin:8px 0;overflow:auto}
+.qc{border:1px solid var(--fg);margin:12px 0;max-width:74ch}
+.qc.done{border-color:var(--ok)}
+.qc header{background:var(--fg);color:var(--bg);font-weight:700;padding:2px 10px;font-size:var(--s1);letter-spacing:.06em;display:flex;justify-content:space-between}
+.qc.done header{background:var(--ok)}
+.qc .qq{padding:8px 10px 4px;font-size:var(--s3);font-weight:700;color:var(--hi)}
+.qc label{display:flex;gap:10px;padding:4px 10px;cursor:pointer;align-items:baseline}
+.qc label:hover{background:var(--bg2)}
+.qc input[type=radio]{appearance:none;width:3ch;flex:none}
+.qc input[type=radio]::before{content:"( )";color:var(--dim)}
+.qc input[type=radio]:checked::before{content:"(x)";color:var(--ok);font-weight:700}
+.note{border-left:1px solid var(--hi);padding:2px 10px;margin:6px 0;color:var(--hi);font-size:var(--s1)}
+.pl{display:block;width:100%;padding:7px 12px;border-bottom:1px dotted var(--line)}
+.pl:hover{background:var(--bg2)} .pl[aria-current="true"]{background:var(--bg2);box-shadow:inset 2px 0 0 var(--fg)}
+/* artifacts + source */
+.arts{display:grid;grid-template-columns:330px minmax(0,1fr);height:100%}
+.arts>*{min-height:0;overflow:auto;min-width:0}
+.arts>*+*{border-left:1px solid var(--line)}
+.li{display:flex;gap:8px;width:100%;padding:2px 12px;font-size:var(--s1);align-items:baseline}
+button.li:hover{background:var(--bg2)} .li[aria-current="true"]{background:var(--fg);color:var(--bg)}
+.li[aria-current="true"] .dim,.li[aria-current="true"] .ok,.li[aria-current="true"] .hot,.li[aria-current="true"] .b,.li[aria-current="true"] .b::before,.li[aria-current="true"] .b::after{color:var(--bg)}
+.li[aria-current="true"] .b:hover{background:var(--bg);color:var(--hi)}
+.shot{margin:14px;border:1px solid var(--line);transform-origin:top left}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:10px;padding:5px 14px;border-bottom:1px dotted var(--line);align-items:baseline}
+
+/* ---- bottom ---- */
+#hints{display:flex;gap:16px;align-items:center;padding:0 10px;border-top:1px solid var(--line);font-size:var(--s0);color:var(--dim);white-space:nowrap;overflow:hidden}
+#hints.msg{color:var(--bg);background:var(--fg);font-size:var(--s1);font-weight:700}
+#hints.msg.warn{background:var(--hot)}
+#hints.msg .b{color:var(--bg)} #hints.msg .b::before,#hints.msg .b::after{color:var(--bg)}
+#cmd{display:flex;align-items:center;gap:8px;padding:0 10px;border-top:1px solid var(--line);background:var(--bg2)}
+#cmd .pr{color:var(--hi);font-weight:700}
+#cmd input{flex:1;height:100%;color:var(--hi)}
+#cmd .mode{color:var(--dim);font-size:var(--s1);white-space:nowrap}
+#pal{position:fixed;left:10px;bottom:52px;width:min(760px,calc(100vw - 20px));max-height:min(460px,calc(100vh - 100px));overflow:auto;background:var(--bg);border:1px solid var(--fg);z-index:60;box-shadow:0 -14px 40px rgba(0,0,0,.7)}
+#pal[hidden]{display:none}
+#pal .g{color:var(--dim);font-size:var(--s0);letter-spacing:.12em;text-transform:uppercase;padding:6px 12px 2px}
+#pal button{display:flex;gap:12px;width:100%;padding:3px 12px;align-items:baseline}
+#pal button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+#pal button[aria-selected="true"] .dim{color:var(--bg)}
+/* popup */
+#veil{position:fixed;inset:0;background:rgba(6,4,2,.82);z-index:70;display:grid;place-items:center}
+#veil[hidden]{display:none}
+.pop{background:var(--bg);border:3px double var(--fg);width:min(700px,92vw);max-height:86vh;display:flex;flex-direction:column}
+.pop>.rule{border-bottom:1px solid var(--line);height:28px;padding-left:4px}
+.pop>.pb{padding:12px 18px}
+.pop footer{display:flex;gap:12px;justify-content:flex-end;padding:8px 14px;border-top:1px solid var(--line);align-items:center}
+.f{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px;align-items:baseline;margin-bottom:8px}
+.f>label,.f>span:first-child{color:var(--dim)}
+.opt{display:flex;gap:10px;padding:3px 0;width:100%;align-items:baseline}
+.opt:hover{background:var(--bg2)}
+.chk{color:var(--dim);font-weight:700;flex:none} .opt[aria-checked="true"] .chk,.opt[aria-pressed="true"] .chk{color:var(--ok)}
+/* boot */
+#boot{position:fixed;inset:0;background:var(--bg);z-index:100;padding:36px 44px;white-space:pre-wrap;font-size:var(--s2);line-height:1.6}
+#boot[hidden]{display:none}
+@media (max-width:1300px){:root{--dock:400px}
+  .prow{grid-template-columns:22px minmax(110px,1fr) 150px minmax(0,1fr) 104px}.prow>.c-kind,.prow>.c-tix{display:none}
+  .wide,.lg{display:none!important}.sm{display:inline}
+  .rev{grid-template-columns:176px minmax(0,1fr) 210px}.files{grid-template-columns:224px minmax(0,1fr)}.arts{grid-template-columns:230px minmax(0,1fr)}
+  .board.withd{grid-template-columns:minmax(0,1fr) 280px}.tab{padding:0 4px;letter-spacing:0}
+  .arow{grid-template-columns:104px 60px 100px 54px minmax(0,1fr)}.arow>.c-up{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <nav id="top" aria-label="Projects and status"></nav>
+  <main id="body"></main>
+  <div id="hints" role="status"></div>
+  <div id="cmd"><span class="pr">:</span><input id="cmdin" aria-label="Command line. Type a command or search." placeholder="Type a command or search: a project, a ticket, a file, an action" autocomplete="off" spellcheck="false"><span class="mode" id="mode"></span><kbd>⌘K</kbd></div>
+</div>
+<div id="pal" role="listbox" aria-label="Command palette" hidden></div>
+<div id="veil" hidden></div>
+<div id="boot" hidden></div>
+
+<script>
+/* ============ test data (all invented) ============ */
+const P=[
+ {id:'ledger',name:'ledger-api',kind:'Develop',path:'~/code/ledger-api',harness:67,branch:'feat/recurring-invoices'},
+ {id:'tide',name:'tidepool-web',kind:'Develop',path:'~/code/tidepool-web',harness:64,branch:'main'},
+ {id:'q3',name:'q3-launch',kind:'Market',path:'~/work/q3-launch',harness:67,branch:'main'},
+ {id:'notes',name:'field-notes',kind:'People',path:'~/work/field-notes',harness:67,branch:'main'}];
+const MS={M3:{name:'M3 Recurring invoices',about:'A customer gets the same invoice each month without a person in the loop. Runs end to end: pnpm test scheduler'},
+          M4:{name:'M4 Tax engine',about:'VAT per line item. The plan waits for your review before work starts.'}};
+const T=[
+ {id:'F031',p:'ledger',s:'todo',m:'M3',t:'PDF invoice template with a tax breakdown'},
+ {id:'F033',p:'ledger',s:'todo',m:'M3',t:'Dunning emails for overdue invoices'},
+ {id:'B014',p:'ledger',s:'todo',m:null,t:'Totals drift by 1 cent on 3-line invoices'},
+ {id:'F029',p:'ledger',s:'in-progress',m:'M3',t:'Recurring invoice scheduler',a:'a1'},
+ {id:'F030',p:'ledger',s:'in-progress',m:'M3',t:'Idempotent payment webhooks',a:'a2'},
+ {id:'B013',p:'ledger',s:'in-progress',m:null,t:'Due dates shift by a day in UTC-8',a:'a5'},
+ {id:'F027',p:'ledger',s:'in-review',m:'M3',t:'Credit notes API'},
+ {id:'F028',p:'ledger',s:'in-review',m:null,t:'CSV export of ledger entries'},
+ {id:'F024',p:'ledger',s:'done',m:'M3',t:'Invoice numbering without gaps'},
+ {id:'F025',p:'ledger',s:'done',m:'M3',t:'Customer billing profiles'},
+ {id:'F026',p:'ledger',s:'done',m:'M3',t:'Void an invoice'},
+ {id:'B012',p:'ledger',s:'done',m:null,t:'Health check times out on cold start'},
+ {id:'F112',p:'tide',s:'in-progress',m:null,t:'Offline cache for tide tables',a:'a3'},
+ {id:'F113',p:'tide',s:'todo',m:null,t:'Share a surf spot by link'},
+ {id:'F110',p:'tide',s:'done',m:null,t:'Moon phase strip on the day view'},
+ {id:'F111',p:'tide',s:'done',m:null,t:'Units switch: feet and metres'},
+ {id:'C08',p:'q3',s:'todo',m:null,t:'Launch email sequence, 3 mails'},
+ {id:'C07',p:'q3',s:'done',m:null,t:'Landing page v2'},
+ {id:'C06',p:'q3',s:'done',m:null,t:'Pricing table copy'}];
+const BODY={
+ F029:{body:'Once a minute, find each recurring invoice that is due. Create the invoice, then schedule the next run.',done:['A monthly invoice is created on its day, one time only','A restart in the middle of a run creates no duplicate','pnpm test scheduler exits 0'],ev:['scheduler-run.log','F029-cron-ui.png']},
+ F030:{body:'Stripe can send the same event 2 or more times. Each event must change the ledger one time only.',done:['The same event sent 3 times books 1 payment','A failed event is tried again inside the retry window'],ev:['webhook-replay.json']},
+ F027:{body:'An API to issue a credit note against a sent invoice, in full or in part.',done:['POST /credit-notes returns 201 and links to the invoice','The invoice balance goes down by the credit amount'],ev:['credit-note-mock.html','F027-demo.mp4','verify-F027.md']},
+ B013:{body:'A customer in Los Angeles sees a due date one day early.',done:['Due date is the same calendar day in each time zone'],ev:[]}};
+const A=[
+ {id:'a1',name:'claude',p:'ledger',ticket:'F029',state:'working',up:'41m',
+  log:['c|claude code - session 1 - ledger-api','u|> continue F029','Read src/scheduler/cron.ts, src/scheduler/queue.ts','Plan: add a limit and an idempotency key to tick()','Edit src/scheduler/cron.ts  +3 -2','Run pnpm test scheduler','  42 passed, 1 failed  test/scheduler.test.ts:48'],
+  script:['Read test/scheduler.test.ts','The test expects 3 runs. The limit cuts the 3rd run.','Edit test/scheduler.test.ts  +4 -1','Run pnpm test scheduler','  43 passed, 0 failed','Edit src/invoices/recurring.ts  +38 -0','Run pnpm lint','  no problems','Write .factory/artifacts/scheduler-run.log','Run pnpm test scheduler -- --run restart','  restart in mid run: 0 duplicates']},
+ {id:'a2',name:'codex',p:'ledger',ticket:'F030',state:'blocked',up:'18m',
+  log:['c|codex - session 2 - ledger-api','u|> start F030','Read src/webhooks/stripe.ts','Edit src/webhooks/stripe.ts  +21 -6','Run pnpm test webhooks','  17 passed','h|QUESTION  How long should we retry a failed payment webhook?','h|  1) 72 hours (default)   2) 24 hours   or type an answer','c|Waiting for you. No other action is needed.'],
+  script:['Set retry window in src/webhooks/retry.ts','Edit src/webhooks/retry.ts  +9 -2','Run pnpm test webhooks','  19 passed','Write .factory/artifacts/webhook-replay.json','Run curl -X POST localhost:4000/webhooks/stripe  (same event, 3 times)','  1 payment booked, 2 ignored']},
+ {id:'a3',name:'claude',p:'tide',ticket:'F112',state:'working',up:'1h 12m',
+  log:['c|claude code - session 1 - tidepool-web','u|> continue F112','Edit src/sw/cache.ts  +44 -3','Run vite build','  built in 3.2s'],
+  script:['Run playwright test offline.spec.ts','  4 passed','Edit src/sw/cache.ts  +6 -1','Run vite build','  built in 3.1s']},
+ {id:'a4',name:'shell',p:'ledger',ticket:null,state:'idle',up:'2h 03m',log:['c|zsh - ledger-api','u|ledger-api % git status -sb','## feat/recurring-invoices...origin/feat/recurring-invoices [ahead 2]',' M src/scheduler/cron.ts',' M src/webhooks/stripe.ts','u|ledger-api %'],script:[]},
+ {id:'a5',name:'claude',p:'ledger',ticket:'B013',state:'limit',up:'ended',log:['c|claude code - session 3 - ledger-api','u|> start B013','Read src/invoices/dates.ts','h|This account hit its usage limit at 14:02.','c|B013 waits for another session. The backup agent (codex) takes it next.'],script:[]}];
+let NEEDS=[
+ {id:'n1',kind:'ask',p:'ledger',agent:'a2',ticket:'F030',title:'How long should we retry a failed payment webhook?',by:'codex asks, on F030 Idempotent payment webhooks',opts:['72 hours','24 hours'],age:'4 min'},
+ {id:'n2',kind:'plan',p:'ledger',title:'Review the plan: Tax engine - VAT per line item',by:'claude wrote it. 2 questions inside. Work on M4 starts after you approve.',age:'12 min'},
+ {id:'n3',kind:'review',p:'ledger',ticket:'F027',title:'Look at F027 Credit notes API',by:'Built and checked by codex. Approve moves it to Done.',age:'35 min'},
+ {id:'n4',kind:'review',p:'ledger',ticket:'F028',title:'Look at F028 CSV export of ledger entries',by:'Built and checked by claude. Approve moves it to Done.',age:'1 h'},
+ {id:'n5',kind:'ready',p:'q3',title:'Landing page v2 is ready to try',by:'Live on staging. Nothing waits on you.',url:'https://staging.q3-launch.test/',age:'2 h'},
+ {id:'n6',kind:'behind',p:'tide',title:'The harness of tidepool-web is 3 versions behind',by:'It has v64. The app ships v67.',age:''}];
+const FILES={
+ 'src/scheduler/cron.ts':{ch:'M',add:3,del:2,ticket:'F029',agent:'claude',diff:[
+  ' |import { Queue } from \'./queue\'',' |import { nextRun } from \'../invoices/recurring\'',' |',' |// Runs once a minute. Finds recurring invoices that are due.',' |export async function tick(now: Date, queue: Queue) {',
+  '-|  const due = await queue.due(now)','+|  const due = await queue.due(now, { limit: 200 })','+|  if (due.length === 0) return 0',' |  for (const job of due) {',
+  '-|    await queue.push(job.invoiceId)','+|    await queue.push(job.invoiceId, { key: job.id + \':\' + job.runAt })',' |    await queue.schedule(job.id, nextRun(job, now))',' |  }',' |  return due.length',' |}'],
+  outline:['f tick(now, queue)']},
+ 'src/scheduler/queue.ts':{ch:'',diff:[' |export interface Job { id: string; invoiceId: string; runAt: string }',' |',' |export class Queue {',' |  // Jobs that are due at or before the given time.',' |  async due(now: Date, opts?: { limit?: number }): Promise<Job[]> {',' |    return this.db.jobs.where(\'runAt\', \'<=\', now).take(opts?.limit ?? 1000)',' |  }',' |  async push(invoiceId: string, opts?: { key?: string }) {',' |    return this.db.outbox.insert({ invoiceId, key: opts?.key })',' |  }',' |}'],outline:['I Job','c Queue','f   due(now, opts)','f   push(invoiceId, opts)']},
+ 'src/webhooks/stripe.ts':{ch:'M',add:21,del:6,ticket:'F030',agent:'codex',diff:[
+  ' |import { ledger } from \'../ledger\'',' |',' |export async function onEvent(evt: StripeEvent) {','-|  await ledger.book(evt.data)','+|  // The same event can arrive 2 or more times. Book it once.','+|  const first = await ledger.claim(evt.id)','+|  if (!first) return { status: 200, body: \'duplicate\' }','+|  await ledger.book(evt.data)',' |  return { status: 200 }',' |}'],outline:['f onEvent(evt)']},
+ 'src/invoices/recurring.ts':{ch:'A',add:38,del:0,ticket:'F029',agent:'claude',diff:['+|// When does this recurring invoice run next?','+|export function nextRun(job: Job, now: Date): Date {','+|  const d = new Date(job.runAt)','+|  d.setUTCMonth(d.getUTCMonth() + 1)','+|  return d > now ? d : nextRun({ ...job, runAt: d.toISOString() }, now)','+|}'],outline:['f nextRun(job, now)']},
+ 'test/scheduler.test.ts':{ch:'M',add:4,del:1,ticket:'F029',agent:'claude',diff:[' |import { tick } from \'../src/scheduler/cron\'',' |',' |test(\'runs each due job once\', async () => {','-|  expect(await tick(now, queue)).toBe(3)','+|  // 3 jobs are due. The limit of 200 does not cut them.','+|  const runs = await tick(now, queue)','+|  expect(runs).toBe(3)','+|  expect(queue.outbox).toHaveLength(3)',' |})'],outline:['t runs each due job once']},
+ '.factory/verify.md':{ch:'',diff:[' |# How to start and try ledger-api',' |',' |## Recipe',' |- Start: pnpm dev (port 4000)',' |- Staging: https://staging.ledger-api.test',' |',' |## Feature map',' |- Recurring invoices: /invoices?recurring=1',' |- Credit notes: POST /credit-notes'],outline:['# How to start and try ledger-api','## Recipe','## Feature map']},
+ 'package.json':{ch:'',diff:[' |{',' |  "name": "ledger-api",',' |  "scripts": { "dev": "tsx watch src", "test": "vitest", "lint": "eslint ." }',' |}'],outline:[]}};
+const TREE=[['src/',0],['scheduler/',1],['src/scheduler/cron.ts',2],['src/scheduler/queue.ts',2],['webhooks/',1],['src/webhooks/stripe.ts',2],['invoices/',1],['src/invoices/recurring.ts',2],['test/',0],['test/scheduler.test.ts',1],['.factory/',0],['.factory/verify.md',1],['package.json',0]];
+const ARTS=[
+ {n:'M4-tax-engine-plan.md',k:'Docs',g:'Plans',size:'6 kB',age:'12m'},
+ {n:'scheduler-run.log',k:'Docs',g:'F029',size:'2 kB',age:'3m'},
+ {n:'F029-cron-ui.png',k:'Images',g:'F029',size:'184 kB',age:'9m'},
+ {n:'webhook-replay.json',k:'Docs',g:'F030',size:'1 kB',age:'20m'},
+ {n:'credit-note-mock.html',k:'Pages',g:'F027',size:'14 kB',age:'40m'},
+ {n:'F027-demo.mp4',k:'Video',g:'F027',size:'3.1 MB',age:'38m'},
+ {n:'verify-F027.md',k:'Docs',g:'F027',size:'3 kB',age:'36m'},
+ {n:'F028-export-sample.png',k:'Images',g:'F028',size:'96 kB',age:'1h'}];
+const PLANS=[{id:'tax',t:'Tax engine - VAT per line item',st:'Waiting for review',by:'claude',age:'12m'},{id:'rec',t:'Recurring invoices',st:'Approved',by:'claude',age:'3d'},{id:'dun',t:'Dunning emails',st:'Changes requested',by:'codex',age:'1d'}];
+const QS=[{id:'q1',q:'Where do the tax rates come from?',o:['A rates table in our database. An admin edits it.','A paid tax service. It costs money for each call.'],rec:0},
+          {id:'q2',q:'What happens to invoices that are already sent?',o:['They stay as they are. New rules apply from the next invoice.','Recalculate each draft. Sent invoices stay as they are.'],rec:0}];
+const SKILLS=[['grilling','Asks you hard questions before work starts',1],['impeccable','Designs screens and mocks',1],['verify','A second agent checks the work blind',1],['browser-qa','Drives the app in a headless browser',1],['security-check','7 checks before something goes live',1],['unslop','Cuts machine-sounding text from copy',0],['parallel-agents','Runs agents side by side without collisions',0]];
+let BACKUPS=[['Claude Code','~/.claude-work'],['Codex','~/.codex'],['Claude Code','~/.claude-personal']];
+const WHATCH=[{id:'w1',tk:'F026',t:'A person can void a sent invoice. The number stays used.',where:'live on staging',age:'2h',seen:false},{id:'w2',tk:'F025',t:'Each customer has a billing profile with address and VAT id.',where:'live on staging',age:'1d',seen:false},{id:'w3',tk:'B012',t:'The health check answers in under 1 second after a cold start.',where:'not live yet',age:'2d',seen:true}];
+
+/* ============ state ============ */
+const S={proj:null,tab:'board',ag:'a1',dock:true,zoom:false,ticket:null,ms:'all',view:'list',pfilter:null,open:null,
+ demo:{board:'live',review:'live'},file:'src/scheduler/cron.ts',tabsOpen:['src/scheduler/cron.ts','src/webhooks/stripe.ts'],fmode:'diff',dlay:'inline',side:'files',scope:'all',reviewed:{},prob:false,checks:'idle',chgroup:'ticket',
+ url:'localhost:4000/invoices?recurring=1',bzoom:100,console:false,outside:false,plan:'tax',ans:{},own:{},notes:[],addnote:null,verdict:null,summary:'',
+ akind:'All',aq:'',art:'F029-cron-ui.png',azoom:100,staged:['src/scheduler/cron.ts','src/invoices/recurring.ts'],sfile:'src/scheduler/cron.ts',cmsg:'',committed:false,
+ reveal:false,pop:null,np:{mode:'new',kind:'Develop',name:'',url:''},skills:SKILLS.map(s=>s[2]),upd:'ask',gate:{tide:true},pal:false,psel:0,msg:null,fresh:true,focus:null};
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const proj=id=>P.find(p=>p.id===id), agent=id=>A.find(a=>a.id===id), tix=p=>T.filter(t=>t.p===p);
+const hotNeeds=p=>NEEDS.filter(n=>(n.kind!=='ready'&&n.kind!=='behind')&&(!p||n.p===p));
+const SL={todo:'To do','in-progress':'In progress','in-review':'In review',done:'Done'};
+const STAG={working:'<span class="tag run"><span class="spin">*</span> working</span>',blocked:'<span class="tag wait">needs you</span>',idle:'<span class="tag idle">- idle</span>',limit:'<span class="tag lim">x usage limit</span>'};
+const B=(act,label,cls='',extra='')=>`<button class="b ${cls}" data-a="${act}" ${extra}>${label}</button>`;
+const pane=(title,sub,right,body,cls='')=>`<section class="pane ${cls}"><header class="rule"><span class="rt">${title}</span>${sub?`<span class="rs">${sub}</span>`:''}<i class="fill"></i>${right||''}</header><div class="pb">${body}</div></section>`;
+const mini=t=>`<div class="minirule"><span>${t}</span></div>`;
+function bar(p,w=24){const t=tix(p),n=t.length||1,c=s=>Math.round(t.filter(x=>x.s===s).length/n*w);
+  if(!t.length)return `<span class="bar faint">${'·'.repeat(w)}</span>`;
+  const d=c('done'),r=c('in-review'),g=c('in-progress'),o=Math.max(0,w-d-r-g);
+  return `<span class="bar" aria-hidden="true"><span class="ok">${'█'.repeat(d)}</span><span class="hot">${'▓'.repeat(r)}</span><span class="hi">${'▒'.repeat(g)}</span><span class="faint">${'░'.repeat(o)}</span></span>`}
+function counts(p){const t=tix(p),c=s=>t.filter(x=>x.s===s).length;return [[c('done'),'done'],[c('in-review'),'in review'],[c('in-progress'),'building'],[c('todo'),'to do']].filter(x=>x[0]).map(x=>`<b>${x[0]}</b> ${x[1]}`).join('  ')||'no tickets yet'}
+function say(text,undo,warn){S.msg={text,undo,warn};hints();clearTimeout(say.t);say.t=setTimeout(()=>{S.msg=null;hints()},undo?7000:3200)}
+
+/* ============ top + bottom ============ */
+function topbar(){const n=hotNeeds().length,w=A.filter(a=>a.state==='working').length,b=A.filter(a=>a.state==='blocked').length;
+ $('#top').innerHTML=`<span class="brand">HARNESS</span>
+ <button class="win" data-a="home" aria-current="${!S.proj}"><span class="n">0:</span>all projects</button>
+ ${P.map((p,i)=>`<button class="win" data-a="open:${p.id}" aria-current="${S.proj===p.id}" title="Open ${p.name}"><span class="n">${i+1}:</span>${p.name}${hotNeeds(p.id).length?`<span class="bang" title="${hotNeeds(p.id).length} things wait on you">!${hotNeeds(p.id).length}</span>`:''}</button>`).join('')}
+ <button class="win wide" data-a="pop:new" title="New project">+ new</button><span class="sp"></span>
+ <span class="seg"><span class="ok">${w} working</span>${b?`<span class="hot">${b} blocked</span>`:''}</span>
+ <button class="seg wide" data-a="phosphor" title="Switch theme: amber or green phosphor">theme ${document.documentElement.dataset.phosphor}</button>
+ <button class="seg wide" data-a="pop:skills" title="Which skills new projects start with">skills</button>
+ <span class="seg wide">v67</span>
+ <button class="needs ${n?'':'zero'} ${S.fresh&&n?'fresh':''}" data-a="pop:needs" title="Questions, blocked agents and reviews that wait on you">${n?`NEEDS YOU ${n} <kbd>n</kbd>`:'nothing waits on you'}</button>`;
+ const p=proj(S.proj);$('#mode').textContent=p?`${p.name} > ${TABS.find(t=>t[0]===S.tab)[1].toLowerCase()}`:'all projects'}
+const TABS=[['board','Board'],['files','Files'],['browser','Browser'],['review','Review'],['artifacts','Artifacts'],['source','Source control','Source'],['changed','What changed','Changed'],['try','Try it']];
+function hints(){const h=$('#hints');
+ if(S.msg){h.className='msg'+(S.msg.warn?' warn':'');h.innerHTML=`<span>${S.msg.warn?'!! ':'>> '}${esc(S.msg.text)}</span>${S.msg.undo?B('undo','Undo'):''}`;return}
+ h.className='';const k=(a,b)=>`<span><kbd>${a}</kbd> ${b}</span>`;
+ h.innerHTML=(S.proj?[k('1-8','tabs'),k('0','all projects'),k('[ ]','switch project'),k('n','needs you'),k('t','fold terminal'),k('z','zoom it')]:[k('1-4','open a project'),k('n','needs you'),k('c','new project')]).concat([k(':','command'),k('⌘K','palette'),k('?','keys'),k('esc','back')]).join('')}
+
+/* ============ needs you ============ */
+function needCard(n){const p=proj(n.p),news=n.kind==='ready'||n.kind==='behind';
+ let acts='';
+ if(n.kind==='ask')acts=n.opts.map((o,i)=>B(`answer:${n.id}:${i}`,`${i+1}  ${o}${i===0?' (default)':''}`,i===0?'p':'')).join('')+`<input class="in" style="flex:1 1 220px" data-ans="${n.id}" aria-label="Type another answer" placeholder="or type an answer, then Enter">`;
+ if(n.kind==='plan')acts=B('plan','Open the plan','p')+`<span class="dim small">0 of 2 questions answered</span>`;
+ if(n.kind==='review')acts=B(`approve:${n.ticket}`,'Approve','p')+B(`look:${n.ticket}`,'Look at the proof')+B(`ticket:${n.ticket}`,'Open the ticket');
+ if(n.kind==='ready')acts=B(`url:${n.id}`,'Open the page')+B(`seen:${n.id}`,'Seen');
+ if(n.kind==='behind')acts=B('pop:update','Update')+B(`seen:${n.id}`,'Not now');
+ const kind={ask:'question',plan:'plan review',review:'ticket review',ready:'ready to try',behind:'harness update'}[n.kind];
+ return `<article class="need ${news?'news':''}"><div class="row tiny"><span class="${news?'dim':'hot'} tag">${kind}</span><button class="lnk" data-a="open:${p.id}">${p.name}</button><span class="grow"></span><span class="dim">${n.age?n.age+' ago':''}</span></div>
+ <h3 class="q">${esc(n.title)}</h3><div class="dim small">${esc(n.by)}</div><div class="acts">${acts}</div></article>`}
+function needsList(pid){const hot=hotNeeds(pid),news=NEEDS.filter(n=>(n.kind==='ready'||n.kind==='behind')&&(!pid||n.p===pid));
+ if(!hot.length&&!news.length)return `<div class="empty"><pre>   \\o/\n    |\n   / \\</pre><h3>Nothing waits on you</h3><p>Each agent has what it needs. A question, a plan or a finished ticket shows here, with its answer buttons.</p></div>`;
+ return hot.map(needCard).join('')+(news.length?`<div class="pad" style="padding-bottom:0">${mini('For your information')}</div>`+news.map(needCard).join(''):'')}
+
+/* ============ home ============ */
+const LOGO='█ █ ███ ██  █  █ ███ ███ ███\n█ █ █ █ █ █ ██ █ █   █   █  \n███ ███ ██  █ ██ ██  ███ ███\n█ █ █ █ █ █ █  █ █     █   █\n█ █ █ █ █ █ █  █ ███ ███ ███';
+function home(){const c=s=>T.filter(t=>t.s===s).length,run=A.filter(a=>a.state!=='limit');
+ const shown=S.pfilter?P.filter(p=>p.id===S.pfilter):P;
+ const rows=shown.map(p=>{const i=P.indexOf(p),ags=A.filter(a=>a.p===p.id&&a.name!=='shell'&&a.state!=='limit'),n=hotNeeds(p.id).length,beh=p.harness<67;
+  const agtxt=ags.length?ags.map(a=>a.state==='blocked'?`<span class="hot">${a.name} blocked</span>`:`<span class="ok">${a.name} working</span>`).join(', '):'<span class="dim">no agent</span>';
+  return `<button class="prow" data-a="open:${p.id}" title="Open ${p.name}"><kbd>${i+1}</kbd><span class="nm el">${p.name}</span><span class="dim c-kind">${p.kind}</span>${bar(p.id,18)}<span class="small el c-tix">${counts(p.id)}</span><span class="small el">${agtxt}</span><span class="c-open" style="text-align:right">${n?`<span class="tag wait">${n} need you</span>`:beh?'<span class="tag dim">update</span>':''}</span></button>
+  <div class="row small" style="padding:0 14px 0 48px;border-bottom:1px dotted var(--line);margin-top:-1px"><span class="dim el grow">${p.path}</span><button class="lnk" data-a="lane:${p.id}" aria-expanded="${S.open===p.id}">${S.open===p.id?'hide details':'details'}</button></div>
+  ${S.open===p.id?`<div class="drawer">${mini('Where it lives')}<div class="row"><span>${p.path}</span>${B('copy:Path','Copy')}${B('say:Opened the folder in Finder','Reveal in Finder')}</div>
+   ${mini('Open work')}<div>${tix(p.id).filter(t=>t.s!=='done').map(t=>`<span class="tk"><b>${t.id}</b><span>${esc(t.t)}</span></span>`).join('')||'<span class="dim">Everything is in done. The board is clear.</span>'}</div>
+   <div class="row" style="margin-top:10px;flex-wrap:wrap">${B('open:'+p.id,'Open project','p')}${B('opent:'+p.id+':artifacts','Artifacts')}${B('pop:skills:'+p.id,'Skills')}${B('pop:backups','Backup agents')}${beh?B('pop:update','Update harness'):''}<span class="grow"></span>${B('pop:remove:'+p.id,'Remove','hot')}</div></div>`:''}`}).join('');
+ const xb=`<div class="xb">${Object.keys(SL).map(s=>{const l=T.filter(t=>t.s===s&&(!S.pfilter||t.p===S.pfilter));return `<div class="col"><h3><span>${SL[s]}</span><span>${l.length}</span></h3><div class="cb">${l.map(t=>`<button class="t ${t.s==='done'?'done':''}" data-a="ticketin:${t.p}:${t.id}"><span class="id">${t.id}</span> <span class="dim tiny">${proj(t.p).name}</span><span class="ti">${esc(t.t)}</span></button>`).join('')||'<div class="empty">Nothing here</div>'}</div></div>`}).join('')}</div>`;
+ const filt=`<span class="tabs">${B('pfilter:','All','',`aria-pressed="${!S.pfilter}"`)}${P.map(p=>B('pfilter:'+p.id,p.name.split('-')[0],'',`aria-pressed="${S.pfilter===p.id}"`)).join('')}</span><span class="tabs">${B('view:list','List','',`aria-pressed="${S.view==='list'}"`)}${B('view:board','One board','',`aria-pressed="${S.view==='board'}"`)}</span>`;
+ const ag=`<div class="arow head"><span>State</span><span>Agent</span><span>Project</span><span>Ticket</span><span class="c-up">Up</span><span>Last line of output</span></div>`+A.filter(a=>a.name!=='shell').map(a=>`<button class="arow" data-a="agentin:${a.id}" title="Open the terminal of this agent">${STAG[a.state]}<span class="hi">${a.name}</span><span class="el">${proj(a.p).name}</span><b>${a.ticket||'-'}</b><span class="dim c-up">${a.up}</span><span class="el dim" data-last="${a.id}">${esc(last(a))}</span></button>`).join('');
+ return `<div class="left">
+  ${pane('Right now','',`<span class="rs">${new Date().toDateString().toLowerCase()}</span>`,`<div class="now"><div class="logo" aria-label="Harness">${LOGO}</div><dl>
+   <dt>agents</dt><dd><span class="ok">${A.filter(a=>a.state==='working').length} working</span>, <span class="hot">${A.filter(a=>a.state==='blocked').length} blocked</span>, in ${new Set(run.map(a=>a.p)).size} of ${P.length} projects</dd>
+   <dt>waiting on you</dt><dd><span class="hot">${hotNeeds().length} things</span> in ${new Set(hotNeeds().map(n=>n.p)).size} project</dd>
+   <dt>open work</dt><dd>${c('todo')+c('in-progress')+c('in-review')} tickets: ${c('in-review')} in review, ${c('in-progress')} building, ${c('todo')} to do</dd>
+   <dt>done</dt><dd>${c('done')} tickets</dd></dl></div>`)}
+  ${pane('Projects',`${P.length}`,filt,S.view==='list'?`<div class="prow head"><span>#</span><span>Project</span><span class="c-kind">Kind</span><span>Board</span><span class="c-tix">Tickets</span><span>Agents</span><span class="c-open"></span></div>${rows}<div class="pad row small dim">${B('pop:new','New project')}${B('say:Added the folder you picked','Add an existing folder')}${B('say:Found 0 more harness projects in ~/code','Scan a folder')}</div>`:xb,'act')}
+  ${pane('Agents','running processes in all projects',B('pop:backups','Backup agents'),`<div style="padding:4px 0 8px">${ag}</div>`)}
+ </div>
+ ${pane('Needs you',`${hotNeeds().length}`,'',needsList(),'v')}`}
+const last=a=>{const l=a.log[a.log.length-1];return l.replace(/^[cuh]\|/,'').trim()};
+
+/* ============ project ============ */
+function project(){const p=proj(S.proj),n=hotNeeds(p.id).length;
+ const tabs=`<span class="tabs" role="tablist">${TABS.map((t,i)=>`<button class="tab" role="tab" aria-selected="${S.tab===t[0]}" data-a="tab:${t[0]}"><span class="k">${i+1}</span>${t[2]?`<span class="lg">${t[1]}</span><span class="sm">${t[2]}</span>`:t[1]}${t[0]==='review'&&NEEDS.some(x=>x.kind==='plan'&&x.p===p.id)?'<span class="mk">!</span>':''}${t[0]==='changed'&&p.id==='ledger'&&WHATCH.some(w=>!w.seen)?`<span class="mk">${WHATCH.filter(w=>!w.seen).length}</span>`:''}</button>`).join('')}</span>`;
+ const body={board,files,browser,review,artifacts,source,changed,try:tryit}[S.tab]();
+ return `<section class="pane main"><header class="rule" style="gap:4px">${tabs}<i class="fill"></i>${B('say:Opened the folder in Finder','Finder','wide')}</header><div class="pb" style="overflow:hidden">${body}</div></section>${S.dock||S.zoom?dock(p):`<button class="foldrail v" data-a="dock" title="Show the terminal">Terminal - ${A.filter(a=>a.p===p.id&&a.state==='working').length} working${n?', '+n+' need you':''}</button>`}`}
+
+function board(){const p=S.proj,d=S.demo.board,all=tix(p),list=all.filter(t=>S.ms==='all'||(S.ms==='none'?!t.m:t.m===S.ms));
+ const demo=`<span class="grow"></span><span class="dim tiny">mock: show state</span><span class="tabs">${['live','loading','empty','error'].map(x=>B('demo:board:'+x,x,'',`aria-pressed="${d===x}"`)).join('')}</span>`;
+ const msbar=`<div class="toolbar"><span class="tabs">${[['all','All milestones'],['M3','M3 Recurring invoices'],['M4','M4 Tax engine'],['none','No milestone']].filter(m=>p==='ledger'||!MS[m[0]]).map(m=>B('ms:'+m[0],m[1],'',`aria-pressed="${S.ms===m[0]}"`)).join('')}</span><span class="dim">${list.length} of ${all.length} tickets</span>${demo}</div>${MS[S.ms]?`<div class="toolbar dim" style="display:block"><b>About this milestone</b>  ${MS[S.ms].about}</div>`:''}`;
+ let inner;
+ if(d==='loading')inner=`<div class="xb">${Object.values(SL).map(l=>`<div class="col"><h3><span>${l}</span><span>..</span></h3>${'<div class="skel">░░░░ ░░░░░░░░░░░░░░░░░░░░░<br>░░░░░░░░░░░░░░░</div>'.repeat(3)}</div>`).join('')}</div><div class="status" role="status">Reading .factory/tickets ...</div>`;
+ else if(d==='error')inner=`<div class="empty err"><pre>  .--------.\n  | x    x |\n  |  ____  |\n  '--------'</pre><h3>This project will not read</h3><p>.factory/tickets/F030.md, line 4: the status "in progres" is not a status. Use: todo, in-progress, in-review, done. The agents continue. The board comes back when the file is correct.</p>${B('file:.factory/verify.md','Open the file in the editor','p')} ${B('demo:board:live','Try again')}</div>`;
+ else if(d==='empty'||!all.length)inner=`<div class="empty"><pre>  ┌──────┬──────┬──────┬──────┐\n  │      │      │      │      │\n  │  ·   │  ·   │  ·   │  ·   │\n  └──────┴──────┴──────┴──────┘</pre><h3>No tickets yet</h3><p>The board fills when an agent writes tickets. Tell an agent what you want in the terminal. It asks its questions, writes a plan, then the tickets show here in 4 columns.</p>${B('focusterm','Tell an agent what to build','p')} ${B('cmd:./factory help','Type ./factory help')}</div>`;
+ else inner=`<div class="xb">${Object.keys(SL).map(s=>{const l=list.filter(t=>t.s===s);return `<div class="col"><h3><span>${SL[s]}</span><span>${l.length}</span></h3><div class="cb">${l.map(tcard).join('')||'<div class="empty small">Nothing here</div>'}</div></div>`}).join('')}</div>`;
+ const t=S.ticket&&T.find(x=>x.id===S.ticket&&x.p===p);
+ return `<div class="board ${t?'withd':''}"><div style="display:flex;flex-direction:column;min-height:0;min-width:0">${msbar}<div style="flex:1;min-height:0">${inner}</div></div>${t?detail(t):''}</div>`}
+function tcard(t){const a=t.a&&agent(t.a);let ag='';
+ if(a)ag=a.state==='blocked'?`<span class="ag"><span class="tag wait">${a.name} asks you</span></span>`:a.state==='limit'?`<span class="ag hot" title="A session hit its usage limit. The ticket waits for another session.">usage limit - waits for a backup agent</span>`:`<span class="ag ok el"><span class="spin">*</span> ${a.name}: <span data-last="${a.id}">${esc(last(a))}</span></span>`;
+ if(t.s==='in-review')ag=`<span class="ag hot">waits for your look</span>`;
+ return `<button class="t ${t.s==='done'?'done':''}" data-a="ticket:${t.id}" aria-current="${S.ticket===t.id}"><span class="id">${t.id}</span>${t.m?` <span class="dim tiny">${t.m}</span>`:''}<span class="ti">${esc(t.t)}</span>${ag}</button>`}
+function detail(t){const b=BODY[t.id]||{body:'This ticket has no body yet.',done:[],ev:[]},a=t.a&&agent(t.a),nd=NEEDS.find(n=>n.ticket===t.id&&n.kind==='ask');
+ return `<aside class="detail"><header class="rule"><span class="rt">${t.id}</span><span class="rs">${SL[t.s]}${t.m?' - '+t.m:''}</span><i class="fill"></i>${B('ticket:','Close <kbd>esc</kbd>')}</header><div class="pad">
+ <h2>${esc(t.t)}</h2><p>${b.body}</p>
+ ${a?`${mini('Agent')}<div class="row">${STAG[a.state]}<span class="hi">${a.name}</span>${B('agent:'+a.id,'Show its terminal')}</div><div class="dim small el" data-last="${a.id}">${esc(last(a))}</div>`:''}
+ ${nd?`<div style="border:1px solid var(--hot);margin-top:10px">${needCard(nd)}</div>`:''}
+ ${b.done.length?mini('Done when')+b.done.map(x=>`<div class="row small"><span class="dim" style="white-space:pre;flex:none">${t.s==='done'||t.s==='in-review'?'[x]':'[ ]'}</span><span>${x}</span></div>`).join(''):''}
+ ${mini('Evidence')}${b.ev.length?b.ev.map(e=>`<button class="li" data-a="art:${e}"><span class="lnk">${e}</span></button>`).join(''):'<div class="dim small">No proof files yet. The agent adds them when it finishes.</div>'}
+ ${mini('Actions')}<div class="row" style="flex-wrap:wrap">${t.s==='in-review'?B('approve:'+t.id,'Approve','p'):''}${B('say:Opened .factory/tickets/'+t.id+'.md in the editor','Open in the editor')}${B('copy:Path','Copy path')}</div>
+ <p class="dim tiny" style="margin-top:10px">Agents move tickets with the factory command. You approve here.</p></div></aside>`}
+
+/* ---- files ---- */
+function hl(s){s=esc(s);const i=s.indexOf('//');let c='';if(i>=0&&!/https?:$/.test(s.slice(0,i))){c=`<span class="cm">${s.slice(i)}</span>`;s=s.slice(0,i)}
+ return s.replace(/\b(import|export|from|async|await|function|const|return|for|of|if|class|interface|new|test|expect)\b/g,'<span class="kw">$1</span>')+c}
+function codeLines(lines,mode){let no=0;return lines.filter(l=>mode==='diff'||l[0]!=='-').map(l=>{const k=l[0],s=l.slice(2);if(k!=='-')no++;
+ const cls=mode==='diff'?(k==='+'?'add':k==='-'?'del':''):'';return `<div class="ln ${cls}"><span class="no">${k==='-'?'':no}</span><span>${mode==='diff'&&k!==' '?k:' '}</span><span>${hl(s)||' '}</span></div>`}).join('')}
+function sbs(lines){let L='',R='',n=0,m=0;const row=(k,s,no)=>`<div class="ln ${k==='+'?'add':k==='-'?'del':''}"><span class="no">${no||''}</span><span>${k}</span><span>${hl(s)||' '}</span></div>`;
+ for(let i=0;i<lines.length;i++){const k=lines[i][0],s=lines[i].slice(2);
+  if(k===' '){L+=row(' ',s,++n);R+=row(' ',s,++m)}else if(k==='-'){L+=row('-',s,++n);const nx=lines[i+1];if(nx&&nx[0]==='+'){R+=row('+',nx.slice(2),++m);i++}else R+=row(' ','','')}else{L+=row(' ','','');R+=row('+',s,++m)}}
+ return `<div class="sbs"><div>${L}</div><div>${R}</div></div>`}
+function files(){const f=FILES[S.file],name=S.file.split('/').pop();
+ const sideTabs=`<div class="toolbar" style="padding:3px 6px;gap:2px">${[['files','Files'],['search','Search'],['changes','Changes'],['outline','Outline']].map(x=>`<button class="tab" aria-selected="${S.side===x[0]}" data-a="side:${x[0]}">${x[1]}</button>`).join('')}</div>`;
+ let side='';
+ if(S.side==='files')side=`<div class="toolbar">${B('scope:all','All files','',`aria-pressed="${S.scope==='all'}"`)}${B('scope:harness','Harness','',`aria-pressed="${S.scope==='harness'}"`)}</div><div class="tree pb" style="padding:4px 0">${TREE.filter(x=>S.scope==='all'||x[0].startsWith('.factory')).map(([pth,d])=>pth.endsWith('/')?`<div class="dir small" style="padding:1px 10px 1px ${10+d*14}px">▾ ${pth}</div>`:`<button data-a="file:${pth}" aria-current="${S.file===pth}" style="padding-left:${10+d*14}px"><span class="grow el">${pth.split('/').pop()}</span>${FILES[pth].ch?`<span class="${FILES[pth].ch==='A'?'ok':'hi'}" title="${FILES[pth].ch==='A'?'New file':'Changed'}">${FILES[pth].ch}</span>`:''}</button>`).join('')}</div>`;
+ if(S.side==='search')side=`<div class="pad"><input class="in" aria-label="Search in all files" placeholder="Search in all files" value="queue.due"><div class="dim tiny" style="margin:6px 0">2 results. Text files of the project. Tool output is skipped.</div></div>${['src/scheduler/cron.ts','src/scheduler/queue.ts'].map((x,i)=>`<button class="li" data-a="file:${x}" style="display:block"><b>${x.split('/').pop()}</b>:${i?5:6}<div class="dim el">${i?'async due(now: Date, opts':'const due = await queue.due(now'}</div></button>`).join('')}`;
+ if(S.side==='changes'){const ch=Object.keys(FILES).filter(k=>FILES[k].ch),key=S.chgroup==='ticket'?'ticket':'agent',groups=[...new Set(ch.map(k=>FILES[k][key]))];
+  side=`<div class="toolbar"><span class="dim">Group</span>${B('chgroup:ticket','By ticket','',`aria-pressed="${S.chgroup==='ticket'}"`)}${B('chgroup:agent','By agent','',`aria-pressed="${S.chgroup==='agent'}"`)}</div><div class="pb">${groups.map(g=>`<div class="pad" style="padding-bottom:0">${mini(g)}</div>`+ch.filter(k=>FILES[k][key]===g).map(k=>`<button class="li" data-a="diff:${k}" aria-current="${S.file===k}"><span class="${S.reviewed[k]?'ok':'dim'}">${S.reviewed[k]?'[x]':'[ ]'}</span><span class="grow el">${k.split('/').pop()}</span><span class="ok">+${FILES[k].add}</span><span class="hot">-${FILES[k].del}</span></button>`).join('')).join('')}<div class="pad">${B('reviewall','Mark all reviewed')}</div></div>`}
+ if(S.side==='outline')side=`<div class="pb pad small">${f.outline.length?f.outline.map(o=>`<div><span class="dim">${o[0]}</span>${esc(o.slice(1))}</div>`).join(''):'<span class="dim">Nothing to list in this file.</span>'}</div>`;
+ const tabs=`<div class="toolbar" style="gap:2px;padding:3px 6px">${S.tabsOpen.map(x=>`<button class="tab" style="text-transform:none" aria-selected="${S.file===x}" data-a="file:${x}">${x.split('/').pop()}${FILES[x].ch?' <span class="mk">'+FILES[x].ch+'</span>':''}</button>`).join('')}<span class="grow"></span>${B('say:Split the editor in 2 sides','Split')}${B('say:Opened '+name+' in Plannotator','Plannotator')}</div>`;
+ const bar2=`<div class="toolbar">${f.ch?`${B('fmode:diff','Changes','',`aria-pressed="${S.fmode==='diff'}"`)}${B('fmode:edit','Edit file','',`aria-pressed="${S.fmode==='edit'}"`)}${S.fmode==='diff'?B('dlay',S.dlay==='inline'?'Side by side':'Inline')+B('revert','Revert this change','hot')+B('reviewed:'+S.file,S.reviewed[S.file]?'Reviewed [x]':'Mark reviewed',S.reviewed[S.file]?'':'p'):''}`:`<span class="dim el">${S.file} - no changes since the last commit</span>`}</div>`;
+ const showDiff=f.ch&&S.fmode==='diff';
+ const prob=S.prob?`<div class="prob"><div class="toolbar"><b>Problems and output</b><span class="dim">${{idle:'No check has run in this session yet.',run:'Running pnpm test, pnpm lint ...',done:'pnpm lint passed. pnpm test failed: 1 problem.'}[S.checks]}</span><span class="grow"></span>${B('checks',S.checks==='run'?'Running...':'Run checks','p',S.checks==='run'?'disabled':'')}${B('prob','Close panel')}</div>${S.checks==='done'?`<button class="li" data-a="file:test/scheduler.test.ts"><span class="hot tag">error</span><span class="lnk">test/scheduler.test.ts:4</span><span class="el">expected 3 runs, got 2</span></button><div class="li"><span class="ok tag">passed</span><span>pnpm lint - 0 problems</span></div>`:''}</div>`:'';
+ return `<div class="files"><div class="side">${sideTabs}${side}</div><div class="ed">${tabs}${bar2}<div class="code">${showDiff?(f.ticket?`<div class="dim" style="padding:0 12px 6px">${S.file} - ${f.ticket} - written by ${f.agent} - not committed</div>`:'')+(S.dlay==='inline'?codeLines(f.diff,'diff'):sbs(f.diff)):codeLines(f.diff,'edit')}</div>${prob}
+ <div class="status"><span title="Current branch">${proj(S.proj).branch}</span><span>Ln 6, Col 3</span><span>${showDiff?`<span class="ok">+${f.add}</span> <span class="hot">-${f.del}</span>`:'UTF-8'}</span><button class="lnk wide" data-a="say:Word wrap is on">Word wrap off</button><span class="grow"></span><button class="lnk" data-a="prob">Problems and output <kbd class="wide">⌘J</kbd></button></div></div></div>`}
+
+/* ---- browser ---- */
+function browser(){return `<div style="display:flex;flex-direction:column;height:100%"><div class="toolbar">${B('say:Went back 1 page','Back')}${B('say:Reloaded the page','Reload')}<input class="in grow" id="url" aria-label="Page address" placeholder="Type a url, or hand one over from an agent" value="${esc(S.url)}">${B('bzoom:-10','-')}<button class="lnk" data-a="bzoom:0" title="Reset to 100%">${S.bzoom}%</button>${B('bzoom:10','+')}${B('console','Console <span class="hot">1</span>','',`aria-pressed="${S.console}"`)}${B('say:Opened the developer tools','Devtools')}</div>
+ <div class="toolbar dim"><span>Pages open</span>${B('outside:0','in Harness','',`aria-pressed="${!S.outside}"`)}${B('outside:1','in your default browser','',`aria-pressed="${S.outside}"`)}<span class="grow"></span><span class="tiny">An agent can hand a page to this tab.</span></div>
+ <div class="pb"><div class="page" style="zoom:${S.bzoom/100}"><h1>Recurring invoices</h1><table><tr><th>Customer</th><th>Amount</th><th>Each</th><th>Next run</th><th>Status</th></tr>
+ <tr><td><b>Halden Bakery</b></td><td>EUR 240.00</td><td>month</td><td>1 Dec</td><td>Active</td></tr><tr><td><b>North Pier Studio</b></td><td>EUR 1,150.00</td><td>month</td><td>3 Dec</td><td>Active</td></tr><tr><td><b>Okafor and Lind</b></td><td>EUR 89.00</td><td>week</td><td>30 Nov</td><td>Paused</td></tr></table></div></div>
+ ${S.console?`<div class="prob"><div class="toolbar"><b>Console</b><span class="dim">1 error</span><span class="grow"></span>${B('senderr','Send errors to the agent','p')}${B('console','Close')}</div><div class="li"><span class="hot tag">error</span><span class="el">POST /webhooks/stripe 409 - duplicate event evt_1PqX7</span></div></div>`:''}</div>`}
+
+/* ---- review ---- */
+function review(){return `<div class="stack">${review2()}</div>`}
+function review2(){const d=S.demo.review,pl=PLANS.find(x=>x.id===S.plan),open=QS.filter(q=>S.ans[q.id]==null).length;
+ const demo=`<div class="toolbar"><b>Plan review</b><span class="dim lg">The agent starts after you approve.</span><span class="grow"></span><span class="dim tiny">mock: show state</span><span class="tabs">${['live','loading','empty','error'].map(x=>B('demo:review:'+x,x,'',`aria-pressed="${d===x}"`)).join('')}</span></div>`;
+ if(d==='empty')return demo+`<div class="empty"><pre>  ___________\n | # plan    |\n | - - - - - |\n | - - - -   |\n |___________|</pre><h3>No plans to review yet</h3><p>When an agent plans costly work, the plan shows here with its questions as cards. You answer, add notes, then approve or request changes.</p>${B('focusterm','Ask an agent for a plan','p')}</div>`;
+ if(d==='error')return demo+`<div class="empty err"><pre>  ___________\n | # pl ?    |\n | ~ ~ x ~ ~ |\n |___________|</pre><h3>Could not read the plan</h3><p>.factory/plans/M4-tax-engine.md is not there. The agent moved or deleted it. Ask the agent to write the plan again, or open the folder.</p>${B('demo:review:live','Try again','p')} ${B('say:Opened .factory/plans in Finder','Open the folder')}</div>`;
+ const list=`<div><div class="pad" style="padding-bottom:0">${mini('Plans')}</div>${PLANS.map(x=>`<button class="pl" data-a="plansel:${x.id}" aria-current="${S.plan===x.id}"><span class="tag ${x.st==='Approved'?'run':x.st==='Waiting for review'?'wait':'lim'}">${x.st}</span><span class="ti" style="display:block;color:var(--hi)">${x.t}</span><span class="dim tiny">${x.by} - ${x.age} ago</span></button>`).join('')}</div>`;
+ if(d==='loading')return demo+`<div class="rev">${list}<div class="plan">${'<div class="skel">░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░<br>░░░░░░░░░░░░░░░░░░░░░░░░<br>░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░</div>'.repeat(4)}<div class="dim" role="status">Reading the plan ...</div></div><div class="pad dim">Reading ...</div></div>`;
+ const sec=(id,h,html)=>`<h2 id="s-${id}">${h}<button class="lnk tiny" style="font-weight:400" data-a="addnote:${id}">+ note</button></h2>${html}${S.notes.filter(n=>n.sec===id).map(n=>`<div class="note">You: ${esc(n.text)} <button class="lnk" data-a="delnote:${n.id}">delete</button></div>`).join('')}${S.addnote===id?`<div class="note"><input class="in" id="noteinput" data-note="${id}" aria-label="Your note on this section" placeholder="Write a note for the agent, then Enter"></div>`:''}`;
+ const qcard=(q,i)=>{const a=S.ans[q.id];return `<div class="qc ${a!=null?'done':''}"><header><span>QUESTION ${i+1} OF ${QS.length}</span><span>${a!=null?'ANSWERED':'NEEDS YOUR ANSWER'}</span></header><div class="qq">${q.q}</div>
+  ${q.o.map((o,j)=>`<label><input type="radio" name="${q.id}" data-q="${q.id}" value="${j}" ${a===j?'checked':''}><span>${o}${j===q.rec?' <span class="ok tag">Recommended</span>':''}</span></label>`).join('')}
+  <label><input type="radio" name="${q.id}" data-q="${q.id}" value="own" ${a==='own'?'checked':''}><input class="in" data-own="${q.id}" aria-label="Your own answer" placeholder="Write your preferred option..." value="${esc(S.own[q.id]||'')}"></label></div>`};
+ const doc=pl.id!=='tax'?`<div class="plan"><h1>${pl.t}</h1><p class="dim">${pl.st} - written by ${pl.by}, ${pl.age} ago.</p>${sec('g','Goal','<p>This plan is closed. It stays here as a record.</p>')}</div>`:
+ `<div class="plan">${S.verdict?`<div class="note" style="border-color:var(--ok);color:var(--ok)" role="status">${S.verdict==='ok'?'Approved. claude starts F032 now.':'Changes requested. claude rewrites the plan and sends it back.'}</div>`:''}
+ <h1>Tax engine - VAT per line item</h1><p class="dim">Milestone M4 - written by claude, 12 min ago - .factory/plans/M4-tax-engine.md</p>
+ ${sec('goal','Goal','<p>Each line of an invoice gets its own VAT rate. The total shows the tax for each rate. A bakery that sells bread at 7% and coffee at 19% gets one correct invoice.</p>')}
+ ${sec('how','How it works','<ol><li>Each product has a tax class: standard, reduced or zero.</li><li>The engine finds the rate for the class, the country and the invoice date.</li><li>It rounds the tax for each line, then adds the lines.</li></ol>'+`<div class="row small"><span class="dim">Diagram</span>${B('say:Source of the diagram shown','Source')}${B('say:Diagram is full screen','Fullscreen')}</div><pre> invoice line      rates table       invoice total
+┌─────────────┐  ┌──────────────┐  ┌───────────────┐
+│ bread  3.00 ├─>│ reduced   7% ├─>│ net      7.50 │
+│ coffee 4.50 ├─>│ standard 19% ├─>│ VAT  7%  0.21 │
+└─────────────┘  └──────────────┘  │ VAT 19%  0.86 │
+                 round each line   │ total    8.57 │
+                                   └───────────────┘</pre>`)}
+ ${sec('q','Questions for you',QS.map(qcard).join(''))}
+ ${sec('risk','Risks','<ul><li>Rounding each line can differ by 1 cent from rounding the total. Ticket B014 shows this today.</li><li>A rate change in the middle of a month needs the invoice date, not the date of today.</li></ul>')}
+ ${sec('done','Done when','<ul><li>An invoice with 2 rates shows 2 tax lines and the correct total.</li><li>pnpm test tax exits 0.</li></ul>')}</div>`;
+ const right=`<div><div class="pad">${mini('Contents')}${[['goal','Goal'],['how','How it works'],['q','Questions for you'],['risk','Risks'],['done','Done when']].map(x=>`<button class="li" style="padding-left:0" data-a="toc:${x[0]}"><span class="lnk">${x[1]}</span>${x[0]==='q'&&open?`<span class="hot">${open} open</span>`:''}</button>`).join('')}
+ ${mini('Your notes')}${S.notes.length?S.notes.map(n=>`<div class="note">${esc(n.text)}</div>`).join(''):'<div class="dim small">No notes yet. Use "+ note" at a heading.</div>'}
+ ${mini('Summary feedback for the agent')}<textarea class="in" id="summary" aria-label="Summary feedback for the agent" placeholder="Explain what should change before approval...">${esc(S.summary)}</textarea>
+ ${mini('Your decision')}<div class="small ${open?'hot':'ok'}" style="margin-bottom:8px">${open?`${open} of ${QS.length} questions need your answer first.`:'All questions are answered.'}</div>
+ <div class="row" style="flex-wrap:wrap">${B('verdict:ok','Approve','p',open||S.verdict?'disabled':'')}${B('verdict:no','Request changes','',S.verdict?'disabled':'')}</div>
+ <div class="row small" style="margin-top:12px;flex-wrap:wrap">${B('say:Opened the plan file in the editor','Edit source')}${B('tab:browser','Open in browser')}</div></div></div>`;
+ return demo+`<div class="rev">${list}${doc}${right}</div>`}
+
+/* ---- artifacts ---- */
+function artifacts(){const kinds=['All','Pages','Images','Video','Docs'],l=ARTS.filter(a=>(S.akind==='All'||a.k===S.akind)&&a.n.toLowerCase().includes(S.aq.toLowerCase())),a=ARTS.find(x=>x.n===S.art);
+ const groups=[...new Set(l.map(x=>x.g))];
+ const view=!a?`<div class="empty"><h3>Pick an artifact</h3><p>The list is grouped by the ticket a file belongs to. Pick one and it shows here.</p></div>`:
+ `<div class="toolbar"><b>${a.n}</b><span class="dim">${a.size} - ${a.age} ago</span><span class="grow"></span>${B('azoom:-10','-')}<button class="lnk" data-a="azoom:0" title="Reset to 100%">${S.azoom}%</button>${B('azoom:10','+')}${a.k==='Pages'?B('tab:browser','Open in browser'):''}${B('say:Opened '+a.n+' in Plannotator','Plannotator')}${B('say:Opened '+a.n+' in the editor','Open in the editor')}${B('say:Opened '+a.n+' in its own app','Open elsewhere')}</div>
+ <div class="shot" style="zoom:${S.azoom/100}">${a.k==='Images'||a.k==='Pages'?`<div class="page" style="margin:0"><h1>${a.n.includes('cron')?'Scheduler - last 5 runs':a.k==='Pages'?'Credit note CN-0042':'Ledger export'}</h1><table><tr><th>Time</th><th>Item</th><th>Result</th></tr><tr><td>14:01</td><td>Halden Bakery</td><td>created 1 invoice</td></tr><tr><td>14:02</td><td>North Pier Studio</td><td>created 1 invoice</td></tr><tr><td>14:03</td><td>restart in mid run</td><td>0 duplicates</td></tr></table></div>`:a.k==='Video'?`<div class="empty"><pre>  ┌────────────────────────────┐\n  │                            │\n  │           ▶  0:42          │\n  │                            │\n  └────────────────────────────┘</pre>${B('say:Playing '+a.n,'Play','p')}</div>`:`<div class="code">${codeLines([' |# '+a.n,' |',' |run 1  3 jobs due  3 invoices created',' |run 2  0 jobs due',' |run 3  restart in mid run  0 duplicates',' |',' |result: passed'],'edit')}</div>`}</div>`;
+ return `<div class="arts"><div><div class="pad"><input class="in" id="aq" aria-label="Search artifacts" placeholder="Search by name" value="${esc(S.aq)}"><div class="row" style="flex-wrap:wrap;gap:2px 6px;margin-top:8px">${kinds.map(k=>B('akind:'+k,`${k} ${k==='All'?ARTS.length:ARTS.filter(a=>a.k===k).length}`,'',`aria-pressed="${S.akind===k}"`)).join('')}</div><div class="dim tiny" style="margin-top:6px">Newest first. Grouped by ticket.</div></div>
+ ${l.length?groups.map(g=>`<div class="pad" style="padding-bottom:0;padding-top:0">${mini(g)}</div>`+l.filter(x=>x.g===g).map(x=>`<button class="li" data-a="art:${x.n}" aria-current="${S.art===x.n}"><span class="dim" style="width:6ch;flex:none">${{Pages:'page',Images:'image',Video:'video',Docs:'doc'}[x.k]}</span><span class="grow el">${x.n}</span><span class="dim">${x.age}</span></button>`).join('')).join(''):`<div class="empty"><h3>${S.aq||S.akind!=='All'?'Nothing matches':'No artifacts yet'}</h3><p>${S.aq||S.akind!=='All'?'No file of that kind has that in its name.':'Mocks, screenshots and recordings show here when an agent writes one.'}</p>${B('aclear','Clear the filter')}</div>`}</div><div>${view}</div></div>`}
+
+/* ---- source control ---- */
+function source(){const ch=Object.keys(FILES).filter(k=>FILES[k].ch),st=ch.filter(k=>S.staged.includes(k)),un=ch.filter(k=>!S.staged.includes(k)),f=FILES[S.sfile];
+ if(S.committed)return `<div class="empty"><pre>  o───o───o───●</pre><h3>Commit created. Working tree clean.</h3><p>3 commits wait to go out on ${proj(S.proj).branch}.</p>${B('say:Pushed 3 commits','Push 3 commits','p')}</div>`;
+ const row=(k,s)=>`<div class="li" aria-current="${S.sfile===k}"><button class="grow el" data-a="sfile:${k}" style="color:inherit">${k}</button><span class="ok">+${FILES[k].add}</span><span class="hot">-${FILES[k].del}</span>${B('stage:'+k,s?'Unstage':'Stage')}</div>`;
+ return `<div class="arts"><div><div class="toolbar"><b>${proj(S.proj).branch}</b><span class="dim">2 ahead</span><span class="grow"></span>${B('say:Read the repository again','Refresh')}</div>
+ <div class="pad"><textarea class="in" id="cmsg" aria-label="Commit message" placeholder="Commit message. Start it with the ticket id, for example: F029 add scheduler limit">${esc(S.cmsg)}</textarea><div style="margin-top:6px">${B('commit',`Commit ${st.length} staged files`,'p',st.length?'':'disabled')}</div><div class="dim tiny" style="margin-top:4px">The commit hooks of the repository run normally.</div></div>
+ <div class="pad" style="padding-top:0;padding-bottom:0">${mini(`Staged changes (${st.length})`)}</div>${st.map(k=>row(k,1)).join('')||'<div class="pad dim small">Nothing is staged.</div>'}
+ <div class="pad" style="padding-bottom:0">${mini(`Changes (${un.length})`)}</div>${un.map(k=>row(k,0)).join('')||'<div class="pad dim small">No other changes.</div>'}<div class="pad">${B('stageall',un.length?'Stage all':'Unstage all')}</div>
+ <div class="pad" style="padding-top:0">${mini('Outgoing commits (2)')}<div class="small"><span class="dim">a41c9e2</span> F026 void an invoice</div><div class="small"><span class="dim">7be0d13</span> F025 billing profiles</div></div></div>
+ <div style="display:flex;flex-direction:column"><div class="toolbar"><b>${S.sfile}</b><span class="dim">${S.staged.includes(S.sfile)?'Staged':'Working tree'}</span><span class="grow"></span>${B('say:Opened the before-and-after diff in Plannotator','Plannotator')}${B('diff:'+S.sfile,'Open in the editor')}</div><div class="code pb">${codeLines(f.diff,'diff')}</div></div></div>`}
+
+function changed(){if(S.proj!=='ledger')return `<div class="empty"><h3>No changes yet</h3><p>When an agent finishes a ticket, it writes here what a person can do now and where to try it.</p></div>`;
+ return `<div class="toolbar"><b>What changed</b><span class="dim">What a person can do now, written by the agents when they finish a ticket.</span><span class="grow"></span>${B('seenall','Mark all seen')}</div>${WHATCH.map(w=>`<div class="need"><div class="row tiny"><b>${w.tk}</b><span class="${w.where.startsWith('live')?'ok':'dim'} tag">${w.where}</span>${w.seen?'':'<span class="tag wait">new</span>'}<span class="grow"></span><span class="dim">${w.age} ago</span></div><div class="q" style="font-size:var(--s3)">${w.t}</div><div class="acts">${B('ticket2:'+w.tk,'Open the ticket')}${w.where.startsWith('live')?B('tab:browser','Try it in the browser'):''}</div></div>`).join('')}`}
+function tryit(){const m=v=>S.reveal?v:'••••••••••';
+ return `<div class="toolbar"><b>Try it yourself</b><span class="dim">What you need to start and use this project.</span></div>
+ <div class="pad" style="padding-bottom:0">${mini('From .factory/verify.md - committed with the project')}</div>
+ <div class="kv"><span class="dim">Start</span><span>pnpm dev (port 4000)</span>${B('copy:Start command','Copy')}</div><div class="kv"><span class="dim">Local</span><span>http://localhost:4000</span><span>${B('tab:browser','Open')}${B('copy:Url','Copy')}</span></div><div class="kv"><span class="dim">Staging</span><span>https://staging.ledger-api.test</span><span>${B('tab:browser','Open')}${B('copy:Url','Copy')}</span></div>
+ <div class="pad">${B('file:.factory/verify.md','Edit verify.md')}</div>
+ <div class="pad" style="padding-bottom:0">${mini('Credentials - .factory/credentials.md - local, never committed')}</div>
+ <div class="kv"><span class="dim">Test admin email</span><span>${m('admin@ledger-api.test')}</span>${B('copy:Email','Copy')}</div><div class="kv"><span class="dim">Test admin password</span><span>${m('not-a-real-password')}</span>${B('copy:Password','Copy')}</div>
+ <div class="pad row">${B('reveal',S.reveal?'Mask':'Reveal','',`aria-pressed="${S.reveal}"`)}${B('say:Opened credentials.md in the editor','Edit')}<span class="dim tiny">The file is gitignored and no agent reads it.</span></div>`}
+
+/* ---- dock ---- */
+function dock(p){const ags=A.filter(a=>a.p===p.id);if(!ags.find(a=>a.id===S.ag))S.ag=(ags[0]||{}).id;const a=agent(S.ag),gate=S.gate[p.id],nds=hotNeeds(p.id);
+ const table=`<div class="ag tiny dim" style="letter-spacing:.1em;text-transform:uppercase"><span>State</span><span>Agent</span><span>Ticket</span><span class="el">Last output</span></div>`+(ags.length?ags.map(x=>`<button class="ag" data-a="agent:${x.id}" aria-current="${S.ag===x.id}">${STAG[x.state]}<span class="hi">${x.name}</span><b>${x.ticket||'-'}</b><span class="el dim" data-last="${x.id}">${esc(last(x))}</span></button>`).join(''):'<div class="pad dim small">No session runs in this project.</div>')+`<div class="row small" style="padding:4px 12px 6px;flex-wrap:wrap;gap:2px 10px"><span class="dim">Start</span>${B('newag:claude','+ claude')}${B('newag:codex','+ codex')}${B('newag:shell','+ shell')}<span class="grow"></span>${B('pop:backups','Backup agents')}</div>`;
+ const need=nds.length?`<section class="pane"><header class="rule"><span class="rt" style="background:var(--hot);color:var(--bg);padding:0 6px">Needs you</span><span class="rs">${nds.length} in this project</span><i class="fill"></i>${nds.length>1?B('pop:needs','Show all '+nds.length):''}</header><div>${needCard(nds[0])}</div></section>`:'<div></div>';
+ let term;
+ if(gate)term=`<div class="pb pad"><h3 class="hi" style="font-size:var(--s3)">The harness of this project is behind</h3><p style="margin:6px 0">${p.name} has harness v${p.harness}. The app ships v67. A new session reads the harness files when it starts, so choose first.</p><p class="dim small" style="margin-bottom:10px">The session that runs now (claude, F112) keeps its old context until you restart it.</p><div class="row" style="flex-wrap:wrap">${B('update','Update now','p')}${B('pop:update','See what changes first')}${B('gateoff','Not now')}</div></div>`;
+ else if(!a)term=`<div class="empty"><pre>  ┌─────────┐\n  │ >_      │\n  └─────────┘</pre><h3>No session yet</h3><p>Agents run here in real terminals. They continue when you close this window.</p>${B('newag:claude','Start claude','p')} ${B('newag:shell','Open a shell')}</div>`;
+ else term=`<div class="pb" id="termscroll"><div class="term" id="term">${a.log.map(tl).join('')}${a.state==='working'?'<span class="cur"></span>':''}</div></div><div class="tin"><span class="hi">&gt;</span><input id="tin" aria-label="Type to ${a.name}" placeholder="${a.state==='blocked'?'Type your answer for '+a.name+', then Enter':'Type to '+a.name+', then Enter. Paste an image to attach it.'}"><span class="dim tiny">${a.name}${a.ticket?' - '+a.ticket:''}</span></div>`;
+ return `<div class="dock v">${pane('Agents',`${ags.filter(x=>x.state==='working').length} working`,B('zoom',S.zoom?'Unzoom':'Zoom')+B('dock','Fold'),table,'')}${need}${pane(a&&!gate?`Terminal - ${a.name}`:'Terminal','',B('pop:keys','Keys'),`<div style="display:flex;flex-direction:column;height:100%">${term}</div>`,'act')}</div>`}
+const tl=l=>{const m=l.match(/^([cuh])\|(.*)$/);return m?`<div class="${m[1]==='h'?'hot':m[1]}">${esc(m[2])}</div>`:`<div>${esc(l)}</div>`};
+
+/* ============ popups ============ */
+function popup(){const v=$('#veil');if(!S.pop){v.hidden=true;v.innerHTML='';return}
+ const [kind,arg]=S.pop.split(':'),p=proj(arg);let title='',body='',foot='';
+ if(kind==='needs'){title='Needs you';body=needsList();}
+ if(kind==='new'){const n=S.np;title='Add a project';
+  body=`<div class="row" style="margin-bottom:12px;flex-wrap:wrap">${[['new','Start something new'],['clone','Clone a repository'],['take','Take over an existing one']].map(m=>B('npmode:'+m[0],m[1],'',`aria-pressed="${n.mode===m[0]}"`)).join('')}</div>
+  ${n.mode==='clone'?`<div class="f"><label for="npurl">Git URL</label><input class="in" id="npurl" placeholder="https://github.com/you/repo.git"></div>`:''}
+  <div class="f"><span>${n.mode==='take'?'The project':'Where it lives'}</span><span class="row"><span>${n.mode==='take'?'~/code/old-billing':'~/code'}</span>${B('say:Picked a folder','Browse')}</span></div>
+  ${n.mode!=='take'?`<div class="f"><label for="npname">Name</label><span><input class="in" id="npname" placeholder="q3-launch" value="${esc(n.name)}"><span class="dim tiny">Lowercase letters, numbers and dashes. Other characters are fixed as you type.</span></span></div>`:''}
+  <div class="f"><span>Kind of work</span><span>${[['Develop','software, with a board and checks'],['Market','all marketing activities'],['Finance','models, forecasts and reporting'],['People','hiring, onboarding and process']].map(k=>`<button class="opt" role="radio" aria-checked="${n.kind===k[0]}" data-a="npkind:${k[0]}"><span class="chk">${n.kind===k[0]?'(x)':'( )'}</span><b>${k[0]}</b><span class="dim">${k[1]}</span></button>`).join('')}</span></div>
+  <div class="f"><span>Harness</span><span>v67, the newest. It adds the factory command, the agreement for agents (AGENTS.md) and ${S.skills.filter(Boolean).length} skills. ${B('pop:skills','Choose skills')}</span></div>`;
+  foot=B('pop:','Cancel')+B('create',n.mode==='new'?'Create project':n.mode==='clone'?'Clone it':'Add the harness','p')}
+ if(kind==='skills'){title=p?`Skills in ${p.name}`:'Skills for new projects';
+  body=`<p class="dim" style="margin-bottom:8px">${p?'Each change rewrites the agreement of this project, so its agents read the same list.':'A skill is a set of instructions an agent opens before a kind of work. These are on when a project starts. You can turn one off inside a project.'}</p>`+SKILLS.map((s,i)=>`<button class="opt" role="switch" aria-checked="${!!S.skills[i]}" data-a="skill:${i}"><span class="chk">${S.skills[i]?'[on ]':'[off]'}</span><b style="width:17ch">${s[0]}</b><span class="dim">${s[1]}</span></button>`).join('');foot=B('pop:','Done','p')}
+ if(kind==='backups'){title='Backup agents';
+  body=`<p class="dim" style="margin-bottom:8px">When an agent hits its usage limit, the next agent in this list takes its ticket. The order is top to bottom.</p>`+BACKUPS.map((b,i)=>`<div class="kv" style="grid-template-columns:3ch 14ch minmax(0,1fr) auto;padding-left:0"><span class="dim">${i+1}</span><b>${b[0]}</b><span class="el">account folder ${b[1]}</span><span>${i?B('bup:'+i,'Move up'):''}${B('bdel:'+i,'Remove','hot')}</span></div>`).join('')+`<div style="margin-top:10px">${B('badd','Add a backup agent')}</div>`;foot=B('pop:','Done','p')}
+ if(kind==='update'){title='Update harness - tidepool-web';
+  body=S.upd==='done'?`<h3 class="ok">Updated to v67.</h3><p>Restart the claude session of this project to pick the update up.</p>`:S.upd==='run'?`<div class="term" style="padding:0">./factory update\n  copy the factory command ........ ok\n  rewrite AGENTS.md ............... ok\n  hooks ........................... <span class="cur"></span></div>`:S.upd==='fail'?`<h3 class="hot">Could not update.</h3><p>.githooks/pre-commit is yours and differs. The project keeps working as before.</p>`:
+  `<p>This project has harness <b>v64</b>. The app ships <b>v67</b>.</p>${mini('What arrives with the update')}<ul style="padding-left:3ch"><li>v65: plan review opens in the Review tab</li><li>v66: the grilling, product and design skills come as shipped</li><li>v67: 3 or more open questions go to a plan, not to the chat</li></ul>${mini('What it rewrites')}<p class="small">The 4 things the harness owns: the factory command, AGENTS.md, the hooks and the shipped skills. Your tickets, memory and artifacts stay.</p><p class="hot small" style="margin-top:8px">Warning. A session that already runs keeps its old context. Restart it to pick the update up.</p>`;
+  foot=S.upd==='done'?B('pop:','Close','p'):S.upd==='fail'?B('pop:','Close')+B('update','Try again','p'):S.upd==='run'?'<span class="dim">Updating ...</span>':B('updfail','mock: show a failure')+B('gateoff','Not now')+B('update','Update now','p')}
+ if(kind==='remove'){title=`Remove ${p.name}`;
+  body=`<div class="row" style="margin-bottom:14px"><div class="grow"><b>Forget it here</b><div class="dim small">Drops it from this app. Each file stays where it is.</div></div>${B('forget:'+p.id,'Forget')}</div><div class="row"><div class="grow"><b class="hot">Remove the harness</b><div class="dim small">Deletes what the harness put there. The board, memory.md and the artifacts go with it.</div></div>${B('forget:'+p.id,'Remove','hotp')}</div>${mini('What removing takes (5)')}<div class="small">.factory/tickets/<br>.factory/memory.md<br>.factory/artifacts/<br>factory<br>AGENTS.md<br><span class="dim">kept: src/, test/, package.json</span></div>`;foot=B('pop:','Cancel')}
+ if(kind==='keys'){title='Keys';const k=(a,b)=>`<div class="kv" style="grid-template-columns:14ch 1fr;padding-left:0"><span><kbd>${a}</kbd></span><span>${b}</span></div>`;
+  body=mini('Harness')+k('⌘K or :','command line and palette')+k('1 - 8','tabs of a project, or open a project from the list')+k('0 or esc','all projects')+k('[  ]','previous, next project')+k('n','needs you')+k('t','fold the terminal')+k('z','zoom the terminal')+k('⌘J','problems and output')+mini('Inside the terminal')+k('ctrl+b [','scroll back through this pane')+k('ctrl+b c','new tab')+k('ctrl+b |','split')+k('ctrl+b z','zoom a pane')+k('ctrl+b d','detach. The agents continue.');foot=B('pop:','Close','p')}
+ v.hidden=false;v.innerHTML=`<div class="pop" role="dialog" aria-modal="true" aria-label="${title}"><header class="rule"><span class="rt">${title}</span><i class="fill"></i>${B('pop:','Close <kbd>esc</kbd>')}</header><div class="pb">${body}</div>${foot?`<footer>${foot}</footer>`:''}</div>`}
+
+/* ============ palette ============ */
+function palItems(){const q=$('#cmdin').value.trim().toLowerCase(),it=[];
+ hotNeeds().forEach(n=>it.push(['Needs you',n.title,proj(n.p).name,n.kind==='plan'?'plan':n.kind==='ask'?'agentin:'+n.agent:'ticketin:'+n.p+':'+n.ticket]));
+ if(S.proj)TABS.forEach((t,i)=>it.push(['Go to',t[1],'tab '+(i+1),'tab:'+t[0]]));
+ it.push(['Go to','All projects','0','home']);
+ P.forEach((p,i)=>it.push(['Projects',p.name,p.kind+' - '+p.path,'open:'+p.id]));
+ T.filter(t=>t.s!=='done').forEach(t=>it.push(['Tickets',t.id+' '+t.t,proj(t.p).name+' - '+SL[t.s],'ticketin:'+t.p+':'+t.id]));
+ Object.keys(FILES).forEach(f=>it.push(['Files',f,'ledger-api','filein:'+f]));
+ [['New project','pop:new'],['Skills for new projects','pop:skills'],['Backup agents','pop:backups'],['Update harness of tidepool-web','pop:update'],['Switch theme: amber or green','phosphor'],['Fold or show the terminal','dock'],['Reveal the project in Finder','say:Opened the folder in Finder'],['Run checks','runchecks'],['Show all keys','pop:keys']].forEach(a=>it.push(['Actions',a[0],'',a[1]]));
+ return q?it.filter(x=>(x[1]+' '+x[2]+' '+x[0]).toLowerCase().includes(q)):it}
+function pal(){const el=$('#pal');if(!S.pal){el.hidden=true;return}const it=palItems();S.psel=Math.max(0,Math.min(S.psel,it.length-1));let g='';
+ el.hidden=false;el.innerHTML=it.length?it.map((x,i)=>`${x[0]!==g?`<div class="g">${g=x[0]}</div>`:''}<button role="option" aria-selected="${i===S.psel}" data-a="${x[3]}"><span class="grow el">${esc(x[1])}</span><span class="dim el">${esc(x[2])}</span></button>`).join(''):`<div class="empty">Nothing matches "${esc($('#cmdin').value)}". Try a project name, a ticket id or a file name.</div>`;
+ const s=el.querySelector('[aria-selected="true"]');s&&s.scrollIntoView({block:'nearest'})}
+
+/* ============ render + actions ============ */
+function render(){topbar();const b=$('#body'),p=proj(S.proj);b.className=p?'proj'+(S.zoom?' zoom':S.dock?'':' nodock'):'home';b.innerHTML=p?project():home();hints();popup();pal();
+ const ts=$('#termscroll');if(ts)ts.scrollTop=1e6;if(S.focus){const f=$(S.focus);if(f){f.focus();if(f.setSelectionRange&&f.type!=='radio'){const n=f.value.length;f.setSelectionRange(n,n)}}S.focus=null}}
+function openProj(id,tab){S.proj=id;S.tab=tab||'board';S.ticket=null;S.zoom=false;S.pop=null;const a=A.find(x=>x.p===id&&x.state==='blocked')||A.find(x=>x.p===id);S.ag=a&&a.id}
+function answer(nid,text){const n=NEEDS.find(x=>x.id===nid);if(!n)return;const a=agent(n.agent);NEEDS=NEEDS.filter(x=>x.id!==nid);a.log.push('u|> '+text,'Answer received. Continue '+a.ticket+'.');a.state='working';a.si=0;S.pop=hotNeeds().length&&S.pop==='needs'?'needs':null;say(`Answer sent to ${a.name}: "${text}". It works again.`)}
+const ACT={
+ home(){S.proj=null},open(id){openProj(id)},opent(id,t){openProj(id,t)},tab(t){S.tab=t;S.zoom=false;S.pop=null},
+ lane(id){S.open=S.open===id?null:id},view(v){S.view=v},pfilter(id){S.pfilter=id||null},
+ pop(k,a){S.pop=k?(a?k+':'+a:k):null;if(k==='update'&&S.upd!=='run')S.upd='ask'},
+ ticket(id){S.ticket=id||null;if(id){S.tab='board';S.pop=null}},ticket2(id){S.tab='board';S.ticket=id},
+ ticketin(p,id){openProj(p);S.ticket=id},agentin(id){openProj(agent(id).p);S.ag=id;S.dock=true;S.focus='#tin'},filein(f){openProj('ledger','files');ACT.file(f)},
+ agent(id){S.ag=id;S.dock=true},dock(){S.dock=!S.dock;S.zoom=false},zoom(){S.zoom=!S.zoom;S.dock=true},
+ newag(n){const id='a'+(A.length+1);A.push({id,name:n,p:S.proj,ticket:null,state:'idle',up:'0m',log:['c|'+n+' - new session - '+proj(S.proj).name,'u|>'],script:[]});S.ag=id;say('Started a '+n+' session')},
+ focusterm(){S.dock=true;S.focus='#tin'},cmd(t){S.dock=true;S.focus='#tin';setTimeout(()=>{const i=$('#tin');if(i)i.value=t},0)},
+ answer(nid,i){const n=NEEDS.find(x=>x.id===nid);answer(nid,n.opts[+i])},
+ plan(){openProj('ledger','review');S.plan='tax';S.demo.review='live'},
+ approve(id){const t=T.find(x=>x.id===id),was=t.s,keep=NEEDS.slice();t.s='done';NEEDS=NEEDS.filter(n=>n.ticket!==id||n.kind!=='review');if(!hotNeeds().length&&S.pop==='needs')S.pop=null;say(`${id} approved and moved to Done`,()=>{t.s=was;NEEDS=keep})},
+ look(id){openProj('ledger','artifacts');S.akind='All';S.aq='';const a=ARTS.find(x=>x.g===id);S.art=a&&a.n},
+ url(nid){const n=NEEDS.find(x=>x.id===nid);openProj(n.p,'browser');S.url=n.url.replace('https://','')},
+ seen(nid){NEEDS=NEEDS.filter(x=>x.id!==nid);say('Marked as seen')},
+ say(t){say(t)},copy(w){say(w+' copied')},undo(){const u=S.msg&&S.msg.undo;S.msg=null;u&&u()},
+ phosphor(){const d=document.documentElement;d.dataset.phosphor=d.dataset.phosphor==='amber'?'green':'amber'},
+ ms(m){S.ms=m},demo(w,x){S.demo[w]=x},
+ file(f){S.tab='files';S.file=f;if(!S.tabsOpen.includes(f))S.tabsOpen.push(f);if(S.tabsOpen.length>4)S.tabsOpen.shift();S.fmode=FILES[f].ch?S.fmode:'edit'},
+ diff(f){ACT.file(f);S.fmode='diff'},fmode(m){S.fmode=m},dlay(){S.dlay=S.dlay==='inline'?'sbs':'inline'},side(s){S.side=s},scope(s){S.scope=s},chgroup(g){S.chgroup=g},
+ reviewed(f){S.reviewed[f]=!S.reviewed[f]},reviewall(){Object.keys(FILES).forEach(k=>FILES[k].ch&&(S.reviewed[k]=true));say('All changes marked as reviewed')},
+ revert(){say('Reverted 1 change in '+S.file.split('/').pop()+'. The lines of the last commit are back.',()=>{})},
+ prob(){S.prob=!S.prob},checks(){S.checks='run';S.prob=true;setTimeout(()=>{S.checks='done';render()},1600)},runchecks(){openProj('ledger','files');ACT.checks()},
+ bzoom(d){S.bzoom=+d?Math.max(50,Math.min(200,S.bzoom+ +d)):100},azoom(d){S.azoom=+d?Math.max(50,Math.min(200,S.azoom+ +d)):100},console(){S.console=!S.console},
+ senderr(){say('Sent 1 console error to codex');agent('a2').log.push('c|[from the browser] POST /webhooks/stripe 409 - duplicate event')},
+ outside(v){S.outside=!!+v;say(S.outside?'Pages now open in your default browser':'Pages now open in the Harness browser')},
+ plansel(id){S.plan=id},addnote(id){S.addnote=S.addnote===id?null:id;S.focus='#noteinput'},delnote(id){S.notes=S.notes.filter(n=>n.id!==+id)},
+ toc(id){setTimeout(()=>{const e=$('#s-'+id);e&&e.scrollIntoView({block:'start'})},0)},
+ verdict(v){if(v==='no'&&!S.summary.trim()&&!S.notes.length){S.focus='#summary';return say('Write what should change first: a note or the summary.',null,true)}
+  S.verdict=v;const pl=PLANS[0];pl.st=v==='ok'?'Approved':'Changes requested';NEEDS=NEEDS.filter(n=>n.kind!=='plan');agent('a1').log.push(v==='ok'?'c|[review] Plan M4 approved. Answers: '+QS.map(q=>S.ans[q.id]==='own'?S.own[q.id]:q.o[S.ans[q.id]].split('.')[0]).join(' / '):'c|[review] Changes requested on plan M4');say(v==='ok'?'Plan approved. claude starts the tax engine.':'Changes sent to claude.')},
+ art(n){S.tab='artifacts';S.art=n;S.akind='All';S.aq=''},akind(k){S.akind=k},aclear(){S.aq='';S.akind='All'},
+ sfile(f){S.sfile=f},stage(f){S.staged=S.staged.includes(f)?S.staged.filter(x=>x!==f):S.staged.concat(f)},
+ stageall(){const ch=Object.keys(FILES).filter(k=>FILES[k].ch);S.staged=S.staged.length===ch.length?[]:ch},
+ commit(){if(!S.cmsg.trim()){S.focus='#cmsg';return say('Write a commit message first.',null,true)}S.committed=true;say('Commit created.')},
+ seenall(){WHATCH.forEach(w=>w.seen=true)},reveal(){S.reveal=!S.reveal},
+ npmode(m){S.np.mode=m},npkind(k){S.np.kind=k},
+ create(){const n=S.np,name=n.mode==='take'?'old-billing':(n.name||'new-project');P.push({id:'p'+P.length,name,kind:n.kind,path:'~/code/'+name,harness:67,branch:'main'});S.pop=null;S.np.name='';say(`Created ${name}. Press ${P.length} to open it.`)},
+ skill(i){S.skills[i]=S.skills[i]?0:1},bup(i){i=+i;[BACKUPS[i-1],BACKUPS[i]]=[BACKUPS[i],BACKUPS[i-1]]},bdel(i){BACKUPS.splice(+i,1)},badd(){BACKUPS.push(['OpenCode','~/.opencode'])},
+ update(){S.upd='run';S.pop='update';setTimeout(()=>{S.upd='done';proj('tide').harness=67;S.gate.tide=false;NEEDS=NEEDS.filter(n=>n.kind!=='behind');render()},1500)},
+ updfail(){S.upd='fail'},gateoff(){S.gate.tide=false;S.pop=null;NEEDS=NEEDS.filter(n=>n.kind!=='behind');say('Not now. Harness asks again at the next version.')},
+ forget(id){const i=P.findIndex(p=>p.id===id),p=P[i],kn=NEEDS.slice(),ka=A.slice(),kt=T.slice();P.splice(i,1);NEEDS=NEEDS.filter(n=>n.p!==id);
+  A.splice(0,A.length,...ka.filter(a=>a.p!==id));T.splice(0,T.length,...kt.filter(t=>t.p!==id));if(S.pfilter===id)S.pfilter=null;S.pop=null;S.open=null;
+  say(`Forgot ${p.name}. Its files stay where they are.`,()=>{P.splice(i,0,p);NEEDS=kn;A.splice(0,A.length,...ka);T.splice(0,T.length,...kt)})}};
+function run(a){const [k,...r]=a.split(':');if(!ACT[k])return;S.fresh=false;S.pal=false;$('#cmdin').value='';ACT[k](...r);render()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){run(b.dataset.a);return}
+ if(e.target.id==='veil'){S.pop=null;render()}
+ if(S.pal&&!e.target.closest('#pal,#cmd')){S.pal=false;pal()}});
+document.addEventListener('change',e=>{const q=e.target.dataset.q;if(q){S.ans[q]=e.target.value==='own'?'own':+e.target.value;if(e.target.value==='own')S.focus=`[data-own="${q}"]`;render()}});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='cmdin'){S.pal=true;S.psel=0;pal()}
+ if(t.id==='summary')S.summary=t.value;if(t.id==='cmsg')S.cmsg=t.value;if(t.id==='url')S.url=t.value;
+ if(t.id==='npname'){t.value=t.value.toLowerCase().replace(/[^a-z0-9-]+/g,'-');S.np.name=t.value}
+ if(t.dataset.own){S.own[t.dataset.own]=t.value;S.ans[t.dataset.own]='own'}
+ if(t.id==='aq'){S.aq=t.value;S.focus='#aq';render()}});
+$('#cmdin').addEventListener('focus',()=>{S.pal=true;pal()});
+document.addEventListener('keydown',e=>{const t=e.target,typing=/INPUT|TEXTAREA/.test(t.tagName),k=e.key;
+ if((e.metaKey||e.ctrlKey)&&k.toLowerCase()==='k'){e.preventDefault();if(S.pal){S.pal=false;$('#cmdin').blur();pal()}else $('#cmdin').focus();return}
+ if((e.metaKey||e.ctrlKey)&&k.toLowerCase()==='j'){e.preventDefault();if(S.proj){S.tab='files';S.prob=!S.prob;render()}return}
+ if(t.id==='cmdin'){const it=palItems();
+  if(k==='ArrowDown'){e.preventDefault();S.psel=Math.min(S.psel+1,it.length-1);pal()}
+  else if(k==='ArrowUp'){e.preventDefault();S.psel=Math.max(S.psel-1,0);pal()}
+  else if(k==='Enter'){if(it[S.psel]){t.blur();run(it[S.psel][3])}else say(`Unknown command: ${t.value}. Press ? for the keys.`,null,true)}
+  else if(k==='Escape'){t.value='';t.blur();S.pal=false;pal()}return}
+ if(k==='Enter'&&typing){
+  if(t.dataset.ans&&t.value.trim()){answer(t.dataset.ans,t.value.trim());render()}
+  if(t.dataset.note&&t.value.trim()){S.notes.push({id:Date.now(),sec:t.dataset.note,text:t.value.trim()});S.addnote=null;render()}
+  if(t.id==='tin'&&t.value.trim()){const a=agent(S.ag),n=NEEDS.find(x=>x.agent===a.id);if(n)answer(n.id,t.value.trim());else{a.log.push('u|> '+t.value.trim());if(a.name!=='shell'&&a.state==='idle'){a.state='working';a.script=['Read the request','Plan the work','Ask if something is unclear'];a.si=0}}S.focus='#tin';render()}
+  if(t.id==='url'){say('Opened '+t.value)}return}
+ if(k==='Escape'){if(typing){t.blur();return}if(S.pop)S.pop=null;else if(S.ticket)S.ticket=null;else if(S.zoom)S.zoom=false;else S.proj=null;render();return}
+ if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(k===':'||k==='/'){e.preventDefault();$('#cmdin').focus()}
+ else if(k==='?')run('pop:keys');else if(k==='n')run('pop:needs');else if(k==='c'&&!S.proj)run('pop:new');
+ else if(k==='0')run('home');
+ else if(/^[1-9]$/.test(k)){if(S.proj){if(TABS[k-1])run('tab:'+TABS[k-1][0])}else if(P[k-1])run('open:'+P[k-1].id)}
+ else if(S.proj&&k==='t')run('dock');else if(S.proj&&k==='z')run('zoom');
+ else if(S.proj&&(k==='['||k===']')){const i=P.findIndex(p=>p.id===S.proj);run('open:'+P[(i+(k===']'?1:P.length-1))%P.length].id)}});
+
+/* live output: one new line for each working agent */
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+setInterval(()=>{A.forEach(a=>{if(a.state!=='working'||!a.script.length)return;a.si=a.si||0;const line=a.script[a.si%a.script.length];a.si++;a.log.push(line);if(a.log.length>60)a.log.splice(2,1);
+  document.querySelectorAll(`[data-last="${a.id}"]`).forEach(n=>n.textContent=line.trim());
+  if(S.ag===a.id&&$('#term')){const c=$('#term .cur');const d=document.createElement('div');d.textContent=line;$('#term').insertBefore(d,c);const ts=$('#termscroll');ts.scrollTop=1e6}})},2100);
+let sp=0;if(!still)setInterval(()=>{sp++;const ch='|/-\\'[sp%4];document.querySelectorAll('.spin').forEach(n=>n.textContent=ch)},160);
+
+/* boot: short, once for each browser session, any key skips it */
+function boot(){const el=$('#boot'),q=new URLSearchParams(location.search);let seen=false;try{seen=sessionStorage.getItem('hb')}catch(e){}
+ if(seen||still||q.has('noboot'))return;try{sessionStorage.setItem('hb','1')}catch(e){}
+ const lines=['HARNESS v67  -  phosphor terminal','',LOGO,'','read projects ........... 4 found','attach agent sessions ... 3 working, 1 blocked','read boards ............. 19 tickets','check harness versions .. tidepool-web is behind','','4 things need you.'];
+ el.hidden=false;let i=0;const end=()=>{el.hidden=true;clearInterval(iv);removeEventListener('keydown',end);el.removeEventListener('click',end)};
+ const iv=setInterval(()=>{if(i>=lines.length)return end();const d=document.createElement('div');d.textContent=lines[i++]||' ';if(i===3)d.className='logo';el.appendChild(d)},110);
+ addEventListener('keydown',end);el.addEventListener('click',end)}
+
+/* deep link for screenshots: #project/tab, for example #ledger/review */
+(function(){const h=location.hash.slice(1).split('/');if(proj(h[0])){openProj(h[0],TABS.some(t=>t[0]===h[1])?h[1]:'board');if(h[2])S.ticket=h[2]}else if(h[0]==='pop')S.pop=h.slice(1).join(':')})();
+render();boot();setTimeout(()=>{S.fresh=false},5200);
+</script>
+</body>
+</html>
