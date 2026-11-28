@@ -2110,13 +2110,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "66";
+const VERSION = "67";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  67: "factory review says when the Harness app opened the page, so an agent does not open a second tab, and warns when a plan has question headings that are not answer cards; factory ask tells a session to put 3 or more open questions in a plan as :::question blocks",
   66: "Replace custom grill, design-mock, and plan-review with verbatim pinned grilling/grill-me, pm-skills Product Design pack, impeccable, and direct ./factory review (Plannotator)",
   65: "Use forked plannotator binary as primary ./factory review engine (with diagrams, :::question cards, Clean default, auto-close, PLANNOTATOR_NO_DISMISS=1, and built-in fallback)",
   64: "Fix review page narrow-viewport CSS overlap and add check-live-state rule to AGENTS.md",
@@ -6847,6 +6848,13 @@ function cmdAsk(root, positional, flags) {
       body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
       human += `\n  warning: ${body.warning}`;
     }
+    // Three or more decisions are a plan. A list in the chat is hard to answer: the review
+    // page has a card for each decision.
+    const openHere = data.questions.filter((x) => isOpen(x) && x.session === q.session).length;
+    if (openHere >= 3) {
+      body.plan = `${openHere} questions are open in this session. Put them in one plan in ${HOME}/plans/, each as a block the user can answer with a click: ${QUESTION_FORMAT}. Then run: ${FACTORY} review <plan>. Do not ask them as a list in the chat.`;
+      human += `\n  plan: ${body.plan}`;
+    }
     const to = flags.to && QUESTION_TO.includes(flags.to) ? flags.to : ADMIN_WORDS.test(text) ? "admin" : "requester";
     if (outboxAppend(root, { kind: "question", to, question: q.n, text, ...(tried ? { tried } : {}) })) {
       body.outbox = PATHS.outbox;
@@ -9926,6 +9934,48 @@ function closeReviewTab(port) {
   } catch {}
 }
 
+// A viewer (the Harness app) reads browser.url, opens the page and deletes the file. An agent
+// that reads `Review: <url>` then opens the same page again: two tabs. So when the file is
+// gone, say that the page is open. With no viewer the file stays and nothing is said.
+function handOffReview(stateDir, url) {
+  const file = path.join(stateDir, "browser.url");
+  fs.writeFileSync(file, url + "\n");
+  let checks = 0;
+  const timer = setInterval(() => {
+    let taken = false;
+    try {
+      taken = !fs.existsSync(file) || fs.readFileSync(file, "utf8").trim() !== url;
+    } catch {
+      taken = true;
+    }
+    if (taken) process.stderr.write("Opened: the Harness app shows this page. Do not open it again.\n");
+    if (taken || ++checks >= 50) clearInterval(timer);
+  }, 100);
+  timer.unref();
+}
+
+// Plannotator shows a question as an answer card only when it is a `:::question` block. A
+// "### Q1:" heading is plain text there, and the user cannot select an answer.
+const QUESTION_FORMAT =
+  'a line ":::question", then the question, then one "- [ ] <option> - <why>" line for each option, then "Recommended: <option>", then a line ":::"';
+
+function plainQuestions(files) {
+  let headings = 0;
+  let blocks = 0;
+  for (const file of files) {
+    if (/\.html?$/i.test(file)) continue;
+    let text = "";
+    try {
+      text = fs.readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    headings += (text.match(/^#{1,6}[ \t]+Q\d+\b/gm) || []).length;
+    blocks += (text.match(/^:::question/gm) || []).length;
+  }
+  return headings > blocks ? headings - blocks : 0;
+}
+
 function findPlannotatorBin(flags) {
   if (flags.builtin || process.env.FACTORY_REVIEW_BUILTIN === "1") return null;
   const explicit = process.env.FACTORY_PLANNOTATOR_BIN;
@@ -9946,6 +9996,12 @@ function findPlannotatorBin(flags) {
 
 async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
   fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
+  const plain = plainQuestions(files);
+  if (plain) {
+    process.stderr.write(
+      `Warning: ${plain} question heading(s) such as "### Q1:" are not answer cards. The user cannot select an answer. Stop this review, write each question as a block (${QUESTION_FORMAT}), and run the review again.\n`,
+    );
+  }
   const args = ["annotate", ...files, "--title", title, "--gate", "--json", "--result-file", reviewFile];
   const child = spawn(bin, args, {
     cwd: path.dirname(files[0]),
@@ -9975,8 +10031,9 @@ async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, po
         reviewStateFile,
         JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, engine: "plannotator", startedAt }) + "\n",
       );
-      if (!flags["no-open"]) fs.writeFileSync(path.join(stateDir, "browser.url"), url + "\n");
     }
+    // The file first: a viewer can take it the moment the address is printed.
+    if (stateDir && !flags["no-open"]) handOffReview(stateDir, url);
     process.stderr.write(`Review: ${url}\n`);
   };
 
@@ -10308,10 +10365,8 @@ async function cmdReview(positional, flags) {
   if (stateDir) {
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(reviewStateFile, JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, startedAt }) + "\n");
-    if (!flags["no-open"]) {
-      fs.writeFileSync(path.join(stateDir, "browser.url"), url + "\n");
-    }
   }
+  if (stateDir && !flags["no-open"]) handOffReview(stateDir, url);
   process.stderr.write(`Review: ${url}\n`);
 
   // Watch .review.json every 400ms so approvals written directly by the Harness App Review tab resolve immediately.
@@ -10549,7 +10604,7 @@ const HELP = {
     usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
-      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
+      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. From the third open question of a session, ask prints a plan line: put the questions in one plan as :::question blocks and open it with factory review, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
   },
   status: {
     usage: "factory status [--json]",
@@ -10603,7 +10658,7 @@ const HELP = {
     usage: 'factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open] [--builtin]',
     summary: "Open plan review on localhost (forked plannotator when installed, built-in fallback otherwise) and wait for approval or comments.",
     detail:
-      "Uses the installed forked `plannotator` binary on ports 4390-4399 (rotating via /tmp/factory-review-port-<uid> unless --port is given) with PLANNOTATOR_SHARE=disabled, PLANNOTATOR_BROWSER=none, and PLANNOTATOR_NO_DISMISS=1, falling back to the built-in localhost viewer when plannotator is absent (or --builtin is passed). Renders Markdown, Plannotator diagrams, Mermaid, local SVG/PNG assets, clickable decision cards (:::question or ### Q1:), and inline comments. Writes .factory/state/review.json while waiting and writes the user's answer to <plan>.review.json. Also watches <plan>.review.json every 400ms so approvals submitted natively in the Harness App Review tab resolve immediately. Auto-closes its tab and exits on submit.",
+      "Uses the installed forked `plannotator` binary on ports 4390-4399 (rotating via /tmp/factory-review-port-<uid> unless --port is given) with PLANNOTATOR_SHARE=disabled, PLANNOTATOR_BROWSER=none, and PLANNOTATOR_NO_DISMISS=1, falling back to the built-in localhost viewer when plannotator is absent (or --builtin is passed). Renders Markdown, Plannotator diagrams, Mermaid, local SVG/PNG assets, answer cards for :::question blocks (a ### Q1: heading is a card only in the built-in viewer; with one in a plan and no block, review prints a warning), and inline comments. Writes .factory/state/review.json while waiting and writes the user's answer to <plan>.review.json. Also watches <plan>.review.json every 400ms so approvals submitted natively in the Harness App Review tab resolve immediately. Auto-closes its tab and exits on submit. Prints `Review: <url>` and hands the url to a viewer through .factory/state/browser.url. When the Harness app takes it, prints `Opened: ...`: the page is open, so do not open it again.",
   },
   diagram: {
     usage: "factory diagram <source> [--out <output.svg>] [--format svg|png]",

@@ -122,6 +122,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D199 2026-11-25 - Board routing stays source-blind; explicit audit commands inspect on demand
 - D200 2026-11-27 - Plan review uses forked AliProgrammin/plannotator as plannotator/ submodule
 - D201 2026-11-27 - Harness v66 vendors verbatim upstream skills and integrates Plannotator in Harness UI
+- D202 2026-11-28 - factory review prints an Opened line when the Harness app takes the hand-off
 
 ## Entries
 
@@ -759,6 +760,10 @@ User chose to fork backnotprop/plannotator into AliProgrammin/plannotator (mount
 ### D201 - 2026-11-27 - Harness v66 vendors verbatim upstream skills and integrates Plannotator in Harness UI
 
 Retire custom grill, design-mock, and plan-review skills in favor of 1-line AGENTS.md instructions backed by verbatim pinned upstream skills: mattpocock/skills grilling + grill-me (6f7f7831, MIT), phuryn/pm-skills 10-skill Product Design pack (9af7bfd0, MIT), and pbakaus/impeccable (2fc5e145, Apache-2.0), tracked in .factory/vendor-skills.json. Move architecture-diagrams to .factory/tools/architecture-diagrams/. Add mandatory Product Design step after grilling. Integrate plannotator annotate and plannotator review directly into Harness UI (Files tree, Editor header/menus, Changes view, Source Control, Artifacts, Workspace top bar) following the top-bar browser switch.
+
+### D202 - 2026-11-28 - factory review prints an Opened line when the Harness app takes the hand-off
+
+Cause of two review tabs: the Harness app opens the address from .factory/state/browser.url, and then the agent opens the printed address again. Since version 67 the command watches the hand-off file for 5 seconds. When a viewer deletes it, the command prints: Opened: the Harness app shows this page. Do not open it again. With no viewer it prints nothing more. The agreement has no rule for this: its template is 11 bytes below the 8000 byte limit.
 
 # Try it yourself
 
