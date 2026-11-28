@@ -1,0 +1,1198 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness - Operator console (option C)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Doto:wght@800&family=Red+Hat+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --frame:oklch(0.23 0.012 70); --frame-2:oklch(0.30 0.014 70); --frame-line:oklch(0.40 0.016 70);
+  --on-frame:oklch(0.91 0.025 95); --on-frame-dim:oklch(0.72 0.025 95);
+  --putty:oklch(0.82 0.03 95); --putty-lo:oklch(0.76 0.032 95); --plate:oklch(0.90 0.028 95); --plate-hi:oklch(0.95 0.022 95);
+  --line:oklch(0.62 0.03 90); --line-2:oklch(0.70 0.03 92);
+  --ink:oklch(0.24 0.012 70); --ink-2:oklch(0.36 0.02 80);
+  --dark:oklch(0.24 0.012 70); --dark-2:oklch(0.40 0.02 80);
+  --oxide:oklch(0.47 0.14 32); --oxide-hi:oklch(0.53 0.155 32); --oxide-ink:oklch(0.40 0.13 32); --on-oxide:oklch(0.96 0.02 90);
+  --glass:oklch(0.17 0.008 110); --glass-2:oklch(0.215 0.01 110); --glass-line:oklch(0.33 0.012 110);
+  --g-text:oklch(0.90 0.02 100); --g-dim:oklch(0.68 0.02 100);
+  --amber:oklch(0.82 0.15 78); --amber-lo:oklch(0.45 0.07 78);
+  --red:oklch(0.64 0.21 28); --red-lo:oklch(0.38 0.09 28);
+  --green:oklch(0.76 0.16 150); --green-lo:oklch(0.38 0.06 150);
+  --white:oklch(0.96 0.01 95); --white-lo:oklch(0.46 0.01 95);
+  --card:oklch(0.915 0.05 88); --card-2:oklch(0.87 0.055 88);
+  --paper:oklch(0.975 0.008 100); --bar:oklch(0.94 0.035 150);
+  --f-ui:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-cap:'Barlow Condensed','Arial Narrow','Helvetica Neue',sans-serif;
+  --f-mono:'Red Hat Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --f-dot:'Doto','Red Hat Mono',ui-monospace,Menlo,monospace;
+  --dock:420px; --ease:cubic-bezier(.16,1,.3,1);
+}
+:root[data-theme=night]{
+  --putty:oklch(0.33 0.016 90); --putty-lo:oklch(0.285 0.015 90); --plate:oklch(0.385 0.018 90); --plate-hi:oklch(0.44 0.02 90);
+  --line:oklch(0.50 0.02 90); --line-2:oklch(0.44 0.02 90);
+  --ink:oklch(0.93 0.02 95); --ink-2:oklch(0.80 0.025 95); --oxide-ink:oklch(0.80 0.12 40);
+  --frame:oklch(0.19 0.01 70); --frame-2:oklch(0.25 0.012 70);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:400 14px/1.4 var(--f-ui);color:var(--ink);background:var(--frame);overflow:hidden;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+::selection{background:var(--amber);color:var(--dark)}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.glass,.glass *{scrollbar-color:var(--glass-line) transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+button:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:2px solid var(--oxide);outline-offset:2px;border-radius:3px}
+#strip :focus-visible,.glass :focus-visible,#dock :focus-visible,.needs:focus-visible,#rail :focus-visible{outline-color:var(--amber)}
+h1,h2,h3,p{margin:0}
+.ic{flex:none;display:block}
+.cap{font:600 12px/1 var(--f-cap);text-transform:uppercase;letter-spacing:.07em}
+.mono{font-family:var(--f-mono);font-size:.9em}
+.dim{color:var(--ink-2)}
+.sp{flex:1}
+.trunc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* lamps */
+.lamp{flex:none;width:10px;height:10px;border-radius:50%;border:1px solid oklch(0.15 0.01 70);background:var(--white-lo)}
+.lamp.amber{background:var(--amber-lo)}.lamp.red{background:var(--red-lo)}.lamp.green{background:var(--green-lo)}
+.lamp.on.amber{background:radial-gradient(circle at 35% 30%,oklch(0.95 0.08 90),var(--amber) 55%)}
+.lamp.on.red{background:radial-gradient(circle at 35% 30%,oklch(0.85 0.1 30),var(--red) 55%)}
+.lamp.on.green{background:radial-gradient(circle at 35% 30%,oklch(0.93 0.08 150),var(--green) 55%)}
+.lamp.on.white{background:radial-gradient(circle at 35% 30%,#fff,var(--white) 55%)}
+.lamp.big{width:18px;height:18px}
+@keyframes blink{0%,55%{opacity:1}56%,100%{opacity:.35}}
+.lamp.blink{animation:blink 1.3s steps(1,end) infinite}
+@media (prefers-reduced-motion:reduce){.lamp.blink{animation:none}*{transition:none!important;animation-duration:.001s!important}}
+
+/* keys */
+.key{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--plate-hi);color:var(--ink);font:600 13px/1 var(--f-cap);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;box-shadow:inset 0 -2px 0 rgb(0 0 0/.12);transition:background .15s var(--ease),transform .08s}
+.key:hover:not(:disabled){background:var(--plate)}
+.key:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+.key.pri{background:var(--oxide);border-color:var(--oxide);color:var(--on-oxide)}
+.key.pri:hover:not(:disabled){background:var(--oxide-hi)}
+.key.lit{background:var(--amber);border-color:var(--dark);color:var(--dark)}
+.key.sq{width:28px;padding:0;justify-content:center}
+.key.sm{height:24px;padding:0 8px;font-size:12px}.key.sm.sq{width:24px;padding:0}
+.key.flat{border-color:transparent;background:none;box-shadow:none}
+.key.flat:hover:not(:disabled){background:rgb(0 0 0/.08)}
+.glass .key,#dock .key{background:var(--glass-2);border-color:var(--glass-line);color:var(--g-text);box-shadow:none}
+.glass .key:hover:not(:disabled),#dock .key:hover:not(:disabled){background:var(--glass-line)}
+.glass .key.lit,#dock .key.lit{background:var(--amber);color:var(--dark)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--plate-hi)}
+.seg button{height:26px;padding:0 9px;font:600 12.5px/1 var(--f-cap);letter-spacing:.05em;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--plate)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--putty)}
+.glass .seg{background:var(--glass-2);border-color:var(--glass-line)}.glass .seg button{border-color:var(--glass-line);color:var(--g-dim)}
+.glass .seg button:hover{background:var(--glass-line)}.glass .seg button[aria-pressed=true]{background:var(--g-text);color:var(--glass)}
+.tag{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 6px;border:1px solid var(--line);border-radius:3px;font:600 11.5px/1 var(--f-cap);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--ink-2)}
+.tag.hot{background:var(--oxide);border-color:var(--oxide);color:var(--on-oxide)}
+.tag.ok{border-color:var(--ink);color:var(--ink)}
+.field{height:28px;padding:0 9px;border:1px solid var(--line);border-radius:4px;background:var(--plate-hi);color:var(--ink);min-width:0}
+textarea.field{height:auto;padding:7px 9px;resize:vertical;line-height:1.4}
+.field::placeholder{color:var(--ink-2);opacity:1}
+.glass .field{background:var(--glass-2);border-color:var(--glass-line);color:var(--g-text)}.glass .field::placeholder{color:var(--g-dim)}
+.kbd{font:500 11px/1 var(--f-mono);padding:3px 5px;border:1px solid currentColor;border-radius:3px;opacity:.8}
+
+/* shell */
+#app{display:grid;grid-template-rows:46px 98px minmax(0,1fr);height:100vh;min-width:1080px}
+#strip{display:flex;align-items:center;gap:10px;padding:0 10px 0 0;background:var(--frame);color:var(--on-frame);min-width:0}
+.plate{align-self:stretch;display:flex;align-items:center;gap:9px;padding:0 14px;background:var(--oxide);color:var(--on-oxide)}
+.plate b{font:700 19px/1 var(--f-cap);letter-spacing:.14em;text-transform:uppercase}
+.plate span{font:500 11px/1.1 var(--f-cap);letter-spacing:.1em;text-transform:uppercase;opacity:.9}
+.stations{display:flex;gap:4px;min-width:0;flex:0 1 auto}
+.st{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--frame-line);border-radius:4px;background:var(--frame-2);color:var(--on-frame-dim);font:600 13.5px/1 var(--f-cap);letter-spacing:.05em;min-width:0;white-space:nowrap}
+.st:hover{color:var(--on-frame);border-color:var(--on-frame-dim)}
+.st[aria-current=true]{background:var(--amber);color:var(--dark);border-color:var(--amber)}
+.st .n{font:700 11px/1 var(--f-mono);padding:2px 4px;border-radius:2px;background:var(--red);color:#fff}
+.srch{display:flex;align-items:center;gap:8px;height:30px;padding:0 9px;width:230px;border:1px solid var(--frame-line);border-radius:4px;background:var(--glass);color:var(--g-dim);font-size:13px}
+.srch:hover{border-color:var(--on-frame-dim);color:var(--g-text)}
+.sw{display:flex;align-items:center;gap:7px;color:var(--on-frame-dim);font:600 11.5px/1.1 var(--f-cap);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.sw .seg{background:var(--frame-2);border-color:var(--frame-line)}.sw .seg button{height:24px;border-color:var(--frame-line);color:var(--on-frame-dim)}
+.sw .seg button:hover{background:var(--frame-line)}.sw .seg button[aria-pressed=true]{background:var(--on-frame);color:var(--frame)}
+#strip .key{background:var(--frame-2);border-color:var(--frame-line);color:var(--on-frame);box-shadow:none}
+#strip .key:hover{background:var(--frame-line)}
+#strip .key.pri{background:var(--oxide);border-color:var(--oxide)}#strip .key.pri:hover{background:var(--oxide-hi)}
+
+/* agent bank */
+#bank{display:flex;gap:8px;padding:8px 10px;background:var(--putty-lo);border-bottom:2px solid var(--frame);min-width:0}
+.bank-cap{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;color:var(--ink-2);font:600 11px/1 var(--f-cap);letter-spacing:.14em;text-transform:uppercase}
+.unit{position:relative;flex:1 1 0;min-width:0;display:grid;grid-template-rows:auto auto 1fr;gap:4px;padding:7px 9px 8px;background:var(--plate);border:1px solid var(--line);border-radius:5px}
+.unit:hover{background:var(--plate-hi)}
+.unit.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.u-top{display:flex;align-items:center;gap:7px;min-width:0}
+.lamps{display:flex;gap:4px}
+.u-state{min-width:54px}
+.unit.s-blocked .u-state{color:var(--oxide-ink)}
+.u-proj{margin-left:auto;font:600 12px/1 var(--f-cap);letter-spacing:.05em;color:var(--ink-2)}
+.u-main{display:flex;align-items:baseline;gap:7px;min-width:0;font-size:13.5px;width:100%}
+.u-main::after{content:"";position:absolute;inset:0;border-radius:5px}
+.u-main b{font-weight:700;white-space:nowrap}
+.u-read{position:relative;display:flex;align-items:center;gap:6px;height:24px;padding:0 6px 0 8px;border-radius:3px;background:var(--glass);color:var(--amber);font:500 12px/1 var(--f-mono);min-width:0;pointer-events:none}
+.unit.s-blocked .u-read{color:oklch(0.80 0.14 30)}
+.unit.s-idle .u-read{color:var(--g-dim)}
+.u-read .key{position:relative;z-index:1;pointer-events:auto;height:20px;margin-left:auto;font-size:11.5px}
+.bay{flex:0 0 132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px dashed var(--line);border-radius:5px;color:var(--ink-2);text-align:center}
+.bay:hover{background:var(--putty);color:var(--ink)}
+.needs{flex:0 0 310px;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:10px;row-gap:5px;align-items:center;padding:8px 10px;border-radius:5px;background:var(--oxide);color:var(--on-oxide);border:1px solid var(--oxide)}
+.needs:hover{background:var(--oxide-hi)}
+.needs.calm{background:var(--plate);color:var(--ink);border-color:var(--line)}
+.needs .cnt{grid-row:1/3;font:800 44px/1 var(--f-dot);letter-spacing:.02em;padding:5px 8px 3px;border-radius:3px;background:var(--glass);color:oklch(0.78 0.17 30)}
+.needs.calm .cnt{color:var(--green)}
+.needs .lamp{grid-row:1/3}
+.needs .n-h{display:flex;align-items:center;gap:6px;font:700 15px/1 var(--f-cap);letter-spacing:.1em;text-transform:uppercase}
+.needs .n-first{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;align-self:start}
+
+/* main */
+#main{display:grid;grid-template-columns:78px minmax(0,1fr) auto;min-height:0;background:var(--putty)}
+#rail{display:flex;flex-direction:column;gap:5px;padding:8px 0;background:var(--frame);overflow:auto}
+.rk{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none;height:48px;margin:0 7px;border:1px solid var(--frame-line);border-radius:4px;background:var(--frame-2);color:var(--on-frame);font:600 11.5px/1 var(--f-cap);text-transform:uppercase;letter-spacing:.06em;text-align:center}
+.rk:hover:not(:disabled){border-color:var(--on-frame-dim)}
+.rk[aria-current=page]{background:var(--amber);color:var(--dark);border-color:var(--amber)}
+.rk .bdg{position:absolute;top:3px;right:3px;min-width:15px;padding:2px 3px;border-radius:2px;background:var(--on-frame);color:var(--frame);font:700 10px/1 var(--f-mono);text-align:center}
+.rk .bdg.hot{background:var(--red);color:#fff}
+.rk[aria-current=page] .bdg{background:var(--dark);color:var(--amber)}
+.rail-cap{margin:4px 0 0;text-align:center;color:var(--on-frame-dim);font:600 10px/1 var(--f-cap);letter-spacing:.12em;text-transform:uppercase}
+#surface{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--putty)}
+.sf-head{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--plate);flex-wrap:wrap}
+.sf-title{font:700 17px/1 var(--f-cap);letter-spacing:.1em;text-transform:uppercase;margin-right:6px}
+.sf-body{flex:1;min-height:0;overflow:auto;position:relative}
+.note{padding:7px 12px;border-bottom:1px solid var(--line);background:var(--putty-lo);font-size:13px}
+.mockbar{display:flex;justify-content:flex-end;padding:5px 12px;border-top:1px dashed var(--line);background:var(--putty-lo)}
+.mock{display:flex;align-items:center;gap:6px;color:var(--ink-2);font:600 11px/1 var(--f-cap);letter-spacing:.06em;text-transform:uppercase}
+
+/* states */
+.state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:100%;min-height:260px;padding:30px;text-align:center}
+.state h3{font:700 20px/1.1 var(--f-cap);letter-spacing:.06em;text-transform:uppercase}
+.state p{max-width:46ch;color:var(--ink-2)}
+.state .row{display:flex;gap:8px;margin-top:6px}
+.state .big{width:54px;height:54px;border-radius:5px;display:grid;place-items:center;background:var(--glass);color:var(--amber)}
+.state.err .big{color:oklch(0.78 0.17 30)}
+.skel{background:var(--putty-lo);border-radius:3px;animation:skel 1.2s ease-in-out infinite alternate}
+@keyframes skel{to{opacity:.45}}
+
+/* home */
+.home{display:grid;grid-template-columns:minmax(0,1fr) 372px;height:100%;min-height:0}
+.home-l{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line)}
+.counters{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 12px 0;border-radius:5px;background:var(--glass);color:var(--g-text)}
+.counters div{display:flex;align-items:center;gap:10px;padding:10px 14px;border-right:1px solid var(--glass-line);min-width:0}
+.counters div:last-child{border:0}
+.counters b{font:800 34px/1 var(--f-dot);color:var(--amber)}
+.counters .w b{color:oklch(0.78 0.17 30)}
+.counters span{font:600 12px/1.2 var(--f-cap);letter-spacing:.07em;text-transform:uppercase;color:var(--g-dim)}
+.counters span em{display:block;font-style:normal;color:var(--g-text)}
+.racks{flex:1;min-height:0;overflow:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:8px}
+.rack{position:relative;display:grid;grid-template-columns:8px minmax(0,1.1fr) minmax(0,1fr) auto;column-gap:12px;row-gap:7px;align-items:center;padding:10px 12px 10px 0;background:var(--plate);border:1px solid var(--line);border-radius:5px}
+.rack:hover{background:var(--plate-hi)}
+.r-sw{grid-row:1/3;align-self:stretch;border-radius:4px 0 0 4px;margin:-10px 0}
+.r-name{display:flex;align-items:center;gap:8px;min-width:0}
+.r-open{font:700 18px/1.1 var(--f-ui);min-width:0}
+.r-open::after{content:"";position:absolute;inset:0}
+.r-ag{display:flex;align-items:center;gap:7px;font-size:13px;min-width:0}
+.r-act{display:flex;gap:4px;position:relative;z-index:1;align-items:center;justify-content:flex-end;min-width:196px}
+.r-path{color:var(--ink-2);font:400 12px/1.2 var(--f-mono)}
+.r-board{grid-column:3/5;display:flex;align-items:center;gap:10px;min-width:0;font-size:12.5px;color:var(--ink-2)}
+.gauge{display:flex;gap:2px;flex:none}
+.gauge i{width:9px;height:14px;border:1px solid var(--ink);border-radius:1px}
+.gauge i.done{background:var(--ink)}.gauge i.in-review{background:var(--oxide);border-color:var(--oxide)}.gauge i.in-progress{background:var(--amber)}
+table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.tb th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font:600 12px/1 var(--f-cap);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.tb td{padding:9px 10px;border-bottom:1px solid var(--line-2)}
+.tb tr.clk{cursor:pointer}.tb tr.clk:hover{background:var(--plate)}
+
+/* queue slips */
+.q-col{display:flex;flex-direction:column;min-height:0;background:var(--putty-lo)}
+.q-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--oxide);color:var(--on-oxide)}
+.q-head.calm{background:var(--plate);color:var(--ink);border-bottom:1px solid var(--line)}
+.q-head h2{font:700 16px/1 var(--f-cap);letter-spacing:.1em;text-transform:uppercase}
+.q-list{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:9px}
+.slip{background:var(--paper);color:var(--dark);border-radius:3px;padding:10px 12px 11px;border-top:3px dotted var(--putty-lo);display:flex;flex-direction:column;gap:7px}
+.slip-k{display:flex;align-items:center;gap:7px;color:var(--oxide);font:700 12px/1 var(--f-cap);letter-spacing:.08em;text-transform:uppercase}
+.slip-k .m{margin-left:auto;color:var(--dark-2);font-weight:600}
+.slip h3{font:600 15.5px/1.25 var(--f-ui)}
+.slip .def{font-size:13px;color:var(--dark-2)}
+.slip .acts{display:flex;flex-wrap:wrap;gap:6px}
+.slip .key{background:#fff;border-color:var(--dark-2);color:var(--dark)}.slip .key.pri{background:var(--oxide);border-color:var(--oxide);color:var(--on-oxide)}
+.slip .field{background:#fff;border-color:var(--dark-2);color:var(--dark);flex:1}
+.slip .field::placeholder{color:var(--dark-2)}
+#queue{position:fixed;z-index:30;top:150px;right:10px;width:460px;max-height:calc(100vh - 170px);display:none;flex-direction:column;border:2px solid var(--frame);border-radius:6px;overflow:hidden;box-shadow:0 14px 40px rgb(0 0 0/.4)}
+#queue.on{display:flex}
+
+/* board */
+.hops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px;height:100%;min-height:0}
+.hop{display:flex;flex-direction:column;min-height:0;background:var(--putty-lo);border:1px solid var(--line);border-radius:5px}
+.hop.over{border-color:var(--ink);background:var(--line-2)}
+.hop-h{display:flex;align-items:center;gap:7px;padding:8px 9px;border-bottom:1px solid var(--line)}
+.hop-h b{font:700 14px/1 var(--f-cap);letter-spacing:.09em;text-transform:uppercase}
+.hop-h .c{margin-left:auto;font:800 17px/1 var(--f-dot);padding:3px 5px 2px;border-radius:2px;background:var(--glass);color:var(--amber)}
+.hop-b{flex:1;min-height:0;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:7px}
+.hop-e{padding:14px 8px;text-align:center;color:var(--ink-2);font-size:13px;border:1px dashed var(--line);border-radius:4px}
+.pc{position:relative;display:flex;flex-direction:column;gap:5px;width:100%;padding:8px 9px 7px 11px;background:var(--card);color:var(--dark);clip-path:polygon(12px 0,100% 0,100% 100%,0 100%,0 12px);border-radius:0 3px 3px 3px;cursor:grab}
+.pc:hover{background:oklch(0.945 0.045 88)}
+.pc.sel{background:#fff}
+.pc.done{background:var(--card-2)}
+.pc-top{display:flex;align-items:center;gap:6px;padding-left:6px;font:500 12px/1 var(--f-mono);color:var(--dark-2)}
+.pc-top .who{margin-left:auto;display:flex;align-items:center;gap:5px;font:600 12px/1 var(--f-cap);letter-spacing:.04em;color:var(--dark)}
+.pc-t{font:600 14px/1.25 var(--f-ui)}
+.pc-chips{display:flex;flex-wrap:wrap;gap:4px}
+.pc .tag{border-color:var(--dark-2);color:var(--dark-2);height:18px;font-size:11px}
+.pc .tag.hot{color:var(--on-oxide);border-color:var(--oxide)}
+.punch{display:flex;gap:3px;padding-top:2px}
+.punch i{width:4px;height:8px;border-radius:1px;background:rgb(0 0 0/.09)}
+.punch i.p{background:var(--dark)}
+.drawer{position:absolute;z-index:5;top:0;right:0;bottom:0;width:min(420px,92%);display:flex;flex-direction:column;background:var(--plate);border-left:2px solid var(--frame);box-shadow:-12px 0 30px rgb(0 0 0/.2)}
+.dr-h{display:flex;align-items:flex-start;gap:8px;padding:12px;background:var(--card);color:var(--dark)}
+.dr-h h3{font:700 18px/1.2 var(--f-ui)}
+.dr-h .key{background:#fff;border-color:var(--dark-2);color:var(--dark)}
+.dr-b{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:14px;font-size:14px}
+.dr-b h4{margin:0 0 5px;font:700 12.5px/1 var(--f-cap);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}
+.dr-b ul{margin:0;padding-left:18px}.dr-b li{margin:2px 0}
+.ev{display:flex;align-items:center;gap:7px;padding:5px 0;border-bottom:1px solid var(--line-2);font:400 12.5px/1.2 var(--f-mono)}
+
+/* glass code */
+.glass{background:var(--glass);color:var(--g-text)}
+.code{font:400 12.5px/1.6 var(--f-mono);padding:8px 0;counter-reset:ln;outline:0;min-height:100%;white-space:pre;tab-size:2}
+.code>div{counter-increment:ln;padding:0 14px 0 0}
+.code>div::before{content:counter(ln);display:inline-block;width:44px;padding-right:12px;text-align:right;color:oklch(0.52 0.015 100);user-select:none}
+.code i,.df i{font-style:normal}
+.code .k,.df .k{color:oklch(0.80 0.11 60)}.code .s,.df .s{color:oklch(0.82 0.1 140)}.code .c,.df .c{color:var(--g-dim)}.code .n,.df .n{color:oklch(0.80 0.09 220)}
+.df{font:400 12.5px/1.6 var(--f-mono);padding:8px 0;white-space:pre;min-width:max-content}
+.df-r{display:grid;grid-template-columns:40px 40px 20px 1fr;padding-right:14px}
+.df-r>span:nth-child(-n+2){text-align:right;padding-right:8px;color:oklch(0.52 0.015 100);user-select:none}
+.df-r .sg{text-align:center;font-weight:700}
+.df-r.add{background:oklch(0.27 0.05 150)}.df-r.add .sg{color:var(--green)}
+.df-r.del{background:oklch(0.27 0.06 28)}.df-r.del .sg{color:oklch(0.78 0.17 30)}
+.df-r.hunk{color:var(--g-dim);background:var(--glass-2);grid-template-columns:1fr;padding:1px 14px}
+.df-sbs{display:grid;grid-template-columns:1fr 1fr;min-width:0}
+.df-sbs>div{overflow:auto;min-width:0}.df-sbs>div:first-child{border-right:1px solid var(--glass-line)}
+.df-sbs .df-r{grid-template-columns:40px 20px 1fr}.df-sbs .df-r>span:nth-child(2){text-align:center;padding:0}
+.df-sbs .df-r.pad{background:var(--glass-2)}
+.g-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:36px;padding:4px 10px;background:var(--glass-2);border-bottom:1px solid var(--glass-line);color:var(--g-dim);font-size:12.5px}
+.g-bar b{color:var(--g-text);font-weight:500}
+.g-bar .seg,.g-bar .key{flex:none}.g-bar>.trunc{min-width:140px}
+
+/* files */
+.files{display:grid;grid-template-columns:238px minmax(0,1fr);height:100%;min-height:0}
+.side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--plate)}
+.side-top{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.side-b{flex:1;min-height:0;overflow:auto;padding:6px 0}
+.tn{display:flex;align-items:center;gap:6px;width:100%;height:26px;padding-right:8px;font-size:13.5px}
+.tn:hover{background:var(--putty)}
+.tn[aria-current=true]{background:var(--ink);color:var(--putty)}
+.gs{margin-left:auto;font:700 11px/1 var(--f-mono)}
+.side-h{padding:8px 10px 4px;color:var(--ink-2)}
+.hit{display:block;width:100%;padding:4px 10px;font:400 12px/1.4 var(--f-mono)}
+.hit:hover{background:var(--putty)}.hit b{display:block;font:600 12.5px/1.3 var(--f-ui)}
+.ed{display:flex;flex-direction:column;min-width:0;min-height:0}
+.tabs{display:flex;align-items:flex-end;gap:2px;padding:6px 8px 0;background:var(--putty-lo);border-bottom:1px solid var(--frame);overflow:auto}
+.tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 4px 0 10px;border:1px solid var(--line);border-bottom:0;border-radius:4px 4px 0 0;background:var(--plate);font-size:13px;white-space:nowrap}
+.tab[aria-selected=true]{background:var(--glass);color:var(--g-text);border-color:var(--frame)}
+.tab .udot{width:7px;height:7px;border-radius:50%;background:var(--amber)}
+.ed-body{flex:1;min-height:0;overflow:auto}
+.probs{flex:none;max-height:42%;display:flex;flex-direction:column;border-top:2px solid var(--frame);background:var(--plate)}
+.probs-b{overflow:auto;padding:6px 10px;font-size:13px}
+.prob{display:flex;gap:8px;align-items:baseline;width:100%;padding:4px 0}
+.prob:hover{text-decoration:underline}
+
+/* browser */
+.br-bar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--plate);border-bottom:1px solid var(--line)}
+.br-view{flex:1;min-height:0;overflow:auto;background:#fff;color:#1d1d1f}
+.br-con{flex:none;max-height:36%;overflow:auto;font:400 12px/1.6 var(--f-mono);padding:6px 12px;border-top:2px solid var(--frame)}
+.br-con .e{color:oklch(0.78 0.17 30)}.br-con .w{color:var(--amber)}
+.pg{font:400 15px/1.5 system-ui,sans-serif;padding:26px 34px;max-width:860px;transform-origin:0 0}
+.pg h1{font-size:26px;margin-bottom:4px}.pg .sub{color:#666;margin-bottom:18px}
+.pg-nav{display:flex;gap:18px;padding-bottom:12px;margin-bottom:20px;border-bottom:1px solid #ddd;font-weight:600}
+.pg-row{display:flex;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid #eee}
+.pg-row b{flex:1}.pg-btn{padding:6px 12px;border-radius:6px;background:#1d6b4f;color:#fff;font-weight:600;font-size:13px}
+.pg-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.pg-cards div{border:1px solid #ddd;border-radius:10px;padding:16px}
+.pg-cards strong{display:block;font-size:24px;margin:6px 0}
+
+/* review fanfold */
+.rv{display:grid;grid-template-columns:230px minmax(0,1fr);height:100%;min-height:0}
+.rv.nolist{grid-template-columns:minmax(0,1fr)}
+.rv-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.rv-scroll{flex:1;min-height:0;overflow:auto;padding:0 20px;background:var(--putty)}
+.fan{position:relative;max-width:800px;margin:0 auto;padding:30px 62px 40px;background:var(--paper) repeating-linear-gradient(to bottom,transparent 0 52px,var(--bar) 52px 104px);color:var(--dark);font:400 15.5px/26px var(--f-ui);min-height:100%}
+.fan::before,.fan::after{content:"";position:absolute;top:0;bottom:0;width:30px;background:radial-gradient(circle,var(--putty) 0 4.5px,transparent 5px) center top/30px 26px repeat-y}
+.fan::before{left:0;border-right:1px dashed oklch(0.75 0.02 100)}.fan::after{right:0;border-left:1px dashed oklch(0.75 0.02 100)}
+.fan-top{display:flex;align-items:center;gap:8px;font:500 12px/26px var(--f-mono);color:var(--dark-2)}
+.fan h1{font:700 30px/52px var(--f-cap);letter-spacing:.04em;text-transform:uppercase;text-wrap:balance}
+.fan h2{font:700 19px/26px var(--f-cap);letter-spacing:.07em;text-transform:uppercase;margin-top:26px;display:flex;align-items:center;gap:8px}
+.fan h2 .key{margin-left:auto}
+.fan p,.fan ul{margin:0;max-width:68ch}.fan ul{padding-left:20px}
+.fan .key{background:#fff;border-color:var(--dark-2);color:var(--dark)}.fan .key.pri{background:var(--oxide);border-color:var(--oxide);color:var(--on-oxide)}
+.fan .field{background:#fff;border-color:var(--dark-2);color:var(--dark)}.fan .field::placeholder{color:var(--dark-2)}
+.cmt{margin:6px 0;padding:6px 10px;background:oklch(0.93 0.09 95);border-radius:3px;font-size:14px;line-height:1.4;display:flex;gap:8px;align-items:flex-start}
+.stub{margin:26px -32px 0;padding:14px 32px 16px;background:var(--card);border-top:2px dashed var(--dark-2);border-bottom:2px dashed var(--dark-2);line-height:1.4}
+.stub-k{display:flex;align-items:center;gap:8px;color:var(--oxide);font:700 12.5px/1 var(--f-cap);letter-spacing:.09em;text-transform:uppercase;margin-bottom:6px}
+.stub-k .done{margin-left:auto;color:var(--dark);display:flex;gap:4px;align-items:center}
+.stub h3{font:600 17px/1.3 var(--f-ui);margin-bottom:9px}
+.opt{display:flex;gap:9px;align-items:flex-start;width:100%;padding:8px 10px;margin-top:5px;border:1px solid var(--dark-2);border-radius:4px;background:oklch(0.96 0.03 88)}
+.opt:hover{background:#fff}
+.opt[aria-checked=true]{background:#fff;border-color:var(--dark);box-shadow:inset 0 0 0 1px var(--dark)}
+.opt .rd{flex:none;width:15px;height:15px;margin-top:2px;border:1.5px solid var(--dark);border-radius:50%;display:grid;place-items:center}
+.opt[aria-checked=true] .rd::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--oxide)}
+.opt b{display:block;font-weight:600}.opt small{font-size:13px;color:var(--dark-2)}
+.opt .tag{margin-left:auto;flex:none}
+.stamp{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:2px solid var(--oxide);border-radius:3px;color:var(--oxide);font:700 15px/1 var(--f-cap);letter-spacing:.14em;text-transform:uppercase;transform:rotate(-3deg)}
+.rv-foot{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--plate);border-top:2px solid var(--frame);flex-wrap:wrap}
+.pl{display:flex;flex-direction:column;gap:3px;width:100%;padding:8px 10px;border-bottom:1px solid var(--line-2)}
+.pl:hover{background:var(--putty)}.pl[aria-current=true]{background:var(--ink);color:var(--putty)}
+.pl b{font-weight:600;font-size:13.5px}.pl span{font-size:12px;opacity:.85}
+
+/* artifacts */
+.arts{display:grid;grid-template-columns:300px minmax(0,1fr);height:100%;min-height:0}
+.ar-row{display:flex;align-items:center;gap:7px;width:100%;padding:5px 10px;font-size:13.5px}
+.ar-row:hover{background:var(--putty)}.ar-row[aria-current=true]{background:var(--ink);color:var(--putty)}
+.ar-row .age{margin-left:auto;font:400 11.5px/1 var(--f-mono);opacity:.8;white-space:nowrap}
+.ar-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:8px 10px}
+.ar-tile{display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid var(--line);border-radius:4px;background:var(--plate-hi);font-size:12.5px;min-width:0}
+.ar-tile[aria-current=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.ar-tile .th{height:54px;border-radius:2px;background:var(--glass);color:var(--amber);display:grid;place-items:center}
+.ar-view{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ar-stage{flex:1;min-height:0;overflow:auto;background:var(--putty-lo);padding:14px}
+.shot{background:#fff;color:#1d1d1f;border:1px solid var(--frame);overflow:hidden}
+.vid-bar{display:flex;align-items:center;gap:10px;padding:8px 10px;font:500 12px/1 var(--f-mono)}
+.vid-tr{flex:1;height:6px;border-radius:3px;background:var(--glass-line);overflow:hidden}
+.vid-tr i{display:block;height:100%;width:28%;background:var(--amber)}
+.vid.playing .vid-tr i{animation:vid 8s linear forwards}
+@keyframes vid{to{width:100%}}
+.doc{max-width:70ch;background:var(--paper);color:var(--dark);padding:22px 28px;font-size:15px;line-height:1.55}
+.doc h1{font:700 22px/1.2 var(--f-cap);letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+.doc pre{font:400 12.5px/1.6 var(--f-mono);margin:0;white-space:pre-wrap}
+
+/* source control */
+.sc{display:grid;grid-template-columns:340px minmax(0,1fr);height:100%;min-height:0}
+.sc-l{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--plate)}
+.sc-box{padding:10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
+.sc-sec{display:flex;align-items:center;gap:7px;padding:9px 10px 4px;color:var(--ink-2)}
+.sc-f{display:flex;align-items:center;gap:7px;padding:0 6px 0 10px;height:28px;font-size:13px}
+.sc-f:hover{background:var(--putty)}.sc-f.cur{background:var(--ink);color:var(--putty)}
+.sc-f button.nm{flex:1;min-width:0;display:flex;gap:7px;align-items:center;height:100%}
+.sc-f.cur .key{color:var(--ink)}
+.cm{display:flex;gap:8px;padding:5px 10px;font-size:13px}.cm .mono{color:var(--ink-2)}
+
+/* what changed, try it */
+.rows{max-width:900px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ch{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 12px;background:var(--plate);border:1px solid var(--line);border-radius:4px}
+.ch.new{border-color:var(--ink)}
+.ch p{font-size:14.5px}.ch small{display:block;margin-top:3px;font-size:12.5px;color:var(--ink-2)}
+.hd{display:grid;grid-template-columns:150px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line-2);font-size:13.5px}
+.grp{background:var(--plate);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
+.grp-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+
+/* dock */
+#dock{width:var(--dock);display:flex;flex-direction:column;min-height:0;background:var(--glass);color:var(--g-text);border-left:2px solid var(--frame)}
+#dock.fold{width:34px}
+#dock.none{display:none}
+.dk-rail{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:10px;color:var(--g-dim);width:100%}
+.dk-rail span{writing-mode:vertical-rl;font:600 12px/1 var(--f-cap);letter-spacing:.14em;text-transform:uppercase}
+.dk-h{display:flex;align-items:center;gap:6px;padding:7px 8px 0;background:var(--frame);border-bottom:1px solid var(--glass-line)}
+.dk-tabs{display:flex;gap:2px;min-width:0;overflow:auto;flex:1;align-self:flex-end}
+.dk-tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 9px;border:1px solid var(--frame-line);border-bottom:0;border-radius:4px 4px 0 0;background:var(--frame-2);color:var(--on-frame-dim);font:500 12px/1 var(--f-mono);white-space:nowrap}
+.dk-tab[aria-selected=true]{background:var(--glass);color:var(--g-text)}
+.dk-h .key{margin-bottom:5px}
+.dk-info{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 10px;border-bottom:1px solid var(--glass-line);font-size:12.5px;color:var(--g-dim)}
+.dk-info b{color:var(--g-text);font-weight:600}
+.dk-out{flex:1;min-height:0;overflow:auto;padding:10px 12px;font:400 12.5px/1.6 var(--f-mono);white-space:pre-wrap;word-break:break-word}
+.dk-out .d{color:var(--g-dim)}.dk-out .a{color:var(--amber)}.dk-out .g{color:var(--green)}.dk-out .r{color:oklch(0.78 0.17 30)}.dk-out .u{color:oklch(0.82 0.09 220)}
+.dk-ask{margin:8px 0;padding:9px 10px;border:1px solid oklch(0.55 0.15 30);border-radius:4px;white-space:normal;font-family:var(--f-ui);font-size:13.5px;display:flex;flex-direction:column;gap:7px}
+.dk-ask .acts{display:flex;gap:6px;flex-wrap:wrap}
+.dk-in{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--glass-line);font:400 12.5px/1 var(--f-mono)}
+.dk-in input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--g-text);font:inherit;caret-color:var(--amber)}
+.dk-in:focus-within{background:var(--glass-2)}
+.dk-f{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--glass-line);font-size:12px;color:var(--g-dim)}
+.dk-keys{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;padding:8px 10px;border-top:1px solid var(--glass-line);font-size:12.5px;color:var(--g-dim)}
+
+/* dialogs, palette, toast */
+dialog{border:0;padding:0;background:var(--plate);color:var(--ink);width:min(640px,92vw);max-height:86vh;border-radius:6px;box-shadow:0 18px 50px rgb(0 0 0/.45);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:oklch(0.15 0.01 70/.6)}
+.dg-h{display:flex;align-items:center;gap:9px;padding:11px 14px;background:var(--oxide);color:var(--on-oxide)}
+.dg-h h2{flex:1;font:700 17px/1 var(--f-cap);letter-spacing:.1em;text-transform:uppercase}
+.dg-b{padding:14px;display:flex;flex-direction:column;gap:14px;overflow:auto;font-size:14px}
+.dg-f{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.fl{display:flex;flex-direction:column;gap:5px}
+.fl>.cap{color:var(--ink-2)}
+.picks{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.pick{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--plate-hi);min-width:0}
+.pick[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pick b{display:block;font-weight:600}.pick small{font-size:12.5px;color:var(--ink-2)}
+.pick input{margin-top:3px;accent-color:var(--oxide)}
+.flist{font:400 12.5px/1.7 var(--f-mono);padding:8px 10px;border-radius:4px;max-height:130px;overflow:auto}
+#pal{width:min(640px,92vw);margin-top:12vh;background:var(--glass);color:var(--g-text);border:2px solid var(--frame)}
+.pal-in{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--glass-line);color:var(--amber)}
+.pal-in input{flex:1;background:none;border:0;outline:0;color:var(--g-text);font:400 15px/1 var(--f-mono);caret-color:var(--amber)}
+.pal-in input::placeholder{color:var(--g-dim)}
+.pal-l{overflow:auto;max-height:52vh;padding:6px 0}
+.pal-g{padding:8px 14px 3px;color:var(--g-dim)}
+.pal-i{display:flex;align-items:center;gap:10px;width:100%;padding:7px 14px;font-size:14px}
+.pal-i small{margin-left:auto;color:var(--g-dim);font:400 12px/1 var(--f-mono)}
+.pal-i[aria-selected=true]{background:var(--amber);color:var(--dark)}.pal-i[aria-selected=true] small{color:var(--dark)}
+#toast{position:fixed;z-index:60;left:92px;bottom:14px;display:none;align-items:center;gap:9px;max-width:520px;padding:9px 12px;background:var(--paper);color:var(--dark);border-radius:3px;border-top:3px dotted var(--putty-lo);font:500 13px/1.3 var(--f-mono);box-shadow:0 8px 24px rgb(0 0 0/.3)}
+#toast.on{display:flex}
+#toast.warn{color:var(--oxide)}
+#toast .key{background:#fff;border-color:var(--dark-2);color:var(--dark)}
+
+@media (max-height:780px){.rk{height:40px;gap:1px;line-height:.95}.rk .ic{width:14px;height:14px}#rail{gap:4px;padding:6px 0}}
+@media (max-width:1320px){
+  :root{--dock:340px}
+  .needs{flex-basis:250px}.needs .cnt{font-size:36px}
+  .bay{display:none}
+  .srch{width:auto}.srch .t{display:none}
+  #strip .l{display:none}
+  .plate span{display:none}
+  .home{grid-template-columns:minmax(0,1fr) 320px}
+  .files{grid-template-columns:200px minmax(0,1fr)}
+  .rv{grid-template-columns:190px minmax(0,1fr)}
+  .arts{grid-template-columns:240px minmax(0,1fr)}
+  .sc{grid-template-columns:280px minmax(0,1fr)}
+  .fan{padding:26px 46px 34px}.stub{margin:26px -16px 0;padding:14px 16px 16px}
+  .hops{gap:6px;padding:8px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="strip"></header>
+  <section id="bank" aria-label="Agent bank: one unit for each running agent"></section>
+  <div id="main">
+    <nav id="rail" aria-label="Features"></nav>
+    <main id="surface"></main>
+    <aside id="dock" aria-label="Terminal"></aside>
+  </div>
+</div>
+<div id="queue" role="region" aria-label="Needs you queue"></div>
+<dialog id="dlg"></dialog>
+<dialog id="pal" aria-label="Command palette"></dialog>
+<div id="toast" role="status"></div>
+<script>
+/* Harness - Operator console. A clickable mock. All data here is invented test data. */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ICONS={
+board:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
+file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+review:'<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16l1.5 1.5L14 14"/>',
+art:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 16l5-5 4 4 3-3 6 5"/><circle cx="15.5" cy="9.5" r="1.3"/>',
+branch:'<circle cx="7" cy="5" r="2"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="8" r="2"/><path d="M7 7v10M17 10c0 4-10 2-10 6"/>',
+pulse:'<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+keyi:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-8M16 7l3 3"/>',
+bolt:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+reload:'<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/>',
+plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+x:'<path d="M6 6l12 12M18 6L6 18"/>', chev:'<path d="M9 6l6 6-6 6"/>', down:'<path d="M6 9l6 6 6-6"/>', back:'<path d="M15 6l-6 6 6 6"/>', up:'<path d="M6 15l6-6 6 6"/>',
+folder:'<path d="M3 6h6l2 2h10v11H3z"/>', check:'<path d="M5 12l5 5 9-10"/>',
+warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+term:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+moon:'<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+outline:'<path d="M4 6h4M10 6h10M7 12h3M12 12h8M7 18h3M12 18h8"/>',
+list:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+grid:'<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>',
+eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+copy:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/>',
+play:'<path d="M7 4l13 8-13 8z"/>', trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+foldr:'<path d="M20 4v16M4 12h11M11 8l4 4-4 4"/>', foldl:'<path d="M4 4v16M20 12H9M13 8l-4 4 4 4"/>',
+agent:'<rect x="5" y="8" width="14" height="11" rx="1"/><path d="M12 8V4M9 13v2M15 13v2"/>',
+comment:'<path d="M4 5h16v11H10l-4 4v-4H4z"/>', send:'<path d="M4 12l16-8-6 16-3-6z"/>',
+film:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 9l5 3-5 3z"/>'
+};
+const ic=(n,s=16)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
+
+/* ---------- test data ---------- */
+const LATEST=67;
+const P=[
+ {id:'lunch',name:'lunch-app',path:'~/Projects/lunch-app',kind:'Develop',color:'oklch(0.55 0.15 32)',ver:67,next:'F015'},
+ {id:'ledger',name:'ledger-sync',path:'~/Projects/ledger-sync',kind:'Finance',color:'oklch(0.55 0.1 200)',ver:61,next:'C008'},
+ {id:'q3',name:'q3-launch',path:'~/Work/q3-launch',kind:'Market',color:'oklch(0.68 0.13 90)',ver:67,next:'M022'},
+ {id:'hire',name:'hiring-loop',path:'~/Work/hiring-loop',kind:'People',color:'oklch(0.5 0.11 300)',ver:67}
+];
+const STATUS=[['todo','To do'],['in-progress','In progress'],['in-review','In review'],['done','Done']];
+const SL=Object.fromEntries(STATUS);
+const MS={lunch:{M1:{title:'Take an order',about:'A person picks dishes from today\'s menu and sees the correct total. Runs end to end: npm run dev, then open /order.'},M2:{title:'Come back and reorder',about:'A person sees past lunches and orders one of them again with one click.'}}};
+const T={
+ lunch:[
+  {id:'F011',title:'Menu page lists today\'s dishes',st:'done',ms:'M1',body:'The menu page reads the dishes of the day from the API and lists them with a price.',done:['The page lists each dish of today','A dish with no price does not show'],ev:['.factory/artifacts/F011-menu.png']},
+  {id:'F012',title:'Add a dish to the order',st:'done',ms:'M1',body:'A press on a dish adds it to the order. A second press adds one more.',done:['The order shows the dish and its count']},
+  {id:'F013',title:'Order total with tax',st:'in-review',ms:'M1',body:'The order shows a total. The total includes 15% tax and has 2 decimals.',done:['An order of 10.00 shows 11.50','An empty order shows 0.00'],ev:['.factory/artifacts/F013-total-with-tax.png','.factory/artifacts/F013-checks.log']},
+  {id:'F014',title:'Order history page',st:'in-progress',ms:'M2',by:'lunch:s1',body:'A person opens Order history and sees past lunches, newest first, with a filter for week, month and all.',done:['The list shows date, dishes and total','The filter changes the list','An empty period shows a clear message'],ev:['.factory/artifacts/F014-order-history-mock.html']},
+  {id:'F016',title:'New logo on the home page',st:'in-progress',ms:'M2',by:'lunch:s2',body:'The home page shows the new logo from the brand folder.',done:['The home page shows the logo at 2 sizes']},
+  {id:'F015',title:'Reorder a past lunch with one click',st:'todo',ms:'M2',waits:['F014'],body:'Each line of the order history has a Reorder button. It makes a new order with the same dishes.',done:['Reorder opens the order with the same dishes']},
+  {id:'F017',title:'Email a receipt after payment',st:'todo',ms:'M2',body:'After payment the person gets a receipt by email.',done:['The email lists dishes, tax and total']},
+  {id:'B004',title:'Total shows NaN for an empty order',st:'todo',limit:true,body:'Open /order with no dish. The total reads NaN. It must read 0.00.',done:['An empty order shows 0.00']}
+ ],
+ ledger:[
+  {id:'C003',title:'Read bank export files',st:'done',body:'The tool reads the CSV export of the bank.',done:['A 2,000-line file reads in under 2 seconds']},
+  {id:'C005',title:'CSV import rejects bad dates',st:'in-review',body:'A line with a date that does not exist is rejected, and the report names the line.',done:['31 February is rejected with its line number'],ev:['.factory/artifacts/C005-import-report.md']},
+  {id:'C007',title:'Match bank lines to invoices',st:'in-progress',by:'ledger:s1',body:'Each bank line gets the invoice with the same amount and reference.',done:['214 of 214 test lines match']},
+  {id:'C008',title:'Monthly close report',st:'todo',waits:['C007'],body:'One page that shows matched, unmatched and disputed lines for the month.',done:['The report totals equal the bank statement']}
+ ],
+ q3:[
+  {id:'M019',title:'Competitor price table',st:'done',body:'A table of 5 competitors and their prices.',done:['Each price has a source link']},
+  {id:'M021',title:'Pricing page draft',st:'in-review',body:'A first draft of the pricing page with 3 plans.',done:['The page shows 3 plans and 1 clear button']},
+  {id:'M022',title:'Launch email, three versions',st:'todo',body:'Three versions of the launch email for a test.',done:['Each version has a different subject line']}
+ ],
+ hire:[]
+};
+const STATE={working:'Working',blocked:'Waits on you',idle:'Idle'};
+const AG=[
+ {id:'lunch:s1',pid:'lunch',sid:'s1',name:'claude · 1',tool:'Claude Code',state:'working',ticket:'F014',line:'Editing src/orders/history.tsx'},
+ {id:'lunch:s2',pid:'lunch',sid:'s2',name:'codex · 2',tool:'Codex',state:'blocked',ticket:'F016',line:'Asks: which logo goes on the home page?'},
+ {id:'ledger:s1',pid:'ledger',sid:'s1',name:'claude · 1',tool:'Claude Code',state:'working',ticket:'C007',line:'Matches 214 bank lines to invoices'}
+];
+const SESS={lunch:[{sid:'s1',label:'claude · 1'},{sid:'s2',label:'codex · 2'},{sid:'sh',label:'shell'}],ledger:[{sid:'s1',label:'claude · 1'},{sid:'sh',label:'shell'}],q3:[{sid:'sh',label:'shell'}],hire:[]};
+const LOG={
+ 'lunch:s1':[['d','claude code - session 1 - lunch-app'],['u','> ./factory start F014'],['','F014 Order history page is yours.'],['a','Read src/orders/api.ts'],['a','Read src/orders/total.ts'],['','I add a filter for week, month and all. The list shows date, dishes and total.'],['a','Edit src/orders/history.tsx  +11 -2'],['a','Edit src/orders/total.ts  +3 -2'],['a','Write test/total.test.ts  +18'],['g','npm test -- total   3 passed']],
+ 'lunch:s2':[['d','codex - session 2 - lunch-app'],['u','> ./factory start F016'],['','F016 New logo on the home page is yours.'],['a','Read src/home/Logo.tsx'],['a','Write public/logo-new.svg'],['r','I found 2 logo files in the brand folder. I need your answer to continue.']],
+ 'lunch:sh':[['d','zsh - ~/Projects/lunch-app'],['u','$ npm run dev'],['','  VITE v5.4  ready in 412 ms'],['g','  Local:   http://localhost:5173/']],
+ 'ledger:s1':[['d','claude code - session 1 - ledger-sync'],['u','> ./factory start C007'],['','C007 Match bank lines to invoices is yours.'],['a','Read data/bank-2026-10.csv  214 lines'],['a','Edit src/match.py  +42 -6'],['','198 of 214 lines match. I look at the 16 lines that are left.']],
+ 'ledger:sh':[['d','zsh - ~/Projects/ledger-sync']],
+ 'q3:sh':[['d','zsh - ~/Work/q3-launch'],['u','$ npx serve site -l 4321'],['g','  Serving on http://localhost:4321']]
+};
+const FEED={
+ 'lunch:s1':[['a','Edit src/orders/history.tsx  +4','Adds the empty-period message'],['g','npm test -- history   5 passed','Runs the history tests: 5 passed'],['a','Read src/orders/api.ts','Checks the date range of the API'],['','The filter works for week and month. I check the "all" range next.','Checks the "all" range of the filter']],
+ 'ledger:s1':[['a','Edit src/match.py  +8 -1','Matches lines with a short reference'],['','206 of 214 lines match.','206 of 214 bank lines match'],['a','Read data/invoices-2026-10.csv','Reads the October invoices'],['','210 of 214 lines match.','210 of 214 bank lines match']]
+};
+let ATT=[
+ {id:'a1',kind:'blocked',pid:'lunch',aid:'lunch:s2',ticket:'F016',title:'Which logo goes on the home page?',def:'Keep the old logo',opts:['Keep the old logo','Use the new logo']},
+ {id:'a2',kind:'plan',pid:'lunch',plan:'p2',title:'Plan ready for review: Order history page',def:'2 answer cards wait for you. The agent starts when you approve.'},
+ {id:'a3',kind:'ready',pid:'q3',ticket:'M021',title:'Ready to try: Pricing page draft',def:'The page runs at localhost:4321/pricing',url:'localhost:4321/pricing'},
+ {id:'a4',kind:'review',pid:'lunch',ticket:'F013',title:'Order total with tax',def:'All 3 checks passed. 2 evidence files.'},
+ {id:'a5',kind:'review',pid:'ledger',ticket:'C005',title:'CSV import rejects bad dates',def:'All checks passed. 1 evidence file.'}
+];
+const PLANS={lunch:[
+ {id:'p2',title:'Order history page',path:'.factory/plans/M2-order-history.md',status:'waiting',when:'12 minutes ago',by:'claude · 1',
+  secs:[
+   {h:'Goal',html:'<p>A person opens Order history and sees each past lunch: the date, the dishes and the total. The newest lunch is first. One click on a filter shows this week, this month or all lunches.</p>'},
+   {h:'What I build',html:'<ul><li>A new page at /history with the list and the filter.</li><li>A date range on the orders API, so the page loads only what it shows.</li><li>A clear message when a period has no lunches.</li><li>Tests for the total of each line, with tax.</li></ul>'},
+   {h:'What I do not build',html:'<p>No export to a file. No search by dish. These are separate tickets if you want them.</p>'},
+   {h:'How you check it',html:'<p>Start the app with npm run dev. Sign in as sam@lunch.test. Open /history. You see 6 past lunches. Press Week: you see 2.</p>'}],
+  qs:[
+   {id:'q1',prompt:'How many past lunches does the page load at first?',opts:[['The last 30 days','Fast, and enough for most people.',true],['All lunches','Simple, but slow after a year of orders.'],['The last 10 lunches','Fastest, but the month filter needs a second load.']]},
+   {id:'q2',prompt:'Where does the Order history link go in the app?',opts:[['In the top menu, next to Menu and Order','One click from each page.',true],['On the order page only','Keeps the top menu short.']]}]},
+ {id:'p1',title:'Take an order',path:'.factory/plans/M1-take-an-order.md',status:'approved',when:'2 days ago',by:'claude · 1',
+  secs:[{h:'Goal',html:'<p>A person picks dishes from the menu of today and sees the correct total with tax.</p>'},{h:'What I build',html:'<ul><li>The menu page.</li><li>The order with a count for each dish.</li><li>The total with 15% tax.</li></ul>'}],
+  qs:[{id:'q1',prompt:'Which tax rate does the total use?',opts:[['15%','The rate of the lunch service.',true],['10%','The old rate.']],fixed:0}]}
+]};
+const FS={lunch:{
+ 'AGENTS.md':{text:`# Working Agreement\n\n- Work to the session goal.\n- Run the checks before you say a ticket is done.\n- Ask one batch of questions, then continue.`},
+ '.factory/project.md':{text:`# Project rules\n\n- Start the app: npm run dev\n- Checks: npm test, then npm run lint\n- Staging: lunch-staging.example.test`},
+ '.factory/verify.md':{text:`# Verify\n\n## Recipe\n- Start the app: npm run dev\n- App url: http://localhost:5173\n- Test account: sam@lunch.test\n\n## Feature map\n- Menu: /menu\n- Order: /order\n- Order history: /history`},
+ '.factory/plans/M2-order-history.md':{text:`# Order history page\n\n## Goal\nA person opens Order history and sees each past lunch.\n\n## What I build\n- A new page at /history\n- A date range on the orders API\n- A clear message for an empty period`},
+ 'src/orders/history.tsx':{st:'M',by:'lunch:s1',text:`import { useState } from 'react'
+import { listOrders } from './api'
+import { total } from './total'
+
+type Range = 'week' | 'month' | 'all'
+
+export function OrderHistory() {
+  const [range, setRange] = useState<Range>('month')
+  const orders = listOrders(range)
+
+  if (orders.length === 0) {
+    return <p className="empty">No lunches in this period yet.</p>
+  }
+
+  return (
+    <section>
+      <RangePicker value={range} onChange={setRange} />
+      <ul>
+        {orders.map((o) => (
+          <li key={o.id}>
+            <time>{o.date}</time>
+            <span>{o.dishes.join(', ')}</span>
+            <b>{total(o.lines)}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}`,diff:[`@@ -1,9 +1,17 @@ order history`,` import { useState } from 'react'`,` import { listOrders } from './api'`,`+import { total } from './total'`,` `,`+type Range = 'week' | 'month' | 'all'`,`+`,` export function OrderHistory() {`,`-  const orders = listOrders('all')`,`+  const [range, setRange] = useState<Range>('month')`,`+  const orders = listOrders(range)`,`+`,`+  if (orders.length === 0) {`,`+    return <p className="empty">No lunches in this period yet.</p>`,`+  }`,` `,`   return (`,`     <section>`,`+      <RangePicker value={range} onChange={setRange} />`,`       <ul>`,`@@ -14,7 +22,7 @@ order line`,`             <time>{o.date}</time>`,`             <span>{o.dishes.join(', ')}</span>`,`-            <b>{o.amount}</b>`,`+            <b>{total(o.lines)}</b>`,`           </li>`]},
+ 'src/orders/total.ts':{st:'M',by:'lunch:s1',text:`import type { Line } from './api'
+
+const TAX = 0.15
+
+// The total of an order, with tax, at 2 decimals.
+export function total(lines: Line[]): number {
+  if (lines.length === 0) return 0
+  const net = lines.reduce((sum, l) => sum + l.price * l.count, 0)
+  return round(net * (1 + TAX))
+}
+
+function round(n: number): number {
+  return Math.round(n * 100) / 100
+}`,diff:[`@@ -1,9 +1,14 @@ total`,` import type { Line } from './api'`,` `,`-const TAX = 0.1`,`+const TAX = 0.15`,` `,`+// The total of an order, with tax, at 2 decimals.`,` export function total(lines: Line[]): number {`,`+  if (lines.length === 0) return 0`,`   const net = lines.reduce((sum, l) => sum + l.price * l.count, 0)`,`-  return net * (1 + TAX)`,`+  return round(net * (1 + TAX))`,` }`,`+`,`+function round(n: number): number {`,`+  return Math.round(n * 100) / 100`,`+}`]},
+ 'src/orders/api.ts':{text:`export type Line = { dish: string; price: number; count: number }
+export type Order = { id: string; date: string; dishes: string[]; lines: Line[] }
+
+export function listOrders(range: 'week' | 'month' | 'all'): Order[] {
+  return cache.read('orders', range)
+}`},
+ 'src/home/Logo.tsx':{text:`export function Logo({ size = 32 }: { size?: number }) {
+  return <img src="/logo.svg" width={size} height={size} alt="Lunch" />
+}`},
+ 'test/total.test.ts':{st:'A',by:'lunch:s1',text:`import { describe, it, expect } from 'vitest'
+import { total } from '../src/orders/total'
+
+describe('total', () => {
+  it('adds 15% tax', () => {
+    expect(total([{ dish: 'Soup', price: 10, count: 1 }])).toBe(11.5)
+  })
+
+  it('is 0 for an empty order', () => {
+    expect(total([])).toBe(0)
+  })
+
+  it('keeps 2 decimals', () => {
+    expect(total([{ dish: 'Tea', price: 1.99, count: 3 }])).toBe(6.87)
+  })
+})`},
+ 'public/logo-new.svg':{st:'A',by:'lunch:s2',binary:true,text:''},
+ 'package.json':{text:`{
+  "name": "lunch-app",
+  "scripts": { "dev": "vite", "test": "vitest run", "lint": "eslint src" }
+}`}
+},
+ledger:{'AGENTS.md':{text:'# Working Agreement'},'src/match.py':{st:'M',by:'ledger:s1',text:`def match(lines, invoices):
+    by_ref = {i.ref: i for i in invoices}
+    return [(l, by_ref.get(l.ref)) for l in lines]`,diff:['@@ -1,2 +1,3 @@',' def match(lines, invoices):','-    return []','+    by_ref = {i.ref: i for i in invoices}','+    return [(l, by_ref.get(l.ref)) for l in lines]']}},
+q3:{'site/pricing.html':{text:'<h1>Pricing</h1>\n<p>Three plans. One clear button.</p>'},'copy/launch-email.md':{text:'# Launch email\n\n- Version A: the short one\n- Version B: the story\n- Version C: the offer'}},
+hire:{'AGENTS.md':{text:'# Working Agreement'}}
+};
+const G={
+ lunch:{branch:'feat/order-history',files:[{p:'src/orders/total.ts',staged:true},{p:'src/orders/history.tsx',staged:false},{p:'test/total.test.ts',staged:false},{p:'public/logo-new.svg',staged:false}],out:[{h:'a41c9e2',m:'F014 List past orders from the API',w:'1 hour ago'},{h:'7d02b1f',m:'F013 Add tax to the order total',w:'3 hours ago'}],msg:'',reviewed:false,sel:'src/orders/total.ts',q:''},
+ ledger:{branch:'main',files:[{p:'src/match.py',staged:false}],out:[],msg:'',reviewed:false,sel:'src/match.py',q:''},
+ q3:{branch:'main',files:[],out:[],msg:'',reviewed:false,sel:null,q:''},
+ hire:{repo:false}
+};
+const ART={
+ lunch:[
+  {id:'x1',name:'F014-order-history-mock.html',kind:'design',ticket:'F014',size:'18 KB',age:'12 min ago',days:0},
+  {id:'x2',name:'F014-history-walkthrough.mp4',kind:'video',ticket:'F014',size:'2.1 MB',age:'9 min ago',days:0},
+  {id:'x3',name:'F013-total-with-tax.png',kind:'image',ticket:'F013',size:'96 KB',age:'3 hours ago',days:0},
+  {id:'x4',name:'F013-checks.log',kind:'doc',ticket:'F013',size:'1 KB',age:'3 hours ago',days:0,text:'$ npm test\n\n total\n   adds 15% tax                 2 ms\n   is 0 for an empty order      1 ms\n   keeps 2 decimals             1 ms\n\n 3 passed\n\n$ npm run lint\n no problems'},
+  {id:'x5',name:'F011-menu.png',kind:'image',ticket:'F011',size:'80 KB',age:'2 days ago',days:2},
+  {id:'x6',name:'M2-plan-notes.md',kind:'doc',ticket:'',size:'2 KB',age:'5 days ago',days:5,text:'# Notes for milestone 2\n\n- People ask for "the same as last Tuesday".\n- The history page comes first.\n- Reorder comes after it.'}
+ ],
+ ledger:[{id:'y1',name:'C005-import-report.md',kind:'doc',ticket:'C005',size:'1 KB',age:'1 hour ago',days:0,text:'# Import report\n\n- 2,000 lines read\n- 3 lines rejected: 31 February, 30 February, 00 March\n- Each rejected line has its line number'}],
+ q3:[{id:'z1',name:'M021-pricing-draft.html',kind:'design',ticket:'M021',size:'9 KB',age:'40 min ago',days:0}],
+ hire:[]
+};
+const CH={lunch:[
+ {id:'c3',date:'Today 13:40',ticket:'F013',what:'The order total now includes 15% tax and shows 2 decimals.',where:'not live yet - waits for your review',reported:false,url:'localhost:5173/order'},
+ {id:'c2',date:'Today 09:12',ticket:'F012',what:'You can add a dish to the order. A second press adds one more.',where:'live on staging',reported:true,url:'lunch-staging.example.test/order'},
+ {id:'c1',date:'Yesterday',ticket:'F011',what:'The menu page lists the dishes of today with a price.',where:'live on staging',reported:true,url:'lunch-staging.example.test/menu'}
+],ledger:[{id:'d1',date:'Today 11:05',ticket:'C003',what:'The tool reads the CSV export of the bank.',where:'runs on this machine',reported:true}],q3:[],hire:[]};
+const HANDY={lunch:{src:'.factory/verify.md',notes:[['Start the app','npm run dev'],['App url','http://localhost:5173','localhost:5173/order'],['Staging','https://lunch-staging.example.test','lunch-staging.example.test/order'],['Test account','sam@lunch.test']],secrets:[['Password of sam@lunch.test','demo-lunch-42'],['Payment test key','test-key-0000-demo']]},
+ q3:{src:'.factory/verify.md',notes:[['Start the site','npx serve site -l 4321'],['Pricing page','http://localhost:4321/pricing','localhost:4321/pricing']],secrets:[]}};
+const SKILLS=[['simple-english','Writes every word a person reads in Simplified Technical English',1],['harness-cli','Drives the CLI, the ticket format and the work loop',1],['verify','A second agent checks the work against what was asked',1],['browser-qa','Drives the app in a headless browser and hands a page to you',1],['security-check','Seven checks that catch most leaks, before anything goes live',0],['parallel-agents','Several agents side by side, without collisions',0],['unslop','Cuts AI tells from copy an audience will read',1],['adopt','Takes over the plans and todos of an existing project',0]];
+let BACKUPS=[{agent:'Claude Code',dir:'~/.claude-personal'},{agent:'Codex',dir:''}];
+const URLS={lunch:'localhost:5173/history',q3:'localhost:4321/pricing'};
+
+/* ---------- state ---------- */
+const S={open:null,tab:'board',home:'racks',kind:'All',queue:false,theme:'day',outside:false,dockFold:false,sess:{},detail:null,
+ bState:'live',rState:'live',ms:null,asked:{},dlg:null,
+ rv:{plan:{},ans:{p1:{q1:0}},custom:{},comments:{},commenting:null,note:'',noteOpen:false},
+ art:{q:'',kind:'all',age:'any',layout:'list',sel:{},zoom:100,play:false},
+ fs:{},br:{},seen:{lunch:new Set(['c1','c2']),ledger:new Set(['d1'])},reveal:false,keys:false,
+ np:{mode:'new',where:'~/Projects',name:'',kind:'Develop',extras:new Set(['browser-qa'])}};
+const proj=id=>P.find(p=>p.id===id);
+const tk=(pid,id)=>(T[pid]||[]).find(t=>t.id===id);
+const fst=pid=>S.fs[pid]||(S.fs[pid]={side:'explorer',scope:'all',tabs:[],active:null,mode:{},layout:'inline',reviewed:new Set(),panel:false,run:null,ptab:'problems',q:'',shut:new Set(),dirty:new Set()});
+const sessOf=pid=>S.sess[pid]||(SESS[pid]&&SESS[pid][0]?SESS[pid][0].sid:null);
+const brs=pid=>S.br[pid]||(S.br[pid]={url:URLS[pid]||'',zoom:100,con:false});
+function agentWords(pid){const a=AG.filter(x=>x.pid===pid);if(!a.length)return 'No agent';const w=a.filter(x=>x.state==='working').length,b=a.filter(x=>x.state==='blocked').length,i=a.length-w-b;return [w&&`${w} working`,b&&`${b} waits on you`,i&&`${i} idle`].filter(Boolean).join(', ')}
+function agentLamp(pid){const a=AG.filter(x=>x.pid===pid);return a.some(x=>x.state==='blocked')?'red on blink':a.some(x=>x.state==='working')?'amber on blink':a.length?'white on':''}
+
+/* ---------- toast ---------- */
+let toastT=null,toastRun=null;
+function say(msg,warn,action){const el=$('#toast');toastRun=action?action.run:null;el.className='on'+(warn?' warn':'');el.innerHTML=`${ic(warn?'warn':'check',15)}<span>${esc(msg)}</span>${action?`<button class="key sm" data-a="toastAct">${esc(action.label)}</button>`:''}`;clearTimeout(toastT);toastT=setTimeout(()=>el.className='',action?7000:2800)}
+
+/* ---------- strip, bank, rail ---------- */
+function rStrip(){
+ const st=P.map(p=>{const n=ATT.filter(a=>a.pid===p.id).length;return `<button class="st" data-a="open" data-pid="${p.id}" aria-current="${S.open===p.id}" title="${p.name}: ${agentWords(p.id)}${n?`. ${n} wait for you`:''}"><i class="lamp ${agentLamp(p.id)}"></i><span class="trunc">${p.name}</span>${n?`<span class="n">${n}</span>`:''}</button>`}).join('');
+ $('#strip').innerHTML=`<div class="plate"><b>Harness</b><span>Operator<br>console</span></div>
+ <div class="stations" role="group" aria-label="Projects"><button class="st" data-a="home" aria-current="${!S.open}">${ic('grid',14)}<span class="trunc">All<span class="l"> projects</span></span></button>${st}</div><span class="sp"></span>
+ <button class="srch" data-a="palette" title="Search files, projects, panels and actions">${ic('search',14)}<span class="t sp">Search or jump to...</span><span class="kbd">⌘K</span></button>
+ <div class="sw" title="Where a page opens when an agent hands you one"><span class="l">Pages open in </span><div class="seg" role="group" aria-label="Where pages open"><button data-a="outside" data-v="0" aria-pressed="${!S.outside}">Harness</button><button data-a="outside" data-v="1" aria-pressed="${S.outside}" title="Your default browser">Default<span class="l"> browser</span></button></div></div>
+ <button class="key sq" data-a="theme" title="Switch theme: day shift or night shift" aria-label="Switch theme">${ic(S.theme==='day'?'moon':'sun',15)}</button>
+ <button class="key pri" data-a="dlg" data-k="new">${ic('plus',14)}New<span class="l"> project</span></button>`;
+}
+function rBank(){
+ const units=AG.map(a=>{const p=proj(a.pid),t=tk(a.pid,a.ticket),sel=S.open===a.pid&&sessOf(a.pid)===a.sid,att=ATT.find(x=>x.aid===a.id);
+  return `<div class="unit s-${a.state}${sel?' sel':''}"><div class="u-top"><span class="lamps" aria-hidden="true"><i class="lamp amber ${a.state==='working'?'on blink':''}"></i><i class="lamp red ${a.state==='blocked'?'on blink':''}"></i><i class="lamp white ${a.state==='idle'?'on':''}"></i></span><span class="cap u-state">${STATE[a.state]}</span><span class="u-proj trunc">${p.name}</span></div>
+  <button class="u-main" data-a="agent" data-id="${a.id}" title="Go to ${a.name} in ${p.name}"><b>${a.name}</b><span class="trunc">${t?`<span class="mono">${t.id}</span> ${esc(t.title)}`:'Holds no ticket'}</span></button>
+  <div class="u-read"><span class="trunc" data-rd="${a.id}">${esc(a.line)}</span>${att?`<button class="key lit" data-a="queue" data-focus="${att.id}">Answer</button>`:''}</div></div>`}).join('');
+ const n=ATT.length;
+ $('#bank').innerHTML=`<span class="bank-cap">Agents</span>${units}<button class="bay" data-a="startAgent" title="Start an agent in the open project">${ic('plus',18)}<span class="cap">Start an agent</span></button>
+ <button class="needs${n?'':' calm'}" data-a="queue" aria-expanded="${S.queue}" title="Questions, plans and reviews that wait for you"><i class="lamp big ${n?'red on blink':'green on'}"></i><span class="cnt">${String(n).padStart(2,'0')}</span><span class="n-h">Needs you ${ic('down',14)}</span><span class="n-first">${n?esc(ATT[0].title):'Nothing waits for you. The agents work.'}</span></button>`;
+}
+const FEAT=[['board','Board','board'],['files','Files','file'],['browser','Browser','globe'],['review','Review','review'],['artifacts','Artifacts','art'],['source','Source<br>control','branch'],['changes','What<br>changed','pulse'],['try','Try it','keyi']];
+function rail(){
+ const pid=S.open,open=pid?(T[pid]||[]).filter(t=>t.st!=='done').length:0;
+ const bd={board:open?`<span class="bdg">${open}</span>`:'',review:pid&&(PLANS[pid]||[]).some(p=>p.status==='waiting')?'<span class="bdg hot" title="A plan waits for your review">1</span>':'',
+  source:pid&&G[pid]&&G[pid].files&&G[pid].files.length?`<span class="bdg">${G[pid].files.length}</span>`:'',
+  changes:pid&&(CH[pid]||[]).filter(c=>!(S.seen[pid]||new Set()).has(c.id)).length?`<span class="bdg hot">${(CH[pid]||[]).filter(c=>!(S.seen[pid]||new Set()).has(c.id)).length}</span>`:''};
+ $('#rail').innerHTML=`<button class="rk" data-a="home" ${!pid?'aria-current="page"':''}>${ic('grid',17)}Projects</button><div class="rail-cap">${pid?esc(proj(pid).name):'In a project'}</div>`+
+ FEAT.map(([k,l,i])=>`<button class="rk" data-a="tab" data-t="${k}" ${pid&&S.tab===k?'aria-current="page"':''} ${pid?'':'disabled title="Open a project first"'}>${ic(i,17)}<span>${l}</span>${bd[k]||''}</button>`).join('')+
+ `<span class="sp"></span><button class="rk" data-a="dlg" data-k="skills" title="Which skills new projects start with">${ic('bolt',17)}Skills</button><button class="rk" data-a="dlg" data-k="backups" title="Agents that take over when one hits its usage limit">${ic('reload',17)}<span>Backup<br>agents</span></button>`;
+}
+
+/* ---------- needs you ---------- */
+const KIND={blocked:'Agent waits for your answer',plan:'Plan to review',ready:'Ready to try',review:'Ticket to review'};
+function slip(a){
+ const p=proj(a.pid);let acts='';
+ if(a.kind==='blocked')acts=`<p class="def">If you do not answer, the agent waits. Its default: ${esc(a.def)}.</p><div class="acts">${a.opts.map((o,i)=>`<button class="key ${i?'':'pri'}" data-a="answer" data-id="${a.id}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div><form class="acts" data-form="answer" data-id="${a.id}"><input class="field" name="v" aria-label="Type another answer" placeholder="Or type another answer"><button class="key">${ic('send',14)}Send</button></form>`;
+ else if(a.kind==='plan')acts=`<p class="def">${esc(a.def)}</p><div class="acts"><button class="key pri" data-a="goReview" data-pid="${a.pid}">Open the plan</button></div>`;
+ else if(a.kind==='ready')acts=`<p class="def">${esc(a.def)}</p><div class="acts"><button class="key pri" data-a="tryUrl" data-pid="${a.pid}" data-url="${a.url}">Open in the browser</button><button class="key" data-a="dismiss" data-id="${a.id}">I tried it</button></div>`;
+ else acts=`<p class="def">${esc(a.def)}</p><div class="acts"><button class="key pri" data-a="approveT" data-pid="${a.pid}" data-id="${a.ticket}">Approve - move to Done</button><button class="key" data-a="ticket" data-pid="${a.pid}" data-id="${a.ticket}">Open the ticket</button></div>`;
+ return `<article class="slip" data-att="${a.id}"><div class="slip-k">${KIND[a.kind]}<span class="m">${p.name}${a.ticket?' · '+a.ticket:''}</span></div><h3>${esc(a.title)}</h3>${acts}</article>`;
+}
+function queueHtml(close){const n=ATT.length;
+ return `<div class="q-head${n?'':' calm'}"><i class="lamp ${n?'red on blink':'green on'}"></i><h2>Needs you</h2><span class="mono">${n} ${n===1?'item':'items'}</span><span class="sp"></span>${close?`<button class="key sm sq flat" data-a="queue" aria-label="Close the queue" style="color:inherit">${ic('x',15)}</button>`:''}</div>
+ <div class="q-list" data-keep="q${close?1:0}">${n?ATT.map(slip).join(''):`<div class="state"><div class="big">${ic('check',26)}</div><h3>Nothing waits for you</h3><p>When an agent asks a question, or a plan or a ticket is ready for you, it shows here and the red lamp comes on.</p></div>`}</div>`}
+function rQueue(){const q=$('#queue');q.className=S.queue&&S.open?'on q-col':'q-col';q.innerHTML=S.queue&&S.open?queueHtml(true):''}
+
+/* ---------- home ---------- */
+function gauge(pid){const ts=T[pid]||[];const c=k=>ts.filter(t=>t.st===k).length;
+ return ts.length?`<span class="gauge" aria-hidden="true">${['done','in-review','in-progress','todo'].map(k=>ts.filter(t=>t.st===k).map(()=>`<i class="${k}"></i>`).join('')).join('')}</span><span class="trunc">${c('done')} done · ${c('in-review')} in review · ${c('in-progress')} in progress · ${c('todo')} to do</span>`:'<span>No tickets yet. The board is clear.</span>'}
+function rHome(){
+ const all=Object.values(T).flat(),work=AG.filter(a=>a.state==='working').length;
+ const list=P.filter(p=>S.kind==='All'||p.kind===S.kind);
+ let body;
+ if(S.home==='racks')body=`<div class="racks" data-keep="racks">${list.map(p=>{const n=ATT.filter(a=>a.pid===p.id).length,old=p.ver<LATEST;
+   return `<div class="rack"><span class="r-sw" style="background:${p.color}"></span>
+   <div class="r-name"><button class="r-open trunc" data-a="open" data-pid="${p.id}">${p.name}</button><span class="tag">${p.kind}</span>${n?`<span class="tag hot">${n} need you</span>`:''}</div>
+   <div class="r-ag"><i class="lamp ${agentLamp(p.id)}"></i><span class="trunc">${agentWords(p.id)}</span></div>
+   <div class="r-act">${old?`<button class="key sm lit" data-a="dlg" data-k="update" data-pid="${p.id}" title="This project is on harness version ${p.ver}. The app carries version ${LATEST}.">Update harness</button>`:`<span class="mono dim" title="Harness version">v${p.ver}</span>`}<button class="key sm sq flat" data-a="reveal" data-pid="${p.id}" title="Reveal in Finder" aria-label="Reveal ${p.name} in Finder">${ic('folder',15)}</button><button class="key sm sq flat" data-a="copyPath" data-pid="${p.id}" title="Copy path" aria-label="Copy the path of ${p.name}">${ic('copy',15)}</button><button class="key sm sq flat" data-a="dlg" data-k="remove" data-pid="${p.id}" title="Remove project" aria-label="Remove ${p.name}">${ic('trash',15)}</button></div>
+   <span class="r-path trunc">${p.path}</span><div class="r-board">${gauge(p.id)}</div></div>`}).join('')||`<div class="state"><h3>No ${S.kind} projects</h3><p>No project has this kind. Pick All to see each project.</p></div>`}</div>`;
+ else if(S.home==='table')body=`<div class="racks" data-keep="racks"><table class="tb"><thead><tr><th>Project</th><th>Agents</th><th>Board</th><th>Kind</th><th>Needs you</th></tr></thead><tbody>${list.map(p=>{const n=ATT.filter(a=>a.pid===p.id).length;return `<tr class="clk" data-a="open" data-pid="${p.id}"><td><button data-a="open" data-pid="${p.id}"><b>${p.name}</b></button><div class="r-path">${p.path}</div></td><td><span class="r-ag"><i class="lamp ${agentLamp(p.id)}"></i>${agentWords(p.id)}</span></td><td><div class="r-board" style="grid-column:auto">${gauge(p.id)}</div></td><td>${p.kind}</td><td>${n?`<span class="tag hot">${n} need you</span>`:'<span class="dim">Nothing</span>'}</td></tr>`}).join('')}</tbody></table></div>`;
+ else body=`<div style="flex:1;min-height:0;position:relative">${hops(list.flatMap(p=>(T[p.id]||[]).map(t=>({t,pid:p.id}))),true)}${drawer()}</div>`;
+ const kinds=['All','Develop','Market','Finance','People'];
+ return `<div class="home"><div class="home-l">
+  <div class="counters" aria-label="Right now"><div><b>${work}</b><span>Agents working<em>of ${AG.length} running</em></span></div><div class="w"><b>${ATT.length}</b><span>Waiting on you<em>in ${new Set(ATT.map(a=>a.pid)).size} projects</em></span></div><div><b>${all.filter(t=>t.st!=='done').length}</b><span>Open tickets<em>${all.filter(t=>t.st==='in-review').length} in review</em></span></div><div><b>${all.filter(t=>t.st==='done').length}</b><span>Done tickets<em>in ${P.length} projects</em></span></div></div>
+  <div class="sf-head" style="background:none;border:0;padding:12px 12px 2px"><h1 class="sf-title">Projects</h1><div class="seg" role="group" aria-label="Layout">${[['racks','Racks'],['table','Table'],['board','One board']].map(([k,l])=>`<button data-a="homeView" data-v="${k}" aria-pressed="${S.home===k}">${l}</button>`).join('')}</div>
+  <div class="seg" role="group" aria-label="Kind of project">${kinds.map(k=>`<button data-a="kind" data-v="${k}" aria-pressed="${S.kind===k}">${k}</button>`).join('')}</div><span class="sp"></span>
+  <button class="key" data-a="addFolder" title="Add a folder that already has the harness">${ic('folder',14)}Add a folder</button><button class="key" data-a="scan" title="Find each harness project in a folder">${ic('search',14)}Scan</button></div>${body}</div>
+  <aside class="q-col" aria-label="Needs you">${queueHtml(false)}</aside></div>`;
+}
+
+/* ---------- board ---------- */
+function card(t,pid,showProj){
+ const a=t.by&&AG.find(x=>x.id===t.by),n=parseInt(t.id.replace(/\D/g,''),10)||0;
+ const bits=Array.from({length:12},(_,i)=>`<i class="${(n>>i)&1?'p':''}"></i>`).join('');
+ const sel=S.detail&&S.detail.pid===pid&&S.detail.id===t.id;
+ const chips=[showProj?`<span class="tag">${proj(pid).name}</span>`:'',t.ms?`<span class="tag" title="Milestone ${t.ms}: ${MS[pid]&&MS[pid][t.ms]?MS[pid][t.ms].title:''}">${t.ms}</span>`:'',(t.waits||[]).filter(w=>(tk(pid,w)||{}).st!=='done').map(w=>`<span class="tag" title="This ticket waits for ${w}">waits on ${w}</span>`).join(''),t.limit?'<span class="tag hot" title="A session hit its usage limit. The ticket waits for another session.">usage limit</span>':'',t.st==='in-review'?'<span class="tag hot">review it</span>':''].join('');
+ return `<button class="pc${t.st==='done'?' done':''}${sel?' sel':''}" draggable="true" data-a="ticket" data-pid="${pid}" data-id="${t.id}"><span class="pc-top">${t.id}${a?`<span class="who"><i class="lamp ${a.state==='blocked'?'red on blink':a.state==='working'?'amber on blink':'white on'}"></i>${a.name}</span>`:''}</span><span class="pc-t">${esc(t.title)}</span>${chips?`<span class="pc-chips">${chips}</span>`:''}<span class="punch" aria-hidden="true">${bits}</span></button>`;
+}
+function hops(items,showProj){
+ return `<div class="hops">${STATUS.map(([k,l])=>{const c=items.filter(x=>x.t.st===k);
+  return `<section class="hop" data-hop="${k}" aria-label="${l}"><div class="hop-h">${k==='in-review'&&c.length?'<i class="lamp red on"></i>':''}<b>${l}</b><span class="c">${String(c.length).padStart(2,'0')}</span></div><div class="hop-b" data-keep="hop-${k}">${c.map(x=>card(x.t,x.pid,showProj)).join('')||`<div class="hop-e">${k==='todo'?'No ticket waits here.':k==='in-progress'?'No agent holds a ticket.':k==='in-review'?'Nothing to review.':'Nothing is done yet.'}<br>Drop a card here to move it.</div>`}</div></section>`}).join('')}</div>`;
+}
+function drawer(){
+ if(!S.detail)return '';const {pid,id}=S.detail,t=tk(pid,id);if(!t)return '';const a=t.by&&AG.find(x=>x.id===t.by);
+ return `<aside class="drawer" aria-label="Ticket ${t.id}"><div class="dr-h"><div style="flex:1"><div class="mono">${t.id} · ${proj(pid).name}${t.ms?' · milestone '+t.ms:''}</div><h3>${esc(t.title)}</h3></div><button class="key sm sq" data-a="closeDetail" aria-label="Close the ticket">${ic('x',15)}</button></div>
+ <div class="dr-b" data-keep="drawer">
+  <div><h4>Move to</h4><div class="seg" role="group" aria-label="Status">${STATUS.map(([k,l])=>`<button data-a="move" data-pid="${pid}" data-id="${t.id}" data-to="${k}" aria-pressed="${t.st===k}">${l}</button>`).join('')}</div></div>
+  ${t.st==='in-review'?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="key pri" data-a="approveT" data-pid="${pid}" data-id="${t.id}">${ic('check',14)}Approve - move to Done</button><button class="key" data-a="move" data-pid="${pid}" data-id="${t.id}" data-to="in-progress">Send back to the agent</button></div>`:''}
+  <div><h4>Held by</h4>${a?`<button class="key" data-a="agent" data-id="${a.id}"><i class="lamp ${a.state==='blocked'?'red on':'amber on'}"></i>${a.name} - ${STATE[a.state]}</button>`:'<span class="dim">No agent holds this ticket.</span>'}${t.limit?'<p class="dim" style="margin-top:6px">A session hit its usage limit. The ticket waits for another session.</p>':''}</div>
+  <div><h4>What it is</h4><p>${esc(t.body||'This ticket has no body yet.')}</p></div>
+  <div><h4>Done when</h4><ul>${(t.done||[]).map(d=>`<li>${esc(d)}</li>`).join('')}</ul></div>
+  <div><h4>Evidence</h4>${(t.ev||[]).length?t.ev.map(e=>`<div class="ev">${ic('file',14)}<span class="trunc sp">${e.split('/').pop()}</span><button class="key sm" data-a="evidence" data-pid="${pid}" data-name="${e.split('/').pop()}">Open</button><button class="key sm sq flat" data-a="copy" data-v="${e}" title="Copy path" aria-label="Copy path">${ic('copy',14)}</button></div>`).join(''):'<span class="dim">No evidence file yet. An agent adds a screenshot or a log when it finishes.</span>'}</div>
+ </div></aside>`;
+}
+function mockSeg(key,val){return `<div class="mock" title="This switch is part of the mock only. It shows how the screen looks in each state."><span>Mock only - show this screen in the state</span><div class="seg" role="group" aria-label="Mock state">${['live','loading','empty','error'].map(v=>`<button data-a="mock" data-k="${key}" data-v="${v}" aria-pressed="${val===v}">${v}</button>`).join('')}</div></div>`}
+function rBoard(pid){
+ const p=proj(pid),ms=MS[pid]||{};let ts=(T[pid]||[]).filter(t=>!S.ms||t.ms===S.ms);
+ const head=`<div class="sf-head"><h1 class="sf-title">Board</h1>${Object.keys(ms).length?`<div class="seg" role="group" aria-label="Milestones"><button data-a="ms" data-v="" aria-pressed="${!S.ms}">All milestones</button>${Object.entries(ms).map(([k,m])=>`<button data-a="ms" data-v="${k}" aria-pressed="${S.ms===k}">${k} ${esc(m.title)}</button>`).join('')}</div>`:''}${p.next&&tk(pid,p.next)&&tk(pid,p.next).st==='todo'?`<button class="tag ok" data-a="ticket" data-pid="${pid}" data-id="${p.next}" title="The ticket an agent takes next">Next ticket: ${p.next}</button>`:''}<span class="sp"></span><button class="key sm" data-a="dlg" data-k="skills" data-pid="${pid}">${ic('bolt',14)}Project skills</button><button class="key sm sq" data-a="reveal" data-pid="${pid}" title="Reveal in Finder" aria-label="Reveal in Finder">${ic('folder',14)}</button></div>`;
+ const about=S.ms&&ms[S.ms]?`<div class="note"><b>About this milestone:</b> ${esc(ms[S.ms].about)}</div>`:'';
+ let body;
+ if(S.bState==='loading')body=`<div class="hops" aria-busy="true">${STATUS.map(([k,l])=>`<section class="hop"><div class="hop-h"><b>${l}</b></div><div class="hop-b">${[64,48,56].map(h=>`<div class="skel" style="height:${h}px"></div>`).join('')}</div></section>`).join('')}</div>`;
+ else if(S.bState==='error')body=`<div class="state err" role="alert"><div class="big">${ic('warn',26)}</div><h3>This project will not read</h3><p>The file .factory/tickets/F014.md has a status the board does not know: "doing". Fix the status line, or ask an agent to fix it.</p><div class="row"><button class="key pri" data-a="openFileP" data-path=".factory/project.md">Open the file</button><button class="key" data-a="mock" data-k="bState" data-v="live">${ic('reload',14)}Read again</button></div></div>`;
+ else if(S.bState==='empty'||!(T[pid]||[]).length)body=`<div class="state"><div class="big">${ic('board',26)}</div><h3>No tickets yet</h3><p>The board fills when an agent writes the first tickets. Tell an agent what you want, and it makes the plan and the tickets.</p><div class="row"><button class="key pri" data-a="focusTerm">${ic('term',14)}Tell an agent in the terminal</button></div></div>`;
+ else body=hops(ts.map(t=>({t,pid})),false)+drawer();
+ return head+about+`<div class="sf-body" style="overflow:hidden">${body}</div>`;
+}
+
+/* ---------- code and diff ---------- */
+function hl(line){return esc(line).replace(/(\/\/.*$|^\s*#.*$)|(&quot;.*?&quot;|'[^']*')|\b(import|from|export|const|let|function|return|if|else|type|new|await|async|for|of|in|def|describe|it|expect|true|false|null)\b|\b(\d+(?:\.\d+)?)\b/g,(m,c,s,k,n)=>c?`<i class="c">${c}</i>`:s?`<i class="s">${s}</i>`:k?`<i class="k">${k}</i>`:`<i class="n">${n}</i>`)}
+function parseDiff(f){const lines=f.diff||f.text.split('\n').map(l=>'+'+l);let o=1,n=1;const out=[];if(!f.diff)out.push({t:'@',x:`@@ -0,0 +1,${lines.length} @@ new file`});
+ for(const l of lines){const c=l[0],x=l.slice(1);if(c==='@'){const m=l.match(/-(\d+),?\d* \+(\d+)/);if(m){o=+m[1];n=+m[2]}out.push({t:'@',x:l})}else if(c==='+')out.push({t:'+',n:n++,x});else if(c==='-')out.push({t:'-',o:o++,x});else out.push({t:' ',o:o++,n:n++,x})}return out}
+function diffHtml(f,layout){
+ if(!f)return '';if(f.binary)return `<div class="state"><h3>Binary file</h3><p style="color:var(--g-dim)">A text diff is not available. Open the file to see it.</p></div>`;
+ const rows=parseDiff(f),cls=r=>r.t==='+'?'add':r.t==='-'?'del':'';
+ if(layout!=='split')return `<div class="df">${rows.map(r=>r.t==='@'?`<div class="df-r hunk">${esc(r.x)}</div>`:`<div class="df-r ${cls(r)}"><span>${r.o??''}</span><span>${r.n??''}</span><span class="sg">${r.t}</span><span>${hl(r.x)}</span></div>`).join('')}</div>`;
+ const L=[],R=[];let i=0;while(i<rows.length){const r=rows[i];if(r.t==='@'||r.t===' '){L.push(r);R.push(r);i++}else{const d=[],a=[];while(rows[i]&&rows[i].t==='-')d.push(rows[i++]);while(rows[i]&&rows[i].t==='+')a.push(rows[i++]);for(let k=0;k<Math.max(d.length,a.length);k++){L.push(d[k]||null);R.push(a[k]||null)}}}
+ const side=(arr,s)=>arr.map(r=>!r?'<div class="df-r pad"><span> </span><span> </span><span> </span></div>':r.t==='@'?`<div class="df-r hunk">${esc(r.x)}</div>`:`<div class="df-r ${cls(r)}"><span>${(s?r.o:r.n)??''}</span><span class="sg">${r.t}</span><span>${hl(r.x)}</span></div>`).join('');
+ return `<div class="df-sbs"><div><div class="df" aria-label="Last commit">${side(L,1)}</div></div><div><div class="df" aria-label="Now">${side(R,0)}</div></div></div>`;
+}
+function mdLite(text){let out='',ul=false;for(const l of text.split('\n')){if(l.startsWith('- ')){if(!ul){out+='<ul>';ul=true}out+=`<li>${esc(l.slice(2))}</li>`;continue}if(ul){out+='</ul>';ul=false}if(l.startsWith('## '))out+=`<h2 class="cap" style="margin:14px 0 4px;font-size:14px">${esc(l.slice(3))}</h2>`;else if(l.startsWith('# '))out+=`<h1>${esc(l.slice(2))}</h1>`;else if(l.trim())out+=`<p>${esc(l)}</p>`}return out+(ul?'</ul>':'')}
+
+/* ---------- files ---------- */
+function openFile(pid,path,mode){const st=fst(pid);if(!FS[pid]||!FS[pid][path])return say('This file is not in the mock data',true);if(!st.tabs.includes(path))st.tabs.push(path);st.active=path;if(mode)st.mode[path]=mode;if(S.open!==pid){S.open=pid}S.tab='files'}
+function rFiles(pid){
+ const st=fst(pid),files=FS[pid]||{},cur=st.active&&files[st.active],changed=Object.entries(files).filter(([,f])=>f.st);
+ const SV=[['explorer','Files','file'],['search','Search','search'],['changes','Changes','branch'],['outline','Outline','outline']];
+ let side='';
+ if(st.side==='explorer'){
+  const paths=Object.keys(files).filter(p=>st.scope==='all'||p.startsWith('.factory/')||p==='AGENTS.md').sort((a,b)=>(a.includes('/')?0:1)-(b.includes('/')?0:1)||a.localeCompare(b));
+  const seen=new Set(),hid=p=>{const s=p.split('/');for(let i=1;i<s.length;i++)if(st.shut.has(s.slice(0,i).join('/')))return true;return false};let rows='';
+  for(const p of paths){const s=p.split('/');for(let i=1;i<s.length;i++){const d=s.slice(0,i).join('/');if(seen.has(d))continue;seen.add(d);if(hid(d))continue;const ch=changed.some(([q])=>q.startsWith(d+'/'));rows+=`<button class="tn" data-a="dir" data-d="${d}" aria-expanded="${!st.shut.has(d)}" style="padding-left:${8+(i-1)*14}px">${ic(st.shut.has(d)?'chev':'down',13)}<span class="trunc">${s[i-1]}</span>${ch?'<span class="gs" title="Has changed files">•</span>':''}</button>`}
+   if(hid(p))continue;const f=files[p];rows+=`<button class="tn" data-a="file" data-path="${p}" aria-current="${st.active===p}" title="${p}" style="padding-left:${8+(s.length-1)*14+17}px"><span class="trunc">${s[s.length-1]}</span>${st.dirty.has(p)?'<span class="gs" title="Unsaved changes">●</span>':f.st?`<span class="gs" title="${f.st==='A'?'New file':'Changed'}">${f.st}</span>`:''}</button>`}
+  side=`<div class="side-top"><div class="seg" role="group" aria-label="Which files to show" style="flex:1"><button style="flex:1;justify-content:center" data-a="scope" data-v="harness" aria-pressed="${st.scope==='harness'}" title="Only the files of the harness: rules, plans, tickets">Harness</button><button style="flex:1;justify-content:center" data-a="scope" data-v="all" aria-pressed="${st.scope==='all'}">All files</button></div></div><div class="side-b" data-keep="tree">${rows||'<p class="side-h">No files here.</p>'}</div>`;
+ }else if(st.side==='search'){
+  const q=st.q.trim().toLowerCase(),hits=[];if(q)for(const [p,f] of Object.entries(files))f.text.split('\n').forEach((l,i)=>{if(l.toLowerCase().includes(q))hits.push([p,i+1,l.trim()])});
+  side=`<div class="side-top"><input class="field" style="flex:1" data-in="fq" data-fid="fq" value="${esc(st.q)}" placeholder="Search in all files" aria-label="Search in all files" spellcheck="false"></div><div class="side-b"><p class="side-h">${q?`${hits.length} ${hits.length===1?'result':'results'} in ${new Set(hits.map(h=>h[0])).size} files`:'Type a word. The search reads each text file of the project.'}</p>${hits.map(([p,n,l])=>`<button class="hit" data-a="file" data-path="${p}"><b>${p.split('/').pop()}:${n}</b><span class="trunc" style="display:block">${esc(l)}</span></button>`).join('')}</div>`;
+ }else if(st.side==='changes'){
+  const groups={};for(const [p,f] of changed)(groups[f.by||'you']||(groups[f.by||'you']=[])).push(p);const left=changed.filter(([p])=>!st.reviewed.has(p)).length;
+  side=`<div class="side-top"><span style="font-size:13px;flex:1">${changed.length?`${changed.length} changed files · ${left} not reviewed`:'No uncommitted changes'}</span></div><div class="side-b">${Object.entries(groups).map(([by,ps])=>{const a=AG.find(x=>x.id===by),t=a&&tk(pid,a.ticket);return `<p class="side-h"><b>${a?a.name:'Your own edits'}</b>${t?` · ${t.id} ${esc(t.title)}`:''}</p>${ps.map(p=>`<div class="sc-f"><button class="nm" data-a="fileDiff" data-path="${p}" title="${p} - open the diff"><span class="gs" style="margin:0">${files[p].st}</span><span class="trunc">${p.split('/').pop()}</span></button><button class="key sm ${st.reviewed.has(p)?'lit':''}" data-a="reviewed" data-path="${p}" aria-pressed="${st.reviewed.has(p)}" title="${st.reviewed.has(p)?'Reviewed. Click to undo.':'Mark reviewed'}">${ic('check',13)}${st.reviewed.has(p)?'Reviewed':'Mark'}</button></div>`).join('')}`}).join('')||`<div class="state" style="min-height:160px"><h3>No changes</h3><p>The files match the last commit. Agent changes show here as soon as an agent saves a file.</p></div>`}</div>`;
+ }else{
+  const items=cur?cur.text.split('\n').map((l,i)=>[l.match(/(?:function|const|type|def|describe)\s+([A-Za-z_]\w*)|^#+\s+(.*)/),i+1]).filter(x=>x[0]):[];
+  side=`<div class="side-top"><span style="font-size:13px">${cur?'Outline · '+st.active.split('/').pop():'Outline'}</span></div><div class="side-b">${!cur?'<p class="side-h">Open a file to see its outline.</p>':items.length?items.map(([m,n])=>`<button class="tn" style="padding-left:10px" data-a="toastMsg" data-v="Line ${n}"><span class="mono dim">${n}</span><span class="trunc">${esc(m[1]||m[2])}</span></button>`).join(''):'<p class="side-h">Nothing to list in this file.</p>'}</div>`;
+ }
+ let ed;
+ if(!cur)ed=`<div class="state"><div class="big">${ic('file',26)}</div><h3>No file open</h3><p>Pick a file from the tree, or go to one by name.</p><div class="row"><button class="key" data-a="palette">Go to file <span class="kbd">⌘K</span></button><button class="key" data-a="side" data-v="search">Search in all files</button></div>${changed.length?`<p style="margin-top:10px">${changed.length} files have changes from the agents.</p><button class="key pri" data-a="side" data-v="changes">Review the changes</button>`:''}</div>`;
+ else{
+  const p=st.active,name=p.split('/').pop(),mode=st.mode[p]||'edit',md=/\.md$/.test(p);
+  const bar=`<div class="g-bar"><span class="trunc">${p.split('/').map((s,i,a)=>i===a.length-1?`<b>${s}</b>`:s).join(' / ')}</span><span class="sp"></span>${st.dirty.has(p)?`<span>Unsaved changes</span><button class="key sm lit" data-a="save" data-path="${p}">Save</button>`:''}
+   <div class="seg" role="group" aria-label="What to show"><button data-a="fmode" data-v="edit" aria-pressed="${mode==='edit'}">File</button>${cur.st?`<button data-a="fmode" data-v="diff" aria-pressed="${mode==='diff'}">Changes</button>`:''}${md?`<button data-a="fmode" data-v="preview" aria-pressed="${mode==='preview'}" title="Show the markdown as a page">Preview</button>`:''}</div>
+   ${mode==='diff'?`<div class="seg" role="group" aria-label="Diff layout"><button data-a="layout" data-v="inline" aria-pressed="${st.layout==='inline'}">Inline</button><button data-a="layout" data-v="split" aria-pressed="${st.layout==='split'}">Side by side</button></div><button class="key sm ${st.reviewed.has(p)?'lit':''}" data-a="reviewed" data-path="${p}">${ic('check',13)}${st.reviewed.has(p)?'Reviewed':'Mark reviewed'}</button><button class="key sm" data-a="revert" data-path="${p}" title="${cur.st==='A'?'The file is new. Reverting it deletes it from disk.':'The file goes back to the last commit.'}">${cur.st==='A'?'Delete file':'Revert file'}</button>`:''}
+   <button class="key sm" data-a="toastMsg" data-v="Opened ${name} in Plannotator" title="Plannotator is the review tool: you write notes on a file, and the agent gets them">Open in Plannotator</button></div>`;
+  const body=mode==='diff'?diffHtml(cur,st.layout):mode==='preview'?`<div style="padding:14px;background:var(--putty-lo);min-height:100%"><div class="doc">${mdLite(cur.text)}</div></div>`:cur.binary?`<div class="state"><h3>No viewer for this file</h3><p style="color:var(--g-dim)">Open it in the app that owns it. It stays where it is on disk.</p></div>`:`<div class="code" contenteditable="plaintext-only" spellcheck="false" data-edit="${p}" aria-label="Editor: ${name}">${cur.text.split('\n').map(l=>`<div>${hl(l)||'<br>'}</div>`).join('')}</div>`;
+  ed=`<div class="tabs" role="tablist" aria-label="Open files">${st.tabs.map(t=>`<div class="tab" role="tab" aria-selected="${t===p}"><button data-a="file" data-path="${t}" title="${t}">${t.split('/').pop()}</button>${st.dirty.has(t)?'<span class="udot" title="Unsaved changes"></span>':''}<button class="key sm sq flat" style="color:inherit;width:20px;height:20px" data-a="closeTab" data-path="${t}" aria-label="Close ${t.split('/').pop()}">${ic('x',12)}</button></div>`).join('')}</div><div class="ed-body glass" data-keep="ed">${bar}${body}</div>`;
+ }
+ const run=st.run,probs=run==='failed'?[['test/total.test.ts',14,'expected 6.87, received 6.8655 - the total does not round to 2 decimals']]:[];
+ const panel=st.panel?`<div class="probs"><div class="sf-head" style="min-height:36px;padding:4px 10px"><div class="seg" role="group"><button data-a="ptab" data-v="problems" aria-pressed="${st.ptab==='problems'}">Problems ${probs.length||''}</button><button data-a="ptab" data-v="output" aria-pressed="${st.ptab==='output'}">Output</button></div>${run?`<span class="tag ${run==='failed'?'hot':''}">${run==='running'?'Running':run==='failed'?'Failed':'Passed'}</span>`:''}<span class="sp"></span><button class="key sm" data-a="runChecks" ${run==='running'?'disabled':''} title="Runs npm test, then npm run lint">${ic('play',13)}Run checks</button><button class="key sm sq flat" data-a="panel" aria-label="Close panel">${ic('x',14)}</button></div>
+  <div class="probs-b">${st.ptab==='output'?`<pre class="mono" style="margin:0">${run?'$ npm test\n'+(run==='running'?'...':' total > keeps 2 decimals   FAILED\n 2 passed, 1 failed\n$ npm run lint\n no problems'):'No output yet.'}</pre>`:run==='running'?'The checks run. Problems show here when each command ends.':probs.length?probs.map(([f,l,m])=>`<button class="prob" data-a="file" data-path="${f}">${ic('warn',14)}<span class="mono">${f}:${l}</span><span>${m}</span></button>`).join(''):'No check has run in this session yet. Run checks runs npm test, then npm run lint.'}</div></div>`:'';
+ return `<div class="sf-head"><h1 class="sf-title">Files</h1><div class="seg" role="group" aria-label="Side views">${SV.map(([k,l,i])=>`<button data-a="side" data-v="${k}" aria-pressed="${st.side===k}">${ic(i,14)}${l}${k==='changes'&&changed.length?` ${changed.length}`:''}</button>`).join('')}</div><span class="sp"></span><button class="key sm ${st.panel?'lit':''}" data-a="panel" aria-pressed="${st.panel}" title="Problems and output of the checks">${ic('warn',14)}Problems and output</button></div>
+ <div class="sf-body" style="overflow:hidden"><div class="files"><aside class="side" aria-label="Side panel">${side}</aside><div class="ed">${ed}${panel}</div></div></div>`;
+}
+
+/* ---------- browser ---------- */
+function page(url){
+ if(/pricing/.test(url))return `<div class="pg"><div class="pg-nav"><span>Lunch for teams</span><span>Pricing</span></div><h1>One price for each team size</h1><p class="sub">Draft 1 - made by the agent for ticket M021</p><div class="pg-cards"><div>Small team<strong>29 / month</strong>Up to 10 people</div><div>Office<strong>79 / month</strong>Up to 40 people</div><div>Company<strong>Ask us</strong>More than 40 people</div></div><p style="margin-top:20px"><span class="pg-btn">Start a free month</span></p></div>`;
+ if(/order$/.test(url))return `<div class="pg"><div class="pg-nav"><span>Lunch</span><span>Menu</span><span>Order</span><span>History</span></div><h1>Your order</h1><p class="sub">Today</p><div class="pg-row"><b>Tomato soup</b><span>1 x 10.00</span></div><div class="pg-row"><b>Tax 15%</b><span>1.50</span></div><div class="pg-row"><b>Total</b><strong>11.50</strong></div></div>`;
+ if(/menu/.test(url))return `<div class="pg"><div class="pg-nav"><span>Lunch</span><span>Menu</span><span>Order</span></div><h1>Menu of today</h1><p class="sub">3 dishes</p>${['Tomato soup - 10.00','Rice bowl - 12.50','Green tea - 1.99'].map(d=>`<div class="pg-row"><b>${d}</b><span class="pg-btn">Add</span></div>`).join('')}</div>`;
+ return `<div class="pg"><div class="pg-nav"><span>Lunch</span><span>Menu</span><span>Order</span><span>History</span></div><h1>Order history</h1><p class="sub">This month - 6 lunches</p>${[['Tue 24 Nov','Tomato soup, Green tea','13.79'],['Mon 23 Nov','Rice bowl','14.38'],['Thu 19 Nov','Tomato soup','11.50'],['Wed 18 Nov','Rice bowl, Green tea','16.66']].map(r=>`<div class="pg-row"><span>${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span><span class="pg-btn">Reorder</span></div>`).join('')}</div>`;
+}
+const CON=[['e','GET /api/orders?range=all  500 (Internal Server Error)'],['e','Uncaught TypeError: orders.map is not a function  history.tsx:19'],['w','Each child in a list should have a unique "key" prop.'],['','[vite] hot updated: /src/orders/history.tsx']];
+function rBrowser(pid){
+ const b=brs(pid);
+ return `<div class="sf-head"><h1 class="sf-title">Browser</h1><span class="dim" style="font-size:13px">${S.outside?'Pages from agents open in your default browser now.':'An agent hands a page over, and it opens here.'}</span></div>
+ <div class="br-bar"><button class="key sq" data-a="toastMsg" data-v="Back" title="Back" aria-label="Back">${ic('back',15)}</button><button class="key sq" data-a="toastMsg" data-v="Page loaded again" title="Reload" aria-label="Reload">${ic('reload',15)}</button>
+ <form data-form="url" style="flex:1;display:flex"><input class="field mono" style="flex:1" name="u" data-fid="url" value="${esc(b.url)}" placeholder="Type a url, or hand one over from an agent" aria-label="Address"></form>
+ <button class="key sq" data-a="zoom" data-v="-10" title="Zoom out" aria-label="Zoom out">${ic('minus',14)}</button><button class="key" data-a="zoom" data-v="0" title="Reset to 100%">${b.zoom}%</button><button class="key sq" data-a="zoom" data-v="10" title="Zoom in" aria-label="Zoom in">${ic('plus',14)}</button>
+ <button class="key ${b.con?'lit':''}" data-a="con" aria-pressed="${b.con}">Console <span class="mono">2 errors</span></button><button class="key" data-a="handCon" title="Copies the errors and warnings, ready to paste to the agent">${ic('send',14)}Hand the console to the agent</button></div>
+ <div class="sf-body" style="display:flex;flex-direction:column;overflow:hidden">${b.url?`<div class="br-view" data-keep="br"><div style="zoom:${b.zoom/100}">${page(b.url)}</div></div>`:`<div class="state"><div class="big">${ic('globe',26)}</div><h3>No page open yet</h3><p>Type a url in the bar. Or ask an agent to show its work: the page opens here by itself.</p></div>`}
+ ${b.con&&b.url?`<div class="br-con glass">${CON.map(([c,t])=>`<div class="${c}">${c==='e'?'error  ':c==='w'?'warn   ':'log    '}${esc(t)}</div>`).join('')}</div>`:''}</div>`;
+}
+
+/* ---------- review ---------- */
+function rReview(pid){
+ const plans=S.rState==='empty'?[]:(PLANS[pid]||[]);
+ const head=`<div class="sf-head"><h1 class="sf-title">Review</h1><span class="dim" style="font-size:13px">An agent writes a plan. You answer its questions and approve it. Then it starts.</span></div>`;
+ if(!plans.length)return head+`<div class="sf-body"><div class="state"><div class="big">${ic('review',26)}</div><h3>No plans to review yet</h3><p>When an agent has a plan for a large piece of work, the plan prints here on paper. You answer its question cards, write notes, and approve it.</p><div class="row"><button class="key pri" data-a="focusTerm">${ic('term',14)}Ask an agent for a plan</button></div></div></div>`;
+ const cur=plans.find(p=>p.id===S.rv.plan[pid])||plans[0];
+ const list=`<aside class="side" aria-label="Plans"><p class="side-h cap">Plans</p>${plans.map(p=>`<button class="pl" data-a="plan" data-id="${p.id}" aria-current="${p.id===cur.id}"><b>${esc(p.title)}</b><span>${p.status==='waiting'?'Waits for your review':p.status==='approved'?'Approved':'Changes requested'} · ${p.when}</span></button>`).join('')}<p class="side-h cap" style="margin-top:8px">On this plan</p>${cur.secs.map((s,i)=>`<button class="tn" style="padding-left:10px" data-a="jump" data-to="sec-${i}">${esc(s.h)}</button>`).join('')}<button class="tn" style="padding-left:10px" data-a="jump" data-to="cards"><b>Answer cards (${cur.qs.length})</b></button></aside>`;
+ let main;
+ if(S.rState==='loading')main=`<div class="rv-scroll" aria-busy="true"><div class="fan"><div class="skel" style="height:40px;width:60%;margin:26px 0;background:var(--bar)"></div>${[90,96,70,88,94,60].map(w=>`<div class="skel" style="height:14px;width:${w}%;margin:12px 0;background:var(--bar)"></div>`).join('')}<p class="fan-top">Reading the plan...</p></div></div>`;
+ else if(S.rState==='error')main=`<div class="state err" role="alert"><div class="big">${ic('warn',26)}</div><h3>Could not read plan</h3><p>The file ${cur.path} is not on disk. An agent moved it or deleted it. Your answers are safe: they are saved with the project.</p><div class="row"><button class="key pri" data-a="mock" data-k="rState" data-v="live">${ic('reload',14)}Try again</button><button class="key" data-a="tab" data-t="files">Look in Files</button></div></div>`;
+ else{
+  const ans=S.rv.ans[cur.id]||{},done=cur.status!=='waiting',cm=S.rv.comments[cur.id]||[];
+  const answered=cur.qs.filter(q=>ans[q.id]!==undefined&&(ans[q.id]!=='custom'||(S.rv.custom[cur.id+q.id]||'').trim())).length;
+  const secs=cur.secs.map((s,i)=>`<section id="sec-${i}"><h2>${esc(s.h)}${done?'':`<button class="key sm" data-a="comment" data-i="${i}" title="Write a note on this part for the agent">${ic('comment',13)}Comment</button>`}</h2>${s.html}${cm.filter(c=>c.i===i).map(c=>`<div class="cmt">${ic('comment',14)}<span style="flex:1">${esc(c.t)}</span>${done?'':`<button class="key sm sq flat" data-a="delComment" data-n="${cm.indexOf(c)}" aria-label="Delete comment">${ic('x',13)}</button>`}</div>`).join('')}${S.rv.commenting===i&&!done?`<form data-form="comment" data-i="${i}" style="display:flex;gap:6px;margin:6px 0"><input class="field" style="flex:1" name="t" data-fid="cm" placeholder="Add a comment on &quot;${esc(s.h)}&quot;..." aria-label="Comment"><button class="key sm pri">Save</button></form>`:''}</section>`).join('');
+  const cards=cur.qs.map((q,n)=>{const a=ans[q.id];return `<div class="stub" role="radiogroup" aria-label="${esc(q.prompt)}"><div class="stub-k">${ic('review',14)}Answer card ${n+1} of ${cur.qs.length} - tear off and return${a!==undefined?`<span class="done">${ic('check',14)}Answered</span>`:''}</div><h3>${esc(q.prompt)}</h3>${q.opts.map((o,i)=>`<button class="opt" role="radio" aria-checked="${a===i}" data-a="opt" data-q="${q.id}" data-i="${i}" ${done?'disabled':''}><span class="rd"></span><span><b>${esc(o[0])}</b><small>${esc(o[1])}</small></span>${o[2]?'<span class="tag">Recommended</span>':''}</button>`).join('')}${done?'':`<div class="opt" role="radio" aria-checked="${a==='custom'}" data-a="opt" data-q="${q.id}" data-i="custom"><span class="rd"></span><span style="flex:1"><b>My own answer</b><input class="field" style="width:100%;margin-top:5px" data-in="custom" data-q="${q.id}" data-fid="cu${q.id}" value="${esc(S.rv.custom[cur.id+q.id]||'')}" placeholder="Write your preferred option..." aria-label="Custom answer"></span></div>`}</div>`}).join('');
+  const foot=done?`<div class="rv-foot"><span class="stamp">${ic('check',16)}${cur.status==='approved'?'Approved':'Changes requested'}</span><span class="dim">${cur.status==='approved'?'The agent has your answers and works from this plan.':'The agent has your notes and writes the plan again.'}</span></div>`:
+   `${S.rv.noteOpen?`<div class="rv-foot" style="border-top:1px solid var(--line)"><textarea class="field" style="flex:1" rows="2" data-in="note" data-fid="note" placeholder="Explain what should change before approval..." aria-label="Summary feedback for the agent">${esc(S.rv.note)}</textarea></div>`:''}
+   <div class="rv-foot"><span class="tag ${answered===cur.qs.length?'ok':'hot'}">${answered} of ${cur.qs.length} answer cards filled</span>${cm.length?`<span class="tag">${cm.length} ${cm.length===1?'comment':'comments'}</span>`:''}${answered<cur.qs.length?`<button class="key sm" data-a="jump" data-to="cards">Go to the cards</button>`:''}<span class="sp"></span><button class="key" data-a="noteOpen" aria-pressed="${S.rv.noteOpen}">${S.rv.note.trim()?'Edit note':'Add note'}</button><button class="key" data-a="decide" data-v="changes" title="Sends your comments and your note to the agent">Request changes</button><button class="key pri" data-a="decide" data-v="approved" ${answered<cur.qs.length?'disabled title="Fill each answer card first"':''}>${ic('check',14)}Approve</button></div>`;
+  main=`<div class="rv-scroll" data-keep="rv"><article class="fan"><div class="fan-top"><span>${cur.path}</span><span class="sp"></span><span>written by ${cur.by} · ${cur.when}</span></div><h1>${esc(cur.title)}</h1>${!done&&answered<cur.qs.length?`<p><button class="key sm pri" data-a="jump" data-to="cards">${cur.qs.length-answered} answer cards wait for you - go to them</button></p>`:''}${secs}<div id="cards">${cards}</div></article></div>${foot}`;
+ }
+ return head+`<div class="sf-body" style="overflow:hidden"><div class="rv">${list}<div class="rv-main">${main}</div></div></div>`;
+}
+
+/* ---------- artifacts ---------- */
+function artView(a,pid){
+ if(a.kind==='design')return `<div class="shot" style="zoom:${S.art.zoom/100}">${page(a.name.includes('pricing')?'pricing':'history')}</div>`;
+ if(a.kind==='image')return `<div class="shot" style="zoom:${S.art.zoom/100};max-width:760px">${page(a.name.includes('menu')?'menu':'/order')}</div><p class="mono dim" style="margin-top:8px">${a.name} · 1440 x 900 · a screenshot the agent took as evidence</p>`;
+ if(a.kind==='video')return `<div class="vid glass${S.art.play?' playing':''}" style="max-width:760px"><div class="shot" style="border:0">${page('history')}</div><div class="vid-bar"><button class="key sm" data-a="play">${ic(S.art.play?'minus':'play',13)}${S.art.play?'Pause':'Play'}</button><span>0:12 / 0:42</span><span class="vid-tr"><i></i></span></div></div><p class="mono dim" style="margin-top:8px">A recording the agent made: it opens Order history and presses each filter.</p>`;
+ return `<div class="doc">${/\.md$/.test(a.name)?mdLite(a.text||''):`<pre>${esc(a.text||'')}</pre>`}</div>`;
+}
+function rArtifacts(pid){
+ const all=ART[pid]||[],A=S.art,KF=[['all','All',()=>true],['design','Pages',a=>a.kind==='design'],['image','Images',a=>a.kind==='image'],['video','Video',a=>a.kind==='video'],['doc','Docs',a=>a.kind==='doc']];
+ const items=all.filter(a=>KF.find(k=>k[0]===A.kind)[2](a)&&(A.age==='any'||(A.age==='today'?a.days<1:a.days<7))&&a.name.toLowerCase().includes(A.q.toLowerCase()));
+ const cur=all.find(a=>a.id===A.sel[pid]);const KI={design:'globe',image:'art',video:'film',doc:'file'},KN={design:'Design mock',image:'Image',video:'Recording',doc:'Document'};
+ const groups={};for(const a of items)(groups[a.ticket||'Other']||(groups[a.ticket||'Other']=[])).push(a);
+ const list=!items.length?`<div class="state" style="min-height:200px"><h3>${all.length?'Nothing matches':'No artifacts yet'}</h3><p>${all.length?'No file of that kind and age has that in its name.':'Agents save mocks, screenshots, recordings and reports here. Each file shows with the ticket it belongs to.'}</p></div>`:
+  A.layout==='grid'?`<div class="ar-grid">${items.map(a=>`<button class="ar-tile" data-a="art" data-id="${a.id}" aria-current="${cur&&cur.id===a.id}"><span class="th">${ic(KI[a.kind],22)}</span><span class="trunc">${a.name}</span><span class="mono dim">${KN[a.kind]} · ${a.age}</span></button>`).join('')}</div>`:
+  Object.entries(groups).map(([g,as])=>{const t=tk(pid,g);return `<p class="side-h"><b class="mono">${g}</b> ${t?esc(t.title):g==='Other'?'No ticket':''}</p>${as.map(a=>`<button class="ar-row" data-a="art" data-id="${a.id}" aria-current="${cur&&cur.id===a.id}">${ic(KI[a.kind],14)}<span class="trunc">${a.name}</span><span class="age">${a.age}</span></button>`).join('')}`}).join('');
+ const view=cur?`<div class="sf-head" style="min-height:40px"><span class="tag ok mono" style="text-transform:none">${cur.name}</span><span class="dim" style="font-size:12.5px">${KN[cur.kind]} · ${cur.size} · ${cur.age}</span><span class="sp"></span>${cur.kind==='design'||cur.kind==='image'?`<button class="key sm sq" data-a="azoom" data-v="-10" aria-label="Zoom out" title="Zoom out">${ic('minus',13)}</button><button class="key sm" data-a="azoom" data-v="0" title="Reset to 100%">${A.zoom}%</button><button class="key sm sq" data-a="azoom" data-v="10" aria-label="Zoom in" title="Zoom in">${ic('plus',13)}</button>`:''}${cur.kind==='design'?`<button class="key sm pri" data-a="tryUrl" data-pid="${pid}" data-url="localhost/${cur.name}">${ic('globe',13)}Open in browser</button>`:''}<button class="key sm" data-a="toastMsg" data-v="Opened ${cur.name} in Plannotator" title="Write notes on this file for the agent">Open in Plannotator</button><button class="key sm" data-a="toastMsg" data-v="Opened ${cur.name} in its own app">${ic('ext',13)}Open elsewhere</button></div><div class="ar-stage" data-keep="ar">${artView(cur,pid)}</div>`
+  :`<div class="state"><div class="big">${ic('art',26)}</div><h3>Pick an artifact</h3><p>The list is grouped by the ticket a file belongs to. Pick one and it shows here.</p></div>`;
+ return `<div class="sf-head"><h1 class="sf-title">Artifacts</h1><input class="field" style="width:190px" data-in="aq" data-fid="aq" value="${esc(A.q)}" placeholder="Search by name" aria-label="Search artifacts"><div class="seg" role="group" aria-label="Kind">${KF.map(([k,l,f])=>`<button data-a="akind" data-v="${k}" aria-pressed="${A.kind===k}">${l} ${all.filter(f).length}</button>`).join('')}</div><div class="seg" role="group" aria-label="Age">${[['any','Any time'],['today','Today'],['week','This week']].map(([k,l])=>`<button data-a="aage" data-v="${k}" aria-pressed="${A.age===k}">${l}</button>`).join('')}</div><span class="sp"></span><div class="seg" role="group" aria-label="Layout"><button data-a="alayout" data-v="list" aria-pressed="${A.layout==='list'}" aria-label="List" title="List">${ic('list',14)}</button><button data-a="alayout" data-v="grid" aria-pressed="${A.layout==='grid'}" aria-label="Grid" title="Grid">${ic('grid',14)}</button></div></div>
+ <div class="sf-body" style="overflow:hidden"><div class="arts"><nav class="side" aria-label="Artifacts"><div class="side-b" data-keep="arl">${list}</div></nav><div class="ar-view">${view}</div></div></div>`;
+}
+
+/* ---------- source control ---------- */
+function rSource(pid){
+ const g=G[pid]||{repo:false},head=`<div class="sf-head"><h1 class="sf-title">Source control</h1>`;
+ if(g.repo===false)return head+`</div><div class="sf-body"><div class="state"><div class="big">${ic('branch',26)}</div><h3>Not a Git repository</h3><p>This project is not in a Git repository, so there are no changes to show. Run git init in the terminal to start one.</p><div class="row"><button class="key pri" data-a="focusTerm">${ic('term',14)}Go to the terminal</button></div></div></div>`;
+ const files=FS[pid]||{},shown=g.files.filter(f=>f.p.toLowerCase().includes(g.q.toLowerCase())),staged=shown.filter(f=>f.staged),rest=shown.filter(f=>!f.staged),nStaged=g.files.filter(f=>f.staged).length;
+ const row=f=>`<div class="sc-f${g.sel===f.p?' cur':''}"><button class="nm" data-a="gsel" data-path="${f.p}" title="${f.p}"><span class="gs" style="margin:0" title="${(files[f.p]||{}).st==='A'?'New file':'Changed'}">${(files[f.p]||{}).st||'M'}</span><span class="trunc">${f.p.split('/').pop()}</span><span class="trunc mono" style="opacity:.75">${f.p.split('/').slice(0,-1).join('/')}</span></button><button class="key sm" data-a="stage" data-path="${f.p}" title="${f.staged?'Unstage file':'Stage file'}">${f.staged?'Unstage':'Stage'}</button></div>`;
+ const sel=g.sel&&files[g.sel],can=nStaged&&g.msg.trim()&&g.reviewed;
+ return head+`<span class="tag ok mono" style="text-transform:none">${ic('branch',13)}${g.branch}</span><span class="dim" style="font-size:13px">${g.files.length} changed files · ${g.out.length} commits not pushed</span><span class="sp"></span><button class="key sm" data-a="toastMsg" data-v="Opened the before-and-after review in Plannotator" title="Review the before-and-after of all changes, and write notes for the agent">${ic('review',14)}Review all in Plannotator</button><button class="key sm sq" data-a="toastMsg" data-v="Read the repository again" title="Refresh" aria-label="Refresh Source Control">${ic('reload',14)}</button></div>
+ <div class="sf-body" style="overflow:hidden"><div class="sc"><div class="sc-l">
+  <form class="sc-box" data-form="commit"><textarea class="field" rows="2" data-in="gmsg" data-fid="gmsg" placeholder="Message for ${g.branch}" aria-label="Commit message">${esc(g.msg)}</textarea>
+  ${nStaged&&!g.reviewed?`<div style="display:flex;gap:8px;align-items:center;font-size:13px"><span style="flex:1">Review the staged changes before you commit.</span><button type="button" class="key sm lit" data-a="greview">Review ${nStaged} staged</button></div>`:''}
+  <button class="key pri" style="justify-content:center" ${can?'':'disabled'}>${ic('check',14)}Commit ${nStaged} staged ${nStaged===1?'file':'files'}</button><span class="dim" style="font-size:12.5px">${!nStaged?'Stage a file first.':!g.reviewed?'':!g.msg.trim()?'Write a message.':'Repository commit hooks run normally and can update files.'}</span></form>
+  <div class="sc-box" style="padding:7px 10px"><input class="field" data-in="gq" data-fid="gq" value="${esc(g.q)}" placeholder="Filter files" aria-label="Filter changed files"></div>
+  <div class="side-b" data-keep="sc">${!g.files.length?`<div class="state" style="min-height:160px"><h3>Working tree clean</h3><p>No file has changed since the last commit.</p></div>`:`<div class="sc-sec"><b class="cap">Staged changes</b><span class="mono">${staged.length}</span><span class="sp"></span>${staged.length?'<button class="key sm" data-a="stageAll" data-v="0">Unstage all</button>':''}</div>${staged.map(row).join('')||'<p class="side-h" style="padding-top:0">Nothing is staged.</p>'}<div class="sc-sec"><b class="cap">Changes</b><span class="mono">${rest.length}</span><span class="sp"></span>${rest.length?'<button class="key sm" data-a="stageAll" data-v="1">Stage all</button>':''}</div>${rest.map(row).join('')}`}
+  <div class="sc-sec" style="margin-top:8px;border-top:1px solid var(--line)"><b class="cap">Outgoing commits</b><span class="mono">${g.out.length}</span><span class="sp"></span>${g.out.length?'<button class="key sm" data-a="push">Push</button>':''}</div>${g.out.map(c=>`<div class="cm"><span class="mono">${c.h}</span><span class="trunc sp">${esc(c.m)}</span><span class="dim" style="white-space:nowrap">${c.w}</span></div>`).join('')||'<p class="side-h" style="padding-top:0">No outgoing commits.</p>'}</div></div>
+  <div class="ed glass" style="overflow:auto" data-keep="scd">${sel?`<div class="g-bar"><b class="trunc">${g.sel}</b><span>${(g.files.find(f=>f.p===g.sel)||{}).staged?'Staged':'Working tree'}</span><span class="sp"></span><div class="seg" role="group" aria-label="Diff layout"><button data-a="layout" data-v="inline" aria-pressed="${fst(pid).layout==='inline'}">Inline</button><button data-a="layout" data-v="split" aria-pressed="${fst(pid).layout==='split'}">Side by side</button></div><button class="key sm" data-a="file" data-path="${g.sel}">Open in Files</button></div>${diffHtml(sel,fst(pid).layout)}`:`<div class="state"><h3>Pick a file</h3><p style="color:var(--g-dim)">Its changes show here, before and after.</p></div>`}</div></div></div>`;
+}
+
+/* ---------- what changed, try it ---------- */
+function rChanges(pid){
+ const cs=CH[pid]||[],seen=S.seen[pid]||(S.seen[pid]=new Set()),un=cs.filter(c=>!seen.has(c.id)).length;
+ return `<div class="sf-head"><h1 class="sf-title">What changed</h1><span class="dim" style="font-size:13px">Each line is one thing a person can do now, and where to try it.</span><span class="sp"></span>${un?`<button class="key sm" data-a="seenAll">${ic('check',13)}Mark all ${un} seen</button>`:''}</div>
+ <div class="sf-body">${cs.length?`<div class="rows">${cs.map(c=>{const t=tk(pid,c.ticket);return `<div class="ch${seen.has(c.id)?'':' new'}"><span class="mono dim">${c.date}</span><div><p>${esc(c.what)}</p><small>${c.ticket}${t?' '+esc(t.title):''} · ${esc(c.where)}${c.reported?'':' · not in a report yet'}</small></div><div style="display:flex;gap:6px">${seen.has(c.id)?'':'<span class="tag hot">New</span>'}${c.url?`<button class="key sm" data-a="tryUrl" data-pid="${pid}" data-url="${c.url}">Try it</button>`:''}</div></div>`}).join('')}</div>`:`<div class="state"><div class="big">${ic('pulse',26)}</div><h3>No changes yet</h3><p>When an agent finishes a ticket, it writes here what a person can do now and where to try it.</p></div>`}</div>`;
+}
+function rTry(pid){
+ const h=HANDY[pid];
+ const rows=(list,mask)=>list.map(([l,b,u])=>`<div class="hd"><span class="dim">${esc(l)}</span><span class="mono trunc">${mask?'••••••••••':esc(b)}</span>${u?`<button class="key sm" data-a="tryUrl" data-pid="${pid}" data-url="${u}">Open</button>`:'<span></span>'}<button class="key sm flat" data-a="copy" data-v="${esc(b)}" data-what="${esc(l)}">${ic('copy',13)}Copy</button></div>`).join('');
+ return `<div class="sf-head"><h1 class="sf-title">Try it yourself</h1><span class="dim" style="font-size:13px">What you need to run this project: commands, urls, accounts and passwords.</span></div>
+ <div class="sf-body"><div class="rows">${!h?`<div class="state"><div class="big">${ic('keyi',26)}</div><h3>Nothing here yet</h3><p>This comes from the Recipe and the Feature map in .factory/verify.md. An agent fills it when the project can run.</p></div>`:`
+  <section class="grp"><div class="grp-h"><b class="cap">How to run it</b><span class="mono dim" title="Committed with the project">${h.src}</span><span class="sp"></span><button class="key sm" data-a="openFileP" data-path="${h.src}">Edit</button></div>${rows(h.notes,false)}</section>
+  <section class="grp"><div class="grp-h"><b class="cap">Credentials</b><span class="mono dim" title="Gitignored: yours, never committed">.factory/credentials.md · stays on this machine</span><span class="sp"></span>${h.secrets.length?`<button class="key sm" data-a="revealS" aria-pressed="${S.reveal}">${ic('eye',13)}${S.reveal?'Mask':'Reveal'}</button>`:`<button class="key sm" data-a="toastMsg" data-v="Created credentials.md">Create credentials.md</button>`}</div>${h.secrets.length?rows(h.secrets,!S.reveal):'<p class="dim" style="font-size:13px">Nothing here yet. Put a password in credentials.md as label: value, one line each. The file is gitignored and no agent reads it.</p>'}</section>`}</div></div>`;
+}
+
+/* ---------- dock ---------- */
+function rDock(){
+ const d=$('#dock'),pid=S.open;if(!pid){d.className='none';d.innerHTML='';return}
+ if(S.dockFold){d.className='fold';d.innerHTML=`<button class="dk-rail" data-a="fold" title="Show the terminal" aria-label="Show the terminal">${ic('foldl',16)}<span>Terminal</span><i class="lamp ${agentLamp(pid)}"></i></button>`;return}
+ d.className='';const ss=SESS[pid]||[],sid=sessOf(pid),a=AG.find(x=>x.pid===pid&&x.sid===sid),log=LOG[pid+':'+sid]||[],att=a&&ATT.find(x=>x.aid===a.id);
+ const tabs=`<div class="dk-h"><div class="dk-tabs" role="tablist" aria-label="Terminal sessions">${ss.map(s=>{const g=AG.find(x=>x.pid===pid&&x.sid===s.sid);return `<button class="dk-tab" role="tab" aria-selected="${s.sid===sid}" data-a="sess" data-sid="${s.sid}">${g?`<i class="lamp ${g.state==='blocked'?'red on blink':g.state==='working'?'amber on blink':'white on'}"></i>`:ic('term',13)}${s.label}</button>`}).join('')}</div><button class="key sm sq" data-a="fold" title="Fold the terminal" aria-label="Fold the terminal">${ic('foldr',14)}</button></div>`;
+ if(!ss.length){d.innerHTML=tabs+`<div class="state"><div class="big" style="background:var(--glass-2)">${ic('term',26)}</div><h3>No session yet</h3><p style="color:var(--g-dim)">Start an agent and tell it what you want. Or open a shell.</p><div class="row"><button class="key lit" data-a="newSess" data-v="agent">Start an agent</button><button class="key" data-a="newSess" data-v="shell">Open a shell</button></div></div>`;return}
+ const t=a&&tk(pid,a.ticket);
+ d.innerHTML=tabs+`<div class="dk-info">${a?`<b>${a.tool}</b><span class="trunc">${t?`holds ${t.id} ${esc(t.title)}`:'holds no ticket'}</span>`:`<b>Shell</b><span class="trunc">${proj(pid).path}</span>`}<span class="sp"></span><button class="key sm" data-a="newSess" data-v="agent" title="Start an agent in a new session">${ic('plus',13)}Agent</button><button class="key sm" data-a="newSess" data-v="shell" title="Open a new shell">${ic('plus',13)}Shell</button></div>
+ <div class="dk-out" id="dkout">${log.map(([c,x])=>`<div class="${c}">${esc(x)}</div>`).join('')}${att?`<div class="dk-ask"><b>${esc(att.title)}</b><span style="color:var(--g-dim)">The agent waits. Its default: ${esc(att.def)}.</span><div class="acts">${att.opts.map((o,i)=>`<button class="key ${i?'':'lit'}" data-a="answer" data-id="${att.id}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`:''}</div>
+ ${S.keys?`<div class="dk-keys"><span class="kbd">ctrl b  c</span><span>New session</span><span class="kbd">ctrl b  n</span><span>Next session</span><span class="kbd">ctrl b  x</span><span>Close this session</span><span class="kbd">ctrl c</span><span>Stop the agent</span></div>`:''}
+ <form class="dk-in" data-form="term"><span style="color:var(--amber)">${a?'>':'$'}</span><input name="c" data-fid="term" autocomplete="off" spellcheck="false" placeholder="${att?'Type your answer, then Enter':a?'Tell the agent what to do':'Type a command'}" aria-label="${a?'Message to the agent':'Shell command'}"></form>
+ <div class="dk-f"><i class="lamp ${agentLamp(pid)}"></i><span>${agentWords(pid)}</span><span class="sp"></span><button class="key sm flat" data-a="keys" aria-pressed="${S.keys}">Keys</button><span>${ss.length} ${ss.length===1?'session':'sessions'}</span></div>`;
+ const o=$('#dkout');if(o)o.scrollTop=o.scrollHeight;
+}
+
+/* ---------- render ---------- */
+function rSurface(){const pid=S.open;$('#surface').innerHTML=!pid?rHome():({board:rBoard,files:rFiles,browser:rBrowser,review:rReview,artifacts:rArtifacts,source:rSource,changes:rChanges,try:rTry}[S.tab]||rBoard)(pid)+(S.tab==='board'?`<div class="mockbar">${mockSeg('bState',S.bState)}</div>`:S.tab==='review'?`<div class="mockbar">${mockSeg('rState',S.rState)}</div>`:'')}
+function render(){
+ const keep={};$$('[data-keep]').forEach(e=>keep[e.dataset.keep]=e.scrollTop);
+ const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.fid:null;
+ document.documentElement.dataset.theme=S.theme;
+ rStrip();rBank();rail();rSurface();rDock();rQueue();
+ $$('[data-keep]').forEach(e=>{if(keep[e.dataset.keep])e.scrollTop=keep[e.dataset.keep]});
+ if(f){const el=$(`[data-fid="${f}"]`);if(el){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}}
+}
+
+/* ---------- actions ---------- */
+function open(pid,tab){S.open=pid;S.tab=tab||'board';S.detail=null;S.ms=null;S.queue=false;const p=proj(pid);if(p.ver<LATEST&&!S.asked[pid]){S.asked[pid]=1;render();dlg('update',pid);return}render()}
+function removeAtt(id){ATT=ATT.filter(a=>a.id!==id);if(!ATT.length)S.queue=false}
+function answer(id,text){const a=ATT.find(x=>x.id===id);if(!a||!text.trim())return;const g=AG.find(x=>x.id===a.aid);if(g){g.state='working';g.line='Continues: '+text;(LOG[g.id]||(LOG[g.id]=[])).push(['u','you > '+text],['','Thank you. I continue with: '+text+'.'],['a','Edit src/home/Logo.tsx  +1 -1'])}removeAtt(id);say(`Answer sent to ${g?g.name:'the agent'}. It works again.`);render()}
+function move(pid,id,to){const t=tk(pid,id);if(!t||t.st===to)return;const from=t.st;t.st=to;ATT=ATT.filter(a=>!(a.kind==='review'&&a.pid===pid&&a.ticket===id));if(to==='in-review')ATT.push({id:'r'+id,kind:'review',pid,ticket:id,title:t.title,def:'Moved to review by you.'});say(`${id} moved to ${SL[to]}`,false,{label:'Undo',run:()=>{move(pid,id,from)}});render()}
+function dlg(k,pid){S.dlg={k,pid,phase:'ask'};rDlg();const d=$('#dlg');if(!d.open)d.showModal()}
+function closeDlg(){const d=$('#dlg');if(d.open)d.close();S.dlg=null}
+function slug(s){return s.toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-+/,'')}
+function rDlg(){
+ const d=S.dlg;if(!d)return;const p=d.pid&&proj(d.pid);let h='',b='',f='';
+ if(d.k==='new'){const n=S.np;h='Add a project';
+  b=`<div class="seg" role="group" aria-label="How to add" style="align-self:flex-start"><button data-a="np" data-f="mode" data-v="new" aria-pressed="${n.mode==='new'}">Start a new one</button><button data-a="np" data-f="mode" data-v="take" aria-pressed="${n.mode==='take'}">Take over an existing one</button></div>
+  <div class="fl"><span class="cap">${n.mode==='new'?'Where it lives':'The project'}</span><div style="display:flex;gap:8px;align-items:center"><span class="field mono" style="flex:1;display:flex;align-items:center">${n.where}</span><button class="key" data-a="np" data-f="where" data-v="${n.where==='~/Projects'?'~/Work':'~/Projects'}">Change</button></div></div>
+  ${n.mode==='new'?`<label class="fl"><span class="cap">Name</span><input class="field" data-in="npname" data-fid="npname" value="${esc(n.name)}" placeholder="q3-launch"><span class="dim" style="font-size:12.5px" id="nphint">${n.name?`Lands at ${n.where}/${n.name}`:'Lowercase letters, numbers and dashes - anything else is fixed as you type.'}</span></label>`:`<p class="dim">The harness adds its files: AGENTS.md and the skills. Any file that is already there is left alone. Then an agent can turn the existing plans and todos into tickets.</p>`}
+  <div class="fl"><span class="cap">Harness - what kind of work</span><div class="picks">${[['Develop','software, with a board and checks'],['Market','all marketing activities'],['Finance','models, forecasts and reporting'],['People','hiring, onboarding and process']].map(([k,s])=>`<button class="pick" data-a="np" data-f="kind" data-v="${k}" aria-pressed="${n.kind===k}"><span><b>${k}</b><small>${s}</small></span></button>`).join('')}</div></div>
+  <div class="fl"><span class="cap">Extras - skills to add</span><div class="picks">${SKILLS.filter(s=>!s[2]||s[0]==='browser-qa').slice(0,4).map(s=>`<label class="pick"><input type="checkbox" data-ch="npx" value="${s[0]}" ${n.extras.has(s[0])?'checked':''}><span><b>${s[0]}</b><small>${s[1]}</small></span></label>`).join('')}</div></div>`;
+  f=`<button class="key" data-a="closeDlg">Cancel</button><button class="key pri" data-a="create" id="npgo" ${n.mode==='new'&&!n.name?'disabled':''}>${n.mode==='new'?'Create project':'Add the harness'}</button>`}
+ else if(d.k==='skills'){h=p?`Skills in ${p.name}`:'Skills for new projects';
+  b=`<p class="dim">${p?'Each change rewrites the agreement of this project, so its agents read the same list.':'What a new project starts with. This does not reach a project you already have - open that project and use Project skills on its board.'}</p><div class="picks">${SKILLS.map(s=>`<label class="pick"><input type="checkbox" data-ch="skill" value="${s[0]}" ${s[2]?'checked':''}><span><b>${s[0]}</b><small>${s[1]}</small></span></label>`).join('')}</div>`;
+  f=`<button class="key pri" data-a="closeDlg">Done</button>`}
+ else if(d.k==='backups'){h='Backup agents';
+  b=`<p class="dim">When an agent hits its usage limit, the app types "continue" into an idle agent. With none idle, it starts the first agent below that is not at its limit, in a new session. An empty account folder is the default account of the agent.</p>
+  ${BACKUPS.map((x,i)=>`<div style="display:flex;gap:8px;align-items:center"><span class="mono dim" style="width:14px">${i+1}</span><select class="field" data-sel="bk" data-i="${i}" aria-label="Agent">${['Claude Code','Codex','OpenCode'].map(o=>`<option ${o===x.agent?'selected':''}>${o}</option>`).join('')}</select><input class="field mono" style="flex:1" data-in="bkdir" data-i="${i}" value="${esc(x.dir)}" placeholder="Account folder, for example ~/.claude-personal" aria-label="Account folder"><button class="key sq" data-a="bkUp" data-i="${i}" ${i?'':'disabled'} aria-label="Move up" title="Move up">${ic('up',14)}</button><button class="key sq" data-a="bkDel" data-i="${i}" aria-label="Remove" title="Remove">${ic('x',14)}</button></div>`).join('')||'<p>No backup agent yet. A ticket waits when its agent hits the limit.</p>'}
+  <button class="key" style="align-self:flex-start" data-a="bkAdd">${ic('plus',14)}Add a backup agent</button>`;
+  f=`<button class="key pri" data-a="closeDlg">Done</button>`}
+ else if(d.k==='remove'){h=`Remove ${p.name}`;
+  b=`<div class="picks"><div class="pick" style="flex-direction:column"><b>Forget it here</b><small>The project leaves this list. Each file stays on disk, and the harness stays in the project.</small><button class="key" style="margin-top:8px" data-a="forget" data-pid="${p.id}">Forget ${p.name}</button></div><div class="pick" style="flex-direction:column"><b style="color:var(--oxide-ink)">Remove the harness</b><small>Deletes AGENTS.md, the skills and the .factory folder with its tickets. Your own code stays.</small><button class="key pri" style="margin-top:8px" data-a="forget" data-pid="${p.id}" data-hard="1">Remove the harness</button></div></div>`;
+  f=`<button class="key" data-a="closeDlg">Cancel</button>`}
+ else if(d.k==='update'){const done=d.phase==='done',busy=d.phase==='busy';h=done?`Updated ${p.name}`:`${p.name} is on an older harness`;
+  b=done?`<p>This project is on harness version ${LATEST} now. Its agents read the new rules from their next session.</p><div class="fl"><span class="cap">Written (4)</span><div class="flist glass">AGENTS.md<br>factory<br>.claude/skills/verify/SKILL.md<br>.claude/skills/browser-qa/SKILL.md</div></div><div class="fl"><span class="cap">Kept as yours (1)</span><div class="flist glass">.factory/project.md</div></div>`
+  :`<p>This project is on harness version ${p.ver}. The app carries version ${LATEST}. Update before the agents start, so that each agent reads the same rules.</p><div class="fl"><span class="cap">What arrives with the update</span><ul style="margin:0;padding-left:18px"><li>Review says when the app opened the page for you.</li><li>Three or more open questions go to one plan, not to three stops.</li><li>The verify skill runs at most 2 proof-fix rounds.</li></ul></div><div class="fl"><span class="cap">Update would write (4)</span><div class="flist glass">AGENTS.md<br>factory<br>.claude/skills/verify/SKILL.md<br>.claude/skills/browser-qa/SKILL.md</div></div><p class="dim">Your own project rules in .factory/project.md are never changed.</p>`;
+  f=done?`<button class="key pri" data-a="closeDlg">Continue to the project</button>`:`<button class="key" data-a="closeDlg" ${busy?'disabled':''}>Not now</button><button class="key pri" data-a="doUpdate" ${busy?'disabled':''}>${busy?'Working...':'Update now'}</button>`}
+ $('#dlg').setAttribute('aria-label',h);
+ $('#dlg').innerHTML=`<div class="dg-h"><h2>${esc(h)}</h2><span class="kbd">esc</span></div><div class="dg-b">${b}</div><div class="dg-f">${f}</div>`;
+}
+
+/* palette */
+let palI=0,palItems=[];
+function palList(q){
+ const it=[];P.forEach(p=>it.push({g:'Projects',l:p.name,s:agentWords(p.id),i:'folder',run:()=>open(p.id)}));
+ it.push({g:'Go to',l:'All projects',s:'home',i:'grid',run:()=>{S.open=null;render()}},{g:'Go to',l:'Needs you queue',s:ATT.length+' items',i:'warn',run:()=>{S.queue=true;render()}});
+ if(S.open){FEAT.forEach(([k,l,i])=>it.push({g:'Go to',l:l.replace('<br>',' '),s:proj(S.open).name,i,run:()=>{S.tab=k;render()}}));Object.keys(FS[S.open]||{}).forEach(f=>it.push({g:'Files',l:f.split('/').pop(),s:f,i:'file',run:()=>{openFile(S.open,f);render()}}));(T[S.open]||[]).forEach(t=>it.push({g:'Tickets',l:t.id+' '+t.title,s:SL[t.st],i:'board',run:()=>{S.tab='board';S.detail={pid:S.open,id:t.id};render()}}))}
+ it.push({g:'Actions',l:'New project',s:'',i:'plus',run:()=>dlg('new')},{g:'Actions',l:'Skills for new projects',s:'',i:'bolt',run:()=>dlg('skills')},{g:'Actions',l:'Backup agents',s:'',i:'reload',run:()=>dlg('backups')},{g:'Actions',l:'Switch theme',s:S.theme==='day'?'to night shift':'to day shift',i:'moon',run:()=>{S.theme=S.theme==='day'?'night':'day';render()}},{g:'Actions',l:'Fold or show the terminal',s:'',i:'term',run:()=>{S.dockFold=!S.dockFold;render()}});
+ const s=q.trim().toLowerCase();return it.filter(x=>!s||(x.l+' '+x.s+' '+x.g).toLowerCase().includes(s));
+}
+function rPal(q){palItems=palList(q);palI=Math.min(palI,Math.max(0,palItems.length-1));let g='';
+ $('#pal-l').innerHTML=palItems.length?palItems.map((x,i)=>`${x.g!==g?(g=x.g,`<div class="pal-g cap">${x.g}</div>`):''}<button class="pal-i" role="option" aria-selected="${i===palI}" data-a="palRun" data-i="${i}">${ic(x.i,15)}<span class="trunc">${esc(x.l)}</span><small>${esc(x.s)}</small></button>`).join(''):'<div class="pal-g">Nothing matches. Try the name of a project, a file or a panel.</div>';
+ const s=$('#pal-l [aria-selected=true]');if(s)s.scrollIntoView({block:'nearest'})}
+function palette(){const d=$('#pal');if(d.open){d.close();return}palI=0;d.innerHTML=`<div class="pal-in">${ic('search',16)}<input id="pal-q" placeholder="${S.open?'Search files, tickets, projects, panels and actions...':'Search projects, panels and actions...'}" aria-label="Search" autocomplete="off" spellcheck="false"><span class="kbd">esc</span></div><div class="pal-l" id="pal-l" role="listbox"></div>`;d.showModal();rPal('');$('#pal-q').focus()}
+
+const ACT={
+ home(){S.open=null;S.detail=null;S.queue=false;render()},
+ open(d){open(d.pid)},
+ tab(d){S.tab=d.t;S.detail=null;render()},
+ palette(){palette()},
+ palRun(d){const x=palItems[+d.i];$('#pal').close();if(x)x.run()},
+ theme(){S.theme=S.theme==='day'?'night':'day';render();say(S.theme==='day'?'Switched to day shift':'Switched to night shift')},
+ outside(d){S.outside=d.v==='1';render();say(S.outside?'Pages now open in your default browser':'Pages now open in the Harness browser')},
+ queue(d){if(!S.open){const el=$(d.focus?`[data-att="${d.focus}"] .key`:'.q-list .key');if(el)el.focus();return}S.queue=d.focus?true:!S.queue;render();if(S.queue){const el=$(d.focus?`#queue [data-att="${d.focus}"] .key`:'#queue .slip .key');if(el)el.focus()}},
+ agent(d){const a=AG.find(x=>x.id===d.id);S.sess[a.pid]=a.sid;S.dockFold=false;if(S.open!==a.pid){open(a.pid)}else render()},
+ startAgent(){if(!S.open)return say('Open a project first. Then start an agent in it.',true);ACT.newSess({v:'agent'})},
+ answer(d){answer(d.id,d.v)},
+ dismiss(d){removeAtt(d.id);say('Removed from the queue');render()},
+ goReview(d){S.open=d.pid;S.tab='review';S.queue=false;S.rState='live';render()},
+ tryUrl(d){if(S.outside)return say(`Opened ${d.url} in your default browser`);S.open=d.pid;S.tab='browser';S.queue=false;brs(d.pid).url=d.url;render();say(`Opened ${d.url}`)},
+ approveT(d){const t=tk(d.pid,d.id);t.st='done';ATT=ATT.filter(a=>!(a.kind==='review'&&a.pid===d.pid&&a.ticket===d.id));if(!ATT.length)S.queue=false;S.detail=null;say(`${d.id} approved and moved to Done`,false,{label:'Undo',run:()=>move(d.pid,d.id,'in-review')});render()},
+ ticket(d){if(S.open!==d.pid&&!(S.open===null&&S.home==='board')){S.open=d.pid}if(S.open)S.tab='board';S.bState='live';S.ms=null;S.queue=false;S.detail={pid:d.pid,id:d.id};render()},
+ closeDetail(){S.detail=null;render()},
+ move(d){move(d.pid,d.id,d.to)},
+ ms(d){S.ms=d.v||null;render()},
+ mock(d){S[d.k]=d.v;S.detail=null;render()},
+ homeView(d){S.home=d.v;S.detail=null;render()},
+ kind(d){S.kind=d.v;render()},
+ addFolder(){say('No new harness project in ~/Projects/lunch-app-old. Pick a folder that has AGENTS.md.',true)},
+ scan(){say('Found 4 projects in ~/Projects and ~/Work. All are in the list.')},
+ reveal(d){say(`Showed ${proj(d.pid).path} in Finder`)},
+ copyPath(d){ACT.copy({v:proj(d.pid).path,what:'path'})},
+ copy(d){if(navigator.clipboard)navigator.clipboard.writeText(d.v).catch(()=>{});say(`Copied ${d.what||'path'}`)},
+ toastMsg(d){say(d.v)},
+ toastAct(){const r=toastRun;$('#toast').className='';if(r)r()},
+ evidence(d){const a=(ART[d.pid]||[]).find(x=>d.name.includes(x.name)||x.name===d.name.replace(/^.*\//,''));S.open=d.pid;S.tab='artifacts';S.detail=null;if(a)S.art.sel[d.pid]=a.id;S.art.kind='all';S.art.q='';render()},
+ focusTerm(){S.dockFold=false;render();const i=$('.dk-in input');if(i)i.focus();else say('Start an agent in the terminal on the right')},
+ openFileP(d){openFile(S.open,d.path);render()},
+ file(d){openFile(S.open,d.path);render()},
+ fileDiff(d){openFile(S.open,d.path,'diff');render()},
+ dir(d){const s=fst(S.open).shut;s.has(d.d)?s.delete(d.d):s.add(d.d);render()},
+ scope(d){fst(S.open).scope=d.v;render()},
+ side(d){fst(S.open).side=d.v;render();if(d.v==='search'){const e=$('[data-fid=fq]');if(e)e.focus()}},
+ fmode(d){const s=fst(S.open);s.mode[s.active]=d.v;render()},
+ layout(d){fst(S.open).layout=d.v;render()},
+ closeTab(d){const s=fst(S.open);s.tabs=s.tabs.filter(t=>t!==d.path);s.dirty.delete(d.path);if(s.active===d.path)s.active=s.tabs[s.tabs.length-1]||null;render()},
+ reviewed(d){const s=fst(S.open).reviewed;s.has(d.path)?s.delete(d.path):s.add(d.path);render()},
+ save(d){fst(S.open).dirty.delete(d.path);say(`Saved ${d.path.split('/').pop()}`);render()},
+ revert(d){const pid=S.open,f=FS[pid][d.path],old={st:f.st,diff:f.diff},g=G[pid],gi=g.files?g.files.findIndex(x=>x.p===d.path):-1,gf=gi>=0?g.files[gi]:null;f.st=null;if(gi>=0)g.files.splice(gi,1);fst(pid).mode[d.path]='edit';say(`Reverted ${d.path.split('/').pop()} to the last commit`,false,{label:'Undo',run:()=>{f.st=old.st;f.diff=old.diff;if(gf)g.files.splice(gi,0,gf);render()}});render()},
+ panel(){const s=fst(S.open);s.panel=!s.panel;render()},
+ ptab(d){fst(S.open).ptab=d.v;render()},
+ runChecks(){const s=fst(S.open);s.run='running';s.panel=true;render();setTimeout(()=>{s.run='failed';s.ptab='problems';render()},1300)},
+ zoom(d){const b=brs(S.open);b.zoom=+d.v?Math.max(50,Math.min(200,b.zoom+ +d.v)):100;render()},
+ con(){const b=brs(S.open);b.con=!b.con;render()},
+ handCon(){ACT.copy({v:CON.filter(c=>c[0]).map(c=>c[1]).join('\n'),what:'3 console lines for the agent'})},
+ plan(d){S.rv.plan[S.open]=d.id;S.rv.commenting=null;render()},
+ jump(d){const e=document.getElementById(d.to);if(e)e.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})},
+ opt(d,el,ev){const pl=curPlan();if(!pl)return;if(ev.target.closest('input')&&(S.rv.ans[pl.id]||{})[d.q]==='custom')return;(S.rv.ans[pl.id]||(S.rv.ans[pl.id]={}))[d.q]=d.i==='custom'?'custom':+d.i;render();if(d.i==='custom'){const e=$(`[data-fid="cu${d.q}"]`);if(e)e.focus()}},
+ comment(d){S.rv.commenting=S.rv.commenting===+d.i?null:+d.i;render();const e=$('[data-fid=cm]');if(e)e.focus()},
+ delComment(d){const pl=curPlan();S.rv.comments[pl.id].splice(+d.n,1);render()},
+ noteOpen(){S.rv.noteOpen=!S.rv.noteOpen;render();const e=$('[data-fid=note]');if(e)e.focus()},
+ decide(d){const pl=curPlan(),cm=S.rv.comments[pl.id]||[];if(d.v==='changes'&&!cm.length&&!S.rv.note.trim()){S.rv.noteOpen=true;render();const e=$('[data-fid=note]');if(e)e.focus();return say('Write a note or a comment first, so the agent knows what to change.',true)}
+  pl.status=d.v;ATT=ATT.filter(a=>!(a.kind==='plan'&&a.plan===pl.id));const g=AG.find(a=>a.id==='lunch:s1');if(g){(LOG[g.id]).push(['g',d.v==='approved'?'Plan approved. I have your 2 answers. I start the work.':'Changes requested. I write the plan again with your notes.']);g.line=d.v==='approved'?'Plan approved - starts the work':'Writes the plan again with your notes'}S.rv.noteOpen=false;say(d.v==='approved'?'Plan approved. The agent starts the work.':'Your notes went to the agent.');render()},
+ art(d){S.art.sel[S.open]=d.id;S.art.play=false;S.art.zoom=100;render()},
+ akind(d){S.art.kind=d.v;render()},aage(d){S.art.age=d.v;render()},alayout(d){S.art.layout=d.v;render()},
+ azoom(d){S.art.zoom=+d.v?Math.max(50,Math.min(200,S.art.zoom+ +d.v)):100;render()},
+ play(){S.art.play=!S.art.play;render()},
+ gsel(d){G[S.open].sel=d.path;render()},
+ stage(d){const g=G[S.open],f=g.files.find(x=>x.p===d.path);f.staged=!f.staged;g.reviewed=false;render()},
+ stageAll(d){const g=G[S.open];g.files.forEach(f=>f.staged=d.v==='1');g.reviewed=false;render()},
+ greview(){const g=G[S.open];g.reviewed=true;g.sel=g.files.find(f=>f.staged).p;say('Staged changes are on the display. Read them, then commit.');render()},
+ push(){const g=G[S.open];say(`Pushed ${g.out.length} commits to origin/${g.branch}`);g.out=[];render()},
+ seenAll(){(CH[S.open]||[]).forEach(c=>S.seen[S.open].add(c.id));render()},
+ revealS(){S.reveal=!S.reveal;render()},
+ sess(d){S.sess[S.open]=d.sid;render()},
+ newSess(d){const pid=S.open,ss=SESS[pid]||(SESS[pid]=[]),n=ss.length+1,sid='n'+n+Date.now()%1000;if(d.v==='agent'){ss.push({sid,label:'claude · '+n});AG.push({id:pid+':'+sid,pid,sid,name:'claude · '+n,tool:'Claude Code',state:'idle',ticket:null,line:'Waits for a task'});LOG[pid+':'+sid]=[['d','claude code - session '+n+' - '+proj(pid).name],['','Ready. Tell me what to do, or type: take the next ticket.']]}else{ss.push({sid,label:'shell '+n});LOG[pid+':'+sid]=[['d','zsh - '+proj(pid).path]]}S.sess[pid]=sid;S.dockFold=false;render();const i=$('.dk-in input');if(i)i.focus()},
+ fold(){S.dockFold=!S.dockFold;render()},
+ keys(){S.keys=!S.keys;render()},
+ dlg(d){dlg(d.k,d.pid)},
+ closeDlg(){closeDlg()},
+ np(d){S.np[d.f]=d.v;rDlg()},
+ create(){const n=S.np,name=n.mode==='new'?n.name:'lunch-app-old',id='p'+Date.now();P.push({id,name,path:n.where+'/'+name,kind:n.kind,color:'oklch(0.5 0.1 150)',ver:LATEST});T[id]=[];SESS[id]=[];FS[id]={'AGENTS.md':{text:'# Working Agreement'}};G[id]={branch:'main',files:[],out:[],msg:'',reviewed:false,sel:null,q:''};ART[id]=[];CH[id]=[];closeDlg();S.np.name='';say(n.mode==='new'?`Created ${name} - ready to work in`:'Harness added - ask the agent for the adopt skill next');open(id)},
+ forget(d){const p=proj(d.pid);P.splice(P.indexOf(p),1);ATT=ATT.filter(a=>a.pid!==d.pid);for(let i=AG.length-1;i>=0;i--)if(AG[i].pid===d.pid)AG.splice(i,1);closeDlg();if(S.open===d.pid)S.open=null;say(d.hard?`Harness removed from ${p.name}`:`Forgot ${p.name}`);render()},
+ doUpdate(){S.dlg.phase='busy';rDlg();setTimeout(()=>{if(!S.dlg)return;proj(S.dlg.pid).ver=LATEST;S.dlg.phase='done';rDlg();render()},1100)},
+ bkAdd(){BACKUPS.push({agent:'Claude Code',dir:''});rDlg()},
+ bkDel(d){BACKUPS.splice(+d.i,1);rDlg()},
+ bkUp(d){const i=+d.i;[BACKUPS[i-1],BACKUPS[i]]=[BACKUPS[i],BACKUPS[i-1]];rDlg()}
+};
+function curPlan(){const ps=PLANS[S.open]||[];return ps.find(p=>p.id===S.rv.plan[S.open])||ps[0]}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-a]');
+ if(S.queue&&S.open&&!e.target.closest('#queue')&&!(el&&el.dataset.a==='queue')&&!e.target.closest('dialog')&&!el){S.queue=false;render();return}
+ if(!el||el.disabled)return;
+ if(e.target.closest('input,select,textarea')&&el.dataset.a!=='opt')return;
+ const fn=ACT[el.dataset.a];if(fn)fn(el.dataset,el,e);
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target,k=f.dataset.form,pid=S.open;
+ if(k==='answer'){answer(f.dataset.id,f.v.value)}
+ else if(k==='url'){brs(pid).url=f.u.value.trim().replace(/^https?:\/\//,'');render()}
+ else if(k==='comment'){const pl=curPlan(),t=f.t.value.trim();if(t)(S.rv.comments[pl.id]||(S.rv.comments[pl.id]=[])).push({i:+f.dataset.i,t});S.rv.commenting=null;render()}
+ else if(k==='commit'){const g=G[pid],st=g.files.filter(x=>x.staged);g.out.unshift({h:Math.random().toString(16).slice(2,9),m:g.msg.trim(),w:'just now'});st.forEach(x=>{const fl=FS[pid][x.p];if(fl){fl.st=null}});g.files=g.files.filter(x=>!x.staged);g.msg='';g.reviewed=false;g.sel=g.files[0]?g.files[0].p:null;say('Commit created.');render()}
+ else if(k==='term'){const c=f.c.value.trim();if(!c)return;const sid=sessOf(pid),key=pid+':'+sid,a=AG.find(x=>x.id===key),att=a&&ATT.find(x=>x.aid===a.id),log=LOG[key]||(LOG[key]=[]);
+  if(att)return answer(att.id,c);
+  if(a){log.push(['u','you > '+c],['','Understood. I start now.']);a.state='working';a.line=c;if(/next ticket/i.test(c)){const t=(T[pid]||[]).find(x=>x.st==='todo'&&!x.limit);if(t){t.st='in-progress';t.by=a.id;a.ticket=t.id;log.push(['a',`./factory start ${t.id}`],['',`${t.id} ${t.title} is mine.`])}}}
+  else{log.push(['u','$ '+c]);if(c==='ls')log.push(['',Object.keys(FS[pid]||{}).map(p=>p.split('/')[0]).filter((v,i,s)=>s.indexOf(v)===i).join('   ')]);else if(/^git status/.test(c))log.push(['',`On branch ${(G[pid]||{}).branch||'main'}`],['',`${((G[pid]||{}).files||[]).length} changed files`]);else if(/^npm test/.test(c))log.push(['g',' 3 passed']);else log.push(['r','zsh: command not found: '+c.split(' ')[0]])}
+  render();const i=$('.dk-in input');if(i)i.focus()}
+});
+document.addEventListener('input',e=>{
+ const el=e.target,k=el.dataset.in,pid=S.open;
+ if(el.id==='pal-q'){palI=0;rPal(el.value);return}
+ if(el.dataset.edit){const s=fst(pid);if(!s.dirty.has(el.dataset.edit)){s.dirty.add(el.dataset.edit);const bar=$('.g-bar .sp');if(bar&&!$('.g-bar [data-a=save]'))bar.insertAdjacentHTML('afterend',`<span>Unsaved changes</span><button class="key sm lit" data-a="save" data-path="${el.dataset.edit}">Save</button>`);const tab=$('.tab[aria-selected=true] button');if(tab&&!$('.tab[aria-selected=true] .udot'))tab.insertAdjacentHTML('afterend','<span class="udot" title="Unsaved changes"></span>')}return}
+ if(k==='fq'){fst(pid).q=el.value;render()}
+ else if(k==='aq'){S.art.q=el.value;render()}
+ else if(k==='gq'){G[pid].q=el.value;render()}
+ else if(k==='gmsg'){const was=!!G[pid].msg.trim();G[pid].msg=el.value;if(was!==!!el.value.trim())render()}
+ else if(k==='note'){S.rv.note=el.value}
+ else if(k==='custom'){const pl=curPlan(),was=!!(S.rv.custom[pl.id+el.dataset.q]||'').trim();S.rv.custom[pl.id+el.dataset.q]=el.value;(S.rv.ans[pl.id]||(S.rv.ans[pl.id]={}))[el.dataset.q]='custom';if(was!==!!el.value.trim()||el.closest('.opt').getAttribute('aria-checked')!=='true')render()}
+ else if(k==='npname'){const v=slug(el.value);el.value=v;S.np.name=v;$('#nphint').textContent=v?`Lands at ${S.np.where}/${v}`:'Lowercase letters, numbers and dashes - anything else is fixed as you type.';$('#npgo').disabled=!v}
+ else if(k==='bkdir'){BACKUPS[+el.dataset.i].dir=el.value}
+});
+document.addEventListener('change',e=>{const el=e.target;
+ if(el.dataset.ch==='npx'){el.checked?S.np.extras.add(el.value):S.np.extras.delete(el.value)}
+ else if(el.dataset.ch==='skill'){const s=SKILLS.find(x=>x[0]===el.value);s[2]=el.checked?1:0;say(`${el.checked?'Added':'Removed'} ${el.value}${S.dlg&&S.dlg.pid?' - AGENTS.md rewritten':''}`)}
+ else if(el.dataset.sel==='bk'){BACKUPS[+el.dataset.i].agent=el.value}
+});
+document.addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palette();return}
+ if($('#pal').open){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();palI=(palI+(e.key==='ArrowDown'?1:palItems.length-1))%Math.max(1,palItems.length);rPal($('#pal-q').value)}else if(e.key==='Enter'){e.preventDefault();const x=palItems[palI];$('#pal').close();if(x)x.run()}return}
+ if(e.key==='Escape'&&!$('#dlg').open){if(S.queue){S.queue=false;render()}else if(S.detail){S.detail=null;render()}}
+ if(e.key==='Enter'&&e.target.matches&&e.target.matches('tr.clk'))open(e.target.dataset.pid);
+});
+$('#dlg').addEventListener('close',()=>{S.dlg=null});
+/* drag a card to another hopper */
+let drag=null;
+document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('.pc');if(c){drag={pid:c.dataset.pid,id:c.dataset.id};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',c.dataset.id)}});
+document.addEventListener('dragover',e=>{const h=e.target.closest&&e.target.closest('.hop');if(h&&drag){e.preventDefault();$$('.hop.over').forEach(x=>x!==h&&x.classList.remove('over'));h.classList.add('over')}});
+document.addEventListener('drop',e=>{const h=e.target.closest&&e.target.closest('.hop');if(h&&drag){e.preventDefault();const d=drag;drag=null;move(d.pid,d.id,h.dataset.hop)}});
+document.addEventListener('dragend',()=>{drag=null;$$('.hop.over').forEach(x=>x.classList.remove('over'))});
+
+/* the working agents print a new line now and then */
+let tick=0;
+setInterval(()=>{tick++;for(const a of AG){const feed=FEED[a.id];if(a.state!=='working'||!feed)continue;const [c,x,line]=feed[tick%feed.length];LOG[a.id].push([c,x]);if(LOG[a.id].length>60)LOG[a.id].splice(1,1);a.line=line;const rd=$(`[data-rd="${a.id}"]`);if(rd)rd.textContent=line;
+  if(S.open===a.pid&&sessOf(a.pid)===a.sid&&!S.dockFold){const o=$('#dkout');if(o){const near=o.scrollHeight-o.scrollTop-o.clientHeight<40;o.insertAdjacentHTML('beforeend',`<div class="${c}">${esc(x)}</div>`);if(near)o.scrollTop=o.scrollHeight}}}},5000);
+
+if(/^#\w+/.test(location.hash)){const [p,t]=location.hash.slice(1).split('/');if(proj(p)){S.open=p;S.tab=t||'board';S.asked[p]=1}}
+if(matchMedia('(prefers-color-scheme: dark)').matches&&/night/.test(location.search))S.theme='night';
+render();
+</script>
+</body>
+</html>

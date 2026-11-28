@@ -6,12 +6,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{
   color-scheme:light;
   --paper:#eef0ea; --sheet:#fcfdf9; --ink:#0b0b0c; --dim:#4d4f49; --accent:#d1006c; --accent-hi:#ff86c0;
-  --chrome:"Pixelify Sans","Geneva","Verdana",sans-serif;
+  --chrome:"DotGothic16","Geneva","Verdana",sans-serif;
   --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --d12:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath d='M0 0h1v1H0zM2 2h1v1H2z'/%3E%3C/svg%3E");
   --d25:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Cpath d='M0 0h1v1H0z'/%3E%3C/svg%3E");
@@ -20,7 +20,7 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;min-width:1000px;min-height:640px;overflow:hidden;background:var(--paper);color:var(--ink);font:400 12.5px/1.45 var(--mono);display:grid;grid-template-rows:30px minmax(0,1fr) 68px;font-variant-numeric:tabular-nums}
+body{margin:0;min-width:1000px;min-height:640px;overflow:hidden;background:var(--paper);color:var(--ink);font:400 12.5px/1.45 var(--mono);display:grid;grid-template-rows:30px minmax(0,1fr) 68px;font-variant-numeric:tabular-nums;font-synthesis:none}
 ::selection{background:var(--ink);color:var(--sheet)}
 *{scrollbar-width:auto}
 ::-webkit-scrollbar{width:13px;height:13px}
@@ -34,35 +34,35 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .px{display:block;flex:none}
 h1,h2,h3,p{margin:0}
-.c{font-family:var(--chrome)}
+.c{font:400 16px/1.2 var(--chrome)}
 .dim{color:var(--dim)}
 .grow{flex:1;min-width:0}
 .row{display:flex;align-items:center;gap:8px}
 .nowrap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* controls */
-.btn{font:500 14px/1.2 var(--chrome);padding:4px 11px;border:1px solid var(--ink);background:var(--sheet);color:var(--ink);box-shadow:2px 2px 0 var(--ink);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn{font:400 16px/1.2 var(--chrome);padding:4px 11px;border:1px solid var(--ink);background:var(--sheet);color:var(--ink);box-shadow:2px 2px 0 var(--ink);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{background:var(--ink);color:var(--sheet)}
 .btn:active{transform:translate(2px,2px);box-shadow:none}
 .btn.pri{background:var(--ink);color:var(--sheet)}
 .btn.pri:hover{background:var(--sheet);color:var(--ink)}
 .btn.acc{background:var(--accent);color:#fff}
 .btn.acc:hover{background:var(--ink)}
-.btn.sm{font-size:13px;padding:2px 8px;box-shadow:1px 1px 0 var(--ink)}
+.btn.sm{padding:0 7px;box-shadow:1px 1px 0 var(--ink)}
 .btn.sm:active{transform:translate(1px,1px)}
 .btn[disabled]{color:var(--dim);border-style:dashed;box-shadow:none;background:var(--sheet);cursor:not-allowed;transform:none}
 .link{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;font:inherit}
 .link:hover{background:var(--ink);color:var(--sheet);text-decoration:none}
 .seg{display:inline-flex;border:1px solid var(--ink);background:var(--sheet)}
-.seg button{font:500 13px/1.2 var(--chrome);border:0;border-left:1px solid var(--ink);padding:3px 9px;background:transparent;white-space:nowrap}
+.seg button{font:400 16px/1.2 var(--chrome);border:0;border-left:1px solid var(--ink);padding:3px 9px;background:transparent;white-space:nowrap}
 .seg button:first-child{border-left:0}
-.seg button:hover{background:var(--d25)}
+.seg button:hover{text-decoration:underline;text-underline-offset:3px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--sheet)}
 .in{border:1px solid var(--ink);background:#fff;padding:4px 7px;font:400 12.5px/1.4 var(--mono);min-width:0;border-radius:0}
 .in::placeholder{color:var(--dim)}
 .in:focus{outline:2px solid var(--ink);outline-offset:1px}
 textarea.in{resize:vertical;width:100%}
-.tag{font:500 12px/1 var(--chrome);border:1px solid var(--ink);padding:2px 5px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;background:var(--sheet)}
+.tag{font:700 11px/1.2 var(--mono);border:1px solid var(--ink);padding:2px 5px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;background:var(--sheet)}
 .tag.inv{background:var(--ink);color:var(--sheet)}
 .tag.acc{background:var(--accent);border-color:var(--accent);color:#fff}
 .tag.dash{border-style:dashed}
@@ -72,10 +72,10 @@ textarea.in{resize:vertical;width:100%}
 .chk{appearance:none;width:15px;height:15px;border:1px solid var(--ink);background:#fff;margin:0;flex:none;display:inline-grid;place-content:center;cursor:pointer}
 .chk:checked{background:var(--ink) linear-gradient(var(--sheet),var(--sheet)) center/5px 5px no-repeat}
 .chk[type=radio]:checked{background:#fff linear-gradient(var(--ink),var(--ink)) center/7px 7px no-repeat}
-.lbl{font:500 13px/1.2 var(--chrome);display:block;margin-bottom:4px}
+.lbl{font:400 16px/1.2 var(--chrome);display:block;margin-bottom:4px}
 
 /* menu bar */
-#menubar{display:flex;align-items:stretch;background:var(--sheet);border-bottom:1px solid var(--ink);position:relative;z-index:900;font:500 15px/1 var(--chrome)}
+#menubar{display:flex;align-items:stretch;background:var(--sheet);border-bottom:1px solid var(--ink);position:relative;z-index:900;font:400 16px/1 var(--chrome)}
 #menubar .mark{display:grid;place-items:center;width:38px;border:0;border-right:1px solid var(--ink);background:var(--ink);color:var(--sheet)}
 #menubar .mark:hover{background:var(--sheet);color:var(--ink)}
 .menu{position:relative;display:flex}
@@ -83,7 +83,7 @@ textarea.in{resize:vertical;width:100%}
 .menu>button:hover,.menu.open>button{background:var(--ink);color:var(--sheet)}
 .drop{position:absolute;top:29px;left:0;min-width:250px;background:var(--sheet);border:1px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:3px 0;display:none}
 .menu.open .drop{display:block}
-.drop button{display:flex;justify-content:space-between;gap:24px;width:100%;border:0;background:none;text-align:left;padding:5px 12px;font:500 14px/1.2 var(--chrome);white-space:nowrap}
+.drop button{display:flex;justify-content:space-between;gap:24px;width:100%;border:0;background:none;text-align:left;padding:5px 12px;font:400 16px/1.2 var(--chrome);white-space:nowrap}
 .drop button:hover{background:var(--ink);color:var(--sheet)}
 .drop button kbd{font:400 11.5px var(--mono);opacity:.8}
 .drop hr{border:0;border-top:1px solid var(--ink);margin:3px 0}
@@ -92,24 +92,24 @@ textarea.in{resize:vertical;width:100%}
 .plate b{font-weight:600}
 #menubar .right{margin-left:auto;display:flex;align-items:stretch}
 .find{display:flex;align-items:center;gap:8px;border:0;border-left:1px solid var(--ink);background:none;padding:0 12px;font:400 12.5px var(--mono);color:var(--dim)}
-.find:hover{background:var(--d25);color:var(--ink)}
-.find kbd{font:500 12px var(--chrome);border:1px solid var(--ink);padding:1px 4px;color:var(--ink);background:var(--sheet)}
-.flagbtn{display:flex;align-items:center;gap:7px;border:0;border-left:1px solid var(--ink);padding:0 12px;font:600 15px/1 var(--chrome);background:var(--accent);color:#fff}
+.find:hover{color:var(--ink);text-decoration:underline}
+.find kbd{font:700 11px/1.2 var(--mono);border:1px solid var(--ink);padding:1px 4px;color:var(--ink);background:var(--sheet)}
+.flagbtn{display:flex;align-items:center;gap:7px;border:0;border-left:1px solid var(--ink);padding:0 12px;font:400 16px/1 var(--chrome);background:var(--accent);color:#fff}
 .flagbtn:hover{background:var(--ink)}
 .flagbtn.zero{background:var(--sheet);color:var(--ink);font-weight:500}
 .flagbtn.zero:hover{background:var(--ink);color:var(--sheet)}
-.flagbtn .n{background:#fff;color:var(--accent);padding:1px 5px;font-weight:700}
+.flagbtn .n{background:#fff;color:var(--accent);padding:0 6px}
 .clock{display:flex;align-items:center;padding:0 12px;border-left:1px solid var(--ink);font:400 12px var(--mono)}
 
 /* rack and desk */
 #mid{display:grid;grid-template-columns:78px minmax(0,1fr);min-height:0}
 #rack{background:var(--sheet);border-right:1px solid var(--ink);display:flex;flex-direction:column;align-items:stretch;padding:6px 0;gap:1px;overflow:hidden}
-.rk{position:relative;border:0;background:none;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:4px;font:500 12.5px/1.1 var(--chrome);text-align:center}
+.rk{position:relative;border:0;background:none;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:4px;font:400 16px/1.1 var(--chrome);text-align:center}
 .rk .ib{width:36px;height:36px;display:grid;place-items:center;border:1px solid transparent}
 .rk:hover .ib{border-color:var(--ink);box-shadow:2px 2px 0 var(--ink);background:var(--sheet)}
 .rk.open .ib{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
 .rk.front span.t{background:var(--ink);color:var(--sheet);padding:0 3px}
-.rk .bdg{position:absolute;top:2px;right:10px;font:700 12px/1 var(--chrome);background:var(--accent);color:#fff;padding:2px 4px;border:1px solid var(--sheet)}
+.rk .bdg{position:absolute;top:2px;right:10px;font:700 11px/1 var(--mono);background:var(--accent);color:#fff;padding:2px 4px;border:1px solid var(--sheet)}
 .rk .bdg.plain{background:var(--sheet);color:var(--ink);border-color:var(--ink)}
 #rack hr{border:0;border-top:1px solid var(--ink);margin:5px 10px}
 #desk{position:relative;overflow:hidden;background:var(--paper) var(--d12)}
@@ -120,7 +120,7 @@ textarea.in{resize:vertical;width:100%}
 .win.open{display:flex}
 .tidying .win{transition:left .18s steps(4,end),top .18s steps(4,end),width .18s steps(4,end),height .18s steps(4,end)}
 .tb{height:25px;flex:none;display:flex;align-items:stretch;border-bottom:1px solid var(--ink);background:var(--sheet) var(--d25);cursor:grab;user-select:none;touch-action:none}
-.tb .name{display:flex;align-items:center;gap:7px;padding:0 10px 0 8px;background:var(--sheet);border-right:1px solid var(--ink);font:600 14.5px/1 var(--chrome);white-space:nowrap;overflow:hidden;min-width:0}
+.tb .name{display:flex;align-items:center;gap:7px;padding:0 10px 0 8px;background:var(--sheet);border-right:1px solid var(--ink);font:400 16px/1 var(--chrome);white-space:nowrap;overflow:hidden;min-width:0}
 .tb .name small{font:400 11.5px var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis}
 .win.front .tb{background:var(--ink)}
 .win.front .tb .name{background:var(--ink);color:var(--sheet);border-right-color:var(--sheet)}
@@ -133,29 +133,28 @@ textarea.in{resize:vertical;width:100%}
 .grip{position:absolute;right:0;bottom:0;width:13px;height:13px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 0 45%,var(--ink) 45% 55%,transparent 55% 70%,var(--ink) 70% 80%,transparent 80%);z-index:5}
 .bar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--ink);flex-wrap:wrap}
 .foot{flex:none;display:flex;align-items:center;gap:10px;padding:3px 18px 3px 8px;border-top:1px solid var(--ink);font-size:11.5px;min-height:24px;background:var(--sheet)}
-.foot .seg button{font-size:12px;padding:1px 6px}
+.foot .seg button{font:400 11.5px/1.3 var(--mono);padding:1px 6px}
 .scroll{flex:1;min-height:0;overflow:auto}
 .state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
-.state h3{font:600 20px/1.2 var(--chrome)}
+.state h3{font:400 32px/1.05 var(--chrome);max-width:16em}
 .state p{max-width:46ch}
 .state .art{color:var(--ink)}
 .skel{background:var(--d25);height:12px;animation:blink 1s steps(2,jump-none) infinite}
-.err{border:1px solid var(--ink);background:var(--sheet) var(--d12);padding:8px 10px;display:flex;gap:10px;align-items:flex-start}
-.err b{font:600 14px var(--chrome)}
+.err{border:2px solid var(--ink);background:var(--sheet);padding:8px 10px;display:flex;gap:10px;align-items:flex-start}
 .insp{position:absolute;top:0;right:0;bottom:0;width:min(360px,78%);background:var(--sheet);border-left:1px solid var(--ink);box-shadow:-4px 0 0 var(--d50,transparent);display:flex;flex-direction:column;z-index:4}
 .insp::before{content:"";position:absolute;left:-6px;top:0;bottom:0;width:5px;background:var(--d50)}
 .insp .hd{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--ink)}
 .insp .bd{padding:12px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:12px}
-.insp h3{font:600 18px/1.25 var(--chrome)}
-.insp h4{font:600 14px/1.2 var(--chrome);margin:0 0 4px}
+.insp h3{font:700 15px/1.35 var(--mono)}
+.insp h4{font:400 16px/1.2 var(--chrome);margin:0 0 4px}
 
 /* projects */
-.statline{padding:9px 12px;border-bottom:1px solid var(--ink);display:flex;gap:6px 22px;flex-wrap:wrap;font:500 15px/1.2 var(--chrome)}
-.statline b{font-weight:700;font-size:17px}
-.statline .hot b,.statline .hot{color:var(--accent)}
-.prow{display:grid;grid-template-columns:minmax(150px,1fr) minmax(170px,1.2fr) minmax(170px,1.5fr) auto;gap:14px;align-items:center;padding:12px;border-bottom:1px solid var(--ink);cursor:pointer;width:100%;text-align:left;background:none;border-width:0 0 1px}
-.prow:hover{background:var(--d12)}
-.prow .nm{font:600 18px/1.1 var(--chrome);display:flex;align-items:center;gap:9px}
+.statline{padding:9px 12px;border-bottom:1px solid var(--ink);display:flex;gap:6px 22px;flex-wrap:wrap;font:400 16px/1.2 var(--chrome)}
+.statline b{background:var(--ink);color:var(--sheet);padding:0 5px;margin-right:3px}
+.statline .hot{color:var(--accent)}.statline .hot b{background:var(--accent);color:#fff}
+.prow{display:grid;grid-template-columns:minmax(230px,1.25fr) minmax(190px,1fr) minmax(190px,1.2fr) 178px;gap:14px;align-items:center;padding:12px;border-bottom:1px solid var(--ink);cursor:pointer;width:100%;text-align:left;background:none;border-width:0 0 1px}
+.prow:hover{box-shadow:inset 0 0 0 2px var(--ink)}
+.prow .nm{font:400 32px/1 var(--chrome);display:flex;align-items:center;gap:9px;white-space:nowrap}
 .prow .sub{font-size:11.5px;color:var(--dim);margin-top:3px}
 .pbar{display:flex;height:12px;border:1px solid var(--ink);background:#fff}
 .pbar i{display:block;height:100%}
@@ -171,7 +170,7 @@ textarea.in{resize:vertical;width:100%}
 .cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));overflow:auto}
 .col{border-right:1px solid var(--ink);display:flex;flex-direction:column;min-height:0;min-width:0}
 .col:last-child{border-right:0}
-.col>header{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-bottom:1px solid var(--ink);font:600 14.5px/1.2 var(--chrome);position:sticky;top:0;background:var(--sheet);z-index:1}
+.col>header{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-bottom:1px solid var(--ink);font:400 16px/1.2 var(--chrome);position:sticky;top:0;background:var(--sheet);z-index:1}
 .col>header span{font:400 12px var(--mono)}
 .col .list{padding:8px;display:flex;flex-direction:column;gap:9px;overflow:auto;flex:1}
 .col.c-done .list{background:var(--d12)}
@@ -184,19 +183,19 @@ textarea.in{resize:vertical;width:100%}
 .tk .who{display:flex;align-items:center;gap:6px;font-size:11.5px;border-top:1px dotted var(--ink);padding-top:5px}
 .tk.need{border-color:var(--accent);box-shadow:2px 2px 0 var(--accent)}
 .tbl{width:100%;border-collapse:collapse}
-.tbl th{font:600 13.5px var(--chrome);text-align:left;padding:5px 8px;border-bottom:1px solid var(--ink);position:sticky;top:0;background:var(--sheet)}
+.tbl th{font:400 16px/1.2 var(--chrome);text-align:left;padding:5px 8px;border-bottom:1px solid var(--ink);position:sticky;top:0;background:var(--sheet)}
 .tbl td{padding:5px 8px;border-bottom:1px dotted var(--ink);vertical-align:top}
-.tbl tr[data-a]{cursor:pointer}.tbl tr[data-a]:hover{background:var(--d12)}
+.tbl tr[data-a]{cursor:pointer}.tbl tr[data-a]:hover{box-shadow:inset 0 0 0 2px var(--ink)}
 
 /* files */
 .split{flex:1;min-height:0;display:flex}
 .side{width:210px;flex:none;border-right:1px solid var(--ink);display:flex;flex-direction:column;min-height:0}
 @container (max-width:560px){.side{width:150px}}
-.side .seg{border-width:0 0 1px;display:flex}.side .seg button{flex:1;padding:4px 2px;font-size:12.5px}
+.side .seg{border-width:0 0 1px;display:flex}.side .seg button{flex:1;padding:4px 2px;font:400 11.5px/1.3 var(--mono)}
 .tree{padding:6px 0;overflow:auto;flex:1;font-size:12px}
 .tree .d{padding:2px 8px;font-weight:700}
 .tree button{display:flex;gap:6px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:2px 8px;white-space:nowrap}
-.tree button:hover{background:var(--d25)}
+.tree button:hover{text-decoration:underline}
 .tree button.on{background:var(--ink);color:var(--sheet)}
 .tree .g{margin-left:auto;font-weight:700}
 .tabs{display:flex;border-bottom:1px solid var(--ink);background:var(--d25);overflow:hidden;flex:none}
@@ -210,12 +209,11 @@ textarea.in{resize:vertical;width:100%}
 .ln.cur{background:var(--d12)}
 .code b{font-weight:700}.code .cm{color:var(--dim);font-style:italic}.code .st{text-decoration:underline dotted;text-underline-offset:3px}
 .ln.add{background:var(--ink);color:var(--sheet)}.ln.add i{color:var(--sheet)}.ln.add .cm{color:var(--sheet)}
-.ln.del{background:var(--d25)}.ln.del span.t{background:var(--sheet);text-decoration:line-through}
+.ln.del span.t{text-decoration:line-through;color:var(--dim)}.ln.del .sg{background:var(--ink);color:var(--sheet)}
 .ln .sg{flex:none;width:16px;text-align:center;font-weight:700}
-.sbs{display:grid;grid-template-columns:1fr 1fr;min-width:640px}
-.sbs>div{min-width:0;overflow:hidden}.sbs>div:first-child{border-right:1px solid var(--ink)}
+.sr{display:grid;grid-template-columns:1fr 1fr}.sr>.ln{min-width:0;white-space:pre-wrap;word-break:break-all}.sr>.ln:first-child{border-right:1px solid var(--ink)}
 .ln.pad{background:var(--d12);min-height:1.55em}
-.warnbar{flex:none;display:flex;gap:8px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--ink);background:var(--accent);color:#fff;font:500 13.5px var(--chrome)}
+.warnbar{flex:none;display:flex;gap:8px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--ink);background:var(--accent);color:#fff;font:400 16px/1.2 var(--chrome)}
 
 /* browser */
 .page{flex:1;min-height:0;overflow:auto;background:#fff}
@@ -230,33 +228,33 @@ textarea.in{resize:vertical;width:100%}
 
 /* review */
 .doc{max-width:74ch;margin:0 auto;padding:18px 20px 30px;font-size:13px;line-height:1.6}
-.doc h2{font:700 26px/1.15 var(--chrome);margin-bottom:4px}
-.doc h3{font:600 18px/1.2 var(--chrome);margin:22px 0 6px}
+.doc h2{font:400 32px/1.05 var(--chrome);margin-bottom:4px}
+.doc h3{font:400 16px/1.2 var(--chrome);margin:24px 0 8px;display:table;background:var(--ink);color:var(--sheet);padding:1px 8px}
 .doc p{margin-bottom:8px;max-width:70ch}
 .doc ol{margin:0 0 8px;padding-left:22px}
 .dia{border:1px solid var(--ink);background:#fff var(--d12);padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto}
 .dia .r{display:flex;align-items:center;gap:0}
-.dia .n{border:1px solid var(--ink);background:var(--sheet);box-shadow:3px 3px 0 var(--ink);padding:7px 12px;font:600 14.5px var(--chrome);white-space:nowrap}
-.dia .a{flex:1;min-width:70px;text-align:center;font-size:11.5px;border-bottom:1px solid var(--ink);margin:0 4px 0 7px;position:relative;line-height:1.2;padding-bottom:2px;background:none}
+.dia .n{border:1px solid var(--ink);background:var(--sheet);box-shadow:3px 3px 0 var(--ink);padding:7px 12px;font:400 16px/1.2 var(--chrome);white-space:nowrap}
+.dia .a{flex:1;min-width:max-content;white-space:nowrap;text-align:center;font-size:11.5px;border-bottom:1px solid var(--ink);margin:0 4px 0 7px;position:relative;line-height:1.2;padding-bottom:2px;background:none}
 .dia .a span{background:var(--sheet);padding:0 4px}
 .dia .a::after{content:"";position:absolute;right:-1px;bottom:-5px;border:5px solid transparent;border-left-color:var(--ink);border-right-width:0}
 .q{border:1px solid var(--ink);box-shadow:3px 3px 0 var(--ink);margin:18px 0;background:var(--sheet);scroll-margin-top:12px}
-.q>header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px;background:var(--accent);color:#fff;font:600 14px var(--chrome)}
+.q>header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px;background:var(--accent);color:#fff;font:400 16px/1.2 var(--chrome)}
 .q.ans>header{background:var(--ink)}
-.q h4{font:600 17px/1.25 var(--chrome);margin:10px 10px 6px}
+.q h4{font:700 14.5px/1.35 var(--mono);margin:10px 10px 6px}
 .q label.o{display:flex;gap:9px;align-items:flex-start;padding:6px 10px;cursor:pointer}
-.q label.o:hover{background:var(--d12)}
+.q label.o:hover{box-shadow:inset 0 0 0 2px var(--ink)}
 .q label.o input{margin-top:1px}
 .q .more{padding:6px 10px 10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px dotted var(--ink);margin-top:4px}
-.planbar .pl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--ink);background:var(--sheet);padding:3px 8px;font:500 13.5px var(--chrome);text-align:left}
+.planbar .pl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--ink);background:var(--sheet);padding:3px 8px;font:400 16px/1.2 var(--chrome);text-align:left}
 .planbar .pl small{font:400 11px var(--mono)}
 .planbar .pl[aria-pressed=true]{background:var(--ink);color:var(--sheet)}
 .planbar .pl:hover{box-shadow:2px 2px 0 var(--ink)}
-.stamp{display:inline-block;border:2px solid var(--ink);padding:2px 10px;font:700 16px var(--chrome);transform:rotate(-3deg);margin:6px 0}
+.stamp{display:inline-block;border:2px solid var(--ink);padding:5px 12px;font:400 32px/1 var(--chrome);transform:rotate(-2deg);margin:10px 0}
 
 /* artifacts */
 .agroup{padding:10px 12px 4px}
-.agroup h4{font:600 14.5px var(--chrome);margin:0 0 8px;display:flex;gap:8px;align-items:baseline}
+.agroup h4{font:400 16px/1.2 var(--chrome);margin:0 0 8px;display:flex;gap:8px;align-items:baseline}
 .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 .ath{border:1px solid var(--ink);background:var(--sheet);padding:0;text-align:left;display:flex;flex-direction:column;box-shadow:2px 2px 0 var(--ink)}
 .ath:hover{box-shadow:4px 4px 0 var(--ink);transform:translate(-2px,-2px)}
@@ -264,7 +262,7 @@ textarea.in{resize:vertical;width:100%}
 .ath .pv{height:84px;border-bottom:1px solid var(--ink);overflow:hidden;position:relative}
 .ath .cap{padding:4px 6px;font-size:11.5px}
 .ath .cap b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.alist .ath{flex-direction:row;align-items:center;box-shadow:none;border-width:0 0 1px}.alist .ath:hover{transform:none;background:var(--d12);box-shadow:none}
+.alist .ath{flex-direction:row;align-items:center;box-shadow:none;border-width:0 0 1px}.alist .ath:hover{transform:none;box-shadow:inset 0 0 0 2px var(--ink)}
 .alist .ath .pv{width:54px;height:36px;border:1px solid var(--ink);margin:4px 8px;flex:none}
 .alist{display:flex;flex-direction:column}
 .pv.k-page{background:linear-gradient(var(--ink),var(--ink)) 8px 8px/50% 7px no-repeat,linear-gradient(var(--ink),var(--ink)) 8px 22px/80% 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 8px 28px/70% 2px no-repeat,var(--d25) 8px 38px/38% 34px no-repeat,var(--d50) 58% 38px/34% 34px no-repeat,#fff}
@@ -276,20 +274,20 @@ textarea.in{resize:vertical;width:100%}
 
 /* source control */
 .gsec{border-bottom:1px solid var(--ink)}
-.gsec>header{display:flex;align-items:center;gap:8px;padding:4px 8px;font:600 14px var(--chrome);background:var(--d12)}
-.gf{display:flex;align-items:center;gap:8px;padding:3px 8px;border-top:1px dotted var(--ink)}
+.gsec>header{display:flex;align-items:center;gap:8px;padding:4px 8px;font:400 16px/1.2 var(--chrome);border-bottom:1px solid var(--ink)}
+.gf{display:flex;align-items:center;gap:8px;padding:3px 8px;border-bottom:1px dotted var(--ink)}.gf:last-child{border-bottom:0}
 .gf button.f{border:0;background:none;text-align:left;padding:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gf button.f:hover{text-decoration:underline}
-.gf.on{background:var(--ink);color:var(--sheet)}.gf.on .btn{color:var(--ink)}.gf.on .btn:hover{color:var(--sheet);border-color:var(--sheet)}
+.gf.on{background:var(--ink);color:var(--sheet)}.gf.on .btn,.gf.on .tag{color:var(--ink)}.gf.on .btn:hover{color:var(--sheet);border-color:var(--sheet)}
 .gf .st{font-weight:700;width:12px}
 
 /* terminal */
 .sess{width:178px;flex:none;border-right:1px solid var(--ink);display:flex;flex-direction:column;overflow:auto}
 .sess button{display:flex;gap:8px;align-items:center;border:0;border-bottom:1px solid var(--ink);background:none;padding:6px 8px;text-align:left}
-.sess button:hover{background:var(--d12)}
+.sess button:hover{box-shadow:inset 0 0 0 2px var(--ink)}
 .sess button.on{background:var(--ink);color:var(--sheet)}
 .sess .m{min-width:0;display:flex;flex-direction:column}
-.sess .m b{font:600 14.5px var(--chrome)}
+.sess .m b{font:400 16px/1.2 var(--chrome)}
 .sess .m span{font-size:11px;display:flex;gap:5px;align-items:center;white-space:nowrap}
 @container (max-width:440px){.sess{width:46px}.sess .m{display:none}}
 .term{flex:1;min-width:0;background:var(--ink);color:#f3f4ee;display:flex;flex-direction:column}
@@ -307,31 +305,31 @@ textarea.in{resize:vertical;width:100%}
 
 /* needs you */
 .need{border-bottom:1px solid var(--ink);padding:11px 12px;display:flex;gap:11px}
-.need.hl{background:var(--d12)}
+.need.hl{box-shadow:inset 0 0 0 3px var(--accent)}
 .need .fc{width:42px;height:42px;border:1px solid var(--ink);display:grid;place-items:center;flex:none;background:#fff}
 .need .who{font-size:11.5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.need h4{font:600 17px/1.25 var(--chrome);margin:3px 0 7px}
+.need h4{font:700 14px/1.35 var(--mono);margin:3px 0 7px}
 .need .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .need .else{display:flex;gap:6px;margin-top:8px}
-.needhead{background:var(--accent);color:#fff;padding:6px 12px;font:600 15px var(--chrome);display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--ink)}
+.needhead{background:var(--accent);color:#fff;padding:6px 12px;font:400 16px/1.2 var(--chrome);display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--ink)}
 
 /* shelf */
 #shelf{background:var(--sheet);border-top:1px solid var(--ink);display:flex;align-items:stretch;position:relative;z-index:800;min-width:0}
-#shelf .cap{writing-mode:vertical-rl;transform:rotate(180deg);font:600 12.5px/1 var(--chrome);padding:0 6px;border-left:1px solid var(--ink);text-align:center;background:var(--ink);color:var(--sheet);display:flex;align-items:center;justify-content:center;width:78px;writing-mode:horizontal-tb;transform:none;font-size:14px}
+#shelf .cap{writing-mode:vertical-rl;transform:rotate(180deg);font:400 16px/1 var(--chrome);padding:0 6px;border-left:1px solid var(--ink);text-align:center;background:var(--ink);color:var(--sheet);display:flex;align-items:center;justify-content:center;width:78px;writing-mode:horizontal-tb;transform:none}
 .ag{flex:1 1 0;min-width:0;max-width:330px;display:flex;gap:10px;align-items:center;border:0;border-right:1px solid var(--ink);background:none;padding:5px 10px;text-align:left}
-.ag:hover{background:var(--d12)}
+.ag:hover{box-shadow:inset 0 0 0 2px var(--ink)}
 .ag .f{width:46px;height:46px;border:1px solid var(--ink);display:grid;place-items:center;flex:none;background:#fff;color:var(--ink)}
 .ag .m{min-width:0;display:flex;flex-direction:column;gap:1px}
-.ag .m b{font:600 15.5px/1.1 var(--chrome);display:flex;gap:7px;align-items:center}
-.ag .m b em{font:500 12.5px var(--chrome);font-style:normal}
+.ag .m b{font:400 16px/1.1 var(--chrome);display:flex;gap:7px;align-items:center}
+.ag .m b em{font:400 16px/1.2 var(--chrome);font-style:normal}
 .ag .m span{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ag.asks{background:var(--accent);color:#fff}
 .ag.asks:hover{background:var(--ink)}
 .ag.asks .live{background:#fff}
 .ag.here .f{box-shadow:2px 2px 0 var(--ink)}
 #shelf .lay{margin-left:auto;display:flex;align-items:center;gap:8px;padding:0 12px;border-left:1px solid var(--ink)}
-#shelf .lay .lbl{margin:0;font-size:12.5px}
-#shelf .lay .seg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 8px;font-size:12px}
+#shelf .lay .lbl{margin:0}
+#shelf .lay .seg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 8px}
 
 /* layer: dialogs, palette, toast, boot */
 #layer{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;background:var(--d50)}
@@ -341,25 +339,24 @@ textarea.in{resize:vertical;width:100%}
 .dlg .tb{cursor:default;background:var(--ink)}.dlg .tb .name{background:var(--ink);color:var(--sheet);border-right-color:var(--sheet)}
 .dlg .bd{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:13px}
 .dlg .ft{display:flex;justify-content:flex-end;gap:10px;padding:10px 16px 14px;border-top:1px solid var(--ink);align-items:center}
-.dlg h3{font:600 19px/1.2 var(--chrome)}
+.dlg h3{font:700 15px/1.35 var(--mono)}
 .opt2{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--ink);padding:9px 10px}
-.opt2 b{font:600 15px var(--chrome)}
 .sk{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px dotted var(--ink);cursor:pointer}
 .sk b{font-weight:700}
 .pal input{width:100%;border:0;border-bottom:1px solid var(--ink);padding:11px 14px;font:400 14px var(--mono);background:#fff;outline:0}
 .pal .res{max-height:380px;overflow:auto}
-.pal .g{padding:6px 14px 2px;font:600 13px var(--chrome);background:var(--d12);border-bottom:1px dotted var(--ink)}
+.pal .g{padding:6px 14px 2px;font:400 16px/1.2 var(--chrome);border-bottom:1px solid var(--ink);border-top:1px solid var(--ink)}
 .pal .it{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:5px 14px}
 .pal .it.on{background:var(--ink);color:var(--sheet)}
 .pal .it small{margin-left:auto;opacity:.8;font-size:11.5px}
 .pal .ft{padding:5px 14px;font-size:11.5px;justify-content:flex-start;gap:16px}
-#toast{position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:1100;display:none;align-items:center;gap:10px;background:var(--ink);color:var(--sheet);border:1px solid var(--sheet);box-shadow:4px 4px 0 var(--ink);padding:7px 12px;font:500 14.5px var(--chrome)}
+#toast{position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:1100;display:none;align-items:center;gap:10px;background:var(--ink);color:var(--sheet);border:1px solid var(--sheet);box-shadow:4px 4px 0 var(--ink);padding:7px 12px;font:400 16px/1.2 var(--chrome)}
 #toast.on{display:flex}
 #toast.warn{background:var(--sheet);color:var(--ink);border-color:var(--ink)}
-#toast button{font:600 14px var(--chrome);background:var(--sheet);color:var(--ink);border:0;padding:1px 8px}
+#toast button{font:400 16px/1.2 var(--chrome);background:var(--sheet);color:var(--ink);border:0;padding:1px 8px}
 #boot{position:fixed;inset:0;z-index:2000;background:var(--sheet);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:pointer}
 #boot.off{display:none}
-#boot h1{font:700 44px/1 var(--chrome);letter-spacing:.02em}
+#boot h1{font:400 32px/1.05 var(--chrome);letter-spacing:.02em}
 #boot .lines{font-size:13px;min-width:330px}
 #boot .lines div{opacity:0;animation:show 0s forwards}
 #boot .lines div:nth-child(1){animation-delay:.25s}#boot .lines div:nth-child(2){animation-delay:.6s}#boot .lines div:nth-child(3){animation-delay:.95s}#boot .lines div:nth-child(4){animation-delay:1.3s}
@@ -537,10 +534,10 @@ function tile(){const d=$('#desk'),pad=10,gap=12,Wd=d.clientWidth-pad*2-4,Hd=d.c
  const col=(x,w,k)=>{const h=(Hd-gap*(k-1))/k;return Array.from({length:k},(_,i)=>({x,y:pad+i*(h+gap),w,h}))};
  if(n===1)r=col(pad,Wd,1);
  else if(n===2){const a=Math.round(Wd*(ids[0]==='projects'?.64:.58));r=[...col(pad,a-gap/2,1),...col(pad+a+gap/2,Wd-a-gap/2,1)]}
- else if(n===3){const a=Math.round(Wd*.56);r=[...col(pad,a-gap/2,1),...col(pad+a+gap/2,Wd-a-gap/2,2)]}
+ else if(n===3){const a=Math.round(Wd*.6);r=[...col(pad,a-gap/2,1),...col(pad+a+gap/2,Wd-a-gap/2,2)]}
  else if(n>3){const cols=n<=4?2:n<=6?3:4,w=(Wd-gap*(cols-1))/cols,per=Math.ceil(n/cols);for(let c=0,i=0;c<cols&&i<n;c++){const k=Math.min(per,n-i);r.push(...col(pad+c*(w+gap),w,k));i+=k}}
  ids.forEach((id,i)=>{Object.assign(S.wins[id],{x:r[i].x,y:r[i].y,w:r[i].w,h:r[i].h,max:false})});
- if(S.project&&S.wins.needs.open){const w=Math.min(430,Wd),h=Math.min(Hd-30,560);Object.assign(S.wins.needs,{x:pad+Wd-w-14,y:pad+6,w,h})}
+ if(S.project&&S.wins.needs.open){const w=Math.min(440,Wd),h=Hd-24;Object.assign(S.wins.needs,{x:pad+Wd-w-14,y:pad+6,w,h})}
  S.loose=false;d.classList.add('tidying');clearTimeout(tile.t);tile.t=setTimeout(()=>d.classList.remove('tidying'),260);place()}
 function place(){const d=$('#desk');let top=null,tz=-1;ORDER.forEach(id=>{const w=S.wins[id];if(w.open&&w.z>tz){tz=w.z;top=id}});S.front=top;
  ORDER.forEach(id=>{const w=S.wins[id],el=$('#w-'+id);el.classList.toggle('open',w.open);el.classList.toggle('front',id===top);
@@ -591,7 +588,7 @@ function tcard(t,showP){const a=agent(t.agent),nd=needs().find(n=>n.ticket===t.i
  return `<div class="tk ${nd?'need':''} ${S.ticket===t.id?'sel':''}" role="button" tabindex="0" data-a="ticket" data-id="${t.id}"><span class="top"><span class="id">${t.id}</span>${t.ms?`<span class="tag">${t.ms}</span>`:''}${showP?`<span class="tag dash">${esc(proj(t.p).name)}</span>`:''}${nd?`<span class="tag acc">${ic('flag',1)}needs you</span>`:''}${t.limit?`<span class="tag inv" title="A session hit its usage limit. The ticket waits for another session.">usage limit</span>`:''}</span><span class="ti">${esc(t.title)}</span>${a?`<span class="who">${face(a.id,1)}${a.name}<i class="live ${a.state==='working'?'on':''}"></i>${stLabel[a.state]}</span>`:t.limit?`<span class="who">No agent - waits for a backup agent</span>`:''}${t.s==='rev'?`<span><button class="btn sm" data-a="approve" data-id="${t.id}">${ic('check',1)}Approve</button></span>`:''}</div>`}
 function columns(list,showP){return `<div class="cols" data-keep="cols">${STATES.map(([k,l])=>{const ts=list.filter(t=>t.s===k);return `<section class="col c-${k}"><header>${l}<span>${ts.length}</span></header><div class="list">${ts.map(t=>tcard(t,showP)).join('')||`<span class="dim">${k==='rev'?'Nothing waits for your approval.':k==='prog'?'No agent holds a ticket.':'No tickets here.'}</span>`}</div></section>`}).join('')}</div>`}
 function inspector(){const t=ticket(S.ticket);if(!t)return '';const a=agent(t.agent),nd=needs().find(n=>n.ticket===t.id),m=(MS[t.p]||[]).find(x=>x[0]===t.ms);
- return `<aside class="insp" aria-label="Ticket ${t.id}"><div class="hd"><b class="c" style="font-size:15px">${t.id}</b>${t.ms?`<span class="tag">${t.ms}${m?' '+esc(m[1]):''}</span>`:'<span class="tag dash">No milestone</span>'}<span class="grow"></span><button class="btn sm" data-a="ticketClose" aria-label="Close">${ic('x',1)}Close</button></div><div class="bd">
+ return `<aside class="insp" aria-label="Ticket ${t.id}"><div class="hd"><b class="c">${t.id}</b>${t.ms?`<span class="tag">${t.ms}${m?' '+esc(m[1]):''}</span>`:'<span class="tag dash">No milestone</span>'}<span class="grow"></span><button class="btn sm" data-a="ticketClose" aria-label="Close">${ic('x',1)}Close</button></div><div class="bd">
  <h3>${esc(t.title)}</h3>
  ${nd?`<div class="err" style="border-color:var(--accent)"><span style="color:var(--accent)">${ic('flag',2)}</span><div><b>${a?a.name:'An agent'} waits for you</b><br>${esc(nd.q)}<br><button class="btn sm acc" style="margin-top:6px" data-a="needOpen" data-id="${nd.id}">Answer now</button></div></div>`:''}
  <div><h4>What it is</h4><p>${esc(t.body||'This ticket has no body yet.')}</p></div>
@@ -621,8 +618,8 @@ VIEW.needs=()=>{const list=needs();if(!list.length)return `<div class="state"><s
   </div></div>`}).join('')}</div>`};
 
 VIEW.board=()=>{const p=proj(),all=TICKETS.filter(t=>t.p===p.id),list=all.filter(t=>S.ms==='all'||(S.ms==='none'?!t.ms:t.ms===S.ms));
- const bar=`<div class="bar"><div class="seg" role="group" aria-label="Milestones"><button data-a="set" data-k="ms" data-v="all" data-w="board" aria-pressed="${S.ms==='all'}">All milestones</button>${(MS[p.id]||[]).map(([k,l])=>`<button data-a="set" data-k="ms" data-v="${k}" data-w="board" aria-pressed="${S.ms===k}">${k} ${esc(l)}</button>`).join('')}<button data-a="set" data-k="ms" data-v="none" data-w="board" aria-pressed="${S.ms==='none'}">No milestone</button></div><span class="grow"></span><span>${S.boardState==='live'?list.length:0} of ${all.length} tickets</span><div class="seg"><button data-a="set" data-k="boardView" data-v="board" data-w="board" aria-pressed="${S.boardView==='board'}">Board</button><button data-a="set" data-k="boardView" data-v="table" data-w="board" aria-pressed="${S.boardView==='table'}">Table</button></div></div>`;
- const foot=`<div class="foot">${mockSeg('boardState','board')}</div>`;
+ const bar=`<div class="bar"><div class="seg" role="group" aria-label="Milestones"><button data-a="set" data-k="ms" data-v="all" data-w="board" aria-pressed="${S.ms==='all'}">All milestones</button>${(MS[p.id]||[]).map(([k,l])=>`<button data-a="set" data-k="ms" data-v="${k}" data-w="board" aria-pressed="${S.ms===k}">${k} ${esc(l)}</button>`).join('')}<button data-a="set" data-k="ms" data-v="none" data-w="board" aria-pressed="${S.ms==='none'}">No milestone</button></div><span class="grow"></span><div class="seg"><button data-a="set" data-k="boardView" data-v="board" data-w="board" aria-pressed="${S.boardView==='board'}">Board</button><button data-a="set" data-k="boardView" data-v="table" data-w="board" aria-pressed="${S.boardView==='table'}">Table</button></div></div>`;
+ const foot=`<div class="foot"><span>${S.boardState==='live'?list.length:0} of ${all.length} tickets</span><span class="grow"></span>${mockSeg('boardState','board')}</div>`;
  if(S.boardState==='loading')return bar+`<div class="cols">${STATES.map(([k,l])=>`<section class="col"><header>${l}<span>...</span></header><div class="list">${[70,90,55].map(w=>`<div class="tk" style="cursor:default"><div class="skel" style="width:40%"></div><div class="skel" style="width:${w}%"></div><div class="skel" style="width:${w-25}%"></div></div>`).join('')}</div></section>`).join('')}</div><div class="foot" style="border-top:1px solid var(--ink)">Reading the tickets of ${esc(p.name)}...</div>`+foot;
  if(S.boardState==='error')return bar+`<div class="state"><span class="art">${ic('warn',6)}</span><h3>The board could not be read</h3><p>The file <b>.factory/tickets/F013.md</b> has a state that the board does not know: "doing", on line 3. The other tickets are safe.</p><div class="row"><button class="btn pri" data-a="set" data-k="boardState" data-v="live" data-w="board">Try again</button><button class="btn" data-a="fileOpen" data-id="AGENTS.md">Open the file</button><button class="btn" data-a="askFix">Ask an agent to repair it</button></div></div>`+foot;
  if(S.boardState==='empty')return bar+`<div class="state"><span class="art">${ic('board',6)}</span><h3>No tickets yet</h3><p>Tell an agent what you want in the terminal. It writes the tickets, and they show here: To do, In progress, In review, Done.</p><div class="row"><button class="btn pri" data-a="open" data-id="terminal">Open the terminal</button><button class="btn" data-a="say" data-m="./factory ticket new copied. Paste it in the terminal.">Copy ./factory ticket new</button></div></div>`+foot;
@@ -636,7 +633,7 @@ function diffHtml(p,lay){const d=DIFF[p],f=(FILES[S.project]||[]).find(x=>x.p===
  const L=(r,side)=>r?`<div class="ln ${r.t==='+'?'add':r.t==='-'?'del':''}"><i>${side==='o'?(r.t==='+'?'':r.o):(r.t==='-'?'':r.n)}</i><span class="sg">${r.t==='+'?'+':r.t==='-'?'-':''}</span><span class="t">${hl(r.x)||' '}</span></div>`:`<div class="ln pad"><i></i></div>`;
  if(lay==='inline')return `<div class="code" data-keep="code">${rows.map(r=>L(r,r.t==='-'?'o':'n')).join('')}</div>`;
  const left=[],right=[];let i=0;while(i<rows.length){if(rows[i].t===' '){left.push(rows[i]);right.push(rows[i]);i++}else{const a=[],b=[];while(i<rows.length&&rows[i].t==='-')a.push(rows[i++]);while(i<rows.length&&rows[i].t==='+')b.push(rows[i++]);for(let k=0;k<Math.max(a.length,b.length);k++){left.push(a[k]||null);right.push(b[k]||null)}}}
- return `<div class="code" data-keep="code"><div class="sbs"><div>${left.map(r=>L(r,'o')).join('')}</div><div>${right.map(r=>L(r,'n')).join('')}</div></div></div>`}
+ return `<div class="code" data-keep="code">${left.map((r,k)=>`<div class="sr">${L(r,'o')}${L(right[k],'n')}</div>`).join('')}</div>`}
 VIEW.files=()=>{const fs=FILES[S.project]||DEFFILES,cur=fs.find(f=>f.p===S.file),changed=fs.filter(f=>f.g&&!S.committed[f.p]);
  let side='';
  if(S.sideTab==='files'){let seen={};side=`<div class="tree" data-keep="tree">`+fs.map(f=>{const parts=f.p.split('/'),name=parts.pop();let out='';parts.forEach((d,i)=>{const key=parts.slice(0,i+1).join('/');if(!seen[key]){seen[key]=1;out+=`<div class="d" style="padding-left:${8+i*12}px">${esc(d)}/</div>`}});const g=f.g&&!S.committed[f.p];return out+`<button class="${S.file===f.p?'on':''}" style="padding-left:${8+parts.length*12}px" data-a="fileOpen" data-id="${f.p}" title="${g?'Has changes that are not committed':''}">${esc(name)}${f.writer?`<i class="live on" title="An agent writes this file"></i>`:''}${g?`<span class="g">${f.g}</span>`:''}</button>`}).join('')+`</div>`}
@@ -648,17 +645,17 @@ VIEW.files=()=>{const fs=FILES[S.project]||DEFFILES,cur=fs.find(f=>f.p===S.file)
  const g=cur.g&&!S.committed[cur.p],w=agent(cur.writer),lines=fileText(cur.p).split('\n');
  const main=`<div class="grow" style="display:flex;flex-direction:column;min-height:0">
  <div class="tabs">${S.tabs.map(t=>`<span class="tab ${t===S.file?'on':''}"><button data-a="fileOpen" data-id="${t}">${esc(t.split('/').pop())}</button><button class="x" data-a="tabClose" data-id="${t}" aria-label="Close ${esc(t)}">${ic('x',1)}</button></span>`).join('')}</div>
- <div class="bar"><span class="nowrap grow" title="File path">${esc(cur.p)}</span><div class="seg"><button data-a="set" data-k="fileMode" data-v="edit" data-w="files" aria-pressed="${S.fileMode==='edit'}">Edit</button><button data-a="set" data-k="fileMode" data-v="diff" data-w="files" aria-pressed="${S.fileMode==='diff'}">Diff${g?' '+cur.g:''}</button></div>${S.fileMode==='diff'?`<div class="seg"><button data-a="set" data-k="diffLay" data-v="side" data-w="files" aria-pressed="${S.diffLay==='side'}">Side by side</button><button data-a="set" data-k="diffLay" data-v="inline" data-w="files" aria-pressed="${S.diffLay==='inline'}">Inline</button></div>${g?`<button class="btn sm ${S.reviewed[cur.p]?'pri':''}" data-a="reviewed" data-id="${cur.p}">${ic('check',1)}${S.reviewed[cur.p]?'Reviewed':'Mark reviewed'}</button><button class="btn sm" data-a="revert" data-id="${cur.p}" title="Put the lines of the last commit back">Revert file</button>`:''}`:''}</div>
+ <div class="bar"><div class="seg"><button data-a="set" data-k="fileMode" data-v="edit" data-w="files" aria-pressed="${S.fileMode==='edit'}">Edit</button><button data-a="set" data-k="fileMode" data-v="diff" data-w="files" aria-pressed="${S.fileMode==='diff'}">Diff${g?' '+cur.g:''}</button></div>${S.fileMode==='diff'?`<div class="seg"><button data-a="set" data-k="diffLay" data-v="side" data-w="files" aria-pressed="${S.diffLay==='side'}">Side by side</button><button data-a="set" data-k="diffLay" data-v="inline" data-w="files" aria-pressed="${S.diffLay==='inline'}">Inline</button></div>${g?`<button class="btn sm ${S.reviewed[cur.p]?'pri':''}" data-a="reviewed" data-id="${cur.p}">${ic('check',1)}${S.reviewed[cur.p]?'Reviewed':'Mark reviewed'}</button><button class="btn sm" data-a="revert" data-id="${cur.p}" title="Revert file: put the lines of the last commit back">Revert</button>`:''}`:''}</div>
  ${w?`<div class="warnbar"><i class="live on" style="background:#fff"></i>${w.name} is writing this file. Your edits can collide.<span class="grow"></span><button class="btn sm" data-a="agent" data-id="${w.id}" data-force="term">See what it does</button></div>`:''}
  ${S.fileMode==='diff'?diffHtml(cur.p,S.diffLay):`<div class="code" data-keep="code" aria-label="Editor">${lines.map((l,i)=>`<div class="ln ${i===7?'cur':''}"><i>${i+1}</i><span>${hl(l)||' '}</span></div>`).join('')}</div>`}
  ${S.problems?`<div class="cons" style="max-height:120px"><div class="l"><b>Passed</b> npm test - 42 passed - exit 0</div><div class="l"><b>Passed</b> tsc --noEmit - exit 0</div><div class="l dim">No problems. Each check exited 0.</div></div>`:''}
- <div class="foot"><button class="link" data-a="set" data-k="problems" data-v="${S.problems?'':'1'}" data-w="files">Problems and output: 0</button><span class="grow"></span><span>Ln 8, Col 3</span><span>UTF-8</span><span>${esc(proj().branch)}</span><button class="link" data-a="say" data-m="Opened in Plannotator">Open in Plannotator</button></div></div>`;
+ <div class="foot"><span class="nowrap" title="File path">${esc(cur.p)}</span><button class="link" data-a="set" data-k="problems" data-v="${S.problems?'':'1'}" data-w="files">Problems and output: 0</button><span class="grow"></span><span>Ln 8, Col 3</span><span>UTF-8</span><span>${esc(proj().branch)}</span><button class="link" data-a="say" data-m="Opened in Plannotator">Open in Plannotator</button></div></div>`;
  return `<div class="split">${sidebar}${main}</div>`};
 
 VIEW.browser=()=>{const lunch=S.project==='lunch';
  return `<div class="bar" style="flex-wrap:nowrap"><button class="btn sm" data-a="say" data-m="Back" title="Back" aria-label="Back">&lt;</button><button class="btn sm" data-a="say" data-m="Page loaded again" title="Reload">Reload</button><input class="in grow" id="url" value="${esc(S.url)}" placeholder="Type a url, or hand one over from an agent" aria-label="Address"><div class="seg" title="Zoom"><button data-a="zoomPage" data-d="-10" aria-label="Zoom out">-</button><button data-a="zoomPage" data-d="0" title="Reset to 100%">${S.zoom}%</button><button data-a="zoomPage" data-d="10" aria-label="Zoom in">+</button></div><button class="btn sm" data-a="say" data-m="Opened in your default browser">Open outside</button></div>
  <div class="page"><div class="site" style="zoom:${S.zoom/100}">${lunch?`<h1>This week's menu</h1><p>Lunch for the office, cooked on site.</p><div class="ban"><b>Order by Thursday 16:00.</b> After that the kitchen buys the food.</div><table><tr><td>Monday</td><td>Lentil soup, flat bread</td><td>4.50</td></tr><tr><td>Tuesday</td><td>Chicken biryani</td><td>6.00</td></tr><tr><td>Wednesday</td><td>Grilled fish, rice</td><td>6.50</td></tr><tr><td>Thursday</td><td>Vegetable curry</td><td>5.00</td></tr><tr><td>Friday</td><td>Pasta with tomato</td><td>5.00</td></tr></table><button class="go" data-a="say" data-m="This is the page of the project, shown in the app browser">Order for the week</button>`:`<h1>${esc(proj().name)}</h1><p>The dev server of this project does not run. Start it in the terminal, or ask an agent to hand a page over.</p>`}</div></div>
- ${S.cons?`<div class="cons"><div class="bar" style="border-top:0"><b class="c" style="font-size:14px">Console</b><span>${lunch?'1 error':'The console is clean.'}</span><span class="grow"></span>${lunch?`<button class="btn sm pri" data-a="handConsole">Hand the console to the agent</button>`:''}<button class="btn sm" data-a="set" data-k="cons" data-v="" data-w="browser">Hide</button></div>${lunch?`<div class="l"><span class="dim">14:02:11</span>menu loaded: 5 days</div><div class="l e"><span>14:02:11</span>GET /logo-new.svg 404 (Not Found)</div>`:''}</div>`:`<div class="foot"><button class="link" data-a="set" data-k="cons" data-v="1" data-w="browser">Show the console${lunch?' (1 error)':''}</button></div>`}`};
+ ${S.cons?`<div class="cons"><div class="bar" style="border-top:0"><b class="c">Console</b><span>${lunch?'1 error':'The console is clean.'}</span><span class="grow"></span>${lunch?`<button class="btn sm pri" data-a="handConsole">Hand the console to the agent</button>`:''}<button class="btn sm" data-a="set" data-k="cons" data-v="" data-w="browser">Hide</button></div>${lunch?`<div class="l"><span class="dim">14:02:11</span>menu loaded: 5 days</div><div class="l e"><span>14:02:11</span>GET /logo-new.svg 404 (Not Found)</div>`:''}</div>`:`<div class="foot"><button class="link" data-a="set" data-k="cons" data-v="1" data-w="browser">Show the console${lunch?' (1 error)':''}</button></div>`}`};
 
 VIEW.review=()=>{const lunch=S.project==='lunch',foot=`<div class="foot">${mockSeg('reviewState','review')}</div>`;
  if(S.reviewState==='loading')return `<div class="bar"><div class="skel" style="width:160px;height:30px"></div><div class="skel" style="width:160px;height:30px"></div></div><div class="scroll"><div class="doc"><div class="skel" style="width:55%;height:24px;margin-bottom:16px"></div>${[92,84,96,60,0,88,72].map(w=>w?`<div class="skel" style="width:${w}%;margin-bottom:9px"></div>`:'<div style="height:16px"></div>').join('')}<p style="margin-top:14px">Loading plan...</p></div></div>`+foot;
@@ -667,7 +664,7 @@ VIEW.review=()=>{const lunch=S.project==='lunch',foot=`<div class="foot">${mockS
  const pl=PLANS[S.plan],a=agent(pl.by),wait=pl.status==='Waiting for review',ans=QUESTIONS.filter(q=>S.answers[q.id]!=null).length,open=QUESTIONS.length-ans;
  const bar=`<div class="bar planbar" role="group" aria-label="Plans">${Object.entries(PLANS).map(([k,x])=>`<button class="pl" data-a="set" data-k="plan" data-v="${k}" data-w="review" aria-pressed="${S.plan===k}">${esc(x.title)}<small>${x.status==='Waiting for review'?'&gt; ':''}${x.status} - ${x.ticket}</small></button>`).join('')}</div>`;
  if(S.plan!=='checkout')return bar+`<div class="scroll"><div class="doc"><h2>${esc(pl.title)}</h2><p class="dim">${face(pl.by,1)} ${a.name} - ${pl.ticket} - ${pl.file}</p><div class="stamp">${pl.status}</div>${S.plan==='home'?`<h3>Goal</h3><p>The home page shows the menu of the week and the order deadline.</p><h3>Steps</h3><ol><li>A MenuCard component for one day.</li><li>The Home page lists 5 cards and the deadline.</li><li>A screenshot test at desktop width.</li></ol>`:`<h3>Your feedback</h3><p>"A refund needs a reason and the name of the admin. Add both to the plan."</p><p>${a.name} rewrites the plan. It comes back here when it is ready.</p>`}</div></div>`+foot;
- const act=`<div class="bar" style="background:var(--d12)"><span class="tag ${wait&&open?'acc':'inv'}">${ans} of ${QUESTIONS.length} answered</span>${QUESTIONS.map((q,i)=>`<button class="link" data-a="jump" data-id="${q.id}">Question ${i+1}${S.answers[q.id]!=null?' (done)':''}</button>`).join('')}<span class="grow"></span>${wait?`<button class="btn" data-a="planChanges">Request changes</button><button class="btn pri" data-a="planApprove">${ic('check',1)}${open?'Approve with the recommended answers':'Approve'}</button>`:`<span class="tag inv">${pl.status} - ${a.name} notified</span>`}</div>`;
+ const act=`<div class="bar"><span class="tag ${wait&&open?'acc':'inv'}">${ans} of ${QUESTIONS.length} answered</span>${QUESTIONS.map((q,i)=>`<button class="link" data-a="jump" data-id="${q.id}">Question ${i+1}${S.answers[q.id]!=null?' (done)':''}</button>`).join('')}<span class="grow"></span>${wait?`<button class="btn" data-a="planChanges">Request changes</button><button class="btn pri" data-a="planApprove">${ic('check',1)}Approve</button>`:`<span class="tag inv">${pl.status} - ${a.name} notified</span>`}</div>`;
  const qs=(q,i)=>{const v=S.answers[q.id];return `<section class="q ${v!=null?'ans':''}" id="${q.id}"><header><span>Question ${i+1} of ${QUESTIONS.length}</span><span>${v!=null?'Answered':'Open'}</span></header><h4>${esc(q.q)}</h4>${q.opts.map((o,j)=>`<label class="o"><input class="chk" type="radio" name="${q.id}" ${v===j?'checked':''} data-ch="answerQ" data-id="${q.id}" data-i="${j}" ${wait?'':'disabled'}><span><b>${esc(o[0])}</b>${o[2]?' <span class="tag">Recommended</span>':''}<br>${esc(o[1])}</span></label>`).join('')}<label class="o"><input class="chk" type="radio" name="${q.id}" ${v==='x'?'checked':''} data-ch="answerQ" data-id="${q.id}" data-i="x" ${wait?'':'disabled'}><span><b>Something else</b> (write your own)</span></label>${v==='x'?`<div class="more" style="border:0;margin:0"><input class="in grow" id="own-${q.id}" data-bind="other.${q.id}" value="${esc(S.other[q.id]||'')}" placeholder="Write your preferred option..." aria-label="Your own option"></div>`:''}<div class="more"><button class="link" data-a="say" data-m="Note added to question ${i+1}">Add note</button><button class="link" data-a="skipQ" data-id="${q.id}">Skip: the agent takes the recommended option</button></div></section>`};
  return bar+act+`<div class="scroll" data-keep="doc" id="plandoc"><div class="doc"><h2>${esc(pl.title)}</h2><p class="dim row">${face(pl.by,1)} ${a.name} wrote this for ${pl.ticket} - ${pl.file}</p>
  <h3>Goal</h3><p>People pay for the week by card at checkout. Today the office manager collects cash each Friday, and 1 in 5 orders is not paid on time.</p>
@@ -676,7 +673,7 @@ VIEW.review=()=>{const lunch=S.project==='lunch',foot=`<div class="foot">${mockS
  <h3>Steps</h3><ol><li>A payment page after the order summary.</li><li>The API makes a charge and stores only the id of the payment.</li><li>A webhook marks the order as paid or failed.</li><li>Tests with the test cards of the provider.</li></ol>
  ${qs(QUESTIONS[1],1)}
  <h3>What stays as it is</h3><p>Prices stay in cents. Card data stays with the provider, as memory D003 says.</p>
- ${wait?`<h3>Summary feedback for the agent</h3><textarea class="in" id="summary" rows="3" data-bind="summary" placeholder="Explain what should change before approval...">${esc(S.summary)}</textarea>${S.revErr?`<div class="err" style="margin-top:8px" role="alert">${ic('warn',1)}<span><b>${esc(S.revErr)}</b></span></div>`:''}<div class="row" style="margin-top:10px"><button class="btn" data-a="planChanges">Request changes</button><button class="btn pri" data-a="planApprove">${ic('check',1)}${open?'Approve with the recommended answers':'Approve'}</button><button class="link" data-a="say" data-m="Opened in Plannotator">Open in Plannotator</button></div>`:''}
+ ${wait?`<h3>Summary feedback for the agent</h3><textarea class="in" id="summary" rows="3" data-bind="summary" placeholder="Explain what should change before approval...">${esc(S.summary)}</textarea>${S.revErr?`<div class="err" style="margin-top:8px" role="alert">${ic('warn',1)}<span><b>${esc(S.revErr)}</b></span></div>`:''}<div class="row" style="margin-top:10px"><button class="btn" data-a="planChanges">Request changes</button><button class="btn pri" data-a="planApprove">${ic('check',1)}Approve</button><button class="link" data-a="say" data-m="Opened in Plannotator">Open in Plannotator</button></div>${open?`<p class="dim" style="margin-top:8px">${open} ${open===1?'question is':'questions are'} open. On approval, the agent takes the recommended option for each.</p>`:''}`:''}
  </div></div>`+foot};
 
 VIEW.artifacts=()=>{const lunch=S.project==='lunch';if(!lunch)return `<div class="state"><span class="art">${ic('artifacts',6)}</span><h3>No artifacts yet</h3><p>Agents save mocks, screenshots and recordings to <b>.factory/artifacts/</b> as proof of their work. They show here, grouped by ticket.</p></div>`;
@@ -688,15 +685,15 @@ VIEW.artifacts=()=>{const lunch=S.project==='lunch';if(!lunch)return `<div class
  <div class="scroll" data-keep="arts">${list.length?groups.map(g=>`<div class="agroup"><h4>${g?g+' '+esc(ticket(g).title):'Not from a ticket'}</h4><div class="${S.artLay==='grid'?'agrid':'alist'}">${list.filter(a=>a.t===g).map(th).join('')}</div></div>`).join(''):`<div class="state"><h3>Nothing matches</h3><p>No file of that kind has "${esc(S.artQ)}" in its name.</p><button class="btn" data-a="artClear">Clear the search</button></div>`}</div>
  ${cur?`<aside class="insp" aria-label="${cur.n}"><div class="hd"><b class="nowrap grow">${cur.n}</b><button class="btn sm" data-a="artClose">${ic('x',1)}Close</button></div><div class="bd"><div class="bigpv pv k-${cur.k}"></div><div>${cur.kind} - ${cur.size} - ${cur.age} ago<br><span class="dim">.factory/artifacts/${cur.n}</span></div>${cur.t?`<div><h4>Proof for</h4><button class="link" data-a="ticketFrom" data-id="${cur.t}">${cur.t} ${esc(ticket(cur.t).title)}</button></div>`:''}<div class="row" style="flex-wrap:wrap">${cur.k==='page'?`<button class="btn sm pri" data-a="artBrowser" data-id="${cur.n}">Open in the Browser window</button>`:''}<button class="btn sm" data-a="say" data-m="Opened in Plannotator">Open in Plannotator</button><button class="btn sm" data-a="say" data-m="Shown in Finder">Reveal in Finder</button></div></div></aside>`:''}`};
 
-VIEW.source=()=>{const fs=(FILES[S.project]||[]).filter(f=>f.g&&!S.committed[f.p]);if(!fs.length)return `<div class="bar"><b class="c" style="font-size:14.5px">${esc(proj().branch)}</b><span class="grow"></span><button class="btn sm" data-a="say" data-m="Source Control read again">Refresh</button></div><div class="state"><span class="art">${ic('source',6)}</span><h3>Working tree clean</h3><p>No file differs from the last commit.${S.outgoing.length&&S.project==='lunch'?' '+S.outgoing.length+' commits wait for a push.':''}</p></div>`;
+VIEW.source=()=>{const fs=(FILES[S.project]||[]).filter(f=>f.g&&!S.committed[f.p]);if(!fs.length)return `<div class="bar"><b class="c">${esc(proj().branch)}</b><span class="grow"></span><button class="btn sm" data-a="say" data-m="Source Control read again">Refresh</button></div><div class="state"><span class="art">${ic('source',6)}</span><h3>Working tree clean</h3><p>No file differs from the last commit.${S.outgoing.length&&S.project==='lunch'?' '+S.outgoing.length+' commits wait for a push.':''}</p></div>`;
  const st=fs.filter(f=>S.staged[f.p]),un=fs.filter(f=>!S.staged[f.p]);
- const row=(f,staged)=>`<div class="gf ${S.gitSel===f.p?'on':''}"><span class="st" title="${f.g==='A'?'New file':'Changed'}">${f.g}</span><button class="f" data-a="gitSel" data-id="${f.p}">${esc(f.p)}</button><span class="tag">${f.t}</span><button class="btn sm" data-a="stage" data-id="${f.p}">${staged?'Unstage':'Stage'}</button></div>`;
- return `<div class="bar"><b class="c" style="font-size:14.5px">${esc(proj().branch)}</b><span>${S.outgoing.length} to push</span><span class="grow"></span><button class="btn sm" data-a="say" data-m="Source Control read again">Refresh</button></div>
+ const row=(f,staged)=>`<div class="gf ${S.file===f.p&&S.fileMode==='diff'&&S.wins.files.open?'on':''}"><span class="st" title="${f.g==='A'?'New file':'Changed'}">${f.g}</span><button class="f" data-a="fileDiff" data-id="${f.p}" title="Show the diff in the Files window">${esc(f.p)}</button><span class="tag">${f.t}</span><button class="btn sm" data-a="stage" data-id="${f.p}">${staged?'Unstage':'Stage'}</button></div>`;
+ return `<div class="bar"><b class="c">${esc(proj().branch)}</b><span>${S.outgoing.length} to push</span><span class="grow"></span><button class="btn sm" data-a="say" data-m="Source Control read again">Refresh</button></div>
  <div class="scroll" data-keep="git"><div style="padding:8px;border-bottom:1px solid var(--ink)"><textarea class="in" id="commitmsg" rows="2" aria-label="Commit message" placeholder="Commit message" data-bind="commitMsg">${esc(S.commitMsg)}</textarea><div class="row" style="margin-top:6px"><button class="btn pri" data-a="commit" ${st.length?'':'disabled'}>Commit ${st.length} staged ${st.length===1?'file':'files'}</button><button class="btn sm" data-a="say" data-m="Staged changes opened in Plannotator">Review staged changes</button></div><p class="dim" style="font-size:11.5px;margin-top:5px">Repository commit hooks run normally and can update files.</p></div>
  <div class="gsec"><header>Staged changes <span class="tag">${st.length}</span><span class="grow"></span><button class="btn sm" data-a="stageAll" data-v="0" ${st.length?'':'disabled'}>Unstage all</button></header>${st.map(f=>row(f,1)).join('')||'<div class="gf dim">Nothing staged.</div>'}</div>
  <div class="gsec"><header>Changes <span class="tag">${un.length}</span><span class="grow"></span><button class="btn sm" data-a="stageAll" data-v="1" ${un.length?'':'disabled'}>Stage all</button></header>${un.map(f=>row(f,0)).join('')||'<div class="gf dim">No other changes.</div>'}</div>
  <div class="gsec"><header>Outgoing commits <span class="tag">${S.outgoing.length}</span><span class="grow"></span><button class="btn sm" data-a="push" ${S.outgoing.length?'':'disabled'}>Push</button></header>${S.outgoing.map(c=>`<div class="gf">${esc(c)}</div>`).join('')||'<div class="gf dim">No outgoing commits.</div>'}</div>
- ${S.gitSel?`<div class="gsec" style="border-bottom:0"><header>Diff: ${esc(S.gitSel)}<span class="grow"></span><button class="btn sm" data-a="fileDiff" data-id="${S.gitSel}">Open in the editor</button><button class="btn sm" data-a="gitSel" data-id="" aria-label="Close diff">Close</button></header>${diffHtml(S.gitSel,'inline')}</div>`:''}</div>`};
+ </div>`};
 
 VIEW.terminal=()=>{const mine=AGENTS.filter(a=>a.p===S.project),a=agent(S.session),nd=needs().find(n=>n.type==='q'&&n.agent===S.session);
  const lines=TERM[S.session]||[];
@@ -717,12 +714,12 @@ new:()=>{const n=S.np,m=n.mode;return dlgShell('Add a project',`<div class="seg"
  ${n.err?`<div class="err" role="alert">${ic('warn',1)}<b>${esc(n.err)}</b></div>`:''}${n.busy?`<div><div class="skel"></div><p style="margin-top:6px">${m==='create'?'Scaffolding, installing and setting up git...':m==='adopt'?'Adding the harness, leaving your files alone...':'Cloning, then adding the harness if it has none...'}</p></div>`:''}`,
  `<button class="btn" data-a="dlgClose">Cancel</button><button class="btn pri" data-a="npGo" ${n.busy?'disabled':''}>${n.busy?(m==='create'?'Creating...':m==='adopt'?'Adding...':'Cloning...'):m==='create'?'Create project':m==='adopt'?'Add the harness':'Clone it'}</button>`)},
 skills:()=>dlgShell('Skills',`<div class="seg" style="align-self:flex-start"><button data-a="skillTab" data-v="new" aria-pressed="${S.skillTab==='new'}">Skills for new projects</button><button data-a="skillTab" data-v="here" aria-pressed="${S.skillTab==='here'}" ${S.project?'':'disabled'}>Skills in this project</button></div><p>${S.skillTab==='new'?'On to start - turn off inside a project.':'These skills are in '+esc(proj().name)+'. A change rewrites the agreement of the project.'}</p><div>${SKILLS.map(s=>`<label class="sk"><input type="checkbox" class="chk" ${S.skills[s[0]]?'checked':''} data-ch="skill" data-id="${s[0]}"><span><b>${s[0]}</b><br>${s[1]}</span></label>`).join('')}</div>`,`<button class="btn pri" data-a="dlgClose">Done</button>`),
-backups:()=>dlgShell('Backup agents',`<p>When an agent hits its usage limit, the next agent in this list takes its ticket. The work does not stop.</p><div>${S.backups.map((b,i)=>`<div class="gf" style="padding:7px 0"><b class="c" style="font-size:15px;width:18px">${i+1}</b><span style="width:110px"><b>${b[0]}</b></span><input class="in grow" value="${esc(b[1])}" aria-label="Account folder"><button class="btn sm" data-a="bkUp" data-i="${i}" ${i?'':'disabled'} aria-label="Move up">Move up</button><button class="btn sm" data-a="bkRm" data-i="${i}" aria-label="Remove">Remove</button></div>`).join('')||'<p class="dim">No backup agent. A ticket waits when its agent hits a limit.</p>'}</div><div class="row"><select class="in" id="bkadd" aria-label="Agent"><option>Claude Code</option><option>Codex</option><option>OpenCode</option></select><button class="btn sm" data-a="bkAdd">${ic('plus',1)}Add a backup agent</button></div>`,`<button class="btn pri" data-a="dlgClose">Done</button>`),
+backups:()=>dlgShell('Backup agents',`<p>When an agent hits its usage limit, the next agent in this list takes its ticket. The work does not stop.</p><div>${S.backups.map((b,i)=>`<div class="gf" style="padding:7px 0"><b class="c" style="width:18px">${i+1}</b><span style="width:110px"><b>${b[0]}</b></span><input class="in grow" value="${esc(b[1])}" aria-label="Account folder"><button class="btn sm" data-a="bkUp" data-i="${i}" ${i?'':'disabled'} aria-label="Move up">Move up</button><button class="btn sm" data-a="bkRm" data-i="${i}" aria-label="Remove">Remove</button></div>`).join('')||'<p class="dim">No backup agent. A ticket waits when its agent hits a limit.</p>'}</div><div class="row"><select class="in" id="bkadd" aria-label="Agent"><option>Claude Code</option><option>Codex</option><option>OpenCode</option></select><button class="btn sm" data-a="bkAdd">${ic('plus',1)}Add a backup agent</button></div>`,`<button class="btn pri" data-a="dlgClose">Done</button>`),
 update:()=>{const p=proj(S.upd.p),ph=S.upd.phase;return dlgShell('Update harness',ph==='done'?`<div class="row" style="align-items:flex-start;gap:14px">${ic('check',5)}<div><h3>${esc(p.name)} runs harness v67</h3><p style="margin-top:6px">The update wrote 3 files and kept yours. The board was read again.</p></div></div>`:ph==='failed'?`<div class="err" role="alert">${ic('warn',2)}<div><b>Could not update.</b><br>The folder has changes that are not committed in AGENTS.md. The project keeps working as before. Commit or stash, then try again.</div></div>`
  :`<h3>${esc(p.name)} runs harness v${p.v}. This app has v67.</h3><div><span class="lbl">What arrives with the update</span><ol style="margin:0;padding-left:22px"><li>Review says when the app opened the page.</li><li>Ask sends 3 or more open questions to a plan.</li><li>Plan review runs in Plannotator, inside the app.</li></ol></div>${ph==='plan'||ph==='busy'?`<div><span class="lbl">What the update writes</span><div class="code" style="border:1px solid var(--ink);padding:6px 10px;flex:none">replace  AGENTS.md\nreplace  .factory/cli.mjs\nadd      .claude/skills/unslop/\nkeep     .factory/memory.md\nkeep     .factory/project.md\nkeep     .gitignore</div></div>`.replace(/\n/g,'<br>'):''}<div class="err">${ic('warn',2)}<div><b>Warning.</b> AGENTS.md has your own edits. The update keeps a copy as AGENTS.md.yours.</div></div>${ph==='busy'?`<div class="skel"></div>`:''}`,
  ph==='done'?`<button class="btn pri" data-a="dlgClose">Done</button>`:ph==='failed'?`<button class="btn" data-a="dlgClose">Close</button><button class="btn pri" data-a="updGo">Try again</button>`:`<button class="link" data-a="updFail" style="margin-right:auto">Mock only: show the error</button><button class="btn" data-a="dlgClose">Not now</button>${ph==='ask'?`<button class="btn" data-a="updPlan">See what it writes first</button>`:''}<button class="btn pri" data-a="updGo" ${ph==='busy'?'disabled':''}>${ph==='busy'?'Working...':'Update now'}</button>`)},
 remove:()=>{const p=proj(S.rm);return dlgShell('Remove '+esc(p.name),`<div class="opt2"><div class="grow"><b>Forget it here</b><br>Drops it from this app. Every file stays exactly where it is.</div><button class="btn" data-a="rmGo" data-v="forget">Forget it</button></div><div class="opt2"><div class="grow"><b>Remove the harness</b><br>Deletes what the harness put there: the board, memory.md and the artifacts in .factory/. Your code stays.</div><button class="btn" data-a="rmGo" data-v="harness">Remove the harness</button></div>`,`<button class="btn pri" data-a="dlgClose">Keep the project</button>`)},
-about:()=>dlgShell('About Harness',`<div class="row" style="gap:18px;align-items:flex-start"><div style="border:1px solid var(--ink);padding:14px;background:#fff var(--d12)">${ic('mark',6)}</div><div><h3>Harness Workstation</h3><p style="margin-top:6px">App 2.4 - harness v67.<br>${PROJECTS.length} projects, ${AGENTS.length} agents awake.</p><p style="margin-top:10px">Each agent is a program. Each feature is a window. You are the operator.</p></div></div>`,`<button class="btn" data-a="chime">Play the chime</button><button class="btn pri" data-a="dlgClose">OK</button>`,480)},
+about:()=>dlgShell('About Harness',`<div class="row" style="gap:18px;align-items:flex-start"><div style="border:1px solid var(--ink);padding:14px;background:#fff var(--d12)">${ic('mark',6)}</div><div><h3>Harness Workstation</h3><p style="margin-top:6px">App 2.4 - harness v67.<br>${PROJECTS.length} projects, ${AGENTS.length} agents awake.</p><p style="margin-top:10px">Each agent is a program. Each feature is a window. You are the operator.</p></div></div>`,`<button class="btn" data-a="chime">Play the chime</button><button class="btn pri" data-a="dlgClose">OK</button>`,480),
 };
 function layer(){const L=$('#layer');if(S.pal){L.className='on top';L.innerHTML=`<section class="win dlg pal" role="dialog" aria-label="Command palette" style="width:min(620px,92vw)"><input id="palin" placeholder="${S.project?'Search files, projects, windows and actions...':'Search projects, windows and actions...'}" value="${esc(S.palQ)}" aria-label="Search"><div class="res" id="palres"></div><div class="ft foot"><span>Up and Down to move</span><span>Enter to open</span><span>Esc to close</span></div></section>`;palList();$('#palin').focus();return}
  if(S.dialog){L.className='on';L.innerHTML=DLG[S.dialog]();const f=$('.dlg input:not([type=checkbox]),.dlg .btn.pri',L);if(f&&!L.dataset.keepfocus)f.focus();return}
@@ -770,7 +767,7 @@ const ACT={
  move:d=>{const t=ticket(d.id);t.s=d.to;paintAll();say(`${t.id} moved to ${STATES.find(s=>s[0]===d.to)[1]}`)},
  approve:d=>{const t=ticket(d.id),was=t.s,n=NEEDS.find(x=>x.ticket===t.id&&x.type==='approve'&&!x.done);t.s='done';if(n)n.done=true;paintAll();say(`${t.id} approved and moved to Done`,()=>{t.s=was;if(n)n.done=false;paintAll()})},
  askFix:()=>{say('Sent to the terminal: repair .factory/tickets/F013.md');S.boardState='live';paint('board')},
- agent:d=>{const a=agent(d.id);const n=needs().find(x=>x.agent===a.id);if(S.project!==a.p)openProject(a.p);S.session=a.id;if(n&&n.type==='q'&&d.force!=='term'){S.needHl=n.id;openWin('needs');openWin('terminal')}else{S.needHl=null;openWin('terminal')}S.menu=null;chrome()},
+ agent:d=>{const a=agent(d.id);const n=needs().find(x=>x.agent===a.id);if(S.project!==a.p)openProject(a.p);S.session=a.id;if(n&&n.type==='q'&&d.force!=='term'){S.needHl=n.id;openWin('terminal');openWin('needs')}else{S.needHl=null;openWin('terminal')}S.menu=null;chrome()},
  needOpen:d=>{const n=d.id?NEEDS.find(x=>x.id===d.id):needs().find(x=>x.p===d.p);S.needHl=n?n.id:null;openWin('needs');const el=n&&$('#need-'+n.id);if(el)el.scrollIntoView({block:'nearest'})},
  answer:d=>{const n=NEEDS.find(x=>x.id===d.id),o=n.opts[+d.i];resolve(n,'> You answered: '+o+'. I continue.');S.needHl=null;paintAll();say(`Answer sent to ${agent(n.agent).name}: ${o}`)},
  answerOwn:d=>{const n=NEEDS.find(x=>x.id===d.id),v=$('#else-'+d.id).value.trim();if(!v)return say('Write an answer first, or pick an option',null,true);resolve(n,'> You answered: '+v+'. I continue.');paintAll();say(`Answer sent to ${agent(n.agent).name}`)},
@@ -779,7 +776,7 @@ const ACT={
  planChanges:()=>{if(!S.summary.trim()){S.revErr='Write what should change first. The agent needs it to rewrite the plan.';paint('review');const s=$('#summary');if(s){s.focus();s.scrollIntoView({block:'center'})}return}PLANS.checkout.status='Changes requested';resolve(NEEDS.find(x=>x.type==='plan'),'> Changes requested. I rewrite the plan.');S.revErr='';paintAll();say('Changes requested - Moth notified')},
  skipQ:d=>{S.answers[d.id]=0;paint('review')}, jump:d=>{const e=document.getElementById(d.id);if(e)e.scrollIntoView({block:'start'})},
  fileOpen:d=>{if(S.project&&!(FILES[S.project]||DEFFILES).find(f=>f.p===d.id))return say('That file is not in this project',null,true);S.file=d.id;if(!S.tabs.includes(d.id))S.tabs.push(d.id);S.fileMode='edit';openWin('files')},
- fileDiff:d=>{S.file=d.id;if(!S.tabs.includes(d.id))S.tabs.push(d.id);S.fileMode='diff';openWin('files')},
+ fileDiff:d=>{S.file=d.id;if(!S.tabs.includes(d.id))S.tabs.push(d.id);S.fileMode='diff';openWin('files');paint('source')},
  tabClose:d=>{S.tabs=S.tabs.filter(t=>t!==d.id);if(S.file===d.id)S.file=S.tabs[S.tabs.length-1]||null;paint('files')},
  reviewed:d=>{S.reviewed[d.id]=!S.reviewed[d.id];paint('files')}, reviewAll:()=>{(FILES[S.project]||[]).forEach(f=>{if(f.g)S.reviewed[f.p]=true});paint('files');say('All reviewed',()=>{S.reviewed={};paint('files')})},
  revert:d=>{S.committed[d.id]=1;paintAll();say('The file is as it was at the last commit',()=>{delete S.committed[d.id];paintAll()})},
