@@ -16,6 +16,7 @@
   --d12:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath d='M0 0h1v1H0zM2 2h1v1H2z'/%3E%3C/svg%3E");
   --d25:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Cpath d='M0 0h1v1H0z'/%3E%3C/svg%3E");
   --d50:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Cpath d='M0 0h1v1H0zM1 1h1v1H1z'/%3E%3C/svg%3E");
+  --veil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Cpath fill='%23eef0ea' d='M0 0h2v1H0zM0 1h1v1H0z'/%3E%3C/svg%3E");
   --d75:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2'%3E%3Cpath d='M0 0h2v1H0zM0 1h1v1H0z'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box}
@@ -132,7 +133,8 @@ textarea.in{resize:vertical;width:100%}
 .wb{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;position:relative;container-type:inline-size;overflow:hidden}
 .grip{position:absolute;right:0;bottom:0;width:13px;height:13px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 0 45%,var(--ink) 45% 55%,transparent 55% 70%,var(--ink) 70% 80%,transparent 80%);z-index:5}
 .bar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--ink);flex-wrap:wrap}
-.foot{flex:none;display:flex;align-items:center;gap:10px;padding:3px 18px 3px 8px;border-top:1px solid var(--ink);font-size:11.5px;min-height:24px;background:var(--sheet)}
+.foot{flex:none;display:flex;align-items:center;gap:10px;padding:3px 18px 3px 8px;border-top:1px solid var(--ink);font-size:11.5px;min-height:24px;background:var(--sheet);white-space:nowrap;overflow:hidden}.foot>*{flex:none}.foot>.nowrap{flex:0 1 auto}.foot>.grow{flex:1 1 0}
+@container (max-width:560px){.foot .xs{display:none}}
 .foot .seg button{font:400 11.5px/1.3 var(--mono);padding:1px 6px}
 .scroll{flex:1;min-height:0;overflow:auto}
 .state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
@@ -167,7 +169,7 @@ textarea.in{resize:vertical;width:100%}
 @container (max-width:700px){.prow{grid-template-columns:1fr 1fr}.pact{align-items:flex-start;flex-direction:row;flex-wrap:wrap}}
 
 /* board */
-.cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));overflow:auto}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(134px,1fr));overflow:auto}
 .col{border-right:1px solid var(--ink);display:flex;flex-direction:column;min-height:0;min-width:0}
 .col:last-child{border-right:0}
 .col>header{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-bottom:1px solid var(--ink);font:400 16px/1.2 var(--chrome);position:sticky;top:0;background:var(--sheet);z-index:1}
@@ -211,7 +213,7 @@ textarea.in{resize:vertical;width:100%}
 .ln.add{background:var(--ink);color:var(--sheet)}.ln.add i{color:var(--sheet)}.ln.add .cm{color:var(--sheet)}
 .ln.del span.t{text-decoration:line-through;color:var(--dim)}.ln.del .sg{background:var(--ink);color:var(--sheet)}
 .ln .sg{flex:none;width:16px;text-align:center;font-weight:700}
-.sr{display:grid;grid-template-columns:1fr 1fr}.sr>.ln{min-width:0;white-space:pre-wrap;word-break:break-all}.sr>.ln:first-child{border-right:1px solid var(--ink)}
+.sr{display:grid;grid-template-columns:1fr 1fr}.sr>.ln{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}.sr>.ln:first-child{border-right:1px solid var(--ink)}
 .ln.pad{background:var(--d12);min-height:1.55em}
 .warnbar{flex:none;display:flex;gap:8px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--ink);background:var(--accent);color:#fff;font:400 16px/1.2 var(--chrome)}
 
@@ -224,7 +226,7 @@ textarea.in{resize:vertical;width:100%}
 .site .go{display:inline-block;margin-top:16px;background:#111;color:#fff;padding:9px 16px;font-size:15px;border:0}
 .cons{flex:none;border-top:1px solid var(--ink);max-height:40%;overflow:auto}
 .cons .l{padding:2px 8px;border-bottom:1px dotted var(--ink);display:flex;gap:8px}
-.cons .l.e{background:var(--d12);font-weight:700}
+.cons .l.e{font-weight:700}.cons .l.e span{background:var(--ink);color:var(--sheet);padding:0 4px}
 
 /* review */
 .doc{max-width:74ch;margin:0 auto;padding:18px 20px 30px;font-size:13px;line-height:1.6}
@@ -269,7 +271,7 @@ textarea.in{resize:vertical;width:100%}
 .pv.k-image{background:linear-gradient(var(--ink),var(--ink)) 78% 14px/14px 14px no-repeat,linear-gradient(165deg,transparent 54%,var(--ink) 54.5%) 0 0/60% 100% no-repeat,var(--d50) 0 100%/100% 34% no-repeat,var(--d12)}
 .pv.k-video{background:var(--ink) var(--d75)}
 .pv.k-video::after{content:"";position:absolute;left:50%;top:50%;margin:-12px 0 0 -8px;border:12px solid transparent;border-left:20px solid var(--sheet);border-right-width:0}
-.pv.k-doc{background:repeating-linear-gradient(var(--sheet) 0 6px,var(--ink) 6px 7px) 10px 10px/72% 60px no-repeat,#fff}
+.pv.k-doc{background:linear-gradient(var(--ink),var(--ink)) 10px 12px/46% 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 10px 21px/72% 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 10px 30px/64% 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 10px 39px/70% 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 10px 48px/38% 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 10px 57px/66% 2px no-repeat,#fff}
 .bigpv{height:230px;border:1px solid var(--ink);position:relative;overflow:hidden;flex:none}
 
 /* source control */
@@ -332,7 +334,7 @@ textarea.in{resize:vertical;width:100%}
 #shelf .lay .seg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 8px}
 
 /* layer: dialogs, palette, toast, boot */
-#layer{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;background:var(--d50)}
+#layer{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;background:var(--veil)}
 #layer.on{display:flex}
 #layer.top{align-items:flex-start;padding-top:86px}
 .dlg{position:static;display:flex;width:min(600px,92vw);max-height:84vh;box-shadow:6px 6px 0 var(--ink)}
@@ -583,7 +585,7 @@ setInterval(tick,20000);
 const VIEW={};
 const who=(id,s=1)=>{const a=agent(id);return a?`${face(id,s)}<span>${a.name}</span>`:''};
 const counts=pid=>{const c={todo:0,prog:0,rev:0,done:0};TICKETS.filter(t=>t.p===pid).forEach(t=>c[t.s]++);return c};
-function mockSeg(key,win){return `<span class="dim">Mock only - show a state:</span><div class="seg">${[['live','Normal'],['loading','Loading'],['empty','Empty'],['error','Error']].map(([k,l])=>`<button data-a="set" data-k="${key}" data-v="${k}" data-w="${win}" aria-pressed="${S[key]===k}">${l}</button>`).join('')}</div>`}
+function mockSeg(key,win){return `<span class="dim xs">Mock only - show a state:</span><div class="seg">${[['live','Normal'],['loading','Loading'],['empty','Empty'],['error','Error']].map(([k,l])=>`<button data-a="set" data-k="${key}" data-v="${k}" data-w="${win}" aria-pressed="${S[key]===k}">${l}</button>`).join('')}</div>`}
 function tcard(t,showP){const a=agent(t.agent),nd=needs().find(n=>n.ticket===t.id);
  return `<div class="tk ${nd?'need':''} ${S.ticket===t.id?'sel':''}" role="button" tabindex="0" data-a="ticket" data-id="${t.id}"><span class="top"><span class="id">${t.id}</span>${t.ms?`<span class="tag">${t.ms}</span>`:''}${showP?`<span class="tag dash">${esc(proj(t.p).name)}</span>`:''}${nd?`<span class="tag acc">${ic('flag',1)}needs you</span>`:''}${t.limit?`<span class="tag inv" title="A session hit its usage limit. The ticket waits for another session.">usage limit</span>`:''}</span><span class="ti">${esc(t.title)}</span>${a?`<span class="who">${face(a.id,1)}${a.name}<i class="live ${a.state==='working'?'on':''}"></i>${stLabel[a.state]}</span>`:t.limit?`<span class="who">No agent - waits for a backup agent</span>`:''}${t.s==='rev'?`<span><button class="btn sm" data-a="approve" data-id="${t.id}">${ic('check',1)}Approve</button></span>`:''}</div>`}
 function columns(list,showP){return `<div class="cols" data-keep="cols">${STATES.map(([k,l])=>{const ts=list.filter(t=>t.s===k);return `<section class="col c-${k}"><header>${l}<span>${ts.length}</span></header><div class="list">${ts.map(t=>tcard(t,showP)).join('')||`<span class="dim">${k==='rev'?'Nothing waits for your approval.':k==='prog'?'No agent holds a ticket.':'No tickets here.'}</span>`}</div></section>`}).join('')}</div>`}
@@ -649,13 +651,13 @@ VIEW.files=()=>{const fs=FILES[S.project]||DEFFILES,cur=fs.find(f=>f.p===S.file)
  ${w?`<div class="warnbar"><i class="live on" style="background:#fff"></i>${w.name} is writing this file. Your edits can collide.<span class="grow"></span><button class="btn sm" data-a="agent" data-id="${w.id}" data-force="term">See what it does</button></div>`:''}
  ${S.fileMode==='diff'?diffHtml(cur.p,S.diffLay):`<div class="code" data-keep="code" aria-label="Editor">${lines.map((l,i)=>`<div class="ln ${i===7?'cur':''}"><i>${i+1}</i><span>${hl(l)||' '}</span></div>`).join('')}</div>`}
  ${S.problems?`<div class="cons" style="max-height:120px"><div class="l"><b>Passed</b> npm test - 42 passed - exit 0</div><div class="l"><b>Passed</b> tsc --noEmit - exit 0</div><div class="l dim">No problems. Each check exited 0.</div></div>`:''}
- <div class="foot"><span class="nowrap" title="File path">${esc(cur.p)}</span><button class="link" data-a="set" data-k="problems" data-v="${S.problems?'':'1'}" data-w="files">Problems and output: 0</button><span class="grow"></span><span>Ln 8, Col 3</span><span>UTF-8</span><span>${esc(proj().branch)}</span><button class="link" data-a="say" data-m="Opened in Plannotator">Open in Plannotator</button></div></div>`;
+ <div class="foot"><span class="nowrap" title="File path">${esc(cur.p)}</span><button class="link" data-a="set" data-k="problems" data-v="${S.problems?'':'1'}" data-w="files">Problems and output: 0</button><span class="grow"></span><span class="xs">Ln 8, Col 3</span><span class="xs">UTF-8</span><span class="xs">${esc(proj().branch)}</span><button class="link" data-a="say" data-m="Opened in Plannotator">Open in Plannotator</button></div></div>`;
  return `<div class="split">${sidebar}${main}</div>`};
 
 VIEW.browser=()=>{const lunch=S.project==='lunch';
  return `<div class="bar" style="flex-wrap:nowrap"><button class="btn sm" data-a="say" data-m="Back" title="Back" aria-label="Back">&lt;</button><button class="btn sm" data-a="say" data-m="Page loaded again" title="Reload">Reload</button><input class="in grow" id="url" value="${esc(S.url)}" placeholder="Type a url, or hand one over from an agent" aria-label="Address"><div class="seg" title="Zoom"><button data-a="zoomPage" data-d="-10" aria-label="Zoom out">-</button><button data-a="zoomPage" data-d="0" title="Reset to 100%">${S.zoom}%</button><button data-a="zoomPage" data-d="10" aria-label="Zoom in">+</button></div><button class="btn sm" data-a="say" data-m="Opened in your default browser">Open outside</button></div>
  <div class="page"><div class="site" style="zoom:${S.zoom/100}">${lunch?`<h1>This week's menu</h1><p>Lunch for the office, cooked on site.</p><div class="ban"><b>Order by Thursday 16:00.</b> After that the kitchen buys the food.</div><table><tr><td>Monday</td><td>Lentil soup, flat bread</td><td>4.50</td></tr><tr><td>Tuesday</td><td>Chicken biryani</td><td>6.00</td></tr><tr><td>Wednesday</td><td>Grilled fish, rice</td><td>6.50</td></tr><tr><td>Thursday</td><td>Vegetable curry</td><td>5.00</td></tr><tr><td>Friday</td><td>Pasta with tomato</td><td>5.00</td></tr></table><button class="go" data-a="say" data-m="This is the page of the project, shown in the app browser">Order for the week</button>`:`<h1>${esc(proj().name)}</h1><p>The dev server of this project does not run. Start it in the terminal, or ask an agent to hand a page over.</p>`}</div></div>
- ${S.cons?`<div class="cons"><div class="bar" style="border-top:0"><b class="c">Console</b><span>${lunch?'1 error':'The console is clean.'}</span><span class="grow"></span>${lunch?`<button class="btn sm pri" data-a="handConsole">Hand the console to the agent</button>`:''}<button class="btn sm" data-a="set" data-k="cons" data-v="" data-w="browser">Hide</button></div>${lunch?`<div class="l"><span class="dim">14:02:11</span>menu loaded: 5 days</div><div class="l e"><span>14:02:11</span>GET /logo-new.svg 404 (Not Found)</div>`:''}</div>`:`<div class="foot"><button class="link" data-a="set" data-k="cons" data-v="1" data-w="browser">Show the console${lunch?' (1 error)':''}</button></div>`}`};
+ ${S.cons?`<div class="cons"><div class="bar" style="border-top:0"><b class="c">Console</b><span>${lunch?'1 error':'The console is clean.'}</span><span class="grow"></span>${lunch?`<button class="btn sm pri" data-a="handConsole">Hand the console to the agent</button>`:''}<button class="btn sm" data-a="set" data-k="cons" data-v="" data-w="browser">Hide</button></div>${lunch?`<div class="l"><span class="dim">info</span>14:02:11 menu loaded: 5 days</div><div class="l e"><span>error</span>14:02:11 GET /logo-new.svg 404 (Not Found)</div>`:''}</div>`:`<div class="foot"><button class="link" data-a="set" data-k="cons" data-v="1" data-w="browser">Show the console${lunch?' (1 error)':''}</button></div>`}`};
 
 VIEW.review=()=>{const lunch=S.project==='lunch',foot=`<div class="foot">${mockSeg('reviewState','review')}</div>`;
  if(S.reviewState==='loading')return `<div class="bar"><div class="skel" style="width:160px;height:30px"></div><div class="skel" style="width:160px;height:30px"></div></div><div class="scroll"><div class="doc"><div class="skel" style="width:55%;height:24px;margin-bottom:16px"></div>${[92,84,96,60,0,88,72].map(w=>w?`<div class="skel" style="width:${w}%;margin-bottom:9px"></div>`:'<div style="height:16px"></div>').join('')}<p style="margin-top:14px">Loading plan...</p></div></div>`+foot;
@@ -689,8 +691,8 @@ VIEW.source=()=>{const fs=(FILES[S.project]||[]).filter(f=>f.g&&!S.committed[f.p
  const st=fs.filter(f=>S.staged[f.p]),un=fs.filter(f=>!S.staged[f.p]);
  const row=(f,staged)=>`<div class="gf ${S.file===f.p&&S.fileMode==='diff'&&S.wins.files.open?'on':''}"><span class="st" title="${f.g==='A'?'New file':'Changed'}">${f.g}</span><button class="f" data-a="fileDiff" data-id="${f.p}" title="Show the diff in the Files window">${esc(f.p)}</button><span class="tag">${f.t}</span><button class="btn sm" data-a="stage" data-id="${f.p}">${staged?'Unstage':'Stage'}</button></div>`;
  return `<div class="bar"><b class="c">${esc(proj().branch)}</b><span>${S.outgoing.length} to push</span><span class="grow"></span><button class="btn sm" data-a="say" data-m="Source Control read again">Refresh</button></div>
- <div class="scroll" data-keep="git"><div style="padding:8px;border-bottom:1px solid var(--ink)"><textarea class="in" id="commitmsg" rows="2" aria-label="Commit message" placeholder="Commit message" data-bind="commitMsg">${esc(S.commitMsg)}</textarea><div class="row" style="margin-top:6px"><button class="btn pri" data-a="commit" ${st.length?'':'disabled'}>Commit ${st.length} staged ${st.length===1?'file':'files'}</button><button class="btn sm" data-a="say" data-m="Staged changes opened in Plannotator">Review staged changes</button></div><p class="dim" style="font-size:11.5px;margin-top:5px">Repository commit hooks run normally and can update files.</p></div>
- <div class="gsec"><header>Staged changes <span class="tag">${st.length}</span><span class="grow"></span><button class="btn sm" data-a="stageAll" data-v="0" ${st.length?'':'disabled'}>Unstage all</button></header>${st.map(f=>row(f,1)).join('')||'<div class="gf dim">Nothing staged.</div>'}</div>
+ <div style="padding:8px;border-bottom:1px solid var(--ink);flex:none"><textarea class="in" id="commitmsg" rows="2" aria-label="Commit message" placeholder="Commit message" data-bind="commitMsg">${esc(S.commitMsg)}</textarea><div class="row" style="margin-top:6px"><button class="btn pri" data-a="commit" title="Repository commit hooks run normally and can update files." ${st.length?'':'disabled'}>Commit ${st.length} staged ${st.length===1?'file':'files'}</button><button class="btn sm" data-a="say" data-m="Staged changes opened in Plannotator">Review staged changes</button></div></div>
+ <div class="scroll" data-keep="git"><div class="gsec"><header>Staged changes <span class="tag">${st.length}</span><span class="grow"></span><button class="btn sm" data-a="stageAll" data-v="0" ${st.length?'':'disabled'}>Unstage all</button></header>${st.map(f=>row(f,1)).join('')||'<div class="gf dim">Nothing staged.</div>'}</div>
  <div class="gsec"><header>Changes <span class="tag">${un.length}</span><span class="grow"></span><button class="btn sm" data-a="stageAll" data-v="1" ${un.length?'':'disabled'}>Stage all</button></header>${un.map(f=>row(f,0)).join('')||'<div class="gf dim">No other changes.</div>'}</div>
  <div class="gsec"><header>Outgoing commits <span class="tag">${S.outgoing.length}</span><span class="grow"></span><button class="btn sm" data-a="push" ${S.outgoing.length?'':'disabled'}>Push</button></header>${S.outgoing.map(c=>`<div class="gf">${esc(c)}</div>`).join('')||'<div class="gf dim">No outgoing commits.</div>'}</div>
  </div>`};
@@ -732,7 +734,7 @@ function palItems(){const out=[];const add=(g,label,hint,run,icn)=>out.push({g,l
  AGENTS.forEach(a=>add('Agents',a.name+' - '+stLabel[a.state],proj(a.p).name+' '+a.ticket,()=>ACT.agent({id:a.id}),'terminal'));
  if(S.project)(FILES[S.project]||DEFFILES).forEach(f=>add('Files',f.p,f.g?'changed':'',()=>ACT.fileOpen({id:f.p}),'files'));
  add('Actions','Create a project...','',()=>ACT.dlg({id:'new'}),'plus');add('Actions','Add a project...','',()=>ACT.np({mode:'adopt'}),'plus');add('Actions','Scan a folder...','',()=>ACT.scan(),'search');add('Actions','All projects','',()=>goHome(),'projects');add('Actions','Skills...','',()=>ACT.dlg({id:'skills'}),'bolt');add('Actions','Backup agents...','',()=>ACT.dlg({id:'backups'}),'backup');add('Actions','Update harness of trail-maps...','v64 to v67',()=>ACT.upd({id:'trail'}),'update');
- const q=S.palQ.trim().toLowerCase();return q?out.filter(i=>(i.label+' '+i.hint+' '+i.g).toLowerCase().includes(q)):out}
+ const q=S.palQ.trim().toLowerCase();return q?out.filter(i=>(i.label+' '+i.hint).toLowerCase().includes(q)):out}
 function palList(){PAL=palItems();S.palI=Math.max(0,Math.min(S.palI,PAL.length-1));let g='';$('#palres').innerHTML=PAL.length?PAL.map((i,n)=>(i.g!==g?(g=i.g,`<div class="g">${g}</div>`):'')+`<button class="it ${n===S.palI?'on':''}" data-a="palRun" data-i="${n}">${ic(i.icn,1)}<span>${esc(i.label)}</span><small>${esc(i.hint)}</small></button>`).join(''):`<div class="state" style="padding:26px"><h3>Nothing matches "${esc(S.palQ)}"</h3><p>Try the name of a project, a file, a window or an agent.</p></div>`;const on=$('.it.on',$('#palres'));if(on)on.scrollIntoView({block:'nearest'})}
 function say(m,undo,warn){const t=$('#toast');t.className='on'+(warn?' warn':'');t.innerHTML=ic(warn?'warn':'check',1)+`<span>${esc(m)}</span>`+(undo?`<button id="undo">Undo</button>`:'');if(undo)$('#undo').onclick=()=>{undo();t.className=''};clearTimeout(say.t);say.t=setTimeout(()=>t.className='',undo?7000:2800)}
 function chime(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[523,659,784,1047].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+i*.11;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.4)})}catch(e){}}

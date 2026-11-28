@@ -123,6 +123,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D200 2026-11-27 - Plan review uses forked AliProgrammin/plannotator as plannotator/ submodule
 - D201 2026-11-27 - Harness v66 vendors verbatim upstream skills and integrates Plannotator in Harness UI
 - D202 2026-11-28 - factory review prints an Opened line when the Harness app takes the hand-off
+- D203 2026-11-28 - Harness UI redesign direction: agent in the center, modern dark IDE with a large pixel game layer
 
 ## Entries
 
@@ -764,6 +765,10 @@ Retire custom grill, design-mock, and plan-review skills in favor of 1-line AGEN
 ### D202 - 2026-11-28 - factory review prints an Opened line when the Harness app takes the hand-off
 
 Cause of two review tabs: the Harness app opens the address from .factory/state/browser.url, and then the agent opens the printed address again. Since version 67 the command watches the hand-off file for 5 seconds. When a viewer deletes it, the command prints: Opened: the Harness app shows this page. Do not open it again. With no viewer it prints nothing more. The agreement has no rule for this: its template is 11 bytes below the 8000 byte limit.
+
+### D203 - 2026-11-28 - Harness UI redesign direction: agent in the center, modern dark IDE with a large pixel game layer
+
+The owner rejected 3 mocks on 2026-11-28 (terminal, bitmap desktop, operator console): too much costume, not modern, layout not new, too dense. Interview result: agent terminal fills the center; other features are side sheets on demand; left rail is projects then their agents; needs-you is a card over the terminal plus a queue for other projects; the game layer has pixel agents with states, quests with progress bars, day scores and streaks, and a pixel world view. Full text: madhoobing-harness-ui/PRODUCT.md. Rejected mocks: .factory/artifacts/design/harness-redesign/option-a, -b, -c.
 
 # Try it yourself
 
