@@ -24,5 +24,5 @@
   ".factory/tools/architecture-diagrams/src/examples/kubernetes-cluster.py": "8638974ced71fffc110543e1fe1e04724fd4baaea68c8512cef894cc8a3eb68d",
   ".factory/tools/architecture-diagrams/src/examples/layer3-vpn-topology.py": "9216714f556063f2b86d6da0c32269614a1fa8223eabca26e8aed211428eb0b3",
   ".factory/tools/architecture-diagrams/src/templates/basic-template.py": "5878eb11019b124e149fa1857adc6149dae60f0c2a3d1ec10e43b23bd92e77c8",
-  ".factory/vendor-skills.json": "9d0e0ee2db92b53f5195837f33f9cdc834e4801c2f07d4745ed377414402d470"
+  ".factory/vendor-skills.json": "07ec9a0561939aea254f42b72bae10cb68423a234477598898c8c604b3cc5369"
 }
