@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "fail",
+  "revision": "1db662f874502d6a09a28be4b0691990e78c07cb",
+  "worktree": "00b29b23a4995fc82f7b0aa03de36f31c3da5289d42251f7bbbbb6f981098f6e",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-11-30T16:32:46.587Z",
+  "durationMs": 77752,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "nice npm test",
+      "exitCode": 1,
+      "durationMs": 77752,
+      "tail": " remote denies local test, lint, typecheck, build and Docker commands and names remote-check\n  ---\n  duration_ms: 3404.38225\n  type: 'test'\n  ...\n# Subtest: F115-3: checks: remote allows remote triggers, harness CLI, git commit and configured remote-check script\nok 826 - F115-3: checks: remote allows remote triggers, harness CLI, git commit and configured remote-check script\n  ---\n  duration_ms: 2046.696875\n  type: 'test'\n  ...\n# Subtest: F115-4: checks: remote guards git push when .githooks/pre-push runs local checks without checks: remote awareness\nok 827 - F115-4: checks: remote guards git push when .githooks/pre-push runs local checks without checks: remote awareness\n  ---\n  duration_ms: 585.300042\n  type: 'test'\n  ...\n# Subtest: F115-5: ./factory verify run enforces checks: remote, runs configured remote-check, supports --remote and skips local heavy lock\nok 828 - F115-5: ./factory verify run enforces checks: remote, runs configured remote-check, supports --remote and skips local heavy lock\n  ---\n  duration_ms: 956.366292\n  type: 'test'\n  ...\n# Subtest: F115-6: pre-push prints remote-check hint non-blockingly, config/help document switches, and AGENTS.md passes size + STE lint\nok 829 - F115-6: pre-push prints remote-check hint non-blockingly, config/help document switches, and AGENTS.md passes size + STE lint\n  ---\n  duration_ms: 851.421084\n  type: 'test'\n  ...\n1..829\n# tests 829\n# suites 0\n# pass 818\n# fail 11\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 77565.4095"
+    }
+  ],
+  "attestation": "executed"
+}

@@ -124,6 +124,8 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D201 2026-11-27 - Harness v66 vendors verbatim upstream skills and integrates Plannotator in Harness UI
 - D202 2026-11-28 - factory review prints an Opened line when the Harness app takes the hand-off
 - D203 2026-11-28 - Harness UI redesign direction: agent in the center, modern dark IDE with a large pixel game layer
+- D204 2026-11-30 - Grilling rounds go in a plan, and grill-me is removed
+- D205 2026-11-30 - Harness UI redesign is on hold: the current design stays
 
 ## Entries
 
@@ -769,6 +771,14 @@ Cause of two review tabs: the Harness app opens the address from .factory/state/
 ### D203 - 2026-11-28 - Harness UI redesign direction: agent in the center, modern dark IDE with a large pixel game layer
 
 The owner rejected 3 mocks on 2026-11-28 (terminal, bitmap desktop, operator console): too much costume, not modern, layout not new, too dense. Interview result: agent terminal fills the center; other features are side sheets on demand; left rail is projects then their agents; needs-you is a card over the terminal plus a queue for other projects; the game layer has pixel agents with states, quests with progress bars, day scores and streaks, and a pixel world view. Full text: madhoobing-harness-ui/PRODUCT.md. Rejected mocks: .factory/artifacts/design/harness-redesign/option-a, -b, -c.
+
+### D204 - 2026-11-30 - Grilling rounds go in a plan, and grill-me is removed
+
+Release 69: the agreement tells the agent to ask each grilling round as :::question blocks through ./factory review. The vendored grilling skill stays unchanged. review also warns on the chat form of a question. The user chose to remove grill-me on 2026-11-30: it was only a second name for grilling. update removes an unchanged copy in each project.
+
+### D205 - 2026-11-30 - Harness UI redesign is on hold: the current design stays
+
+On 2026-11-30 the user chose to keep the current app design for now. Do not build variant D or E. The mocks stay in .factory/artifacts/design/harness-redesign/ and the interview result stays in madhoobing-harness-ui/PRODUCT.md, for a later restart. D203 is the direction if the work starts again.
 
 # Try it yourself
 
