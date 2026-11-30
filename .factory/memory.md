@@ -126,6 +126,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D203 2026-11-28 - Harness UI redesign direction: agent in the center, modern dark IDE with a large pixel game layer
 - D204 2026-11-30 - Grilling rounds go in a plan, and grill-me is removed
 - D205 2026-11-30 - Harness UI redesign is on hold: the current design stays
+- D206 2026-11-30 - The harness owns the grilling skill: a round is a plan
 
 ## Entries
 
@@ -779,6 +780,10 @@ Release 69: the agreement tells the agent to ask each grilling round as :::quest
 ### D205 - 2026-11-30 - Harness UI redesign is on hold: the current design stays
 
 On 2026-11-30 the user chose to keep the current app design for now. Do not build variant D or E. The mocks stay in .factory/artifacts/design/harness-redesign/ and the interview result stays in madhoobing-harness-ui/PRODUCT.md, for a later restart. D203 is the direction if the work starts again.
+
+### D206 - 2026-11-30 - The harness owns the grilling skill: a round is a plan
+
+Release 70, on the user's word of 2026-11-30: grilling is no longer an unchanged copy of mattpocock/skills. Its round format is a plan file of :::question blocks that the agent opens with ./factory review. Cause: a one-line rule in the agreement lost against the chat format in the skill text (release 69). This changes D201 for this one skill. A real agent session in a throwaway project wrote 10 blocks and opened the review. A new upstream version does not come in by itself.
 
 # Try it yourself
 
