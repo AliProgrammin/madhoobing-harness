@@ -13,7 +13,7 @@ function skillsDir(dir) {
 // Upstream skills vendored verbatim into templates/basic/.claude/skills/. Their SKILL.md
 // files stay untouched, so ownership and UI summaries live here instead of frontmatter.
 const VENDOR_SKILLS = {
-  grilling: { order: 1, summary: "interview the user in frontier rounds until every design decision is settled (mattpocock/skills)" },
+  grilling: { order: 1, summary: "interview the user in frontier rounds, each one a plan of answer cards, until every design decision is settled (from mattpocock/skills, changed)" },
   "create-prd": { order: 10, summary: "write a structured product requirements document (phuryn/pm-skills)" },
   "opportunity-solution-tree": { order: 11, summary: "map outcomes, opportunities, solutions, and experiments (phuryn/pm-skills)" },
   "identify-assumptions-new": { order: 12, summary: "surface product assumptions for a new product or feature (phuryn/pm-skills)" },

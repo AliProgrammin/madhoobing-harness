@@ -381,7 +381,7 @@ function skillsDir(dir) {
 // Upstream skills vendored verbatim into templates/basic/.claude/skills/. Their SKILL.md
 // files stay untouched, so ownership and UI summaries live here instead of frontmatter.
 const VENDOR_SKILLS = {
-  grilling: { order: 1, summary: "interview the user in frontier rounds until every design decision is settled (mattpocock/skills)" },
+  grilling: { order: 1, summary: "interview the user in frontier rounds, each one a plan of answer cards, until every design decision is settled (from mattpocock/skills, changed)" },
   "create-prd": { order: 10, summary: "write a structured product requirements document (phuryn/pm-skills)" },
   "opportunity-solution-tree": { order: 11, summary: "map outcomes, opportunities, solutions, and experiments (phuryn/pm-skills)" },
   "identify-assumptions-new": { order: 12, summary: "surface product assumptions for a new product or feature (phuryn/pm-skills)" },
@@ -2109,13 +2109,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "69";
+const VERSION = "70";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  70: "The grilling skill is the harness's own version: each round is a plan file of :::question blocks that the agent opens with ./factory review, not a chat message",
   69: "A grilling round goes in a plan as :::question blocks through ./factory review, review also warns on the chat form of a question, and grill-me is removed: it was a second name for grilling",
   68: "Waits with the same words show as one decision; next puts the tickets of a session that is dead for 3 days back in todo; ask and ticket wait name the free work so a session does not stop for a question",
   67: "factory review says when the Harness app opened the page, so an agent does not open a second tab, and warns when a plan has question headings that are not answer cards; factory ask tells a session to put 3 or more open questions in a plan as :::question blocks",
@@ -3131,23 +3132,23 @@ const SHIPPED_SKILL_FILES = new Set([
   "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b",
   "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c95da2868f39", "c99d940b0ccd",
   "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932",
-  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf3636761d8a",
-  "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1fbd55074ab",
-  "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5",
-  "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc",
-  "d93db82165a1", "d9bbd42c311e", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c",
-  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4", "e0cdfeffc41a",
-  "e18522629c6a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6",
-  "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81",
-  "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d",
-  "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3", "ea0bb0d50cbc",
-  "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e",
-  "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d", "f33fd6db0cbd",
-  "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d",
-  "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459",
-  "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43",
-  "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557",
-  "fef9cc5ece0a", "ff4e1134091a",
+  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf32c660c336",
+  "cf3636761d8a", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c",
+  "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad",
+  "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
+  "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "daa421558b66", "dac5d53f88f2", "db143b969b45",
+  "dbf69e95e79c", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4",
+  "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e352480236d7",
+  "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5",
+  "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
+  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
+  "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
+  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d",
+  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
+  "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f",
+  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
+  "fc5db396eb43", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
+  "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
 ]);
 // </generated>
 

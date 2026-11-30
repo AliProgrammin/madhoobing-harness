@@ -1,12 +1,13 @@
 {
   "version": 1,
-  "note": "Pinned unmodified upstream skills vendored into .claude/skills/. Do not edit upstream skill files.",
+  "note": "Pinned upstream skills vendored into .claude/skills/. A skill with a modified line is the harness's own version of the upstream file. Do not edit the other skill files.",
   "skills": {
     "grilling": {
       "repository": "https://github.com/mattpocock/skills",
       "commit": "6f7f7831a625f040a8e06a0e7954826b87ce775a",
       "path": "skills/productivity/grilling",
       "license": "MIT",
+      "modified": "SKILL.md: a round is a plan file of :::question blocks, opened with ./factory review, not a chat message",
       "stage": "grill"
     },
     "impeccable": {

@@ -19,8 +19,14 @@ test('approved work has a fast path without losing authority or checks', () => {
   assert.match(agreement, /required outcome that still fails must be reported as incomplete/)
 })
 
-test('vendored grilling skill ships verbatim with design-tree rounds and sub-agent fact lookup', () => {
+test('grilling skill keeps design-tree rounds and sub-agent fact lookup, and a round is a plan of question blocks', () => {
   const grilling = read(basic + '.claude/skills/grilling/SKILL.md')
+  // Release 70: the harness owns this file. The chat format of the upstream skill is gone.
+  assert.match(grilling, /A round is a plan file, never a chat message/)
+  assert.match(grilling, /^:::question$/m)
+  assert.match(grilling, /^Recommended: /m)
+  assert.match(grilling, /\.\/factory review \.factory\/plans\//)
+  assert.doesNotMatch(grilling, /❓|➡/)
   assert.match(grilling, /design tree/)
   assert.match(grilling, /frontier/)
   assert.match(grilling, /Finding _facts_ is your job, never the user's/)
