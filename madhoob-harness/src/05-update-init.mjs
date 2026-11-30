@@ -20,7 +20,8 @@ const RETIRED_HOOK_NOTES = {
   ".claude/hooks/keep-going.mjs": `its replacement is in ${HOME}/hooks/`,
   ".claude/skills/browser": "browser-qa hands a page to the user now",
   ".claude/skills/frontend-design": "duplicates the global skill",
-  ".claude/skills/grill": "replaced by vendored grilling and grill-me skills",
+  ".claude/skills/grill": "replaced by the vendored grilling skill",
+  ".claude/skills/grill-me": "a second name for grilling: type /grilling",
   ".claude/skills/design-mock": "replaced by vendored impeccable skill",
   ".claude/skills/plan-review": "replaced by direct ./factory review (Plannotator) and .factory/tools/architecture-diagrams",
 };

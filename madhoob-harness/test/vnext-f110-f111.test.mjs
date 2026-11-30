@@ -615,3 +615,21 @@ test("F111: context-recovery nudges for a fresh session after 3 compactions or o
   const verChanged = recover("s-ver");
   assert.match(verChanged, /^Note: this session compacted 2 times and \.factory\/version changed .*\. Consider starting a fresh session - the board on disk keeps all state\./);
 });
+
+test("v69: update removes the grill-me skill of an older version and keeps a changed one", (t) => {
+  const { dir } = project(t);
+  const skill = path.join(dir, ".claude/skills/grill-me");
+  const shipped = '---\nname: grill-me\ndescription: A relentless interview to sharpen a plan or design.\ndisable-model-invocation: true\n---\n\nCall the Skill tool with "grilling".\n';
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(skill, "SKILL.md"), shipped);
+  assert.equal(run(["update", dir]).code, 0);
+  assert.ok(!fs.existsSync(skill), "the shipped copy is removed");
+  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.doesNotMatch(agreement, /grill-me/);
+  assert.ok(agreement.includes("Ask each round as `:::question` blocks: `./factory review`."));
+
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(skill, "SKILL.md"), "---\nname: grill-me\ndescription: mine\n---\n\nMy own text.\n");
+  assert.equal(run(["update", dir]).code, 0);
+  assert.ok(fs.existsSync(path.join(skill, "SKILL.md")), "a changed copy stays");
+});

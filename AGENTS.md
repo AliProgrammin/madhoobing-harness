@@ -84,13 +84,13 @@ goal: only the user's word or `./factory pause` does.
 ## Pipeline and quality
 Touch only what the task needs. Ship working logic end to end, with no stubs. Keep related surfaces in sync.
 
-For unclear behavior, costly choices, external state, or security, run the full cycle:
+For unclear behavior, costly choices, external state, or security, run the cycle:
 
-1. Grill with `.claude/skills/grilling/` (or `/grill-me`). Record needs with `./factory brief set`.
+1. Grill with `.claude/skills/grilling/`. Ask each round as `:::question` blocks: `./factory review`. Record needs: `./factory brief set`.
 2. For new projects or features, run Product Design with the PM skills in `.claude/skills/`.
 3. For UI design or mocks, use `.claude/skills/impeccable/`.
 4. Review the plan in Plannotator with `./factory review`. Show the `## Access` list of `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
-5. Build and check per risk level.
+5. Build and check per risk.
 
 An approved clear ticket skips steps 1-4. Do not repeat settled research, the mock or approval. This
 does not waive safety, tests or independent verification.
@@ -98,7 +98,7 @@ does not waive safety, tests or independent verification.
 For a new goal, the first ticket is the smallest end-to-end slice before any platform, pipeline or
 second service. Write its command or url on `"Runs end to end:"` in the milestone.
 
-Serve pages locally (`./factory review`, `.factory/artifacts/`). Never publish to a third party.
+Serve pages locally (`.factory/artifacts/`). Never publish to a third party.
 
 ## Hill-climb goals
 While a target is unmet, `next` returns `climb`: make one change, then run

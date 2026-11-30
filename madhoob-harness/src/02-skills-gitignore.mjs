@@ -14,7 +14,6 @@ function skillsDir(dir) {
 // files stay untouched, so ownership and UI summaries live here instead of frontmatter.
 const VENDOR_SKILLS = {
   grilling: { order: 1, summary: "interview the user in frontier rounds until every design decision is settled (mattpocock/skills)" },
-  "grill-me": { order: 2, summary: "user-invoked /grill-me shortcut for grilling (mattpocock/skills)" },
   "create-prd": { order: 10, summary: "write a structured product requirements document (phuryn/pm-skills)" },
   "opportunity-solution-tree": { order: 11, summary: "map outcomes, opportunities, solutions, and experiments (phuryn/pm-skills)" },
   "identify-assumptions-new": { order: 12, summary: "surface product assumptions for a new product or feature (phuryn/pm-skills)" },

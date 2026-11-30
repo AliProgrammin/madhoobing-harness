@@ -98,7 +98,6 @@ test("create writes the whole template", () => {
     ".githooks/commit-msg",
     ".claude/output-styles/simple-english.md",
     ".claude/skills/grilling/SKILL.md",
-    ".claude/skills/grill-me/SKILL.md",
     ".claude/skills/impeccable/SKILL.md",
     ".claude/skills/create-prd/SKILL.md",
     ".claude/skills/verify/SKILL.md",

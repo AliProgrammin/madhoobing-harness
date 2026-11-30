@@ -774,7 +774,8 @@ function plainQuestions(files) {
     } catch {
       continue;
     }
-    headings += (text.match(/^#{1,6}[ \t]+Q\d+\b/gm) || []).length;
+    // A heading "### Q1:" and the chat form of the grilling skill, "**Q1** - ".
+    headings += (text.match(/^(?:#{1,6}[ \t]+Q\d+\b|[^\w\n]{0,6}Q\d+\**[ \t]*[-:.)])/gm) || []).length;
     blocks += (text.match(/^:::question/gm) || []).length;
   }
   return headings > blocks ? headings - blocks : 0;

@@ -24,8 +24,6 @@ test('vendored grilling skill ships verbatim with design-tree rounds and sub-age
   assert.match(grilling, /design tree/)
   assert.match(grilling, /frontier/)
   assert.match(grilling, /Finding _facts_ is your job, never the user's/)
-  const grillMe = read(basic + '.claude/skills/grill-me/SKILL.md')
-  assert.match(grillMe, /Call the Skill tool with "grilling"/)
 })
 
 test('verification keeps independent boundaries and requires targeted defect retests', () => {
@@ -39,7 +37,7 @@ test('verification keeps independent boundaries and requires targeted defect ret
 })
 
 test('existing root skill mirrors match the basic template', () => {
-  for (const name of ['grilling', 'grill-me', 'impeccable', 'create-prd', 'verify', 'harness-cli']) {
+  for (const name of ['grilling', 'impeccable', 'create-prd', 'verify', 'harness-cli']) {
     const suffix = `.claude/skills/${name}/SKILL.md`
     assert.equal(read(suffix), read(basic + suffix), fileURLToPath(new URL(suffix, root)))
   }

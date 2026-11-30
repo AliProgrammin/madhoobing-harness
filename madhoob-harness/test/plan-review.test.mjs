@@ -293,6 +293,8 @@ test("review uses installed plannotator binary with PLANNOTATOR_NO_DISMISS=1, fi
   };
   delete env.FACTORY_REVIEW_BUILTIN;
 
+  // The chat form of the grilling skill is not an answer card too. A line on a quarter is no question.
+  fs.appendFileSync(path.join(f.root, ".factory/plans/plan.md"), "\n❓ **Q2** - **Date**: Is there a fixed date?\n\nQ3 2027 is the target quarter.\n");
   const child = spawn(process.execPath, [CLI, "review", ".factory/plans/plan.md", "--title", "Checkout plan", "--port", String(port)], {
     cwd: f.root,
     env,
@@ -314,7 +316,7 @@ test("review uses installed plannotator binary with PLANNOTATOR_NO_DISMISS=1, fi
 
   assert.equal(url, `http://127.0.0.1:${port}`);
   // The plan has a "### Q1:" heading and no :::question block: Plannotator shows no answer card.
-  assert.match(stderr, /Warning: 1 question heading\(s\) such as "### Q1:" are not answer cards\./);
+  assert.match(stderr, /Warning: 2 question heading\(s\) such as "### Q1:" are not answer cards\./);
   assert.match(stderr, /a line ":::question"/);
   assert.ok(stderr.indexOf("Warning:") < stderr.indexOf("Review:"), "the warning comes before the address");
   const live = JSON.parse(read(f.root, ".factory/state/review.json"));
