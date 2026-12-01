@@ -106,7 +106,7 @@ const HELP = {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). It gives no time estimate. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
   },
   size: {
     usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
@@ -189,6 +189,13 @@ function cmdHelp(positional) {
     "factory - the work board of this project. factory help <command> for detail. Each command takes --json.",
     "",
     ...Object.entries(groups).map(([group, names]) => `  ${group.padEnd(8)} ${names.join(", ")}`),
+    "",
+    "Most used:",
+    '  factory ticket new "<title>" --milestone <id>',
+    '  factory memory add "<title>" "<text>"',
+    '  factory milestone new "<title>"',
+    '  factory brief set "<one need for each line>"',
+    '  factory report "<what the user asked for>" "<bullet>"',
     "",
     `Flow: ${flow.join(" -> ")}.${gates ? "" : " in-review is optional (review-gates: on in .factory/config)."} ${PARKED.join(" and ")} sit off it.`,
     `Mode: ${PATHS.config} says mode: local or mode: cloud. Missing means local.`,
@@ -362,8 +369,11 @@ function main(argv) {
       if (sub === "fold") return cmdMilestoneFold(root, positional);
       return fail("bad-args", "milestone takes: new, list, show, requires, evidence, fold", { command: "factory help milestone" });
     }
-    default:
-      return fail("no-such-command", `no command '${command}'`, { command: "factory help" });
+    default: {
+      // A near name ("milestones" for "milestone") gets the right command and its syntax.
+      const near = String(command).length >= 3 && Object.keys(HELP).find((name) => name.startsWith(command) || String(command).startsWith(name));
+      return fail("no-such-command", near ? `no command '${command}'. The command is '${near}'.` : `no command '${command}'`, { command: near ? `factory help ${near}` : "factory help" });
+    }
   }
 }
 

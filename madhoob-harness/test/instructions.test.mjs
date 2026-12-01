@@ -30,6 +30,17 @@ test('grilling skill keeps design-tree rounds and sub-agent fact lookup, and a r
   assert.match(grilling, /design tree/)
   assert.match(grilling, /frontier/)
   assert.match(grilling, /Finding _facts_ is your job, never the user's/)
+  // Version 71: few rounds, a round count, a user limit, the board names, and a clear end.
+  assert.match(grilling, /The target is 2 rounds/)
+  assert.match(grilling, /Round 1 of about 2/)
+  assert.match(grilling, /If the user gives a limit \("1 round only"\), obey it/)
+  assert.match(grilling, /\.\/factory milestone list/)
+  assert.match(grilling, /^- \[ \] Build now - /m)
+  assert.match(grilling, /^- \[ \] Plan only - /m)
+})
+
+test('browser-qa opens one page for each command', () => {
+  assert.match(read(basic + '.claude/skills/browser-qa/SKILL.md'), /run one `open` command for each page/)
 })
 
 test('verification keeps independent boundaries and requires targeted defect retests', () => {

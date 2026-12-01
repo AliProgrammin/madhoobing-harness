@@ -4,7 +4,9 @@ import DOMPurify from 'dompurify'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import {
+  answeredQuestions,
   formatReviewFeedback,
+  questionBlockCount,
   parsePlan,
   resolvePlanAssetUrl,
   type DecisionOption,
@@ -392,13 +394,25 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
   }
 
   const showSidebar = plans.length > 1 ? sidebarOpen : false
+  // A question round: the user answered cards and asked for no change.
+  const answered = answeredQuestions(detail?.review?.feedback)
+  const questionCount = detail ? questionBlockCount(detail.content) : 0
   const planStatus = detail?.waiting
     ? 'waiting'
     : detail?.review?.decision === 'approved'
       ? 'approved'
       : detail?.review?.decision === 'annotated'
-        ? 'annotated'
+        ? answered
+          ? 'answered'
+          : 'annotated'
         : 'draft'
+  // The answer cards are counted from the stored answers and the question blocks, not from
+  // the older decision reader.
+  const questionStat = answered
+    ? `${answered.answered}/${answered.total} answered`
+    : questionCount > 0
+      ? `${questionCount} question${questionCount === 1 ? '' : 's'}`
+      : null
 
   return (
     <div className="panel rv-root">
@@ -421,7 +435,7 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
             </div>
             <div className="rv-side-list scroll">
               {plans.map((p) => {
-                const status = p.waiting ? 'waiting' : p.decision ?? 'draft'
+                const status = p.waiting ? 'waiting' : p.decision === 'annotated' && p.answered ? 'answered' : p.decision ?? 'draft'
                 return (
                   <button
                     key={p.relPath}
@@ -492,11 +506,13 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
                     <h1 className="rv-title">{parsed.title}</h1>
                     <div className="rv-stats">
                       <span className="chip">{parsed.sections.length} section{parsed.sections.length === 1 ? '' : 's'}</span>
-                      {parsed.decisions.length > 0 && (
+                      {questionStat ? (
+                        <span className="chip">{questionStat}</span>
+                      ) : parsed.decisions.length > 0 ? (
                         <span className="chip">
                           {chosenCount}/{parsed.decisions.length} decision{parsed.decisions.length === 1 ? '' : 's'}
                         </span>
-                      )}
+                      ) : null}
                       {parsed.mermaidCount + parsed.diagramCount > 0 && (
                         <span className="chip">
                           {parsed.mermaidCount + parsed.diagramCount} diagram{parsed.mermaidCount + parsed.diagramCount === 1 ? '' : 's'}
@@ -510,10 +526,14 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
                     </div>
 
                     {detail.review && (
-                      <div className={`rv-submitted is-${detail.review.decision}`}>
-                        <Icon name={detail.review.decision === 'approved' ? 'check' : 'comment'} size={13} />
+                      <div className={`rv-submitted is-${planStatus === 'answered' ? 'answered' : detail.review.decision}`}>
+                        <Icon name={detail.review.decision === 'approved' || planStatus === 'answered' ? 'check' : 'comment'} size={13} />
                         <span>
-                          {detail.review.decision === 'approved' ? 'Approved' : 'Changes requested'}
+                          {detail.review.decision === 'approved'
+                            ? 'Approved'
+                            : planStatus === 'answered' && answered
+                              ? `Answered ${answered.answered} of ${answered.total} question${answered.total === 1 ? '' : 's'}`
+                              : 'Changes requested'}
                           {detail.review.at ? ` · ${formatWhen(detail.review.at)}` : ''}
                         </span>
                       </div>
@@ -607,11 +627,15 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
 
               <footer className="rv-footer">
                 <div className="rv-footer-summary">
-                  {parsed.decisions.length > 0 && (
+                  {questionStat ? (
+                    <span className="rv-foot-stat">
+                      <b>{questionStat}</b>
+                    </span>
+                  ) : parsed.decisions.length > 0 ? (
                     <span className="rv-foot-stat">
                       <b>{chosenCount}/{parsed.decisions.length}</b> decisions
                     </span>
-                  )}
+                  ) : null}
                   <span className="rv-foot-stat">
                     <b>{comments.length}</b> comment{comments.length === 1 ? '' : 's'}
                   </span>
@@ -682,7 +706,7 @@ function StatusPill({
   status,
   compact = false,
 }: {
-  status: 'waiting' | 'approved' | 'annotated' | 'draft'
+  status: 'waiting' | 'approved' | 'answered' | 'annotated' | 'draft'
   compact?: boolean
 }): React.JSX.Element {
   const label =
@@ -692,7 +716,9 @@ function StatusPill({
         : 'Waiting for review'
       : status === 'approved'
         ? 'Approved'
-        : status === 'annotated'
+        : status === 'answered'
+          ? 'Answered'
+          : status === 'annotated'
           ? compact
             ? 'Changes'
             : 'Changes requested'

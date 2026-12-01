@@ -5,7 +5,7 @@ import path from 'node:path'
 import { listPlans, readPlan, readReview, submitPlanReview } from '../src/core/factory'
 import { watch, unwatchAll } from '../src/core/watch'
 import { setHost } from '../src/core/host'
-import { formatReviewFeedback, parsePlan, resolvePlanAssetUrl } from '../src/shared/plan'
+import { answeredQuestions, formatReviewFeedback, parsePlan, questionBlockCount, resolvePlanAssetUrl } from '../src/shared/plan'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -116,6 +116,27 @@ describe('plan disk contract (plans:list, plans:read, plans:submit)', () => {
     expect(reread.review).toEqual(submitted)
     const listedAfter = await listPlans(dir)
     expect(listedAfter[0].decision).toBe('annotated')
+    expect(listedAfter[0].answered).toBeNull()
+
+    // A question round: the stored feedback of the plan review page carries the answer count.
+    await fs.writeFile(
+      path.join(dir, '.factory', 'plans', 'alpha.review.json'),
+      JSON.stringify({
+        version: 1,
+        plan: '.factory/plans/alpha.md',
+        title: 'Alpha Plan',
+        decision: 'annotated',
+        feedback: '# File Feedback\n\n## Answers to your questions\n\n16 of 16 questions answered.\n\n### Q1. What next (line 30)\nAnswer: A\n',
+        at: '2026-12-01T06:54:00Z',
+      }),
+      'utf8',
+    )
+    const round = (await listPlans(dir)).find((p) => p.name === 'alpha')
+    expect(round?.answered).toEqual({ answered: 16, total: 16 })
+    expect(answeredQuestions('1 of 1 question answered.')).toEqual({ answered: 1, total: 1 })
+    expect(answeredQuestions('# Review Feedback\n\nChanges requested.\n')).toBeNull()
+    expect(questionBlockCount(':::question\nA?\n- [ ] Yes\n:::\n\n:::question-multi\nB?\n:::\n\n:::question-text\nC?\n:::\n')).toBe(3)
+    expect(questionBlockCount('## Q1: old form\n- [ ] Yes\n')).toBe(0)
   })
 
   it('rejects path traversal, symlinks outside .factory/plans, non-markdown files, and invalid decisions', async () => {

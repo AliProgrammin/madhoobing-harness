@@ -391,6 +391,18 @@ export function resolvePlanAssetUrl(src: string, assetsBaseUrl: string): string 
   }
 }
 
+/** The answers of a question round, read from the stored feedback of the plan review page
+ *  ("16 of 16 questions answered"). Null when the review is not a question round. */
+export function answeredQuestions(feedback: string | null | undefined): { answered: number; total: number } | null {
+  const m = /^(\d+) of (\d+) questions? answered\b/m.exec(feedback ?? '')
+  return m ? { answered: Number(m[1]), total: Number(m[2]) } : null
+}
+
+/** The number of `:::question` blocks in a plan: each one is an answer card in the review page. */
+export function questionBlockCount(content: string): number {
+  return (content.match(/^:::question(?:-multi|-text)?[ \t]*$/gm) ?? []).length
+}
+
 /** Build structured Markdown feedback from review choices and inline comments. */
 export function formatReviewFeedback(input: {
   title: string

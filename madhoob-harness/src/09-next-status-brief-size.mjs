@@ -541,36 +541,6 @@ function nextAnswer(root, flags) {
 
 // ─────────────────────────────────────────── status: what runs, what is left, what needs the user
 
-/** Hours from start to done for each ticket now in done/, read from git history: the first
- *  commit that has the ticket in in-progress/ (or its first commit) to the first commit that
- *  has it in done/. A ticket whose whole life is one commit has no duration and is left out. */
-function doneHours(root, tickets) {
-  const r = spawnSync("git", ["log", "--no-renames", "--format=%x00%ct", "--name-status", "--", `${HOME}/tickets`], {
-    cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024,
-  });
-  if (r.status !== 0) return [];
-  const seen = new Map();
-  for (const chunk of r.stdout.split("\0").slice(1)) {
-    const [stamp, ...lines] = chunk.split("\n");
-    const at = Number(stamp) * 1000;
-    for (const line of lines) {
-      const m = line.match(/^[AM]\t(.+)$/);
-      if (!m) continue;
-      const [lane, file] = m[1].split("/").slice(-2);
-      const s = seen.get(file) || {};
-      s.first = Math.min(s.first ?? at, at);
-      if (lane === "in-progress") s.started = Math.min(s.started ?? at, at);
-      if (lane === "done") s.done = Math.min(s.done ?? at, at);
-      seen.set(file, s);
-    }
-  }
-  return tickets
-    .filter((t) => t.status === "done")
-    .map((t) => seen.get(t.file))
-    .filter((s) => s?.done && s.done > (s.started ?? s.first))
-    .map((s) => (s.done - (s.started ?? s.first)) / 3600_000);
-}
-
 /** What slows the agents down, as numbers only (F068, D012): the heavy lock wait and the check
  *  time from the verify receipts and the target ledgers, the slowest check, each check command
  *  that went red, the waits on the user, the usage-limit stops and the state of each target. */
@@ -639,10 +609,9 @@ function installNotes(root) {
   return notes;
 }
 
-/** What runs, what is left and how long it takes, for status. */
+/** What runs and what is left, for status. */
 function boardStanding(root, tickets) {
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
-  const round = (n) => Math.round(n * 10) / 10;
   const inProgress = tickets
     .filter((t) => t.status === "in-progress")
     .map((t) => {
@@ -652,23 +621,12 @@ function boardStanding(root, tickets) {
   const milestones = readMilestones(root)
     .map((m) => ({ id: m.id, title: m.title, open: open.filter((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase()).length }))
     .filter((m) => m.open > 0);
-  const hours = doneHours(root, tickets).sort((a, b) => a - b);
-  const mid = hours.length >> 1;
-  const median = hours.length ? (hours.length % 2 ? hours[mid] : (hours[mid - 1] + hours[mid]) / 2) : null;
-  // Work an agent can still build: blocked/ waits on the outside world.
-  const left = open.filter((t) => t.status !== "blocked").length;
-  const estimate = median === null ? null : { open: left, medianHours: round(median), hours: round(median * left), from: hours.length };
-  return { open, inProgress, milestones, estimate };
+  return { open, inProgress, milestones };
 }
-
-const estimateLine = (estimate) =>
-  estimate
-    ? `estimate: about ${estimate.hours} h for ${estimate.open} open ticket${estimate.open === 1 ? "" : "s"} (median ${estimate.medianHours} h per ticket over ${estimate.from} done)`
-    : "estimate: no estimate yet - no done ticket has a start and an end in git history";
 
 function cmdStatus(root) {
   const tickets = readTickets(root);
-  const { open, inProgress, milestones, estimate } = boardStanding(root, tickets);
+  const { open, inProgress, milestones } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
   const waiting = [
     ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
@@ -691,7 +649,6 @@ function cmdStatus(root) {
         (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
     : ["    nothing"]));
   lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
-  lines.push(`  ${estimateLine(estimate)}`);
   const waitGroups = groupWaits(waiting, (w) => w.on, (w) => w.item);
   const shared = waitGroups.filter((g) => g.items.length > 1);
   lines.push(
@@ -731,7 +688,7 @@ function cmdStatus(root) {
   );
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line

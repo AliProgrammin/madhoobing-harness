@@ -9,7 +9,14 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 
 **A round is a plan file, never a chat message.** The user answers on selection cards in the plan review page. Do not write the questions in your reply.
 
-1. Write the round to `.factory/plans/<topic>-round-<n>.md`. Start with a short "What exists today" section, then one block for each question.
+**Keep the number of rounds low. The target is 2 rounds.** The user answers one long round faster than many short rounds.
+
+- Put each question that you can write options for in the current round. If its answer depends on another question of the same round, ask it as a condition: "If you selected X in question 2: ...".
+- Move a question to a later round only when you cannot write its options before an earlier answer.
+- The first line of each round says where the user is: "Round 1 of about 2". Correct the total when it changes.
+- If the user gives a limit ("1 round only"), obey it. Put each open question in that round. Take your recommended answer for each question that stays open, and list these defaults in your reply.
+
+1. Write the round to `.factory/plans/<topic>-round-<n>.md`. Start with the "Round <n> of about <total>" line and a short "What exists today" section, then one block for each question.
 2. Run `./factory review .factory/plans/<topic>-round-<n>.md --title "<topic>: round <n>"`. The command waits for the user and prints the answers. It also writes them to `<plan>.review.json`.
 3. In your reply, write one line only: the round is open for answers. Then read the answers and compute the next round.
 
@@ -31,8 +38,25 @@ Recommended: <the exact text of one option>
 
 Give each question 2 to 4 options. For a yes-or-no question, the options are "Yes" and "No", each with its consequence. Use `:::question-multi` when the user can pick more than one option, and `:::question-text` when only free text can answer.
 
-Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round.
+
+Use the names of the board. Before you name a milestone or a phase in a plan, run `./factory milestone list` and use those ids and titles. Do not give a milestone a second name or a second number.
 
 Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
+The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed.
+
+The last round ends with one more question block, so the user knows what happens after it:
+
+```
+:::question
+Next step: What do I do after this round?
+
+- [ ] Build now - I write the tickets and start the first one at once
+- [ ] Plan only - I write the tickets and stop. Nothing is built
+
+Recommended: Build now - I write the tickets and start the first one at once
+:::
+```
+
+Do what the user selects. On "Build now", start the build in the same session and do not stop after the tickets. On "Plan only", say in your reply that nothing is built.

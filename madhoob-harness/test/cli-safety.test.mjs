@@ -291,7 +291,7 @@ function gitAt(dir, when, message) {
   });
 }
 
-test("status prints in-progress tickets and sessions, open count per active milestone, an estimate and every wait", () => {
+test("status prints in-progress tickets and sessions, open count per active milestone and every wait, and no hour estimate", () => {
   const dir = project();
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
   execFileSync("git", ["config", "core.hooksPath", "/dev/null"], { cwd: dir });
@@ -318,31 +318,37 @@ test("status prints in-progress tickets and sessions, open count per active mile
   assert.equal(s.code, 0);
   assert.deepEqual(s.data.inProgress.map((t) => [t.item, t.session]), [["F004", "sess-a"]]);
   assert.deepEqual(s.data.milestones, [{ id: "M1", title: "First", open: 2 }]);
-  assert.equal(s.data.estimate.medianHours, 4);
-  assert.equal(s.data.estimate.open, 3);
-  assert.equal(s.data.estimate.hours, 12);
-  assert.equal(s.data.estimate.from, 3);
+  // Version 71: the estimate measured clock time from start to done, nights included. It left.
+  assert.equal("estimate" in s.data, false);
   assert.deepEqual(s.data.waiting, [{ item: "F005", on: "an API key; without it I use the sandbox" }]);
 
   const text = run(["status"], { cwd: dir }).stdout;
   assert.match(text, /F004.*sess-a/);
   assert.match(text, /M1.*2 open/);
-  assert.match(text, /12 h/);
+  assert.doesNotMatch(text, /estimate|\d h\b/);
   assert.match(text, /F005.*an API key/);
 });
 
-test("status with no done ticket gives no estimate and says so", () => {
+test("v71: a wrong call prints the syntax of the command, and a near name gets the right command", () => {
   const dir = project();
-  json(["ticket", "new", "One"], { cwd: dir });
-  const s = json(["status"], { cwd: dir });
-  assert.equal(s.code, 0);
-  assert.equal(s.data.estimate, null);
-  assert.match(run(["status"], { cwd: dir }).stdout, /no estimate/);
+  const near = run(["milestones"], { cwd: dir });
+  assert.equal(near.code, 2);
+  assert.match(near.stderr, /no command 'milestones'\. The command is 'milestone'\./);
+  assert.match(near.stderr, /usage:\n {2}factory milestone new "<title>"/);
+  const bare = run(["ticket"], { cwd: dir });
+  assert.equal(bare.code, 2);
+  assert.match(bare.stderr, /usage:\n {2}factory ticket new "<title>"/);
+  assert.match(bare.stderr, /detail: factory help ticket/);
+  const far = run(["zzz"], { cwd: dir });
+  assert.equal(far.stderr, "error: no command 'zzz'\ntry: factory help\n");
+  const help = run(["help"]).stdout;
+  for (const form of ['factory ticket new "<title>" --milestone <id>', 'factory memory add "<title>" "<text>"', 'factory report "<what the user asked for>" "<bullet>"']) assert.ok(help.includes(form), form);
 });
 
 test("help lists status", () => {
   assert.ok(json(["help"]).data.commands.some((c) => c.name === "status"));
-  assert.match(run(["help", "status"]).stdout, /median/);
+  assert.match(run(["help", "status"]).stdout, /It gives no time estimate/);
+  assert.doesNotMatch(run(["help", "status"]).stdout, /median/);
 });
 
 // ─────────────────────────────────────────── F045: reversible choices are defaults, not waits

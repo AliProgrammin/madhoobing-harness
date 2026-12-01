@@ -145,6 +145,10 @@ With no viewer, the file does nothing and the url in your reply still works. Do 
 `xdg-open` or `start` unless the user asks for their own browser. Pass a page that a person reads,
 not a JSON endpoint or a health check.
 
+To show more than one page in the browser of the user, run one `open` command for each page. A
+browser can show only the last file of a command that names several files. Name each page in
+your reply, so the user knows how many tabs to look for.
+
 **Done when:** the url is in the file and in your reply.
 
 ## The limit of this skill

@@ -195,6 +195,8 @@ export interface PlanSummary {
   mtime: number
   waiting: boolean
   decision: PlanDecision | null
+  /** The answers of a question round, null when the stored review is not one. */
+  answered: { answered: number; total: number } | null
   reviewFile: string
 }
 

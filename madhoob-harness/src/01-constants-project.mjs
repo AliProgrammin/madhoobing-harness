@@ -211,7 +211,11 @@ function fail(code, message, next) {
   if (JSON_MODE) process.stdout.write(JSON.stringify(body, null, 2) + "\n");
   else {
     process.stderr.write(`error: ${message}\n`);
-    if (next?.command) process.stderr.write(`try: ${next.command}\n`);
+    // A wrong call gets the syntax at once: no second call to read the help.
+    const subject = /^factory help (\S+)$/.exec(next?.command || "")?.[1];
+    const usage = subject && HELP[subject]?.usage;
+    if (usage) process.stderr.write(`usage:\n${usage.split("\n").map((l) => "  " + l).join("\n")}\n`);
+    if (next?.command) process.stderr.write(`${usage ? "detail" : "try"}: ${next.command}\n`);
   }
   process.exit(code === "not-a-project" ? EXIT.project : EXIT.usage);
 }

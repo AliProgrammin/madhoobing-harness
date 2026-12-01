@@ -13,6 +13,7 @@ import { promisify } from 'node:util'
 import matter from 'gray-matter'
 import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSummary, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
+import { answeredQuestions } from '../shared/plan.js'
 import { host } from './host.js'
 import { realInside } from './files.js'
 
@@ -376,6 +377,7 @@ export async function listPlans(dir: string): Promise<PlanSummary[]> {
           mtime: st.mtimeMs,
           waiting: activeReview?.plan === relPath,
           decision: review?.decision ?? null,
+          answered: answeredQuestions(review?.feedback),
           reviewFile: reviewRel,
         })
       } catch {

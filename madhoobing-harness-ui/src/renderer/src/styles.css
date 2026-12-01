@@ -948,6 +948,7 @@ svg{display:block;flex:none}
 }
 .rv-pill.is-waiting{background:#FFB02022;color:var(--wait)}
 .rv-pill.is-approved{background:#17C4A022;color:var(--work)}
+.rv-pill.is-answered{background:var(--accent-bg);color:var(--accent)}
 .rv-pill.is-annotated{background:#FF5C5C1F;color:var(--fail)}
 .rv-pill.is-draft{background:var(--track);color:var(--text-3)}
 
@@ -971,6 +972,7 @@ svg{display:block;flex:none}
   font-size:12px;font-weight:550;align-self:flex-start;
 }
 .rv-submitted.is-approved{background:#17C4A018;color:var(--work);border:1px solid #17C4A03D}
+.rv-submitted.is-answered{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-line)}
 .rv-submitted.is-annotated{background:#FFB02018;color:var(--wait);border:1px solid #FFB0203D}
 .rv-intro{padding-top:4px;border-top:1px solid var(--line-soft)}
 

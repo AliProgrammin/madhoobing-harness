@@ -211,7 +211,11 @@ function fail(code, message, next) {
   if (JSON_MODE) process.stdout.write(JSON.stringify(body, null, 2) + "\n");
   else {
     process.stderr.write(`error: ${message}\n`);
-    if (next?.command) process.stderr.write(`try: ${next.command}\n`);
+    // A wrong call gets the syntax at once: no second call to read the help.
+    const subject = /^factory help (\S+)$/.exec(next?.command || "")?.[1];
+    const usage = subject && HELP[subject]?.usage;
+    if (usage) process.stderr.write(`usage:\n${usage.split("\n").map((l) => "  " + l).join("\n")}\n`);
+    if (next?.command) process.stderr.write(`${usage ? "detail" : "try"}: ${next.command}\n`);
   }
   process.exit(code === "not-a-project" ? EXIT.project : EXIT.usage);
 }
@@ -2109,13 +2113,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "70";
+const VERSION = "71";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  71: "Grilling: 2 rounds as the target, a round count, a clear end and the board names. A wrong call prints the syntax. Status has no hour estimate. One open command for each page.",
   70: "The grilling skill is the harness's own version: each round is a plan file of :::question blocks that the agent opens with ./factory review, not a chat message",
   69: "A grilling round goes in a plan as :::question blocks through ./factory review, review also warns on the chat form of a question, and grill-me is removed: it was a second name for grilling",
   68: "Waits with the same words show as one decision; next puts the tickets of a session that is dead for 3 days back in todo; ask and ticket wait name the free work so a session does not stop for a question",
@@ -3104,51 +3109,51 @@ const SHIPPED_SKILL_FILES = new Set([
   "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85aebe12fcb6",
   "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2", "868d96f850ef",
   "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962",
-  "89ed0d9a8802", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255",
-  "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113", "8ccbf9209977", "8ce89cd81de5",
-  "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe",
-  "8f367433afe7", "9057c207550f", "905e318d3664", "9205e222bc65", "9216714f5560", "923062ddfd0e",
-  "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7",
-  "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7", "95afe21035cb", "962b1e0c01e4", "96aef9d20c46",
-  "96bea201747c", "98244db22d90", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a",
-  "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b",
-  "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce",
-  "9daafe59171e", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163", "a0be737841d8",
-  "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c", "a276d8709676",
-  "a3b871663906", "a400b0385c11", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0",
-  "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014",
-  "a93cdb67d287", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d",
-  "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65",
-  "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582",
-  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
-  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
-  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
-  "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb",
-  "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f",
-  "bac1f91cee19", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d",
-  "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333",
-  "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1",
-  "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1",
-  "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b",
-  "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c95da2868f39", "c99d940b0ccd",
-  "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932",
-  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf32c660c336",
-  "cf3636761d8a", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c",
-  "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad",
-  "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
-  "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "daa421558b66", "dac5d53f88f2", "db143b969b45",
-  "dbf69e95e79c", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4",
-  "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e352480236d7",
-  "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5",
-  "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
-  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
-  "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
-  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d",
-  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
-  "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f",
-  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
-  "fc5db396eb43", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
-  "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
+  "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b",
+  "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113", "8ccbf9209977",
+  "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26",
+  "8f2c1eee6abe", "8f367433afe7", "9057c207550f", "905e318d3664", "9205e222bc65", "9216714f5560",
+  "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da",
+  "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7", "95afe21035cb", "962b1e0c01e4",
+  "96aef9d20c46", "96bea201747c", "98244db22d90", "98de7e524fa6", "9a3854be402a", "9a506816d87e",
+  "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8",
+  "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1",
+  "9d5049c7a7ce", "9daafe59171e", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163",
+  "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c",
+  "a276d8709676", "a3b871663906", "a400b0385c11", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1",
+  "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d",
+  "a836d0768014", "a93cdb67d287", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47",
+  "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1",
+  "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796",
+  "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9",
+  "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce",
+  "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333",
+  "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143",
+  "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058",
+  "ba8905ab865f", "bac1f91cee19", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31",
+  "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531",
+  "bf4606970333", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c1868455fab3",
+  "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb",
+  "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec",
+  "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c95da2868f39",
+  "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
+  "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c",
+  "cf32c660c336", "cf3636761d8a", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68",
+  "d122a064465c", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc",
+  "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956",
+  "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "daa421558b66", "dac5d53f88f2",
+  "db143b969b45", "dbf69e95e79c", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66",
+  "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3",
+  "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c",
+  "e433a8cb6dc5", "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe",
+  "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
+  "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
+  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
+  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
+  "f67c8827c460", "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c",
+  "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e",
+  "fbf4d70b0224", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00",
+  "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -8552,36 +8557,6 @@ function nextAnswer(root, flags) {
 
 // ─────────────────────────────────────────── status: what runs, what is left, what needs the user
 
-/** Hours from start to done for each ticket now in done/, read from git history: the first
- *  commit that has the ticket in in-progress/ (or its first commit) to the first commit that
- *  has it in done/. A ticket whose whole life is one commit has no duration and is left out. */
-function doneHours(root, tickets) {
-  const r = spawnSync("git", ["log", "--no-renames", "--format=%x00%ct", "--name-status", "--", `${HOME}/tickets`], {
-    cwd: root, encoding: "utf8", timeout: 30_000, maxBuffer: 64 * 1024 * 1024,
-  });
-  if (r.status !== 0) return [];
-  const seen = new Map();
-  for (const chunk of r.stdout.split("\0").slice(1)) {
-    const [stamp, ...lines] = chunk.split("\n");
-    const at = Number(stamp) * 1000;
-    for (const line of lines) {
-      const m = line.match(/^[AM]\t(.+)$/);
-      if (!m) continue;
-      const [lane, file] = m[1].split("/").slice(-2);
-      const s = seen.get(file) || {};
-      s.first = Math.min(s.first ?? at, at);
-      if (lane === "in-progress") s.started = Math.min(s.started ?? at, at);
-      if (lane === "done") s.done = Math.min(s.done ?? at, at);
-      seen.set(file, s);
-    }
-  }
-  return tickets
-    .filter((t) => t.status === "done")
-    .map((t) => seen.get(t.file))
-    .filter((s) => s?.done && s.done > (s.started ?? s.first))
-    .map((s) => (s.done - (s.started ?? s.first)) / 3600_000);
-}
-
 /** What slows the agents down, as numbers only (F068, D012): the heavy lock wait and the check
  *  time from the verify receipts and the target ledgers, the slowest check, each check command
  *  that went red, the waits on the user, the usage-limit stops and the state of each target. */
@@ -8650,10 +8625,9 @@ function installNotes(root) {
   return notes;
 }
 
-/** What runs, what is left and how long it takes, for status. */
+/** What runs and what is left, for status. */
 function boardStanding(root, tickets) {
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
-  const round = (n) => Math.round(n * 10) / 10;
   const inProgress = tickets
     .filter((t) => t.status === "in-progress")
     .map((t) => {
@@ -8663,23 +8637,12 @@ function boardStanding(root, tickets) {
   const milestones = readMilestones(root)
     .map((m) => ({ id: m.id, title: m.title, open: open.filter((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase()).length }))
     .filter((m) => m.open > 0);
-  const hours = doneHours(root, tickets).sort((a, b) => a - b);
-  const mid = hours.length >> 1;
-  const median = hours.length ? (hours.length % 2 ? hours[mid] : (hours[mid - 1] + hours[mid]) / 2) : null;
-  // Work an agent can still build: blocked/ waits on the outside world.
-  const left = open.filter((t) => t.status !== "blocked").length;
-  const estimate = median === null ? null : { open: left, medianHours: round(median), hours: round(median * left), from: hours.length };
-  return { open, inProgress, milestones, estimate };
+  return { open, inProgress, milestones };
 }
-
-const estimateLine = (estimate) =>
-  estimate
-    ? `estimate: about ${estimate.hours} h for ${estimate.open} open ticket${estimate.open === 1 ? "" : "s"} (median ${estimate.medianHours} h per ticket over ${estimate.from} done)`
-    : "estimate: no estimate yet - no done ticket has a start and an end in git history";
 
 function cmdStatus(root) {
   const tickets = readTickets(root);
-  const { open, inProgress, milestones, estimate } = boardStanding(root, tickets);
+  const { open, inProgress, milestones } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
   const waiting = [
     ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
@@ -8702,7 +8665,6 @@ function cmdStatus(root) {
         (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
     : ["    nothing"]));
   lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
-  lines.push(`  ${estimateLine(estimate)}`);
   const waitGroups = groupWaits(waiting, (w) => w.on, (w) => w.item);
   const shared = waitGroups.filter((g) => g.items.length > 1);
   lines.push(
@@ -8742,7 +8704,7 @@ function cmdStatus(root) {
   );
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, estimate, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -10714,7 +10676,7 @@ const HELP = {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, a time estimate, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). The estimate is the median time of the tickets in done/ - from the first commit that has a ticket in in-progress/ (or its first commit) to the first commit that has it in done/ - times the open tickets outside blocked/. With no done ticket in git history there is no estimate, and it says so. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, estimate (or null), waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). It gives no time estimate. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
   },
   size: {
     usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
@@ -10797,6 +10759,13 @@ function cmdHelp(positional) {
     "factory - the work board of this project. factory help <command> for detail. Each command takes --json.",
     "",
     ...Object.entries(groups).map(([group, names]) => `  ${group.padEnd(8)} ${names.join(", ")}`),
+    "",
+    "Most used:",
+    '  factory ticket new "<title>" --milestone <id>',
+    '  factory memory add "<title>" "<text>"',
+    '  factory milestone new "<title>"',
+    '  factory brief set "<one need for each line>"',
+    '  factory report "<what the user asked for>" "<bullet>"',
     "",
     `Flow: ${flow.join(" -> ")}.${gates ? "" : " in-review is optional (review-gates: on in .factory/config)."} ${PARKED.join(" and ")} sit off it.`,
     `Mode: ${PATHS.config} says mode: local or mode: cloud. Missing means local.`,
@@ -10970,8 +10939,11 @@ function main(argv) {
       if (sub === "fold") return cmdMilestoneFold(root, positional);
       return fail("bad-args", "milestone takes: new, list, show, requires, evidence, fold", { command: "factory help milestone" });
     }
-    default:
-      return fail("no-such-command", `no command '${command}'`, { command: "factory help" });
+    default: {
+      // A near name ("milestones" for "milestone") gets the right command and its syntax.
+      const near = String(command).length >= 3 && Object.keys(HELP).find((name) => name.startsWith(command) || String(command).startsWith(name));
+      return fail("no-such-command", near ? `no command '${command}'. The command is '${near}'.` : `no command '${command}'`, { command: near ? `factory help ${near}` : "factory help" });
+    }
   }
 }
 
