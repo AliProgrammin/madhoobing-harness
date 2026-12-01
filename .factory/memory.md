@@ -128,6 +128,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D205 2026-11-30 - Harness UI redesign is on hold: the current design stays
 - D206 2026-11-30 - The harness owns the grilling skill: a round is a plan
 - D207 2026-12-01 - Harness v71: grilling has few rounds and a clear end, status has no hour estimate
+- D208 2026-12-01 - Harness v72: a scope answer sets the order, not a stop
 
 ## Entries
 
@@ -789,6 +790,10 @@ Release 70, on the user's word of 2026-11-30: grilling is no longer an unchanged
 ### D207 - 2026-12-01 - Harness v71: grilling has few rounds and a clear end, status has no hour estimate
 
 From the agentic-infra session of 2026-11-30 (7 rounds, 51 questions). The grilling skill sets 2 rounds as the target, each round says 'Round n of about m', a user limit on rounds is obeyed, the last round asks 'Build now or plan only', and plans use the board milestone names. A wrong CLI call prints the syntax of the command. factory status has no hour estimate: it measured clock time. The app Review tab shows 'Answered' for a question round and counts from the stored answers. The user approved all 7 items on 2026-12-01.
+
+### D208 - 2026-12-01 - Harness v72: a scope answer sets the order, not a stop
+
+From agentic-infra on 2026-12-01: the agent finished 'AI gateway, then the rest of step 1', goal done was refused for open step 2 tickets, and it asked 'Start step 2 now?' and waited 1 h 42 min. Now the grilling end question has 'Build and continue' (recommended), 'Build, then stop' and 'Plan only'. The agent continues with the next board work and does not ask. goal done takes --limit with the user's own words to close a goal with open work, and records the words in progress.md. The user said go on 2026-12-01.
 
 # Try it yourself
 
