@@ -725,7 +725,7 @@ function cmdGoalContinue(root) {
   );
 }
 
-function cmdGoalDone(root, positional) {
+function cmdGoalDone(root, positional, flags = {}) {
   const summary = positional.join(" ").trim();
   if (!summary) {
     fail("bad-args", `goal done needs what was finished: ${FACTORY} goal done "<what you finished>"`, { command: "factory help goal" });
@@ -747,14 +747,19 @@ function cmdGoalDone(root, positional) {
   // A target in the goal that is not met and does not wait on the user is still work.
   const inScope = (id) => [...scope].some((m) => m.toUpperCase() === id.toUpperCase());
   const climbing = allTargets(root).filter((t) => (all || inScope(t.item)) && !t.met && !t.stop);
-  if (open.length || climbing.length) {
+  // The user's own words can end a goal before the open work of its milestones: "build step 1,
+  // then stop and report". The words go into the progress file, where the user reads them.
+  const limit = typeof flags.limit === "string" ? flags.limit.trim() : "";
+  const left = limit ? open.map((t) => t.id) : [];
+  if (!limit && (open.length || climbing.length)) {
     const parts = [];
     if (open.length) parts.push(`${open.map((t) => `${t.id} (${t.status})`).join(", ")}${open.some((t) => t.milestone) ? ` in ${[...new Set(open.map((t) => t.milestone).filter(Boolean))].join(", ")}` : ""} can still be built.`);
     for (const t of climbing) parts.push(`The target of ${t.item} is ${targetLine(t)}: ${FACTORY} target run ${t.item} after each change.`);
     fail(
       "goal-open",
       `goal done is refused: ${parts.join(" ")} ` +
-        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>".`,
+        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>". ` +
+        `An answer that names what to build first sets the order, not a stop. Only when the user's own words end the goal here: ${FACTORY} goal done "<what you finished>" --limit "<the user's words>".`,
       { command: `${FACTORY} next` },
     );
   }
@@ -766,6 +771,7 @@ function cmdGoalDone(root, positional) {
   const block = progressPrepend(root, [
     `## ${localStamp()} - goal done`,
     `${session ? `Session ${session}` : "A session"} finished its goal: ${summary}`,
+    ...(limit ? [`The user set the limit: "${limit}".${left.length ? ` Left open: ${left.join(", ")}.` : ""}`] : []),
   ]);
   const pruned = pruneOldArtifacts(root);
   out(
@@ -774,6 +780,7 @@ function cmdGoalDone(root, positional) {
       command: "goal done",
       session: session || null,
       summary,
+      ...(limit ? { limit, left } : {}),
       path: PATHS.progress,
       text: block,
       ...(pruned.count ? { pruned } : {}),

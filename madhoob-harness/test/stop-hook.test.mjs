@@ -116,6 +116,14 @@ test("D108: after continue the goal covers all active milestones, and goal done 
   const all = json(["goal", "done", "M1 is built"], { cwd: dir, ...as("s-me") });
   assert.equal(all.data.error.code, "goal-open");
   assert.match(all.data.error.message, /F003/);
+  assert.match(all.data.error.message, /sets the order, not a stop/);
+  // Version 72: the user's own words can end the goal before the open work.
+  const limited = json(["goal", "done", "M1 is built", "--limit", "build M1, then stop and report"], { cwd: dir, ...as("s-me") });
+  assert.equal(limited.code, 0);
+  assert.deepEqual(limited.data.left, ["F003"]);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/progress.md"), "utf8"), /The user set the limit: "build M1, then stop and report"\. Left open: F003\./);
+  json(["next"], { cwd: dir, ...as("s-me") });
+  json(["goal", "continue"], { cwd: dir, ...as("s-me") });
   json(["ticket", "move", "F003", "in-progress"], { cwd: dir, ...as("s-me") });
   json(["ticket", "move", "F003", "done"], { cwd: dir, ...as("s-me") });
   assert.equal(json(["goal", "done", "every milestone is built"], { cwd: dir, ...as("s-me") }).code, 0);

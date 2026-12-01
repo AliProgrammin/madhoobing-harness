@@ -52,11 +52,14 @@ The last round ends with one more question block, so the user knows what happens
 :::question
 Next step: What do I do after this round?
 
-- [ ] Build now - I write the tickets and start the first one at once
+- [ ] Build and continue - I build this, then I continue with the next step of the board and do not ask
+- [ ] Build, then stop - I build this, then I stop and report
 - [ ] Plan only - I write the tickets and stop. Nothing is built
 
-Recommended: Build now - I write the tickets and start the first one at once
+Recommended: Build and continue - I build this, then I continue with the next step of the board and do not ask
 :::
 ```
 
-Do what the user selects. On "Build now", start the build in the same session and do not stop after the tickets. On "Plan only", say in your reply that nothing is built.
+Do what the user selects. Start the build in the same session and do not stop after the tickets. On "Plan only", say in your reply that nothing is built.
+
+An answer that names what to build first sets the order, not a stop. When that work is done, report it in one reply and continue with the next open work of the board. Do not ask "Start the next step now?". Stop only if the user selected "Build, then stop": close the goal with `./factory goal done "<what you finished>" --limit "<the user's words>"`.

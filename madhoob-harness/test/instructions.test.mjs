@@ -35,7 +35,11 @@ test('grilling skill keeps design-tree rounds and sub-agent fact lookup, and a r
   assert.match(grilling, /Round 1 of about 2/)
   assert.match(grilling, /If the user gives a limit \("1 round only"\), obey it/)
   assert.match(grilling, /\.\/factory milestone list/)
-  assert.match(grilling, /^- \[ \] Build now - /m)
+  // Version 72: a scope answer sets the order, not a stop.
+  assert.match(grilling, /^- \[ \] Build and continue - /m)
+  assert.match(grilling, /^- \[ \] Build, then stop - /m)
+  assert.match(grilling, /sets the order, not a stop/)
+  assert.match(grilling, /goal done "<what you finished>" --limit/)
   assert.match(grilling, /^- \[ \] Plan only - /m)
 })
 

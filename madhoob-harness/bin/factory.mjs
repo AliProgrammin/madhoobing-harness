@@ -246,7 +246,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -2113,13 +2113,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "71";
+const VERSION = "72";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  72: "A scope answer sets the order, not a stop: the grilling end question has Build and continue, and goal done takes --limit with the user's words.",
   71: "Grilling: 2 rounds as the target, a round count, a clear end and the board names. A wrong call prints the syntax. Status has no hour estimate. One open command for each page.",
   70: "The grilling skill is the harness's own version: each round is a plan file of :::question blocks that the agent opens with ./factory review, not a chat message",
   69: "A grilling round goes in a plan as :::question blocks through ./factory review, review also warns on the chat form of a question, and grill-me is removed: it was a second name for grilling",
@@ -3122,38 +3123,38 @@ const SHIPPED_SKILL_FILES = new Set([
   "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c",
   "a276d8709676", "a3b871663906", "a400b0385c11", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1",
   "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d",
-  "a836d0768014", "a93cdb67d287", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47",
-  "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1",
-  "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796",
-  "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9",
-  "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce",
-  "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333",
-  "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143",
-  "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058",
-  "ba8905ab865f", "bac1f91cee19", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31",
-  "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531",
-  "bf4606970333", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c1868455fab3",
-  "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb",
-  "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec",
-  "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c95da2868f39",
-  "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
-  "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c",
-  "cf32c660c336", "cf3636761d8a", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68",
-  "d122a064465c", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc",
-  "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956",
-  "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "daa421558b66", "dac5d53f88f2",
-  "db143b969b45", "dbf69e95e79c", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66",
-  "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3",
-  "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c",
-  "e433a8cb6dc5", "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe",
-  "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
-  "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
-  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
-  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
-  "f67c8827c460", "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c",
-  "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e",
-  "fbf4d70b0224", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00",
-  "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
+  "a836d0768014", "a93cdb67d287", "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074",
+  "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00",
+  "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0",
+  "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70",
+  "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6",
+  "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537",
+  "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53",
+  "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb",
+  "ba6dae79b058", "ba8905ab865f", "bac1f91cee19", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c",
+  "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17",
+  "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8",
+  "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3",
+  "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03",
+  "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181",
+  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810",
+  "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797",
+  "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5",
+  "d1172df11f68", "d122a064465c", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc",
+  "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f",
+  "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "daa421558b66",
+  "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152", "de6975316107", "df4f820d4c63",
+  "df90dba20b66", "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc",
+  "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95",
+  "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488",
+  "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db",
+  "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449",
+  "ede89555d9b0", "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845",
+  "f1e273f56ce7", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf",
+  "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd",
+  "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b",
+  "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce",
+  "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -6907,7 +6908,7 @@ function cmdGoalContinue(root) {
   );
 }
 
-function cmdGoalDone(root, positional) {
+function cmdGoalDone(root, positional, flags = {}) {
   const summary = positional.join(" ").trim();
   if (!summary) {
     fail("bad-args", `goal done needs what was finished: ${FACTORY} goal done "<what you finished>"`, { command: "factory help goal" });
@@ -6929,14 +6930,19 @@ function cmdGoalDone(root, positional) {
   // A target in the goal that is not met and does not wait on the user is still work.
   const inScope = (id) => [...scope].some((m) => m.toUpperCase() === id.toUpperCase());
   const climbing = allTargets(root).filter((t) => (all || inScope(t.item)) && !t.met && !t.stop);
-  if (open.length || climbing.length) {
+  // The user's own words can end a goal before the open work of its milestones: "build step 1,
+  // then stop and report". The words go into the progress file, where the user reads them.
+  const limit = typeof flags.limit === "string" ? flags.limit.trim() : "";
+  const left = limit ? open.map((t) => t.id) : [];
+  if (!limit && (open.length || climbing.length)) {
     const parts = [];
     if (open.length) parts.push(`${open.map((t) => `${t.id} (${t.status})`).join(", ")}${open.some((t) => t.milestone) ? ` in ${[...new Set(open.map((t) => t.milestone).filter(Boolean))].join(", ")}` : ""} can still be built.`);
     for (const t of climbing) parts.push(`The target of ${t.item} is ${targetLine(t)}: ${FACTORY} target run ${t.item} after each change.`);
     fail(
       "goal-open",
       `goal done is refused: ${parts.join(" ")} ` +
-        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>".`,
+        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>". ` +
+        `An answer that names what to build first sets the order, not a stop. Only when the user's own words end the goal here: ${FACTORY} goal done "<what you finished>" --limit "<the user's words>".`,
       { command: `${FACTORY} next` },
     );
   }
@@ -6948,6 +6954,7 @@ function cmdGoalDone(root, positional) {
   const block = progressPrepend(root, [
     `## ${localStamp()} - goal done`,
     `${session ? `Session ${session}` : "A session"} finished its goal: ${summary}`,
+    ...(limit ? [`The user set the limit: "${limit}".${left.length ? ` Left open: ${left.join(", ")}.` : ""}`] : []),
   ]);
   const pruned = pruneOldArtifacts(root);
   out(
@@ -6956,6 +6963,7 @@ function cmdGoalDone(root, positional) {
       command: "goal done",
       session: session || null,
       summary,
+      ...(limit ? { limit, left } : {}),
       path: PATHS.progress,
       text: block,
       ...(pruned.count ? { pruned } : {}),
@@ -10637,10 +10645,10 @@ const HELP = {
       "set writes .factory/brief.md: one line R1, R2, ... for each line of the text, in the user's words. It refuses to replace a brief without --force, because tickets name its lines. brief prints each line with the count of tickets that serve it and how many of them are done, or no ticket. outside lists the open tickets that serve no line of the brief or say serves: outside, with a count: they wait for the user's yes, in one batch. Outside always means not yet agreed. add appends the next line, R<n>, after the user's yes, and prints its id: then point the ticket at it with ticket serves. brief warns when two lines have the same id. A ticket names its lines with ticket new --serves. A project with no brief sees none of this. Nothing refuses work.",
   },
   goal: {
-    usage: 'factory goal done "<what you finished>"\nfactory goal continue',
+    usage: 'factory goal done "<what you finished>" [--limit "<the user\'s words that end the goal here>"]\nfactory goal continue',
     summary: "Say this session's goal is finished. The stop hook then lets this session end; other sessions are untouched.",
     detail:
-      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. A milestone target that is not met counts as such work until it is met or waits on the user (factory help target). Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. continue is what the user saying cont or continue means: it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
+      "Writes .factory/state/goal-done-<session> and puts the summary at the top of .factory/progress.md with the session id. The stop decision allows a stop for that session while the marker stands, so an agent whose goal is done and whose board still holds another goal's work ends its turn without touching the user's pause. The next plain `factory next` by the same session clears the marker, because asking for work is the start of the next goal. The session id comes from FACTORY_SESSION, CODEX_SESSION_ID, CURSOR_CONVERSATION_ID or CLAUDE_CODE_SESSION_ID; with none set the marker is shared by every unnamed session, which is the OpenCode case today, and only a host that says its shell has no session id reads it. goal done is refused while a milestone of the goal still has work this session can build: the milestones it worked in, or every milestone with open work after `goal continue`. A milestone target that is not met counts as such work until it is met or waits on the user (factory help target). Work that waits on a person, is blocked, belongs to a person or is held by another session does not count. --limit closes the goal with such work open, when the user's own words end the goal before it: the words and the open tickets go into .factory/progress.md. Without those words from the user, build the open work. continue is what the user saying cont or continue means: it writes .factory/state/goal-all-<session> and clears the goal-done marker, and the next goal done that passes removes it.",
   },
   verify: {
     usage: 'factory verify run [--heavy] [--remote] [--scope repository|<paths>] [--label <name>] ["<command>"...]\nfactory verify ids',
@@ -10878,7 +10886,7 @@ function main(argv) {
     case "goal": {
       const root = requireRoot(flags);
       const sub = positional.shift();
-      if (sub === "done") return cmdGoalDone(root, positional);
+      if (sub === "done") return cmdGoalDone(root, positional, flags);
       if (sub === "continue") return cmdGoalContinue(root);
       return fail("bad-args", "goal takes: done, continue", { command: "factory help goal" });
     }
