@@ -127,6 +127,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D204 2026-11-30 - Grilling rounds go in a plan, and grill-me is removed
 - D205 2026-11-30 - Harness UI redesign is on hold: the current design stays
 - D206 2026-11-30 - The harness owns the grilling skill: a round is a plan
+- D207 2026-12-01 - Harness v71: grilling has few rounds and a clear end, status has no hour estimate
 
 ## Entries
 
@@ -784,6 +785,10 @@ On 2026-11-30 the user chose to keep the current app design for now. Do not buil
 ### D206 - 2026-11-30 - The harness owns the grilling skill: a round is a plan
 
 Release 70, on the user's word of 2026-11-30: grilling is no longer an unchanged copy of mattpocock/skills. Its round format is a plan file of :::question blocks that the agent opens with ./factory review. Cause: a one-line rule in the agreement lost against the chat format in the skill text (release 69). This changes D201 for this one skill. A real agent session in a throwaway project wrote 10 blocks and opened the review. A new upstream version does not come in by itself.
+
+### D207 - 2026-12-01 - Harness v71: grilling has few rounds and a clear end, status has no hour estimate
+
+From the agentic-infra session of 2026-11-30 (7 rounds, 51 questions). The grilling skill sets 2 rounds as the target, each round says 'Round n of about m', a user limit on rounds is obeyed, the last round asks 'Build now or plan only', and plans use the board milestone names. A wrong CLI call prints the syntax of the command. factory status has no hour estimate: it measured clock time. The app Review tab shows 'Answered' for a question round and counts from the stored answers. The user approved all 7 items on 2026-12-01.
 
 # Try it yourself
 
