@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "e79f06f89cc7023c296675e1025622dc17fa080f",
+  "worktree": "c92ea3cff3188bee090bb682a4410d8da7c1ce99d6364fa80840023571fd2d29",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-12-01T09:16:23.309Z",
+  "durationMs": 67890,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && nice npm test",
+      "exitCode": 0,
+      "durationMs": 67889,
+      "tail": "ode scripts/run-tests.mjs\n\nok   release.test.mjs (9/9, 21.61s)\nok   reminders.test.mjs (18/18, 25.27s)\nok   factory-hooks.test.mjs (51/51, 26.10s)\nok   factory-features.test.mjs (50/50, 26.52s)\nok   stop-hook.test.mjs (32/32, 26.73s)\nok   heavy.test.mjs (13/13, 27.60s)\nok   factory-update.test.mjs (75/75, 33.27s)\nok   stop-hook-policy.test.mjs (33/33, 36.04s)\nok   sessions.test.mjs (17/17, 18.89s)\nok   scope.test.mjs (36/36, 21.58s)\nok   review-fixes.test.mjs (21/21, 23.04s)\nok   release-flow.test.mjs (8/8, 28.49s)\nok   factory-core.test.mjs (76/76, 24.83s)\nok   factory-board.test.mjs (51/51, 24.60s)\nok   cli-safety.test.mjs (42/42, 17.27s)\nok   target.test.mjs (20/20, 20.83s)\nok   hooks-b079.test.mjs (8/8, 8.57s)\nok   clean.test.mjs (13/13, 14.72s)\nok   marketing.test.mjs (5/5, 8.21s)\nok   guidelines.test.mjs (26/26, 12.16s)\nok   lean.test.mjs (19/19, 6.95s)\nok   agreement.test.mjs (23/23, 7.84s)\nok   review-round2.test.mjs (21/21, 13.65s)\nok   judge.test.mjs (4/4, 0.23s)\nok   instructions.test.mjs (7/7, 0.07s)\nok   vnext-c044-f112.test.mjs (5/5, 2.17s)\nok   ready.test.mjs (3/3, 1.59s)\nok   shipped-agents.test.mjs (9/9, 3.53s)\nok   vnext-f114-scout.test.mjs (5/5, 2.39s)\nok   vnext-f110-f111.test.mjs (15/15, 14.36s)\nok   review-v48.test.mjs (14/14, 4.51s)\nok   proof.test.mjs (8/8, 5.85s)\nok   vnext-f115-remote-checks.test.mjs (6/6, 4.42s)\nok   plan-review.test.mjs (10/10, 6.55s)\n# tests 753\n# suites 0\n# pass 753\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 67703"
+    }
+  ],
+  "attestation": "executed"
+}
