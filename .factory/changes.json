@@ -2,6 +2,26 @@
   "version": 1,
   "entries": [
     {
+      "id": "F120",
+      "title": "After 30 minutes with no answer, the agent takes its default for a choice that it can undo",
+      "behavior": "After 30 minutes with no answer the agent takes its default for a choice that it can undo, and the projects column lists what was decided without you with the way to reverse it",
+      "where": "CLI live in all 10 projects (harness version 77), the list live in the installed app",
+      "status": "live",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
+      "id": "F118",
+      "title": "The new home of the app: what waits on you is first",
+      "behavior": "The dashboard screen is gone: the app opens on a project with a projects column that folds to a rail and drags wider or narrower, and the projects that need you are first",
+      "where": "live in the installed Harness app on this Mac",
+      "status": "live",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
       "id": "F124",
       "title": "A plan shows a mock of a screen inside the plan review page",
       "behavior": "A plan shows a live mock inside the plan review page, with size controls and a comment on the mock; the mock runs in a closed frame and cannot read the answers",

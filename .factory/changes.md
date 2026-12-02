@@ -2,6 +2,8 @@
 
 ## Latest changes
 
+- **After 30 minutes with no answer, the agent takes its default for a choice that it can undo** (live - CLI live in all 10 projects (harness version 77), the list live in the installed app): After 30 minutes with no answer the agent takes its default for a choice that it can undo, and the projects column lists what was decided without you with the way to reverse it (2026-12-02)
+- **The new home of the app: what waits on you is first** (live - live in the installed Harness app on this Mac): The dashboard screen is gone: the app opens on a project with a projects column that folds to a rail and drags wider or narrower, and the projects that need you are first (2026-12-02)
 - **A plan shows a mock of a screen inside the plan review page** (live - live in the stable copy of the review tool on this Mac, and the rule is in the grilling skill of all 10 projects (harness version 78)): A plan shows a live mock inside the plan review page, with size controls and a comment on the mock; the mock runs in a closed frame and cannot read the answers (2026-12-02)
 - **The session review at the end of a goal: one page of what was built and what the harness must learn** (live - live in all 10 projects, harness version 76, Claude Code sessions only): factory session review prints the facts of a goal from the transcript with no model and no network, and the skill session-review turns them into one review page with at most 5 proposals (2026-12-02)
 - **The review test of the attention numbers fails one time in some runs: the closed event is read before it is written** (live - live in all 10 projects, harness version 76): A review that is stopped right after it prints its address keeps its closed event (2026-12-02)
@@ -22,6 +24,8 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| After 30 minutes with no answer, the agent takes its default for a choice that it can undo | live | CLI live in all 10 projects (harness version 77), the list live in the installed app |
+| The new home of the app: what waits on you is first | live | live in the installed Harness app on this Mac |
 | A plan shows a mock of a screen inside the plan review page | live | live in the stable copy of the review tool on this Mac, and the rule is in the grilling skill of all 10 projects (harness version 78) |
 | The session review at the end of a goal: one page of what was built and what the harness must learn | live | live in all 10 projects, harness version 76, Claude Code sessions only |
 | The review test of the attention numbers fails one time in some runs: the closed event is read before it is written | live | live in all 10 projects, harness version 76 |

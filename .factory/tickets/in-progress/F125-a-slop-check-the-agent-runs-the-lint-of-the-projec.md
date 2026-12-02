@@ -3,9 +3,11 @@ id: F125
 title: A slop check: the agent runs the lint of the project on the files that it changed, before it says done
 milestone: M24
 blocked-by: []
-waiting-on:
+waiting-on: Select the lint rules after the pilot: the record is .factory/artifacts/F125/lint-baseline.md - default: the lint stays installed in the harness repository only, with no rule changed
 owner: agent
 session:
+tried: One real ticket passed through the lint: 115 findings in 15 changed files, 17 in new files
+context: The lint skills are in all 10 projects. The pilot on the harness shows that the run costs 0.4 seconds, and that most findings of the anti-slop rules are style for this code base.
 ---
 
 ## Goal

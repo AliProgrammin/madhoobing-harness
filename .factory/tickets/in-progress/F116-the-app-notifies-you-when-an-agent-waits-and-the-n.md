@@ -3,9 +3,11 @@ id: F116
 title: The app notifies you when an agent waits, and the notification opens that session
 milestone: M24
 blocked-by: []
-waiting-on:
+waiting-on: Try the banner one time: run ./factory ask "Banner test" --default "none" --context "test" in a project that is not on the screen, and say if a banner showed and if a click opened that project - default: the ticket stays open
 owner: agent
 session:
+tried: A test question at night with a screen capture (black screen) and a search of the system log (no line)
+context: The notification code is in the installed app and its tests pass, but the screen was off in the night and the system log showed no proof of a real banner. macOS can also ask you one time to allow notifications for Harness.
 ---
 
 ## Goal

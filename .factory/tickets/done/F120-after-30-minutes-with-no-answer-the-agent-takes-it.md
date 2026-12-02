@@ -5,7 +5,7 @@ milestone: M24
 blocked-by: []
 waiting-on:
 owner: agent
-session:
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
@@ -38,3 +38,16 @@ An agent does not lose more than 30 minutes on a choice that it can undo, and th
   -  M madhoobing-harness-ui/test/editor-agents.test.ts
   - ?? madhoobing-harness-ui/PRODUCT.md
   - ?? madhoobing-harness-ui/scripts/_open.mjs
+
+## Checks
+
+- 2026-12-02 green: cd madhoob-harness && nice npm test (exit 0, verify-v77), e2e 48 of 48 with one decided question (exit 0)
+
+## Evidence
+
+- 2026-12-02 .factory/artifacts/F118/fix-decided-open-1440.png - the list Decided without you in the column (local only)
+
+## Commits
+
+- 730d3f9 F120: a question marked --undo takes its default after the time limit
+- d54b40c F118 F120: the column, the board side and the terminal share the width, the column is an overlay on a phone, and the column lists what was decided without you
