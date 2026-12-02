@@ -26,3 +26,7 @@ The user selects the layout of the new home before the build.
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Commits
+
+- 6bc5523 F116 F117: the app notifies you when an agent waits and opens that session; 3 mocks of the new home

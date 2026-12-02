@@ -2,6 +2,16 @@
   "version": 1,
   "entries": [
     {
+      "id": "F117",
+      "title": "3 mocks of the new home: one list of what waits on you, for all projects",
+      "behavior": "The user selected the layout of the new home after 3 rounds of mocks: a projects column in the workspace",
+      "where": "local mock pages in .factory/artifacts/design/projects-column",
+      "status": "built",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
       "id": "C046",
       "title": "The attention rule: each check-in says what the work is, what is asked, and what occurs with no answer",
       "behavior": "A question carries its context and a default, the CLI warns when one is missing, and the grilling skill lists what the agent decided itself",

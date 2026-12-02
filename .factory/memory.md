@@ -134,6 +134,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D211 2026-12-02 - Go for the attention and memory goal: build all 11 steps and continue, rename inside the code, push allowed
 - D212 2026-12-02 - The review tool runs from a stable copy, never from its working folder [rule]
 - D213 2026-12-02 - Lint against slop: install the 2 ready skills as they are, plus one small skill of our own
+- D214 2026-12-02 - The dashboard leaves: a projects column in the workspace, open by default, that folds to a slim rail and can be dragged wider or narrower
 
 ## Entries
 
@@ -821,6 +822,10 @@ On 2026-12-02 the plan page broke ('couldn't finish loading') because an agent c
 ### D213 - 2026-12-02 - Lint against slop: install the 2 ready skills as they are, plus one small skill of our own
 
 User, 2026-12-02: 'yes i agree'. The harness ships install-anti-slop (dmmulroy/anti-slop, MIT) and migrate-oxlint-config (cloudflare/oxlint-config, Apache 2.0) with no change, fixed to a commit, and a new skill lint-practices that says when to use them: a project keeps its own lint tool; a baseline so that old code is not a failure; lint on changed files before done; the style rule off; 2 times makes a rule or a test. No CLI change. The pilot is the harness repository. A done warning comes only if agents skip the lint.
+
+### D214 - 2026-12-02 - The dashboard leaves: a projects column in the workspace, open by default, that folds to a slim rail and can be dragged wider or narrower
+
+User, 2026-12-02 (plan 'A projects column in place of the dashboard'): 'i want like this [A, open column] but i can collapse it to be like the minimal one or drag left and right to adjust it'. The workspace has 3 parts: projects column, board side, terminal. A project that needs the user is first, with the reason in words and the age of the wait. The terminal tool hides its own sidebar (herdr: sidebar_start_collapsed and sidebar_collapsed_mode hidden). No answer buttons in the app: the agent asks with the question tool of its host. No dock badge. What the dashboard held (new project, scan, remove, Skills, Backups, Update harness, today numbers, Decided without you) moves into the column. Mocks: .factory/artifacts/design/projects-column/.
 
 # Try it yourself
 
