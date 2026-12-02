@@ -11,7 +11,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSummary, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
+import type { AnswerStats, Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSummary, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { answeredQuestions } from '../shared/plan.js'
 import { host } from './host.js'
@@ -154,13 +154,13 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy, review, ready, waiting, changes] = await Promise.all([
+  const [tickets, milestones, handy, review, ready, { waiting, answers }, changes] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
     readReview(dir),
     readReady(dir),
-    readWaiting(dir),
+    readStatus(dir),
     readChanges(dir),
   ])
   // The CLI makes the same test: the review gates are on when their skill is installed.
@@ -177,26 +177,40 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), error: err.message, ...(answers ? { answers } : {}) }
   }
-  return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), next, ...(answers ? { answers } : {}) }
 }
 
 /** What waits on the user, in the harness's own words: ticket waits and recorded questions.
- *  A CLI from before `waiting` existed, or one that fails, waits on nothing. */
-async function readWaiting(dir: string): Promise<Waiting[]> {
+ *  A CLI from before `waiting` existed, or one that fails, waits on nothing. The same call
+ *  gives the `attention` numbers of harness version 74 and later. */
+async function readStatus(dir: string): Promise<{ waiting: Waiting[]; answers: AnswerStats | null }> {
   try {
-    const { waiting } = await factory(dir, ['status'])
-    if (!Array.isArray(waiting)) return []
+    const status = await factory(dir, ['status'])
+    const answers = answerStats(status?.attention)
+    if (!Array.isArray(status?.waiting)) return { waiting: [], answers }
     const asked = await questionTimes(dir)
-    return await Promise.all(waiting.map(async (w: any) => {
+    const waiting = await Promise.all(status.waiting.map(async (w: any) => {
       const item = String(w.item)
       const since = asked.get(item) ?? (await ticketWriteTime(dir, item))
       return { item, on: String(w.on), ...(w.tried ? { tried: String(w.tried) } : {}), ...(since ? { since } : {}) }
     }))
+    return { waiting, answers }
   } catch {
-    return []
+    return { waiting: [], answers: null }
   }
+}
+
+/** The `attention` object, or null when it is absent or has a wrong shape. */
+export function answerStats(raw: any): AnswerStats | null {
+  const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
+  const days = count(raw?.days)
+  const questions = count(raw?.questions)
+  const answered = count(raw?.answered)
+  const blockedMinutes = count(raw?.blockedMinutes)
+  if (!days || questions === null || answered === null || blockedMinutes === null) return null
+  return { days, questions, answered, blockedMinutes, medianAnswerMinutes: count(raw?.medianAnswerMinutes) }
 }
 
 /** When each question was recorded: the `at` of `.factory/state/questions.json`, by

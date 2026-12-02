@@ -144,10 +144,11 @@ describe('the handler table', () => {
         'herdr:status', 'herdr:pane', 'herdr:panes', 'herdr:send', 'herdr:workspace',
         'herdr:newPane', 'herdr:startAgent',
         'terminal:open', 'terminal:write', 'terminal:resize', 'terminal:scrollSettings',
-        'terminal:configureScrolling',
+        'terminal:configureScrolling', 'terminal:sidebar', 'terminal:setSidebar',
+        'layout:get', 'layout:set',
       ].sort(),
     )
-    expect(channels.length).toBe(69)
+    expect(channels.length).toBe(73)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

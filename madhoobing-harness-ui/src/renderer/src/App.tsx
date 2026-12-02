@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { Icon, Mark } from './icons'
-import { Dashboard } from './components/Dashboard'
 import { Workspace } from './components/Workspace'
 import { Palette } from './components/Palette'
 import { NewProject } from './components/NewProject'
 import { Skills } from './components/Skills'
+import { MAC, NoProjects, ProjectsColumn, currentRows, openNext, openRow, toggleColumn } from './components/ProjectsColumn'
+import { shortcutOf } from './column'
 import type { HarnessApi } from '../../preload/index'
 
 declare global {
@@ -23,7 +24,6 @@ export function App(): React.JSX.Element {
   const [skills, setSkills] = useState(false)
   const load = useStore((s) => s.load)
   const refresh = useStore((s) => s.refresh)
-  const close = useStore((s) => s.close)
   const set = useStore((s) => s.set)
 
   useEffect(() => {
@@ -32,6 +32,7 @@ export function App(): React.JSX.Element {
     document.documentElement.dataset.platform = window.harness.platform
     const loaded = load()
     void window.harness.browser.outside().then((r) => r.ok && set('browserOutside', r.data))
+    void window.harness.terminal.sidebar().then((r) => r.ok && set('herdrSidebarHidden', r.data))
     if (window.harness.platform === 'web') return
     void window.harness.notify.finished().then((r) => r.ok && set('notifyFinished', r.data))
     // A notification that the user clicked while the app had no window made this window.
@@ -96,31 +97,40 @@ export function App(): React.JSX.Element {
     }
   }, [])
 
+  // Each key of the app has Cmd (Ctrl on other systems): a plain key always goes to the
+  // terminal. xterm sends nothing for a Cmd key, so these reach the window from the terminal too.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         set('palette', !useStore.getState().palette)
-      } else if (e.key === 'Escape') {
-        if (useStore.getState().palette) set('palette', false)
-        else if (useStore.getState().openId) close()
+        return
       }
+      if (e.key === 'Escape') {
+        if (useStore.getState().palette) set('palette', false)
+        return
+      }
+      const cut = shortcutOf(e, MAC)
+      if (!cut || !useStore.getState().projects.length) return
+      e.preventDefault()
+      if (cut.kind === 'next') return openNext()
+      if (cut.kind === 'fold') return toggleColumn()
+      const row = currentRows().find((r) => r.key === cut.key)
+      if (row) openRow(row)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [set, close])
+  }, [set])
 
   const project = projects.find((p) => p.id === openId)
 
   return (
     <div id="app">
       <header className="topbar">
-        <button className="mark" onClick={close} aria-label="All projects">
+        <span className="mark">
           <Mark size={24} />
-          <span className="mark-name">
-            Harness{project ? '' : <span> · all projects</span>}
-          </span>
-        </button>
+          <span className="mark-name">Harness</span>
+        </span>
         {project && (
           <>
             <span className="dim3">
@@ -213,10 +223,6 @@ export function App(): React.JSX.Element {
             </button>
           </form>
         )}
-        <button className="btn btn-primary" onClick={() => set('creating', true)}>
-          <Icon name="plus" size={13} />
-          <span className="btn-text">New project</span>
-        </button>
       </header>
 
       {loading ? (
@@ -228,10 +234,11 @@ export function App(): React.JSX.Element {
             <h3>Reading your projects</h3>
           </div>
         </div>
-      ) : project ? (
-        <Workspace project={project} />
       ) : (
-        <Dashboard />
+        <div className="ws">
+          <ProjectsColumn />
+          {project ? <Workspace project={project} /> : projects.length ? <div className="pj" /> : <NoProjects />}
+        </div>
       )}
 
       {palette && <Palette />}

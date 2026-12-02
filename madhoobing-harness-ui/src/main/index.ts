@@ -149,7 +149,7 @@ function createWindow(): void {
 /* ── notifications ─────────────────────────────────────────────────────────
    One notification for each new wait on the user. core/notify.ts decides which; this shows
    it, and a click opens the app on the view that asked. No dock badge. */
-/** The project that the page shows now, as the page reports it. Null on the dashboard. */
+/** The project that the page shows now, as the page reports it. Null before the first project. */
 let viewingProject: string | null = null
 /** A click that came with no window: the new window asks for it when its page is up. */
 let pendingWait: WaitTarget | null = null

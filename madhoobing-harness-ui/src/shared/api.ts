@@ -10,6 +10,7 @@ import type {
   CheckRun,
   Evidence,
   FileNode,
+  Layout,
   OfficeDoc,
   Pane,
   PlanDetail,
@@ -173,7 +174,12 @@ export function makeApi(call: Call, on: On, platform: string) {
     },
     platform,
     terminal: {
-      open: (id: string, cols: number, rows: number) => call<{ herdr: boolean }>('terminal:open', id, cols, rows),
+      /** `sidebarHidden` is true when this open was the one that hid the sidebar of herdr. */
+      open: (id: string, cols: number, rows: number) =>
+        call<{ herdr: boolean; sidebarHidden?: boolean }>('terminal:open', id, cols, rows),
+      /** The setting that starts the app's terminals with the sidebar of herdr hidden. */
+      sidebar: () => call<boolean>('terminal:sidebar'),
+      setSidebar: (hide: boolean) => call<boolean>('terminal:setSidebar', hide),
       write: (id: string, data: string) => call<boolean>('terminal:write', id, data),
       resize: (id: string, cols: number, rows: number) => call<boolean>('terminal:resize', id, cols, rows),
       scrollSettings: () => call<{ path: string; configured: boolean }>('terminal:scrollSettings'),
@@ -210,6 +216,11 @@ export function makeApi(call: Call, on: On, platform: string) {
       setFinished: (on: boolean) => call<boolean>('notify:setFinished', on),
     },
     theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
+    /** The width and the fold of the projects column, and the last project open. */
+    layout: {
+      get: () => call<Layout>('layout:get'),
+      set: (change: Partial<Layout>) => call<Layout>('layout:set', change),
+    },
     on,
   }
 }

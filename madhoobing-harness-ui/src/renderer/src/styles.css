@@ -19,6 +19,7 @@
   --accent:var(--violet-400); --accent-bg:#6B5CFF1F; --accent-line:#6B5CFF4D;
   --shadow:0 1px 2px #0007, 0 8px 24px -12px #000A;
   --track:#22262E;
+  --wait-bg:#FFB02012; --wait-line:#FFB02052;
 }
 [data-theme="light"] {
   --bg:#F6F7F9; --surface:#FFFFFF; --raised:#FFFFFF; --sunken:#EDEFF3;
@@ -27,6 +28,7 @@
   --accent:var(--violet-600); --accent-bg:#6B5CFF14; --accent-line:#6B5CFF3D;
   --shadow:0 1px 2px #0f172a0d, 0 8px 24px -14px #0f172a26;
   --track:#E7EAF0;
+  --wait-bg:#FFB0201F; --wait-line:#E0950066;
 }
 
 *,*::before,*::after{box-sizing:border-box}
@@ -126,46 +128,11 @@ svg{display:block;flex:none}
 .scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px;border:2.5px solid transparent;background-clip:content-box}
 .scroll::-webkit-scrollbar-thumb:hover{background:var(--text-3);background-clip:content-box}
 
-/* ── dashboard ───────────────────────────────────────────
-   Locked to the viewport. Two boxes across the top, projects
-   filling everything under them. Only a box scrolls, never
-   the page - so nothing you looked at moves out of reach.  */
-.dash{
-  flex:1;min-height:0;display:grid;gap:12px;padding:13px 14px;
-  grid-template-columns:minmax(320px,0.85fr) minmax(0,1.15fr);
-  grid-template-areas:"now attn" "proj proj";
-  grid-template-rows:auto minmax(0,1fr);
-}
-.box-now{grid-area:now}
-/* The queue is capped and scrolls inside, so a long one cannot push Projects off the
-   screen. The header, and its count, stay put. */
-.box-attn{grid-area:attn;max-height:296px}
-/* Hugs its content when there are few projects, fills and scrolls when there are many.
-   An empty bordered box stretched down the screen reads as something missing. */
-.box-proj{grid-area:proj;align-self:start;max-height:100%}
-.box{
-  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
-  display:flex;flex-direction:column;min-height:0;overflow:hidden;
-}
-.box-head{
-  flex:none;display:flex;align-items:center;gap:9px;padding:9px 12px;
-  border-bottom:1px solid var(--line-soft);color:var(--text-3);
-  font:600 10.5px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;
-}
-.box-head .rule{flex:1;height:1px;background:var(--line-soft);margin:0 2px}
-.box-in{padding:11px 12px;min-height:0}
-.box-attn .box-in{padding-right:10px}
 .count{
   font:600 11px/1 var(--f-mono);padding:3px 6px;border-radius:var(--r-sm);
   background:var(--track);color:var(--text-3);
 }
 .count.hot{background:#FFB0201F;color:var(--wait)}
-.clear{display:flex;align-items:center;gap:11px;padding:10px 2px;color:var(--text-2)}
-.clear-glyph{
-  width:32px;height:32px;border-radius:10px;flex:none;display:grid;place-items:center;
-  background:#17C4A01F;color:var(--work);
-}
-.clear b{font-weight:600;font-size:13px;color:var(--text);display:block}
 
 .eyebrow{
   font:600 10.5px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;
@@ -173,8 +140,7 @@ svg{display:block;flex:none}
 }
 .eyebrow .rule{flex:1;height:1px;background:var(--line-soft)}
 
-/* attention: the queue that makes you open the app */
-.attn{display:flex;flex-direction:column;gap:8px}
+/* The question that a notification opened, on top of the project panel. */
 .attn-card{
   display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:var(--r-lg);
   background:var(--surface);border:1px solid var(--line);
@@ -193,28 +159,14 @@ svg{display:block;flex:none}
 .attn-meta{font-size:12px;color:var(--text-3);display:flex;align-items:center;gap:7px;margin-top:2px}
 .attn-actions{display:flex;gap:6px;flex:none}
 .attn-meta-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* The question that a notification opened, on top of the project panel. */
 .pj-asked{flex:none;margin:10px 12px 0}
 .pj-asked:hover{transform:none}
-/* A feature ready to try is news, not a wait. */
-.attn-ready::before{background:var(--work)}
-.attn-ready .attn-icon{background:#17C4A01F;color:var(--work)}
 
-/* stats: two by two, so the box stays the height of the queue beside it */
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .stat{
   padding:10px 11px;border-radius:var(--r-md);background:var(--sunken);
   border:1px solid var(--line-soft);min-width:0;
 }
 .stat-k{font:600 10px/1 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--text-3)}
-.stat-v{font:600 23px/1.1 var(--f-mono);letter-spacing:-1px;margin-top:7px;display:flex;align-items:baseline;gap:6px}
-.stat-v small{font-size:12px;font-weight:500;color:var(--text-3);letter-spacing:0}
-.split{display:flex;flex-direction:column;gap:3px;margin-top:8px;font:11px/1.4 var(--f-mono);color:var(--text-3)}
-.split span{display:flex;align-items:center;gap:6px}
-.split i{width:6px;height:6px;border-radius:2px;flex:none}
-.spark{display:flex;align-items:flex-end;gap:2.5px;height:26px;margin-top:8px}
-.spark i{flex:1;background:var(--track);border-radius:1.5px;min-height:2px}
-.spark i.on{background:var(--accent)}
 
 /* view switch */
 .toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -231,78 +183,155 @@ svg{display:block;flex:none}
 }
 .fbtn:hover{color:var(--text);background:var(--track)}
 .fbtn[aria-pressed="true"]{color:var(--text);background:var(--surface);border-color:var(--line)}
-
-/* ── THE LANE — the signature element ────────────────────
-   A project is one strip. Its board is the bar itself: four
-   proportional segments, so "how much is done" and "what is
-   stuck" are the same glyph. No percentages, no donuts.     */
-.lanes{display:flex;flex-direction:column;gap:7px}
-.lane{
-  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
-  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
-  overflow:hidden;
-}
-.lane:hover{border-color:var(--accent-line);box-shadow:var(--shadow)}
-.lane[data-open="true"]{border-color:var(--accent-line)}
-.lane-head{
-  display:grid;grid-template-columns:15px 200px 92px 1fr 108px 128px 22px;
-  align-items:center;gap:12px;padding:12px 13px;width:100%;text-align:left;
-}
-.lane-mark{width:4px;height:26px;border-radius:var(--r-full)}
-.lane-id{min-width:0}
-.lane-name{font-weight:600;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lane-path{font:11px/1.4 var(--f-mono);color:var(--text-3);white-space:nowrap;overflow:hidden;margin-top:1px}
-.pathrow{
-  display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-md);
-  background:var(--surface);border:1px solid var(--line);
-}
-.pathrow .mono{
-  flex:1;min-width:0;font-size:11.5px;color:var(--text-2);
-  overflow-wrap:anywhere;user-select:text;
-}
-.lane-state{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-2)}
-
-.bar{display:flex;height:9px;border-radius:var(--r-full);overflow:hidden;background:var(--track);gap:1.5px}
-.bar i{display:block;transition:flex var(--dur) var(--ease)}
-.bar .s-done{background:var(--work)}
-.bar .s-review{background:var(--wait)}
-.bar .s-prog{background:var(--accent)}
-.bar .s-todo{background:var(--track)}
-.bar-legend{display:flex;gap:10px;margin-top:6px;font:11px/1 var(--f-mono);color:var(--text-3)}
-.bar-legend b{font-weight:600;color:var(--text-2)}
-
-.lane-app{font:11.5px/1 var(--f-mono);color:var(--text-3);display:flex;align-items:center;gap:6px}
 .live{width:5px;height:5px;border-radius:var(--r-full);background:var(--work)}
-.lane-need{display:flex;justify-content:flex-end;gap:6px}
-.need-pill{
-  display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:var(--r-full);
-  background:#FFB0201F;color:var(--wait);font:600 11px/1 var(--f-sans);white-space:nowrap;
-}
-.chev{color:var(--text-3);transition:transform var(--dur) var(--ease)}
-.lane[data-open="true"] .chev{transform:rotate(90deg)}
-
-.lane-drawer{border-top:1px solid var(--line-soft);padding:12px 13px 13px;background:var(--sunken)}
-.ticketrow{display:flex;flex-wrap:wrap;gap:6px}
-.tkt{
-  display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 9px;border-radius:var(--r-sm);
-  background:var(--surface);border:1px solid var(--line);font-size:12px;
-  transition:border-color var(--dur) var(--ease);max-width:280px;
-}
-.tkt:hover{border-color:var(--accent-line)}
-.tkt b{font:600 11px/1 var(--f-mono);color:var(--text-3)}
-.tkt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drawer-actions{display:flex;gap:6px;margin-top:11px;align-items:center}
 
-/* table view */
-.tbl{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
-.tbl th{
-  text-align:left;font:600 10.5px/1 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;
-  color:var(--text-3);padding:10px 12px;border-bottom:1px solid var(--line);background:var(--sunken);
+/* ── the projects column ─────────────────────────────────────
+   The far left of the window, beside the project. Open, it lists each project by what it
+   wants from you; folded, it is a rail with one mark for each project, and a hover shows
+   the column over the board. The width is the user's: the right edge drags.            */
+.ws{flex:1;min-height:0;display:flex;min-width:0}
+.ws>.pj{min-width:0}
+.pcol{position:relative;flex:none;display:flex;min-height:0;z-index:10}
+.pcol[data-mode="open"]>.colp{width:100%}
+.pcol-grip{position:absolute;right:-3px;top:0;bottom:0;width:7px;cursor:col-resize;z-index:5}
+.pcol-grip:hover{background:var(--accent-line)}
+.pcol-over{
+  position:absolute;top:0;bottom:0;left:100%;display:flex;
+  visibility:hidden;opacity:0;transform:translateX(-6px);
+  transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease),visibility 0s var(--dur);
+  box-shadow:18px 0 40px -20px #000C;
 }
-.tbl td{padding:10px 12px;border-bottom:1px solid var(--line-soft);font-size:12.5px}
-.tbl tr:last-child td{border-bottom:0}
-.tbl tbody tr{cursor:pointer}
-.tbl tbody tr:hover{background:var(--track)}
+.pcol[data-mode="rail"]:hover .pcol-over,.pcol-over[data-menu]{
+  visibility:visible;opacity:1;transform:none;transition-delay:.12s,.12s,.12s;
+}
+.pcol-over .colp{width:272px;background:var(--raised)}
+
+.colp{
+  width:240px;flex:none;background:var(--surface);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;min-height:0;height:100%;
+}
+.cp-top{padding:10px 10px 8px 12px;flex:none}
+.cp-h{display:flex;align-items:flex-start;gap:6px}
+.cp-h h1{margin:0;font-size:15px;font-weight:600;letter-spacing:-.2px;line-height:1.3;flex:1;min-width:0;padding-top:3px}
+.cp-h h1 .cp-n{color:var(--wait)}
+.cp-h .iconbtn{width:26px;height:26px;margin-right:-2px;flex:none}
+.cp-top p{margin:1px 0 0;color:var(--text-2);font-size:12px}
+.cp-next{width:100%;margin-top:8px;justify-content:flex-start}
+.cp-next .kbd{margin-left:auto}
+.cp-list{flex:1;min-height:0;padding:0 6px 4px;display:flex;flex-direction:column;gap:2px}
+.cp-block{display:flex;flex-direction:column;gap:2px}
+.sec-h{
+  display:flex;align-items:center;gap:8px;color:var(--text-3);margin:0;
+  font:600 10.5px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;
+}
+.sec-h.hot{color:var(--text)}
+.cp-grp{padding:8px 6px 4px}
+.cp-block:first-child .cp-grp{padding-top:2px}
+
+.pi{
+  display:grid;grid-template-columns:18px minmax(0,1fr) auto;column-gap:7px;row-gap:2px;align-items:center;
+  padding:6px 6px 7px;border-radius:var(--r-md);border:1px solid transparent;width:100%;cursor:pointer;
+  transition:background var(--dur) var(--ease);flex:none;text-align:left;
+}
+.pi:hover{background:var(--track)}
+.pi.need{background:var(--wait-bg);border-color:var(--wait-line)}
+.pi[data-sel="true"]{border-color:var(--accent);background:var(--accent-bg)}
+.pi.need[data-sel="true"]{background:var(--wait-bg);border-color:var(--wait-line);box-shadow:inset 0 0 0 1px var(--accent)}
+.pi.one{padding-bottom:6px}
+.pi>.kbd{justify-self:center;min-width:17px;text-align:center}
+.pi>.kbd:empty{visibility:hidden}
+.pi-name{display:flex;align-items:center;gap:7px;font-weight:600;font-size:12.5px;min-width:0}
+.pi-name span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pi-mark{display:flex;align-items:center;gap:6px;font:11.5px/1 var(--f-mono);color:var(--text-3);white-space:nowrap}
+.pi-mark .dot{margin:0 2px}
+.pi-mark .age{color:var(--wait);font-weight:600}
+.pi-more{width:20px;height:20px;border-radius:5px;display:none;place-items:center;color:var(--text-3);margin-right:-2px}
+.pi:hover .pi-more,.pi[data-sel="true"] .pi-more,.pi-more:focus-visible{display:grid}
+.pi-more:hover{background:var(--line);color:var(--text)}
+.pi-why{grid-column:2 / 4;font-size:12px;line-height:1.4;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pi.need .pi-why{color:var(--text);white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
+.pi.need .pi-why b{color:var(--wait);font-weight:600}
+.pi.review .pi-why{color:var(--accent)}
+.pi.idle .pi-name{color:var(--text-2);font-weight:550}
+.pi-act{grid-column:1 / 4;display:flex;align-items:center;gap:6px;margin-top:4px;min-width:0}
+.pi-act .btn{flex:1;min-width:0;padding:0 8px;justify-content:center}
+.pi-act .el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pi-upd{
+  grid-column:2 / 4;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-2);
+  justify-self:start;border-radius:4px;margin-top:1px;white-space:nowrap;
+}
+.pi-upd:hover{color:var(--text)}
+.pi-upd svg{color:var(--text-3)}
+
+.cp-foot{flex:none;padding:8px 10px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;gap:8px}
+.today{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;row-gap:3px;padding:0 3px;font-size:12px;align-items:baseline;margin:0}
+.today .sec-h{grid-column:1 / 3;margin-bottom:3px}
+.today dd{margin:0;font:600 11.5px/1.4 var(--f-mono);color:var(--text);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.today dt{color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-add{display:flex;gap:6px}
+.cp-add .btn{flex:1;justify-content:center;min-width:0;padding:0 8px}
+.cp-keys{display:flex;flex-direction:column;gap:4px;padding:0 3px;font-size:11.5px;color:var(--text-3)}
+.cp-keys span{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.cp-keys .kbd{min-width:42px;text-align:center}
+
+.cp-empty{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.cp-empty h1{margin:0;font-size:15px;font-weight:600}
+.cp-empty p{margin:0;color:var(--text-2);font-size:12.5px}
+.cp-empty .btn{justify-content:center}
+.cp-empty .cp-hint{color:var(--text-3);font-size:12px}
+
+/* the folded column: one mark for each project */
+.rail{
+  width:56px;flex:none;background:var(--surface);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:3px;min-height:0;
+}
+.rail-list{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:3px;scrollbar-width:none}
+.rail-list::-webkit-scrollbar{display:none}
+.rail-n{
+  min-width:24px;height:20px;padding:0 6px;border-radius:var(--r-sm);display:grid;place-items:center;flex:none;
+  font:600 11px/1 var(--f-mono);background:#FFB0201F;color:var(--wait);margin:2px 0 6px;
+}
+.rail-n.calm{background:none;color:var(--work)}
+.rt{
+  width:48px;padding:5px 0;border-radius:var(--r-md);display:flex;flex-direction:column;align-items:center;gap:5px;
+  border:1px solid transparent;flex:none;transition:background var(--dur) var(--ease);
+}
+.rt:hover{background:var(--track)}
+.rt-tile{
+  width:30px;height:30px;border-radius:8px;display:grid;place-items:center;position:relative;
+  font:600 11px/1 var(--f-mono);color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);
+}
+.rt-tile .dot{position:absolute;top:-3px;right:-3px;box-shadow:0 0 0 2.5px var(--surface)}
+.rt-tile .dot-work::after{display:none}
+.rt-cap{font:600 10px/1 var(--f-mono);color:var(--text-3);white-space:nowrap}
+.rt.need{background:var(--wait-bg);border-color:var(--wait-line)}
+.rt.need .rt-cap{color:var(--wait)}
+.rt.need .rt-tile .dot{width:9px;height:9px;top:-4px;right:-4px}
+.rt[data-sel="true"]{background:var(--accent-bg);border-color:var(--accent)}
+.rt.need[data-sel="true"]{background:var(--wait-bg);border-color:var(--wait-line);box-shadow:inset 0 0 0 1px var(--accent)}
+.rt.idle .rt-tile{opacity:.6}
+.dot-rev{background:var(--accent)}
+
+/* the actions of one project */
+.pmenu{
+  position:fixed;z-index:40;min-width:216px;padding:4px;background:var(--raised);
+  border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);
+}
+.pmenu-h{padding:6px 9px 5px;font-size:11.5px;color:var(--text-3)}
+.pmi{display:flex;align-items:center;gap:9px;width:100%;height:28px;padding:0 9px;border-radius:6px;font-size:12.5px;color:var(--text);text-align:left}
+.pmi:hover{background:var(--track)}
+.pmi svg{color:var(--text-3)}
+.pmi-side{margin-left:auto;font:11px/1 var(--f-mono);color:var(--text-3)}
+.pmi.danger,.pmi.danger svg{color:var(--fail)}
+.pmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+
+/* the workspace before the first project */
+.pj-empty{flex:1;display:grid;place-items:center;padding:24px}
+.pj-empty>div{max-width:46ch}
+.pj-empty h1{margin:0;font-size:19px;font-weight:600;letter-spacing:-.3px}
+.pj-empty p{color:var(--text-2);margin:6px 0 0}
+.dock-empty{flex:1;display:grid;place-items:center;color:var(--text-3);font-size:12.5px;padding:24px;text-align:center}
 
 /* unified board */
 .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
@@ -626,9 +655,6 @@ svg{display:block;flex:none}
 @keyframes rise{from{opacity:0;transform:translate(-50%,-8px)}}
 
 @media (max-width:1080px){
-  .stats{grid-template-columns:repeat(2,1fr)}
-  .lane-head{grid-template-columns:15px 1fr 90px 22px}
-  .lane-head .lane-bar,.lane-head .lane-app,.lane-head .lane-need{display:none}
   .dock{width:340px}
   .board{grid-template-columns:repeat(2,1fr)}
 }
@@ -650,16 +676,9 @@ svg{display:block;flex:none}
   .searchbtn{min-width:0;width:28px;padding:0;justify-content:center}
   .searchbtn span,.tb-sep,.btn-text{display:none}
 
-  /* The whole page scrolls, box by box, instead of each box inside itself. */
-  .dash{display:flex;flex-direction:column;overflow-y:auto}
-  .box{flex:none}
-  .box-attn,.box-proj{max-height:none}
-  .box-proj .box-head{flex-wrap:wrap}
-
   /* The pane chips scroll inside the dock header; the page never grows sideways for them. */
   .dock-head{min-width:0;overflow-x:auto;scrollbar-width:none}
   .dock-head .ptab{flex:none}
-  .box-proj .box-head .rule{display:none}
   .drawer-actions{flex-wrap:wrap}
   .board{grid-template-columns:minmax(0,1fr)}
 

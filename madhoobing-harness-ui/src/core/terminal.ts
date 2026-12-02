@@ -12,7 +12,7 @@ import { spawn as ptySpawn, type IPty } from 'node-pty'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { host } from './host.js'
 import { ensureWorkspace, projectSession } from './herdr.js'
 import { openerEnv } from './opener.js'
@@ -162,7 +162,7 @@ export function detachAll(): void {
  *  a fresh install does not have - which is why scrolling in the dock can feel like it does
  *  nothing at all. This is the user's own config file, so the app reads it and offers;
  *  writing it is their call. */
-const HERDR_CONFIG = path.join(os.homedir(), '.config', 'herdr', 'config.toml')
+const HERDR_CONFIG = process.env.HARNESS_HERDR_CONFIG || path.join(os.homedir(), '.config', 'herdr', 'config.toml')
 
 const UI_BLOCK = `
 [ui]
@@ -216,4 +216,72 @@ export function configureScrolling(): { path: string; configured: boolean } {
   writeFileSync(HERDR_CONFIG, `${existing.replace(/\n*$/, '')}\n${UI_BLOCK}`)
   reloadEverySession()
   return scrollSettings()
+}
+
+// ─────────────────────────────────────────── herdr's sidebar
+
+/** herdr draws its own list of spaces and agents at the left of the terminal. In the app the
+ *  projects column shows the same list, so the app's terminals start with that sidebar
+ *  hidden. herdr reads two keys of `[ui]` when a client attaches: `sidebar_start_collapsed`
+ *  and `sidebar_collapsed_mode = "hidden"` (zero width). A client that is attached keeps its
+ *  sidebar, and the server needs no restart: the next attach reads the file.
+ *
+ *  The file is the user's own. The app adds only lines that end in this mark, and removes
+ *  only those lines. A key that the user set stays as the user set it. */
+export const SIDEBAR_MARK = '# set by Harness: the projects column replaces this sidebar'
+const SIDEBAR_KEYS: [string, string][] = [
+  ['sidebar_start_collapsed', 'true'],
+  ['sidebar_collapsed_mode', '"hidden"'],
+]
+
+/** The config text with the sidebar lines of the app added (`hide`) or removed. Pure. */
+export function sidebarConfig(text: string, hide: boolean): string {
+  const lines = text.split('\n').filter((l) => !l.trimEnd().endsWith(SIDEBAR_MARK))
+  if (!hide) return lines.join('\n')
+  const set = (key: string): boolean => lines.some((l) => new RegExp(`^\\s*(ui\\.)?${key}\\s*=`).test(l))
+  const add = SIDEBAR_KEYS.filter(([key]) => !set(key)).map(([key, value]) => `${key} = ${value} ${SIDEBAR_MARK}`)
+  if (!add.length) return lines.join('\n')
+  const ui = lines.findIndex((l) => /^\s*\[ui\]\s*(#.*)?$/.test(l))
+  if (ui >= 0) lines.splice(ui + 1, 0, ...add)
+  else {
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop()
+    lines.push(...(lines.length ? [''] : []), `[ui] ${SIDEBAR_MARK}`, ...add, '')
+  }
+  return lines.join('\n')
+}
+
+/** herdr's own check of a config file. True when it is valid, or when herdr cannot run the
+ *  check. The check reads `<home>/.config/herdr/config.toml`, so the home comes from the path. */
+function configValid(file: string): boolean {
+  const suffix = path.join('.config', 'herdr', 'config.toml')
+  const herdr = herdrPath()
+  if (!herdr || !file.endsWith(suffix)) return true
+  try {
+    execFileSync(herdr, ['config', 'check'], { stdio: 'ignore', timeout: 5_000, env: { ...process.env, HOME: file.slice(0, -suffix.length - 1) } })
+    return true
+  } catch (err: any) {
+    // Exit code 1 is "issues found". Any other failure is not an answer about the file.
+    return err?.status !== 1
+  }
+}
+
+/** Make herdr's config say what the setting says. Writes only when the text changes: first a
+ *  copy of the file as it was (`config.toml.harness-backup`), then the new text. When herdr
+ *  says the new file is not valid, the copy goes back. Returns whether the file changed. */
+export function applySidebar(hide: boolean, file = HERDR_CONFIG): boolean {
+  const existed = existsSync(file)
+  if (!existed && !hide) return false
+  const before = existed ? readFileSync(file, 'utf8') : ''
+  const after = sidebarConfig(before, hide)
+  if (after === before) return false
+  mkdirSync(path.dirname(file), { recursive: true })
+  const backup = `${file}.harness-backup`
+  if (existed) copyFileSync(file, backup)
+  const temp = `${file}.harness-tmp`
+  writeFileSync(temp, after)
+  renameSync(temp, file)
+  if (configValid(file)) return true
+  if (existed) copyFileSync(backup, file)
+  else rmSync(file, { force: true })
+  return false
 }

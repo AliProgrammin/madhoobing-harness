@@ -98,7 +98,7 @@ export function Dock({
   fold: Fold
   setFold: (fold: Fold) => void
 }): React.JSX.Element {
-  const { states, herdrInstalled, warn } = useStore()
+  const { states, herdrInstalled, warn, herdrSidebarHidden, setHerdrSidebar, terminalEpoch } = useStore()
   const [width, setWidth] = useState(storedWidth)
   const state = states[project.id]
   const panes = state?.panes ?? []
@@ -155,6 +155,12 @@ export function Dock({
       // Nothing is replayed: the main process asks herdr to redraw instead, so what lands
       // here is one clean frame of the session as it stands.
       terminal.focus()
+      // The first terminal after the setting came in changed herdr's config: say so once.
+      if (res.data.sidebarHidden)
+        useStore.getState().say('The herdr sidebar is hidden: the projects column shows your projects', {
+          label: 'Show it',
+          run: () => void useStore.getState().setHerdrSidebar(false),
+        })
     })
 
     terminal.onData((data) => void window.harness.terminal.write(project.id, data))
@@ -218,7 +224,7 @@ export function Dock({
       terminal.dispose()
       term.current = null
     }
-  }, [project.id, herdrInstalled, warn])
+  }, [project.id, herdrInstalled, warn, terminalEpoch])
 
   // The palette can change under the terminal; repaint it rather than leave it mismatched.
   useEffect(() => {
@@ -275,6 +281,20 @@ export function Dock({
             {p.title}
           </span>
         ))}
+        <button
+          className="iconbtn fold-btn"
+          role="switch"
+          aria-checked={!herdrSidebarHidden}
+          aria-label="Show the herdr sidebar"
+          title={
+            herdrSidebarHidden
+              ? "herdr's sidebar is hidden: the projects column shows your projects. Click to show it. This changes herdr's config.toml, and Harness keeps a backup."
+              : "herdr's sidebar shows. Click to start the terminal with it hidden. This changes herdr's config.toml, and Harness keeps a backup."
+          }
+          onClick={() => void setHerdrSidebar(!herdrSidebarHidden)}
+        >
+          <Icon name="side" size={14} />
+        </button>
         <button className="iconbtn fold-btn" title="Fold the terminal" onClick={() => setFold('dock')}>
           <Icon name="foldr" size={14} />
         </button>

@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import type { BackupAgent, Project } from '../shared/types.js'
+import type { BackupAgent, Layout, Project } from '../shared/types.js'
 import { BACKUP_AGENTS, KIND_COLORS } from '../shared/types.js'
 import { isProject, readKind } from './factory.js'
 import { host } from './host.js'
@@ -139,6 +139,36 @@ export async function notifyFinished(): Promise<boolean> {
 
 export async function setNotifyFinished(on: boolean): Promise<boolean> {
   await writePref('notifyFinished', on === true)
+  return on === true
+}
+
+export async function layout(): Promise<Layout> {
+  const raw = (await readPrefs()).layout as Partial<Layout> | undefined
+  return {
+    columnWidth: typeof raw?.columnWidth === 'number' ? raw.columnWidth : null,
+    columnFolded: typeof raw?.columnFolded === 'boolean' ? raw.columnFolded : null,
+    lastProject: typeof raw?.lastProject === 'string' ? raw.lastProject : null,
+  }
+}
+
+/** Change some keys of the layout and keep the others. */
+export async function setLayout(change: Partial<Layout>): Promise<Layout> {
+  const next = { ...(await layout()) }
+  if (typeof change?.columnWidth === 'number' && Number.isFinite(change.columnWidth)) next.columnWidth = Math.round(change.columnWidth)
+  if (typeof change?.columnFolded === 'boolean') next.columnFolded = change.columnFolded
+  if (typeof change?.lastProject === 'string') next.lastProject = change.lastProject
+  await writePref('layout', next)
+  return next
+}
+
+/** The app's terminals start with the sidebar of herdr hidden: the projects column shows the
+ *  projects already. On until the user turns it off. */
+export async function herdrSidebarHidden(): Promise<boolean> {
+  return (await readPrefs()).herdrSidebarHidden !== false
+}
+
+export async function setHerdrSidebarHidden(on: boolean): Promise<boolean> {
+  await writePref('herdrSidebarHidden', on === true)
   return on === true
 }
 
