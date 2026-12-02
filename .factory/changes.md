@@ -2,6 +2,9 @@
 
 ## Latest changes
 
+- **The attention rule: each check-in says what the work is, what is asked, and what occurs with no answer** (live - live in all 10 projects, harness version 74): A question carries its context and a default, the CLI warns when one is missing, and the grilling skill lists what the agent decided itself (2026-12-02)
+- **Attention numbers in the status command** (live - live in all 10 projects, harness version 74): factory status shows the attention numbers of the last 7 days: blocked minutes, median answer time, questions, share of default answers (2026-12-02)
+- **Memory rules and limits: a type for each line, a warning on a similar line, a last-used date** (live - live in all 10 projects, harness version 74): Each memory line can have a type, the CLI warns on a similar line, and memory list marks a line that no session used for 30 days or that is past its check date (2026-12-02)
 - **Harness-level checks: remote enforcement in cloud-guard, verify run, config, AGENTS.md, and Agentic-lab pre-push** (live - Live on all 9 repos (v60) and Agentic-lab): Added harness-level checks: remote (+ optional remote-check: <cmd>) in .factory/config: cloud-guard denies local tests/lint/typecheck/build/Docker and unsafe local-test git pushes, verify run enforces --remote or runs remote-check, pre-push skips local laptop gates when checks: remote is set, rolled out v60 to all 8 active projects, and enabled checks: remote in Agentic-lab so git push skips local tests cleanly (2026-11-22)
 - **Brownfield trust: ./factory scout, init --quarantine, Verify Before Trusting adopt, v59 rollout, and desktop app install** (live - Live on /Applications/Harness.app and all 9 harness repos (v59)): Added ./factory scout, ./factory init --quarantine, automatic brownfield trust banner in ./factory next, Verify Before Trusting in adopt and verify, rolled out v59 to all 8 active projects with beyon-cyber wired into the 6 Beyon projects, and packaged + installed the signed Harness desktop app to /Applications/Harness.app (2026-11-21)
 - **Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests** (built - Local repo (harness v58)): Split factory.mjs into 11 modules under madhoob-harness/src/ (max 1,181 lines) with deterministic build-cli.mjs, stopped tracking 591 duplicate bundle files via automatic sync:harness, and sped up madhoob-harness npm test to 49s (731/731 pass) (2026-11-20)
@@ -15,6 +18,9 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| The attention rule: each check-in says what the work is, what is asked, and what occurs with no answer | live | live in all 10 projects, harness version 74 |
+| Attention numbers in the status command | live | live in all 10 projects, harness version 74 |
+| Memory rules and limits: a type for each line, a warning on a similar line, a last-used date | live | live in all 10 projects, harness version 74 |
 | Harness-level checks: remote enforcement in cloud-guard, verify run, config, AGENTS.md, and Agentic-lab pre-push | live | Live on all 9 repos (v60) and Agentic-lab |
 | Brownfield trust: ./factory scout, init --quarantine, Verify Before Trusting adopt, v59 rollout, and desktop app install | live | Live on /Applications/Harness.app and all 9 harness repos (v59) |
 | Split factory.mjs monolith into src/ modules, build-time bundle, and fast in-process tests | built | Local repo (harness v58) |

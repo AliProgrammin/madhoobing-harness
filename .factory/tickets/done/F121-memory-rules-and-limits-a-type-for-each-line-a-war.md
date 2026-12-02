@@ -28,3 +28,11 @@ The memory of a project stays short and true, and each line says what kind of fa
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Checks
+
+- 2026-12-02 green: cd madhoob-harness && nice npm test (exit 0, verify-v74)
+
+## Commits
+
+- 0f27db1 F121: memory lines get a type, a check date, a date of use and a warning on a similar title

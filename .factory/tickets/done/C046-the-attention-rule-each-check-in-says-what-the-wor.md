@@ -27,3 +27,11 @@ Each message that asks for the user's attention carries its own context, in the 
 - [ ] Say what must not change
 - [ ] Do it
 - [ ] Run the checks that cover it
+
+## Checks
+
+- 2026-12-02 green: cd madhoob-harness && nice npm test (exit 0, verify-v74)
+
+## Commits
+
+- c6b245b C046: the attention rule - each check-in says what the work is, what is asked, and what occurs with no answer

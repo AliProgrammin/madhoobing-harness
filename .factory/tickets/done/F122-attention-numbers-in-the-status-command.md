@@ -26,3 +26,11 @@ The user sees how long agents waited and how many questions were necessary.
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Checks
+
+- 2026-12-02 green: cd madhoob-harness && nice npm test (exit 0, verify-v74)
+
+## Commits
+
+- ee1b458 F122: status shows the attention numbers of the last 7 days

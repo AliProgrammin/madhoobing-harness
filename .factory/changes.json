@@ -2,6 +2,36 @@
   "version": 1,
   "entries": [
     {
+      "id": "C046",
+      "title": "The attention rule: each check-in says what the work is, what is asked, and what occurs with no answer",
+      "behavior": "A question carries its context and a default, the CLI warns when one is missing, and the grilling skill lists what the agent decided itself",
+      "where": "live in all 10 projects, harness version 74",
+      "status": "live",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
+      "id": "F122",
+      "title": "Attention numbers in the status command",
+      "behavior": "factory status shows the attention numbers of the last 7 days: blocked minutes, median answer time, questions, share of default answers",
+      "where": "live in all 10 projects, harness version 74",
+      "status": "live",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
+      "id": "F121",
+      "title": "Memory rules and limits: a type for each line, a warning on a similar line, a last-used date",
+      "behavior": "Each memory line can have a type, the CLI warns on a similar line, and memory list marks a line that no session used for 30 days or that is past its check date",
+      "where": "live in all 10 projects, harness version 74",
+      "status": "live",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
       "id": "F115",
       "title": "Harness-level checks: remote enforcement in cloud-guard, verify run, config, AGENTS.md, and Agentic-lab pre-push",
       "behavior": "Added harness-level checks: remote (+ optional remote-check: <cmd>) in .factory/config: cloud-guard denies local tests/lint/typecheck/build/Docker and unsafe local-test git pushes, verify run enforces --remote or runs remote-check, pre-push skips local laptop gates when checks: remote is set, rolled out v60 to all 8 active projects, and enabled checks: remote in Agentic-lab so git push skips local tests cleanly",
