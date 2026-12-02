@@ -5,7 +5,7 @@ milestone: M24
 blocked-by: []
 waiting-on:
 owner: agent
-session:
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
@@ -38,3 +38,11 @@ The user reviews a mock in the same page as the plan, so there is one place to r
   -  M madhoobing-harness-ui/test/editor-agents.test.ts
   - ?? madhoobing-harness-ui/PRODUCT.md
   - ?? madhoobing-harness-ui/scripts/_open.mjs
+
+## Checks
+
+- 2026-12-02 green: a test plan with a mock through ./factory review: screenshot shows the live mock (exit 0), cd madhoob-harness && nice npm test (exit 0, verify-v78)
+
+## Evidence
+
+- 2026-12-02 .factory/artifacts/F124/harness-layout-plan.png - 2 live mocks inside a plan in the harness folder layout (local only)

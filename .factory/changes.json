@@ -2,6 +2,16 @@
   "version": 1,
   "entries": [
     {
+      "id": "F124",
+      "title": "A plan shows a mock of a screen inside the plan review page",
+      "behavior": "A plan shows a live mock inside the plan review page, with size controls and a comment on the mock; the mock runs in a closed frame and cannot read the answers",
+      "where": "live in the stable copy of the review tool on this Mac, and the rule is in the grilling skill of all 10 projects (harness version 78)",
+      "status": "live",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
       "id": "F123",
       "title": "The session review at the end of a goal: one page of what was built and what the harness must learn",
       "behavior": "factory session review prints the facts of a goal from the transcript with no model and no network, and the skill session-review turns them into one review page with at most 5 proposals",
