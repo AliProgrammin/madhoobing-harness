@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Pinned upstream skills vendored into .claude/skills/. A skill with a modified line is the harness's own version of the upstream file. Do not edit the other skill files.",
+  "note": "Pinned upstream skills vendored into .claude/skills/. A skill with a modified line is the harness's own version of the upstream file. Do not edit the other skill files. A LICENSE file in a skill folder is the license text from the root of its repository.",
   "skills": {
     "grilling": {
       "repository": "https://github.com/mattpocock/skills",
@@ -86,6 +86,20 @@
       "path": "pm-execution/skills/job-stories",
       "license": "MIT",
       "stage": "product-design"
+    },
+    "install-anti-slop": {
+      "repository": "https://github.com/dmmulroy/anti-slop",
+      "commit": "63dbb09f73438e550a6991dc6d778f979ffbf183",
+      "path": "skills/install-anti-slop",
+      "license": "MIT",
+      "stage": "quality"
+    },
+    "migrate-oxlint-config": {
+      "repository": "https://github.com/cloudflare/oxlint-config",
+      "commit": "4dd1bb82e63eac925f31917f22d09a8650b26bd5",
+      "path": "skills/migrate-oxlint-config",
+      "license": "Apache-2.0",
+      "stage": "quality"
     }
   }
 }

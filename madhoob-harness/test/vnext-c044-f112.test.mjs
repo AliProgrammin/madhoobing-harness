@@ -98,7 +98,7 @@ test("C044: template AGENTS.md is <= 8,000 bytes and passes simple-english/lint.
   assert.equal(parsed.total, 0, `expected 0 lint issues, got ${JSON.stringify(parsed.counts)}`);
 });
 
-test("C044: default create installs verify + 12 verbatim vendored skills, keeps output-styles/simple-english.md, and folds parallel rules into slot/next", (t) => {
+test("C044: default create installs verify, lint-practices + 14 verbatim vendored skills, keeps output-styles/simple-english.md, and folds parallel rules into slot/next", (t) => {
   const { dir } = project(t);
   const installed = fs.readdirSync(path.join(dir, ".claude/skills")).sort();
   assert.deepEqual(installed, [
@@ -108,7 +108,10 @@ test("C044: default create installs verify + 12 verbatim vendored skills, keeps 
     "identify-assumptions-existing",
     "identify-assumptions-new",
     "impeccable",
+    "install-anti-slop",
     "job-stories",
+    "lint-practices",
+    "migrate-oxlint-config",
     "opportunity-solution-tree",
     "prioritize-assumptions",
     "prioritize-features",

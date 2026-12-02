@@ -397,6 +397,8 @@ const VENDOR_SKILLS = {
   "user-stories": { order: 18, summary: "write clear user stories with acceptance criteria (phuryn/pm-skills)" },
   "job-stories": { order: 19, summary: "frame requirements as situation, motivation, and outcome (phuryn/pm-skills)" },
   impeccable: { order: 20, summary: "UI design, visual direction, mocks, critique, and frontend polish (pbakaus/impeccable)" },
+  "install-anti-slop": { order: 21, summary: "install or update the anti-slop lint rules for TypeScript and JavaScript (dmmulroy/anti-slop)" },
+  "migrate-oxlint-config": { order: 22, summary: "move a project to the Cloudflare Oxlint rule set, one rule per commit (cloudflare/oxlint-config)" },
 };
 
 function readSkill(from, name) {

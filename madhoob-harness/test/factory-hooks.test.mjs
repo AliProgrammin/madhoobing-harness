@@ -321,12 +321,12 @@ test("skills with no stamp are the project's, and every command says so", () => 
     fs.writeFileSync(file, text.replace(/^(menu|order|harness|optional):.*\n/gm, "") + "\n# project edit\n");
   }
   const listed = json(["skills", "list", "--project", dir]).data.skills;
-  // verify loses its harness: true stamp -> yours; the 12 verbatim vendored skills keep their
+  // verify and lint-practices lose their harness: true stamp -> yours; the 14 verbatim vendored skills keep their
   // manifest ownership and become edited -> kept-yours on update.
-  assert.equal(listed.filter((s) => s.yours).length, 1);
+  assert.equal(listed.filter((s) => s.yours).length, 2);
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, [], "nothing rewritten");
-  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 13, "and every one named");
+  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 16, "and every one named");
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined, "the folders are there, so nothing is missing");
 });
 
