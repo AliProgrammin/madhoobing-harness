@@ -171,6 +171,12 @@ and `status` and `next` show it with the question. Without `--tried`, the comman
 records the wait. Do not wait for a second approval for work the user already approved.
 A running agent or render is not a question.
 
+For one question that the user can answer now, in the session, use the question tool of your host:
+the tool that Claude Code, Codex, OpenCode and pi each have to ask the user and show options. Give
+it 2 to 4 options and say which one you recommend. Do not build a question page of your own. A
+round of more than one question is a plan: `./factory review`. Record the question with
+`./factory ask` also when the user can be away, so that the board and the app show the wait.
+
 A wait is a hard stop for its ticket. Do not build a waiting ticket with its default. Some
 questions belong to no ticket: a plan that waits for approval, or a product choice. Record each one
 with `./factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"]`. Add

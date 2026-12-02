@@ -171,6 +171,12 @@ and `status` and `next` show it with the question. Without `--tried`, the comman
 records the wait. Do not wait for a second approval for work the user already approved.
 A running agent or render is not a question.
 
+For one question that the user can answer now, in the session, use the question tool of your host:
+the tool that Claude Code, Codex, OpenCode and pi each have to ask the user and show options. Give
+it 2 to 4 options and say which one you recommend. Do not build a question page of your own. A
+round of more than one question is a plan: `./factory review`. Record the question with
+`./factory ask` also when the user can be away, so that the board and the app show the wait.
+
 A wait is a hard stop for its ticket. Do not build a waiting ticket with its default. Some
 questions belong to no ticket: a plan that waits for approval, or a product choice. Record each one
 with `./factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"]`. Add
@@ -452,6 +458,38 @@ commands:
 `add` warns from 100 index lines and always writes. The index target is 120 lines. Free a line with `supersede` for a decision
 that a new one on the same topic replaces, or with `retire` for one that is no longer true. Do
 not merge unrelated decisions to free a line.
+
+### What to save, and what not
+
+Save:
+
+- a correction of the user, on the second time (`--type correction`)
+- a preference of the user (`--type preference`)
+- a decision that the code does not show (`--type decision`, the default)
+- a rule that a test proved (`--type rule`)
+- a pointer to outside information (`--type pointer`)
+
+Do not save:
+
+- what the code or git records
+- release notes
+- one-time state
+- a single case: save the rule
+- a procedure with steps: that is a skill
+
+### Type, check date and age
+
+```
+./factory memory add "<title>" "<text>" --type rule                 the kind of fact
+./factory memory add "<title>" "<text>" --check-on 2027-03-01       a fact that can go out of date
+```
+
+The index line of each type other than `decision` ends with `[<type>]`. `add` warns when a live
+line has a similar title and names its id. It still writes: open the named line, then keep one
+of the two with `supersede` or `retire`. `show` records the date of use. `list` marks a line that
+is at or past its check date, and a line that no session opened for 30 days. The limit warning
+names at most 5 such lines as candidates to leave. The CLI only names them. Open each one, and
+retire it only when it is no longer true.
 
 `add` and `supersede` list the open tickets that name the main words of the new title. A decision
 that removes something cancels the tickets that build it. Cancel or change each listed ticket

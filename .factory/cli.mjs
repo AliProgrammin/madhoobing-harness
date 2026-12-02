@@ -246,7 +246,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1454,6 +1454,8 @@ function readTickets(root) {
         waitingOn: String(data["waiting-on"] || "").trim(),
         // What the agent tried before the step went to the user: `ticket wait --tried`.
         tried: String(data.tried || "").trim(),
+        // What the work is, said with the question: `ticket wait --context` (C046).
+        context: String(data.context || "").trim(),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.
@@ -2113,13 +2115,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "73";
+const VERSION = "74";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  74: "Attention first: a question carries its context, the agent asks only what truly needs the user, memory lines have a type and an age, status shows the attention numbers, and a single question uses the question tool of the host.",
   73: "The plan review page is named Interrogator. One plan holds all that the user reviews: questions, research, diagrams, mocks. The grilling end question has Finalize the plan.",
   72: "A scope answer sets the order, not a stop: the grilling end question has Build and continue, and goal done takes --limit with the user's words.",
   71: "Grilling: 2 rounds as the target, a round count, a clear end and the board names. A wrong call prints the syntax. Status has no hour estimate. One open command for each page.",
@@ -2725,6 +2728,7 @@ const SHIPPED_HOOK_HASHES = [
   "4fc18069ebcc736f2f5b3a7767b1e2f632a70fc0da9e36d70aeda5bf2a435a8f", // .factory/hooks/engine.mjs
   "60194e71c7801ce6ef7daba1ef0e3045255140b0b1ae1e8c3d5b30215daa4508", // .factory/hooks/engine.mjs
   "605a114f5b33baa658d502187eb160f45062df6f85195204d7925af4b2397cfd", // .factory/hooks/engine.mjs
+  "77e24333adc8c16440a153322c31a27cb86eb3648e59241096e23a1ec372979d", // .factory/hooks/engine.mjs
   "831b60c6ffbbd3bdf01c3c2055b974af2f9815c1c0fb2310dd1579f4d00b8f30", // .factory/hooks/engine.mjs
   "84fe943c2969f317aca997cdbed398946e005b4f7dc90a7c84321aafcdecdb27", // .factory/hooks/engine.mjs
   "88ca579bff64d2446f979c8ef38e09c7bd099aaf0e5633f29523eceda8294b20", // .factory/hooks/engine.mjs
@@ -2812,6 +2816,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "8d4bf93efbc01b8b713672f9bcb401c18853570f2d1142927a2d050e24d79d67", // basic
   "8d8e6bef2b23013680e4830305763eed4915706963a6c448c4d574a8971ca8e4", // basic
   "904e14d1f7006f286f42beeab1f61dcc3b10103a97f10d41fd9ca26f3a9c262b", // basic
+  "9083c5c0398d7848cd3c1a12a53e0f9c4b859e9f813f99d99b6a4930de41c8b1", // basic
   "967e90b827675e4cc180f9d01518ea653b3f85521f7874cdd6c075ff89e1cba0", // basic
   "9b059a4f06f0c06ea98c68fe02b7f64c3c99d1c2d6d9033bc570d230f6017be1", // basic
   "9c75a61d9b454895cea779c838f382bf9e5dc444cd7ec0bc29ac6e3506520f70", // basic
@@ -2849,6 +2854,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "4ea63d4002377ef6fba380bef21aa8b9fc68490295fa92aa191e1e2de606a9b1", // marketing
   "5657f5e823196435f0a0a94d5c1db9c5ceda0720a2f460b8d096a70545235ef9", // marketing
   "5a10b25b50da3e96934af6f0678a98beb0e1c6a698b933da41846bcff5c9258f", // marketing
+  "607eb86e6b676197cb5109ae2cf93c7cd8ffc5ebd4a8af78dd2b8d99a7885272", // marketing
   "67718a72d146b9873e5af39e7fa39ceae2543748fe61a1c699b85ac78b7cc3b3", // marketing
   "730c33505fd24093c391956a886e53f42b21a2347664cb3d3ef8451aa927ebc0", // marketing
   "765d5cd36fdf831f56af68bdc7da1ec3ae2d8fc2667ccd772aa6aa97b9efbe89", // marketing
@@ -2879,189 +2885,191 @@ const SHIPPED_AGREEMENT_LINES = [
   "000937a12ef5", "004b95b451e8", "00c13f1faa9a", "00cb567bb445", "00d35c550e79", "010d4111368d",
   "016398c67852", "017378da834c", "017571b90d67", "017ce1a87459", "018a37cfa0c8", "0219d79fc956",
   "022adb205c7c", "022bb08e10f1", "023380a4dc6a", "0295c1c9b127", "02b1e3edf14b", "02db9a32805a",
-  "02eb7058c482", "030ecf4adf2b", "038d5c85981a", "03af4f002d1f", "04a8989a57ac", "0516d1aa6de4",
-  "052f1046f2ea", "053f161722cf", "0595f4fa3721", "05fd1a38b84d", "061dbe15a58c", "06604f6958c4",
-  "06623d071797", "066b425963c7", "06774721be52", "069c9e5f7e4d", "069e701d246c", "06cd57ae58ea",
-  "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60", "07a5c4d42eac", "07bfd1c4cba8", "07f445af7a65",
-  "086909a7c65e", "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b", "08b9ee82f5dc",
-  "09127585bdc0", "09dcec3685fb", "0a0635195048", "0a0c9cd73ddb", "0a458c7a222f", "0a47075cd469",
-  "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0", "0ae925760f95", "0c47d1096eb6", "0cfb94b42c78",
-  "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd", "0e8ff1a68979", "0ec642509125",
-  "0f4a7af7687c", "0f550a6c19e0", "0f79bec49551", "0f8cad1af12b", "0f93d83d86f6", "0fd05b85433e",
-  "100012fc9a45", "102f27a7750b", "10308bf9117e", "103bdfabf175", "103be7378994", "104bd0bc1bc2",
-  "104c8b26cd20", "1050fa6d0a3a", "10573df624f8", "10691eb7c34f", "10cded5550ab", "111bd265e1f3",
-  "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "125ccafc4f5e", "129f43ef6508", "12e0eecad06e",
-  "1308d33b1bb0", "1351891d5985", "13723fb3f9f7", "137bfd7183fe", "13f16bc0e713", "147a01dc8ad9",
-  "1492549c5468", "14dac1e3bf7d", "14db55d5e80b", "1567745c91fc", "1574b4af6b59", "158a08841571",
-  "1618da78d5ac", "1630915b3857", "16372ab24312", "163b8dfd8fcb", "1640d3b6f7f8", "1688396d8b7d",
-  "16d5cf78f49f", "16de9763907d", "1704f2d24da2", "171cc2216979", "178e96a4e02a", "17a6856d1e2e",
-  "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "1908ab0c1855", "19420a5fc51d", "195d1b0cfaf1",
-  "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a70283b149a", "1a9b9e904213",
-  "1aec0be76c08", "1b01f2de33cd", "1b5240a568df", "1b55c270ad16", "1b8976b77bc7", "1c435645d462",
-  "1c4b4c57d430", "1c70d0d766e2", "1c961613d009", "1ca50efaf5a8", "1d322968da5d", "1d381bf6fb69",
-  "1d626b621818", "1e00cf5c952b", "1e076119bc4b", "1e38c8f320bd", "1e5d60663879", "1e60a2222318",
-  "1e639c2bac75", "1f723ca6fec6", "1f775fffac5a", "1f892836b41d", "1fa50c9e4a78", "1fd47a48f3da",
-  "200170d079b4", "201b0d4823af", "203ba213de43", "203bcf43e769", "20b2d6f08ca2", "20c4d9650176",
-  "214f460d7e96", "21d9982a4e95", "2212c186ecd8", "2270e122092d", "22c499257757", "22c8a009b6b3",
-  "22d9f4107506", "231739e95a46", "2334d0f366b9", "250787050e48", "25247689b427", "263ab8494ac0",
-  "263c9ec18333", "26412017d54b", "26613def45eb", "266143efb89a", "26ceca0bcfd0", "26ddb16f217a",
-  "2705ed21cf20", "27110d95d274", "273592289d94", "274eb8ce6221", "276d7dccb414", "27d2fc081b4b",
-  "27f4302b00de", "286ce47e1a71", "286d0b0d9c6a", "28b1d2bd6d05", "28ced4006b33", "290e73eef969",
-  "2996964bfd91", "299ce2092012", "29c64c163fa0", "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608",
-  "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f", "2b5142e00d63", "2b5cea34c656", "2b70652b15c3",
-  "2be86c95e411", "2c58b70dfd13", "2c75637e23e7", "2d40da3289bf", "2dbcd512e341", "2e957b81483c",
-  "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f6cbac7aaf0", "2f791d48fa5e", "2fa950609d6e",
-  "2fb773ec693c", "2fc36904441d", "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b",
-  "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce", "314a283090a3", "31a54244b090", "31bbb3f77fb8",
-  "32025ce1897a", "320cfb26a66b", "32461c51167d", "3262f71bd3cb", "327b573ef100", "32a8e4105a3d",
-  "32e763fa6e00", "3306598d72aa", "3312ae4018b5", "336df39b182a", "33a09c6b4d8a", "33c23e68c076",
-  "33f7512d26ed", "33fbd9dd1df9", "343c74e208ae", "349dd8a5ae15", "3540a2e1d3af", "354766c345fc",
-  "35afa0867c83", "35bf276abd22", "35e0f81d99ba", "35e3c83bbebd", "35eb4a7e17e7", "360108b7c7ea",
-  "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5", "37bede49c5ba", "37c2efa2fc8b", "37e9ab616bcc",
-  "37f450494a8e", "384db9036503", "3863391941b2", "387615c72f8f", "388575c0503a", "38dc870f533c",
-  "396e02937487", "398310461c69", "3a1004523950", "3aee4ee51625", "3b6ad996d469", "3bc84f7653bc",
-  "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a", "3cb9773519a3", "3d9f492eb45e", "3da21d1116cc",
-  "3da3d6cbfce1", "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3e7500d7d786",
-  "3e77961de718", "3eb5228977e5", "3ec1b262a2be", "3f3e30ed42fd", "3f460fcefe84", "3f76840cffac",
-  "407cbcc92bbd", "408939834968", "409bfbde6b2b", "40da60c1f573", "41183f16acc1", "41230308174e",
-  "418e201fafa1", "4205124c97a0", "420e9b5a2886", "4267b732ae4f", "42a9ab4bba18", "42ca0eee7d5b",
-  "42eedc3cef11", "42f423c9492b", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822",
-  "446e67cce0a4", "4478959e6f9c", "449c48de3952", "44e679bb5a32", "4535553576e1", "45459c0945dd",
-  "4597158c6ee6", "45cfde32ede4", "466f5824ca4f", "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b",
-  "46f7b11836aa", "4708affb2a97", "4785c1437edd", "47dd403b295f", "47efa2d3c457", "488f437f115c",
-  "489e7053b63c", "48e27e80417c", "48e649901d1b", "49065325ade5", "49107a7de65b", "49351ecbbaf9",
-  "49691191b2e0", "496bed1991ab", "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9",
-  "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4abf8b375804", "4b886229c3bb",
+  "02eb7058c482", "030ecf4adf2b", "032f53098081", "038d5c85981a", "03af4f002d1f", "04a8989a57ac",
+  "0516d1aa6de4", "052f1046f2ea", "053f161722cf", "0595f4fa3721", "05fd1a38b84d", "061dbe15a58c",
+  "06604f6958c4", "06623d071797", "066b425963c7", "06774721be52", "069c9e5f7e4d", "069e701d246c",
+  "06cd57ae58ea", "06ed8fc3f1bc", "07392001ebf5", "0742a850ec60", "07a5c4d42eac", "07bfd1c4cba8",
+  "07f445af7a65", "086909a7c65e", "08717c849c34", "08996a76525d", "08a4e8cd2f47", "08b0bb8daf9b",
+  "08b9ee82f5dc", "09127585bdc0", "09dcec3685fb", "0a0635195048", "0a0c9cd73ddb", "0a458c7a222f",
+  "0a47075cd469", "0a470b5fb347", "0a70c21580b9", "0add9aeff7e0", "0ae925760f95", "0c47d1096eb6",
+  "0cfb94b42c78", "0d3ea2dbdb55", "0d9f56b3eb29", "0da462b2d4df", "0e2efafdecbd", "0e8ff1a68979",
+  "0ec642509125", "0f4a7af7687c", "0f550a6c19e0", "0f79bec49551", "0f8cad1af12b", "0f93d83d86f6",
+  "0fd05b85433e", "100012fc9a45", "102f27a7750b", "10308bf9117e", "103bdfabf175", "103be7378994",
+  "104bd0bc1bc2", "104c8b26cd20", "1050fa6d0a3a", "10573df624f8", "10691eb7c34f", "10cded5550ab",
+  "111bd265e1f3", "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "125ccafc4f5e", "129f43ef6508",
+  "12e0eecad06e", "1308d33b1bb0", "1351891d5985", "13723fb3f9f7", "137bfd7183fe", "13f16bc0e713",
+  "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d", "14db55d5e80b", "1567745c91fc", "1574b4af6b59",
+  "158a08841571", "1618da78d5ac", "1630915b3857", "16372ab24312", "163b8dfd8fcb", "1640d3b6f7f8",
+  "1688396d8b7d", "16d5cf78f49f", "16de9763907d", "1704f2d24da2", "171cc2216979", "178e96a4e02a",
+  "17a6856d1e2e", "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "1908ab0c1855", "19420a5fc51d",
+  "195d1b0cfaf1", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a70283b149a",
+  "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b5240a568df", "1b55c270ad16", "1b8976b77bc7",
+  "1c435645d462", "1c4b4c57d430", "1c70d0d766e2", "1c961613d009", "1ca50efaf5a8", "1d322968da5d",
+  "1d381bf6fb69", "1d626b621818", "1e00cf5c952b", "1e076119bc4b", "1e38c8f320bd", "1e5d60663879",
+  "1e60a2222318", "1e639c2bac75", "1f723ca6fec6", "1f775fffac5a", "1f892836b41d", "1fa50c9e4a78",
+  "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43", "203bcf43e769", "20b2d6f08ca2",
+  "20c4d9650176", "214f460d7e96", "21d9982a4e95", "2212c186ecd8", "2270e122092d", "22c499257757",
+  "22c8a009b6b3", "22d9f4107506", "231739e95a46", "2334d0f366b9", "23fcd6264ea3", "250787050e48",
+  "25247689b427", "263ab8494ac0", "263c9ec18333", "26412017d54b", "26613def45eb", "266143efb89a",
+  "26ceca0bcfd0", "26ddb16f217a", "2705ed21cf20", "27110d95d274", "273592289d94", "274eb8ce6221",
+  "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286ce47e1a71", "286d0b0d9c6a", "28b1d2bd6d05",
+  "28ced4006b33", "290e73eef969", "2996964bfd91", "299ce2092012", "29c64c163fa0", "29cefd6d863d",
+  "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f", "2b5142e00d63",
+  "2b5cea34c656", "2b70652b15c3", "2be86c95e411", "2c58b70dfd13", "2c75637e23e7", "2d40da3289bf",
+  "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f6cbac7aaf0",
+  "2f791d48fa5e", "2f9f0242491a", "2fa950609d6e", "2fb773ec693c", "2fc36904441d", "3006ed5681b7",
+  "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce",
+  "314a283090a3", "31a54244b090", "31bbb3f77fb8", "32025ce1897a", "320cfb26a66b", "32461c51167d",
+  "3262f71bd3cb", "327b573ef100", "32a8e4105a3d", "32e763fa6e00", "3306598d72aa", "3312ae4018b5",
+  "336df39b182a", "33a09c6b4d8a", "33c23e68c076", "33f7512d26ed", "33fbd9dd1df9", "343c74e208ae",
+  "349dd8a5ae15", "3540a2e1d3af", "354766c345fc", "35afa0867c83", "35bf276abd22", "35e0f81d99ba",
+  "35e3c83bbebd", "35eb4a7e17e7", "360108b7c7ea", "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5",
+  "37bede49c5ba", "37c2efa2fc8b", "37e9ab616bcc", "37f450494a8e", "384db9036503", "3863391941b2",
+  "387615c72f8f", "388575c0503a", "38dc870f533c", "396e02937487", "398310461c69", "3a1004523950",
+  "3aee4ee51625", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a",
+  "3cb9773519a3", "3d123c10e2bf", "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1", "3ddbdfba14de",
+  "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3e7500d7d786", "3e77961de718", "3eb5228977e5",
+  "3ec1b262a2be", "3f3e30ed42fd", "3f460fcefe84", "3f76840cffac", "407cbcc92bbd", "408939834968",
+  "409bfbde6b2b", "40da60c1f573", "41183f16acc1", "41230308174e", "418e201fafa1", "4205124c97a0",
+  "420e9b5a2886", "4267b732ae4f", "42a9ab4bba18", "42ca0eee7d5b", "42eedc3cef11", "42f423c9492b",
+  "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4", "4478959e6f9c",
+  "449c48de3952", "44a1183b8a5c", "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6",
+  "45cfde32ede4", "466f5824ca4f", "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b", "46f7b11836aa",
+  "4708affb2a97", "4785c1437edd", "47dd403b295f", "47efa2d3c457", "488f437f115c", "489e7053b63c",
+  "48e27e80417c", "48e649901d1b", "49065325ade5", "49107a7de65b", "49351ecbbaf9", "49691191b2e0",
+  "496bed1991ab", "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9", "4a63d1621b1e",
+  "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4abf8b375804", "4b53adfbd15f", "4b886229c3bb",
   "4bb6cc3dcd21", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413", "4cf1d2127e37",
-  "4d3561dc3938", "4d35f2616768", "4dae949ccfe8", "4e8774561a7d", "4ed88df38b9c", "4f233e714315",
-  "4f9c15ce528d", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759", "50a254ff4205", "50c055f19d7b",
-  "514284a5c749", "51b55436c4ce", "51dd1afa2bac", "51ee1f67c813", "51f0e4b3954c", "51ff31f8979b",
-  "52273061c023", "5231de6b935c", "524b0896f399", "525754f35afd", "52a009225e33", "536691597cd5",
-  "53daed6bc460", "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "552537611256", "557a5784825b",
-  "557dde286df5", "55a1d829ffcf", "55a3dd42632c", "562081e90ea8", "563eca720163", "569a67f5fb03",
-  "56ba313a9217", "575a9fc439b2", "57b25a6606ef", "57e9680c9b42", "580d4ca93b5e", "583652ba2672",
-  "58381c9ac038", "58515f6d9c12", "585ac3dab4ce", "585b13441c47", "58aa89f73000", "58eb1abed046",
-  "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "593746d533a7", "598335250e11", "59dbc4f4bf4f",
-  "5a076e047b78", "5a122b73578b", "5a7ef0280d90", "5ac044154a7f", "5ad2da63b7d2", "5b126ad23bcf",
-  "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e", "5c5ca17cdda3", "5c733789efb6",
-  "5c841f19cada", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9", "5d73f1558b44",
-  "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca", "5e44322cb6fd", "5e52d1556662",
-  "5f49d0143bd1", "5f7b2fc69091", "5f9d931c641e", "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3",
-  "607c2e689f0c", "60cfde6b5b14", "60f730bc46b3", "610a6a74739e", "610d568cc9b6", "61523fab0261",
-  "615db1e9f441", "61e06e3ae86b", "61e98a40e291", "626aed294d65", "6314876b71b0", "63a853665623",
-  "63d3e0c126dd", "64276567e3f3", "643241e0fa66", "643eac789faf", "645b253cff2b", "645dddc3ad40",
-  "64f327ce1242", "650a45aca300", "65223164a5a7", "6556725fd52d", "65800ace6f14", "65826f9de27c",
-  "65cc3f493cd4", "65d6246f850d", "660ff3895291", "662f087d4939", "66415173fd24", "666ae7354c21",
-  "669123005658", "66948c3ce71d", "669722191722", "673e0a9cd1db", "68892c98d0c3", "68b9d81ec4b1",
-  "68d42ad0e958", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250",
-  "6aad235e44c7", "6b181f4b7df9", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f",
-  "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3",
-  "6d41f94b9ccb", "6d4e36a7d64c", "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77",
-  "6df8d9fd7b72", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6f5be16501a0",
-  "6fc4d4042187", "7072bbfb8b72", "709458e81f66", "70b6ec178a6b", "70f185174468", "714e5aac2ba8",
-  "720f904dcaf0", "72a0a230cbbf", "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8",
-  "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "740507f1aa02", "743be744ac24", "745006c98cc8",
-  "747e2f8e6933", "749a18f22369", "74ab31748f3c", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d",
-  "75b78ea66b91", "75da855fbf31", "75f152dcf93e", "7690d74d87b9", "76b4aedfcf98", "77388329f3db",
-  "776107bda060", "777aabc41766", "779bc358e5ca", "77d5336e75f4", "780a750ce39b", "783c0a5778fd",
-  "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79b6b7dde584", "79d502ddb7fb", "79e8747457c8",
-  "7a4585865cd2", "7ab73d272a05", "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928", "7b4744da3eda",
-  "7bbb42590b3e", "7bd0019699d0", "7bd175b17a1d", "7bf869814254", "7c6042bb2864", "7c632671f262",
-  "7d4088883f4c", "7d56aacebf84", "7da06e2e9618", "7dc81e159328", "7de494ccb416", "7e39b93a45a1",
-  "7eb42e003f25", "7ecb492f380b", "7edee847f5bd", "7ee2adec9382", "7eeceee94969", "7f4c578e8139",
-  "7f6ae5a4d845", "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9",
-  "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c",
-  "83d3457f4571", "84142f394dbc", "84165dddc091", "841cb63d677f", "848887267657", "8509faa003a8",
-  "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86ef094532e5",
-  "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b", "882e39ef3b0e", "8841e821e155",
-  "88498cd62256", "88bb8d83f03b", "88e826630b9d", "890791d6c77d", "890b7a72484a", "89343cdbb4bb",
-  "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8", "8a46ad61c9f8", "8a6525f70b45", "8a95e984ff96",
-  "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf",
-  "8c80f6c55eb2", "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2", "8cca0cf30c54",
-  "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e1ff34de0ca",
-  "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798",
-  "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02",
-  "923cf0199737", "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b",
-  "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c",
-  "94a2d85cdfd0", "94b4eaf0996e", "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a",
-  "961e41aab1f5", "9629b57aa25c", "969420caf53a", "96ad3fa0f644", "96aefb8a0fe9", "96c2ca59be94",
-  "970f530d1f16", "97335d5f60bc", "9749c68e545a", "9761f076aeb5", "9770173be48a", "97aa553c8699",
-  "97b8d370be12", "97d26a40de66", "98208000663b", "983816d149b9", "98cd3cb282c1", "9922d927bd9e",
-  "9943e3c8204a", "9965c732c054", "99ad135b9480", "99d56b8811d8", "99d8eb3642f8", "9a300cf85dfb",
-  "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24", "9bb4ad3515d7",
-  "9bbc06c2a568", "9bf00f9237dc", "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7",
-  "9d2158ebcbbc", "9d479b58fa43", "9d7c03fd9bb4", "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f",
-  "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b", "9e8cee7d717b", "9e8ec56d8f30",
-  "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0d63d057254", "a0e11a72e1b0", "a0f4ed508f38",
-  "a125c48c8b2f", "a13f503ad55a", "a142733601e7", "a1caad2293d3", "a1d969f73983", "a2924b0746f6",
-  "a29a8e0e7d25", "a2bc6259706f", "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c", "a340f975cf3a",
-  "a38fc0b27585", "a3beb0310066", "a49ac94ae9c3", "a4e90c255d09", "a502ccfa98d5", "a510e4a8bc23",
-  "a512164311dc", "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73",
-  "a6bfb5055262", "a6d57aaf4795", "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42",
-  "a859d0fc1d90", "a8767ee09bd7", "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b",
-  "a9e344540c08", "aa4eecce9824", "ab52bd513b44", "ab7725cff8dd", "abb5980c218c", "abf514c1b607",
-  "ac48c934c9f0", "ac55d2372af3", "ac74741a9a1f", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a",
-  "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2",
-  "afc79183e7d4", "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3",
-  "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436",
-  "b22013ebfd4b", "b22478996e84", "b28a023e8980", "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787",
-  "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a",
-  "b3a49833cdcf", "b3bec8167130", "b40c29ab5f1f", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d",
-  "b4d366567488", "b514faf6556f", "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573",
-  "b63f790b106a", "b64d7f923ca3", "b69587278b30", "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d",
-  "b7df376a07d9", "b85d3381ef94", "b86c7c59565d", "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc",
-  "b918bc30bf66", "b93aeb06e911", "b9525537d631", "b958f4794898", "b9865198db77", "b9c3862abe2e",
-  "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f", "bac206fcebca",
-  "baf660deaffb", "bb6158067d76", "bb7b8097cf95", "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef",
-  "bc77927b3b60", "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd62024d55fd",
-  "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75",
-  "beadedd7a38f", "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf7882d9067b",
-  "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2",
-  "c03ce4c1aef3", "c05c499f3479", "c15853f50c7d", "c180af21a869", "c2466e0ef458", "c2b136d2addb",
-  "c2c70b5299bc", "c30201e3be1e", "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20",
-  "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c4eb398042de",
-  "c52bacbb16be", "c55e507b657d", "c5812d25587a", "c593cdba1c80", "c59835c4a5a1", "c59f9bea5237",
-  "c6192e5c7c92", "c686c0e09036", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6",
-  "c831b00a096d", "c8823d61dee7", "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c978603a4f27",
-  "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084", "cad85ee6d5ec",
-  "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff",
-  "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce417875a41d", "ce5f5b8990ce", "ce92d9b23038",
-  "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d0829db718e6", "d08635b4ab27",
-  "d0af1aaab6b8", "d0bae659bd08", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420",
-  "d277fc9391a7", "d2bd311d8cea", "d2fdec1cafe5", "d324d2f4739c", "d3622c87245b", "d3760c6756b5",
-  "d390114aed03", "d3d35ee2c353", "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469",
-  "d50ba17064e2", "d50f1ae6bae9", "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc",
-  "d63fde3435de", "d64aac66324a", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7",
-  "d84affcc334a", "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f",
-  "d9078a4b5db8", "d9ad6c4d2f1f", "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "dad53f0be250",
-  "db009ccb5af5", "db3d0aee0f1f", "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc079fd2e22f",
-  "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1",
-  "dd74b3a093f4", "dd7fbb485e85", "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08",
-  "de0e6615f4e2", "de6302a4b302", "de88da66e40d", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c",
-  "df07d44249ef", "df40fb988ae2", "df9add53612b", "e02ac0fb329b", "e06c96245340", "e09b49a3751d",
-  "e0dbc9f57eba", "e104d343ad84", "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24",
-  "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019", "e235e92c52da", "e24381763d71", "e272efc162c8",
-  "e29f778eba14", "e2a8d967b8f9", "e2ced98a6d3c", "e2e7b45891e9", "e373368f8084", "e4a5369dee2f",
-  "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d", "e6336a75f9b9", "e63953cb5d7d", "e63dcf365f47",
-  "e66761ac154a", "e751b9233b58", "e75bd1ca7492", "e7a2c53182fa", "e7b96460d33d", "e7c57b73f4cc",
-  "e7d0eba934eb", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b", "e9b69f7d4b44",
+  "4d3561dc3938", "4d35f2616768", "4d779a6d5b42", "4dae949ccfe8", "4e8774561a7d", "4ed88df38b9c",
+  "4f233e714315", "4f9c15ce528d", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759", "50a254ff4205",
+  "50c055f19d7b", "514284a5c749", "51b55436c4ce", "51dd1afa2bac", "51ee1f67c813", "51f0e4b3954c",
+  "51ff31f8979b", "52273061c023", "5231de6b935c", "524b0896f399", "525754f35afd", "52a009225e33",
+  "536691597cd5", "53daed6bc460", "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "552537611256",
+  "557a5784825b", "557dde286df5", "55a1d829ffcf", "55a3dd42632c", "562081e90ea8", "563eca720163",
+  "569a67f5fb03", "56ba313a9217", "575a9fc439b2", "57b25a6606ef", "57e9680c9b42", "580d4ca93b5e",
+  "583652ba2672", "58381c9ac038", "58515f6d9c12", "585ac3dab4ce", "585b13441c47", "58aa89f73000",
+  "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "593746d533a7", "598335250e11",
+  "59dbc4f4bf4f", "5a076e047b78", "5a122b73578b", "5a7ef0280d90", "5ac044154a7f", "5ad2da63b7d2",
+  "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e", "5c5ca17cdda3",
+  "5c733789efb6", "5c841f19cada", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9",
+  "5d73f1558b44", "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca", "5e44322cb6fd",
+  "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091", "5f9d931c641e", "5fc121a74d6d", "5fdcfe7b04a5",
+  "60269f0674f3", "607c2e689f0c", "60cfde6b5b14", "60f730bc46b3", "610a6a74739e", "610d568cc9b6",
+  "61523fab0261", "615db1e9f441", "61e06e3ae86b", "61e98a40e291", "626aed294d65", "6314876b71b0",
+  "63a853665623", "63d3e0c126dd", "64276567e3f3", "643241e0fa66", "643eac789faf", "645b253cff2b",
+  "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7", "6556725fd52d", "65800ace6f14",
+  "65826f9de27c", "65cc3f493cd4", "65d6246f850d", "660ff3895291", "662f087d4939", "66415173fd24",
+  "666ae7354c21", "669123005658", "66948c3ce71d", "669722191722", "673e0a9cd1db", "68892c98d0c3",
+  "68b9d81ec4b1", "68d42ad0e958", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c",
+  "6a84f194d250", "6aad235e44c7", "6b181f4b7df9", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33",
+  "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48",
+  "6d2136fefef3", "6d41f94b9ccb", "6d4e36a7d64c", "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3",
+  "6df7901b8d77", "6df8d9fd7b72", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991",
+  "6f5be16501a0", "6fc4d4042187", "7072bbfb8b72", "709458e81f66", "70b6ec178a6b", "70f185174468",
+  "714e5aac2ba8", "720f904dcaf0", "72a0a230cbbf", "72c592569db1", "72e61a32daf3", "738607197341",
+  "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "740507f1aa02", "743be744ac24",
+  "745006c98cc8", "747e2f8e6933", "749a18f22369", "74ab31748f3c", "74d952e7e7b2", "755a66b95cef",
+  "755e53e0fa9d", "75b78ea66b91", "75da855fbf31", "75f152dcf93e", "7690d74d87b9", "76b4aedfcf98",
+  "77388329f3db", "776107bda060", "777aabc41766", "779bc358e5ca", "77d5336e75f4", "780a750ce39b",
+  "783c0a5778fd", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79b6b7dde584", "79d502ddb7fb",
+  "79e8747457c8", "7a4585865cd2", "7ab73d272a05", "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928",
+  "7b4744da3eda", "7bbb42590b3e", "7bd0019699d0", "7bd175b17a1d", "7bf869814254", "7c6042bb2864",
+  "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7da06e2e9618", "7dc81e159328", "7de494ccb416",
+  "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b", "7edee847f5bd", "7ee2adec9382", "7eeceee94969",
+  "7f4969249643", "7f4c578e8139", "7f6ae5a4d845", "80a99a9596cb", "810996e7da8f", "817c8bdfee31",
+  "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa",
+  "83b8fc031cd3", "83c4a98e671c", "83d3457f4571", "84142f394dbc", "84165dddc091", "841cb63d677f",
+  "848887267657", "8509faa003a8", "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f",
+  "85ab234405f5", "86b88a198d1d", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9",
+  "87811ee4872b", "882e39ef3b0e", "8841e821e155", "88498cd62256", "88bb8d83f03b", "88e826630b9d",
+  "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8",
+  "8a2de7cbf76b", "8a46ad61c9f8", "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67",
+  "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c",
+  "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2", "8cca0cf30c54", "8ccd46dfbe0e", "8cf8207d3e2e",
+  "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e1ff34de0ca", "8e3efd8a3990", "8f09a17be699",
+  "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798", "9062cc2044ae", "908f98a70fbd",
+  "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02", "923cf0199737", "927a22b3e825",
+  "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b", "9336b1bcc087", "9354d888f302",
+  "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c", "94a2d85cdfd0", "94b4eaf0996e",
+  "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c",
+  "969420caf53a", "96ad3fa0f644", "96aefb8a0fe9", "96c2ca59be94", "970f530d1f16", "97335d5f60bc",
+  "9749c68e545a", "9761f076aeb5", "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66",
+  "98208000663b", "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054",
+  "99ad135b9480", "99d56b8811d8", "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31",
+  "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568", "9bf00f9237dc",
+  "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43",
+  "9d7c03fd9bb4", "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd",
+  "9e3027b68126", "9e8b560dbe4b", "9e8cee7d717b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea",
+  "9f9d7aa28b0e", "a0d63d057254", "a0e11a72e1b0", "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a",
+  "a142733601e7", "a1caad2293d3", "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2bc6259706f",
+  "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a3beb0310066",
+  "a49ac94ae9c3", "a4e90c255d09", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc", "a5753ff60d29",
+  "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73", "a6bfb5055262", "a6d57aaf4795",
+  "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42", "a859d0fc1d90", "a8767ee09bd7",
+  "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "aa4eecce9824",
+  "ab52bd513b44", "ab7725cff8dd", "abb5980c218c", "abf514c1b607", "ac48c934c9f0", "ac55d2372af3",
+  "ac74741a9a1f", "aceb0d27cca5", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e",
+  "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4",
+  "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd",
+  "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b",
+  "b22478996e84", "b28a023e8980", "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5",
+  "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf",
+  "b3bec8167130", "b40c29ab5f1f", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4d366567488",
+  "b514faf6556f", "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b63f790b106a",
+  "b64d7f923ca3", "b69587278b30", "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d", "b7df376a07d9",
+  "b85d3381ef94", "b86c7c59565d", "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66",
+  "b93aeb06e911", "b9525537d631", "b958f4794898", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf",
+  "ba63078d201a", "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb",
+  "bb6158067d76", "bb7b8097cf95", "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef", "bc77927b3b60",
+  "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd62024d55fd", "bd7ebaefa745",
+  "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75", "beadedd7a38f",
+  "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf7882d9067b", "bf8605e222c3",
+  "bf9a486a86b2", "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2", "c03ce4c1aef3",
+  "c05c499f3479", "c15853f50c7d", "c180af21a869", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc",
+  "c30201e3be1e", "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20", "c473785be330",
+  "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c4eb398042de", "c52bacbb16be",
+  "c55e507b657d", "c5812d25587a", "c593cdba1c80", "c59835c4a5a1", "c59f9bea5237", "c6192e5c7c92",
+  "c686c0e09036", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d",
+  "c8823d61dee7", "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c978603a4f27", "c997fda98d67",
+  "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084", "cad85ee6d5ec", "cb748d9207b3",
+  "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c",
+  "ce1b000b404c", "ce350fdeb1eb", "ce417875a41d", "ce5f5b8990ce", "ce92d9b23038", "ceb198ca798f",
+  "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d0829db718e6", "d08635b4ab27", "d0af1aaab6b8",
+  "d0bae659bd08", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d277fc9391a7",
+  "d2bd311d8cea", "d2fdec1cafe5", "d324d2f4739c", "d3622c87245b", "d3760c6756b5", "d390114aed03",
+  "d3d35ee2c353", "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469", "d50ba17064e2",
+  "d50f1ae6bae9", "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc", "d63fde3435de",
+  "d64aac66324a", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7", "d84affcc334a",
+  "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8",
+  "d9ad6c4d2f1f", "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "dad53f0be250", "db009ccb5af5",
+  "db3d0aee0f1f", "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc079fd2e22f", "dc65cb644333",
+  "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4",
+  "dd7fbb485e85", "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08", "de0e6615f4e2",
+  "de6302a4b302", "de88da66e40d", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c", "df07d44249ef",
+  "df40fb988ae2", "df9add53612b", "e02ac0fb329b", "e06c96245340", "e09b49a3751d", "e0dbc9f57eba",
+  "e104d343ad84", "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24", "e1f4068faffc",
+  "e21a6c3dabe9", "e22570dbb019", "e235e92c52da", "e24381763d71", "e272efc162c8", "e29f778eba14",
+  "e2a8d967b8f9", "e2ced98a6d3c", "e2e7b45891e9", "e373368f8084", "e4a5369dee2f", "e4f922a53fcd",
+  "e51a90bfb0dc", "e5ab06f40d0d", "e6336a75f9b9", "e63953cb5d7d", "e63dcf365f47", "e66761ac154a",
+  "e751b9233b58", "e75bd1ca7492", "e7a2c53182fa", "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb",
+  "e7e0c31486d1", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b", "e9b69f7d4b44",
   "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb24f64904fe", "eb63a7d91d02", "eb6e7c51cb7c",
   "eb86b537bea4", "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0", "ec43c22accd5",
   "ec71f1f20574", "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada", "ee1174ec5e3e",
   "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8", "ee9138f6aafb", "eeaabbb0dde6",
-  "ef0181b6eaec", "ef3505cad548", "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c", "efce407da382",
-  "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f170241e5345", "f1b41a51f285",
-  "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04",
-  "f2b554f17efc", "f2b90654c798", "f2f8ebb5ad91", "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1",
-  "f37d1e9332b5", "f3b3994e3402", "f3b3d6eff427", "f3b7f6e7adfe", "f3cd38ac23b7", "f4254f4dbcec",
-  "f42a49d1e1e6", "f4483b853d0f", "f48bb8f0553d", "f4c6107083ee", "f4ca7a7d81b8", "f4dcfdcd6ac9",
-  "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02", "f6facd0f94d4",
-  "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c", "f7bb3c4cc429", "f7e951976ebb",
-  "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f8b4bc330c27", "f91162c05f2c", "f93d8682a62c",
-  "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b",
-  "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3",
-  "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa",
-  "ffad9e90a63f",
+  "ef0181b6eaec", "ef3505cad548", "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c", "efbc77e8769c",
+  "efce407da382", "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f170241e5345",
+  "f1b41a51f285", "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f",
+  "f28a54ca5f04", "f2b554f17efc", "f2b90654c798", "f2f8ebb5ad91", "f323e48c69e6", "f33f1fa241d7",
+  "f34dc323f4c1", "f37d1e9332b5", "f3b3994e3402", "f3b3d6eff427", "f3b7f6e7adfe", "f3cd38ac23b7",
+  "f4254f4dbcec", "f42a49d1e1e6", "f4483b853d0f", "f48bb8f0553d", "f4c6107083ee", "f4ca7a7d81b8",
+  "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02",
+  "f6facd0f94d4", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c", "f7bb3c4cc429",
+  "f7e951976ebb", "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f8b4bc330c27", "f91162c05f2c",
+  "f93d8682a62c", "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0",
+  "fc8dad83444b", "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165",
+  "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6",
+  "ff6b15534dfa", "ffad9e90a63f",
 ];
 const SHIPPED_STYLE_HASHES = [
   "67cccbb2f94703307a50241eba151f3ca893610dec1420f5937d89d883379ae7", // .claude/output-styles/simple-english.md
@@ -3069,97 +3077,97 @@ const SHIPPED_STYLE_HASHES = [
 ];
 // Each file of each skill folder of each version, as the first 12 hex digits of its sha256.
 const SHIPPED_SKILL_FILES = new Set([
-  "02cb1b64b1ff", "02f08897e4aa", "03ed3a126f4a", "04224240fae9", "046b4bd69a6a", "05d3653065ca",
-  "065625e03d08", "06e3d0a6f3e9", "07a726d3f66d", "07b0534b579c", "0805baf6623c", "0810080788be",
-  "0874890cd0f1", "08f18652938e", "09720c455076", "09bfe3619e96", "0a267edd483e", "0aa61c7a7936",
-  "0c5e55c0992d", "0d542e0c8804", "0d56d0088c7f", "0d6363e62136", "0db92e69da50", "0e0a054840cd",
-  "0fc3b1416907", "107ef2245c8b", "112da3383243", "11ded47c9ce4", "12f7ec21a574", "130a0298371e",
-  "13e26ba98361", "1411d7df7d99", "145cccee75b2", "1498815fc390", "14c7d2241281", "14f1e812bff1",
-  "153936d4487f", "15c9055c00d7", "1608ea77fbb6", "17b4fc4f78ef", "17d689ab70e8", "18160a0138c7",
-  "1861a1aab062", "18975ae41e73", "18fd6b0c9de5", "197992c755dd", "1a21370da52e", "1ab606b3e452",
-  "1b21638f0fd2", "1b3116585d80", "1c6cf66f6627", "1cacd144f333", "1d085fd205c5", "1dcf65831760",
-  "1dd71471a341", "1ddd7028b19d", "1f27be8b80e9", "1f99fc001f88", "2091ae71f7ce", "210c730e815b",
-  "210eaecc0536", "2197326faff4", "21a74ee29263", "21dc1125905f", "21e4cd4940cf", "21e78c8a77ba",
-  "21ed7c99fb11", "22ebec5ac4e9", "2317c6b61a0b", "24a42d2b770a", "24ee4d7f72b2", "250ae03c7b01",
-  "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed", "265eea6c1b35", "26da0169afe1",
-  "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671", "29044a3df659", "2aa2836c5c1e",
-  "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2cdb900b74f5", "2e47b8a86a68",
-  "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7", "2f783f62a622", "2fc3597707d8",
-  "3025b10f3f29", "303e1ac457e7", "3138cd268dd7", "3234f201ab18", "339c6c8d94a1", "33adc1f7a3a2",
-  "33da4f9bb104", "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "357b19acc7ef",
-  "35f1799c69a7", "362190c7d3f4", "363003cd9927", "37defe4f29d1", "38347be136da", "3869418a784e",
-  "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565", "397b81639710",
-  "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3d2a723589f9", "3db1f710b0d6", "3dc1d38a2d1f",
-  "3dcde0d10ba7", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "40c87038b5f7",
-  "43780abcf10a", "460429f1d0cf", "4610ff358be2", "4753dc17755c", "47e6b148b606", "47edbdfaf270",
-  "48b1b024c2c2", "48e0d02a8a01", "494426367a30", "498e24fd2c27", "49c727db10a8", "49f073653ac3",
-  "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188", "4b379aff87ce", "4b82bd146e1d",
-  "4d16bbf46b97", "4d405a06b9f1", "4e780c380249", "4e8bc700acb2", "4ea8e05d0f88", "4eb05b2c8948",
-  "4ff23f8943af", "501691487b4a", "505616ebf73d", "51319196939e", "51592b206ae9", "5213f799fe30",
-  "52707e218c63", "52be6f5d9d6c", "530e0dec4408", "54a74498cf5f", "55e690ab981e", "56283668947a",
-  "56285b28b0ff", "5636d8347312", "56500b1f9d2f", "56682ea98d78", "567efd379af6", "56adecdc40af",
-  "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "58052394dde0", "581571c0e4ad", "58220fe7abc8",
-  "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd", "59d788213014", "59fd621b7fb6",
-  "5a0cf93f13f1", "5a175082e135", "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa",
-  "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e", "607561090d61", "60790fbfe2fd", "60ee849849a7",
-  "63c002257ee1", "644457c4c4f7", "64802d14087f", "64b40d73626b", "64cbea818db2", "656c0e16318b",
-  "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5",
-  "67a39557950a", "67bf16323a5b", "68658cb949db", "695fde57b9b0", "6996198844d6", "69f75264b311",
-  "6a729b362d2a", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d", "6dbd73c12d61", "6ecc6b40ff82",
-  "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c", "7293a994851b", "729b2d477965",
-  "72dfec68faf7", "72e73c57d79e", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9",
-  "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "78710487fa9c",
-  "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0",
-  "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "7ecc07226fa9", "81b541672293", "83371582d4b5",
-  "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7",
-  "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2",
-  "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536",
-  "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
-  "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113",
-  "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380",
-  "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "9057c207550f", "905e318d3664", "9205e222bc65",
-  "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51",
-  "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "945d8d523ee7", "95afe21035cb",
-  "962b1e0c01e4", "96aef9d20c46", "96bea201747c", "98244db22d90", "98de7e524fa6", "9a3854be402a",
-  "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2",
-  "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957",
-  "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f",
-  "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb",
-  "a146842ed93c", "a276d8709676", "a3b871663906", "a400b0385c11", "a55f016c046c", "a569989e6a3d",
-  "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3",
-  "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde",
-  "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35",
-  "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a",
-  "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a",
-  "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca",
-  "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40",
-  "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99",
-  "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6",
-  "ba0b853771cb", "ba6dae79b058", "ba8905ab865f", "bac1f91cee19", "bb3666588912", "bbcc356c0af3",
-  "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485",
-  "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f",
-  "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af",
-  "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34",
-  "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47",
-  "c868d9f84181", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63",
-  "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5",
-  "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "d05c001ea9d7", "d08a2652ac14",
-  "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999",
-  "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e",
-  "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e",
-  "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "de4ee1bf5152", "de6975316107",
-  "df4f820d4c63", "df90dba20b66", "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e300129cd44b",
-  "e302d40542bc", "e3115b0fdfb3", "e352480236d7", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed",
-  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e4e3356d4c81", "e514889a77d2", "e581c8501176",
-  "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38",
-  "e821093e54db", "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276",
-  "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31",
-  "f1033e181845", "f1e273f56ce7", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1",
-  "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f80245be8e17", "f851af7a5d62",
-  "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6",
-  "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59",
-  "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a",
-  "ff4e1134091a",
+  "01a31683ac67", "02cb1b64b1ff", "02f08897e4aa", "03ed3a126f4a", "04224240fae9", "046b4bd69a6a",
+  "05d3653065ca", "065625e03d08", "06e3d0a6f3e9", "07a726d3f66d", "07b0534b579c", "0805baf6623c",
+  "0810080788be", "0874890cd0f1", "08f18652938e", "09720c455076", "09bfe3619e96", "0a267edd483e",
+  "0aa61c7a7936", "0c5e55c0992d", "0d542e0c8804", "0d56d0088c7f", "0d6363e62136", "0db92e69da50",
+  "0e0a054840cd", "0fc3b1416907", "107ef2245c8b", "112da3383243", "11ded47c9ce4", "12f7ec21a574",
+  "130a0298371e", "13e26ba98361", "1411d7df7d99", "145cccee75b2", "1498815fc390", "14c7d2241281",
+  "14f1e812bff1", "153936d4487f", "15c9055c00d7", "1608ea77fbb6", "17b4fc4f78ef", "17d689ab70e8",
+  "18160a0138c7", "1861a1aab062", "18975ae41e73", "18fd6b0c9de5", "197992c755dd", "1a21370da52e",
+  "1ab606b3e452", "1b21638f0fd2", "1b3116585d80", "1c6cf66f6627", "1cacd144f333", "1d085fd205c5",
+  "1dcf65831760", "1dd71471a341", "1ddd7028b19d", "1f27be8b80e9", "1f99fc001f88", "2091ae71f7ce",
+  "210c730e815b", "210eaecc0536", "2197326faff4", "21a74ee29263", "21dc1125905f", "21e4cd4940cf",
+  "21e78c8a77ba", "21ed7c99fb11", "22ebec5ac4e9", "2317c6b61a0b", "24a42d2b770a", "24ee4d7f72b2",
+  "250ae03c7b01", "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed", "265eea6c1b35",
+  "26da0169afe1", "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671", "29044a3df659",
+  "2aa2836c5c1e", "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2cdb900b74f5",
+  "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7", "2f783f62a622",
+  "2fc3597707d8", "3025b10f3f29", "303e1ac457e7", "3138cd268dd7", "3234f201ab18", "339c6c8d94a1",
+  "33adc1f7a3a2", "33da4f9bb104", "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5",
+  "357b19acc7ef", "35f1799c69a7", "362190c7d3f4", "363003cd9927", "37defe4f29d1", "38347be136da",
+  "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565",
+  "397b81639710", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3d2a723589f9", "3db1f710b0d6",
+  "3dc1d38a2d1f", "3dcde0d10ba7", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b", "401f65d709ce",
+  "40c87038b5f7", "428f7e481788", "43780abcf10a", "460429f1d0cf", "4610ff358be2", "4753dc17755c",
+  "47e6b148b606", "47edbdfaf270", "48b1b024c2c2", "48e0d02a8a01", "494426367a30", "498e24fd2c27",
+  "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188",
+  "4b379aff87ce", "4b82bd146e1d", "4d16bbf46b97", "4d405a06b9f1", "4e780c380249", "4e8bc700acb2",
+  "4ea8e05d0f88", "4eb05b2c8948", "4ff23f8943af", "501691487b4a", "505616ebf73d", "51319196939e",
+  "51592b206ae9", "5213f799fe30", "52707e218c63", "52be6f5d9d6c", "530e0dec4408", "54a74498cf5f",
+  "55e690ab981e", "56283668947a", "56285b28b0ff", "5636d8347312", "56500b1f9d2f", "56682ea98d78",
+  "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "58052394dde0",
+  "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd",
+  "59d788213014", "59fd621b7fb6", "5a0cf93f13f1", "5a175082e135", "5a35f7d8a2dd", "5a5760e23c48",
+  "5ad8d9a00529", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e", "607561090d61",
+  "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "644457c4c4f7", "64802d14087f", "64b40d73626b",
+  "64cbea818db2", "656c0e16318b", "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75",
+  "66b426f8b45f", "6736c4cf60a5", "67a39557950a", "67bf16323a5b", "68658cb949db", "695fde57b9b0",
+  "6996198844d6", "69f75264b311", "6a729b362d2a", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d",
+  "6dbd73c12d61", "6ecc6b40ff82", "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c",
+  "7293a994851b", "729b2d477965", "72dfec68faf7", "72e73c57d79e", "7322cf8dda42", "73d3d76667f7",
+  "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a",
+  "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c",
+  "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "7ecc07226fa9",
+  "81b541672293", "83371582d4b5", "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8",
+  "850b018a6b22", "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7",
+  "8638974ced71", "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b",
+  "88016418b43b", "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2",
+  "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717",
+  "8be7197e4b7c", "8c438acaf113", "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907",
+  "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670",
+  "9057c207550f", "905e318d3664", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c",
+  "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62",
+  "93f54f13767b", "945d8d523ee7", "95afe21035cb", "962b1e0c01e4", "96aef9d20c46", "96bea201747c",
+  "98244db22d90", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d",
+  "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7",
+  "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e",
+  "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a",
+  "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c", "a276d8709676", "a3b871663906",
+  "a400b0385c11", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7",
+  "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287",
+  "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d",
+  "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65",
+  "accd7fc589ad", "ad0470a25f60", "ae0cb018f48a", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582",
+  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
+  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
+  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
+  "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb",
+  "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f",
+  "bac1f91cee19", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d",
+  "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333",
+  "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c1868455fab3", "c261c03a7ae1",
+  "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c3b3e7d3e1b3", "c4f31e68acdb", "c5b04daf23d1",
+  "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b",
+  "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c95da2868f39", "c99d940b0ccd",
+  "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932",
+  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf32c660c336",
+  "cf3636761d8a", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c",
+  "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad",
+  "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
+  "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "daa421558b66", "dac5d53f88f2", "db143b969b45",
+  "dbf69e95e79c", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4",
+  "e0cdfeffc41a", "e18522629c6a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e352480236d7",
+  "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5",
+  "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
+  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
+  "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
+  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f227c1dad78d",
+  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
+  "f71f31b1151d", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f",
+  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
+  "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7",
+  "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -5445,10 +5453,10 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
-      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --tried "the CLI and the API have no command that makes a token"`,
+      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
     });
   }
   if (flags.to && !QUESTION_TO.includes(flags.to)) fail("bad-flag", `--to must be one of: ${QUESTION_TO.join(", ")}`);
@@ -5458,13 +5466,20 @@ function cmdTicketWait(root, positional, flags) {
     if (ticket.status === "done") fail("already-done", `${ticket.id} is in done/; nothing waits on it`);
     const value = flags.clear ? "" : redact(root, what.replace(/\s+/g, " ").trim());
     setField(root, ticket, "waiting-on", value);
+    // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
+    if (value) recordAttention(root, { event: "asked", kind: "wait", id: ticket.id, text: value, default: splitDefault(value).default });
+    else if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id, ...(what ? { answer: redact(root, what.replace(/\s+/g, " ").trim()), usedDefault: tookDefault(what, splitDefault(ticket.waitingOn).default) } : {}) });
     // What the agent tried with its own tools before the step went to the user. It leaves
     // with the wait, so an old attempt never stands beside a new question.
     const tried = value ? redact(root, oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim()) : "";
     if (tried || ticket.tried) setField(root, ticket, "tried", tried);
-    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(tried ? { tried } : {}), path: ticket.path };
+    // What the work is. The user reads the question cold: the question first, then this
+    // line (C046). It leaves with the wait, as the tried text does.
+    const context = value ? redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim()) : "";
+    if (context || ticket.context) setField(root, ticket, "context", context);
+    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}), path: ticket.path };
     let human = value
-      ? `${ticket.id} waits on the user: ${value}` + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
+      ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
     const free = value ? freeWorkLine(root) : "";
@@ -5485,6 +5500,10 @@ function cmdTicketWait(root, positional, flags) {
     if (value && !/\bdefault:/i.test(value)) {
       warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>". A reversible choice is no wait: take the default and continue.`);
     }
+    // A check-in says what the work is. Said, never refused (C046).
+    if (value && !context) {
+      warnings.push(NO_CONTEXT_WARNING);
+    }
     // A step for the user names what the agent tried first. Said, never refused.
     if (value && !tried) {
       warnings.push(`this wait names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then add --tried "<what you tried and why it failed>".`);
@@ -5496,7 +5515,7 @@ function cmdTicketWait(root, positional, flags) {
     // In cloud mode the wait is also the question itself, sent to whoever can answer it.
     if (value) {
       const to = flags.to || (ADMIN_WORDS.test(value) ? "admin" : "requester");
-      if (outboxAppend(root, { kind: "question", to, ticket: ticket.id, text: value, ...(tried ? { tried } : {}) })) {
+      if (outboxAppend(root, { kind: "question", to, ticket: ticket.id, text: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}) })) {
         body.to = to;
         body.outbox = PATHS.outbox;
         human += `\n  sent to the ${to} through ${PATHS.outbox}`;
@@ -5733,10 +5752,10 @@ function cmdChanges(root, flags = {}) {
   const needsDecision = [
     ...tickets
       .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && !splitDefault(t.waitingOn).default)
-      .map((t) => ({ kind: "ticket", item: t.id, question: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
+      .map((t) => ({ kind: "ticket", item: t.id, question: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}) })),
     ...readQuestions(root)
       .questions.filter((q) => isOpen(q) && !questionDefault(q))
-      .map((q) => ({ kind: "question", item: `Q${q.n}`, question: q.text, ...(q.tried ? { tried: q.tried } : {}) })),
+      .map((q) => ({ kind: "question", item: `Q${q.n}`, question: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}) })),
     ...allTargets(root)
       .filter((t) => t.stop)
       .map((t) => ({ kind: "target", item: t.item, question: t.stop.question })),
@@ -5773,7 +5792,7 @@ function cmdChanges(root, flags = {}) {
   lines.push("");
   lines.push("## Needs your decision");
   if (needsDecision.length) {
-    for (const d of needsDecision) lines.push(`- ${d.item}: ${d.question}${d.tried ? ` (tried: ${d.tried})` : ""}`);
+    for (const d of needsDecision) lines.push(`- ${d.item}: ${d.question}${d.context ? ` (context: ${d.context})` : ""}${d.tried ? ` (tried: ${d.tried})` : ""}`);
   } else {
     lines.push("- (none)");
   }
@@ -5971,7 +5990,9 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     // is what stops a stale `waiting-on` from parking work forever.
     const moved = { ...ticket };
     if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
+    if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id });
     if (ticket.tried) setField(root, moved, "tried", "");
+    if (ticket.context) setField(root, moved, "context", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.
@@ -6244,7 +6265,7 @@ function cmdReport(root, positional, flags) {
   // What needs the user, with what the agent tried first: each open wait of the board.
   const needsUser = tickets
     .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn)
-    .map((t) => ({ item: t.id, on: t.waitingOn, tried: t.tried }));
+    .map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), tried: t.tried }));
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   if (reportedChanges.length) {
@@ -6257,8 +6278,8 @@ function cmdReport(root, positional, flags) {
       "\n  Start your reply with Done: and one line for each of these: what a person can do now, and where to try it. Use no ticket id and no internal name.";
   }
   if (needsUser.length) {
-    human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
-      "\n  Say each of these in your reply, with what you tried.";
+    human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}` + (w.context ? `\n      context: ${w.context}` : "") + `\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
+      "\n  Say each of these in your reply. Put the question first. Then say what the work is, what you tried, and what occurs with no answer.";
   }
   // In cloud mode the reply reaches nobody, so the report goes out the same way a question does.
   if (outboxAppend(root, { kind: "report", ticket, asked, bullets })) {
@@ -6804,7 +6825,12 @@ function openQuestions(root, session, shared = false) {
   return readQuestions(root).questions.filter((q) => isOpen(q) && (q.session === (session || "") || (shared && !q.session)));
 }
 
-const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.default}` : "") + (q.blocksGoal ? " (the goal waits on it)" : "") + (q.session ? `  [session ${q.session}]` : "");
+const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.default}` : "") + (q.blocksGoal ? " (the goal waits on it)" : "") + (q.session ? `  [session ${q.session}]` : "") + (q.context ? `\n  context: ${q.context}` : "");
+
+// A check-in says what the work is, what is asked, and what occurs with no answer (C046).
+// The test for "has context" is the --context flag: the user reads the question cold.
+const NO_CONTEXT_WARNING = `this question has no context. The user reads it cold: say what the work is. Add --context "<what the work is>".`;
+const NO_DEFAULT_WARNING = `this question names no default. Say what occurs with no answer: add --default "<what you do>", or --blocks-goal when the goal waits. A choice that you can undo is no question: take the default and continue.`;
 
 function cmdAsk(root, positional, flags) {
   const session = sessionIdentity();
@@ -6824,6 +6850,7 @@ function cmdAsk(root, positional, flags) {
       q.answer = answer;
       q.answeredAt = new Date().toISOString();
       writeQuestions(root, data);
+      recordAttention(root, { event: "answered", kind: "ask", id: `Q${n}`, asked: q.at, text: q.text, default: questionDefault(q), answer, usedDefault: tookDefault(answer, questionDefault(q)) });
       out({ status: "ok", command: "ask", answered: q }, `Q${n} answered: ${answer}\n  continue the work that waited on it`);
     });
   }
@@ -6834,15 +6861,17 @@ function cmdAsk(root, positional, flags) {
       const cleared = data.questions.filter((q) => isOpen(q) && (n === null ? q.session === (session || "") : q.n === n));
       for (const q of cleared) q.cleared = new Date().toISOString();
       writeQuestions(root, data);
+      for (const q of cleared) recordAttention(root, { event: "closed", kind: "ask", id: `Q${q.n}` });
       out({ status: "ok", command: "ask", cleared: cleared.map((q) => q.n) }, cleared.length ? `cleared ${cleared.map((q) => `Q${q.n}`).join(", ")}` : "no open question to clear");
     });
   }
   const text = oneLine(positional.join(" "), "the question").replace(/\s+/g, " ").trim();
   if (!text) {
-    fail("bad-args", `${FACTORY} ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
+    fail("bad-args", `${FACTORY} ask "<question>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
   }
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
+  const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   withBoardLock(root, () => {
     const data = readQuestions(root);
     // The same question two times is one question (B076).
@@ -6855,6 +6884,7 @@ function cmdAsk(root, positional, flags) {
       n: data.last + 1,
       session: session || "",
       text,
+      ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
       ...(flags["blocks-goal"] && !hasDefault ? { blocksGoal: true } : {}),
@@ -6863,9 +6893,10 @@ function cmdAsk(root, positional, flags) {
     data.last = q.n;
     data.questions.push(q);
     writeQuestions(root, data);
+    recordAttention(root, { event: "asked", kind: "ask", id: `Q${q.n}`, text, default: questionDefault(q) });
     const body = { status: "ok", command: "ask", question: q, path: path.join(HOME, ...QUESTIONS_FILE) };
     let human =
-      `Q${q.n} waits on the user: ${text}` + (tried ? `\n  tried: ${tried}` : "") +
+      `Q${q.n} waits on the user: ${text}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") +
       (q.blocksGoal
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
         : hasDefault
@@ -6877,9 +6908,14 @@ function cmdAsk(root, positional, flags) {
       body.freeWork = free;
       human += `\n  ${free}`;
     }
-    if (!tried) {
-      body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
-      human += `\n  warning: ${body.warning}`;
+    // Said, never refused: no context, no default, nothing tried (C046).
+    const warnings = [];
+    if (!context) warnings.push(NO_CONTEXT_WARNING);
+    if (!hasDefault && !q.blocksGoal) warnings.push(NO_DEFAULT_WARNING);
+    if (!tried) warnings.push(`this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`);
+    if (warnings.length) {
+      body.warning = warnings.join(" ");
+      human += warnings.map((w) => `\n  warning: ${w}`).join("");
     }
     // Three or more decisions are a plan. A list in the chat is hard to answer: the review
     // page has a card for each decision.
@@ -6889,7 +6925,7 @@ function cmdAsk(root, positional, flags) {
       human += `\n  plan: ${body.plan}`;
     }
     const to = flags.to && QUESTION_TO.includes(flags.to) ? flags.to : ADMIN_WORDS.test(text) ? "admin" : "requester";
-    if (outboxAppend(root, { kind: "question", to, question: q.n, text, ...(tried ? { tried } : {}) })) {
+    if (outboxAppend(root, { kind: "question", to, question: q.n, text, ...(context ? { context } : {}), ...(tried ? { tried } : {}) })) {
       body.outbox = PATHS.outbox;
       human += `\n  sent to the ${to} through ${PATHS.outbox}`;
     }
@@ -7502,6 +7538,78 @@ const MEMORY_INDEX_NOTE = "One line per live decision, newest last. Generated: `
 const MEMORY_ARCHIVE_HEAD = "# Memory archive\n\nDecisions that are no longer true: superseded by a newer one, or retired. Generated by `factory memory`. Open one with `factory memory show <id>`.\n";
 const MEMORY_TRY = "# Try it yourself";
 const ENTRY_RE = /^### (D\d{3,}) - (\d{4}-\d{2}-\d{2}) - (.+)$/;
+// The kind of fact a line holds. An entry with no `Type:` line is a decision, so a file from
+// before version 74 stays valid and its index does not change.
+const MEMORY_TYPES = ["correction", "preference", "decision", "rule", "pointer"];
+// A line that no session opened for this many days is a candidate to leave.
+const MEMORY_STALE_DAYS = 30;
+// The limit warning names at most this many candidates.
+const MEMORY_CANDIDATES = 5;
+// Two titles are similar when they share at least this part of the main words of the shorter
+// title, and at least 2 words (or all words, when a title has 1 main word).
+const MEMORY_SIMILAR_SHARE = 0.6;
+// The date each decision was last opened with `memory show`. It is in state/, which git does
+// not track, so a read does not change a tracked file.
+const memoryUseFile = (root) => path.join(root, PATHS.state, "memory-use.json");
+
+/** The `Type:` and `Check again on:` lines that start the text of an entry. */
+function memoryMeta(text) {
+  const meta = { type: "decision", checkOn: null };
+  for (const line of String(text).split("\n")) {
+    const type = line.match(/^Type: ([a-z]+)\s*$/);
+    const check = line.match(/^Check again on: (\d{4}-\d{2}-\d{2})\s*$/);
+    if (type && MEMORY_TYPES.includes(type[1])) meta.type = type[1];
+    else if (check) meta.checkOn = check[1];
+    else break;
+  }
+  return meta;
+}
+
+function memoryUseRead(root) {
+  try {
+    const data = JSON.parse(fs.readFileSync(memoryUseFile(root), "utf8"));
+    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Each live decision with its date of last use, and the two marks of `memory list`.
+ *  A decision that no session opened counts from its own date. */
+function memoryAges(root, entries) {
+  const used = memoryUseRead(root);
+  const now = today();
+  const limit = new Date(Date.now() - MEMORY_STALE_DAYS * 86400000).toISOString().slice(0, 10);
+  return entries.filter((e) => !memoryDead(e)).map((e) => {
+    const opened = /^\d{4}-\d{2}-\d{2}$/.test(used[e.id] || "") ? used[e.id] : null;
+    const lastUsed = opened && opened > e.date ? opened : e.date;
+    return { id: e.id, date: e.date, title: e.title, type: e.type || "decision", checkOn: e.checkOn || null, lastUsed, stale: lastUsed <= limit, checkDue: Boolean(e.checkOn && e.checkOn <= now) };
+  });
+}
+
+const memoryAgeMarks = (a) => [a.checkDue ? `check again: due ${a.checkOn}` : "", a.stale ? `not opened for ${MEMORY_STALE_DAYS} days, last use ${a.lastUsed}` : ""].filter(Boolean);
+
+/** The lines that are candidates to leave: past the check date first, then not opened for 30
+ *  days, the oldest first. The CLI only names them. A person or `memory retire` removes one. */
+function memoryCandidates(root, entries) {
+  const ages = memoryAges(root, entries);
+  const due = ages.filter((a) => a.checkDue).sort((a, b) => a.checkOn.localeCompare(b.checkOn) || a.id.localeCompare(b.id));
+  const stale = ages.filter((a) => a.stale && !a.checkDue).sort((a, b) => a.lastUsed.localeCompare(b.lastUsed) || a.id.localeCompare(b.id));
+  return [...due, ...stale].slice(0, MEMORY_CANDIDATES).map((a) => ({ id: a.id, title: a.title, reason: a.checkDue ? `check date ${a.checkOn} passed` : `not opened since ${a.lastUsed}` }));
+}
+
+/** Live decisions with a title similar to `title`. No model: shared main words only. */
+function memorySimilar(entries, title, skipId) {
+  const words = decisionWords(title);
+  if (!words.length) return [];
+  return entries.filter((e) => !memoryDead(e) && e.id !== skipId).filter((e) => {
+    const other = decisionWords(e.title);
+    const have = new Set(other);
+    const shared = words.filter((w) => wordForms(w).some((f) => have.has(f))).length;
+    const smaller = Math.min(words.length, other.length);
+    return smaller > 0 && shared >= Math.min(2, smaller) && shared / smaller >= MEMORY_SIMILAR_SHARE;
+  });
+}
 
 /** The `# Try it yourself` section of memory.md, or "" when it is missing or holds only the
  *  placeholder lines of the old template. */
@@ -7550,6 +7658,7 @@ function memoryReadDir(root) {
       date: String(data.date || today()).trim(),
       title: String(data.title || file.replace(/^D\d{3,}-?/i, "").replace(/\.md$/i, "").replace(/-/g, " ") || id).trim(),
       text: bodyText,
+      ...memoryMeta(bodyText),
       supersededBy: mark.supersededBy,
       retired: mark.retired,
     });
@@ -7646,6 +7755,7 @@ function memoryParseEntries(body) {
   }
   for (const e of entries) {
     e.text = e.lines.join("\n").trim();
+    Object.assign(e, memoryMeta(e.text));
     e.supersededBy = memoryMark(e.text).supersededBy;
     e.retired = memoryMark(e.text).retired;
     delete e.lines;
@@ -7678,7 +7788,9 @@ function aroundIndex(text) {
 }
 
 function memoryIndexLines(entries) {
-  return entries.filter((e) => !memoryDead(e)).map((e) => `- ${e.id} ${e.date} - ${e.title}`);
+  // The type is a suffix, and a decision has none: the id, the date and the title stay where
+  // each reader of the index expects them, and an old file gives the same index.
+  return entries.filter((e) => !memoryDead(e)).map((e) => `- ${e.id} ${e.date} - ${e.title}${e.type && e.type !== "decision" ? ` [${e.type}]` : ""}`);
 }
 
 function memoryWrite(root, entries, tail, keep = {}) {
@@ -7738,6 +7850,16 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     fail("bad-args", `memory ${supersedes ? "supersede <id>" : "add"} needs a title: ${FACTORY} memory add "<title>" ["<text>"]`, { command: "factory help memory" });
   }
   oneLine(title, "the title");
+  const typeFlag = flags.type === undefined ? null : String(flags.type).toLowerCase();
+  if (typeFlag !== null && !MEMORY_TYPES.includes(typeFlag)) {
+    fail("bad-args", `--type must be one of: ${MEMORY_TYPES.join(", ")}. It was ${JSON.stringify(flags.type)}.`, { command: "factory help memory" });
+  }
+  const checkOn = flags["check-on"] === undefined ? null : String(flags["check-on"]);
+  const checkDate = checkOn !== null && /^\d{4}-\d{2}-\d{2}$/.test(checkOn) ? new Date(`${checkOn}T00:00:00Z`) : null;
+  // 2026-02-30 parses as a date in March: the round trip refuses it.
+  if (checkOn !== null && !(checkDate && !Number.isNaN(checkDate.getTime()) && checkDate.toISOString().slice(0, 10) === checkOn)) {
+    fail("bad-args", `--check-on needs a date as YYYY-MM-DD. It was ${JSON.stringify(checkOn)}.`, { command: "factory help memory" });
+  }
   // Read, change and write under the board lock: 8 parallel adds kept 5 without it (audit C1).
   withBoardLock(root, () => {
     const mem = memoryRequireNew(root);
@@ -7749,8 +7871,17 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
       if (old.retired) fail("already-retired", `${supersedes} is retired`, { command: `factory memory show ${supersedes}` });
     }
     const id = memoryNextId(mem.entries);
-    const text = [rest.join(" ").trim(), supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
+    // A new decision on the same topic keeps the type of the one it replaces.
+    const type = typeFlag || (old ? old.type : null) || "decision";
+    const meta = [type !== "decision" ? `Type: ${type}` : "", checkOn ? `Check again on: ${checkOn}` : ""].filter(Boolean).join("\n");
+    const said = rest.join(" ").trim();
+    // Text of the user that starts as a meta line would change the type or the check date.
+    if (/^(Type|Check again on): /.test(said)) {
+      fail("bad-args", "the text starts with a `Type:` or `Check again on:` line. Use --type and --check-on, or reword that line.", { command: "factory help memory" });
+    }
+    const text = [meta, said, supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
     const mark = memoryMark(text);
+    const similar = memorySimilar(mem.entries, title, supersedes);
     // A line that reads as a heading of this file would forge an entry or cut the file (CLI-M3).
     const heading = text.split("\n").find((l) => ENTRY_RE.test(l) || /^## (Index|Entries)\s*$/.test(l) || l.trim() === MEMORY_TRY);
     if (heading) {
@@ -7759,7 +7890,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     if (mark.supersededBy || mark.retired) {
       fail("bad-args", "the text ends with a line that marks a decision as superseded or retired. Put that line elsewhere in the text.", { command: "factory help memory" });
     }
-    const entry = { id, date: today(), title: title.trim(), text, supersededBy: null, retired: false };
+    const entry = { id, date: today(), title: title.trim(), text, type, checkOn, supersededBy: null, retired: false };
     mem.entries.push(entry);
     if (old) {
       old.supersededBy = id;
@@ -7772,14 +7903,19 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const entryFileAbs = memoryWriteEntryFile(root, entry);
     const entryFileRel = path.relative(root, entryFileAbs).split(path.sep).join("/");
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
-    const warn = count >= MEMORY_INDEX_WARN ? memoryWarn(count) : null;
+    const candidates = count >= MEMORY_INDEX_WARN ? memoryCandidates(root, mem.entries) : [];
+    const warn = count >= MEMORY_INDEX_WARN ? memoryWarn(count, candidates) : null;
+    const similarWarn = similar.length
+      ? `a line with a similar title exists: ${similar.slice(0, 3).map((e) => `${e.id} "${e.title}"`).join(", ")}${similar.length > 3 ? `, and ${similar.length - 3} more` : ""}. ${id} is written. If it is the same fact, keep one: ${FACTORY} memory retire ${id} "same as ${similar[0].id}", or replace the old line with ${FACTORY} memory supersede ${similar[0].id}.`
+      : null;
     // A decision such as "no GitHub Actions" leaves a CI ticket open unless somebody looks.
     const naming = ticketsNaming(root, decisionWords(title));
     const hint = `These open tickets name the same thing. Check each one against the decision before other work. Cancel or change the ones that the decision removes: ${FACTORY} ticket move <id> cancelled, with the reason in the ticket.`;
     out(
-      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn } : {}),
+      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), type, checkOn, supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn, candidates } : {}),
+        ...(similarWarn ? { similar: similar.map((e) => ({ id: e.id, title: e.title })), similarWarning: similarWarn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
-      `${id}  ${title.trim()}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") +
+      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
         (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : ""),
     );
   });
@@ -7868,9 +8004,11 @@ function ticketsNaming(root, words) {
   });
 }
 
-function memoryWarn(count) {
+function memoryWarn(count, candidates = []) {
   const where = count >= MEMORY_INDEX_TARGET ? `the index has ${count} lines, at or above the target of ${MEMORY_INDEX_TARGET}` : `the index has ${count} lines; the target is ${MEMORY_INDEX_TARGET}`;
-  return `${where}. Remove decisions that are no longer true: ${FACTORY} memory retire <id> "<why>"`;
+  // The CLI names candidates and removes nothing: a person or `memory retire` removes a line.
+  const named = candidates.length ? ` Candidates to leave: ${candidates.map((c) => `${c.id} (${c.reason})`).join(", ")}. Open each one first. No command removes a line by itself.` : "";
+  return `${where}. Remove decisions that are no longer true: ${FACTORY} memory retire <id> "<why>"${named}`;
 }
 
 /** Take a decision out of the index when it is no longer true and no new decision replaces
@@ -7913,15 +8051,33 @@ function cmdMemoryShow(root, positional) {
   const mem = memoryRequireNew(root);
   const e = mem.entries.find((x) => x.id === id);
   if (!e) fail("no-such-entry", `no memory entry ${id || "(none given)"}`, { command: "factory memory list" });
-  out({ status: "ok", command: "memory show", ...e }, `${e.id} - ${e.date} - ${e.title}\n\n${e.text}`);
+  // Record the date of use. A project that cannot be written still shows the entry.
+  if (!memoryDead(e)) {
+    try {
+      const used = memoryUseRead(root);
+      if (used[e.id] !== today()) {
+        used[e.id] = today();
+        fs.mkdirSync(path.dirname(memoryUseFile(root)), { recursive: true });
+        fs.writeFileSync(memoryUseFile(root), JSON.stringify(used, null, 1) + "\n");
+      }
+    } catch {}
+  }
+  out({ status: "ok", command: "memory show", ...e, type: e.type || "decision", checkOn: e.checkOn || null, lastUsed: memoryDead(e) ? null : today() }, `${e.id} - ${e.date} - ${e.title}\n\n${e.text}`);
 }
 
 function cmdMemoryList(root) {
   const mem = memoryRequireNew(root);
-  const live = mem.entries.filter((e) => !memoryDead(e));
+  const ages = memoryAges(root, mem.entries);
+  const lines = memoryIndexLines(mem.entries).map((line, i) => {
+    const marks = memoryAgeMarks(ages[i]);
+    return marks.length ? `${line}  (${marks.join("; ")})` : line;
+  });
+  const due = ages.filter((a) => a.checkDue).length;
+  const stale = ages.filter((a) => a.stale).length;
   out(
-    { status: "ok", command: "memory list", index: live.map(({ id, date, title }) => ({ id, date, title })), count: live.length, target: MEMORY_INDEX_TARGET, entries: mem.entries.length },
-    (live.length ? memoryIndexLines(mem.entries).join("\n") : "(no decisions yet)") + `\n\n  ${live.length} of a target of ${MEMORY_INDEX_TARGET} index lines, ${mem.entries.length} entries in all`,
+    { status: "ok", command: "memory list", index: ages, count: ages.length, target: MEMORY_INDEX_TARGET, entries: mem.entries.length, checkDue: due, stale },
+    (ages.length ? lines.join("\n") : "(no decisions yet)") + `\n\n  ${ages.length} of a target of ${MEMORY_INDEX_TARGET} index lines, ${mem.entries.length} entries in all` +
+      (due || stale ? `\n  ${due} past the check date, ${stale} not opened for ${MEMORY_STALE_DAYS} days. Open each one: ${FACTORY} memory show <id>. Retire the ones that are no longer true.` : ""),
   );
 }
 
@@ -8327,7 +8483,7 @@ function nextAnswer(root, flags) {
     }
     const asking = targets.filter((t) => t.stop);
     for (const t of asking) waiting.push({ id: t.item, waitingOn: t.stop.question, target: true });
-    for (const q of asked) waiting.push({ id: `Q${q.n}`, waitingOn: q.text, ...(q.tried ? { tried: q.tried } : {}), question: true });
+    for (const q of asked) waiting.push({ id: `Q${q.n}`, waitingOn: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), question: true });
     // No open work at all is not a dead end: it means the work has not been written
     // down yet. Say so, and say what to do about it.
     if (!open.length && !asking.length && !asked.length) {
@@ -8389,7 +8545,7 @@ function nextAnswer(root, flags) {
       const t = g.first;
       parts.push(
         g.items.length === 1
-          ? `${t.id} waits on you: ${t.waitingOn}` + (t.tried ? ` (tried: ${t.tried})` : "")
+          ? `${t.id} waits on you: ${t.waitingOn}` + (t.context ? ` (context: ${t.context})` : "") + (t.tried ? ` (tried: ${t.tried})` : "")
           : `1 answer frees ${g.items.length} tickets (${g.items.join(", ")}): ${g.on}`,
       );
     }
@@ -8402,7 +8558,7 @@ function nextAnswer(root, flags) {
         action: "stop",
         item: null,
         reason,
-        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}), ...(t.target ? { kind: "target" } : {}), ...(t.question ? { kind: "question" } : {}), ...(!t.target && !t.question && splitDefault(t.waitingOn).default ? { default: true } : {}) })) } : {}),
+        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}), ...(t.target ? { kind: "target" } : {}), ...(t.question ? { kind: "question" } : {}), ...(!t.target && !t.question && splitDefault(t.waitingOn).default ? { default: true } : {}) })) } : {}),
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
@@ -8543,7 +8699,7 @@ function nextAnswer(root, flags) {
       // How many todo tickets are free for this asker. The stop engine weighs it against the
       // background jobs that run: each job can hold one ticket, the rest is unstarted work.
       ready: handout.filter((t) => t.status === "todo" && !outside(t)).length,
-      ...(asked.length ? { questions: asked.map((q) => ({ n: q.n, text: q.text, ...(q.default ? { default: q.default } : {}) })) } : {}),
+      ...(asked.length ? { questions: asked.map((q) => ({ n: q.n, text: q.text, ...(q.context ? { context: q.context } : {}), ...(q.default ? { default: q.default } : {}) })) } : {}),
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
       ...(freedFrom ? { freedFrom } : {}),
       ...(handoff ? { handoff } : {}),
@@ -8619,6 +8775,167 @@ function blockerNumbers(root, waiting, limited) {
   };
 }
 
+// ─────────────────────────────────────────── attention: what the questions cost the user (F122)
+
+// Each question to the user leaves 2 lines in one append-only file: one when it is asked, one
+// when it is answered. The file is local state, like questions.json: it holds question text,
+// and an append-only file that each worktree writes does not merge. Each line is JSON:
+//   { at, event: "asked", kind: "ask"|"wait"|"review", id, text, default? }
+//   { at, event: "answered", kind, id, answer?, usedDefault?, asked?, questions?: [{ text, usedDefault }] }
+//   { at, event: "closed", kind, id }      - the question left with no answer
+const ATTENTION_FILE = ["state", "attention.jsonl"];
+const ATTENTION_DAYS = 7;
+
+/** The time now. FACTORY_NOW sets it, so that a test gets exact numbers. */
+function attentionNow() {
+  const set = Date.parse(process.env.FACTORY_NOW || "");
+  return Number.isFinite(set) ? set : Date.now();
+}
+
+/** One line in the attention file. A failed write never stops the command. */
+function recordAttention(root, entry) {
+  if (!root) return;
+  try {
+    const file = path.join(root, HOME, ...ATTENTION_FILE);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, JSON.stringify({ at: new Date(attentionNow()).toISOString(), ...entry }) + "\n");
+  } catch {}
+}
+
+/** True when the answer is the recorded default: the same words, or the word "default". */
+function tookDefault(answer, dflt) {
+  const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "").trim();
+  if (!norm(dflt) || !norm(answer)) return false;
+  return norm(answer) === norm(dflt) || ["default", "the default", "take the default"].includes(norm(answer));
+}
+
+/** The answered questions in the feedback of a plan review. An answer line that ends with
+ *  "(your recommendation)" is the default. */
+function reviewAnswers(feedback) {
+  const found = [];
+  let title = null;
+  for (const line of String(feedback || "").split(/\r?\n/)) {
+    const head = line.match(/^#{1,6}\s+Q\d+[.:]\s*(.+?)(?:\s*\(lines? [^)]*\))?\s*$/);
+    const answer = line.match(/^Answer:\s*(.*)$/);
+    if (head) title = head[1];
+    else if (answer && title !== null) {
+      found.push({ text: title, usedDefault: /\(your recommendation\)\s*$/.test(answer[1]) });
+      title = null;
+    } else if (/^#{1,6}\s/.test(line)) title = null;
+  }
+  return found;
+}
+
+/** The end of a plan review: an answer, or a page that closed with no answer. */
+function reviewAttention(root, id, review) {
+  if (!review || review.decision === "dismissed") return recordAttention(root, { event: "closed", kind: "review", id });
+  recordAttention(root, { event: "answered", kind: "review", id, ...(typeof review.at === "string" ? { at: review.at } : {}), questions: reviewAnswers(review.feedback) });
+}
+
+/** The topic of a question: for a plan question, the title before the first colon. For each
+ *  other question, and for a plan title with no colon, the first 3 words. */
+function questionTopic(kind, text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  const colon = t.indexOf(":");
+  const head = kind === "review" && colon > 0 ? t.slice(0, colon) : t.split(" ").slice(0, 3).join(" ");
+  return head.replace(/[?.!,;:]+$/, "").trim();
+}
+
+/** The cost of the questions in the last 7 days, read from the attention file. Work facts
+ *  only: it counts minutes that passed, and it estimates nothing. */
+function attentionNumbers(root) {
+  const now = attentionNow();
+  const from = now - ATTENTION_DAYS * 86_400_000;
+  let raw = "";
+  try {
+    raw = fs.readFileSync(path.join(root, HOME, ...ATTENTION_FILE), "utf8");
+  } catch {}
+  const events = raw.split("\n").flatMap((line) => {
+    try {
+      const e = JSON.parse(line);
+      const t = Date.parse(e.at);
+      return e && e.kind && e.id && Number.isFinite(t) && t <= now ? [{ ...e, t }] : [];
+    } catch {
+      return [];
+    }
+  }).map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
+
+  // Pair each asked line with the next answered or closed line of the same question.
+  const open = new Map();
+  const waits = [];
+  for (const e of events) {
+    const key = `${e.kind}:${e.id}`;
+    let w = open.get(key);
+    if (e.event === "asked") {
+      // A question asked again while it is open is the same wait.
+      if (w) Object.assign(w, { text: e.text || w.text, default: e.default || "" });
+      else {
+        w = { kind: e.kind, text: e.text || "", default: e.default || "", asked: e.t, end: null, answers: null };
+        open.set(key, w);
+        waits.push(w);
+      }
+      continue;
+    }
+    if (e.event !== "answered" && e.event !== "closed") continue;
+    if (!w) {
+      // A question from before this file: its answer line carries the asked time.
+      const asked = Date.parse(e.asked);
+      if (e.event !== "answered" || !Number.isFinite(asked) || asked > e.t) continue;
+      w = { kind: e.kind, text: e.text || "", default: e.default || "", asked, end: null, answers: null };
+      waits.push(w);
+    }
+    open.delete(key);
+    w.end = e.t;
+    if (e.event === "answered") {
+      const mark = (v) => (typeof v === "boolean" ? v : null);
+      w.answers = e.kind === "review" && Array.isArray(e.questions) && e.questions.length
+        ? e.questions.map((q) => ({ text: String(q.text || ""), usedDefault: mark(q.usedDefault) }))
+        : [{ text: w.text, usedDefault: mark(e.usedDefault) }];
+    }
+  }
+
+  const recent = waits.filter((w) => (w.end ?? now) >= from);
+  const answered = recent.filter((w) => w.answers);
+  // Blocked time: the minutes with 1 or more open waits. An ask with a default holds no work.
+  const spans = recent
+    .filter((w) => w.kind !== "ask" || !w.default)
+    .map((w) => [Math.max(w.asked, from), w.end ?? now])
+    .sort((a, b) => a[0] - b[0]);
+  let blockedMs = 0;
+  let reach = -Infinity;
+  for (const [start, end] of spans) {
+    if (end > reach) blockedMs += end - Math.max(start, reach);
+    reach = Math.max(reach, end);
+  }
+  const times = answered.map((w) => w.end - w.asked).sort((a, b) => a - b);
+  const mid = times.length >> 1;
+  const medianMs = !times.length ? null : times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2;
+  const marks = answered.flatMap((w) => w.answers).filter((a) => a.usedDefault !== null);
+  const defaults = marks.filter((a) => a.usedDefault).length;
+
+  // A topic where the last 3 answers were the default, with the last one in the 7 days.
+  const topics = new Map();
+  for (const w of waits.filter((x) => x.answers).sort((a, b) => a.end - b.end)) {
+    for (const a of w.answers) {
+      const topic = questionTopic(w.kind, a.text);
+      if (a.usedDefault === null || !topic) continue;
+      const seen = topics.get(topic.toLowerCase()) || { topic, run: 0, last: 0 };
+      topics.set(topic.toLowerCase(), { topic, run: a.usedDefault ? seen.run + 1 : 0, last: w.end });
+    }
+  }
+  return {
+    days: ATTENTION_DAYS,
+    questions: recent.reduce((n, w) => n + (w.answers ? w.answers.length : 1), 0),
+    answered: answered.reduce((n, w) => n + w.answers.length, 0),
+    blockedMinutes: Math.round(blockedMs / 60_000),
+    medianAnswerMinutes: medianMs === null ? null : Math.round(medianMs / 60_000),
+    defaultAnswers: defaults,
+    comparedAnswers: marks.length,
+    defaultShare: marks.length ? Math.round((defaults / marks.length) * 100) / 100 : null,
+    defaultTopics: [...topics.values()].filter((t) => t.run >= 3 && t.last >= from).map((t) => ({ topic: t.topic, times: t.run })).sort((a, b) => b.times - a.times || a.topic.localeCompare(b.topic)),
+  };
+}
+
 /** What makes this install differ from the harness, said by status and next: hooks that no
  *  version shipped (review 2d.3), an agreement that update keeps at an old version because it
  *  holds lines of the project (UPD-H2), and git hooks that git does not run (UPD-L6). */
@@ -8658,9 +8975,9 @@ function cmdStatus(root) {
   const { open, inProgress, milestones } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
   const waiting = [
-    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
+    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}) })),
     ...allTargets(root).filter((t) => t.stop).map((t) => ({ item: t.item, on: t.stop.question, kind: "target" })),
-    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null })),
+    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null })),
   ];
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
@@ -8685,7 +9002,7 @@ function cmdStatus(root) {
     ...(waiting.length
       ? waitGroups.map((g) =>
           g.items.length === 1
-            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
+            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.context ? `\n           context: ${g.first.context}` : "") + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
             : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
       : ["    nothing"]),
   );
@@ -8715,9 +9032,22 @@ function cmdStatus(root) {
     `    targets:${blockers.targets.length ? "" : " none"}`,
     ...blockers.targets.map((t) => `      ${t.item.padEnd(6)} ${t.state}  best ${t.best ?? "-"} of ${t.threshold}, ${t.runs} run${t.runs === 1 ? "" : "s"}`),
   );
+  const attention = attentionNumbers(root);
+  if (!attention.questions) lines.push(`  attention, last ${attention.days} days: no question records`);
+  else {
+    lines.push(
+      `  attention, last ${attention.days} days:`,
+      `    blocked on the user: ${attention.blockedMinutes} min`,
+      `    median time to an answer: ${attention.medianAnswerMinutes === null ? "no answer yet" : `${attention.medianAnswerMinutes} min`}`,
+      `    questions: ${attention.questions}, ${attention.answered} answered`,
+      `    answered with the default: ${attention.comparedAnswers ? `${attention.defaultAnswers} of ${attention.comparedAnswers} answers (${Math.round(attention.defaultShare * 100)}%)` : "no answer to compare"}`,
+      `    default taken 3 times in sequence:${attention.defaultTopics.length ? "" : " no topic"}`,
+      ...attention.defaultTopics.map((t) => `      ${t.topic} - ${t.times} times`),
+    );
+  }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -10073,7 +10403,7 @@ function findPlannotatorBin(flags) {
   return null;
 }
 
-async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
+async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
   fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
   const plain = plainQuestions(files);
   if (plain) {
@@ -10145,11 +10475,12 @@ async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, po
     if (poller) clearInterval(poller);
     if (readyTimer) clearInterval(readyTimer);
     cleanupState();
+    const normalized = review ? normalizeReview(review) : null;
+    reviewAttention(root, relPlan, normalized);
     if (killChild) {
       try { child.kill("SIGTERM"); } catch {}
     }
     if (review) {
-      const normalized = normalizeReview(review);
       try { fs.writeFileSync(reviewFile, JSON.stringify(normalized, null, 2) + "\n"); } catch {}
       process.stdout.write(JSON.stringify(normalized) + "\n");
       if (!flags["no-open"] && normalized.decision !== "dismissed") closeReviewTab(port);
@@ -10265,9 +10596,12 @@ async function cmdReview(positional, flags) {
   const stateDir = root ? path.join(root, HOME, "state") : null;
   const reviewStateFile = stateDir ? path.join(stateDir, "review.json") : null;
 
+  // F122: the review waits on the user from here to its answer.
+  recordAttention(root, { at: startedAt, event: "asked", kind: "review", id: relPlan, text: title });
   const plannotatorBin = findPlannotatorBin(flags);
   if (plannotatorBin) {
     return runPlannotatorReview({
+      root,
       bin: plannotatorBin,
       files,
       title,
@@ -10302,6 +10636,7 @@ async function cmdReview(positional, flags) {
     done = true;
     if (poller) clearInterval(poller);
     cleanupState();
+    reviewAttention(root, relPlan, review);
     if (review) {
       process.stdout.write(JSON.stringify(review) + "\n");
       if (!flags["no-open"]) closeReviewTab(port);
@@ -10638,10 +10973,10 @@ const HELP = {
       "Shorthand for `factory ticket done <id>`. Appends or updates the ticket in .factory/changes.json (and regenerates .factory/changes.md) with status inferred from --where (live when matching live or http(s)://, blocked when matching blocked, else built) unless --status is passed explicitly.",
   },
   memory: {
-    usage: 'factory memory add "<title>" ["<text>"] | supersede <id> "<title>" ["<text>"] | retire <id> "<why>" | show <id> | list | index',
+    usage: 'factory memory add "<title>" ["<text>"] [--type correction|preference|decision|rule|pointer] [--check-on <YYYY-MM-DD>] | supersede <id> "<title>" ["<text>"] [--type <type>] [--check-on <date>] | retire <id> "<why>" | show <id> | list | index',
     summary: "The decisions file with an index a session reads and entries it opens by id. add writes a decision; supersede replaces one; retire removes one that is no longer true.",
     detail:
-      ".factory/memory.md has two parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. An older `# Try it yourself` section at the end is never touched: its place is now .factory/verify.md. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and always writes: 120 lines is a target, not a refusal, because a file every session reads must stay short and a decision must never be lost. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. add refuses on a file in the shape before version 14 (dated bullets) and says how to convert it. add and supersede then list each open ticket (todo, in-progress, in-review, blocked) whose title or body has every main word of the new title, as whole words in the singular or the plural, without stop words such as no, not, the or remove. Check each one against the decision, and cancel or change the ones that it removes. With no match nothing more is printed.",
+      ".factory/memory.md has two parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. An older `# Try it yourself` section at the end is never touched: its place is now .factory/verify.md. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and always writes: 120 lines is a target, not a refusal, because a file every session reads must stay short and a decision must never be lost. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. add refuses on a file in the shape before version 14 (dated bullets) and says how to convert it. add and supersede then list each open ticket (todo, in-progress, in-review, blocked) whose title or body has every main word of the new title, as whole words in the singular or the plural, without stop words such as no, not, the or remove. Check each one against the decision, and cancel or change the ones that it removes. With no match nothing more is printed. Save: a correction of the user (on the second time), a preference, a decision that the code does not show, a rule that a test proved, a pointer to outside information. Do not save: what the code or git records, release notes, one-time state, a single case (save the rule), a procedure with steps (that is a skill). --type says which kind of fact the line is: correction, preference, decision, rule or pointer. Without it the type is decision, and supersede keeps the type of the old line. The entry holds it as a first line `Type: <type>`, and the index line ends with `[<type>]` for each type other than decision. --check-on <YYYY-MM-DD> writes a first line `Check again on: <date>` for a fact that can go out of date. add and supersede warn when a live line has a similar title, name its id and still write: the titles share 2 main words or more, and 60% or more of the main words of the shorter title. show records the date of use in .factory/state/memory-use.json, which git does not track. list marks a line that is at or past its check date, and a line that no session opened for 30 days; a line that was never opened counts from its own date. The warning from 100 lines names at most 5 candidates to leave: the lines past their check date first, then the lines not opened for 30 days, the oldest first. The CLI only names them: a line leaves the index only through supersede or retire.",
   },
   brief: {
     usage: 'factory brief\nfactory brief set "<the request, one need for each line>" | --file <path> [--force]\nfactory brief add "<the user\'s words>"\nfactory brief outside',
@@ -10680,16 +11015,16 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. A plain next first puts the in-progress tickets of a session with no sign of life for 3 days back in todo, with their waits, and names them on stderr; --peek moves nothing. Waits with the same words show as one line: 1 answer frees N tickets. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
   },
   ask: {
-    usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
+    usage: 'factory ask "<question>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
-      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question.From the third open question of a session, ask prints a plan line: put the questions in one plan as :::question blocks and open it with factory review, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
+      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question.From the third open question of a session, ask prints a plan line: put the questions in one plan as :::question blocks and open it with factory review, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. --context says what the work is, in one line: the user reads the question cold. It stays with the question, and ask --list, status, next and the wait line of the stop hook show it after the question. ask warns, and still records the question, when there is no --context, and when the question has no default and no --blocks-goal: a check-in says what the work is, what is asked, and what occurs with no answer. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
   },
   status: {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. Reads only.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). It gives no time estimate. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket.",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). It gives no time estimate. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket. The block `attention, last 7 days:` shows what the questions cost the user: the minutes that agents were blocked on the user, the median time to an answer, the number of questions with the number answered, and the share answered with the default. These are work facts, not an estimate. They come from .factory/state/attention.jsonl: ask, ticket wait and review each add one line when a question is asked and one line when it is answered. The file is local state and git ignores it. Blocked minutes are the minutes with 1 or more open waits; an ask with a default holds no work and adds none. A plan review counts each answered question of its feedback, or 1 question when the feedback has none. An answer is the default when it has the same words as the recorded default, or is the word `default`, or, in a plan review, when its answer line ends with `(your recommendation)`. A ticket wait has an answer only with `ticket wait <id> --clear \"<the answer>\"`; without it, the wait counts for the time and not for the share. The block also lists each topic where the last 3 answers were the default and the last one is in the 7 days. The topic of a plan question is its title before the first colon; the topic of each other question is its first 3 words. The list only proposes a standing decision: it changes nothing. With no record in the 7 days, the block is one line. --json returns the same numbers as attention (days, questions, answered, blockedMinutes, medianAnswerMinutes or null, defaultAnswers, comparedAnswers, defaultShare from 0 to 1 or null, defaultTopics).",
   },
   size: {
     usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
@@ -10710,10 +11045,10 @@ const HELP = {
       "limited frees each in-progress and in-review ticket of the session at once - no 30-minute wait - and writes a `## Hand-off` section into each: the time, the reset time, the note and the changed files from git status. The session is the one running the command, or --session. --until is the reset time, as an ISO time or epoch seconds. next gives a freed ticket to another session with its hand-off note, and that session takes it with ticket move <id> in-progress. When the limited session asks for work again, a ticket another session took is held there, so it gets other free work. The host hooks run this command: Claude Code's StopFailure hook on rate_limit and the Codex Stop hook. status lists the sessions at a usage limit.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--tried "<what you tried>"] [--to requester|admin] | --clear\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin] | --clear ["<the answer>"]\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
     summary: "Create, list, show, move, close, release, own, and record checks and evidence on tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. --context records, in the ticket's `context:` field, what the work is, in one line: the user reads the question cold. status, next, report and the wait line of the stop hook show it after the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>`, when there is no --context and when there is no --tried, and it always records the wait. `wait <id> --clear \"<the answer>\"` records what the user answered, for the attention numbers of status. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
