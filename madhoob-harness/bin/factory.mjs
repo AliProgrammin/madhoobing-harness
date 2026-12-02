@@ -246,7 +246,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1454,6 +1454,8 @@ function readTickets(root) {
         waitingOn: String(data["waiting-on"] || "").trim(),
         // What the agent tried before the step went to the user: `ticket wait --tried`.
         tried: String(data.tried || "").trim(),
+        // What the work is, said with the question: `ticket wait --context` (C046).
+        context: String(data.context || "").trim(),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.
@@ -5445,10 +5447,10 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
-      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --tried "the CLI and the API have no command that makes a token"`,
+      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
     });
   }
   if (flags.to && !QUESTION_TO.includes(flags.to)) fail("bad-flag", `--to must be one of: ${QUESTION_TO.join(", ")}`);
@@ -5465,9 +5467,13 @@ function cmdTicketWait(root, positional, flags) {
     // with the wait, so an old attempt never stands beside a new question.
     const tried = value ? redact(root, oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim()) : "";
     if (tried || ticket.tried) setField(root, ticket, "tried", tried);
-    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(tried ? { tried } : {}), path: ticket.path };
+    // What the work is. The user reads the question cold: the question first, then this
+    // line (C046). It leaves with the wait, as the tried text does.
+    const context = value ? redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim()) : "";
+    if (context || ticket.context) setField(root, ticket, "context", context);
+    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}), path: ticket.path };
     let human = value
-      ? `${ticket.id} waits on the user: ${value}` + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
+      ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
     const free = value ? freeWorkLine(root) : "";
@@ -5488,6 +5494,10 @@ function cmdTicketWait(root, positional, flags) {
     if (value && !/\bdefault:/i.test(value)) {
       warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>". A reversible choice is no wait: take the default and continue.`);
     }
+    // A check-in says what the work is. Said, never refused (C046).
+    if (value && !context) {
+      warnings.push(NO_CONTEXT_WARNING);
+    }
     // A step for the user names what the agent tried first. Said, never refused.
     if (value && !tried) {
       warnings.push(`this wait names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then add --tried "<what you tried and why it failed>".`);
@@ -5499,7 +5509,7 @@ function cmdTicketWait(root, positional, flags) {
     // In cloud mode the wait is also the question itself, sent to whoever can answer it.
     if (value) {
       const to = flags.to || (ADMIN_WORDS.test(value) ? "admin" : "requester");
-      if (outboxAppend(root, { kind: "question", to, ticket: ticket.id, text: value, ...(tried ? { tried } : {}) })) {
+      if (outboxAppend(root, { kind: "question", to, ticket: ticket.id, text: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}) })) {
         body.to = to;
         body.outbox = PATHS.outbox;
         human += `\n  sent to the ${to} through ${PATHS.outbox}`;
@@ -5736,10 +5746,10 @@ function cmdChanges(root, flags = {}) {
   const needsDecision = [
     ...tickets
       .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && !splitDefault(t.waitingOn).default)
-      .map((t) => ({ kind: "ticket", item: t.id, question: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
+      .map((t) => ({ kind: "ticket", item: t.id, question: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}) })),
     ...readQuestions(root)
       .questions.filter((q) => isOpen(q) && !questionDefault(q))
-      .map((q) => ({ kind: "question", item: `Q${q.n}`, question: q.text, ...(q.tried ? { tried: q.tried } : {}) })),
+      .map((q) => ({ kind: "question", item: `Q${q.n}`, question: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}) })),
     ...allTargets(root)
       .filter((t) => t.stop)
       .map((t) => ({ kind: "target", item: t.item, question: t.stop.question })),
@@ -5776,7 +5786,7 @@ function cmdChanges(root, flags = {}) {
   lines.push("");
   lines.push("## Needs your decision");
   if (needsDecision.length) {
-    for (const d of needsDecision) lines.push(`- ${d.item}: ${d.question}${d.tried ? ` (tried: ${d.tried})` : ""}`);
+    for (const d of needsDecision) lines.push(`- ${d.item}: ${d.question}${d.context ? ` (context: ${d.context})` : ""}${d.tried ? ` (tried: ${d.tried})` : ""}`);
   } else {
     lines.push("- (none)");
   }
@@ -5976,6 +5986,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
     if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id });
     if (ticket.tried) setField(root, moved, "tried", "");
+    if (ticket.context) setField(root, moved, "context", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.
@@ -6248,7 +6259,7 @@ function cmdReport(root, positional, flags) {
   // What needs the user, with what the agent tried first: each open wait of the board.
   const needsUser = tickets
     .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn)
-    .map((t) => ({ item: t.id, on: t.waitingOn, tried: t.tried }));
+    .map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), tried: t.tried }));
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   if (reportedChanges.length) {
@@ -6261,8 +6272,8 @@ function cmdReport(root, positional, flags) {
       "\n  Start your reply with Done: and one line for each of these: what a person can do now, and where to try it. Use no ticket id and no internal name.";
   }
   if (needsUser.length) {
-    human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
-      "\n  Say each of these in your reply, with what you tried.";
+    human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}` + (w.context ? `\n      context: ${w.context}` : "") + `\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
+      "\n  Say each of these in your reply. Put the question first. Then say what the work is, what you tried, and what occurs with no answer.";
   }
   // In cloud mode the reply reaches nobody, so the report goes out the same way a question does.
   if (outboxAppend(root, { kind: "report", ticket, asked, bullets })) {
@@ -6808,7 +6819,12 @@ function openQuestions(root, session, shared = false) {
   return readQuestions(root).questions.filter((q) => isOpen(q) && (q.session === (session || "") || (shared && !q.session)));
 }
 
-const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.default}` : "") + (q.blocksGoal ? " (the goal waits on it)" : "") + (q.session ? `  [session ${q.session}]` : "");
+const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.default}` : "") + (q.blocksGoal ? " (the goal waits on it)" : "") + (q.session ? `  [session ${q.session}]` : "") + (q.context ? `\n  context: ${q.context}` : "");
+
+// A check-in says what the work is, what is asked, and what occurs with no answer (C046).
+// The test for "has context" is the --context flag: the user reads the question cold.
+const NO_CONTEXT_WARNING = `this question has no context. The user reads it cold: say what the work is. Add --context "<what the work is>".`;
+const NO_DEFAULT_WARNING = `this question names no default. Say what occurs with no answer: add --default "<what you do>", or --blocks-goal when the goal waits. A choice that you can undo is no question: take the default and continue.`;
 
 function cmdAsk(root, positional, flags) {
   const session = sessionIdentity();
@@ -6845,10 +6861,11 @@ function cmdAsk(root, positional, flags) {
   }
   const text = oneLine(positional.join(" "), "the question").replace(/\s+/g, " ").trim();
   if (!text) {
-    fail("bad-args", `${FACTORY} ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
+    fail("bad-args", `${FACTORY} ask "<question>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
   }
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
+  const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   withBoardLock(root, () => {
     const data = readQuestions(root);
     // The same question two times is one question (B076).
@@ -6861,6 +6878,7 @@ function cmdAsk(root, positional, flags) {
       n: data.last + 1,
       session: session || "",
       text,
+      ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
       ...(flags["blocks-goal"] && !hasDefault ? { blocksGoal: true } : {}),
@@ -6872,7 +6890,7 @@ function cmdAsk(root, positional, flags) {
     recordAttention(root, { event: "asked", kind: "ask", id: `Q${q.n}`, text, default: questionDefault(q) });
     const body = { status: "ok", command: "ask", question: q, path: path.join(HOME, ...QUESTIONS_FILE) };
     let human =
-      `Q${q.n} waits on the user: ${text}` + (tried ? `\n  tried: ${tried}` : "") +
+      `Q${q.n} waits on the user: ${text}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") +
       (q.blocksGoal
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
         : hasDefault
@@ -6884,9 +6902,14 @@ function cmdAsk(root, positional, flags) {
       body.freeWork = free;
       human += `\n  ${free}`;
     }
-    if (!tried) {
-      body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
-      human += `\n  warning: ${body.warning}`;
+    // Said, never refused: no context, no default, nothing tried (C046).
+    const warnings = [];
+    if (!context) warnings.push(NO_CONTEXT_WARNING);
+    if (!hasDefault && !q.blocksGoal) warnings.push(NO_DEFAULT_WARNING);
+    if (!tried) warnings.push(`this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`);
+    if (warnings.length) {
+      body.warning = warnings.join(" ");
+      human += warnings.map((w) => `\n  warning: ${w}`).join("");
     }
     // Three or more decisions are a plan. A list in the chat is hard to answer: the review
     // page has a card for each decision.
@@ -6896,7 +6919,7 @@ function cmdAsk(root, positional, flags) {
       human += `\n  plan: ${body.plan}`;
     }
     const to = flags.to && QUESTION_TO.includes(flags.to) ? flags.to : ADMIN_WORDS.test(text) ? "admin" : "requester";
-    if (outboxAppend(root, { kind: "question", to, question: q.n, text, ...(tried ? { tried } : {}) })) {
+    if (outboxAppend(root, { kind: "question", to, question: q.n, text, ...(context ? { context } : {}), ...(tried ? { tried } : {}) })) {
       body.outbox = PATHS.outbox;
       human += `\n  sent to the ${to} through ${PATHS.outbox}`;
     }
@@ -8454,7 +8477,7 @@ function nextAnswer(root, flags) {
     }
     const asking = targets.filter((t) => t.stop);
     for (const t of asking) waiting.push({ id: t.item, waitingOn: t.stop.question, target: true });
-    for (const q of asked) waiting.push({ id: `Q${q.n}`, waitingOn: q.text, ...(q.tried ? { tried: q.tried } : {}), question: true });
+    for (const q of asked) waiting.push({ id: `Q${q.n}`, waitingOn: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), question: true });
     // No open work at all is not a dead end: it means the work has not been written
     // down yet. Say so, and say what to do about it.
     if (!open.length && !asking.length && !asked.length) {
@@ -8516,7 +8539,7 @@ function nextAnswer(root, flags) {
       const t = g.first;
       parts.push(
         g.items.length === 1
-          ? `${t.id} waits on you: ${t.waitingOn}` + (t.tried ? ` (tried: ${t.tried})` : "")
+          ? `${t.id} waits on you: ${t.waitingOn}` + (t.context ? ` (context: ${t.context})` : "") + (t.tried ? ` (tried: ${t.tried})` : "")
           : `1 answer frees ${g.items.length} tickets (${g.items.join(", ")}): ${g.on}`,
       );
     }
@@ -8529,7 +8552,7 @@ function nextAnswer(root, flags) {
         action: "stop",
         item: null,
         reason,
-        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}), ...(t.target ? { kind: "target" } : {}), ...(t.question ? { kind: "question" } : {}), ...(!t.target && !t.question && splitDefault(t.waitingOn).default ? { default: true } : {}) })) } : {}),
+        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}), ...(t.target ? { kind: "target" } : {}), ...(t.question ? { kind: "question" } : {}), ...(!t.target && !t.question && splitDefault(t.waitingOn).default ? { default: true } : {}) })) } : {}),
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
@@ -8670,7 +8693,7 @@ function nextAnswer(root, flags) {
       // How many todo tickets are free for this asker. The stop engine weighs it against the
       // background jobs that run: each job can hold one ticket, the rest is unstarted work.
       ready: handout.filter((t) => t.status === "todo" && !outside(t)).length,
-      ...(asked.length ? { questions: asked.map((q) => ({ n: q.n, text: q.text, ...(q.default ? { default: q.default } : {}) })) } : {}),
+      ...(asked.length ? { questions: asked.map((q) => ({ n: q.n, text: q.text, ...(q.context ? { context: q.context } : {}), ...(q.default ? { default: q.default } : {}) })) } : {}),
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
       ...(freedFrom ? { freedFrom } : {}),
       ...(handoff ? { handoff } : {}),
@@ -8946,9 +8969,9 @@ function cmdStatus(root) {
   const { open, inProgress, milestones } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
   const waiting = [
-    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
+    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}) })),
     ...allTargets(root).filter((t) => t.stop).map((t) => ({ item: t.item, on: t.stop.question, kind: "target" })),
-    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null })),
+    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null })),
   ];
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
@@ -8973,7 +8996,7 @@ function cmdStatus(root) {
     ...(waiting.length
       ? waitGroups.map((g) =>
           g.items.length === 1
-            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
+            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.context ? `\n           context: ${g.first.context}` : "") + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
             : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
       : ["    nothing"]),
   );
@@ -10986,10 +11009,10 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. A plain next first puts the in-progress tickets of a session with no sign of life for 3 days back in todo, with their waits, and names them on stderr; --peek moves nothing. Waits with the same words show as one line: 1 answer frees N tickets. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
   },
   ask: {
-    usage: 'factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
+    usage: 'factory ask "<question>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>]',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
-      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question.From the third open question of a session, ask prints a plan line: put the questions in one plan as :::question blocks and open it with factory review, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
+      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question.From the third open question of a session, ask prints a plan line: put the questions in one plan as :::question blocks and open it with factory review, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. --context says what the work is, in one line: the user reads the question cold. It stays with the question, and ask --list, status, next and the wait line of the stop hook show it after the question. ask warns, and still records the question, when there is no --context, and when the question has no default and no --blocks-goal: a check-in says what the work is, what is asked, and what occurs with no answer. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user.",
   },
   status: {
     usage: "factory status [--json]",
@@ -11016,10 +11039,10 @@ const HELP = {
       "limited frees each in-progress and in-review ticket of the session at once - no 30-minute wait - and writes a `## Hand-off` section into each: the time, the reset time, the note and the changed files from git status. The session is the one running the command, or --session. --until is the reset time, as an ISO time or epoch seconds. next gives a freed ticket to another session with its hand-off note, and that session takes it with ticket move <id> in-progress. When the limited session asks for work again, a ticket another session took is held there, so it gets other free work. The host hooks run this command: Claude Code's StopFailure hook on rate_limit and the Codex Stop hook. status lists the sessions at a usage limit.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--tried "<what you tried>"] [--to requester|admin] | --clear ["<the answer>"]\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin] | --clear ["<the answer>"]\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
     summary: "Create, list, show, move, close, release, own, and record checks and evidence on tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>` and when there is no --tried, and it always records the wait. A move that clears a wait prints the question it cleared. `wait <id> --clear \"<the answer>\"` records what the user answered, for the attention numbers of status. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. --context records, in the ticket's `context:` field, what the work is, in one line: the user reads the question cold. status, next, report and the wait line of the stop hook show it after the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>`, when there is no --context and when there is no --tried, and it always records the wait. `wait <id> --clear \"<the answer>\"` records what the user answered, for the attention numbers of status. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',

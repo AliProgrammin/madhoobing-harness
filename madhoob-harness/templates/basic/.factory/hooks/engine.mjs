@@ -92,7 +92,10 @@ function waitingLine(waiting) {
     let on = clean(w.on);
     // A target question starts with its milestone id. Say the id once.
     if (on.startsWith(`${w.item} `)) on = on.slice(w.item.length + 1);
-    return waitLine(`your answer: ${w.kind === "target" ? "milestone " : ""}${clean(w.item)} - ${on.length > 80 ? on.slice(0, 80).trimEnd() + "\u2026" : on}`);
+    // The question first, then what the work is: the user reads this line cold (C046).
+    const cut = (s) => (s.length > 80 ? s.slice(0, 80).trimEnd() + "\u2026" : s);
+    const context = clean(w.context);
+    return waitLine(`your answer: ${w.kind === "target" ? "milestone " : ""}${clean(w.item)} - ${cut(on)}${context ? ` (context: ${cut(context)})` : ""}`);
   }
   const count = (n, word) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : "");
   const kinds = (k) => waiting.filter((w) => (w.kind || "ticket") === k).length;

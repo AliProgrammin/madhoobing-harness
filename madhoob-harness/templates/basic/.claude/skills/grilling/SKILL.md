@@ -7,6 +7,8 @@ Interview the user relentlessly until you reach a shared understanding. Map this
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: give each question your recommended answer. Then wait for the user's answers before the next round.
 
+**The user's attention is scarce. Ask only the questions that truly need the user.** Before you write a round, answer each question that you can answer yourself: from the code, from the memory (`./factory memory show <id>`) and from your own research. List those in the plan under the heading `## Decided, with the reason`, one line each: the decision, then the reason. The user can change one with a note on that line. Only the questions that truly need the user are `:::question` blocks.
+
 **A round is a plan file, never a chat message.** The user answers on selection cards in Interrogator, the plan review page. Do not write the questions in your reply.
 
 **The user reviews in one place.** Everything that the user must read to answer goes into the plan file: the research, the findings, the flow charts and the questions. Draw a flow chart as a `mermaid` code block. Do not make a separate HTML page for a plan, a report or a diagram. For a mock of a screen, put a screenshot of it in the plan and link the page.
@@ -16,9 +18,11 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 - Put each question that you can write options for in the current round. If its answer depends on another question of the same round, ask it as a condition: "If you selected X in question 2: ...".
 - Move a question to a later round only when you cannot write its options before an earlier answer.
 - The first line of each round says where the user is: "Round 1 of about 2". Correct the total when it changes.
+- Each plan starts with what the work is, in one or two sentences, before the first question. The user reads the plan cold.
+- Each question leads with a headline: the question first, then the context.
 - If the user gives a limit ("1 round only"), obey it. Put each open question in that round. Take your recommended answer for each question that stays open, and list these defaults in your reply.
 
-1. Write the round to `.factory/plans/<topic>-round-<n>.md`. Start with the "Round <n> of about <total>" line and a short "What exists today" section, then one block for each question.
+1. Write the round to `.factory/plans/<topic>-round-<n>.md`. Start with the "Round <n> of about <total>" line. Then say what the work is, in one or two sentences. Then write a short "What exists today" section, the `## Decided, with the reason` list, and one block for each question that needs the user.
 2. Run `./factory review .factory/plans/<topic>-round-<n>.md --title "<topic>: round <n>"`. The command waits for the user and prints the answers. It also writes them to `<plan>.review.json`.
 3. In your reply, write one line only: the round is open for answers. Then read the answers and compute the next round.
 
@@ -44,7 +48,7 @@ Each round the user answers reshapes the tree: settled decisions push the fronti
 
 Use the names of the board. Before you name a milestone or a phase in a plan, run `./factory milestone list` and use those ids and titles. Do not give a milestone a second name or a second number.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
+Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. A decision that you cannot make from the code, the memory or your research is the user's: put each to them and wait.
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed.
 
@@ -63,7 +67,7 @@ Recommended: Build and continue - I build this, then I continue with the next st
 :::
 ```
 
-Do what the user selects. Start the build in the same session and do not stop after the tickets. On "Plan only", say in your reply that nothing is built.
+Do what the user selects. Start the build in the same session and do not stop after the tickets. After the last round, work toward the goal as long as you can build. Do not go back to the user with a question that you can answer: decide, record it with `./factory memory add`, and continue. On "Plan only", say in your reply that nothing is built.
 
 An answer that names what to build first sets the order, not a stop. When that work is done, report it in one reply and continue with the next open work of the board. Do not ask "Start the next step now?". On "Finalize the plan", write `.factory/plans/<topic>-final.md` and open it with `./factory review`. It lists the features that the goal builds, what is in the scope and what is out of it, and the sequence. It ends with the same question, without the "Finalize the plan" option.
 

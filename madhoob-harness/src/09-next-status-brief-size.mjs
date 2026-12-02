@@ -298,7 +298,7 @@ function nextAnswer(root, flags) {
     }
     const asking = targets.filter((t) => t.stop);
     for (const t of asking) waiting.push({ id: t.item, waitingOn: t.stop.question, target: true });
-    for (const q of asked) waiting.push({ id: `Q${q.n}`, waitingOn: q.text, ...(q.tried ? { tried: q.tried } : {}), question: true });
+    for (const q of asked) waiting.push({ id: `Q${q.n}`, waitingOn: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), question: true });
     // No open work at all is not a dead end: it means the work has not been written
     // down yet. Say so, and say what to do about it.
     if (!open.length && !asking.length && !asked.length) {
@@ -360,7 +360,7 @@ function nextAnswer(root, flags) {
       const t = g.first;
       parts.push(
         g.items.length === 1
-          ? `${t.id} waits on you: ${t.waitingOn}` + (t.tried ? ` (tried: ${t.tried})` : "")
+          ? `${t.id} waits on you: ${t.waitingOn}` + (t.context ? ` (context: ${t.context})` : "") + (t.tried ? ` (tried: ${t.tried})` : "")
           : `1 answer frees ${g.items.length} tickets (${g.items.join(", ")}): ${g.on}`,
       );
     }
@@ -373,7 +373,7 @@ function nextAnswer(root, flags) {
         action: "stop",
         item: null,
         reason,
-        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}), ...(t.target ? { kind: "target" } : {}), ...(t.question ? { kind: "question" } : {}), ...(!t.target && !t.question && splitDefault(t.waitingOn).default ? { default: true } : {}) })) } : {}),
+        ...(waiting.length ? { waiting: waiting.map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}), ...(t.target ? { kind: "target" } : {}), ...(t.question ? { kind: "question" } : {}), ...(!t.target && !t.question && splitDefault(t.waitingOn).default ? { default: true } : {}) })) } : {}),
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
@@ -514,7 +514,7 @@ function nextAnswer(root, flags) {
       // How many todo tickets are free for this asker. The stop engine weighs it against the
       // background jobs that run: each job can hold one ticket, the rest is unstarted work.
       ready: handout.filter((t) => t.status === "todo" && !outside(t)).length,
-      ...(asked.length ? { questions: asked.map((q) => ({ n: q.n, text: q.text, ...(q.default ? { default: q.default } : {}) })) } : {}),
+      ...(asked.length ? { questions: asked.map((q) => ({ n: q.n, text: q.text, ...(q.context ? { context: q.context } : {}), ...(q.default ? { default: q.default } : {}) })) } : {}),
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
       ...(freedFrom ? { freedFrom } : {}),
       ...(handoff ? { handoff } : {}),
@@ -790,9 +790,9 @@ function cmdStatus(root) {
   const { open, inProgress, milestones } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
   const waiting = [
-    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
+    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}) })),
     ...allTargets(root).filter((t) => t.stop).map((t) => ({ item: t.item, on: t.stop.question, kind: "target" })),
-    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null })),
+    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null })),
   ];
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
@@ -817,7 +817,7 @@ function cmdStatus(root) {
     ...(waiting.length
       ? waitGroups.map((g) =>
           g.items.length === 1
-            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
+            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.context ? `\n           context: ${g.first.context}` : "") + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
             : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
       : ["    nothing"]),
   );

@@ -343,10 +343,10 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
-      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --tried "the CLI and the API have no command that makes a token"`,
+      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
     });
   }
   if (flags.to && !QUESTION_TO.includes(flags.to)) fail("bad-flag", `--to must be one of: ${QUESTION_TO.join(", ")}`);
@@ -363,9 +363,13 @@ function cmdTicketWait(root, positional, flags) {
     // with the wait, so an old attempt never stands beside a new question.
     const tried = value ? redact(root, oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim()) : "";
     if (tried || ticket.tried) setField(root, ticket, "tried", tried);
-    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(tried ? { tried } : {}), path: ticket.path };
+    // What the work is. The user reads the question cold: the question first, then this
+    // line (C046). It leaves with the wait, as the tried text does.
+    const context = value ? redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim()) : "";
+    if (context || ticket.context) setField(root, ticket, "context", context);
+    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}), path: ticket.path };
     let human = value
-      ? `${ticket.id} waits on the user: ${value}` + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
+      ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
     const free = value ? freeWorkLine(root) : "";
@@ -386,6 +390,10 @@ function cmdTicketWait(root, positional, flags) {
     if (value && !/\bdefault:/i.test(value)) {
       warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>". A reversible choice is no wait: take the default and continue.`);
     }
+    // A check-in says what the work is. Said, never refused (C046).
+    if (value && !context) {
+      warnings.push(NO_CONTEXT_WARNING);
+    }
     // A step for the user names what the agent tried first. Said, never refused.
     if (value && !tried) {
       warnings.push(`this wait names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then add --tried "<what you tried and why it failed>".`);
@@ -397,7 +405,7 @@ function cmdTicketWait(root, positional, flags) {
     // In cloud mode the wait is also the question itself, sent to whoever can answer it.
     if (value) {
       const to = flags.to || (ADMIN_WORDS.test(value) ? "admin" : "requester");
-      if (outboxAppend(root, { kind: "question", to, ticket: ticket.id, text: value, ...(tried ? { tried } : {}) })) {
+      if (outboxAppend(root, { kind: "question", to, ticket: ticket.id, text: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}) })) {
         body.to = to;
         body.outbox = PATHS.outbox;
         human += `\n  sent to the ${to} through ${PATHS.outbox}`;
@@ -634,10 +642,10 @@ function cmdChanges(root, flags = {}) {
   const needsDecision = [
     ...tickets
       .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && !splitDefault(t.waitingOn).default)
-      .map((t) => ({ kind: "ticket", item: t.id, question: t.waitingOn, ...(t.tried ? { tried: t.tried } : {}) })),
+      .map((t) => ({ kind: "ticket", item: t.id, question: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}) })),
     ...readQuestions(root)
       .questions.filter((q) => isOpen(q) && !questionDefault(q))
-      .map((q) => ({ kind: "question", item: `Q${q.n}`, question: q.text, ...(q.tried ? { tried: q.tried } : {}) })),
+      .map((q) => ({ kind: "question", item: `Q${q.n}`, question: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}) })),
     ...allTargets(root)
       .filter((t) => t.stop)
       .map((t) => ({ kind: "target", item: t.item, question: t.stop.question })),
@@ -674,7 +682,7 @@ function cmdChanges(root, flags = {}) {
   lines.push("");
   lines.push("## Needs your decision");
   if (needsDecision.length) {
-    for (const d of needsDecision) lines.push(`- ${d.item}: ${d.question}${d.tried ? ` (tried: ${d.tried})` : ""}`);
+    for (const d of needsDecision) lines.push(`- ${d.item}: ${d.question}${d.context ? ` (context: ${d.context})` : ""}${d.tried ? ` (tried: ${d.tried})` : ""}`);
   } else {
     lines.push("- (none)");
   }
@@ -874,6 +882,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
     if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id });
     if (ticket.tried) setField(root, moved, "tried", "");
+    if (ticket.context) setField(root, moved, "context", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.
