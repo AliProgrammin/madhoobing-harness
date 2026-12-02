@@ -133,10 +133,10 @@ test("the agreement puts the smallest end-to-end slice first", () => {
 test("ticket wait --tried records the text on the ticket", (t) => {
   const dir = project(t);
   json(["ticket", "new", "Sign in"], dir);
-  const r = json(["ticket", "wait", "F001", "the admin login - default: I make a test account", "--tried", "the API returned 403, the headless sign-in page asks for a code"], dir);
+  const r = json(["ticket", "wait", "F001", "the admin login - default: I make a test account", "--context", "the sign-in test", "--tried", "the API returned 403, the headless sign-in page asks for a code"], dir);
   assert.equal(r.code, 0);
   assert.equal(r.data.tried, "the API returned 403, the headless sign-in page asks for a code");
-  assert.equal(r.data.warning, undefined, "a default and a tried text: nothing to warn about");
+  assert.equal(r.data.warning, undefined, "a default, a context and a tried text: nothing to warn about");
   assert.match(read(ticketFile(dir, "F001")), /^tried: the API returned 403, the headless sign-in page asks for a code$/m);
 
   // --clear and a move both remove it with the wait.

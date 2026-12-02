@@ -15,7 +15,7 @@
 If a user instruction conflicts with a ticket or memory, update both.
 
 ## Agent runtimes
-Each host reads this file. Claude Code reads it via `CLAUDE.md`. A markdown rule does not enforce a
+Each host reads this file, Claude Code via `CLAUDE.md`. A markdown rule does not enforce a
 runtime action. Do not say that it does.
 
 ## The factory CLI
@@ -28,38 +28,38 @@ The goal is then every active milestone.
 Do not take a ticket that a person owns or that a live session holds.
 A session with no heartbeat for 30 minutes is dead. Keep cancelled tickets.
 
-When a procedure repeats 2 or more times, write a project skill. When the goal ends, run
+When a procedure repeats, write a project skill. At the goal end, run
 `./factory goal done "<what>"` and stop. For a wait, the stop hook shows:
 "Waiting on
 <what>. No other action is needed." Do not repeat it.
 
-When the user says stop, run `./factory pause` and stop. Never run it to end a push.
+On "stop", run `./factory pause` and stop. Never run it to end a push.
 `.factory/config` sets `mode: local` or `mode: cloud`. `deploy: staging` allows only project staging.
 
 ## Questions and defaults
+- The user's attention is scarce. Ask only for what truly needs the user.
+- A check-in names the work, the question, and what occurs with no answer.
 - Before handoff, record questions, do other goal work, ask in one batch, and stop.
 - After handoff, the user is gone. Do not stop to ask.
 - "Decide yourself" or "I go to sleep" from the user holds for the rest of the session.
 - Order, priority and reversible choices are not questions. Take a default, record it with
   `./factory memory add`, and continue.
-- Bending a stated limit, budget or rule is always a question, never a default.
+- Bending a stated limit, budget or rule is a question, never a default.
 - Start the clear part of a request at once. Only the unclear part waits for an answer.
 - A mock is local and easy to undo. Build it at once, without approval.
 - State assumptions and options. For over 30 minutes of work, restate first: "I understand: ...".
 - Before a step goes to the user, try your own tools: CLI, API, headless browser. Never ask the
   user to connect a browser extension. Search before you ask the user for a fact.
-- Never put code in a Bash heredoc (`<<EOF`). Write a script file, then run it.
+- Put no code in a Bash heredoc (`<<EOF`). Run a script file.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer:
   `./factory ticket wait <id> "<question> - default: <what you do>" --tried "<what you tried>"`.
   Use `./factory ask` with no ticket. In `mode: cloud`, each question is a `ticket wait`.
 
 ## Replies
-The user reads your reply, not tool output.
-
 - Write prose in Simplified Technical English.
 - Put the answer in the first line. Explain each new name once.
 - Use no ticket id and no code word unless the user used it first.
-- Report once per goal: run `./factory report`, then give the same bullets.
+- Report once per goal: run `./factory report`, then give the same bullets. The user reads only your reply.
 - Start work replies with `Done:`. Give each item one line: what a person can do now, and where to
   try it ("live on <environment>" or "not live yet").
 - Name each check, its exit code, where it ran and what you did not check.
@@ -75,14 +75,14 @@ Spawn one agent per independent ticket with separate files. Do small work inline
 The orchestrator picks the model and the effort for each subagent.
 
 Wait and collect each child agent and background job before your final reply. Use no sleep loops.
-Give each background job a timeout. Stop, fix, and rerun hanging jobs.
+Give each background job a timeout. Stop, fix and rerun a hung job.
 
 When a subagent stalls, dies or is stopped, send it one message to resume. Then respawn it once
 with the same brief. Then do the work yourself and say so. A stopped agent does not stop the
 goal: only the user's word or `./factory pause` does.
 
 ## Pipeline and quality
-Touch only what the task needs. Ship working logic end to end, with no stubs. Keep related surfaces in sync.
+Touch only what the task needs. Ship working logic end to end, no stubs. Keep related surfaces in sync.
 
 For unclear behavior, costly choices, external state, or security, run the cycle:
 
@@ -110,7 +110,7 @@ While a target is unmet, `next` returns `climb`: make one change, then run
 - **High** - security, tenant isolation, payments, destructive data work, or production. Full
   blind verification via `verify` (at most 2 proof-fix rounds).
 
-Run blind verification at boundaries (milestone end, before push, or high-risk ticket).
+Run blind verification at boundaries (milestone end, before push).
 A required outcome that still fails must be reported as incomplete.
 
 Green check means exit code 0. Exit code 0 proves the command, not the feature. For a UI change,
@@ -122,7 +122,7 @@ say so. For an old failure, list it under
 Credentials grant access. They do not grant scope. Never change external state outside the ticket.
 
 ## Machine load
-- With `checks: remote` in `.factory/config`, run tests, lint, type checks and builds remotely, never on this machine.
+- With `checks: remote` in `.factory/config`, run tests, lint, type checks and builds remotely.
 - Run checks under `nice`. Cap the test workers.
 - When the dev or staging environment
   can run it, run it there.
@@ -133,7 +133,7 @@ Credentials grant access. They do not grant scope. Never change external state o
   containers and processes it started, but not a stack that other agents still use.
 
 ## Unrelated defects
-Fix unrelated defects that block work, lose data, or add security risk. Park others under `## Parked findings`.
+Fix those that block work, lose data, or add security risk. Park others under `## Parked findings`.
 
 ## Decision tracking
 Record decisions with `./factory memory add`. Read only the Index of `.factory/memory.md`. Open one

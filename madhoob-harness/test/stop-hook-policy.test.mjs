@@ -355,7 +355,7 @@ const claudeStop = (dir, env) => stop(dir, "claude.mjs", { session_id: "test", c
 test("F084: ask records a question with no ticket; list, answer, clear, status and next show it", () => {
   const dir = project();
   json(["ticket", "new", "Free work"], { cwd: dir });
-  const q = json(["ask", "Approve the plan for the importer?", "--tried", "the plan page is open", "--default", "build the CSV path first"], { cwd: dir, ...as("s-me") });
+  const q = json(["ask", "Approve the plan for the importer?", "--context", "the CSV importer", "--tried", "the plan page is open", "--default", "build the CSV path first"], { cwd: dir, ...as("s-me") });
   assert.equal(q.code, 0);
   assert.equal(q.data.question.n, 1);
   assert.equal(q.data.question.session, "s-me");

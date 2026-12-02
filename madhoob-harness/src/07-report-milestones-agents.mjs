@@ -56,7 +56,7 @@ function cmdReport(root, positional, flags) {
   // What needs the user, with what the agent tried first: each open wait of the board.
   const needsUser = tickets
     .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn)
-    .map((t) => ({ item: t.id, on: t.waitingOn, tried: t.tried }));
+    .map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), tried: t.tried }));
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   if (reportedChanges.length) {
@@ -69,8 +69,8 @@ function cmdReport(root, positional, flags) {
       "\n  Start your reply with Done: and one line for each of these: what a person can do now, and where to try it. Use no ticket id and no internal name.";
   }
   if (needsUser.length) {
-    human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
-      "\n  Say each of these in your reply, with what you tried.";
+    human += "\n  needs the user:" + needsUser.map((w) => `\n    ${w.on}` + (w.context ? `\n      context: ${w.context}` : "") + `\n      tried: ${w.tried || "nothing recorded - try your own tools, then ticket wait --tried"}`).join("") +
+      "\n  Say each of these in your reply. Put the question first. Then say what the work is, what you tried, and what occurs with no answer.";
   }
   // In cloud mode the reply reaches nobody, so the report goes out the same way a question does.
   if (outboxAppend(root, { kind: "report", ticket, asked, bullets })) {
@@ -616,7 +616,12 @@ function openQuestions(root, session, shared = false) {
   return readQuestions(root).questions.filter((q) => isOpen(q) && (q.session === (session || "") || (shared && !q.session)));
 }
 
-const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.default}` : "") + (q.blocksGoal ? " (the goal waits on it)" : "") + (q.session ? `  [session ${q.session}]` : "");
+const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.default}` : "") + (q.blocksGoal ? " (the goal waits on it)" : "") + (q.session ? `  [session ${q.session}]` : "") + (q.context ? `\n  context: ${q.context}` : "");
+
+// A check-in says what the work is, what is asked, and what occurs with no answer (C046).
+// The test for "has context" is the --context flag: the user reads the question cold.
+const NO_CONTEXT_WARNING = `this question has no context. The user reads it cold: say what the work is. Add --context "<what the work is>".`;
+const NO_DEFAULT_WARNING = `this question names no default. Say what occurs with no answer: add --default "<what you do>", or --blocks-goal when the goal waits. A choice that you can undo is no question: take the default and continue.`;
 
 function cmdAsk(root, positional, flags) {
   const session = sessionIdentity();
@@ -651,10 +656,11 @@ function cmdAsk(root, positional, flags) {
   }
   const text = oneLine(positional.join(" "), "the question").replace(/\s+/g, " ").trim();
   if (!text) {
-    fail("bad-args", `${FACTORY} ask "<question>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
+    fail("bad-args", `${FACTORY} ask "<question>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
   }
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
+  const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   withBoardLock(root, () => {
     const data = readQuestions(root);
     // The same question two times is one question (B076).
@@ -667,6 +673,7 @@ function cmdAsk(root, positional, flags) {
       n: data.last + 1,
       session: session || "",
       text,
+      ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
       ...(flags["blocks-goal"] && !hasDefault ? { blocksGoal: true } : {}),
@@ -677,7 +684,7 @@ function cmdAsk(root, positional, flags) {
     writeQuestions(root, data);
     const body = { status: "ok", command: "ask", question: q, path: path.join(HOME, ...QUESTIONS_FILE) };
     let human =
-      `Q${q.n} waits on the user: ${text}` + (tried ? `\n  tried: ${tried}` : "") +
+      `Q${q.n} waits on the user: ${text}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") +
       (q.blocksGoal
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
         : hasDefault
@@ -689,9 +696,14 @@ function cmdAsk(root, positional, flags) {
       body.freeWork = free;
       human += `\n  ${free}`;
     }
-    if (!tried) {
-      body.warning = `this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`;
-      human += `\n  warning: ${body.warning}`;
+    // Said, never refused: no context, no default, nothing tried (C046).
+    const warnings = [];
+    if (!context) warnings.push(NO_CONTEXT_WARNING);
+    if (!hasDefault && !q.blocksGoal) warnings.push(NO_DEFAULT_WARNING);
+    if (!tried) warnings.push(`this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`);
+    if (warnings.length) {
+      body.warning = warnings.join(" ");
+      human += warnings.map((w) => `\n  warning: ${w}`).join("");
     }
     // Three or more decisions are a plan. A list in the chat is hard to answer: the review
     // page has a card for each decision.
@@ -701,7 +713,7 @@ function cmdAsk(root, positional, flags) {
       human += `\n  plan: ${body.plan}`;
     }
     const to = flags.to && QUESTION_TO.includes(flags.to) ? flags.to : ADMIN_WORDS.test(text) ? "admin" : "requester";
-    if (outboxAppend(root, { kind: "question", to, question: q.n, text, ...(tried ? { tried } : {}) })) {
+    if (outboxAppend(root, { kind: "question", to, question: q.n, text, ...(context ? { context } : {}), ...(tried ? { tried } : {}) })) {
       body.outbox = PATHS.outbox;
       human += `\n  sent to the ${to} through ${PATHS.outbox}`;
     }
