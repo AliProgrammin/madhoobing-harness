@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/proactive-harness-round-1.md",
+  "title": "Harness updates from the talk: round 1 of about 1",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\n## Answers to your questions\n\n4 of 5 questions answered.\n\n### Q1. Scope: Which items do we build now? (line 75)\nNote: can u explain to me each how the ux will be and how we are going to implment it ?\n\n### Q2. Notification: Where does the notification go when an agent waits on you? (line 89)\nAnswer: Other: can we keep notifications in a better way in the app i think we need to revamp the dashboard\n\n### Q3. Session review: What does the session review do with its findings? (line 101)\nAnswer: Other: i want to udnerstand what is this feature? is it needed, also i want u to resarch from the same youtube channle differnet videos and other people who are deep into it about agent self improving memoery and harneseses and how big is the memory and what we need to save? and other types of questions similar to this\n\n### Q4. When: When does the session review run? (line 111)\nAnswer: When a goal ends (your recommendation)\n\n### Q5. Next step: What do I do after this round? (line 121)\nAnswer: Other: i want plan, also i want flow chart of the user steps and the agent steps currently vs after we did the resarch and what we suggest and what are the pros and cons of each , and what are the expected improvements\n\n---\n",
+  "at": "2026-12-02T13:30:16.128Z"
+}

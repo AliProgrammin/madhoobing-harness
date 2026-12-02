@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness plan: attention and memory</title>
+<style>
+  :root{
+    --bg:#f7f6f2; --surface:#ffffff; --sunken:#efede6; --line:#dcd8cc; --text:#1c1b18; --text-2:#55524a; --text-3:#7d796e;
+    --you:#8a5a00; --you-bg:#fbf0d6; --agent:#1f5f8b; --agent-bg:#e2eef6; --sys:#3d6b3a; --sys-bg:#e5f0e3;
+    --bad:#a63a2b; --bad-bg:#f8e3de; --good:#2f6b46; --good-bg:#e1f1e6; --accent:#4a3fb5;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --sans:ui-sans-serif,-apple-system,"Segoe UI",Inter,system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#131416; --surface:#1b1d21; --sunken:#101113; --line:#2c2f36; --text:#e9e7e1; --text-2:#b3b0a7; --text-3:#85827a;
+      --you:#f0c468; --you-bg:#3a2f14; --agent:#8cc4ea; --agent-bg:#16303f; --sys:#9fd09a; --sys-bg:#1b3219;
+      --bad:#f09a8a; --bad-bg:#3d1c16; --good:#8fd3a6; --good-bg:#173022; --accent:#a9a0ff;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans)}
+  main{max-width:1060px;margin:0 auto;padding:40px 20px 80px}
+  h1{font-size:34px;line-height:1.15;letter-spacing:-.6px;margin:0 0 10px}
+  h2{font-size:23px;letter-spacing:-.3px;margin:56px 0 6px}
+  h3{font-size:17px;margin:26px 0 6px}
+  p{margin:8px 0;max-width:74ch}
+  .lede{font-size:19px;color:var(--text-2);max-width:66ch}
+  .kicker{font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+  .note{color:var(--text-3);font-size:14px}
+  a{color:var(--accent)}
+  code{font:13px var(--mono);background:var(--sunken);padding:1px 5px;border-radius:4px}
+  .grid{display:grid;gap:14px}
+  .g3{grid-template-columns:repeat(3,1fr)} .g2{grid-template-columns:repeat(2,1fr)}
+  @media (max-width:820px){.g3,.g2{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .card h3{margin-top:0}
+  .big{font:650 30px/1.1 var(--sans);letter-spacing:-.5px;display:block;margin-bottom:4px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  th{background:var(--sunken);font-weight:600;font-size:13px;color:var(--text-2)}
+  tr:last-child td{border-bottom:0}
+  .scroll{overflow-x:auto}
+  .tag{display:inline-block;font:600 11.5px/1 var(--sans);padding:4px 8px;border-radius:999px;white-space:nowrap}
+  .t-bad{background:var(--bad-bg);color:var(--bad)} .t-good{background:var(--good-bg);color:var(--good)}
+  .t-you{background:var(--you-bg);color:var(--you)} .t-agent{background:var(--agent-bg);color:var(--agent)} .t-sys{background:var(--sys-bg);color:var(--sys)}
+  ul{margin:6px 0;padding-left:20px} li{margin:4px 0;max-width:72ch}
+  /* Flow charts */
+  .flow{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .flow h3{margin:0 0 4px}
+  .lanes{display:grid;grid-template-columns:58px 1fr 1fr 1fr;gap:6px 8px;align-items:stretch;margin-top:12px}
+  .lane-h{font:600 11.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:6px 8px;border-radius:6px;text-align:center}
+  .time{font:12px var(--mono);color:var(--text-3);padding-top:9px;text-align:right}
+  .step{border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.35}
+  .s-you{background:var(--you-bg);color:var(--you)} .s-agent{background:var(--agent-bg);color:var(--agent)} .s-sys{background:var(--sys-bg);color:var(--sys)}
+  .s-bad{background:var(--bad-bg);color:var(--bad);font-weight:600} .s-good{background:var(--good-bg);color:var(--good);font-weight:600}
+  .gap{grid-column:2 / 5;text-align:center;font:600 13px var(--sans);padding:10px;border:1px dashed var(--line);border-radius:8px;color:var(--bad)}
+  .gap.ok{color:var(--good)}
+  .empty{min-height:1px}
+  .item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-top:14px}
+  .item h3{margin:0 0 2px;font-size:19px}
+  .item .meta{font:12.5px var(--mono);color:var(--text-3);margin-bottom:10px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;margin-top:8px}
+  @media (max-width:820px){.cols{grid-template-columns:1fr}.lanes{grid-template-columns:46px 1fr 1fr 1fr}}
+  .cols h4{margin:10px 0 2px;font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+  .mock{border:1px solid var(--line);border-radius:10px;background:var(--sunken);padding:12px;font-size:13.5px;margin-top:8px}
+  .mock .row{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px}
+  .mock .q{font-weight:600} .mock .sub{color:var(--text-3);font-size:12.5px}
+  .btn{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:12.5px var(--sans);background:var(--surface);margin-left:4px;white-space:nowrap}
+  .btn.p{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<div class="kicker">Madhoobing harness - research and plan - 2026-12-02</div>
+<h1>Your attention is the limit. The memory must stay small and true.</h1>
+<p class="lede">I studied the talk, 10 more talks and posts from the same channel and from LangChain, the memory designs of Anthropic, OpenAI, Letta, Devin and Cursor, and how 12 tools show many agents to one person. This page gives the findings, the flow of today against the flow after, and the plan.</p>
+
+<div class="grid g3" style="margin-top:22px">
+  <div class="card"><span class="big">1 h 42 min</span>An agent waited for one word from you on 2026-12-01. The app sent no notification.</div>
+  <div class="card"><span class="big">3 of 11</span>Projects have a memory index above the target of 120 lines. The largest has 329 lines.</div>
+  <div class="card"><span class="big">11 of 16</span>Answers in your last question round were the answer that the agent recommended.</div>
+</div>
+
+<h2>The short answer</h2>
+<p>I recommend 5 changes, in this sequence. Two more wait until we have data.</p>
+<div class="scroll"><table>
+<tr><th>#</th><th>Change</th><th>What you get</th><th>Size</th></tr>
+<tr><td>1</td><td><b>"Waiting on you" becomes the home of the app</b>, with a notification, a sound and a dock badge</td><td>You see a blocked agent in seconds, in each project, in one list</td><td>Medium, app</td></tr>
+<tr><td>2</td><td><b>Answer on the card</b></td><td>You answer a question with one key, and you do not open the terminal</td><td>Medium, app and CLI</td></tr>
+<tr><td>3</td><td><b>Memory rules and limits</b></td><td>The memory stays short. Each line has a type and a "last used" date</td><td>Small, CLI</td></tr>
+<tr><td>4</td><td><b>Session review at the end of a goal</b></td><td>The harness learns from your corrections. You approve each change on one page</td><td>Medium, CLI and skill</td></tr>
+<tr><td>5</td><td><b>Attention numbers</b></td><td>You see how long agents waited and how many questions were necessary</td><td>Small, CLI</td></tr>
+<tr><td>Later</td><td>"Always do this" rules, and scheduled runs at night</td><td>Agents decide more alone, and work when you sleep</td><td>Large</td></tr>
+</table></div>
+
+<h2>The flow today, and the flow after</h2>
+<p>Both charts tell the same story: yesterday in the infrastructure project. Read each chart from top to bottom. The three columns are you, the agent, and the harness with the app.</p>
+
+<div class="grid g2" style="margin-top:14px">
+<div class="flow">
+  <h3>Today</h3>
+  <span class="tag t-bad">What occurred on 2026-12-01</span>
+  <div class="lanes">
+    <div></div><div class="lane-h s-you">You</div><div class="lane-h s-agent">Agent</div><div class="lane-h s-sys">Harness and app</div>
+    <div class="time">06:54</div><div class="step s-you">You answer 16 questions on the plan page</div><div class="empty"></div><div class="empty"></div>
+    <div class="time">06:55</div><div class="empty"></div><div class="step s-agent">Records each answer as a decision, then builds</div><div class="step s-sys">Memory gets 6 new lines. No line is merged or removed</div>
+    <div class="time">13:22</div><div class="empty"></div><div class="step s-agent">Finishes step 1. Tries to close the goal</div><div class="step s-sys">Refuses: tickets of step 2 are open</div>
+    <div class="time">13:25</div><div class="empty"></div><div class="step s-agent">Asks "Start step 2 now?" and stops</div><div class="step s-sys">Shows the question in the terminal and as a small pill in the app</div>
+    <div class="gap">No notification. You work in a different window for 1 hour and 42 minutes.</div>
+    <div class="time">15:07</div><div class="step s-you">You find the question and type "go man don't wait for me"</div><div class="empty"></div><div class="empty"></div>
+    <div class="time">15:07</div><div class="empty"></div><div class="step s-agent">Starts step 2 with 5 helper agents</div><div class="empty"></div>
+    <div class="time">Next day</div><div class="step s-you">You ask me to read the transcript and find what went wrong</div><div class="step s-agent">Reads 23 MB of transcript by hand, proposes fixes</div><div class="step s-sys">Version 71 and 72, made by hand</div>
+    <div></div><div class="step s-bad" style="grid-column:2 / 5">Lost: 1 h 42 min of agent time. The lesson reached the harness only because you asked.</div>
+  </div>
+</div>
+
+<div class="flow">
+  <h3>After</h3>
+  <span class="tag t-good">The same day with changes 1 to 5</span>
+  <div class="lanes">
+    <div></div><div class="lane-h s-you">You</div><div class="lane-h s-agent">Agent</div><div class="lane-h s-sys">Harness and app</div>
+    <div class="time">06:54</div><div class="step s-you">You answer the questions. You select "Build and continue"</div><div class="empty"></div><div class="empty"></div>
+    <div class="time">06:55</div><div class="empty"></div><div class="step s-agent">Records the answers, each with a type</div><div class="step s-sys">Warns if a similar decision exists, so the agent merges it</div>
+    <div class="time">13:22</div><div class="empty"></div><div class="step s-agent">Finishes step 1, reports it, continues with step 2</div><div class="step s-sys">No question. This part is live from version 72</div>
+    <div class="time">14:10</div><div class="empty"></div><div class="step s-agent">Needs a real decision: a production change. Stops</div><div class="step s-sys">Banner, sound, dock badge "1". The card shows the question, 3 options and the default</div>
+    <div class="gap ok">You see the banner at once. The card shows "waiting 2 min".</div>
+    <div class="time">14:12</div><div class="step s-you">You press "2" on the card. You do not open the terminal</div><div class="step s-agent">Gets the answer and continues</div><div class="empty"></div>
+    <div class="time">18:30</div><div class="empty"></div><div class="step s-agent">Goal ends. Runs the session review before the last report</div><div class="step s-sys">Writes one page: 2 memory lines to merge, 1 to retire, 1 new rule from your correction</div>
+    <div class="time">18:35</div><div class="step s-you">You approve 3 of the 4 proposals with 4 clicks</div><div class="empty"></div><div class="step s-sys">Changes only the approved lines. Status shows: agents waited 2 min today</div>
+    <div></div><div class="step s-good" style="grid-column:2 / 5">Wait: about 2 minutes when you are at the desk. The lesson reaches the harness without a request from you.</div>
+  </div>
+</div>
+</div>
+<p class="note">The times in the "After" chart are an example, not a measurement. The notification helps only when you are at this Mac.</p>
+
+<h2>What the research says</h2>
+<div class="grid g3" style="margin-top:12px">
+  <div class="card"><h3>On memory</h3>
+    <ul>
+      <li>Keep a short index that loads each time, and open the detail on demand. Your design does this already.</li>
+      <li>Agents add lines but do not merge them. LangChain saw an agent list each vendor to ignore, not the rule "ignore all cold outreach".</li>
+      <li>A separate job must merge and remove. Anthropic names it "dreaming". OpenAI Codex does it after 6 idle hours.</li>
+      <li>The job must write a proposal. It must not rewrite the memory: in one study a full rewrite cut a memory from 18,282 to 122 tokens and the accuracy fell from 66.7 to 57.1.</li>
+    </ul></div>
+  <div class="card"><h3>On attention</h3>
+    <ul>
+      <li>The best tools sort all agents by what needs you: Claude Code, Devin and Codex each have a "needs input" group at the top.</li>
+      <li>One card shows the exact question, numbered options and a default. You answer in place.</li>
+      <li>Send one notification for one wait. Apple says not to repeat it. Show the age of the wait on the card.</li>
+      <li>An interruption in the middle of a task doubles errors. One at the end of a task costs almost nothing.</li>
+    </ul></div>
+  <div class="card"><h3>On self-improvement</h3>
+    <ul>
+      <li>A second agent reads the finished runs and your feedback, and proposes a change to a skill. A person approves it. Warp and LangChain do this.</li>
+      <li>Turn a repeated correction into a check or a skill, not into more text. OpenAI keeps its agent file at about 100 lines.</li>
+      <li>One team measured a skill made from past runs: 9 of 25 runs passed without it, 25 of 25 with it. The method is not published.</li>
+      <li>Proof is weak in general. One study found that context files did not raise success and added 20% cost.</li>
+    </ul></div>
+</div>
+
+<h2>How big is the memory, and what must it hold</h2>
+<p>You asked how big memory is and what to save. The published limits agree with the size that the harness uses now. The problem is not the limit. It is that nothing brings a project back under it.</p>
+<div class="scroll"><table>
+<tr><th>Where</th><th>What loads in each session</th><th>Limit</th></tr>
+<tr><td>Claude Code memory index</td><td>One line for each memory</td><td>The first 200 lines or 25 KB. The rest is dropped</td></tr>
+<tr><td>OpenAI Codex agent file</td><td>The rules file</td><td>32 KB in total. OpenAI's own file is about 100 lines</td></tr>
+<tr><td>OpenAI Codex memories</td><td>Memories from past sessions</td><td>A memory that is not used for 30 days leaves</td></tr>
+<tr><td>Skills in Claude Code</td><td>Only the description</td><td>The skill file stays under 500 lines</td></tr>
+<tr><td><b>This harness</b></td><td>The last 20 index lines at the start, the full index on request</td><td>Target 120 lines. A warning only, no action</td></tr>
+</table></div>
+
+<h3>Your projects, measured today</h3>
+<div class="scroll"><table>
+<tr><th>Project</th><th>Index lines</th><th>Index size</th><th>State</th></tr>
+<tr><td>docker-manged-agent</td><td>329</td><td>30.8 KB</td><td><span class="tag t-bad">Above each published limit</span></td></tr>
+<tr><td>Agentic-lab</td><td>153</td><td>15.5 KB</td><td><span class="tag t-bad">Above the target</span></td></tr>
+<tr><td>Madhoobing-harness</td><td>123</td><td>9.3 KB</td><td><span class="tag t-bad">Above the target</span></td></tr>
+<tr><td>orlan-claude</td><td>123</td><td>8.3 KB</td><td><span class="tag t-bad">Above the target</span></td></tr>
+<tr><td>igrafx-trial</td><td>106</td><td>8.0 KB</td><td><span class="tag t-good">In the target</span></td></tr>
+<tr><td>agentic-infra</td><td>65</td><td>7.8 KB</td><td><span class="tag t-good">In the target, 65 lines in 6 days</span></td></tr>
+<tr><td>5 other projects</td><td>4 to 25</td><td>0.3 to 2.4 KB</td><td><span class="tag t-good">In the target</span></td></tr>
+</table></div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card"><h3>Save</h3>
+    <ul>
+      <li><b>Your corrections.</b> "I need 1 round only." Save on the second time, not the first.</li>
+      <li><b>Your preferences.</b> Brave, not Chrome. Plain English.</li>
+      <li><b>Decisions that the code does not show.</b> Why a design was selected, and what was rejected.</li>
+      <li><b>Rules that a test proved.</b> "A copy in the live account can change live roles."</li>
+      <li><b>Where to find outside information.</b> An address, a dashboard, an account.</li>
+    </ul></div>
+  <div class="card"><h3>Do not save</h3>
+    <ul>
+      <li><b>What the code or git records.</b> The structure, the paths, past fixes.</li>
+      <li><b>Release notes.</b> "Version 71 does X" is in git. I wrote 3 such lines this week. They must leave the index.</li>
+      <li><b>One-time state.</b> "The server is down now."</li>
+      <li><b>Single cases.</b> Save the rule, not each example of it.</li>
+      <li><b>A procedure with steps.</b> That is a skill, not a memory line.</li>
+    </ul></div>
+</div>
+
+<h2>Each change: how it looks and how we build it</h2>
+
+<div class="item">
+  <h3>1. "Waiting on you" becomes the home of the app</h3>
+  <div class="meta">App only - medium - this is the dashboard change that you asked for</div>
+  <p><b>What you see.</b> The first screen is one list of the things that wait on you, from each project, the oldest first. Below it: work that is ready for your review, then the agents that work, one line each. Finished work stays folded.</p>
+  <div class="mock">
+    <div class="sub">EXAMPLE, NOT REAL DATA - WAITING ON YOU - 2</div>
+    <div class="row"><div><div class="q">agentic-infra: Deploy the gateway change to the live server?</div><div class="sub">waiting 2 min - if you do nothing, the agent works on other tickets</div></div><div><span class="btn p">1 Yes, with a way back</span><span class="btn">2 Tonight</span><span class="btn">3 No</span></div></div>
+    <div class="row"><div><div class="q">orlan-claude: Plan "Sign-in redesign" has 4 questions</div><div class="sub">waiting 14 min - about 2 minutes to answer</div></div><div><span class="btn p">Open the plan</span></div></div>
+    <div class="sub" style="margin-top:10px">READY FOR REVIEW - 1 &nbsp;&nbsp; WORKING - 3 &nbsp;&nbsp; DONE TODAY - 6</div>
+  </div>
+  <div class="cols">
+    <div><h4>How we build it</h4><ul>
+      <li>The app knows each wait already. We sort the list across projects and move it to the top of the dashboard.</li>
+      <li>A macOS banner with a sound when an agent starts to wait. No banner for the project that you look at.</li>
+      <li>The dock icon shows the number of blocked agents.</li>
+      <li>Each card shows the age of the wait. One notification for one wait, as Apple recommends.</li>
+      <li>"Finished" gets a badge only, with a banner as an option.</li>
+    </ul></div>
+    <div><h4>Good and bad</h4><ul>
+      <li>Good: you see a blocked agent in seconds.</li>
+      <li>Good: one list for all projects.</li>
+      <li>Bad: it helps only at this Mac. A message to your phone needs an outside service, and the question text leaves the Mac.</li>
+      <li>Bad: the view of one project moves to second place.</li>
+    </ul><h4>Expected result</h4><ul><li>A wait such as the 1 h 42 min of yesterday is seen in about 1 minute when you are at the desk. This is an estimate.</li></ul></div>
+  </div>
+</div>
+
+<div class="item">
+  <h3>2. Answer on the card</h3>
+  <div class="meta">App and CLI - medium</div>
+  <p><b>What you see.</b> A question from an agent shows its options as numbered buttons, with the default marked. You press one key. The agent gets the answer and continues. A plan with many questions still opens the plan page.</p>
+  <div class="cols">
+    <div><h4>How we build it</h4><ul>
+      <li>The <code>ask</code> command of the CLI takes options and a default, the same as a question block in a plan.</li>
+      <li>The app writes your selection through the CLI command that answers a question. The agent reads it on its next step.</li>
+      <li>Each card has one line: what occurs if you do nothing.</li>
+      <li>A choice that deletes or deploys is never the default and has no one-key answer.</li>
+    </ul></div>
+    <div><h4>Good and bad</h4><ul>
+      <li>Good: an answer takes seconds.</li>
+      <li>Good: the same format as the plan cards, which work for you.</li>
+      <li>Bad: one-key answers make a fast wrong click possible. The rule for dangerous choices limits this.</li>
+      <li>Bad: the agent must write good options. A bad question stays a bad question.</li>
+    </ul><h4>Expected result</h4><ul><li>Single questions get an answer without the terminal. This is an estimate, and change 5 measures it.</li></ul></div>
+  </div>
+</div>
+
+<div class="item">
+  <h3>3. Memory rules and limits</h3>
+  <div class="meta">CLI - small</div>
+  <p><b>What you see.</b> Almost nothing. The memory of each project stays short. When you open the memory, each line has a type, and old lines are marked.</p>
+  <div class="cols">
+    <div><h4>How we build it</h4><ul>
+      <li>Each new line gets a type: correction, preference, decision, proven rule, or pointer.</li>
+      <li><code>memory add</code> warns when a line with a similar title exists, and names it, so the agent replaces the old line.</li>
+      <li><code>memory show</code> records the date. A line that no session opened for 30 days is marked for the review.</li>
+      <li>A line can carry a "check again on" date, for facts that go out of date.</li>
+      <li>The agreement gets the save list and the do-not-save list from this page, in 4 lines.</li>
+    </ul></div>
+    <div><h4>Good and bad</h4><ul>
+      <li>Good: follows what Claude Code and Codex publish.</li>
+      <li>Good: small change, no new screen.</li>
+      <li>Bad: "not opened for 30 days" can mark a line that is true but rare. So the mark only proposes. Nothing leaves without your approval.</li>
+      <li>Bad: the agreement file has 3 bytes of space. Other text must become shorter.</li>
+    </ul><h4>Expected result</h4><ul><li>With change 4, each project returns under 120 lines. The 3 release-note lines in this project leave at once.</li></ul></div>
+  </div>
+</div>
+
+<div class="item">
+  <h3>4. Session review at the end of a goal</h3>
+  <div class="meta">CLI and skill - medium - you asked if this is necessary</div>
+  <p><b>What it is.</b> When a goal ends, the agent reads the transcript of that goal one more time, with one purpose: what must the harness learn from this session. It does not change the memory. It writes one page of proposals, and you approve each one with a click. Anthropic and LangChain name this "dreaming".</p>
+  <p><b>Is it necessary.</b> Yes, for 2 reasons. First, agents only add memory lines. The research and your own projects show it: 329 lines in one project. Second, the lessons of this week reached the harness only because you asked me to read the transcripts. I did the session review by hand 2 times, and it gave versions 70, 71 and 72.</p>
+  <div class="mock">
+    <div class="sub">EXAMPLE, NOT REAL DATA - SESSION REVIEW - agentic-infra - goal "AI gateway and step 1" - 4 proposals</div>
+    <div class="row"><div><div class="q">New rule, from your words "go man don't wait for me"</div><div class="sub">"Between steps of an approved plan, continue. Do not ask."</div></div><div><span class="btn p">Add</span><span class="btn">No</span></div></div>
+    <div class="row"><div><div class="q">Merge 2 decisions on the AI budget into 1</div><div class="sub">D051 and D058 say the same thing</div></div><div><span class="btn p">Merge</span><span class="btn">No</span></div></div>
+    <div class="row"><div><div class="q">Retire: "the rebuild test waits for a new region"</div><div class="sub">The test passed on 2026-12-01</div></div><div><span class="btn p">Retire</span><span class="btn">No</span></div></div>
+    <div class="row"><div><div class="q">Harness problem: the agent searched the help 6 times for one command</div><div class="sub">Sent to the harness project as a finding</div></div><div><span class="btn p">Send</span><span class="btn">No</span></div></div>
+  </div>
+  <div class="cols">
+    <div><h4>How we build it</h4><ul>
+      <li>A new command collects the facts from the transcript without a model: your messages, the stops, the wait times, the failed commands, the memory lines that were opened.</li>
+      <li>A new skill tells the agent to read that digest and write proposals as a plan with answer cards.</li>
+      <li>Each proposal changes one line. No full rewrite, because a rewrite loses content.</li>
+      <li>The command applies only what you approve.</li>
+      <li>A session that read web pages is marked, and its proposals show that mark. This protects the memory from text that a web page planted.</li>
+    </ul></div>
+    <div><h4>Good and bad</h4><ul>
+      <li>Good: the harness improves from each goal, not only when you ask.</li>
+      <li>Good: you keep control. Nothing changes without a click.</li>
+      <li>Bad: one more page for you at the end of each goal. It must be short: 5 proposals at most.</li>
+      <li>Bad: it costs tokens. The digest keeps this low: the agent does not read the full transcript.</li>
+      <li>Bad: a wrong proposal that you approve repeats in each session. <code>memory retire</code> removes it.</li>
+    </ul><h4>Expected result</h4><ul><li>Corrections that you type 2 times become a rule. The research gives no number that I trust for the size of this gain, so change 5 measures it.</li></ul></div>
+  </div>
+</div>
+
+<div class="item">
+  <h3>5. Attention numbers</h3>
+  <div class="meta">CLI - small</div>
+  <p><b>What you see.</b> Three numbers for each project, in the status command and on the dashboard: the minutes that agents were blocked today, the middle time that you took to answer, and the share of questions where you took the default.</p>
+  <div class="cols">
+    <div><h4>How we build it</h4><ul>
+      <li>The CLI records the time of each question and each answer already. We add the totals.</li>
+      <li>A question with the default answer 3 times in sequence is marked as "the agent can decide this". That list feeds the later change.</li>
+      <li>A count of corrections that you repeat. This number must go down if the session review works.</li>
+    </ul></div>
+    <div><h4>Good and bad</h4><ul>
+      <li>Good: we see if changes 1 to 4 work. Today we guess.</li>
+      <li>Bad: the "took the default" number can push toward agents that decide too much. It only proposes.</li>
+    </ul><h4>Expected result</h4><ul><li>A real number in place of "it feels faster".</li></ul></div>
+  </div>
+</div>
+
+<h2>Later, when we have data</h2>
+<div class="grid g2" style="margin-top:12px">
+  <div class="card"><h3>"Always do this" rules</h3><p>A button on the card: "always select this for this type of question". The app keeps a list "decided without you" with an undo. Claude Code and Codex have a form of this. I found no tool with a good "decided without you" list, so we design it ourselves.</p><p class="note">Wait for 2 weeks of numbers from change 5. A wrong rule repeats without a question.</p></div>
+  <div class="card"><h3>Scheduled runs</h3><p>A session review each night, and a brief each morning. LangChain says that more than 70% of its agent runs start from a schedule.</p><p class="note">It starts agents without you and spends tokens at night. It needs a budget limit first. This is a goal of its own.</p></div>
+</div>
+
+<h2>The plan</h2>
+<div class="scroll"><table>
+<tr><th>Step</th><th>What</th><th>Where</th><th>You can try it when</th></tr>
+<tr><td>1</td><td>Notification, sound, dock badge and wait age</td><td>App</td><td>An agent waits and you see a banner</td></tr>
+<tr><td>2</td><td>The "Waiting on you" list at the top of the dashboard. I make 3 mocks first, and you select one</td><td>App</td><td>You open the app and see one list for all projects</td></tr>
+<tr><td>3</td><td>Memory types, the similar-line warning, the last-used date</td><td>CLI, version 73</td><td>An agent adds a decision that exists and gets the warning</td></tr>
+<tr><td>4</td><td>Attention numbers in the status command</td><td>CLI, version 73</td><td>You run the status command</td></tr>
+<tr><td>5</td><td>Options and a default for single questions, and the answer on the card</td><td>CLI and app</td><td>You answer a question with one key</td></tr>
+<tr><td>6</td><td>The session review command and skill</td><td>CLI, version 74</td><td>A goal ends and you get a page of proposals</td></tr>
+<tr><td>7</td><td>Run the session review on the 4 projects above the target</td><td>Your projects</td><td>Each index is under 120 lines</td></tr>
+</table></div>
+<p>Steps 1, 3 and 4 are small and do not depend on a design choice. Step 2 changes the dashboard, so it starts with mocks.</p>
+
+<h2>Risks</h2>
+<ul>
+  <li><b>The session review reads your transcripts.</b> They stay on this Mac. The command sends nothing outside.</li>
+  <li><b>A wrong memory line repeats in each session.</b> So each change needs your approval, and each proposal changes one line.</li>
+  <li><b>A web page can plant text in a transcript.</b> The review marks sessions that read the web.</li>
+  <li><b>More notifications can become noise.</b> Only a blocked agent gets a banner. "Finished" gets a badge.</li>
+  <li><b>The proof for memory gains is weak.</b> One study found no gain from context files. So we measure before we build the later changes.</li>
+</ul>
+
+<h2>What I did not check</h2>
+<ul>
+  <li>YouTube blocked the subtitles. For the talks, I read the written summaries and the speakers' own posts, not the spoken words.</li>
+  <li>Many numbers come from the vendors that sell the product. I marked them where I used them.</li>
+  <li>The "After" chart is a design, not a test. No part of changes 1 to 5 is built.</li>
+  <li>Research agents read the sources. I did not open each source page myself.</li>
+</ul>
+
+<h2>Main sources</h2>
+<ul class="note">
+  <li>LangChain: <a href="https://www.langchain.com/blog/what-weve-learned-building-proactive-agents">proactive agents</a>, <a href="https://www.langchain.com/blog/how-we-built-agent-builders-memory">Agent Builder memory</a>, <a href="https://www.langchain.com/blog/goal-engineering">goal engineering</a>, <a href="https://www.langchain.com/blog/components-building-company-harness">company harness</a></li>
+  <li>Anthropic: <a href="https://www.anthropic.com/research/components-of-agent-memory">components of agent memory</a>, <a href="https://platform.claude.com/docs/en/managed-agents/dreams">Dreams</a>, <a href="https://code.claude.com/docs/en/memory">Claude Code memory</a>, <a href="https://code.claude.com/docs/en/agent-view">agent view</a></li>
+  <li>OpenAI: <a href="https://openai.com/index/harness-engineering/">harness engineering</a>, <a href="https://developers.openai.com/codex/memories">Codex memories</a></li>
+  <li>AI Engineer talks: <a href="https://ai.engineer/talks/KGFyOtl5ktI">memory that learns</a>, <a href="https://ai.engineer/talks/TN3mj92oZ8I">self-improving software factories</a>, <a href="https://ai.engineer/talks/u-o0sW9nwmk">agents that write their own skills</a>, <a href="https://ai.engineer/talks/X6l4lpA0_NY">how to build a software factory</a></li>
+  <li>Studies: <a href="https://arxiv.org/abs/2510.04618">ACE, context collapse</a>, <a href="https://arxiv.org/abs/2602.11988">context files and success</a>, <a href="https://research.trychroma.com/context-rot">context rot</a>, <a href="https://www.letta.com/blog/benchmarking-ai-agent-memory">files against memory stores</a></li>
+  <li>Attention: <a href="https://developer.apple.com/design/human-interface-guidelines/managing-notifications">Apple notification rules</a>, <a href="https://github.com/langchain-ai/agent-inbox">Agent Inbox</a>, <a href="https://linear.app/developers/aig">Linear agent guidelines</a></li>
+</ul>
+
+</main>
+</body>
+</html>
