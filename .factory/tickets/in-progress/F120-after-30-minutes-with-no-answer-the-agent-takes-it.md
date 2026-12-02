@@ -2,9 +2,10 @@
 id: F120
 title: After 30 minutes with no answer, the agent takes its default for a choice that it can undo
 milestone: M24
-blocked-by: [F119]
+blocked-by: []
 waiting-on:
 owner: agent
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
