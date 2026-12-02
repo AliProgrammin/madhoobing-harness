@@ -125,7 +125,7 @@ async function waitReady(child: ChildProcess, defaultUrl: string, timeoutMs = 15
   while (Date.now() < deadline) {
     if (exitState.done) {
       const detail = stderr.trim().split('\n').slice(-4).join(' ')
-      throw new Error(detail || `Plannotator exited early (code ${exitState.code ?? exitState.signal ?? 'unknown'})`)
+      throw new Error(detail || `Interrogator exited early (code ${exitState.code ?? exitState.signal ?? 'unknown'})`)
     }
     const candidate = announcedUrl ?? defaultUrl
     if (await isReachable(candidate)) return candidate
@@ -136,7 +136,7 @@ async function waitReady(child: ChildProcess, defaultUrl: string, timeoutMs = 15
   } catch {
     /* ignore */
   }
-  throw new Error('Plannotator did not start in time')
+  throw new Error('Interrogator did not start in time')
 }
 
 function spawnPlannotator(bin: string, args: string[], cwd: string, port: number): ChildProcess {
@@ -161,10 +161,10 @@ function stopKey(key: string): void {
   }
 }
 
-/** Open a project file (or folder) in Plannotator Annotate and return its localhost URL. */
+/** Open a project file (or folder) in Interrogator Annotate and return its localhost URL. */
 export async function annotate(projectPath: string, relPath: string): Promise<PlannotatorSession> {
   const bin = findPlannotatorBin()
-  if (!bin) throw new Error('Plannotator is not installed. Expected ~/.local/bin/plannotator or plannotator on PATH.')
+  if (!bin) throw new Error('Interrogator is not installed. Expected ~/.local/bin/plannotator or plannotator on PATH.')
   const { abs, rel } = resolveInside(projectPath, relPath)
   const key = `annotate:${realpathSync(projectPath)}:${rel}`
   const existing = active.get(key)
@@ -193,7 +193,7 @@ export async function annotate(projectPath: string, relPath: string): Promise<Pl
 /** Launch Plannotator Review on the project's current before-and-after git diff. */
 export async function review(projectPath: string): Promise<PlannotatorSession> {
   const bin = findPlannotatorBin()
-  if (!bin) throw new Error('Plannotator is not installed. Expected ~/.local/bin/plannotator or plannotator on PATH.')
+  if (!bin) throw new Error('Interrogator is not installed. Expected ~/.local/bin/plannotator or plannotator on PATH.')
   const root = realpathSync(projectPath)
   const key = `review:${root}`
   // Always launch a fresh diff server so the reviewer sees the latest changes.

@@ -7,7 +7,9 @@ Interview the user relentlessly until you reach a shared understanding. Map this
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: give each question your recommended answer. Then wait for the user's answers before the next round.
 
-**A round is a plan file, never a chat message.** The user answers on selection cards in the plan review page. Do not write the questions in your reply.
+**A round is a plan file, never a chat message.** The user answers on selection cards in Interrogator, the plan review page. Do not write the questions in your reply.
+
+**The user reviews in one place.** Everything that the user must read to answer goes into the plan file: the research, the findings, the flow charts and the questions. Draw a flow chart as a `mermaid` code block. Do not make a separate HTML page for a plan, a report or a diagram. For a mock of a screen, put a screenshot of it in the plan and link the page.
 
 **Keep the number of rounds low. The target is 2 rounds.** The user answers one long round faster than many short rounds.
 
@@ -54,6 +56,7 @@ Next step: What do I do after this round?
 
 - [ ] Build and continue - I build this, then I continue with the next step of the board and do not ask
 - [ ] Build, then stop - I build this, then I stop and report
+- [ ] Finalize the plan - I write one last page with the features that we build and the scope of the goal, and you approve it before the build
 - [ ] Plan only - I write the tickets and stop. Nothing is built
 
 Recommended: Build and continue - I build this, then I continue with the next step of the board and do not ask
@@ -62,4 +65,6 @@ Recommended: Build and continue - I build this, then I continue with the next st
 
 Do what the user selects. Start the build in the same session and do not stop after the tickets. On "Plan only", say in your reply that nothing is built.
 
-An answer that names what to build first sets the order, not a stop. When that work is done, report it in one reply and continue with the next open work of the board. Do not ask "Start the next step now?". Stop only if the user selected "Build, then stop": close the goal with `./factory goal done "<what you finished>" --limit "<the user's words>"`.
+An answer that names what to build first sets the order, not a stop. When that work is done, report it in one reply and continue with the next open work of the board. Do not ask "Start the next step now?". On "Finalize the plan", write `.factory/plans/<topic>-final.md` and open it with `./factory review`. It lists the features that the goal builds, what is in the scope and what is out of it, and the sequence. It ends with the same question, without the "Finalize the plan" option.
+
+Stop only if the user selected "Build, then stop": close the goal with `./factory goal done "<what you finished>" --limit "<the user's words>"`.

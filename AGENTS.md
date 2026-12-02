@@ -22,7 +22,7 @@ runtime action. Do not say that it does.
 `./factory` tracks work. Run `./factory help` first. Work to the session goal. Skip tickets for 1-turn fixes.
 
 Loop: `./factory next`, `./factory start <id>`, `./factory done <id> --behavior "<what>" --where "<env>"`.
-Run `./factory changes` for updates. When the user says "cont" or "continue", run `./factory goal continue`.
+Run `./factory changes` for updates. On "cont" or "continue", run `./factory goal continue`.
 The goal is then every active milestone.
 
 Do not take a ticket that a person owns or that a live session holds.
@@ -86,10 +86,10 @@ Touch only what the task needs. Ship working logic end to end, with no stubs. Ke
 
 For unclear behavior, costly choices, external state, or security, run the cycle:
 
-1. Grill with `.claude/skills/grilling/`. Ask each round as `:::question` blocks: `./factory review`. Record needs: `./factory brief set`.
+1. Grill with `.claude/skills/grilling/`. Record needs: `./factory brief set`.
 2. For new projects or features, run Product Design with the PM skills in `.claude/skills/`.
-3. For UI design or mocks, use `.claude/skills/impeccable/`.
-4. Review the plan in Plannotator with `./factory review`. Show the `## Access` list of `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
+3. For UI or mocks, use `.claude/skills/impeccable/`.
+4. Review in Interrogator: `./factory review`. One plan holds all that the user reviews: `:::question` blocks, research, diagrams, mocks. Show the `## Access` list of `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
 5. Build and check per risk.
 
 An approved clear ticket skips steps 1-4. Do not repeat settled research, the mock or approval. This
@@ -175,7 +175,7 @@ Its command and its standard are in the skill, not in this file:
 - `parallel-agents` - several agents side by side, without collisions in ports, stacks or commits
 - `unslop` - cutting AI tells from copy an audience will read, before it ships
 
-The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Plannotator), and `verify`.
+The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Interrogator), and `verify`.
 
 ## Skills this project learned
 Written by this project's own agents from their experience here, and read like any other skill:

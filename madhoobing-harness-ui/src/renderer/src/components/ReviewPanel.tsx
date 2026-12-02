@@ -500,7 +500,7 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
                 <div className="rv-canvas">
                   <header className="rv-hero">
                     <div className="rv-hero-top">
-                      <span className="rv-eyebrow">HARNESS PLANNOTATOR</span>
+                      <span className="rv-eyebrow">INTERROGATOR</span>
                       <StatusPill status={planStatus} />
                     </div>
                     <h1 className="rv-title">{parsed.title}</h1>

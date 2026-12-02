@@ -322,8 +322,8 @@ function GroupView({ s, gi, project }: { s: Session; gi: number; project: Projec
           {doc && !doc.deleted && (
             <button
               className="iconbtn"
-              title="Open this file in Plannotator"
-              aria-label="Open in Plannotator"
+              title="Open this file in Interrogator"
+              aria-label="Open in Interrogator"
               onClick={() => void useStore.getState().openInPlannotator(doc.path, project.id)}
             >
               <Ic name="annotate" size={14} />
@@ -459,7 +459,7 @@ function tabItems(s: Session, gi: number, p: string): Item[] {
     { label: 'Close the other tabs', off: s.groups[gi].tabs.length < 2, run: () => s.groups[gi].tabs.filter((x) => x !== p).forEach((x) => closeTab(s, gi, x)) },
     { label: '', sep: true, run: () => {} },
     {
-      label: 'Open in Plannotator',
+      label: 'Open in Interrogator',
       off: d?.deleted,
       run: () => void useStore.getState().openInPlannotator(p, s.id),
     },
@@ -516,7 +516,7 @@ function menuItems(s: Session, gi: number, doc: Doc | null, project: Project): I
     { label: 'File history', off: !doc, run: () => { s.side = 'changes'; s.changesTab = 'history'; emit(s) } },
     { label: s.wrap ? 'Turn word wrap off' : 'Turn word wrap on', run: () => { s.wrap = !s.wrap; save_pref('editor.wrap', s.wrap); emit(s) } },
     { label: s.minimap ? 'Hide the minimap' : 'Show the minimap', run: () => { s.minimap = !s.minimap; save_pref('editor.minimap', s.minimap); emit(s) } },
-    { label: 'Open in Plannotator', off: !doc || doc.deleted, run: () => doc && void useStore.getState().openInPlannotator(doc.path, project.id) },
+    { label: 'Open in Interrogator', off: !doc || doc.deleted, run: () => doc && void useStore.getState().openInPlannotator(doc.path, project.id) },
     { label: 'Open elsewhere', off: !doc || doc.deleted, run: () => doc && void window.harness.files.open(project.id, doc.path) },
     ...(canReveal() ? [{ label: 'Reveal in Finder', off: !doc || doc.deleted, run: () => doc && void window.harness.files.reveal(project.id, doc.path).then((r) => !r.ok && warn(r.error)) }] : []),
     {

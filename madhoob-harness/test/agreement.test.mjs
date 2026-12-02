@@ -376,12 +376,12 @@ test("B065: a stopped subagent does not stop the goal", () => {
   assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Do not wait to ask the user about it/);
 });
 
-test("F089: the agreement points to grilling, Product Design PM skills, impeccable, and Plannotator via ./factory review", () => {
+test("F089: the agreement points to grilling, Product Design PM skills, impeccable, and Interrogator via ./factory review", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
   assert.match(agreement, /Grill with `\.claude\/skills\/grilling\/`/);
   assert.match(agreement, /run Product Design with the PM skills in `\.claude\/skills\/`/);
   assert.match(agreement, /use `\.claude\/skills\/impeccable\/`/);
-  assert.match(agreement, /Review the plan in Plannotator with `\.\/factory review`/);
+  assert.match(agreement, /Review in Interrogator: `\.\/factory review`\. One plan holds all that the user reviews: `:::question` blocks, research, diagrams, mocks\./);
   assert.ok(!agreement.includes("plannotator annotate"), "the agreement names no raw Plannotator command");
 });
 

@@ -23,7 +23,7 @@ const RETIRED_HOOK_NOTES = {
   ".claude/skills/grill": "replaced by the vendored grilling skill",
   ".claude/skills/grill-me": "a second name for grilling: type /grilling",
   ".claude/skills/design-mock": "replaced by vendored impeccable skill",
-  ".claude/skills/plan-review": "replaced by direct ./factory review (Plannotator) and .factory/tools/architecture-diagrams",
+  ".claude/skills/plan-review": "replaced by direct ./factory review (Interrogator) and .factory/tools/architecture-diagrams",
 };
 
 /** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be

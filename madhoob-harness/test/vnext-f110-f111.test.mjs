@@ -626,7 +626,8 @@ test("v69: update removes the grill-me skill of an older version and keeps a cha
   assert.ok(!fs.existsSync(skill), "the shipped copy is removed");
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.doesNotMatch(agreement, /grill-me/);
-  assert.ok(agreement.includes("Ask each round as `:::question` blocks: `./factory review`."));
+  // Version 73: the question blocks are part of the one-place rule of step 4.
+  assert.ok(agreement.includes("One plan holds all that the user reviews: `:::question` blocks, research, diagrams, mocks."));
 
   fs.mkdirSync(skill, { recursive: true });
   fs.writeFileSync(path.join(skill, "SKILL.md"), "---\nname: grill-me\ndescription: mine\n---\n\nMy own text.\n");

@@ -140,7 +140,7 @@ test("F078: a missing page is a usage error, before any session opens", (t) => {
 
 test("F078 F112: AGENTS.md points directly to ./factory review (Plannotator) and CLI help documents review + diagram", () => {
   const agreement = read(TEMPLATES, "basic/AGENTS.md");
-  assert.match(agreement, /Review the plan in Plannotator with `\.\/factory review`/);
+  assert.match(agreement, /Review in Interrogator: `\.\/factory review`/);
   const reviewHelp = spawnSync(process.execPath, [CLI, "help", "review"], { encoding: "utf8" }).stdout;
   const diagramHelp = spawnSync(process.execPath, [CLI, "help", "diagram"], { encoding: "utf8" }).stdout;
   assert.match(reviewHelp, /4390/);

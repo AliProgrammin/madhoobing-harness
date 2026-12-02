@@ -168,7 +168,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           </button>
           <button
             className="tab"
-            title="Review before-and-after git changes in Plannotator"
+            title="Review before-and-after git changes in Interrogator"
             onClick={() => void useStore.getState().reviewInPlannotator(project.id)}
           >
             <Icon name="review" size={13} />

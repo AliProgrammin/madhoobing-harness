@@ -266,7 +266,7 @@ test("the agreement names the loop skills instead of a positional claim", () => 
   const dir = project();
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.doesNotMatch(agreement, /first four in order/i);
-  assert.match(agreement, /The loop runs on `grilling`, Product Design \(`pm-skills`\), `impeccable`, `\.\/factory review` \(Plannotator\), and `verify`/);
+  assert.match(agreement, /The loop runs on `grilling`, Product Design \(`pm-skills`\), `impeccable`, `\.\/factory review` \(Interrogator\), and `verify`/);
 });
 
 // ─────────────────────────────────────────── create reports each file once

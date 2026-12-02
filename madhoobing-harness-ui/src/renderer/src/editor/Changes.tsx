@@ -94,8 +94,8 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
       <TabSwitch s={s} />
       <button
         className="iconbtn"
-        title="Review before-and-after changes in Plannotator"
-        aria-label="Review changes in Plannotator"
+        title="Review before-and-after changes in Interrogator"
+        aria-label="Review changes in Interrogator"
         onClick={() => void useStore.getState().reviewInPlannotator(s.id)}
       >
         <Ic name="annotate" size={14} />
@@ -135,8 +135,8 @@ export function ChangesView({ s }: { s: Session }): React.JSX.Element {
               </button>
                 <button
                   className="cf-rev"
-                  title={`Open ${nameOf(f.path)} in Plannotator`}
-                  aria-label={`Open ${nameOf(f.path)} in Plannotator`}
+                  title={`Open ${nameOf(f.path)} in Interrogator`}
+                  aria-label={`Open ${nameOf(f.path)} in Interrogator`}
                   onClick={() => void useStore.getState().openInPlannotator(f.path, s.id)}
                 >
                   <Ic name="annotate" size={12} />

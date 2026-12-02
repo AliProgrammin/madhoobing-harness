@@ -129,8 +129,8 @@ export function TreeView({ s, tree, setTree }: { s: Session; tree: FileNode[]; s
                 <button
                   className="tact"
                   tabIndex={-1}
-                  title={`Open ${n.name} in Plannotator`}
-                  aria-label={`Open ${n.name} in Plannotator`}
+                  title={`Open ${n.name} in Interrogator`}
+                  aria-label={`Open ${n.name} in Interrogator`}
                   onClick={(e) => {
                     e.stopPropagation()
                     void useStore.getState().openInPlannotator(n.path, s.id)

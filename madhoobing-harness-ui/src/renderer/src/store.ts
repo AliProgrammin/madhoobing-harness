@@ -194,11 +194,11 @@ export const useStore = create<State>((set, get) => ({
     else set({ tab: 'review' })
   },
 
-  /** Open any project file in Plannotator Annotate, following the top-bar browser switch. */
+  /** Open any project file in Interrogator Annotate, following the top-bar browser switch. */
   openInPlannotator: async (rel, projectId) => {
     const target = projectId ?? get().openId
     if (!target) return
-    get().say(`Opening ${rel.split('/').pop() ?? rel} in Plannotator...`)
+    get().say(`Opening ${rel.split('/').pop() ?? rel} in Interrogator...`)
     const r = await window.harness.plannotator.annotate(target, rel)
     if (!r.ok) return get().warn(r.error)
     await get().openInBrowser(r.data.url, target)
@@ -208,7 +208,7 @@ export const useStore = create<State>((set, get) => ({
   reviewInPlannotator: async (projectId) => {
     const target = projectId ?? get().openId
     if (!target) return
-    get().say('Opening diff review in Plannotator...')
+    get().say('Opening diff review in Interrogator...')
     const r = await window.harness.plannotator.review(target)
     if (!r.ok) return get().warn(r.error)
     await get().openInBrowser(r.data.url, target)

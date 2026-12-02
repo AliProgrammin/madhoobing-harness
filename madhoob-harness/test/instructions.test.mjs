@@ -41,6 +41,11 @@ test('grilling skill keeps design-tree rounds and sub-agent fact lookup, and a r
   assert.match(grilling, /sets the order, not a stop/)
   assert.match(grilling, /goal done "<what you finished>" --limit/)
   assert.match(grilling, /^- \[ \] Plan only - /m)
+  // Version 73: one place to review, and a last page that states the scope.
+  assert.match(grilling, /^- \[ \] Finalize the plan - /m)
+  assert.match(grilling, /The user reviews in one place/)
+  assert.match(grilling, /Do not make a separate HTML page for a plan, a report or a diagram/)
+  assert.match(grilling, /Interrogator, the plan review page/)
 })
 
 test('browser-qa opens one page for each command', () => {

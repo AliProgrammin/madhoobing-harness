@@ -101,7 +101,7 @@ export function SourceControl({ project, onClose }: { project: Project; onClose:
       <header className="sc-head">
         <Icon name="branch" size={15} /><strong>Source Control</strong>
         <span className="spacer" />
-        <button className="btn-flat" title="Review before-and-after changes in Plannotator" onClick={() => void useStore.getState().reviewInPlannotator(project.id)}>Plannotator</button>
+        <button className="btn-flat" title="Review before-and-after changes in Interrogator" onClick={() => void useStore.getState().reviewInPlannotator(project.id)}>Plannotator</button>
         <button className="iconbtn" title="Refresh Source Control" aria-label="Refresh Source Control" disabled={busy} onClick={() => void refresh()}><Icon name="reload" /></button>
         <button className="iconbtn" title="Hide Source Control" aria-label="Hide Source Control" onClick={onClose}><Icon name="x" /></button>
       </header>
@@ -138,7 +138,7 @@ export function SourceControl({ project, onClose }: { project: Project; onClose:
           </>}
         </div>
         {selection && <section className="sc-diff" aria-label="File diff">
-          <div className="sc-section"><strong title={selection.path}>{selection.path}</strong><span className="sc-hint">{selection.staged ? 'Staged' : 'Working tree'}</span><button className="btn-flat" title="Open this file in Plannotator" onClick={() => void useStore.getState().openInPlannotator(selection.path, project.id)}>Plannotator</button><button className="btn-flat" title="Open this file in the Files editor, at its first change" onClick={() => void useStore.getState().openFile(selection.path, project.id, firstLine(diff?.text))}>Open in the editor</button><button className="iconbtn" aria-label="Close diff" onClick={() => setSelection(null)}><Icon name="x" size={12} /></button></div>
+          <div className="sc-section"><strong title={selection.path}>{selection.path}</strong><span className="sc-hint">{selection.staged ? 'Staged' : 'Working tree'}</span><button className="btn-flat" title="Open this file in Interrogator" onClick={() => void useStore.getState().openInPlannotator(selection.path, project.id)}>Plannotator</button><button className="btn-flat" title="Open this file in the Files editor, at its first change" onClick={() => void useStore.getState().openFile(selection.path, project.id, firstLine(diff?.text))}>Open in the editor</button><button className="iconbtn" aria-label="Close diff" onClick={() => setSelection(null)}><Icon name="x" size={12} /></button></div>
           {diffError ? <p className="sc-error" role="alert">{diffError}</p> : !diff ? <p className="sc-empty">Reading diff...</p> : diff.binary ? <p className="sc-empty">Binary file. A text diff is not available.</p> : <DiffText text={diff.text || 'No text changes.'} />}
           {diff?.truncated && <p className="sc-hint sc-limit">Preview limit reached. Use your editor to review the full diff.</p>}
         </section>}

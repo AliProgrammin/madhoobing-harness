@@ -147,7 +147,7 @@ function renderRegion(dir) {
           "Start with `marketing-setup`. Use `marketing-work` to select the skill for each activity.",
           "Use `grilling`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
         ] : [
-          "The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Plannotator), and `verify`.",
+          "The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Interrogator), and `verify`.",
         ]),
       ].join("\n")
     : "";
