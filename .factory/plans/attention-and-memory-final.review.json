@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/attention-and-memory-final.md",
+  "title": "Final plan: attention and memory",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\n## Answers to your questions\n\n2 of 2 questions answered.\n\n### Q1. Go: Do I build this plan? (line 165)\nAnswer: Build and continue (your recommendation)\n\n### Q2. Name inside the code: Do I change the name Plannotator inside the code of the review tool also? (line 175)\nAnswer: Yes, inside too\n\nI've reviewed this file and have 1 piece of feedback:\n\n## 1. (line 48) Feedback on: \"you\"\n> you can push\n\n---\n",
+  "at": "2026-12-02T15:59:50.106Z"
+}

@@ -131,6 +131,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D208 2026-12-01 - Harness v72: a scope answer sets the order, not a stop
 - D209 2026-12-02 - Attention and memory plan: 5 changes approved for the board, plan only
 - D210 2026-12-02 - The plan review page is Interrogator, in a private repository, and it is the one place to review
+- D211 2026-12-02 - Go for the attention and memory goal: build all 11 steps and continue, rename inside the code, push allowed
 
 ## Entries
 
@@ -804,6 +805,10 @@ User answers of 2026-12-02 (plan round 2). Build all 5: Waiting-on-you home with
 ### D210 - 2026-12-02 - The plan review page is Interrogator, in a private repository, and it is the one place to review
 
 User, 2026-12-02. The tool Plannotator is named Interrogator for the user: page title, app labels, harness text (version 73). Our copy is the private repository AliProgrammin/interrogator (main and 239 tags; not a GitHub fork). The public fork AliProgrammin/plannotator stays until the user deletes it. One plan holds all that the user reviews: questions, research, diagrams, and mocks too. No separate HTML page for a plan or a report. The grilling end question has 'Finalize the plan': one last page with the features and the scope of the goal. More feedback: no dock badge; the agent needs the user only when it truly needs the user; a single question uses the answer card of the review page, for each agent host.
+
+### D211 - 2026-12-02 - Go for the attention and memory goal: build all 11 steps and continue, rename inside the code, push allowed
+
+User, 2026-12-02, final plan page: 'Build and continue' for the 11 steps of milestone M24 with no questions between them, except the mock selection and the memory proposals of the 4 projects. The name Interrogator goes inside the code of the review tool too. 'you can push': the harness repository may be pushed to GitHub (done on 2026-12-02, 491 commits).
 
 # Try it yourself
 
