@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-02 21:48
+You asked for: Port the ideas of the 2 talks into the harness: your attention first, a memory that stays small, and no slop
+- Projects column in the app in place of the dashboard: open /Applications/Harness.app (live on this Mac)
+- A plan shows questions, research, flow charts and live mocks in one page, Interrogator (live on this Mac, rule live in all 10 projects)
+- The session review at the end of a goal, the 30 minute default for a choice that an agent can undo, memory types, attention numbers, lint skills: harness versions 73 to 78 (live in all 10 projects)
+- Waits on you: the layout of nothing more; 3 things to answer - the memory proposals of 4 projects (30 cards), one try of the notification banner, and the lint rule set. Tried: the proposals are written, the banner was tried with the screen off, the lint pilot ran on one real ticket
+- Not proven: the notification banner in the real app, a real wait of 30 minutes, light mode of the column
+
 ## 2026-11-22 20:05 - goal done
 A session finished its goal: Shipped v60 checks: remote enforcement across all 9 repos and enabled it in Agentic-lab
 
