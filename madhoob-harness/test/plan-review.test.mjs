@@ -356,7 +356,9 @@ test("F122: a review records when it starts and when the user answers, and marks
   const stopped = f.start(".factory/plans/plan.md");
   await stopped.ready;
   stopped.child.kill("SIGTERM");
-  await stopped.done;
+  // B081: exit code 0 shows that the review caught the stop. A null code is the default kill.
+  const stoppedRes = await stopped.done;
+  assert.equal(stoppedRes.status, 0, `the review did not catch SIGTERM: ${stoppedRes.stderr}`);
   assert.deepEqual(attention().map((e) => [e.event, e.kind, e.id]), [["asked", "review", ".factory/plans/plan.md"], ["closed", "review", ".factory/plans/plan.md"]]);
 
   const proc = f.start(".factory/plans/plan.md");

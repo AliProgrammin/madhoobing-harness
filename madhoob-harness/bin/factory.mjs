@@ -10666,6 +10666,13 @@ async function cmdReview(positional, flags) {
     }
   };
 
+  // B081: catch a stop before the address is printed. A caller can stop the review the moment
+  // it reads the address, and with no handler the default action kills the process before the
+  // "closed" attention event is written.
+  for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+    process.on(sig, () => finish(null, 0));
+  }
+
   server = http.createServer((req, res) => {
     const parsedUrl = new URL(req.url || "/", url);
     const pathname = parsedUrl.pathname;
@@ -10806,10 +10813,6 @@ async function cmdReview(positional, flags) {
       }
     } catch {}
   }, 400);
-
-  for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) {
-    process.on(sig, () => finish(null, 0));
-  }
 
   await new Promise(() => {});
 }
