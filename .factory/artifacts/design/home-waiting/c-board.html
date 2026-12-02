@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home C - Board</title>
+<style>
+/* Tokens: copied from madhoobing-harness-ui/src/renderer/src/styles.css. */
+:root {
+  --violet-500:#6B5CFF; --violet-400:#8A7DFF; --violet-600:#5546E8;
+  --work:#17C4A0; --wait:#FFB020; --fail:#FF5C5C; --idle:#8A93A3;
+  --r-sm:6px; --r-md:9px; --r-lg:14px; --r-full:999px;
+  --dur:.16s; --ease:cubic-bezier(.2,.7,.3,1);
+  --f-sans:ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;
+  --f-mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+}
+[data-theme="dark"] {
+  --bg:#0E1013; --surface:#15181D; --raised:#1B1F26; --sunken:#0A0C0F;
+  --line:#252A33; --line-soft:#1D222A;
+  --text:#E8EBF1; --text-2:#A8B0BF; --text-3:#727B8B;
+  --accent:var(--violet-400); --accent-bg:#6B5CFF1F; --accent-line:#6B5CFF4D;
+  --shadow:0 1px 2px #0007, 0 8px 24px -12px #000A;
+  --track:#22262E; --wait-text:var(--wait); color-scheme:dark;
+}
+[data-theme="light"] {
+  --bg:#F6F7F9; --surface:#FFFFFF; --raised:#FFFFFF; --sunken:#EDEFF3;
+  --line:#E1E5EC; --line-soft:#EDF0F5;
+  --text:#12151A; --text-2:#525B6B; --text-3:#7C8494;
+  --accent:var(--violet-600); --accent-bg:#6B5CFF14; --accent-line:#6B5CFF3D;
+  --shadow:0 1px 2px #0f172a0d, 0 8px 24px -14px #0f172a26;
+  --track:#E7EAF0; --wait-text:#8A5A00; color-scheme:light;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font:400 13.5px/1.5 var(--f-sans);
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+::selection{background:#6B5CFF55}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1,h2,h3,p{margin:0}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+svg{display:block;flex:none}
+
+#app{height:100vh;display:flex;flex-direction:column;min-width:0}
+
+/* app frame: the top bar of the app, with the projects as tabs */
+.topbar{
+  height:46px;flex:none;display:flex;align-items:center;gap:10px;
+  padding:0 12px 0 14px;background:var(--surface);border-bottom:1px solid var(--line);
+}
+.lights{display:flex;gap:8px;margin-right:8px}
+.lights i{width:12px;height:12px;border-radius:50%;background:var(--track);border:1px solid var(--line)}
+.mark{display:flex;align-items:center;gap:8px;padding-right:4px}
+.mark-logo{
+  width:22px;height:22px;border-radius:7px;background:var(--violet-500);display:grid;place-items:center;
+  color:#fff;box-shadow:0 2px 8px -2px #6B5CFF66;
+}
+.mark-name{font-weight:600;letter-spacing:-.2px;font-size:13px}
+.tb-sep{width:1px;height:20px;background:var(--line);margin:0 2px;flex:none}
+.spacer{flex:1}
+.tabs{display:flex;align-items:center;gap:2px;min-width:0}
+.tab{
+  height:26px;padding:0 10px;border-radius:var(--r-md);font-size:12.5px;font-weight:550;
+  color:var(--text-2);display:flex;align-items:center;gap:7px;white-space:nowrap;
+  transition:background var(--dur) var(--ease),color var(--dur) var(--ease);
+}
+.tab:hover{background:var(--track);color:var(--text)}
+.tab[aria-selected="true"]{background:var(--accent-bg);color:var(--accent)}
+.searchbtn{
+  display:flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 9px;
+  border:1px solid var(--line);border-radius:var(--r-md);color:var(--text-3);
+  background:var(--bg);min-width:190px;font-size:12.5px;
+}
+.searchbtn:hover{border-color:var(--accent-line);color:var(--text-2)}
+.kbd{
+  font:600 10px/1 var(--f-mono);padding:3px 5px;border-radius:4px;flex:none;
+  background:var(--track);color:var(--text-2);border:1px solid var(--line-soft);
+}
+.iconbtn{
+  width:28px;height:28px;border-radius:var(--r-md);display:grid;place-items:center;flex:none;
+  color:var(--text-2);transition:background var(--dur) var(--ease),color var(--dur) var(--ease);
+}
+.iconbtn:hover{background:var(--track);color:var(--text)}
+
+.btn{
+  height:28px;padding:0 11px;border-radius:var(--r-md);font-weight:550;font-size:12.5px;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  border:1px solid var(--line);background:var(--surface);color:var(--text);
+  transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease);
+}
+.btn:hover{background:var(--track)}
+.btn-primary{background:var(--violet-500);border-color:var(--violet-500);color:#fff}
+.btn-primary:hover{background:var(--violet-600);border-color:var(--violet-600)}
+.btn-ghost{border-color:transparent;background:none;color:var(--text-2)}
+.btn-ghost:hover{background:var(--track);color:var(--text)}
+.btn-sm{height:24px;padding:0 9px;font-size:11.5px}
+
+.dot{width:7px;height:7px;border-radius:var(--r-full);flex:none;position:relative}
+.dot-work{background:var(--work)}
+.dot-work::after{
+  content:"";position:absolute;inset:-4px;border-radius:var(--r-full);
+  border:1.5px solid var(--work);opacity:.35;animation:pulse 2.4s var(--ease) infinite;
+}
+@keyframes pulse{0%{transform:scale(.7);opacity:.5}70%{transform:scale(1.25);opacity:0}100%{opacity:0}}
+.dot-wait{background:var(--wait)}
+.swatch{width:8px;height:8px;border-radius:2.5px;flex:none}
+
+.scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.scroll::-webkit-scrollbar{width:9px;height:9px}
+.scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px;border:2.5px solid transparent;background-clip:content-box}
+
+.count{
+  font:600 11px/1 var(--f-mono);padding:3px 6px;border-radius:var(--r-sm);
+  background:var(--track);color:var(--text-2);
+}
+.count.hot{background:#FFB0201F;color:var(--wait-text)}
+
+/* group heading: the box-head of the app */
+.sec-h{
+  display:flex;align-items:center;gap:9px;color:var(--text-2);
+  font:600 10.5px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;
+}
+.sec-h.first{color:var(--text)}
+.sec-h .rule{flex:1;height:1px;background:var(--line-soft)}
+button.sec-h{width:100%;text-align:left}
+button.sec-h:hover{color:var(--text)}
+.sec-h .chev{transition:transform var(--dur) var(--ease)}
+.sec-h[aria-expanded="true"] .chev{transform:rotate(90deg)}
+
+/* project link: one click opens the lanes of that project */
+.pl{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:12.5px;white-space:nowrap;border-radius:4px}
+.pl:hover{color:var(--accent)}
+
+/* the question card */
+.q{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:13px 15px 14px;box-shadow:var(--shadow);min-width:0;
+  transition:border-color var(--dur) var(--ease);
+}
+.q[data-sel="true"]{border-color:var(--accent-line)}
+.q-meta{display:flex;align-items:center;gap:9px;min-width:0;font-size:12.5px;color:var(--text-2)}
+.q-ctx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.age{
+  display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;
+  color:var(--wait-text);font:600 11.5px/1 var(--f-mono);
+}
+.q-title{font-weight:600;font-size:17px;line-height:1.3;letter-spacing:-.2px;margin:9px 0 11px;text-wrap:balance}
+.q-sub{color:var(--text-2);font-size:12.5px;margin:-6px 0 11px}
+.opts{display:flex;flex-direction:column;gap:6px}
+.opt{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:6px 10px;text-align:left;
+  border:1px solid var(--line);border-radius:var(--r-md);background:var(--raised);
+  transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease);
+}
+.opt:hover{background:var(--track);border-color:var(--accent-line)}
+.opt[data-rec="true"]{border-color:var(--accent-line);background:var(--accent-bg)}
+.opt[data-rec="true"]:hover{background:#6B5CFF33}
+.opt-l{font-weight:600;white-space:nowrap}
+.opt-n{flex:1;min-width:0;color:var(--text-2);font-size:12.5px}
+.rec{flex:none;font:600 10.5px/1 var(--f-mono);color:var(--accent);letter-spacing:.02em;white-space:nowrap}
+.opts-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opts-row .btn[data-rec="true"]{border-color:var(--accent-line);background:var(--accent-bg)}
+.nothing{display:flex;gap:7px;align-items:flex-start;color:var(--text-2);font-size:12.5px;margin-top:11px}
+.nothing svg{margin-top:2.5px;color:var(--text-3)}
+.nothing b{font-weight:600;color:var(--text)}
+
+/* the questions of a plan */
+.pq{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--line-soft);border-radius:var(--r-md);background:var(--sunken)}
+.pq li{display:flex;gap:10px;padding:7px 10px;border-top:1px solid var(--line-soft);font-size:12.5px;min-width:0}
+.pq li:first-child{border-top:0}
+.pq .n{flex:none;font:600 11px/1.7 var(--f-mono);color:var(--text-3)}
+.pq .t{flex:1;min-width:0}
+.pq .d{color:var(--text-2)}
+.act{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.est{color:var(--text-2);font-size:12.5px}
+
+/* plain rows for the quiet groups */
+.list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:9px 13px;border-top:1px solid var(--line-soft);min-width:0}
+.row:first-child{border-top:0}
+.row-p{width:126px;flex:none;display:flex;align-items:center;gap:8px;min-width:0}
+.row-m{flex:1;min-width:0}
+.row-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-s{font-size:12.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-r{flex:none;font:11.5px/1 var(--f-mono);color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.size{font:11.5px/1 var(--f-mono);white-space:nowrap;color:var(--text-2)}
+.size .p{color:var(--work)} .size .m{color:var(--fail)}
+
+/* nothing waits */
+.clear{display:flex;align-items:center;gap:13px;padding:14px 15px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
+.clear-glyph{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;background:#17C4A01F;color:var(--work)}
+.clear b{font-weight:600;font-size:14.5px;display:block;letter-spacing:-.1px}
+.clear p{color:var(--text-2);font-size:12.5px;max-width:68ch}
+
+.term{
+  background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-md);
+  padding:10px 12px;font:12px/1.65 var(--f-mono);white-space:pre-wrap;word-break:break-word;color:var(--text-2);
+}
+.term .g{color:var(--work)} .term .y{color:var(--wait-text)} .term .m{color:var(--text-3)}
+
+/* status bar: the 3 attention numbers of today */
+.status{
+  height:32px;flex:none;display:flex;align-items:center;gap:16px;padding:0 10px 0 14px;
+  border-top:1px solid var(--line);background:var(--surface);
+  font:11.5px/1 var(--f-mono);color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.status b{color:var(--text);font-weight:600}
+.status .lab{color:var(--text-3)}
+.seg{display:flex;padding:2px;background:var(--track);border-radius:var(--r-md);gap:2px}
+.seg button{
+  height:22px;padding:0 9px;border-radius:6px;font:550 11.5px/1 var(--f-sans);color:var(--text-2);
+  display:flex;align-items:center;gap:6px;
+}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+
+.toast{
+  position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:20;
+  display:flex;align-items:center;gap:10px;padding:7px 8px 7px 13px;max-width:calc(100vw - 32px);
+  background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);
+  font-size:12.5px;
+}
+.toast[hidden]{display:none}
+
+@media (max-width:1240px){
+  .searchbtn{min-width:0}
+  .searchbtn .s-text{display:none}
+  .status .long{display:none}
+}
+
+/* C - a board: one column per group, the most urgent group on the left */
+.c-board{
+  flex:1;min-height:0;display:grid;gap:10px;padding:13px 14px;
+  grid-template-columns:minmax(310px,1.7fr) repeat(3,minmax(0,1fr)) 42px;
+}
+.c-board[data-done="open"]{grid-template-columns:minmax(310px,1.7fr) repeat(4,minmax(0,1fr))}
+.col{
+  background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-lg);
+  display:flex;flex-direction:column;min-height:0;min-width:0;
+}
+.col>.sec-h{flex:none;padding:12px 12px 10px}
+.col-first{background:none;border-color:transparent}
+.col-first>.sec-h{padding-left:2px}
+.col-in{flex:1;min-height:0;padding:0 9px 9px;display:flex;flex-direction:column;gap:7px}
+.col-first .col-in{padding:0 4px 9px 0;gap:9px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 11px;min-width:0}
+.card-top{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:5px;min-width:0}
+.card-t{font-size:13px;line-height:1.4}
+.card-s{font-size:12.5px;color:var(--text-2);margin-top:4px}
+.card .act{margin-top:9px}
+.card .pl{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.col .q-title{font-size:16px}
+.col .q-ctx{display:none}
+.col .q-meta{justify-content:space-between}
+.col .opt-n{display:none}
+.col .opt-l{flex:1;white-space:normal}
+.col .est{flex-basis:100%}
+.col-fold{align-items:center;padding:12px 0;gap:10px;cursor:pointer;width:100%;height:100%}
+.col-fold:hover{border-color:var(--accent-line)}
+.col-fold .v{
+  writing-mode:vertical-rl;font:600 10.5px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--text-2);
+}
+.col .clear{flex-direction:column;align-items:flex-start}
+@media (max-height:780px){.col .pq{display:none}.col .q-title{margin-bottom:9px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Shared content and parts of the 3 mocks. The time in the mock is 14:42.
+const COLOR = {
+  'agentic-infra': '#5B9DFF',
+  'orlan-claude': '#E879B9',
+  'igrafx-trial': '#A3D65C',
+  'atlas-platform': '#F2765A',
+};
+
+const D = {
+  wait: [
+    {
+      id: 'w1', kind: 'question', project: 'agentic-infra',
+      context: 'Moves the gateway to the new rate limits. 214 checks pass on staging.',
+      age: 'waiting 9 min',
+      title: 'Deploy the gateway change to the live server?',
+      options: ['Yes, with a way back', 'Tonight', 'No'],
+      notes: [
+        'The old version stays ready. One command puts it back.',
+        'The agent deploys at 23:00, when the traffic is low.',
+        'The change stays on staging.',
+      ],
+      rec: 0,
+      nothing: 'no deploy. At 15:03 the agent parks this change and starts its next task.',
+      tail: [
+        ['m', '$ ./deploy gateway --target staging'],
+        ['', 'staging: gateway v2.14.0 is live'],
+        ['g', 'checks: 214 passed, 0 failed'],
+        ['', 'p95 response time: 41 ms (before: 44 ms)'],
+        ['y', 'Ready for the live server. I need your answer.'],
+      ],
+    },
+    {
+      id: 'w2', kind: 'plan', project: 'igrafx-trial',
+      context: 'Plans the import of the trial process maps.',
+      age: 'waiting 2 min',
+      title: 'The import plan has 4 questions for you',
+      est: 'about 2 minutes to answer',
+      questions: [
+        ['Which maps does the first import take?', 'the 40 sample maps'],
+        ['Where do the failed maps go?', 'a list that you read after the run'],
+        ['Does the import run again each night?', 'no, one run only'],
+        ['Who can see the imported maps?', 'you only'],
+      ],
+      nothing: 'at 15:10 the agent takes its 4 defaults and starts the build.',
+      steps: [
+        'Read the maps from the trial export.',
+        'Change each map to the format of the review board.',
+        'Write each failed map to a list, with the cause.',
+        'Show the result on the review board.',
+      ],
+    },
+  ],
+  review: [
+    {
+      id: 'r1', project: 'orlan-claude',
+      title: 'Resolve a comment from the keyboard',
+      summary: 'Press R on a comment to resolve it. 14 checks pass.',
+      files: 6, plus: 212, minus: 48, age: 'ready 18 min',
+      changed: [
+        ['src/comments/shortcuts.ts', 96, 4], ['src/comments/Thread.tsx', 58, 31],
+        ['src/comments/store.ts', 22, 9], ['test/shortcuts.test.ts', 31, 0],
+        ['docs/keys.md', 4, 3], ['src/comments/index.ts', 1, 1],
+      ],
+    },
+  ],
+  work: [
+    {
+      id: 'k1', project: 'atlas-platform', title: 'Writes the migration for the tenant settings', age: '24 min',
+      tail: [['m', '$ pnpm db:migrate --dry-run'], ['', 'plan: 3 tables, 1 new column'], ['g', 'dry run: no data lost'], ['', 'writes the test for the old rows...']],
+    },
+    {
+      id: 'k2', project: 'orlan-claude', title: 'Runs the browser tests of the export page', age: '7 min',
+      tail: [['m', '$ pnpm test:e2e export'], ['g', '11 of 18 passed'], ['', 'runs: export a board with 300 cards...']],
+    },
+    {
+      id: 'k3', project: 'agentic-infra', title: 'Reads the gateway logs to find slow routes', age: '3 min',
+      tail: [['m', '$ ./logs gateway --since 24h --slow'], ['', '3 routes are slower than 500 ms'], ['', 'reads /v1/search...']],
+    },
+  ],
+  decided: [
+    {
+      id: 'd1', project: 'atlas-platform', time: '11:42',
+      asked: 'Rename the column tenant_ref to tenant_id?',
+      title: 'Kept the column name tenant_ref',
+      reverse: 'Ask for the rename. The agent needs about 10 minutes.',
+    },
+    {
+      id: 'd2', project: 'igrafx-trial', time: '09:15',
+      asked: 'Test with the 40 sample maps or with all 2,300 maps?',
+      title: 'Tested with the 40 sample maps, not all 2,300',
+      reverse: 'Start the test again with all maps. It takes about 25 minutes.',
+    },
+  ],
+  done: [
+    ['orlan-claude', 'The export page shows a progress bar', '13:58'],
+    ['agentic-infra', 'The gateway keeps its logs for 30 days', '13:20'],
+    ['atlas-platform', 'The tenant settings page loads with 1 request', '12:05'],
+    ['igrafx-trial', 'Sign-in to the trial account works with an email link', '11:31'],
+    ['orlan-claude', 'The comment count is correct after a delete', '10:47'],
+    ['agentic-infra', 'The staging server restarts with no lost requests', '09:02'],
+  ],
+  numbers: { blocked: '31 min', median: '4 min', questions: '9' },
+};
+
+const S = {
+  answered: {}, sel: 'w1', fold: true, toast: null,
+  empty: location.hash.includes('empty'),
+};
+
+const waiting = () => (S.empty ? [] : D.wait.filter((w) => !(w.id in S.answered)));
+const working = () => [
+  ...D.wait.filter((w) => w.id in S.answered).map((w) => ({
+    id: 'a' + w.id, project: w.project, title: 'Continues with your answer: ' + S.answered[w.id], age: 'now', tail: w.tail || [],
+  })),
+  ...D.work,
+];
+
+const I = {
+  check: '<path d="M3.5 8.5l3 3 6-7"/>',
+  chev: '<path d="M6 3.5l4.5 4.5L6 12.5"/>',
+  clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>',
+  file: '<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/>',
+  undo: '<path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 010 7H7"/>',
+  search: '<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2l3.3 3.3"/>',
+  home: '<path d="M2.5 7.5L8 3l5.5 4.5V13h-11z"/>',
+  sun: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M3.4 12.6l1.2-1.2M11.4 4.6l1.2-1.2"/>',
+  mark: '<path d="M4 4v8M12 4v8M4 8h8"/>',
+};
+const ic = (n, s = 14) =>
+  `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+
+const sw = (p) => `<span class="swatch" style="background:${COLOR[p]}"></span>`;
+const pl = (p) => `<button class="pl" data-act="proj" data-p="${p}" title="Open ${p}">${sw(p)}${p}</button>`;
+const age = (t) => `<span class="age"><span class="dot dot-wait"></span>${t}</span>`;
+const size = (r) => `<span class="size">${r.files} files <span class="p">+${r.plus}</span> <span class="m">-${r.minus}</span></span>`;
+const nothing = (w) => `<div class="nothing">${ic('clock', 13)}<span><b>If you do nothing:</b> ${w.nothing}</span></div>`;
+const secH = (label, n, first) =>
+  `<h2 class="sec-h${first ? ' first' : ''}">${label}<span class="count${first && n ? ' hot' : ''}">${n}</span><span class="rule"></span></h2>`;
+const foldH = (label, n) =>
+  `<button class="sec-h" data-act="fold" aria-expanded="${!S.fold}">${ic('chev', 12).replace('<svg', '<svg class="chev"')}${label}<span class="count">${n}</span><span class="rule"></span></button>`;
+
+// Options as full rows: the number key, the label, what it does, and the mark on the default.
+function optsFull(w, withNotes, keys) {
+  return `<div class="opts">${w.options.map((o, i) =>
+    `<button class="opt" data-act="answer" data-id="${w.id}" data-i="${i}" data-rec="${i === w.rec}">
+      ${keys ? `<span class="kbd">${i + 1}</span>` : `<span class="kbd" aria-hidden="true">${i + 1}</span>`}
+      <span class="opt-l">${o}</span>
+      <span class="opt-n">${withNotes ? w.notes[i] : ''}</span>
+      ${i === w.rec ? '<span class="rec">Recommended</span>' : ''}
+    </button>`).join('')}</div>`;
+}
+// Options as one row of small buttons.
+function optsRow(w) {
+  return `<div class="opts-row">${w.options.map((o, i) =>
+    `<button class="btn btn-sm" data-act="answer" data-id="${w.id}" data-i="${i}" data-rec="${i === w.rec}" title="${i === w.rec ? 'Recommended' : ''}">
+      <span class="kbd">${i + 1}</span>${o}</button>`).join('')}</div>`;
+}
+function planQs(w, withDefaults) {
+  return `<ol class="pq">${w.questions.map((q, i) =>
+    `<li><span class="n">${i + 1}</span><span class="t">${q[0]}${withDefaults ? ` <span class="d">Default: ${q[1]}.</span>` : ''}</span></li>`).join('')}</ol>`;
+}
+function planAct(w, small) {
+  const c = small ? ' btn-sm' : '';
+  return `<div class="act">
+    <button class="btn btn-primary${c}" data-act="plan" data-id="${w.id}">${ic('file', 13)}Open the plan in Interrogator</button>
+    <button class="btn${c}" data-act="defaults" data-id="${w.id}">Take the 4 defaults</button>
+    <span class="est">${w.est}</span>
+  </div>`;
+}
+
+// mode: 'full' (notes and defaults), 'mid' (no notes), 'compact' (one row of buttons)
+function qCard(w, mode) {
+  const sel = w.id === S.sel;
+  const head = `<div class="q-meta">${pl(w.project)}<span class="q-ctx" title="${w.context}">${w.context}</span>${age(w.age)}</div>`;
+  let body;
+  if (w.kind === 'question') {
+    body = mode === 'compact' ? optsRow(w) : optsFull(w, mode === 'full', sel);
+  } else {
+    body = (mode === 'compact' ? '' : planQs(w, mode === 'full')) + planAct(w, mode === 'compact');
+  }
+  return `<article class="q q-${mode}" data-sel="${sel}" data-act="sel" data-id="${w.id}">
+    ${head}<h3 class="q-title">${w.title}</h3>${body}${nothing(w)}</article>`;
+}
+
+function clearBox() {
+  const n = working().length;
+  return `<div class="clear"><span class="clear-glyph">${ic('check', 17)}</span><div>
+    <b>Nothing waits on you</b>
+    <p>${n} agents work and each has what it needs. A new question comes here, the oldest first. After 30 minutes with no answer, an agent takes its default and you find it under "Decided without you".</p>
+  </div></div>`;
+}
+
+function topbar() {
+  const waits = new Set(waiting().map((w) => w.project));
+  return `<header class="topbar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="mark"><span class="mark-logo">${ic('mark', 13)}</span><span class="mark-name">Harness</span></span>
+    <span class="tb-sep"></span>
+    <nav class="tabs" aria-label="Projects">
+      <button class="tab" aria-selected="true">${ic('home', 13)}Home</button>
+      ${Object.keys(COLOR).map((p) =>
+        `<button class="tab" data-act="proj" data-p="${p}" aria-selected="false" title="Open ${p}${waits.has(p) ? ': 1 question waits' : ''}">${sw(p)}${p}${waits.has(p) ? '<span class="dot dot-wait"></span>' : ''}</button>`).join('')}
+    </nav>
+    <span class="spacer"></span>
+    <button class="searchbtn" data-act="say" data-msg="Opens the command palette.">${ic('search', 13)}<span class="s-text">Search or run a command</span><span class="spacer"></span><span class="kbd">⌘K</span></button>
+    <button class="iconbtn" data-act="theme" title="Dark or light" aria-label="Dark or light">${ic('sun', 15)}</button>
+  </header>`;
+}
+
+function statusbar() {
+  const n = D.numbers;
+  return `<footer class="status">
+    <span class="lab">Today</span>
+    <span><b>${n.blocked}</b> agents blocked on you</span>
+    <span><b>${n.median}</b> median answer time</span>
+    <span><b>${n.questions}</b> questions</span>
+    <span class="spacer"></span>
+    <span class="lab long">Mock state</span>
+    <span class="seg" role="group" aria-label="Mock state">
+      <button data-act="state" data-v="wait" aria-pressed="${!S.empty}">Something waits</button>
+      <button data-act="state" data-v="empty" aria-pressed="${S.empty}">Nothing waits</button>
+    </span>
+  </footer>
+  <div class="toast" role="status" ${S.toast ? '' : 'hidden'}>${S.toast ? `<span>${S.toast.msg}</span>${S.toast.undo ? `<button class="btn btn-sm" data-act="undo">${ic('undo', 12)}Undo</button>` : ''}` : ''}</div>`;
+}
+
+let toastTimer = 0;
+function say(msg, undo) {
+  S.toast = { msg, undo };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { S.toast = null; paint(); }, 6000);
+}
+
+function paint() {
+  const w = waiting();
+  if (!w.find((x) => x.id === S.sel) && S.sel && S.sel[0] === 'w') S.sel = w[0] ? w[0].id : (window.FALLBACK_SEL || null);
+  const keep = document.querySelector('[data-keep]');
+  const top = keep ? keep.scrollTop : 0;
+  document.getElementById('app').innerHTML = topbar() + render() + statusbar();
+  const again = document.querySelector('[data-keep]');
+  if (again) again.scrollTop = top;
+}
+
+function answer(id, label) {
+  S.answered[id] = label;
+  S.lastAnswered = id;
+  const w = D.wait.find((x) => x.id === id);
+  say(`Sent to ${w.project}: ${label}`, true);
+  paint();
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const a = t.dataset.act;
+  if (a === 'answer') {
+    const w = D.wait.find((x) => x.id === t.dataset.id);
+    return answer(w.id, w.options[+t.dataset.i]);
+  }
+  if (a === 'defaults') return answer(t.dataset.id, 'the 4 defaults');
+  if (a === 'plan') say('Opens the plan review page (Interrogator) with the 4 questions.');
+  else if (a === 'proj') say(`Opens ${t.dataset.p}: the lanes of that project.`);
+  else if (a === 'say') say(t.dataset.msg);
+  else if (a === 'undo') { delete S.answered[S.lastAnswered]; S.sel = S.lastAnswered; S.toast = null; }
+  else if (a === 'fold') S.fold = !S.fold;
+  else if (a === 'state') { S.empty = t.dataset.v === 'empty'; S.answered = {}; S.sel = S.empty ? (window.FALLBACK_SEL || null) : 'w1'; S.toast = null; }
+  else if (a === 'theme') { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; return; }
+  else if (a === 'sel') { if (S.sel === t.dataset.id) return; S.sel = t.dataset.id; }
+  paint();
+});
+
+// Keys: a number answers the selected question, Enter opens the selected plan, J and K move.
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const w = waiting();
+  const cur = w.find((x) => x.id === S.sel);
+  if (cur && cur.kind === 'question' && /^[1-9]$/.test(e.key) && cur.options[+e.key - 1]) return answer(cur.id, cur.options[+e.key - 1]);
+  if (cur && cur.kind === 'plan' && e.key === 'Enter' && !e.target.closest('button')) { say('Opens the plan review page (Interrogator) with the 4 questions.'); return paint(); }
+  const order = (window.SEL_ORDER ? window.SEL_ORDER() : w.map((x) => x.id));
+  const i = order.indexOf(S.sel);
+  if (e.key === 'j' || e.key === 'ArrowDown') { if (i < order.length - 1) { S.sel = order[i + 1]; e.preventDefault(); paint(); } }
+  if (e.key === 'k' || e.key === 'ArrowUp') { if (i > 0) { S.sel = order[i - 1]; e.preventDefault(); paint(); } }
+});
+
+if (location.hash.includes('light')) document.documentElement.dataset.theme = 'light';
+
+// C - a board: one column per group. The most urgent group is on the left and is the widest.
+const col = (head, body, cls = '') => `<section class="col ${cls}">${head}<div class="col-in scroll">${body}</div></section>`;
+
+function render() {
+  const w = waiting();
+  const r = D.review[0];
+  const done = S.fold
+    ? `<button class="col col-fold" data-act="fold" aria-expanded="false" title="Show the 6 items of today">
+        <span class="count">${D.done.length}</span><span class="v">Done today</span></button>`
+    : col(foldH('Done today', D.done.length), D.done.map((d) => `<div class="card">
+        <div class="card-top">${pl(d[0])}<span class="row-r">${d[2]}</span></div><div class="card-t">${d[1]}</div></div>`).join(''));
+  return `<main class="c-board" data-done="${S.fold ? 'folded' : 'open'}">
+    ${col(secH('Waiting on you', w.length, true), w.length ? w.map((x) => qCard(x, 'mid')).join('') : clearBox(), 'col-first')}
+    ${col(secH('Ready for review', D.review.length), `<div class="card">
+      <div class="card-top">${pl(r.project)}</div>
+      <div class="card-t">${r.title}</div><div class="card-s">${r.summary}</div>
+      <div class="card-s">${size(r)}</div>
+      <div class="act"><button class="btn btn-sm" data-act="say" data-msg="Opens the change of ${r.project}: 6 files.">Look</button>
+      <button class="btn btn-sm" data-act="say" data-msg="Approved: ${r.title}.">Approve</button></div></div>`)}
+    ${col(secH('Working', working().length), working().map((k) => `<div class="card">
+      <div class="card-top">${pl(k.project)}<span class="row-r" style="display:flex;align-items:center;gap:8px"><span class="dot dot-work"></span>${k.age}</span></div>
+      <div class="card-t">${k.title}</div></div>`).join(''))}
+    ${col(secH('Decided without you', D.decided.length), D.decided.map((d) => `<div class="card">
+      <div class="card-top">${pl(d.project)}<span class="row-r">${d.time}</span></div>
+      <div class="card-t">${d.title}</div><div class="card-s">To reverse: ${d.reverse}</div>
+      <div class="act"><button class="btn btn-sm" data-act="say" data-msg="Sent to ${d.project}: reverse this decision.">${ic('undo', 12)}Reverse</button></div></div>`).join(''))}
+    ${done}
+  </main>`;
+}
+paint();
+</script>
+</body>
+</html>
