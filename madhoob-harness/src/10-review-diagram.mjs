@@ -799,7 +799,7 @@ function findPlannotatorBin(flags) {
   return null;
 }
 
-async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
+async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
   fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
   const plain = plainQuestions(files);
   if (plain) {
@@ -871,11 +871,12 @@ async function runPlannotatorReview({ bin, files, title, relPlan, reviewFile, po
     if (poller) clearInterval(poller);
     if (readyTimer) clearInterval(readyTimer);
     cleanupState();
+    const normalized = review ? normalizeReview(review) : null;
+    reviewAttention(root, relPlan, normalized);
     if (killChild) {
       try { child.kill("SIGTERM"); } catch {}
     }
     if (review) {
-      const normalized = normalizeReview(review);
       try { fs.writeFileSync(reviewFile, JSON.stringify(normalized, null, 2) + "\n"); } catch {}
       process.stdout.write(JSON.stringify(normalized) + "\n");
       if (!flags["no-open"] && normalized.decision !== "dismissed") closeReviewTab(port);
@@ -991,9 +992,12 @@ async function cmdReview(positional, flags) {
   const stateDir = root ? path.join(root, HOME, "state") : null;
   const reviewStateFile = stateDir ? path.join(stateDir, "review.json") : null;
 
+  // F122: the review waits on the user from here to its answer.
+  recordAttention(root, { at: startedAt, event: "asked", kind: "review", id: relPlan, text: title });
   const plannotatorBin = findPlannotatorBin(flags);
   if (plannotatorBin) {
     return runPlannotatorReview({
+      root,
       bin: plannotatorBin,
       files,
       title,
@@ -1028,6 +1032,7 @@ async function cmdReview(positional, flags) {
     done = true;
     if (poller) clearInterval(poller);
     cleanupState();
+    reviewAttention(root, relPlan, review);
     if (review) {
       process.stdout.write(JSON.stringify(review) + "\n");
       if (!flags["no-open"]) closeReviewTab(port);
