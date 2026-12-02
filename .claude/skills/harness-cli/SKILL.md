@@ -202,6 +202,12 @@ A question with a default holds no work: take the default, continue, and do not 
 When the cause of a question ends, for example a login that works again, clear it:
 `./factory ask --clear <n>`. `--blocks-goal` is only for a question with no default.
 
+Add `--undo "<how to reverse it>"` to an ask or a wait with a default when the choice is cheap to
+change later: a layout, a name, an order, a library that is easy to swap. With no answer after 30
+minutes (`default-after:` in `.factory/config`), the CLI takes the default: `./factory ask --decided`.
+Never mark production, deleted data, money, secrets, a push, a message to people or a stated limit.
+When the user reverses one: `./factory ask --reversed <n> "<what the user said>"`, then do the undo.
+
 ## Work modes
 
 `.factory/config` holds the harness switches, one `key: value` per line. The mode describes

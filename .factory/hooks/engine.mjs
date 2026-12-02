@@ -294,6 +294,20 @@ function decideBoard(input) {
     return kind === "push" ? { kind: "push", reason: text } : { kind: "say", key, text };
   };
 
+  // A question of this session that the time limit decided (F120): next --peek takes the
+  // default and returns it as decided. The session hears it once, and continues with it.
+  const decidedPush = (next) => {
+    const list = Array.isArray(next?.decided) ? next.decided : [];
+    if (!list.length || !remember(`decided:${list.map((d) => d.item).join(",")}`)) return null;
+    return {
+      kind: "push",
+      reason: list
+        .map((d) => `${d.item}${d.ticket ? ` (${d.ticket})` : ""} was decided without the user: ${quote(d.question)}. The default was taken after ${d.minutes} minutes: ${quote(d.default)}. To reverse: ${quote(d.undo)}.`)
+        .concat("Continue the work with the default. The user sees the decision in ./factory status. When the user reverses it: ./factory ask --reversed <n> \"<what the user said>\", then do the undo.")
+        .join("\n"),
+    };
+  };
+
   // Unreported finished tasks in .factory/changes.json earn one push before any stop, so the
   // user gets the behavior summary before the turn ends.
   const unreportedChanges = () => {
@@ -458,6 +472,8 @@ function decideBoard(input) {
     }
 
     next = peek();
+    const told = decidedPush(next);
+    if (told) return told;
     working = jobs.filter((job) => !isService(job, checks));
     if (!working.length) fs.rmSync(bgStops, { force: true });
     unstarted =
@@ -518,6 +534,8 @@ function decideBoard(input) {
     fs.rmSync(jobClock, { force: true });
     fs.rmSync(jobChecks, { force: true });
     next = peek();
+    const told = decidedPush(next);
+    if (told) return told;
   }
   if (!next) return ALLOW;
 
