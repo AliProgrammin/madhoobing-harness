@@ -19,6 +19,7 @@ export function attentionOf(projects: Project[], states: Record<string, ProjectS
         id: `${p.id}:plan`, projectId: p.id, kind: 'plan', title: `Plan ready for review: ${state.review.title}`,
         meta: `${p.name} · plan review`, ticket: null, url: state.review.url || undefined,
         ...(state.review.plan ? { plan: state.review.plan } : {}),
+        ...(state.review.startedAt ? { since: state.review.startedAt } : {}),
       })
     }
     for (const r of state.ready ?? []) {
@@ -29,7 +30,8 @@ export function attentionOf(projects: Project[], states: Record<string, ProjectS
       const at = w.on.lastIndexOf(' - default: ')
       out.push({ id: `${p.id}:wait:${w.item}`, projectId: p.id, kind: 'question',
         title: at < 0 ? w.on : w.on.slice(0, at), default: at < 0 ? undefined : w.on.slice(at + 12),
-        meta: `${p.name} · ${w.item}`, ticket: /^Q\d+$/.test(w.item) ? null : w.item })
+        meta: `${p.name} · ${w.item}`, ticket: /^Q\d+$/.test(w.item) ? null : w.item,
+        ...(w.since ? { since: w.since } : {}) })
     }
     // With the review gates off, a ticket in review is the agent's work, not the user's.
     if (!state.gates) continue

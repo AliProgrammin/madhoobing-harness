@@ -310,6 +310,11 @@ function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string
       return previewZoom
     },
     'preview:devtools': () => true,
+    // A web server shows no notification of the operating system: the page hides the setting.
+    'notify:viewing': () => false,
+    'notify:pending': () => null,
+    'notify:finished': () => false,
+    'notify:setFinished': () => false,
     'theme:set': (mode: string) => mode === 'dark',
   }
 }

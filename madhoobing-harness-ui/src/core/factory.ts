@@ -187,10 +187,47 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
 async function readWaiting(dir: string): Promise<Waiting[]> {
   try {
     const { waiting } = await factory(dir, ['status'])
-    return Array.isArray(waiting) ? waiting.map((w: any) => ({ item: String(w.item), on: String(w.on), ...(w.tried ? { tried: String(w.tried) } : {}) })) : []
+    if (!Array.isArray(waiting)) return []
+    const asked = await questionTimes(dir)
+    return await Promise.all(waiting.map(async (w: any) => {
+      const item = String(w.item)
+      const since = asked.get(item) ?? (await ticketWriteTime(dir, item))
+      return { item, on: String(w.on), ...(w.tried ? { tried: String(w.tried) } : {}), ...(since ? { since } : {}) }
+    }))
   } catch {
     return []
   }
+}
+
+/** When each question was recorded: the `at` of `.factory/state/questions.json`, by
+ *  question id (Q3). */
+async function questionTimes(dir: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  try {
+    const data = JSON.parse(await fs.readFile(path.join(dir, FACTORY_DIR, 'state', 'questions.json'), 'utf8'))
+    for (const q of Array.isArray(data?.questions) ? data.questions : [])
+      if (typeof q?.at === 'string' && Number.isFinite(Date.parse(q.at))) out.set(`Q${q.n}`, q.at)
+  } catch {
+    /* no questions file */
+  }
+  return out
+}
+
+/** The CLI records no time for a ticket wait. `ticket wait` writes the ticket file, so the
+ *  last write of that file is the best start time that the data has. A later write to the
+ *  same ticket makes the wait look younger, never older. */
+async function ticketWriteTime(dir: string, id: string): Promise<string | undefined> {
+  for (const status of STATUSES) {
+    const folder = path.join(dir, FACTORY_DIR, 'tickets', status)
+    const file = (await readDirSafe(folder)).find((f) => f === `${id}.md` || f.startsWith(`${id}-`))
+    if (!file) continue
+    try {
+      return (await fs.stat(path.join(folder, file))).mtime.toISOString()
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
 }
 
 /** Convert a file path to a project-relative POSIX path when it resolves inside `.factory/plans/`. */
@@ -240,6 +277,7 @@ export async function readReview(dir: string): Promise<PlanReview | null> {
       title: String(data.title || 'Plan'),
       ...(inferredPlan ? { plan: inferredPlan } : {}),
       ...(reviewFileRel ? { reviewFile: reviewFileRel } : {}),
+      ...(typeof data.startedAt === 'string' && Number.isFinite(Date.parse(data.startedAt)) ? { startedAt: data.startedAt } : {}),
     }
   } catch {
     return null

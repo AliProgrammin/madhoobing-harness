@@ -1,6 +1,6 @@
 // Main process: the window, the IPC surface, and the embedded browser. Everything that
 // does not need Electron lives in ../core and is told about this host once.
-import { app, BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, nativeImage, net, protocol, shell, nativeTheme } from 'electron'
+import { app, BrowserWindow, Menu, Notification, WebContentsView, clipboard, dialog, ipcMain, nativeImage, net, protocol, shell, nativeTheme } from 'electron'
 import type { WebContents } from 'electron'
 import { contextMenu, type MenuContext } from '../core/menu'
 import { promises as fs } from 'node:fs'
@@ -12,6 +12,8 @@ import * as registry from '../core/registry.js'
 import * as files from '../core/files.js'
 import * as terminal from '../core/terminal.js'
 import { unwatchAll } from '../core/watch.js'
+import * as notify from '../core/notify.js'
+import type { WaitNote, WaitTarget } from '../shared/types.js'
 import { stepZoom, toWindowRect, wheelStep, withFrameZoom, zoomKey, type ZoomMove } from '../shared/zoom.js'
 import { PLANNOTATOR_COOKIES } from '../shared/plannotator.js'
 import * as plannotator from '../core/plannotator.js'
@@ -137,10 +139,50 @@ function createWindow(): void {
     }
     attachedView = null
     win = null
+    viewingProject = null
   })
 
   if (DEV) void win.loadURL(process.env.ELECTRON_RENDERER_URL!)
   else void win.loadFile(path.join(dir, '../renderer/index.html'))
+}
+
+/* ── notifications ─────────────────────────────────────────────────────────
+   One notification for each new wait on the user. core/notify.ts decides which; this shows
+   it, and a click opens the app on the view that asked. No dock badge. */
+/** The project that the page shows now, as the page reports it. Null on the dashboard. */
+let viewingProject: string | null = null
+/** A click that came with no window: the new window asks for it when its page is up. */
+let pendingWait: WaitTarget | null = null
+/** Electron drops the click of a notification that nothing holds. Keep the newest ones. */
+const shownNotes: Notification[] = []
+
+function showNote(note: WaitNote): void {
+  if (!Notification.isSupported()) return
+  // macOS has a line for each of the 3 parts. Elsewhere the work and the question share the body.
+  const mac = process.platform === 'darwin'
+  const n = new Notification({
+    title: note.project,
+    ...(mac ? { subtitle: note.work, body: note.question } : { body: `${note.work}\n${note.question}` }),
+    silent: false,
+  })
+  n.on('click', () => openWait({ id: note.id, projectId: note.projectId, kind: note.kind, ...(note.plan ? { plan: note.plan } : {}) }))
+  shownNotes.push(n)
+  if (shownNotes.length > 50) shownNotes.shift()
+  n.show()
+}
+
+/** Bring the app to the front, on the project and the view that asked. */
+function openWait(target: WaitTarget): void {
+  if (!win || win.isDestroyed()) {
+    pendingWait = target
+    createWindow()
+    return
+  }
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  app.focus({ steal: true })
+  toRenderer('notify:open', target)
 }
 
 /** Right-click on a web contents opens the menu core/menu.ts decides. Electron only knows
@@ -503,6 +545,17 @@ function electronHandlers(): Record<string, Handler> {
       ensurePreview(id, { attach: id === previews.active }).webContents.openDevTools({ mode: 'detach' })
       return true
     },
+    'notify:viewing': (projectId: string | null) => {
+      viewingProject = typeof projectId === 'string' ? projectId : null
+      return true
+    },
+    'notify:pending': () => {
+      const target = pendingWait
+      pendingWait = null
+      return target
+    },
+    'notify:finished': () => registry.notifyFinished(),
+    'notify:setFinished': (on: boolean) => registry.setNotifyFinished(on),
     'theme:set': (mode: 'light' | 'dark' | 'system') => {
       nativeTheme.themeSource = mode
       return nativeTheme.shouldUseDarkColors
@@ -521,7 +574,15 @@ function register(): void {
     nodeEnv: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
     send: toRenderer,
     openUrl,
+    // A test run shows no notification on the screen of the person at the machine.
+    ...(E2E ? {} : { notify: showNote }),
+    viewing: () => (win && !win.isDestroyed() && win.isFocused() ? viewingProject : null),
   })
+  // An agent that starts to wait in its terminal writes nothing to disk, and a hidden page
+  // does not ask. So the panes are asked here too, while a window exists.
+  setInterval(() => {
+    if (win && !win.isDestroyed()) void notify.pollPanes().catch(() => undefined)
+  }, 5000).unref()
   const table = { ...handlers(), ...electronHandlers() }
   for (const [channel, fn] of Object.entries(table)) handle(channel, fn)
   // The page's preload reports each Cmd or Ctrl wheel event; a pause starts a new gesture.

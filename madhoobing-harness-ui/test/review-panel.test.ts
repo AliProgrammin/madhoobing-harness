@@ -58,6 +58,7 @@ describe('plan disk contract (plans:list, plans:read, plans:submit)', () => {
       title: 'Beta Architecture',
       plan: '.factory/plans/beta.md',
       reviewFile: '.factory/plans/beta.review.json',
+      startedAt: '2026-11-20T10:01:00.000Z',
     })
 
     const listed = await listPlans(dir)

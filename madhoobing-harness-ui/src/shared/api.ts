@@ -20,6 +20,7 @@ import type {
   ProjectState,
   Status,
   UpdateReport,
+  WaitTarget,
 } from './types.js'
 
 import type { EditorChanges, GitStatus, GitDiff, Hunk, LineBlame } from './git.js'
@@ -38,6 +39,7 @@ export type PushChannel =
   | 'preview:zoom'
   | 'artifact:zoom'
   | 'project:openUrl'
+  | 'notify:open'
   | 'terminal:data'
 export type On = (channel: PushChannel, fn: (value: any) => void) => () => void
 
@@ -196,6 +198,16 @@ export function makeApi(call: Call, on: On, platform: string) {
       outside: () => call<boolean>('browser:outside'),
       setOutside: (on: boolean) => call<boolean>('browser:setOutside', on),
       open: (url: string, projectId?: string) => call<boolean>('browser:open', url, projectId),
+    },
+    /** Desktop only: the notifications for a new wait on the user. `viewing` reports the
+     *  project on the screen, which gets none. `pending` hands over the notification that
+     *  the user clicked while the app had no window. `finished` is the setting that also
+     *  shows one for a finished agent and for a feature that is ready. */
+    notify: {
+      viewing: (projectId: string | null) => call<boolean>('notify:viewing', projectId),
+      pending: () => call<WaitTarget | null>('notify:pending'),
+      finished: () => call<boolean>('notify:finished'),
+      setFinished: (on: boolean) => call<boolean>('notify:setFinished', on),
     },
     theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
     on,

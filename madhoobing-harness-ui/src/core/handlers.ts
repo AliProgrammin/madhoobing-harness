@@ -11,6 +11,7 @@ import * as checks from './checks.js'
 import * as backup from './backup.js'
 import * as plannotator from './plannotator.js'
 import { watch, unwatch } from './watch.js'
+import * as notify from './notify.js'
 import { host } from './host.js'
 import type { Attention, BackupAgent, Behind, Project, Status } from '../shared/types.js'
 import { attentionOf } from '../shared/attention.js'
@@ -39,8 +40,11 @@ async function projectState(id: string) {
   const state = { ...(await factoryApi.readProject(p.id, p.path)), limitWait: backup.limitWait(p.id) }
   try {
     const panes = await herdr.panesFor(p.path, p.name)
-    return { ...state, panes, agent: herdr.rollup(panes) }
+    const full = { ...state, panes, agent: herdr.rollup(panes) }
+    void notify.observe(p, full)
+    return full
   } catch {
+    void notify.observe(p, state, false)
     return state
   }
 }
@@ -57,6 +61,7 @@ export function handlers(): Record<string, Handler> {
       const removed = await factoryApi.uninstall(cli(), p.path)
       await registry.remove(id)
       unwatch(id)
+      notify.forget(id)
       terminal.detach(id)
       return removed
     },

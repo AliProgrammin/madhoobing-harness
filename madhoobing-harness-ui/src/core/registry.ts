@@ -131,6 +131,17 @@ export async function setBrowserOutside(on: boolean): Promise<boolean> {
   return on === true
 }
 
+/** A finished agent, or a feature that is ready to try, shows a notification. Off until the
+ *  user turns it on: by default only a wait on the user shows one. */
+export async function notifyFinished(): Promise<boolean> {
+  return (await readPrefs()).notifyFinished === true
+}
+
+export async function setNotifyFinished(on: boolean): Promise<boolean> {
+  await writePref('notifyFinished', on === true)
+  return on === true
+}
+
 export async function skillDefaults(): Promise<string[]> {
   const raw = await readPrefs()
   return Array.isArray(raw.skills) ? raw.skills.map(String) : []

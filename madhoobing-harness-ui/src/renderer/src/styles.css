@@ -193,6 +193,9 @@ svg{display:block;flex:none}
 .attn-meta{font-size:12px;color:var(--text-3);display:flex;align-items:center;gap:7px;margin-top:2px}
 .attn-actions{display:flex;gap:6px;flex:none}
 .attn-meta-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The question that a notification opened, on top of the project panel. */
+.pj-asked{flex:none;margin:10px 12px 0}
+.pj-asked:hover{transform:none}
 /* A feature ready to try is news, not a wait. */
 .attn-ready::before{background:var(--work)}
 .attn-ready .attn-icon{background:#17C4A01F;color:var(--work)}

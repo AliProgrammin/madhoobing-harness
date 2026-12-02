@@ -19,7 +19,7 @@ function theme(): 'dark' | 'light' {
 }
 
 export function App(): React.JSX.Element {
-  const { openId, projects, loading, toast, toastWarn, toastAction, palette, creating, browserOutside } = useStore()
+  const { openId, projects, loading, toast, toastWarn, toastAction, palette, creating, browserOutside, notifyFinished } = useStore()
   const [skills, setSkills] = useState(false)
   const load = useStore((s) => s.load)
   const refresh = useStore((s) => s.refresh)
@@ -30,9 +30,22 @@ export function App(): React.JSX.Element {
     if (window.matchMedia('(prefers-color-scheme: light)').matches)
       document.documentElement.dataset.theme = 'light'
     document.documentElement.dataset.platform = window.harness.platform
-    void load()
+    const loaded = load()
     void window.harness.browser.outside().then((r) => r.ok && set('browserOutside', r.data))
+    if (window.harness.platform === 'web') return
+    void window.harness.notify.finished().then((r) => r.ok && set('notifyFinished', r.data))
+    // A notification that the user clicked while the app had no window made this window.
+    void loaded
+      .then(() => window.harness.notify.pending())
+      .then((r) => { if (r.ok && r.data) void useStore.getState().openWait(r.data) })
   }, [load, set])
+
+  // The main process shows no notification for the project on the screen: tell it which.
+  useEffect(() => {
+    if (window.harness.platform !== 'web') void window.harness.notify.viewing(openId)
+  }, [openId])
+  // A click on a notification opens the view that asked.
+  useEffect(() => window.harness.on('notify:open', (target) => void useStore.getState().openWait(target)), [])
 
   // The agent and the CLI both write .factory while this window is open. The watcher
   // is what keeps the board true without anyone reaching for refresh.
@@ -161,6 +174,28 @@ export function App(): React.JSX.Element {
             }
           >
             <Icon name={browserOutside ? 'external' : 'globe'} size={15} />
+          </button>
+        )}
+        {window.harness.platform !== 'web' && (
+          <button
+            className="iconbtn"
+            role="switch"
+            aria-checked={notifyFinished}
+            aria-label="Notify me when an agent finishes"
+            title={
+              notifyFinished
+                ? 'You get a notification when an agent waits on you, and when an agent finishes. Click to keep only the waits.'
+                : 'You get a notification when an agent waits on you. Click to get one when an agent finishes too.'
+            }
+            onClick={() =>
+              void window.harness.notify.setFinished(!notifyFinished).then((r) => {
+                if (!r.ok) return useStore.getState().warn(r.error)
+                set('notifyFinished', r.data)
+                useStore.getState().say(r.data ? 'A finished agent now sends a notification' : 'Only a wait on you sends a notification')
+              })
+            }
+          >
+            <Icon name={notifyFinished ? 'bellon' : 'bell'} size={15} />
           </button>
         )}
         <button

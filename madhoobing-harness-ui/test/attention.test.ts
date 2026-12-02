@@ -64,7 +64,14 @@ it('reads the waits of the CLI and the gates from the skill folder', async () =>
   execFileSync(process.execPath, [cli, 'ticket', 'wait', made.item, 'Which logo? - default: the old one', '--tried', 'the brief'], { cwd: dir, stdio: 'ignore' })
   const off = await readProject('p', dir)
   expect(off.gates).toBe(false)
-  expect(off.waiting).toEqual([{ item: made.item, on: 'Which logo? - default: the old one', tried: 'the brief' }])
+  // The CLI keeps no time for a ticket wait: the start time is the last write of the ticket.
+  expect(off.waiting).toEqual([{ item: made.item, on: 'Which logo? - default: the old one', tried: 'the brief', since: expect.any(String) }])
+  expect(Math.abs(Date.now() - Date.parse(off.waiting![0].since!))).toBeLessThan(60_000)
+  // A recorded question has its own time, in questions.json.
+  execFileSync(process.execPath, [cli, 'ask', 'Install the app? - default: I wait'], { cwd: dir, stdio: 'ignore' })
+  const asked = JSON.parse(await fs.readFile(path.join(dir, '.factory', 'state', 'questions.json'), 'utf8')).questions[0]
+  const question = (await readProject('p', dir)).waiting!.find((w) => w.item === `Q${asked.n}`)
+  expect(question?.since).toBe(asked.at)
   await fs.mkdir(path.join(dir, '.claude', 'skills', 'review-gates'), { recursive: true })
   expect((await readProject('p', dir)).gates).toBe(true)
 }, 30_000)

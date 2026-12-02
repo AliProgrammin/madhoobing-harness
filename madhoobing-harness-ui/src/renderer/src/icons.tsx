@@ -36,6 +36,8 @@ export const ICON: Record<string, string> = {
   comment:'<path d="M21 12a8 8 0 0 1-8 8H5l-2 2 1-4.6A8 8 0 1 1 21 12Z"/>',
   expand:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
   edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  bell:'<path d="M6 8.5a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 14.5 6 8.5"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>',
+  bellon:'<path d="M6 8.5a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 14.5 6 8.5"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/><path d="m9.5 10 2 2 3.2-3.6"/>',
   trash:'<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
 }
 

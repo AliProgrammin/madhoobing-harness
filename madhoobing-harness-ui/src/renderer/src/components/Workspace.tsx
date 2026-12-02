@@ -13,6 +13,8 @@ import { SourceControl } from './SourceControl'
 import { ChangesPanel, markAllChangesSeen, seenChangeIds } from './ChangesPanel'
 import type { Project } from '@shared/types'
 import { waitsOnYou } from '@shared/attention'
+import { ageText } from '@shared/notify'
+import { useNow } from '../now'
 import { storedFold, storeFold, type Fold } from '../fold'
 
 /** The width under which a project is one column (styles.css, "the phone"). */
@@ -34,8 +36,11 @@ const TABS: [Tab, string, string][] = [
 const askedBehind = new Set<string>()
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { tab, states, set, openReview } = useStore()
+  const { tab, states, set, openReview, attention, asked, reveal } = useStore()
+  const now = useNow()
   const state = states[project.id]
+  // The question that a notification opened. It goes away with its wait, or on the x.
+  const askedRow = attention.find((a) => a.id === asked && a.projectId === project.id && a.kind !== 'plan')
   const handy = state?.handy
   const [notes, setNotes] = useState(false)
   const [showChanges, setShowChanges] = useState(false)
@@ -67,6 +72,14 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     set('tab', key)
     setDock(false)
   }
+  // A click on a notification must show the question and the terminal with no more clicks:
+  // a folded side opens, and a phone shows the panel.
+  useEffect(() => {
+    if (reveal !== project.id) return
+    if (fold) setFold(null)
+    setDock(false)
+    set('reveal', null)
+  }, [reveal, project.id])
   const open = (state?.tickets ?? []).filter((t) => t.status !== 'done').length
   const review = waitsOnYou(project, state)
   const changes = state?.changes ?? []
@@ -196,6 +209,26 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
 
         {notes && handy && (
           <HandyPanel handy={handy} projectId={project.id} onClose={() => setNotes(false)} />
+        )}
+
+        {askedRow && (
+          <div className="attn-card pj-asked" role="status">
+            <span className="attn-icon">
+              <Icon name={askedRow.kind === 'review' ? 'eye' : 'ask'} size={15} />
+            </span>
+            <span className="attn-body">
+              <div className="attn-title">{askedRow.title}</div>
+              {askedRow.default && <div className="attn-default">Default: {askedRow.default}</div>}
+              <div className="attn-meta">
+                <span className="attn-meta-text">{[askedRow.meta, ageText(askedRow.since, now)].filter(Boolean).join(' · ')}</span>
+              </div>
+            </span>
+            <span className="attn-actions">
+              <button className="iconbtn" title="Hide the question" aria-label="Hide the question" onClick={() => set('asked', null)}>
+                <Icon name="x" size={14} />
+              </button>
+            </span>
+          </div>
         )}
 
         <div className="pj-body">

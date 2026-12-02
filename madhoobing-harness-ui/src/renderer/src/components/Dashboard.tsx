@@ -6,6 +6,8 @@ import { Backups } from './Backups'
 import { UpdateHarness } from './UpdateHarness'
 import { markSeen, unseen } from '../ready'
 import { waitsOnYou } from '@shared/attention'
+import { ageText } from '@shared/notify'
+import { useNow } from '../now'
 import type { AgentState, Board, Project, ProjectState } from '@shared/types'
 
 const LABEL: Record<AgentState, string> = {
@@ -357,7 +359,8 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
 }
 
 export function Dashboard(): React.JSX.Element {
-  const { projects, states, attention, view, filter, set, open, openInBrowser, openReview, addProject, scanProjects } = useStore()
+  const { projects, states, attention, view, filter, set, open, openInBrowser, openReview, openWait, addProject, scanProjects } = useStore()
+  const now = useNow()
   const shown = filter ? projects.filter((p) => p.id === filter) : projects
   const list = Object.values(states)
   const working = list.filter((s) => s.agent === 'working').length
@@ -466,6 +469,8 @@ export function Dashboard(): React.JSX.Element {
             <div className="attn">
               {attn.map((a) => {
                 const p = projects.find((x) => x.id === a.projectId)
+                // A ready feature is news, not a wait: it has no age.
+                const meta = [a.meta, a.kind === 'ready' ? '' : ageText(a.since, now)].filter(Boolean).join(' · ')
                 return (
                   <div className={`attn-card${a.kind === 'ready' ? ' attn-ready' : ''}`} key={a.id}>
                     <span className="attn-icon">
@@ -474,9 +479,9 @@ export function Dashboard(): React.JSX.Element {
                     <span className="attn-body">
                       <div className="attn-title">{a.title}</div>
                       {a.default && <div className="attn-default">Default: {a.default}</div>}
-                      <div className="attn-meta" title={a.meta}>
+                      <div className="attn-meta" title={meta}>
                         <span className="swatch" style={{ background: p?.color ?? '#888' }} />
-                        <span className="attn-meta-text">{a.meta}</span>
+                        <span className="attn-meta-text">{meta}</span>
                       </div>
                     </span>
                     <span className="attn-actions">
@@ -488,7 +493,9 @@ export function Dashboard(): React.JSX.Element {
                               ? openReview(a.projectId, a.plan)
                               : a.url
                                 ? openInBrowser(a.url, a.projectId)
-                                : open(a.projectId, a.kind === 'review' ? 'artifacts' : 'board'))
+                                : a.kind === 'review'
+                                  ? open(a.projectId, 'artifacts')
+                                  : openWait({ id: a.id, projectId: a.projectId, kind: a.kind }))
                           }
                         >
                           {a.kind === 'review' ? 'Look' : 'Open'}

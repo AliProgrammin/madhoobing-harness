@@ -147,6 +147,9 @@ export interface Waiting {
   item: string
   on: string
   tried?: string
+  /** When the wait started, as an ISO time: the `at` of a recorded question, or the last
+   *  write of the ticket file for a ticket wait. Absent when the data has no time. */
+  since?: string
 }
 
 /** One dated entry of `.factory/state/ready.json`. */
@@ -166,6 +169,8 @@ export interface PlanReview {
   plan?: string
   /** Relative path to the `.review.json` answer file inside `.factory/plans/`, when known. */
   reviewFile?: string
+  /** When the review opened, as an ISO time. */
+  startedAt?: string
 }
 
 export type PlanDecision = 'approved' | 'annotated'
@@ -235,6 +240,26 @@ export interface Attention {
   seenKey?: string
   /** What the agent does without an answer, for a question. */
   default?: string
+  /** When the wait started, as an ISO time. Absent when the data has no time. */
+  since?: string
+}
+
+/** What a click on a notification opens: one row of the attention list, or an agent that
+ *  finished. */
+export interface WaitTarget {
+  id: string
+  projectId: string
+  kind: AttentionKind | 'finished'
+  /** Relative path to the plan, for a plan review. */
+  plan?: string
+}
+
+/** One notification of the operating system, in 3 parts: the project, the work, and the
+ *  question. */
+export interface WaitNote extends WaitTarget {
+  project: string
+  work: string
+  question: string
 }
 
 export interface FileNode {

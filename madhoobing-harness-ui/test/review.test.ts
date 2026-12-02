@@ -23,6 +23,12 @@ it('shows a review whose process lives and whose page is local', async () => {
   expect(await readReview(await withReview(file({ url: 'http://127.0.0.1:4391/x' })))).toEqual({ url: 'http://127.0.0.1:4391/x', title: 'The plan' })
 })
 
+it('carries the time the review opened, and drops a time that is not a date', async () => {
+  const at = '2026-12-02T09:00:00.000Z'
+  expect(await readReview(await withReview(file({ startedAt: at })))).toEqual({ url: 'http://localhost:4391/', title: 'The plan', startedAt: at })
+  expect(await readReview(await withReview(file({ startedAt: 'soon' })))).toEqual({ url: 'http://localhost:4391/', title: 'The plan' })
+})
+
 it('shows no review for a dead pid, bad JSON, a missing file or a page that is not local', async () => {
   const child = spawn(process.execPath, ['-e', ''])
   await new Promise((resolve) => child.once('exit', resolve))

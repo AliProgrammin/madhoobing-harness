@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Attention, Behind, Project, ProjectState } from '@shared/types'
+import type { Attention, Behind, Project, ProjectState, WaitTarget } from '@shared/types'
 import { attentionOf } from '../../shared/attention'
 
 export type Tab = 'board' | 'review' | 'artifacts' | 'files' | 'browser'
@@ -18,6 +18,12 @@ interface State {
   pendingFile: { path: string; line?: number } | null
   /** A plan relPath the Review tab opens the moment it shows, then clears. */
   pendingPlan: string | null
+  /** The id of the wait whose question shows on top of the project, or null. */
+  asked: string | null
+  /** A project that must show its board side and its terminal once, then clears. */
+  reveal: string | null
+  /** A finished agent and a ready feature also show a notification. */
+  notifyFinished: boolean
   view: View
   filter: string | null
   milestoneFilters: Record<string, string[]>
@@ -53,6 +59,7 @@ interface State {
   openInBrowser: (url: string, projectId?: string) => Promise<void>
   openFile: (rel: string, projectId?: string, line?: number) => Promise<void>
   openReview: (projectId?: string, relPath?: string) => Promise<void>
+  openWait: (target: WaitTarget) => Promise<void>
   openInPlannotator: (rel: string, projectId?: string) => Promise<void>
   reviewInPlannotator: (projectId?: string) => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
@@ -87,6 +94,9 @@ export const useStore = create<State>((set, get) => ({
   tab: 'board',
   pendingFile: null,
   pendingPlan: null,
+  asked: null,
+  reveal: null,
+  notifyFinished: false,
   view: 'lanes',
   filter: null,
   milestoneFilters: {},
@@ -192,6 +202,17 @@ export const useStore = create<State>((set, get) => ({
     if (relPath) set({ pendingPlan: relPath })
     if (target && target !== get().openId) await get().open(target, 'review')
     else set({ tab: 'review' })
+  },
+
+  /** Open the view that asked: the Review tab on the plan for a plan review; for each other
+   *  wait, the project with its terminal and the question on top of its panel. */
+  openWait: async (target) => {
+    if (!get().projects.some((p) => p.id === target.projectId)) return
+    set({ reveal: target.projectId, palette: false })
+    if (target.kind === 'plan') return get().openReview(target.projectId, target.plan)
+    set({ asked: target.kind === 'finished' || target.kind === 'ready' ? null : target.id })
+    if (target.projectId !== get().openId) await get().open(target.projectId, 'board')
+    else await get().refresh(target.projectId)
   },
 
   /** Open any project file in Interrogator Annotate, following the top-bar browser switch. */
