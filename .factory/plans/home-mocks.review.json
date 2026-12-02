@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/home-mocks.md",
+  "title": "New home of the app: select 1 of 3 layouts",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\nI've reviewed this file and have 1 piece of feedback:\n\n## 1. (line 7) Feedback on: \". Inbox column\nOne list in priority order. The first question is large, with its options and the default.\"\n>  i want something i can see my projects and easily navigate u knoiw if they need mei want u to use prebuilt user ask quesiton tools from the hanress liek opencode pi and claude code and codex\n\n---\n",
+  "at": "2026-12-02T16:15:39.626Z"
+}
