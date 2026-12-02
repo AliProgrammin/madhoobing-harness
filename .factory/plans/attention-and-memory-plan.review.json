@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/attention-and-memory-plan.md",
+  "title": "The plan: attention and memory",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\n## Answers to your questions\n\n4 of 4 questions answered.\n\n### Q1. One place: What goes into the plan review page? (line 250)\nAnswer: Everything, and mocks too\n\n### Q2. Name: Do we change the name from Plannotator to Interrogator? (line 260)\nAnswer: The full name, inside the code too\n\n### Q3. Private copy: Where does our copy of the review tool live? (line 270)\nAnswer: A new private repository in your GitHub account (your recommendation)\n\n### Q4. Next step: What do I do after this page? (line 280)\nAnswer: Build only the one-place rule and the name now (your recommendation)\n\nI've reviewed this file and have 2 pieces of feedback:\n\n## 1. (lines 62–80) Feedback on: \"Banner, sound, dock badge. The banner says the project, the work and the question\"\nDiagram edge Banner, sound, dock badge. The banner says the project, the work and the question (msg-6), line 72\n> no need dock badge, also i think this means that i have to notice it , but i want to also focus on the concept of ai does not need me, unless it is truely need me, so this is a good start but i want soemthing a bit more to either ask the qeustions and let the agent think about them in the grilling session, or something\n\n## 2. (line 177) Feedback on: \"nswer on the card\"\n> i think for this we can use the prebuilt answer on the card cuz we are using mutliple provides like codex claude code and so on \n\n---\n",
+  "at": "2026-12-02T14:54:25.711Z"
+}
