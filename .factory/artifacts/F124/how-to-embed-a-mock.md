@@ -55,3 +55,11 @@ The frame loads only when it comes near the screen, so a plan with 3 or more moc
 - A comment is on the whole mock. You cannot pin a comment to one element inside the mock.
 - Mocks show in `annotate` sessions for a local file. The plan review of the Claude Code hook (`ExitPlanMode`) does not show mocks yet: there the line stays a picture.
 - Mocks show only as a line of their own at the top level of the plan. A mock line inside a list, a quote or a question card stays a picture.
+
+## Screenshots in this folder
+
+- `plan-1-top.png`: a plan with 2 real mocks inside the page, at "Fit width".
+- `plan-3-layout-b-1440.png`: Layout B at "1440 x 900", scaled to fit the column.
+- `plan-5-after-comment.png`: a comment on Layout A in the comment panel; the button shows "Comment (1)".
+- `plan-2-probe.png`: a test mock tries to read the review, send it and read the parent page. All 3 are blocked. Its CSS file next to it loads.
+- `guard-1-top.png`: 5 refused mocks (out of the project, outside folder, symlink out, web address, missing file), each with its reason.
