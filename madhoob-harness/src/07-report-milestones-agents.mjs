@@ -789,6 +789,10 @@ function cmdGoalDone(root, positional, flags = {}) {
     ...(limit ? [`The user set the limit: "${limit}".${left.length ? ` Left open: ${left.join(", ")}.` : ""}`] : []),
   ]);
   const pruned = pruneOldArtifacts(root);
+  // A hint, not a refusal: the review of the goal is one page for the user (F123).
+  const review = sessionReviewPlan(root)
+    ? null
+    : `Run the session review first: ${FACTORY} session review, then write ${PATHS.plans}session-review-${localStamp().slice(0, 10)}.md as the session-review skill says, before your last report.`;
   out(
     {
       status: "ok",
@@ -799,10 +803,12 @@ function cmdGoalDone(root, positional, flags = {}) {
       path: PATHS.progress,
       text: block,
       ...(pruned.count ? { pruned } : {}),
+      ...(review ? { review } : {}),
     },
     block.trimEnd() +
       `\n\n  kept in ${PATHS.progress}\n  the stop hook lets this session end its turn now; ${FACTORY} next starts the next goal and clears this` +
-      (pruned.count ? `\n  pruned ${plural(pruned.count, "old untracked artifact")} (${megabytes(pruned.bytes)}) from ${PATHS.artifacts}` : ""),
+      (pruned.count ? `\n  pruned ${plural(pruned.count, "old untracked artifact")} (${megabytes(pruned.bytes)}) from ${PATHS.artifacts}` : "") +
+      (review ? `\n  ${review}` : ""),
   );
 }
 
