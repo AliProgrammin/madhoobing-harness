@@ -27,3 +27,7 @@ The user answers a question from an agent in the app, without the terminal.
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Notes
+
+Cancelled on 2026-12-02. The user decided that a single question uses the question tool of the agent host (Claude Code, Codex, OpenCode, pi), inside its own session, and that the app builds no answer card. Harness version 74 has this rule in the harness-cli skill. The app part, to show which project needs the user and to open that session, is in ticket F118.
