@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home C - Project cards</title>
+<style>
+/* Tokens: copied from madhoobing-harness-ui/src/renderer/src/styles.css (dark theme). */
+:root {
+  --violet-500:#6B5CFF; --violet-400:#8A7DFF; --violet-600:#5546E8;
+  --work:#17C4A0; --wait:#FFB020; --fail:#FF5C5C; --idle:#8A93A3;
+  --r-sm:6px; --r-md:9px; --r-lg:14px; --r-full:999px;
+  --dur:.16s; --ease:cubic-bezier(.2,.7,.3,1);
+  --f-sans:ui-sans-serif,-apple-system,"SF Pro Text","Segoe UI",Inter,system-ui,sans-serif;
+  --f-mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --bg:#0E1013; --surface:#15181D; --raised:#1B1F26; --sunken:#0A0C0F;
+  --line:#252A33; --line-soft:#1D222A;
+  --text:#E8EBF1; --text-2:#A8B0BF; --text-3:#7F8898;
+  --accent:var(--violet-400); --accent-bg:#6B5CFF1F; --accent-line:#6B5CFF4D;
+  --shadow:0 1px 2px #0007, 0 8px 24px -12px #000A;
+  --track:#22262E; --wait-bg:#FFB02012; --wait-line:#FFB02052;
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font:400 13.5px/1.5 var(--f-sans);
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+::selection{background:#6B5CFF55}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1,h2,h3,p,ol{margin:0}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+svg{display:block;flex:none}
+.t2{color:var(--text-2)} .t3{color:var(--text-3)}
+.el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+#app{height:100vh;display:flex;flex-direction:column;min-width:0}
+
+/* app frame */
+.topbar{
+  height:46px;flex:none;display:flex;align-items:center;gap:10px;
+  padding:0 12px 0 14px;background:var(--surface);border-bottom:1px solid var(--line);
+}
+.lights{display:flex;gap:8px;margin-right:8px}
+.lights i{width:12px;height:12px;border-radius:50%;background:var(--track);border:1px solid var(--line)}
+.mark{display:flex;align-items:center;gap:8px;padding-right:4px}
+.mark-logo{
+  width:22px;height:22px;border-radius:7px;background:var(--violet-500);display:grid;place-items:center;
+  color:#fff;box-shadow:0 2px 8px -2px #6B5CFF66;
+}
+.mark-name{font-weight:600;letter-spacing:-.2px;font-size:13px}
+.tb-sep{width:1px;height:20px;background:var(--line);margin:0 2px;flex:none}
+.spacer{flex:1}
+.tab{
+  height:26px;padding:0 10px;border-radius:var(--r-md);font-size:12.5px;font-weight:550;
+  color:var(--text-2);display:flex;align-items:center;gap:7px;white-space:nowrap;
+}
+.tab[aria-selected="true"]{background:var(--accent-bg);color:var(--accent)}
+.searchbtn{
+  display:flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 9px;
+  border:1px solid var(--line);border-radius:var(--r-md);color:var(--text-3);
+  background:var(--bg);min-width:270px;font-size:12.5px;
+}
+.searchbtn:hover{border-color:var(--accent-line);color:var(--text-2)}
+.kbd{
+  font:600 10px/1 var(--f-mono);padding:3px 5px;border-radius:4px;flex:none;
+  background:var(--track);color:var(--text-2);border:1px solid var(--line-soft);white-space:nowrap;
+}
+
+.btn{
+  height:28px;padding:0 11px;border-radius:var(--r-md);font-weight:550;font-size:12.5px;
+  display:inline-flex;align-items:center;gap:7px;white-space:nowrap;flex:none;
+  border:1px solid var(--line);background:var(--surface);color:var(--text);
+  transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease);
+}
+.btn:hover{background:var(--track)}
+.btn-primary{background:var(--violet-500);border-color:var(--violet-500);color:#fff}
+.btn-primary:hover{background:var(--violet-600);border-color:var(--violet-600)}
+.btn-primary .kbd{background:#ffffff26;border-color:transparent;color:#fff}
+.btn-ghost{border-color:transparent;background:none;color:var(--text-2)}
+.btn-ghost:hover{background:var(--track);color:var(--text)}
+.btn-sm{height:24px;padding:0 9px;font-size:11.5px}
+
+.dot{width:7px;height:7px;border-radius:var(--r-full);flex:none;position:relative}
+.dot-work{background:var(--work)}
+.dot-work::after{
+  content:"";position:absolute;inset:-4px;border-radius:var(--r-full);
+  border:1.5px solid var(--work);opacity:.35;animation:pulse 2.4s var(--ease) infinite;
+}
+@keyframes pulse{0%{transform:scale(.7);opacity:.5}70%{transform:scale(1.25);opacity:0}100%{opacity:0}}
+.dot-wait{background:var(--wait)}
+.dot-idle{background:var(--track);border:1px solid var(--idle)}
+.swatch{width:9px;height:9px;border-radius:3px;flex:none}
+
+.scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.scroll::-webkit-scrollbar{width:9px;height:9px}
+.scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px;border:2.5px solid transparent;background-clip:content-box}
+
+.count{
+  font:600 11px/1 var(--f-mono);padding:3px 6px;border-radius:var(--r-sm);
+  background:var(--track);color:var(--text-2);
+}
+.count.hot{background:#FFB0201F;color:var(--wait)}
+
+/* group heading: the box-head of the app */
+.sec-h{
+  display:flex;align-items:center;gap:9px;color:var(--text-2);
+  font:600 10.5px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;
+}
+.sec-h.hot{color:var(--text)}
+.sec-h .rule{flex:1;height:1px;background:var(--line-soft)}
+
+/* the host that runs a session */
+.host{
+  font:600 10px/1 var(--f-mono);padding:3px 6px;border-radius:4px;flex:none;white-space:nowrap;
+  border:1px solid var(--line);color:var(--text-2);background:var(--bg);
+}
+
+/* one agent session: state, what it does, its host, the time */
+.ag{display:flex;align-items:center;gap:9px;min-width:0;min-height:24px;font-size:12.5px}
+.ag .dot{margin:0 2px}
+.ag-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}
+.ag.w .ag-t{color:var(--wait)}
+.ag-age{flex:none;width:48px;text-align:right;font:11.5px/1 var(--f-mono);color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* the words that say why a project needs the user */
+.need-tag{display:inline-flex;align-items:center;gap:7px;color:var(--wait);font-weight:600;font-size:12.5px;white-space:nowrap}
+.age{color:var(--wait);font:600 11.5px/1 var(--f-mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rev-tag{display:inline-flex;align-items:center;gap:7px;color:var(--accent);font-weight:600;font-size:12.5px;white-space:nowrap}
+.size{font:11.5px/1 var(--f-mono);white-space:nowrap;color:var(--text-2);font-variant-numeric:tabular-nums}
+.size .p{color:var(--work)} .size .m{color:var(--fail)}
+.dec{
+  display:flex;align-items:center;gap:7px;max-width:100%;min-width:0;font-size:12px;color:var(--text-2);
+  border-radius:4px;
+}
+.dec span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dec:hover{color:var(--text)}
+.dec svg{color:var(--text-3)}
+
+.term{
+  background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-md);
+  padding:11px 13px;font:12px/1.6 var(--f-mono);white-space:pre-wrap;word-break:break-word;color:var(--text-2);
+}
+.term .g{color:var(--work)} .term .y{color:var(--wait)} .term .m{color:var(--text-3)} .term .w{color:var(--text)} .term .v{color:var(--accent)}
+
+/* page head of the home: the count in words, and the two fast ways */
+.head{display:flex;align-items:center;gap:10px;min-width:0}
+.head-t{flex:1;min-width:0}
+.head h1{font-size:19px;font-weight:600;letter-spacing:-.3px;line-height:1.3}
+.head h1 .n{color:var(--wait)}
+.head p{color:var(--text-2);font-size:12.5px}
+
+/* status bar: the 3 attention numbers of today */
+.status{
+  height:32px;flex:none;display:flex;align-items:center;gap:16px;padding:0 10px 0 14px;
+  border-top:1px solid var(--line);background:var(--surface);
+  font:11.5px/1 var(--f-mono);color:var(--text-2);white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.status b{color:var(--text);font-weight:600}
+.status .lab{color:var(--text-3)}
+.status .keys{display:flex;align-items:center;gap:6px;color:var(--text-3)}
+.status .keys .kbd{margin-left:8px}
+.seg{display:flex;padding:2px;background:var(--track);border-radius:var(--r-md);gap:2px}
+.seg button{
+  height:22px;padding:0 9px;border-radius:6px;font:550 11.5px/1 var(--f-sans);color:var(--text-2);
+  display:flex;align-items:center;gap:6px;
+}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+
+.toast{
+  position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:30;
+  display:flex;align-items:center;gap:10px;padding:8px 13px;max-width:calc(100vw - 32px);
+  background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);
+  font-size:12.5px;
+}
+.toast[hidden]{display:none}
+
+/* the list of all choices that agents took without the user */
+.drawer{
+  position:fixed;top:46px;right:0;bottom:32px;width:min(420px,calc(100vw - 40px));z-index:20;
+  background:var(--raised);border-left:1px solid var(--line);box-shadow:-18px 0 40px -20px #000C;
+  display:flex;flex-direction:column;
+}
+.drawer[hidden]{display:none}
+.drawer-h{display:flex;align-items:center;gap:9px;padding:14px 14px 10px 18px}
+.drawer-h h2{font-size:15px;font-weight:600;flex:1}
+.drawer-in{padding:0 18px 18px;flex:1;min-height:0}
+.drawer-in>p{color:var(--text-2);font-size:12.5px;margin-bottom:6px}
+.di{padding:14px 0;border-top:1px solid var(--line)}
+.di-top{display:flex;align-items:center;gap:8px;font-weight:600;font-size:12.5px}
+.di-top .mono{margin-left:auto;font-weight:400;color:var(--text-3);font-size:11.5px}
+.di h3{font-size:14px;font-weight:600;margin:7px 0 5px}
+.di p{color:var(--text-2);font-size:12.5px}
+.di .act{display:flex;gap:7px;margin-top:10px}
+
+@media (max-width:1240px){
+  .searchbtn{min-width:0}
+  .status .long{display:none}
+}
+
+/* C - project cards: a card that needs the user is large and pinned in the top row. */
+.c-main{flex:1;min-height:0;padding:16px 24px 26px}
+.c-in{max-width:1320px;margin:0 auto}
+.c-in .sec-h{margin:18px 2px 8px}
+.grid{display:grid;gap:12px}
+.grid.big{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.mid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid.small{grid-template-columns:repeat(3,minmax(0,1fr))}
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 14px 13px;
+  display:flex;flex-direction:column;min-width:0;cursor:pointer;
+  transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease);
+}
+.card:hover{border-color:var(--accent-line)}
+.card.need{background:linear-gradient(var(--wait-bg),var(--wait-bg)),var(--surface);border-color:var(--wait-line);padding:14px 16px 15px;box-shadow:var(--shadow)}
+.card[data-sel="true"]{border-color:var(--accent-line);background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--surface)}
+.card.need[data-sel="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:linear-gradient(var(--wait-bg),var(--wait-bg)),var(--surface)}
+.c-top{display:flex;align-items:center;gap:9px;min-width:0}
+.c-name{font-weight:600;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.c-name:hover{color:var(--accent)}
+.c-tk{font:11px/1 var(--f-mono);color:var(--text-3);white-space:nowrap;margin-left:auto}
+.c-why{display:flex;align-items:center;gap:12px;margin-top:12px}
+.c-q{font-size:19px;font-weight:600;line-height:1.3;letter-spacing:-.3px;margin:5px 0 4px;text-wrap:balance}
+.c-ctx{color:var(--text-2);font-size:12.5px}
+.c-act{display:flex;align-items:center;gap:10px;margin-top:12px;min-width:0}
+.c-act .t3{font-size:12px}
+.c-ag{margin-top:12px;padding-top:9px;border-top:1px solid var(--wait-line)}
+.card:not(.need) .c-ag{border-top-color:var(--line-soft);margin-top:10px;padding-top:8px}
+.c-body{flex:1;min-height:0}
+.c-rev{margin-top:10px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.c-rev b{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-rev-l{display:flex;align-items:center;gap:10px;min-width:0}
+.c-quiet{color:var(--text-3);font-size:12.5px;margin-top:10px}
+.card .dec{margin-top:8px}
+.card.idle{flex-direction:row;align-items:center;gap:9px;padding:10px 14px}
+.card.idle .c-name{color:var(--text-2);font-weight:550;flex:none}
+.card.idle .c-quiet{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card.idle .c-tk{margin-left:0}
+@media (max-width:1240px){
+  .c-main{padding:14px 16px 22px}
+  .c-q{font-size:17px}
+  .grid{gap:10px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Shared content and parts of the 3 mocks. The time in the mock is 14:42.
+// The key of a project (1 to 7) is fixed: it does not change when the order changes.
+const P = [
+  {
+    id: 'agentic-infra', key: 1, color: '#5B9DFF', tickets: 12,
+    need: {
+      kind: 'question', label: 'Needs your answer', age: '9 min',
+      title: 'Deploy the gateway change to the live server?',
+      context: 'The agent moved the gateway to the new rate limits. 214 checks pass on staging.',
+      def: 'At 15:03 the agent takes its default: no deploy.',
+      host: 'Claude Code', session: 'gateway-deploy',
+      tail: [
+        ['m', '$ ./deploy gateway --target staging'],
+        ['', 'staging: gateway v2.14.0 is live'],
+        ['g', 'checks: 214 passed, 0 failed'],
+        ['', 'p95 response time: 41 ms (before: 44 ms)'],
+        ['', ''],
+        ['m', '----------------------------------------'],
+        ['v', ' [ ] Deploy'],
+        ['', ''],
+        ['w', 'Deploy the gateway change to the live server?'],
+        ['', ''],
+        ['v', '> 1. Yes, with a way back'],
+        ['m', '     The old version stays ready. One command puts it back.'],
+        ['', '  2. Tonight'],
+        ['m', '     The agent deploys at 23:00, when the traffic is low.'],
+        ['', '  3. No'],
+        ['m', '     The change stays on staging.'],
+        ['', '  4. Type something.'],
+        ['', ''],
+        ['m', 'Enter to select   Up/Down to move   Esc to cancel'],
+      ],
+    },
+    after: {
+      host: 'Claude Code', session: 'gateway-deploy', age: 'now',
+      title: 'Deploys the gateway to the live server, with a way back',
+      tail: [['m', '$ ./deploy gateway --target live --keep-previous'], ['', 'live: starts gateway v2.14.0 on 1 of 4 servers...']],
+    },
+    agents: [{
+      host: 'Codex', session: 'slow-routes', age: '3 min',
+      title: 'Reads the gateway logs to find slow routes',
+      tail: [['m', '$ ./logs gateway --since 24h --slow'], ['', '3 routes are slower than 500 ms'], ['', 'reads /v1/search...']],
+    }],
+    decided: [],
+  },
+  {
+    id: 'igrafx-trial', key: 2, color: '#A3D65C', tickets: 5,
+    need: {
+      kind: 'plan', label: 'Needs your answers to a plan', age: '2 min',
+      title: 'The import plan has 4 questions for you',
+      context: 'The plan imports the trial process maps to the review board. About 2 minutes to answer.',
+      def: 'At 15:10 the agent takes its 4 defaults and starts the build.',
+      host: 'Codex', session: 'import-plan',
+      questions: [
+        ['Which maps does the first import take?', 'the 40 sample maps'],
+        ['Where do the failed maps go?', 'a list that you read after the run'],
+        ['Does the import run again each night?', 'no, one run only'],
+        ['Who can see the imported maps?', 'you only'],
+      ],
+      tail: [
+        ['v', '> Plan the import of the trial process maps.'],
+        ['', ''],
+        ['', '* Read the trial export: 2,300 maps, 3 formats.'],
+        ['', '* Wrote the plan: .factory/plans/import-maps.md'],
+        ['', '* The plan has 4 open questions.'],
+        ['', ''],
+        ['y', 'The plan waits for your answers in plan review (Interrogator).'],
+        ['m', 'I start the build when the 4 answers are there.'],
+      ],
+    },
+    after: {
+      host: 'Codex', session: 'import-plan', age: 'now',
+      title: 'Builds the import of the 40 sample maps',
+      tail: [['', '* The 4 answers are there. I start the build.'], ['m', '$ pnpm test import'], ['', 'runs...']],
+    },
+    agents: [],
+    decided: [{
+      time: '09:15', asked: 'Test with the 40 sample maps or with all 2,300 maps?',
+      title: 'Tested with the 40 sample maps, not all 2,300',
+      reverse: 'Start the test again with all maps. It takes about 25 minutes.',
+    }],
+  },
+  {
+    id: 'orlan-claude', key: 3, color: '#E879B9', tickets: 8,
+    review: {
+      title: 'Resolve a comment from the keyboard', age: '18 min', files: 6, plus: 212, minus: 48,
+      summary: 'Press R on a comment to resolve it. 14 checks pass.',
+    },
+    agents: [{
+      host: 'Claude Code', session: 'export-tests', age: '7 min',
+      title: 'Runs the browser tests of the export page',
+      tail: [['m', '$ pnpm test:e2e export'], ['g', '11 of 18 passed'], ['', 'runs: export a board with 300 cards...']],
+    }],
+    decided: [],
+  },
+  {
+    id: 'atlas-platform', key: 4, color: '#F2765A', tickets: 14,
+    agents: [
+      {
+        host: 'Claude Code', session: 'tenant-migration', age: '24 min',
+        title: 'Writes the migration for the tenant settings',
+        tail: [['m', '$ pnpm db:migrate --dry-run'], ['', 'plan: 3 tables, 1 new column'], ['g', 'dry run: no data lost'], ['', 'writes the test for the old rows...']],
+      },
+      {
+        host: 'pi', session: 'settings-history', age: '11 min',
+        title: 'Adds the change history to the settings page',
+        tail: [['m', '$ pnpm vitest settings'], ['g', '32 passed'], ['', 'edits src/settings/History.tsx...']],
+      },
+    ],
+    decided: [{
+      time: '11:42', asked: 'Rename the column tenant_ref to tenant_id?',
+      title: 'Kept the column name tenant_ref',
+      reverse: 'Ask for the rename. The agent needs about 10 minutes.',
+    }],
+  },
+  {
+    id: 'docker-manged-agent', key: 5, color: '#4CC9F0', tickets: 3,
+    agents: [{
+      host: 'OpenCode', session: 'base-image', age: '16 min',
+      title: 'Builds the base image of the agent container',
+      tail: [['m', '$ docker build -t agent-base:0.4 .'], ['', 'step 7 of 12: installs the tools'], ['', 'image size until now: 412 MB']],
+    }],
+    decided: [],
+  },
+  { id: 'cg-dev', key: 6, color: '#B197FC', tickets: 2, agents: [], decided: [], idle: '2 days ago', last: 'The sign-in page of the dev site' },
+  { id: 'beyonway-surf', key: 7, color: '#8FBF9F', tickets: 1, agents: [], decided: [], idle: '5 days ago', last: 'The price table of the surf plans' },
+];
+const NUMBERS = { blocked: '31 min', median: '4 min', questions: '9' };
+
+const S = { empty: location.hash.includes('empty'), sel: 'agentic-infra', sess: 0, drawer: false, toast: null };
+
+const need = (p) => (S.empty ? null : p.need || null);
+// Every session of a project. The session that asks is first.
+const agents = (p) => {
+  const n = need(p);
+  if (n) return [{ wait: true, host: n.host, session: n.session, age: n.age, title: n.kind === 'plan' ? 'Waits for your answers to the plan' : 'Waits for your answer', tail: n.tail }, ...p.agents];
+  return S.empty && p.after ? [p.after, ...p.agents] : p.agents;
+};
+const works = (p) => agents(p).filter((a) => !a.wait).length;
+const state = (p) => (need(p) ? 'need' : p.review ? 'review' : agents(p).length ? 'work' : 'idle');
+const RANK = { need: 0, review: 1, work: 2, idle: 3 };
+const sorted = () => [...P].sort((a, b) => RANK[state(a)] - RANK[state(b)] || a.key - b.key);
+const needing = () => P.filter(need).sort((a, b) => parseInt(need(b).age) - parseInt(need(a).age));
+const allDecided = () => P.flatMap((p) => p.decided.map((d) => ({ ...d, p }))).sort((a, b) => (a.time < b.time ? 1 : -1));
+const totalWork = () => P.reduce((n, p) => n + works(p), 0);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+const I = {
+  check: '<path d="M3.5 8.5l3 3 6-7"/>',
+  chev: '<path d="M6 3.5l4.5 4.5L6 12.5"/>',
+  file: '<path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/>',
+  undo: '<path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 010 7H7"/>',
+  search: '<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2l3.3 3.3"/>',
+  home: '<path d="M2.5 7.5L8 3l5.5 4.5V13h-11z"/>',
+  mark: '<path d="M4 4v8M12 4v8M4 8h8"/>',
+  term: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 6.5l2 1.5-2 1.5M8.5 10H11"/>',
+  x: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  diff: '<path d="M5 2.5v6M2 5.5h6M9 12h5M11.5 3v5.5"/><path d="M2.5 12.5h4"/>',
+};
+const ic = (n, s = 14) =>
+  `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+
+const sw = (p) => `<span class="swatch" style="background:${p.color}"></span>`;
+const kbd = (k) => `<span class="kbd">${k}</span>`;
+const host = (h) => `<span class="host" title="This session runs in ${h}">${h}</span>`;
+const size = (r) => `<span class="size">${r.files} files <span class="p">+${r.plus}</span> <span class="m">-${r.minus}</span></span>`;
+const tickets = (p) => plural(p.tickets, 'open ticket', 'open tickets');
+const secH = (label, n, hot) =>
+  `<h2 class="sec-h${hot ? ' hot' : ''}">${label}<span class="count${hot ? ' hot' : ''}">${n}</span><span class="rule"></span></h2>`;
+const agentLine = (a) =>
+  `<div class="ag${a.wait ? ' w' : ''}"><span class="dot ${a.wait ? 'dot-wait' : 'dot-work'}"></span><span class="ag-t" title="${a.title}">${a.title}</span>${host(a.host)}<span class="ag-age">${a.age}</span></div>`;
+const agentLines = (p) => agents(p).map(agentLine).join('');
+const decLine = (p) => p.decided.map((d) =>
+  `<button class="dec" data-act="drawer" title="See what the agent decided, and reverse it">${ic('undo', 12)}<span>Decided without you at ${d.time}: ${d.title}</span></button>`).join('');
+const term = (lines) => `<div class="term">${lines.map((l) => `<span class="${l[0]}">${l[1]}</span>`).join('\n')}</div>`;
+
+// The one action of a project that needs the user. A question opens the session, where the
+// question prompt of the host waits. A plan opens the plan review page.
+function goBtn(p, withKey) {
+  const n = need(p);
+  const k = withKey ? kbd('Enter') : '';
+  if (n && n.kind === 'plan') return `<button class="btn btn-primary" data-act="go" data-p="${p.id}">${ic('file', 13)}Open the plan in Interrogator${k}</button>`;
+  if (n) return `<button class="btn btn-primary" data-act="go" data-p="${p.id}">${ic('term', 13)}Go to the session${k}</button>`;
+  return '';
+}
+function go(p) {
+  const n = need(p);
+  if (n && n.kind === 'plan') say(`Opens the plan of ${p.id} in Interrogator, with its 4 questions.`);
+  else if (n) say(`Opens the session "${n.session}" of ${p.id}. The question prompt of ${n.host} waits there.`);
+  else if (p.review) say(`Opens the change of ${p.id}: ${p.review.files} files.`);
+  else say(`Opens ${p.id}.`);
+}
+
+function headText() {
+  const n = needing().length, w = totalWork();
+  const rev = P.filter((p) => p.review).length;
+  const revText = rev ? ` ${plural(rev, 'change is', 'changes are')} ready for your review.` : '';
+  if (!n) return `<h1>Nothing needs you</h1><p>${plural(w, 'agent works', 'agents work')} and each has what it needs.${revText}</p>`;
+  return `<h1><span class="n">${plural(n, 'project', 'projects')}</span> ${n === 1 ? 'needs' : 'need'} you</h1><p>${plural(w, 'agent works', 'agents work')}.${revText}</p>`;
+}
+const nextBtn = () => {
+  const n = needing().length;
+  return `<button class="btn" data-act="next" ${n ? '' : 'disabled style="opacity:.55"'}>Next that needs you${n ? `<span class="count hot">${n}</span>` : ''}${kbd('N')}</button>`;
+};
+const decidedBtn = () => `<button class="btn" data-act="drawer">${ic('undo', 13)}Decided without you<span class="count">${allDecided().length}</span>${kbd('D')}</button>`;
+
+function topbar() {
+  return `<header class="topbar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="mark"><span class="mark-logo">${ic('mark', 13)}</span><span class="mark-name">Harness</span></span>
+    <span class="tb-sep"></span>
+    <span class="tab" aria-selected="true">${ic('home', 13)}Home</span>
+    <span class="spacer"></span>
+    <button class="searchbtn" data-act="say" data-msg="Opens the command palette. Type the name of a project to go to it.">${ic('search', 13)}<span>Go to a project or run a command</span><span class="spacer"></span>${kbd('Cmd K')}</button>
+  </header>`;
+}
+
+function statusbar() {
+  const n = NUMBERS;
+  return `<footer class="status">
+    <span class="lab">Today</span>
+    <span><b>${n.blocked}</b> agents blocked on you</span>
+    <span><b>${n.median}</b> median time to your answer</span>
+    <span><b>${n.questions}</b> questions</span>
+    <span class="spacer"></span>
+    <span class="keys long">${kbd('1-7')} open a project ${kbd('N')} next that needs you ${kbd('Enter')} go</span>
+    <span class="seg" role="group" aria-label="State of the mock">
+      <button data-act="state" data-v="wait" aria-pressed="${!S.empty}">Something needs you</button>
+      <button data-act="state" data-v="empty" aria-pressed="${S.empty}">Nothing needs you</button>
+    </span>
+  </footer>`;
+}
+
+function drawer() {
+  return `<aside class="drawer" ${S.drawer ? '' : 'hidden'} aria-label="Decided without you">
+    <div class="drawer-h"><h2>Decided without you</h2>${kbd('Esc')}<button class="btn btn-ghost btn-sm" data-act="drawer" aria-label="Close">${ic('x', 13)}</button></div>
+    <div class="drawer-in scroll">
+      <p>An agent asked and got no answer in 30 minutes. It took its default and continued. You can reverse each choice.</p>
+      ${allDecided().map((d) => `<div class="di">
+        <div class="di-top">${sw(d.p)}${d.p.id}<span class="mono">today ${d.time}</span></div>
+        <h3>${d.title}</h3>
+        <p>The agent asked: ${d.asked}</p>
+        <p>To reverse it: ${d.reverse}</p>
+        <div class="act"><button class="btn btn-sm" data-act="say" data-msg="Sent to ${d.p.id}: reverse this decision.">${ic('undo', 12)}Reverse the decision</button>
+        <button class="btn btn-sm btn-ghost" data-act="say" data-msg="Kept. The item leaves the list.">Keep it</button></div>
+      </div>`).join('')}
+    </div>
+  </aside>`;
+}
+
+let toastTimer = 0;
+function say(msg) {
+  S.toast = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { S.toast = null; paint(); }, 6000);
+}
+
+function paint() {
+  if (!P.find((p) => p.id === S.sel)) S.sel = P[0].id;
+  const keep = document.querySelector('[data-keep]');
+  const top = keep ? keep.scrollTop : 0;
+  document.getElementById('app').innerHTML = topbar() + render() + statusbar() + drawer()
+    + `<div class="toast" role="status" ${S.toast ? '' : 'hidden'}>${S.toast || ''}</div>`;
+  const again = document.querySelector('[data-keep]');
+  if (again) again.scrollTop = top;
+  const sel = document.querySelector('[data-keep] [data-sel="true"]');
+  if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
+}
+
+function select(id) { if (S.sel !== id) S.sess = 0; S.sel = id; }
+function next() {
+  const list = needing();
+  if (!list.length) return say('Nothing needs you.');
+  const i = list.findIndex((p) => p.id === S.sel);
+  select(list[(i + 1) % list.length].id);
+  S.toast = null;
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]');
+  if (!t) return;
+  const a = t.dataset.act;
+  if (a === 'go') { select(t.dataset.p); go(P.find((p) => p.id === t.dataset.p)); }
+  else if (a === 'open') { select(t.dataset.p); say(`Opens ${t.dataset.p}.`); }
+  else if (a === 'sel') select(t.dataset.p);
+  else if (a === 'sess') S.sess = +t.dataset.i;
+  else if (a === 'next') next();
+  else if (a === 'drawer') S.drawer = !S.drawer;
+  else if (a === 'say') say(t.dataset.msg);
+  else if (a === 'state') { S.empty = t.dataset.v === 'empty'; S.toast = null; S.sess = 0; S.sel = (needing()[0] || P[0]).id; }
+  paint();
+});
+
+// Keys: 1 to 7 go to a project, N goes to the next project that needs the user,
+// Enter does the action of the selected project, J and K move, D shows the decisions.
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  const order = window.ORDER ? window.ORDER() : sorted();
+  const i = order.findIndex((p) => p.id === S.sel);
+  if (k === 'escape') S.drawer = false;
+  else if (k === 'd') S.drawer = !S.drawer;
+  else if (k === 'n') next();
+  else if (/^[1-7]$/.test(k)) { const p = P.find((x) => x.key === +k); select(p.id); if (!window.KEY_SELECTS) say(`Opens ${p.id}.`); }
+  else if (k === 'enter' && !e.target.closest('button')) go(P.find((p) => p.id === S.sel));
+  else if ((k === 'j' || k === 'arrowdown') && i < order.length - 1) select(order[i + 1].id);
+  else if ((k === 'k' || k === 'arrowup') && i > 0) select(order[i - 1].id);
+  else return;
+  e.preventDefault();
+  paint();
+});
+
+// C - project cards: a card that needs the user is large and pinned in the top row.
+function card(p) {
+  const st = state(p), n = need(p);
+  const top = `<div class="c-top">${kbd(p.key)}${sw(p)}<button class="c-name" data-act="open" data-p="${p.id}" title="Open ${p.id}">${p.id}</button>`;
+  const attrs = `data-act="sel" data-p="${p.id}" data-sel="${p.id === S.sel}"`;
+  if (st === 'idle') {
+    return `<article class="card idle" ${attrs}>${top}</div><span class="c-quiet">Idle. Last work ${p.idle}.</span><span class="c-tk">${tickets(p)}</span></article>`;
+  }
+  const head = `${top}<span class="c-tk">${tickets(p)}</span></div>`;
+  if (n) {
+    return `<article class="card need" ${attrs}>${head}
+      <div class="c-body">
+        <div class="c-why"><span class="need-tag"><span class="dot dot-wait"></span>${n.label}</span><span class="age">waiting ${n.age}</span></div>
+        <h3 class="c-q">${n.title}</h3>
+        <p class="c-ctx">${n.context}</p>
+        <div class="c-act">${goBtn(p, p.id === S.sel)}<span class="t3 el" title="${n.def}">${n.def}</span></div>
+      </div>
+      <div class="c-ag">${agentLines(p)}</div>${decLine(p)}
+    </article>`;
+  }
+  const rev = p.review ? `<div class="c-rev">
+      <div class="c-rev-l"><span class="rev-tag">Ready for your review</span><span class="mono t3" style="font-size:11.5px">ready ${p.review.age}</span></div>
+      <b title="${p.review.title}">${p.review.title}</b>
+      <div class="c-rev-l">${size(p.review)}<span class="spacer"></span><button class="btn btn-sm" data-act="go" data-p="${p.id}">Look at the change</button></div>
+    </div>` : `<p class="c-quiet">Nothing needs you.</p>`;
+  return `<article class="card ${st}" ${attrs}>${head}
+    <div class="c-body">${rev}</div>
+    <div class="c-ag">${agentLines(p)}</div>${decLine(p)}
+  </article>`;
+}
+
+function render() {
+  const list = sorted();
+  const by = (...st) => list.filter((p) => st.includes(state(p)));
+  const big = by('need'), mid = by('review', 'work'), small = by('idle');
+  return `<main class="c-main scroll" data-keep><div class="c-in">
+    <div class="head"><div class="head-t">${headText()}</div>${nextBtn()}${decidedBtn()}</div>
+    ${big.length ? secH('Need you', big.length, true) + `<div class="grid big">${big.map(card).join('')}</div>` : ''}
+    ${secH('Working', mid.length)}<div class="grid mid">${mid.map(card).join('')}</div>
+    ${secH('Idle', small.length)}<div class="grid small">${small.map(card).join('')}</div>
+  </div></main>`;
+}
+paint();
+</script>
+</body>
+</html>

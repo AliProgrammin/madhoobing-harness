@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/anti-slop-port.md",
+  "title": "Port the no-slop practices: round 1 of about 1",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\nI've reviewed this file and have 1 piece of feedback:\n\n## 1. (line 1) Feedback on: \"Port the “no slop” practices into the harness and your projects\"\n> Man, are you sure we cannot just use the skills as is, install them, and then we just create a new skill called \"use lint practices\" or something like that? What do you think? \n\n---\n",
+  "at": "2026-12-02T16:31:13.567Z"
+}
