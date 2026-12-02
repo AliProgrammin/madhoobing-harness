@@ -133,6 +133,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D210 2026-12-02 - The plan review page is Interrogator, in a private repository, and it is the one place to review
 - D211 2026-12-02 - Go for the attention and memory goal: build all 11 steps and continue, rename inside the code, push allowed
 - D212 2026-12-02 - The review tool runs from a stable copy, never from its working folder [rule]
+- D213 2026-12-02 - Lint against slop: install the 2 ready skills as they are, plus one small skill of our own
 
 ## Entries
 
@@ -816,6 +817,10 @@ User, 2026-12-02, final plan page: 'Build and continue' for the 11 steps of mile
 Type: rule
 
 On 2026-12-02 the plan page broke ('couldn't finish loading') because an agent changed the code of the review tool in the same folder that the installed command runs from. Now ~/.local/bin/plannotator starts /Users/alihussain/.interrogator/stable (a git worktree at a tested commit, with its own packages and built pages). To update the tool: test the new commit in the working folder, then check out that commit in the stable copy, run bun install, build:review and build:hook, and take a screenshot of one plan page. The backup of the old command file is ~/.local/bin/plannotator.before-stable.
+
+### D213 - 2026-12-02 - Lint against slop: install the 2 ready skills as they are, plus one small skill of our own
+
+User, 2026-12-02: 'yes i agree'. The harness ships install-anti-slop (dmmulroy/anti-slop, MIT) and migrate-oxlint-config (cloudflare/oxlint-config, Apache 2.0) with no change, fixed to a commit, and a new skill lint-practices that says when to use them: a project keeps its own lint tool; a baseline so that old code is not a failure; lint on changed files before done; the style rule off; 2 times makes a rule or a test. No CLI change. The pilot is the harness repository. A done warning comes only if agents skip the lint.
 
 # Try it yourself
 

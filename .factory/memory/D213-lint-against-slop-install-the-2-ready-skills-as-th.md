@@ -1,0 +1,3 @@
+### D213 - 2026-12-02 - Lint against slop: install the 2 ready skills as they are, plus one small skill of our own
+
+User, 2026-12-02: 'yes i agree'. The harness ships install-anti-slop (dmmulroy/anti-slop, MIT) and migrate-oxlint-config (cloudflare/oxlint-config, Apache 2.0) with no change, fixed to a commit, and a new skill lint-practices that says when to use them: a project keeps its own lint tool; a baseline so that old code is not a failure; lint on changed files before done; the style rule off; 2 times makes a rule or a test. No CLI change. The pilot is the harness repository. A done warning comes only if agents skip the lint.
