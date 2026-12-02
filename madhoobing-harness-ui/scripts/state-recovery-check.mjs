@@ -32,7 +32,7 @@ let server
 let browser
 async function start() {
   server = spawn(process.execPath, ['out/server/index.mjs', '--projects', temp, '--port', String(port)], {
-    cwd: root, env: { ...process.env, HARNESS_USER_DATA: userData }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: userData }, stdio: ['ignore', 'pipe', 'pipe'],
   })
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Server start timed out')), 15000)

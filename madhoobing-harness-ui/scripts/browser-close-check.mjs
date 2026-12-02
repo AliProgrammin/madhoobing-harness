@@ -9,6 +9,7 @@ import { promises as fs } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 import { makeFixture, removeFixture } from './_fixture.mjs'
+import { openProject } from './_open.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const checks = []
@@ -51,10 +52,7 @@ process.on('unhandledRejection', async (e) => { console.error(e); await shutdown
 process.on('uncaughtException', async (e) => { console.error(e); await shutdown(); process.exit(1) })
 
 const page = await app.firstWindow()
-await page.waitForSelector('.lane', { timeout: 15000 })
-await page.waitForTimeout(800)
-await page.click('.lane-head')
-await page.click('.drawer-actions .btn-primary')
+await openProject(page)
 await page.waitForSelector('.pj')
 await page.click('.tab:has-text("Browser")')
 await page.waitForTimeout(800)

@@ -4,6 +4,7 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
+import { closeApp, newProjectButton, openName, projectName, rowMenu, waitForApp } from './_open.mjs'
 import os from 'node:os'; import path from 'node:path'
 
 const ROOT = process.cwd()
@@ -25,8 +26,9 @@ app.process().stderr?.on('data', (d) => process.stdout.write('MAIN-ERR: ' + d))
 const page = await app.firstWindow()
 page.on('pageerror', (e) => console.log('RENDERER ERROR:', e.message))
 page.on('console', (m) => console.log('R:', m.text().slice(0, 160)))
-await page.waitForSelector('.empty', { timeout: 15000 })
-await page.click('.empty .btn-primary')
+await waitForApp(page)
+// With no project, the column shows the empty state and its New project button.
+await newProjectButton(page).click()
 await page.waitForSelector('[aria-label="New project"]')
 await page.click('.btn:has-text("Browse")')
 await page.waitForTimeout(800)
@@ -39,7 +41,7 @@ await page.click('.btn-primary:has-text("Create project")')
 await page.waitForTimeout(12000)
 const dlg = await page.locator('[aria-label="New project"]').count()
 if (dlg) console.log('DIALOG SAYS:', (await page.locator('[aria-label="New project"]').innerText()).replace(/\n+/g, ' | '))
-await page.waitForSelector('.pj', { timeout: 20000 }).catch(() => {})
+await page.waitForSelector('.pj .tabs', { timeout: 20000 }).catch(() => {})
 await page.waitForTimeout(800)
 await page.screenshot({ path: '../.factory/artifacts/e2e/14-created.png' })
 console.log('SCREEN:', (await page.locator('#app').innerText()).replace(/\n+/g, ' | ').slice(0, 300))
@@ -73,7 +75,7 @@ const results = [
   ['it carries event and analytics skills', await has('.claude/skills/events/SKILL.md') && await has('.claude/skills/analytics/SKILL.md')],
   ['it has no company context before setup', !(await has('.agents/product-marketing.md'))],
   ['it does not require the plan review service', !(await has('.claude/skills/plan-review'))],
-  ['the app opened it', (await page.locator('.pj').count()) === 1],
+  ['the app opened it', (await openName(page)) === 'q3-launch'],
   ['it is a git repository with a first commit', /Scaffold from the harness/.test(gitLog)],
   ['marketing does not install software dependencies', !(await has('package.json')) && !(await has('package-lock.json'))],
   // An optional skill is off unless it is ticked, and off has to mean the words go too.
@@ -91,12 +93,10 @@ await fs.writeFile(path.join(brown, 'AGENTS.md'), '# Their agreement\nAlready he
 await fs.mkdir(path.join(brown, 'src'), { recursive: true })
 await fs.writeFile(path.join(brown, 'src/app.ts'), 'export const x = 1\n')
 
-await page.click('[aria-label="All projects"]')
-await page.waitForTimeout(500)
 await app.evaluate(({ dialog }, dir) => {
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
 }, brown)
-await page.click('.topbar .btn-primary')
+await newProjectButton(page).click()
 await page.waitForSelector('[aria-label="New project"]')
 await page.click('.seg button:has-text("Take over an existing one")')
 await page.click('.btn:has-text("Browse")')
@@ -121,7 +121,7 @@ for (const row of [
   // Claude Code reads CLAUDE.md, so without this the agreement reaches every agent but Claude.
   ['Claude Code is pointed at the agreement', (await fs.readFile(path.join(brown, 'CLAUDE.md'), 'utf8').catch(() => '')).includes('working-agreement.md')],
   ['their AGENTS.md points at it too', theirAgents.includes('working-agreement.md')],
-  ['the app opened it', (await page.locator('.pj').count()) === 1],
+  ['the app opened it', (await openName(page)) === path.basename(brown)],
 ]) {
   results.push(row)
   console.log(`${row[1] ? 'ok  ' : 'FAIL'} ${row[0]}`)
@@ -134,12 +134,8 @@ await page.screenshot({ path: '../.factory/artifacts/e2e/22-brownfield.png' })
 // that is to take the project's copy away entirely first.
 for (const dir of [made, brown]) await fs.rm(path.join(dir, '.factory/cli.mjs'), { force: true })
 
-await page.click('[aria-label="All projects"]')
-await page.waitForTimeout(600)
-const lane = page.locator('.lane').first()
-await lane.locator('.lane-head').click()
-await page.waitForSelector('.lane-drawer .drawer-actions', { timeout: 5000 })
-await lane.locator('.drawer-actions .btn:has-text("Remove")').click()
+// The "..." menu of a project row holds Remove.
+await rowMenu(page, await projectName(page, 0), 'Remove the project')
 await page.waitForSelector('[aria-label="Remove project"]')
 await page.waitForTimeout(1200)
 await page.screenshot({ path: '../.factory/artifacts/e2e/23-remove.png' })
@@ -173,8 +169,7 @@ for (const row of [
 // the session name comes from each folder's real path.
 for (const dir of [made, brown]) await stopSession(dir)
 await fs.rm(brown, { recursive: true, force: true })
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+await closeApp(app)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(parent, { recursive: true, force: true })
 process.exit(results.every(([, p]) => p) ? 0 : 1)

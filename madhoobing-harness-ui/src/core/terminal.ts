@@ -164,6 +164,12 @@ export function detachAll(): void {
  *  writing it is their call. */
 const HERDR_CONFIG = process.env.HARNESS_HERDR_CONFIG || path.join(os.homedir(), '.config', 'herdr', 'config.toml')
 
+/** A test run of the app (`HARNESS_E2E`) does not change the herdr config of the person who
+ *  runs it. It writes a config only when the run names one in `HARNESS_HERDR_CONFIG`. */
+export function mayWriteHerdrConfig(env: NodeJS.ProcessEnv = process.env): boolean {
+  return !env.HARNESS_E2E || !!env.HARNESS_HERDR_CONFIG
+}
+
 const UI_BLOCK = `
 [ui]
 mouse_capture = true
@@ -205,7 +211,7 @@ export function scrollSettings(): { path: string; configured: boolean } {
 /** Append the block rather than rewriting the file: every other setting they have stays
  *  exactly as they wrote it. */
 export function configureScrolling(): { path: string; configured: boolean } {
-  if (scrollSettings().configured) return scrollSettings()
+  if (scrollSettings().configured || !mayWriteHerdrConfig()) return scrollSettings()
   let existing = ''
   try {
     existing = readFileSync(HERDR_CONFIG, 'utf8')
@@ -269,6 +275,7 @@ function configValid(file: string): boolean {
  *  copy of the file as it was (`config.toml.harness-backup`), then the new text. When herdr
  *  says the new file is not valid, the copy goes back. Returns whether the file changed. */
 export function applySidebar(hide: boolean, file = HERDR_CONFIG): boolean {
+  if (file === HERDR_CONFIG && !mayWriteHerdrConfig()) return false
   const existed = existsSync(file)
   if (!existed && !hide) return false
   const before = existed ? readFileSync(file, 'utf8') : ''

@@ -5,6 +5,7 @@ import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 import { makeFixture, removeFixture } from './_fixture.mjs'
+import { closeApp, openProject } from './_open.mjs'
 
 const ROOT = process.cwd()
 const fx = await makeFixture(ROOT)
@@ -20,10 +21,7 @@ const check = (n, pass, d = '') => { checks.push(pass); console.log(`${pass ? 'o
 
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
-await page.waitForSelector('.lane', { timeout: 15000 })
-await page.waitForTimeout(1000)
-await page.click('.lane-head')
-await page.click('.drawer-actions .btn-primary')
+await openProject(page)
 await page.waitForSelector('.pj')
 await page.click('.tab:has-text("Browser")')
 await page.waitForTimeout(1500)
@@ -70,8 +68,7 @@ check('the viewer shows the one you picked', (await page.locator('.ed-head .chip
 check('the picked row is marked', (await page.locator(`${rows}[aria-current="true"]`).count()) === 1)
 await page.screenshot({ path: '../.factory/artifacts/e2e/25-artifacts.png' })
 
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+await closeApp(app)
 await removeFixture(fx)
 await fs.rm(ud, { recursive: true, force: true })
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} overlay checks passed`)

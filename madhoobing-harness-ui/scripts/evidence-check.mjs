@@ -6,6 +6,7 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
+import { closeApp, openProject } from './_open.mjs'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
 const ROOT = process.cwd()
@@ -44,12 +45,7 @@ const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS
 const page = await app.firstWindow()
 page.on('pageerror', (e) => console.log('RENDERER ERROR:', e.message))
 app.process().stderr?.on('data', (d) => process.stdout.write('MAIN-ERR: ' + d))
-await page.waitForSelector('.lane', { timeout: 15000 })
-await page.waitForTimeout(800)
-const lane = page.locator('.lane:has-text("evidence-probe")')
-if (!(await lane.locator('.drawer-actions').count())) await lane.locator('.lane-head').click()
-await lane.locator('.drawer-actions .btn:has-text("Open project")').click()
-await page.waitForSelector('.pj', { timeout: 5000 })
+await openProject(page, 'evidence-probe')
 
 /* ── the ticket lists its evidence ────────────────────────────────────── */
 await page.locator('.card:has-text("Evidence probe")').click()
@@ -104,8 +100,7 @@ await page.waitForTimeout(600)
 check('a ticket without evidence shows no section', (await page.locator(`${SHEET} .evidence`).count()) === 0)
 await page.keyboard.press('Escape')
 
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+await closeApp(app)
 await stopSession(dir)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(home, { recursive: true, force: true })

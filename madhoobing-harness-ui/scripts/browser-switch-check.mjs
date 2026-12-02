@@ -8,6 +8,7 @@ import { promises as fs } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 import { makeFixture, removeFixture } from './_fixture.mjs'
+import { openProject } from './_open.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const checks = []
@@ -53,8 +54,13 @@ const open = (url) => page.evaluate((u) => window.harness.browser.open(u), url)
 const until = async (fn) => { for (let i = 0; i < 60; i++) { if (await fn()) return true; await page.waitForTimeout(100) } return false }
 
 const page = await app.firstWindow()
-await page.waitForSelector('.lane', { timeout: 15000 })
-const sw = page.locator('header.topbar [role="switch"]')
+await openProject(page)
+// The app always shows a project now. Its page view is in the window only while the Browser
+// tab shows, so show that tab: the panel is then where a page from the app lands.
+await page.click('.tab:has-text("Browser")')
+await page.waitForTimeout(800)
+// The top bar has more than one switch since F116 (notifications): take this one by its name.
+const sw = page.locator('header.topbar [role="switch"][aria-label="Open pages in the default browser"]')
 
 check('the top bar has the switch, and it starts on the Harness browser',
   (await sw.count()) === 1 && (await sw.getAttribute('aria-checked')) === 'false' && /Harness browser\. Click/.test(await sw.getAttribute('title')))

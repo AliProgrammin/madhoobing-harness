@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { makeFixture, removeFixture } from './_fixture.mjs'
+import { closeApp, openProject, waitForApp } from './_open.mjs'
 
 const ROOT = process.cwd()
 const fx = await makeFixture(ROOT)
@@ -16,7 +17,7 @@ await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
 }]))
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
-await page.waitForSelector('.lane', { timeout: 15000 })
+await waitForApp(page)
 
 let failed = 0
 const check = (name, ok, detail = '') => {
@@ -38,8 +39,7 @@ const pastedDir = path.join(fx.dir, '.factory', 'artifacts', 'pasted')
 const files = () => fs.readdir(pastedDir).catch(() => [])
 const shown = () => page.locator('.dock .xterm-screen').innerText()
 
-await page.click('.lane-head')
-await page.click('.drawer-actions .btn-primary')
+await openProject(page)
 await page.waitForSelector('.dock .xterm', { timeout: 15000 })
 await page.waitForTimeout(3000)
 await page.locator('.dock .term-host').click()
@@ -57,7 +57,7 @@ await send('drop')
 await page.waitForTimeout(2500)
 check('a dropped image is the next number, <day>-2.png', (await files()).includes(`${day}-2.png`), (await files()).join(' '))
 await page.keyboard.press('Control+U')
-await app.close().catch(() => app.process().kill('SIGKILL'))
+await closeApp(app)
 await removeFixture(fx)
 console.log(`${3 - failed}/3 paste checks passed`)
 process.exit(failed ? 1 : 0)

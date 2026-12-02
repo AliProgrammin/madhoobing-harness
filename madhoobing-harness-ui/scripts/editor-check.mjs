@@ -12,6 +12,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import assert from 'node:assert/strict'
 import { makeFixture, removeFixture } from './_fixture.mjs'
+import { closeApp, openProject, waitForApp } from './_open.mjs'
 
 const root = process.cwd()
 const shots = path.join(root, '..', '.factory', 'artifacts', 'editor')
@@ -107,9 +108,7 @@ async function project() {
 async function flow(page, label, p) {
   const gate = path.join(p.fx.dir, 'src', 'gate.py')
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.locator('.lane-head').first().click()
-  await page.getByRole('button', { name: 'Open project', exact: true }).click()
-  await page.waitForSelector('.pj', { timeout: 15000 })
+  await openProject(page)
   const fold = page.locator('.fold-btn[title="Fold the terminal"]')
   if (await fold.count()) await fold.click()
   await page.click('.tab:has-text("Files")')
@@ -701,7 +700,7 @@ async function desktop() {
     const page = await app.firstWindow()
     const errors = []
     page.on('pageerror', (e) => errors.push(e.stack || e.message))
-    await page.waitForSelector('.lane-head', { timeout: 20000 })
+    await waitForApp(page)
     await page.evaluate(() => document.documentElement.dataset.theme !== 'dark' && document.querySelector('[aria-label="Switch theme"]')?.click())
     await flow(page, 'desktop', p).catch(async (e) => {
       await page.screenshot({ path: path.join(os.tmpdir(), 'editor-check-desktop-failure.png') }).catch(() => {})
@@ -710,7 +709,7 @@ async function desktop() {
     check('desktop: no runtime errors in the page', errors.length === 0, errors.join(' | '))
   } finally {
     for (const c of p.children) c.kill('SIGTERM')
-    if (app) await app.close().catch(() => app.process().kill('SIGKILL'))
+    if (app) await closeApp(app)
     await removeFixture(p.fx)
     await fs.rm(ud, { recursive: true, force: true })
   }
@@ -725,7 +724,7 @@ async function web() {
     const id = crypto.createHash('sha1').update(p.fx.dir).digest('hex').slice(0, 10)
     await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{ id, name: p.fx.name, path: p.fx.dir, kind: 'develop', color: '#6B5CFF', addedAt: Date.now() }]))
     const port = Number(process.env.HARNESS_EDITOR_PORT || 3013)
-    server = spawn(process.execPath, ['out/server/index.mjs', '--projects', p.fx.parent, '--port', String(port)], { cwd: root, env: { ...process.env, HARNESS_USER_DATA: ud }, stdio: ['ignore', 'pipe', 'pipe'] })
+    server = spawn(process.execPath, ['out/server/index.mjs', '--projects', p.fx.parent, '--port', String(port)], { cwd: root, env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud }, stdio: ['ignore', 'pipe', 'pipe'] })
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Web host start timed out')), 20000)
       server.stdout.on('data', (chunk) => { if (chunk.toString().includes('harness web:')) { clearTimeout(timer); resolve() } })
@@ -740,7 +739,7 @@ async function web() {
     await page.locator('input[name="token"]').fill((await fs.readFile(path.join(ud, 'setup-token'), 'utf8')).trim())
     await page.locator('input[name="password"]').fill('editor-check-test-password')
     await page.locator('button[type="submit"]').click()
-    await page.waitForSelector('.lane-head', { timeout: 20000 })
+    await waitForApp(page)
     await page.evaluate(() => document.documentElement.dataset.theme !== 'dark' && document.querySelector('[aria-label="Switch theme"]')?.click())
     await flow(page, 'web', p).catch(async (e) => {
       await page.screenshot({ path: path.join(os.tmpdir(), 'editor-check-web-failure.png') }).catch(() => {})

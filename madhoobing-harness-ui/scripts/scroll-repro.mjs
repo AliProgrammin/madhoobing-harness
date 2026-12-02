@@ -5,10 +5,15 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
+import { makeFixture, removeFixture } from './_fixture.mjs'
+import { closeApp, openProject } from './_open.mjs'
 
-const ROOT = process.cwd(), LAB = path.resolve(ROOT, '..')
-const project = path.join(LAB, 'project9-lxin-lklrg')
-const session = 'project9-lxin-lklrg'
+// It starts a real Claude Code session in the dock: it needs a signed-in claude and the
+// network, so it is not part of `npm run check`.
+const ROOT = process.cwd()
+const fx = await makeFixture(ROOT)
+const project = fx.dir
+const session = fx.session
 const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'sr-'))
 await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
   id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
@@ -19,10 +24,7 @@ try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: '
 
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
-await page.waitForSelector('.lane', { timeout: 15000 })
-await page.waitForTimeout(1000)
-await page.click('.lane-head')
-await page.click('.drawer-actions .btn-primary')
+await openProject(page)
 await page.waitForSelector('.dock .xterm', { timeout: 15000 })
 await page.waitForTimeout(4000)
 
@@ -99,7 +101,6 @@ for (const m of missing3.slice(0, 6)) console.log('  missing:', m.slice(0, 90))
 await page.keyboard.type('/exit', { delay: 30 })
 await page.keyboard.press('Enter')
 await page.waitForTimeout(2500)
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
-try { execFileSync('herdr', ['--session', session, 'server', 'stop'], { stdio: 'ignore' }) } catch {}
+await closeApp(app)
+await removeFixture(fx)
 await fs.rm(ud, { recursive: true, force: true })

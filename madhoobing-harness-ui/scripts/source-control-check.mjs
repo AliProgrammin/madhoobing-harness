@@ -6,6 +6,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import assert from 'node:assert/strict'
 import { makeFixture, removeFixture } from './_fixture.mjs'
+import { closeApp, openProject } from './_open.mjs'
 
 const root = process.cwd()
 const fx = await makeFixture(root)
@@ -37,7 +38,7 @@ try {
   let page
   if (process.env.HARNESS_SOURCE_WEB) {
     const port = 18000 + Math.floor(Math.random() * 1000)
-    server = spawn(process.execPath, ['out/server/index.mjs','--projects',fx.parent,'--port',String(port)], {cwd:root,env:{...process.env,HARNESS_USER_DATA:ud},stdio:['ignore','pipe','pipe']})
+    server = spawn(process.execPath, ['out/server/index.mjs','--projects',fx.parent,'--port',String(port)], {cwd:root,env:{...process.env,HARNESS_E2E:'1',HARNESS_USER_DATA:ud},stdio:['ignore','pipe','pipe']})
     await new Promise((resolve,reject) => {
       const timer = setTimeout(() => reject(new Error('Web host start timed out')),20000)
       server.stdout.on('data',chunk => { if (chunk.toString().includes('harness web:')) {clearTimeout(timer);resolve()} })
@@ -62,8 +63,7 @@ try {
   await page.reload()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  await page.locator('.lane-head').first().click()
-  await page.getByRole('button', {name:'Open project',exact:true}).click()
+  await openProject(page)
   const terminal = page.locator('.dock .xterm')
   await terminal.waitFor()
   await expect(page.locator('.source-control')).toHaveCount(0)
@@ -130,8 +130,7 @@ try {
   check('hiding the panel keeps the terminal mounted',await terminal.count() === 1 && await terminal.getAttribute('class') === terminalBefore)
   await page.getByRole('button',{name:'Toggle Source Control'}).click()
   await page.reload()
-  await page.locator('.lane-head').first().click()
-  await page.getByRole('button',{name:'Open project',exact:true}).click()
+  await openProject(page)
   await expect(page.locator('.source-control')).toHaveCount(0)
   check('Source Control starts closed after a page reload',true)
   await page.getByRole('button',{name:'Toggle Source Control'}).click()
@@ -147,7 +146,7 @@ try {
   check('no browser runtime errors',errors.length === 0)
   console.log(`${count} Source Control checks passed`)
 } finally {
-  if (app) await app.close().catch(() => app.process().kill('SIGKILL'))
+  if (app) await closeApp(app)
   if (browser) await browser.close()
   if (server && server.exitCode === null) {const ended = new Promise(resolve => server.once('exit',resolve));server.kill();await ended}
   await removeFixture(fx)

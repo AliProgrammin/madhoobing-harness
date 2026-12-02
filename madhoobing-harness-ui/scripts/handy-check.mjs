@@ -5,6 +5,7 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
+import { closeApp, openProject } from './_open.mjs'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
 const ROOT = process.cwd()
@@ -24,21 +25,20 @@ await fs.appendFile(path.join(project, '.factory/memory.md'),
 await fs.writeFile(path.join(project, '.factory/credentials.md'),
   '# Credentials\n\n- Staging admin: admin@example.test / hunter2\n')
 
-await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
-  id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
-  name: 'notes-probe', path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
-}]))
+// A second project, so the check can leave notes-probe and open it again.
+const other = path.join(home, 'other-probe')
+execFileSync('node', [path.join(ROOT, 'resources/harness/bin/factory.mjs'), 'create', other], { stdio: 'ignore' })
+await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([project, other].map((p) => ({
+  id: crypto.createHash('sha1').update(p).digest('hex').slice(0, 10),
+  name: path.basename(p), path: p, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
+}))))
 
 const checks = []
 const check = (n, pass, d = '') => { checks.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${n}${d ? ' — ' + d : ''}`) }
 
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
-await page.waitForSelector('.lane', { timeout: 15000 })
-await page.waitForTimeout(800)
-await page.click('.lane-head')
-await page.click('.drawer-actions .btn-primary')
-await page.waitForSelector('.pj', { timeout: 10000 })
+await openProject(page, 'notes-probe')
 await page.waitForTimeout(1500)
 
 const icon = page.locator('.tabs .iconbtn[title="What you need to try this project"]')
@@ -95,11 +95,8 @@ await icon.click()
 await page.waitForTimeout(300)
 check('and the header brings it back', (await page.locator('.handy').count()) === 1)
 
-await page.click('[aria-label="All projects"]')
-await page.waitForSelector('.lane')
-if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
-await page.click('.drawer-actions .btn-primary')
-await page.waitForSelector('.pj')
+await openProject(page, 'other-probe')
+await openProject(page, 'notes-probe')
 check('reopening the project closes the notes and credentials', (await icon.getAttribute('aria-pressed')) === 'false' && (await page.locator('.handy').count()) === 0)
 
 // The values must never be committable.
@@ -115,10 +112,9 @@ check(
 )
 
 // Stop this run's own app by its pid: a pattern kill also stops the app of another check.
-const pid = app.process().pid
-await app.close().catch(() => {})
-try { process.kill(pid, 'SIGKILL') } catch {}
+await closeApp(app)
 await stopSession(project)
+await stopSession(other)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(home, { recursive: true, force: true })
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} notes checks passed`)

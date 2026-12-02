@@ -4,6 +4,7 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
+import { closeApp, newProjectButton, rowMenu, waitForApp } from './_open.mjs'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
 const ROOT = process.cwd()
@@ -24,7 +25,7 @@ const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS
 const page = await app.firstWindow()
 page.on('pageerror', (e) => console.log('RENDERER ERROR:', e.message))
 app.process().stderr?.on('data', (d) => process.stdout.write('MAIN-ERR: ' + d))
-await page.waitForSelector('.lane', { timeout: 15000 })
+await waitForApp(page)
 await page.waitForTimeout(800)
 
 /* ── the default for new projects ─────────────────────────────────────── */
@@ -45,7 +46,7 @@ await page.keyboard.press('Escape')
 await page.waitForTimeout(300)
 
 // And it is what the new-project dialog opens with.
-await page.click('.topbar .btn-primary')
+await newProjectButton(page).click()
 await page.waitForSelector('[aria-label="New project"]')
 await page.waitForTimeout(500)
 check('a new project starts from that default', await page.locator('[aria-label="New project"] .pick:has-text("unslop") input').isChecked())
@@ -54,9 +55,7 @@ await page.waitForTimeout(300)
 
 /* ── one project's own skills ─────────────────────────────────────────── */
 check('the project starts without the optional skill', !/## Unslop/.test(await agreement()))
-if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
-await page.waitForSelector('.drawer-actions', { timeout: 5000 })
-await page.locator('.drawer-actions .btn:has-text("Skills")').click()
+await rowMenu(page, 'skills-probe', 'Skills')
 await page.waitForSelector('.palette[aria-label="Skills"]', { timeout: 5000 })
 const projText = await page.locator('.palette[aria-label="Skills"]').innerText()
 console.log('PROJECT DIALOG:', JSON.stringify(projText.slice(0, 300)))
@@ -66,7 +65,7 @@ try {
 } catch {
   console.log('NO PICKS:', (await page.locator('.palette[aria-label="Skills"]').innerHTML()).slice(0, 400))
 }
-check('the drawer opens this project’s skills', /Skills in this project/.test(projText))
+check('the menu of the project row opens this project’s skills', /Skills in this project/.test(projText))
 
 // The review gates are an ordinary optional skill now: off in a new project, and a
 // checkbox rather than a greyed-out "on to start" row. How the agent writes is not a
@@ -106,8 +105,7 @@ execFileSync('git', ['add', '-A'], { cwd: project })
 
 await page.keyboard.press('Escape')
 await page.waitForTimeout(400)
-if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
-await page.locator('.drawer-actions .btn:has-text("Skills")').click()
+await rowMenu(page, 'skills-probe', 'Skills')
 await page.waitForSelector('.palette[aria-label="Skills"] textarea', { timeout: 20000 }).catch(() => {})
 
 const panel = await page.locator('.palette[aria-label="Skills"]').innerText()
@@ -126,8 +124,7 @@ await page.locator('.palette[aria-label="Skills"] button:has-text("Dismiss")').c
 await page.waitForTimeout(300)
 check('and dismisses', !(await page.locator('.palette[aria-label="Skills"] textarea').count()))
 
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+await closeApp(app)
 await stopSession(project)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(home, { recursive: true, force: true })
