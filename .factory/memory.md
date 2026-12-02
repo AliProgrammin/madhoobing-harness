@@ -132,10 +132,10 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D209 2026-12-02 - Attention and memory plan: 5 changes approved for the board, plan only
 - D210 2026-12-02 - The plan review page is Interrogator, in a private repository, and it is the one place to review
 - D211 2026-12-02 - Go for the attention and memory goal: build all 11 steps and continue, rename inside the code, push allowed
-- D212 2026-12-02 - The review tool runs from a stable copy, never from its working folder [rule]
 - D213 2026-12-02 - Lint against slop: install the 2 ready skills as they are, plus one small skill of our own
 - D214 2026-12-02 - The dashboard leaves: a projects column in the workspace, open by default, that folds to a slim rail and can be dragged wider or narrower
 - D215 2026-12-02 - User went to sleep on 2026-12-02: decide yourself for the rest of this session
+- D216 2026-12-02 - The review tool runs from a stable copy, never from its working folder [rule]
 
 ## Entries
 
@@ -814,12 +814,6 @@ User, 2026-12-02. The tool Plannotator is named Interrogator for the user: page 
 
 User, 2026-12-02, final plan page: 'Build and continue' for the 11 steps of milestone M24 with no questions between them, except the mock selection and the memory proposals of the 4 projects. The name Interrogator goes inside the code of the review tool too. 'you can push': the harness repository may be pushed to GitHub (done on 2026-12-02, 491 commits).
 
-### D212 - 2026-12-02 - The review tool runs from a stable copy, never from its working folder
-
-Type: rule
-
-On 2026-12-02 the plan page broke ('couldn't finish loading') because an agent changed the code of the review tool in the same folder that the installed command runs from. Now ~/.local/bin/plannotator starts /Users/alihussain/.interrogator/stable (a git worktree at a tested commit, with its own packages and built pages). To update the tool: test the new commit in the working folder, then check out that commit in the stable copy, run bun install, build:review and build:hook, and take a screenshot of one plan page. The backup of the old command file is ~/.local/bin/plannotator.before-stable.
-
 ### D213 - 2026-12-02 - Lint against slop: install the 2 ready skills as they are, plus one small skill of our own
 
 User, 2026-12-02: 'yes i agree'. The harness ships install-anti-slop (dmmulroy/anti-slop, MIT) and migrate-oxlint-config (cloudflare/oxlint-config, Apache 2.0) with no change, fixed to a commit, and a new skill lint-practices that says when to use them: a project keeps its own lint tool; a baseline so that old code is not a failure; lint on changed files before done; the style rule off; 2 times makes a rule or a test. No CLI change. The pilot is the harness repository. A done warning comes only if agents skip the lint.
@@ -831,6 +825,14 @@ User, 2026-12-02 (plan 'A projects column in place of the dashboard'): 'i want l
 ### D215 - 2026-12-02 - User went to sleep on 2026-12-02: decide yourself for the rest of this session
 
 The user asked 'can i go to sleep' on 2026-12-02 in the evening. This is the handoff: do not stop to ask. Take a default for each choice that can be undone and record it. Do not do these without the user: delete the public fork AliProgrammin/plannotator, apply memory merges or retirements in the 4 large projects, change the user's global rules file, or any step that deletes data, spends money or touches production.
+
+### D216 - 2026-12-02 - The review tool runs from a stable copy, never from its working folder
+
+Type: rule
+
+The installed command ~/.local/bin/plannotator starts /Users/alihussain/.local/share/interrogator-stable (a git worktree of the review tool at a tested commit, with its own packages and built pages). It is not in ~/.interrogator: that is the data folder of the tool. To update the tool: commit in the working folder plannotator/, check out that commit in the stable copy, run bun install, build:review and build:hook there, then start it on one plan and take a screenshot before any use. A build in the working folder is no proof: on 2026-12-02 an old package link hid 2 wrong imports there, and only the fresh copy showed the fault. Version 3f14aec (the name Interrogator inside the code) is live in the stable copy.
+
+Supersedes: D212
 
 # Try it yourself
 
