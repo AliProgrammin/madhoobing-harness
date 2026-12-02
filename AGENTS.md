@@ -169,6 +169,7 @@ Its command and its standard are in the skill, not in this file:
 - `simple-english` - writing every word a person reads in Simplified Technical English
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
 - `verify` - a subagent that never saw your work checking it against what was asked
+- `lint-practices` - the lint of the project on the files that you changed, before you say done
 - `browser-qa` - driving the app in a headless browser, and handing a page to the user
 - `adopt` - taking over an existing project's scattered plans and decisions
 - `security-check` - the seven checks that catch most leaks and exploits, before anything goes live
