@@ -16,4 +16,6 @@
 # checks: remote   never run tests, lint, type checks, builds or test stacks on this laptop; run them remotely (AWS, CodeBuild, staging, CI).
 # remote-check: <command>   the remote check command (for example an AWS CodeBuild or CI trigger) that ./factory verify run uses when checks: remote is set.
 # notify: on       send an OS notification when open questions wait on you (default: off).
+# default-after: 30   minutes until a question marked --undo takes its default with no answer
+#               (default: 30). 0 or off: such a question waits with no limit.
 mode: local

@@ -232,7 +232,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted"].includes(name)) {
       flags[name] = true;
     } else if (name === "evidence") {
       const file = argv[++i];
@@ -246,7 +246,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -340,6 +340,63 @@ function outboxAppend(root, entry) {
 // admin's; everything else belongs to whoever asked for the work.
 const ADMIN_WORDS = /\b(access|credential|permission|token|environment|deploy)/i;
 const QUESTION_TO = ["requester", "admin"];
+
+// F120: a question with --undo takes its default after the time limit. These words name a choice
+// that the agent cannot undo, or that the user must own, so a question that names one of them
+// never gets the mark. The list is a guard against a careless mark, not a proof. It follows
+// ADMIN_WORDS and the four gates of the review-gates skill: destructive, external-facing,
+// security-sensitive, and money or a stated limit.
+const NO_UNDO_WORDS = [
+  ["production or a live system", /\b(production|prod|deploy\w*|go(?:es|ing)? live|live (?:site|server|system|environment|database|data|users?|customers?)|release\w*|rollout|roll out)\b/i],
+  ["deleted or overwritten data", /\b(delet\w*|drop(?:s|ped|ping)? (?:the |a )?(?:table|database|column|schema|index|data|collection)\w*|wipe\w*|purg\w*|truncat\w*|destroy\w*|eras\w*|overwrit\w*|force[- ]push\w*|reset --hard|rm -rf|data loss)\b/i],
+  ["money or a paid plan", /(\$\s?\d|\b(money|pay|paid|payment\w*|price\w*|pricing|billing|bill(?:ed)?|invoice\w*|charg\w*|cost\w*|spend\w*|spent|purchas\w*|buy\w*|subscri\w*|credit card|refund\w*|paid plan|upgrade the plan|usd|eur)\b)/i],
+  ["secrets, credentials or access", /\b(secrets?|credentials?|passwords?|api[ -]?keys?|private keys?|ssh keys?|access tokens?|auth tokens?|api tokens?|permissions?|access control|access rights|(?:grant|revoke)\w* access)\b/i],
+  ["a push or a publish to the outside", /\b(push\w*|publish\w*|upload\w*|third[- ]party|post(?:ed|ing)? to|tweet\w*)\b/i],
+  ["a message or an email to people", /\b(send\w*|sent|e-?mails?|e-?mailing|sms|slack|invit\w*|notify (?:the )?(?:users?|customers?|people|team|clients?))\b/i],
+  ["a stated limit, budget or rule", /\b(limits?|budgets?|quotas?|exceed\w*|bypass\w*|waiv\w*|overrid\w*|no-verify|(?:break|bend|ignore|skip|relax)\w* (?:the |a |this |our )?(?:rule|policy|check|test|hook|review)s?)\b/i],
+];
+
+/** The first word of NO_UNDO_WORDS that a text names, with its topic, or null. */
+function noUndoWord(...texts) {
+  for (const text of texts) {
+    for (const [topic, pattern] of NO_UNDO_WORDS) {
+      const m = String(text || "").match(pattern);
+      if (m) return { word: m[0], topic };
+    }
+  }
+  return null;
+}
+
+/** Refuse the --undo mark when the question has no default, or names a thing the agent cannot
+ *  undo. Returns the cleaned undo text, or "" when there is no mark. */
+function undoMark(given, { question, dflt, hint }) {
+  if (given === undefined) return "";
+  const undo = oneLine(String(given), "the undo text").replace(/\s+/g, " ").trim();
+  if (!undo) fail("bad-args", `say how to reverse the choice: --undo "<how to reverse it>"`);
+  if (!dflt) {
+    fail("undo-needs-default", `--undo needs a default: after the time limit the CLI takes the default as the answer. Name it: ${hint}`);
+  }
+  const hit = noUndoWord(question, dflt, undo);
+  if (hit) {
+    fail(
+      "cannot-undo",
+      `--undo is refused: "${hit.word}" names ${hit.topic}. That choice waits for the user with no time limit. Ask without --undo. ` +
+        `The word list is a guard against a careless mark, not a proof: a choice that you cannot undo never gets --undo.`,
+    );
+  }
+  return undo;
+}
+
+// F120: the minutes after which a question with --undo takes its default. `default-after:` in
+// .factory/config sets it; 0 or off turns it off; a missing or bad value is 30.
+const DEFAULT_AFTER_MINUTES = 30;
+function defaultAfterMinutes(root) {
+  const raw = String(readConfig(root)["default-after"] ?? "").trim().toLowerCase();
+  if (raw === "off" || raw === "no" || raw === "false") return 0;
+  if (raw === "") return DEFAULT_AFTER_MINUTES;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_AFTER_MINUTES;
+}
 
 // A working agreement that names a skill the project does not have is worse than one that
 // names none: the agent reaches for it, finds nothing, and improvises a substitute. So the

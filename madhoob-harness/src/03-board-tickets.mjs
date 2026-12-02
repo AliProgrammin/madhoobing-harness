@@ -326,6 +326,9 @@ function readTickets(root) {
         tried: String(data.tried || "").trim(),
         // What the work is, said with the question: `ticket wait --context` (C046).
         context: String(data.context || "").trim(),
+        // F120: how to reverse the default, and when the wait started: `ticket wait --undo`.
+        undo: String(data.undo || "").trim(),
+        waitingSince: String(data["waiting-since"] || "").trim(),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.
