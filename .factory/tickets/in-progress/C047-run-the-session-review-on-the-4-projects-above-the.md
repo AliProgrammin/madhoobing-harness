@@ -2,9 +2,10 @@
 id: C047
 title: Run the session review on the 4 projects above the memory target
 milestone: M24
-blocked-by: [F123]
+blocked-by: []
 waiting-on:
 owner: agent
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
