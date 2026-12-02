@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "3e471b655f33a5083cb52b813aa2404fb74b4006",
+  "worktree": "e619e899e09d4d0520df55e7d48ca9486162b9897a8e3fd9eeeb82f54a340af0",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-12-02T16:49:47.522Z",
+  "durationMs": 78285,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && nice npm test",
+      "exitCode": 0,
+      "durationMs": 78285,
+      "tail": "test.mjs (32/32, 28.32s)\nok   heavy.test.mjs (13/13, 28.68s)\nok   reminders.test.mjs (18/18, 33.96s)\nok   factory-update.test.mjs (75/75, 35.35s)\nok   stop-hook-policy.test.mjs (33/33, 39.23s)\nok   sessions.test.mjs (17/17, 18.94s)\nok   scope.test.mjs (36/36, 20.85s)\nok   review-fixes.test.mjs (21/21, 22.83s)\nok   factory-core.test.mjs (76/76, 25.48s)\nok   release-flow.test.mjs (8/8, 29.74s)\nok   cli-safety.test.mjs (42/42, 18.10s)\nok   target.test.mjs (20/20, 22.30s)\nok   factory-board.test.mjs (51/51, 27.41s)\nok   clean.test.mjs (13/13, 16.26s)\nok   guidelines.test.mjs (26/26, 14.64s)\nok   hooks-b079.test.mjs (8/8, 10.83s)\nok   review-round2.test.mjs (21/21, 18.35s)\nok   agreement.test.mjs (23/23, 12.11s)\nok   lean.test.mjs (19/19, 9.17s)\nok   vnext-c044-f112.test.mjs (5/5, 3.02s)\nok   judge.test.mjs (4/4, 0.29s)\nok   instructions.test.mjs (7/7, 0.07s)\nok   marketing.test.mjs (5/5, 13.68s)\nok   ready.test.mjs (3/3, 1.99s)\nok   vnext-f110-f111.test.mjs (15/15, 18.20s)\nok   review-v48.test.mjs (14/14, 7.02s)\nok   f125-lint-skills.test.mjs (5/5, 1.10s)\nok   proof.test.mjs (8/8, 8.98s)\nok   shipped-agents.test.mjs (9/9, 5.82s)\nok   attention.test.mjs (5/5, 2.51s)\nok   vnext-f114-scout.test.mjs (5/5, 2.28s)\nok   attention-c046.test.mjs (13/13, 4.41s)\nok   memory-f121.test.mjs (12/12, 3.57s)\nok   vnext-f115-remote-checks.test.mjs (6/6, 4.41s)\nok   plan-review.test.mjs (11/11, 7.58s)\n# tests 789\n# suites 0\n# pass 789\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 78117"
+    }
+  ],
+  "attestation": "executed"
+}

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/projects-column.md",
+  "title": "A projects column in place of the dashboard",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\nI've reviewed this file and have 1 piece of feedback:\n\n## 1. (line 12) Feedback on: \"Open column\"\n> i want like this but i can clooabse it to be like the mininmal one or drag left and right to adjust it and so on\n\n---\n",
+  "at": "2026-12-02T16:47:20.620Z"
+}

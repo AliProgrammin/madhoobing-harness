@@ -1,0 +1,26 @@
+---
+id: B081
+title: The review test of the attention numbers fails one time in some runs: the closed event is read before it is written
+milestone: M24
+blocked-by: []
+waiting-on:
+owner: agent
+---
+
+## Goal
+
+One sentence on what has to become true.
+
+## Done when
+
+- [ ] Something you can observe being true or false
+- [ ] Another one
+
+## Steps
+
+- [ ] Reproduce it as a user, end to end
+- [ ] Find the cause
+- [ ] Make the smallest fix
+- [ ] Add a test that failed before the fix
+- [ ] Use it as a user again
+- [ ] Revert what a wrong guess added
