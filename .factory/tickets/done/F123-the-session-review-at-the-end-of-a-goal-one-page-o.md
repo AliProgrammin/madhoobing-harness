@@ -30,3 +30,11 @@ At the end of a goal the user gets one short page: what changed for a person, an
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Checks
+
+- 2026-12-02 green: cd madhoob-harness && nice npm test (exit 0, verify-v76)
+
+## Commits
+
+- 5007e6b F123: session review - factory session review prints the facts of a session with no model and no network, the skill session-review writes the review page, and goal done gives the hint

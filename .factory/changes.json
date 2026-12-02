@@ -2,6 +2,26 @@
   "version": 1,
   "entries": [
     {
+      "id": "F123",
+      "title": "The session review at the end of a goal: one page of what was built and what the harness must learn",
+      "behavior": "factory session review prints the facts of a goal from the transcript with no model and no network, and the skill session-review turns them into one review page with at most 5 proposals",
+      "where": "live in all 10 projects, harness version 76, Claude Code sessions only",
+      "status": "live",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
+      "id": "B081",
+      "title": "The review test of the attention numbers fails one time in some runs: the closed event is read before it is written",
+      "behavior": "A review that is stopped right after it prints its address keeps its closed event",
+      "where": "live in all 10 projects, harness version 76",
+      "status": "live",
+      "date": "2026-12-02",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
       "id": "F117",
       "title": "3 mocks of the new home: one list of what waits on you, for all projects",
       "behavior": "The user selected the layout of the new home after 3 rounds of mocks: a projects column in the workspace",

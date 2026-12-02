@@ -2,6 +2,8 @@
 
 ## Latest changes
 
+- **The session review at the end of a goal: one page of what was built and what the harness must learn** (live - live in all 10 projects, harness version 76, Claude Code sessions only): factory session review prints the facts of a goal from the transcript with no model and no network, and the skill session-review turns them into one review page with at most 5 proposals (2026-12-02)
+- **The review test of the attention numbers fails one time in some runs: the closed event is read before it is written** (live - live in all 10 projects, harness version 76): A review that is stopped right after it prints its address keeps its closed event (2026-12-02)
 - **3 mocks of the new home: one list of what waits on you, for all projects** (built - local mock pages in .factory/artifacts/design/projects-column): The user selected the layout of the new home after 3 rounds of mocks: a projects column in the workspace (2026-12-02)
 - **The attention rule: each check-in says what the work is, what is asked, and what occurs with no answer** (live - live in all 10 projects, harness version 74): A question carries its context and a default, the CLI warns when one is missing, and the grilling skill lists what the agent decided itself (2026-12-02)
 - **Attention numbers in the status command** (live - live in all 10 projects, harness version 74): factory status shows the attention numbers of the last 7 days: blocked minutes, median answer time, questions, share of default answers (2026-12-02)
@@ -19,6 +21,8 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| The session review at the end of a goal: one page of what was built and what the harness must learn | live | live in all 10 projects, harness version 76, Claude Code sessions only |
+| The review test of the attention numbers fails one time in some runs: the closed event is read before it is written | live | live in all 10 projects, harness version 76 |
 | 3 mocks of the new home: one list of what waits on you, for all projects | built | local mock pages in .factory/artifacts/design/projects-column |
 | The attention rule: each check-in says what the work is, what is asked, and what occurs with no answer | live | live in all 10 projects, harness version 74 |
 | Attention numbers in the status command | live | live in all 10 projects, harness version 74 |

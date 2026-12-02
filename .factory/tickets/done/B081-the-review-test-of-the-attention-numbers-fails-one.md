@@ -25,3 +25,11 @@ One sentence on what has to become true.
 - [ ] Add a test that failed before the fix
 - [ ] Use it as a user again
 - [ ] Revert what a wrong guess added
+
+## Checks
+
+- 2026-12-02 green: 60 repeat runs of test/plan-review.test.mjs under load: 4 failed before, 0 after, cd madhoob-harness && nice npm test (exit 0, verify-v76)
+
+## Commits
+
+- 6ae91a5 B081: a review catches a stop that comes right after it prints its address

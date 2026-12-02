@@ -1,0 +1,28 @@
+fixture ready
+app pid 22445
+size 1440x900
+ok   first terminal says the herdr sidebar is hidden - The herdr sidebar is hidden: the projects column shows your projectsShow it
+ok   herdr config has the 2 marked lines - "onboarding = false\n\n[ui]\nsidebar_start_collapsed = true # set by Harness: the projects column replaces this sidebar\nsidebar_collapsed_mode = \"hidden\" # set by Harness: the projects column replaces this sidebar\nmouse_capture = true\n"
+ok   herdr config backup is the file before
+ok   opens on the oldest wait at the start
+FAIL the question shows on top of the project
+ok   5 agents work in 7 projects
+shot need-open-1440
+ok   menu holds skills, backups, update, remove
+ok   drag makes the column wider and keeps the width - 320 {"columnWidth":320,"columnFolded":null,"lastProject":null}
+shot folded-1440
+size 1280x800
+shot folded-1280
+shot need-open-1280
+ok   next that needs you opens igrafx-trial
+ok   Cmd 4 opens the 4th project
+ok   fold choice and last project are kept - {"columnWidth":240,"columnFolded":false,"lastProject":"9b9a2a5fea"}
+shot calm-1280
+size 1440x900
+shot calm-1440
+shot calm-folded-1440
+app pid 80461
+size 1440x900
+shot empty-1440
+size 1280x800
+shot empty-1280
