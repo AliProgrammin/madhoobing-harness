@@ -616,18 +616,209 @@ function openQuestions(root, session, shared = false) {
   return readQuestions(root).questions.filter((q) => isOpen(q) && (q.session === (session || "") || (shared && !q.session)));
 }
 
-const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.default}` : "") + (q.blocksGoal ? " (the goal waits on it)" : "") + (q.session ? `  [session ${q.session}]` : "") + (q.context ? `\n  context: ${q.context}` : "");
+const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.default}` : "") + (q.blocksGoal ? " (the goal waits on it)" : "") + (q.undo ? ` (can undo: ${q.undo})` : "") + (q.session ? `  [session ${q.session}]` : "") + (q.context ? `\n  context: ${q.context}` : "");
 
 // A check-in says what the work is, what is asked, and what occurs with no answer (C046).
 // The test for "has context" is the --context flag: the user reads the question cold.
 const NO_CONTEXT_WARNING = `this question has no context. The user reads it cold: say what the work is. Add --context "<what the work is>".`;
 const NO_DEFAULT_WARNING = `this question names no default. Say what occurs with no answer: add --default "<what you do>", or --blocks-goal when the goal waits. A choice that you can undo is no question: take the default and continue.`;
 
+// ─────────────────────────────────────────── decided without you (F120)
+
+// A question with --undo has a default that the agent can reverse. When it is older than the
+// time limit (`default-after:` in .factory/config) and has no answer, the CLI takes the default
+// as the answer. No daemon runs: next, status, ask --list and ask --decided each run the check,
+// and the stop hook runs it through next --peek. A ticket wait that ends this way leaves a
+// record in questions.json too, so that one list and one number hold each decision.
+const DECIDED_NOTE = "decided without you";
+
+/** The words that tell the agent what the mark does. */
+function undoLine(root, undo) {
+  const minutes = defaultAfterMinutes(root);
+  return minutes
+    ? `with no answer after ${plural(minutes, "minute")}, the CLI takes the default and records it as "${DECIDED_NOTE}". To reverse: ${undo}`
+    : `the time limit is off (default-after: off in ${PATHS.config}): it waits for the user with no limit. To reverse: ${undo}`;
+}
+
+/** Take the default of each marked question and ticket wait that is older than the time limit.
+ *  Returns the decisions it made. It takes the board lock only when one is due, so the caller
+ *  must not hold the lock. */
+function applyDefaultAfter(root) {
+  const minutes = defaultAfterMinutes(root);
+  if (!minutes) return [];
+  const limitMs = minutes * 60_000;
+  const now = attentionNow();
+  const dueAt = (since) => {
+    const t = Date.parse(since);
+    return Number.isFinite(t) && t + limitMs <= now ? t + limitMs : null;
+  };
+  const due = () => ({
+    questions: readQuestions(root).questions.filter((q) => isOpen(q) && q.undo && questionDefault(q) && dueAt(q.at) !== null),
+    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && t.undo && splitDefault(t.waitingOn).default && dueAt(t.waitingSince) !== null),
+  });
+  const first = due();
+  if (!first.questions.length && !first.tickets.length) return [];
+  return withBoardLock(root, () => {
+    const { tickets } = due();
+    const data = readQuestions(root);
+    const made = [];
+    const recordedAt = new Date(now).toISOString();
+    for (const q of data.questions) {
+      if (!isOpen(q) || !q.undo || !questionDefault(q) || dueAt(q.at) === null) continue;
+      const at = new Date(dueAt(q.at)).toISOString();
+      q.answer = questionDefault(q);
+      q.answeredAt = at;
+      q.note = DECIDED_NOTE;
+      q.decided = { minutes, recordedAt };
+      delete q.blocksGoal;
+      made.push(q);
+      recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes });
+    }
+    for (const t of tickets) {
+      const at = new Date(dueAt(t.waitingSince)).toISOString();
+      const { question, default: dflt } = splitDefault(t.waitingOn);
+      const q = {
+        n: data.last + 1,
+        session: t.session || "",
+        ticket: t.id,
+        text: question,
+        ...(t.context ? { context: t.context } : {}),
+        ...(t.tried ? { tried: t.tried } : {}),
+        default: dflt,
+        undo: t.undo,
+        at: t.waitingSince,
+        answer: dflt,
+        answeredAt: at,
+        note: DECIDED_NOTE,
+        decided: { minutes, recordedAt },
+      };
+      data.last = q.n;
+      data.questions.push(q);
+      made.push(q);
+      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since"]) setField(root, t, key, "");
+      recordAttention(root, { at, event: "answered", kind: "wait", id: t.id, answer: dflt, usedDefault: true, byTimeLimit: true, minutes });
+    }
+    writeQuestions(root, data);
+    return made;
+  });
+}
+
+/** One decision as the CLI shows it: status --json, ask --decided --json and the app read it. */
+function decidedEntry(q) {
+  return {
+    item: `Q${q.n}`,
+    n: q.n,
+    ticket: q.ticket || null,
+    session: q.session || null,
+    question: q.text,
+    context: q.context || null,
+    default: q.answer,
+    undo: q.undo,
+    asked: q.at,
+    decidedAt: q.answeredAt,
+    minutes: q.decided.minutes,
+    seen: Boolean(q.seenAt),
+    seenAt: q.seenAt || null,
+    reversed: q.reversed || null,
+  };
+}
+
+/** Each decision taken without the user, the newest first. */
+function decidedList(root) {
+  return readQuestions(root).questions
+    .filter((q) => q.decided)
+    .sort((a, b) => String(b.answeredAt).localeCompare(String(a.answeredAt)) || b.n - a.n)
+    .map(decidedEntry);
+}
+
+/** What the agent reads when its question was decided without the user. */
+function decidedNote(d) {
+  return `${d.item}${d.ticket ? ` (${d.ticket})` : ""} ${d.question}\n` +
+    `    the default was taken after ${plural(d.minutes, "minute")}: ${d.default}. To reverse: ${d.undo}.\n` +
+    `    Continue with the default. When the user reverses it: ${FACTORY} ask --reversed ${d.n} "<what the user said>"`;
+}
+
+/** The decisions that the asking session has not read yet. A ticket wait with no session goes
+ *  to the first session that asks. mark records that the session read them. */
+function untoldDecisions(root, session, { shared = false, mark = false } = {}) {
+  const mine = (q) => q.decided && !q.toldAt && (q.session === (session || "") || (shared && !q.session) || (q.ticket && !q.session));
+  const found = readQuestions(root).questions.filter(mine);
+  if (!found.length) return [];
+  if (mark) {
+    withBoardLock(root, () => {
+      const data = readQuestions(root);
+      const stamp = new Date(attentionNow()).toISOString();
+      for (const q of data.questions) if (mine(q)) q.toldAt = stamp;
+      writeQuestions(root, data);
+    });
+  }
+  return found.map(decidedEntry);
+}
+
+function decidedHuman(d) {
+  const state = d.reversed ? `reversed by the user: ${d.reversed.said}` : d.seen ? "seen by the user" : "not seen by the user";
+  return `${d.item}${d.ticket ? ` (${d.ticket})` : ""}  ${d.question}` +
+    (d.context ? `\n  context: ${d.context}` : "") +
+    `\n  default taken: ${d.default}\n  when: ${d.decidedAt}, after ${plural(d.minutes, "minute")} with no answer` +
+    `\n  to reverse: ${d.undo}\n  ${state}`;
+}
+
+/** ask --decided, --seen and --reversed. */
+function cmdAskDecided(root, positional, flags) {
+  applyDefaultAfter(root);
+  if (flags.decided) {
+    const list = decidedList(root);
+    return out(
+      { status: "ok", command: "ask", decided: list, notSeen: list.filter((d) => !d.seen).length },
+      list.length ? list.map(decidedHuman).join("\n\n") : `no decision was taken without the user`,
+    );
+  }
+  const which = flags.reversed !== undefined ? flags.reversed : flags.seen;
+  const all = flags.seen !== undefined && String(flags.seen).toLowerCase() === "all";
+  const n = Number(String(which).replace(/^q/i, ""));
+  if (!all && !Number.isInteger(n)) fail("bad-args", `name a decision by its number: ${FACTORY} ask --decided lists them`);
+  const said = positional.join(" ").replace(/\s+/g, " ").trim();
+  if (flags.reversed !== undefined && !said) fail("bad-args", `say what the user said: ${FACTORY} ask --reversed ${which} "<what the user said>"`);
+  return withBoardLock(root, () => {
+    const data = readQuestions(root);
+    const stamp = new Date(attentionNow()).toISOString();
+    if (all) {
+      const marked = data.questions.filter((q) => q.decided && !q.seenAt);
+      for (const q of marked) q.seenAt = stamp;
+      writeQuestions(root, data);
+      return out({ status: "ok", command: "ask", seen: marked.map((q) => q.n) }, marked.length ? `seen by the user: ${marked.map((q) => `Q${q.n}`).join(", ")}` : "each decision is seen already");
+    }
+    const q = data.questions.find((x) => x.n === n);
+    if (!q) fail("no-such-question", `no question Q${n}`, { command: `${FACTORY} ask --decided` });
+    if (!q.decided) fail("not-decided", `Q${n} was not decided without the user`, { command: `${FACTORY} ask --decided` });
+    if (flags.reversed !== undefined) {
+      if (q.reversed) fail("already-reversed", `Q${n} is reversed already: ${q.reversed.said}`);
+      q.reversed = { at: stamp, said: redact(root, oneLine(said, "the text")) };
+    }
+    q.seenAt = q.seenAt || stamp;
+    writeQuestions(root, data);
+    const d = decidedEntry(q);
+    if (flags.reversed === undefined) return out({ status: "ok", command: "ask", seen: [n], decision: d }, `Q${n} is seen by the user`);
+    out(
+      { status: "ok", command: "ask", reversed: d, undo: d.undo },
+      `Q${n} is reversed by the user: ${d.reversed.said}\n  undo the default now: ${d.undo}\n  then do what the user said. Nothing else re-opens: record a new question if one is left`,
+    );
+  });
+}
+
 function cmdAsk(root, positional, flags) {
   const session = sessionIdentity();
+  if (flags.decided || flags.seen !== undefined || flags.reversed !== undefined) return cmdAskDecided(root, positional, flags);
   if (flags.list) {
+    applyDefaultAfter(root);
     const open = readQuestions(root).questions.filter(isOpen);
-    return out({ status: "ok", command: "ask", questions: open }, open.length ? open.map(questionLine).join("\n") : "no open question");
+    const decided = decidedList(root);
+    const notSeen = decided.filter((d) => !d.seen).length;
+    return out(
+      { status: "ok", command: "ask", questions: open, decided: decided.length, notSeen },
+      (open.length ? open.map(questionLine).join("\n") : "no open question") +
+        (decided.length ? `\n${plural(decided.length, "decision")} taken without the user, ${notSeen} not seen: ${FACTORY} ask --decided` : ""),
+    );
   }
   if (flags.answer !== undefined) {
     const n = Number(String(flags.answer).replace(/^q/i, ""));
@@ -663,6 +854,8 @@ function cmdAsk(root, positional, flags) {
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
+  // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
+  const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --default "<what you do>" --undo "<how to reverse it>"` }));
   withBoardLock(root, () => {
     const data = readQuestions(root);
     // The same question two times is one question (B076).
@@ -678,8 +871,9 @@ function cmdAsk(root, positional, flags) {
       ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
+      ...(undo ? { undo } : {}),
       ...(flags["blocks-goal"] && !hasDefault ? { blocksGoal: true } : {}),
-      at: new Date().toISOString(),
+      at: new Date(attentionNow()).toISOString(),
     };
     data.last = q.n;
     data.questions.push(q);
@@ -692,7 +886,9 @@ function cmdAsk(root, positional, flags) {
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
         : hasDefault
         ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it at any time"
-        : `\n  continue the work that needs no answer. When nothing else in the goal can be built, ask all open questions in one batch, and stop`);
+        : `\n  continue the work that needs no answer. When nothing else in the goal can be built, ask all open questions in one batch, and stop`) +
+      (undo ? `\n  ${undoLine(root, undo)}` : "");
+    if (undo) body.defaultAfterMinutes = defaultAfterMinutes(root);
     // The question does not stop the session while work is free: name that work.
     const free = q.blocksGoal ? "" : freeWorkLine(root);
     if (free) {

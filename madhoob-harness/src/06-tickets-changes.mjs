@@ -355,7 +355,14 @@ function cmdTicketWait(root, positional, flags) {
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (ticket.status === "done") fail("already-done", `${ticket.id} is in done/; nothing waits on it`);
     const value = flags.clear ? "" : redact(root, what.replace(/\s+/g, " ").trim());
+    // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
+    if (flags.clear && flags.undo !== undefined) fail("bad-args", "--undo marks a question; --clear ends one. Use one of them.");
+    const undo = value
+      ? redact(root, undoMark(flags.undo, { question: value, dflt: splitDefault(value).default, hint: `${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>" --undo "<how to reverse it>"` }))
+      : "";
     setField(root, ticket, "waiting-on", value);
+    if (undo || ticket.undo) setField(root, ticket, "undo", undo);
+    if (undo || ticket.waitingSince) setField(root, ticket, "waiting-since", undo ? new Date(attentionNow()).toISOString() : "");
     // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
     if (value) recordAttention(root, { event: "asked", kind: "wait", id: ticket.id, text: value, default: splitDefault(value).default });
     else if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id, ...(what ? { answer: redact(root, what.replace(/\s+/g, " ").trim()), usedDefault: tookDefault(what, splitDefault(ticket.waitingOn).default) } : {}) });
@@ -367,9 +374,10 @@ function cmdTicketWait(root, positional, flags) {
     // line (C046). It leaves with the wait, as the tried text does.
     const context = value ? redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim()) : "";
     if (context || ticket.context) setField(root, ticket, "context", context);
-    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}), path: ticket.path };
+    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}), ...(undo ? { undo, defaultAfterMinutes: defaultAfterMinutes(root) } : {}), path: ticket.path };
     let human = value
-      ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop`
+      ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop` +
+        (undo ? `\n  ${undoLine(root, undo)}` : "")
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
     const free = value ? freeWorkLine(root) : "";
@@ -883,6 +891,8 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id });
     if (ticket.tried) setField(root, moved, "tried", "");
     if (ticket.context) setField(root, moved, "context", "");
+    if (ticket.undo) setField(root, moved, "undo", "");
+    if (ticket.waitingSince) setField(root, moved, "waiting-since", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.

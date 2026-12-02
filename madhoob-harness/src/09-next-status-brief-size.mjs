@@ -119,11 +119,16 @@ function cmdNext(root, flags) {
   // A plain next of a session claims what it hands out. The board lock makes two such calls
   // one after the other, so the second one sees the first claim and gets other work.
   const asker = flags?.session ? safeSession(flags.session) : sessionIdentity();
-  if (!flags?.peek && asker) return withBoardLock(root, () => nextAnswer(root, flags));
-  return nextAnswer(root, flags);
+  // F120: a marked question past the time limit takes its default, before the board is read. It
+  // runs on --peek too, so the stop hook runs it: the clock decides, not the caller. Only a
+  // plain next records that the session read the decision.
+  applyDefaultAfter(root);
+  const decided = untoldDecisions(root, asker, { shared: Boolean(flags?.shared), mark: !flags?.peek });
+  if (!flags?.peek && asker) return withBoardLock(root, () => nextAnswer(root, flags, decided));
+  return nextAnswer(root, flags, decided);
 }
 
-function nextAnswer(root, flags) {
+function nextAnswer(root, flags, decided = []) {
   // --peek mutates nothing at all: the pause file stays, and nothing is recorded. Plain
   // `next` lifting the pause is the documented resume, and it says when it did.
   const peek = Boolean(flags?.peek);
@@ -227,8 +232,8 @@ function nextAnswer(root, flags) {
     : "";
   const say = (obj, human) => {
     const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
-    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}) };
-    out(body, human + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
+    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}) };
+    out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
       (newUserPass ? `\n${waste ? "" : "\n"}  ${newUserPass.hint}` : "") +
       (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : "") +
@@ -598,6 +603,8 @@ function blockerNumbers(root, waiting, limited) {
 //   { at, event: "asked", kind: "ask"|"wait"|"review", id, text, default? }
 //   { at, event: "answered", kind, id, answer?, usedDefault?, asked?, questions?: [{ text, usedDefault }] }
 //   { at, event: "closed", kind, id }      - the question left with no answer
+//   { at, event: "answered", ..., usedDefault: true, byTimeLimit: true, minutes } - F120: the
+//     time limit took the default; at is the end of the limit, not the time of the check
 const ATTENTION_FILE = ["state", "attention.jsonl"];
 const ATTENTION_DAYS = 7;
 
@@ -701,6 +708,9 @@ function attentionNumbers(root) {
     }
     open.delete(key);
     w.end = e.t;
+    // F120: the time limit took the default. The wait ends, but the user gave no answer: it
+    // counts for the blocked time, not for the answers, the median or the default share.
+    if (e.event === "answered" && e.byTimeLimit) continue;
     if (e.event === "answered") {
       const mark = (v) => (typeof v === "boolean" ? v : null);
       w.answers = e.kind === "review" && Array.isArray(e.questions) && e.questions.length
@@ -786,6 +796,8 @@ function boardStanding(root, tickets) {
 }
 
 function cmdStatus(root) {
+  applyDefaultAfter(root);
+  const decided = decidedList(root);
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
@@ -821,6 +833,14 @@ function cmdStatus(root) {
             : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
       : ["    nothing"]),
   );
+  // F120: the defaults that the time limit took. The newest 3 here, each one in --json.
+  if (decided.length) {
+    const notSeen = decided.filter((d) => !d.seen).length;
+    lines.push(
+      `  decided without you: ${decided.length}, ${notSeen} not seen - ${FACTORY} ask --decided`,
+      ...decided.slice(0, 3).map((d) => `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + `\n           to reverse: ${d.undo}` + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
+    );
+  }
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
   const brief = briefStanding(root, tickets);
   if (brief) {
@@ -862,7 +882,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, waiting, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
