@@ -636,6 +636,7 @@ function cmdAsk(root, positional, flags) {
       q.answer = answer;
       q.answeredAt = new Date().toISOString();
       writeQuestions(root, data);
+      recordAttention(root, { event: "answered", kind: "ask", id: `Q${n}`, asked: q.at, text: q.text, default: questionDefault(q), answer, usedDefault: tookDefault(answer, questionDefault(q)) });
       out({ status: "ok", command: "ask", answered: q }, `Q${n} answered: ${answer}\n  continue the work that waited on it`);
     });
   }
@@ -646,6 +647,7 @@ function cmdAsk(root, positional, flags) {
       const cleared = data.questions.filter((q) => isOpen(q) && (n === null ? q.session === (session || "") : q.n === n));
       for (const q of cleared) q.cleared = new Date().toISOString();
       writeQuestions(root, data);
+      for (const q of cleared) recordAttention(root, { event: "closed", kind: "ask", id: `Q${q.n}` });
       out({ status: "ok", command: "ask", cleared: cleared.map((q) => q.n) }, cleared.length ? `cleared ${cleared.map((q) => `Q${q.n}`).join(", ")}` : "no open question to clear");
     });
   }
@@ -675,6 +677,7 @@ function cmdAsk(root, positional, flags) {
     data.last = q.n;
     data.questions.push(q);
     writeQuestions(root, data);
+    recordAttention(root, { event: "asked", kind: "ask", id: `Q${q.n}`, text, default: questionDefault(q) });
     const body = { status: "ok", command: "ask", question: q, path: path.join(HOME, ...QUESTIONS_FILE) };
     let human =
       `Q${q.n} waits on the user: ${text}` + (tried ? `\n  tried: ${tried}` : "") +

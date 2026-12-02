@@ -348,7 +348,9 @@ test("v71: a wrong call prints the syntax of the command, and a near name gets t
 test("help lists status", () => {
   assert.ok(json(["help"]).data.commands.some((c) => c.name === "status"));
   assert.match(run(["help", "status"]).stdout, /It gives no time estimate/);
-  assert.doesNotMatch(run(["help", "status"]).stdout, /median/);
+  // F122: the one median is the time to an answer, a work fact. No median of ticket hours.
+  assert.match(run(["help", "status"]).stdout, /median time to an answer/);
+  assert.doesNotMatch(run(["help", "status"]).stdout, /median (?!time to an answer)|hours/);
 });
 
 // ─────────────────────────────────────────── F045: reversible choices are defaults, not waits

@@ -356,6 +356,9 @@ function cmdTicketWait(root, positional, flags) {
     if (ticket.status === "done") fail("already-done", `${ticket.id} is in done/; nothing waits on it`);
     const value = flags.clear ? "" : redact(root, what.replace(/\s+/g, " ").trim());
     setField(root, ticket, "waiting-on", value);
+    // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
+    if (value) recordAttention(root, { event: "asked", kind: "wait", id: ticket.id, text: value, default: splitDefault(value).default });
+    else if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id, ...(what ? { answer: redact(root, what.replace(/\s+/g, " ").trim()), usedDefault: tookDefault(what, splitDefault(ticket.waitingOn).default) } : {}) });
     // What the agent tried with its own tools before the step went to the user. It leaves
     // with the wait, so an old attempt never stands beside a new question.
     const tried = value ? redact(root, oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim()) : "";
@@ -869,6 +872,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     // is what stops a stale `waiting-on` from parking work forever.
     const moved = { ...ticket };
     if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
+    if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id });
     if (ticket.tried) setField(root, moved, "tried", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.

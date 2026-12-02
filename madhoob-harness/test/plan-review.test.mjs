@@ -340,4 +340,55 @@ test("review uses installed plannotator binary with PLANNOTATOR_NO_DISMISS=1, fi
   assert.equal(seen.env.browser, "none");
   assert.equal(seen.env.noDismiss, "1");
   assert.ok(seen.args.includes("--gate") && seen.args.includes("--json") && seen.args.includes("--result-file"));
+  // F122: this engine records the start and the answer of the review too.
+  const lines = read(f.root, ".factory/state/attention.jsonl").trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(lines.map((e) => [e.event, e.kind, e.id]), [["asked", "review", ".factory/plans/plan.md"], ["answered", "review", ".factory/plans/plan.md"]]);
+  assert.equal(lines[1].at, out.at);
+});
+
+test("F122: a review records when it starts and when the user answers, and marks each answer that is the recommendation", async (t) => {
+  const f = fixture(t);
+  if ((await firstFree()) === null) return t.skip("each port from 4390 to 4399 is busy on this machine");
+  const attention = () => read(f.root, ".factory/state/attention.jsonl").trim().split("\n").map((l) => JSON.parse(l));
+  const status = () => JSON.parse(spawnSync(process.execPath, [CLI, "status", "--json"], { cwd: f.root, encoding: "utf8" }).stdout).attention;
+
+  // A review that stops with no answer closes its wait.
+  const stopped = f.start(".factory/plans/plan.md");
+  await stopped.ready;
+  stopped.child.kill("SIGTERM");
+  await stopped.done;
+  assert.deepEqual(attention().map((e) => [e.event, e.kind, e.id]), [["asked", "review", ".factory/plans/plan.md"], ["closed", "review", ".factory/plans/plan.md"]]);
+
+  const proc = f.start(".factory/plans/plan.md");
+  const url = await proc.ready;
+  const feedback = [
+    "# File Feedback", "", "## Answers to your questions", "", "3 of 3 questions answered.", "",
+    "### Q1. Scope: Which changes go in? (line 30)", "Answer: Only the small slice (your recommendation)", "",
+    "### Q2. Name: Do we change the name? (line 40)", "Answer: The full name", "",
+    "### Q3. Next step: What do I do after this page? (line 50)", "Answer: Build the slice now (your recommendation)", "",
+    "## 1. (line 62) Feedback on: \"a line\"", "> Answer: this is a comment, not an answer",
+  ].join("\n");
+  const submit = await fetch(`${url}/api/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: "annotated", choices: {}, comments: [], feedback }) });
+  assert.equal(submit.status, 200);
+  const r = await proc.done;
+  assert.equal(r.status, 0, r.stderr);
+
+  const [, , asked, answered] = attention();
+  assert.equal(asked.event, "asked");
+  assert.equal(asked.text, "Checkout plan");
+  assert.ok(Number.isFinite(Date.parse(asked.at)));
+  assert.equal(answered.event, "answered");
+  assert.equal(answered.at, JSON.parse(r.stdout).at);
+  assert.deepEqual(answered.questions, [
+    { text: "Scope: Which changes go in?", usedDefault: true },
+    { text: "Name: Do we change the name?", usedDefault: false },
+    { text: "Next step: What do I do after this page?", usedDefault: true },
+  ]);
+  // The closed review is 1 question with no answer. The second has 3 answers, 2 with the default.
+  const a = status();
+  assert.equal(a.questions, 4);
+  assert.equal(a.answered, 3);
+  assert.equal(a.defaultAnswers, 2);
+  assert.equal(a.comparedAnswers, 3);
+  assert.equal(a.defaultShare, 0.67);
 });
