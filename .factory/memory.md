@@ -135,6 +135,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D212 2026-12-02 - The review tool runs from a stable copy, never from its working folder [rule]
 - D213 2026-12-02 - Lint against slop: install the 2 ready skills as they are, plus one small skill of our own
 - D214 2026-12-02 - The dashboard leaves: a projects column in the workspace, open by default, that folds to a slim rail and can be dragged wider or narrower
+- D215 2026-12-02 - User went to sleep on 2026-12-02: decide yourself for the rest of this session
 
 ## Entries
 
@@ -826,6 +827,10 @@ User, 2026-12-02: 'yes i agree'. The harness ships install-anti-slop (dmmulroy/a
 ### D214 - 2026-12-02 - The dashboard leaves: a projects column in the workspace, open by default, that folds to a slim rail and can be dragged wider or narrower
 
 User, 2026-12-02 (plan 'A projects column in place of the dashboard'): 'i want like this [A, open column] but i can collapse it to be like the minimal one or drag left and right to adjust it'. The workspace has 3 parts: projects column, board side, terminal. A project that needs the user is first, with the reason in words and the age of the wait. The terminal tool hides its own sidebar (herdr: sidebar_start_collapsed and sidebar_collapsed_mode hidden). No answer buttons in the app: the agent asks with the question tool of its host. No dock badge. What the dashboard held (new project, scan, remove, Skills, Backups, Update harness, today numbers, Decided without you) moves into the column. Mocks: .factory/artifacts/design/projects-column/.
+
+### D215 - 2026-12-02 - User went to sleep on 2026-12-02: decide yourself for the rest of this session
+
+The user asked 'can i go to sleep' on 2026-12-02 in the evening. This is the handoff: do not stop to ask. Take a default for each choice that can be undone and record it. Do not do these without the user: delete the public fork AliProgrammin/plannotator, apply memory merges or retirements in the 4 large projects, change the user's global rules file, or any step that deletes data, spends money or touches production.
 
 # Try it yourself
 
