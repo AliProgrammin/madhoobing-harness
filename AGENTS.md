@@ -172,6 +172,7 @@ Its command and its standard are in the skill, not in this file:
 - `lint-practices` - the lint of the project on the files that you changed, before you say done
 - `browser-qa` - driving the app in a headless browser, and handing a page to the user
 - `adopt` - taking over an existing project's scattered plans and decisions
+- `session-review` - the review page at the end of a goal - what was built, and what to learn
 - `security-check` - the seven checks that catch most leaks and exploits, before anything goes live
 - `parallel-agents` - several agents side by side, without collisions in ports, stacks or commits
 - `unslop` - cutting AI tells from copy an audience will read, before it ships

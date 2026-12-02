@@ -141,6 +141,8 @@ can do, say what you tried: the command prints each open wait with its tried tex
 keeps the report at the top of the file, newest first, and the Stop hook commits it with the rest
 of the board. Then put the same bullets in your reply to the user, word for word. The command's
 output is a tool result, and the user does not see tool results.
+At the end of a goal, before the last report, do the session review of the `session-review` skill.
+`./factory session review` prints the facts of the session, and `goal done` reminds you of it.
 
 ## Milestones
 
