@@ -46,6 +46,8 @@ test('grilling skill keeps design-tree rounds and sub-agent fact lookup, and a r
   assert.match(grilling, /The user reviews in one place/)
   assert.match(grilling, /Do not make a separate HTML page for a plan, a report or a diagram/)
   assert.match(grilling, /Interrogator, the plan review page/)
+  // Version 78: a mock shows live inside the plan.
+  assert.match(grilling, /a picture line that points to the HTML file of the mock/)
 })
 
 test('browser-qa opens one page for each command', () => {

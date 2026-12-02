@@ -48,7 +48,7 @@ The frame loads only when it comes near the screen, so a plan with 3 or more moc
 
 ## Limits
 
-- The mock file must be inside the project folder: the folder where the review started, or the folder of the plan. A path that goes out of the project, a symlink that points out of it, and a web address (`https:`, `file:`, `//host`) do not show. In their place the page shows a red message with the reason and the path.
+- The mock file must be inside the project of the plan. The project is the git repository that holds the plan (the nearest folder above it with a `.git` folder or file). With no git repository, it is the folder where the review started, if the plan is in that folder; else it is the folder of the plan. So a plan in `.factory/plans/` can show a mock in `.factory/artifacts/`. A path that goes out of the project, a symlink that points out of it, and a web address (`https:`, `file:`, `//host`) do not show. In their place the page shows a red message with the reason and the path.
 - A file that does not exist shows "The mock file does not exist". A file larger than 2 MB does not show.
 - The mock loads its own files (CSS, JS, images) only from its own folder and the folders below it. A link to `../shared/style.css` does not load. Keep each mock self-contained or keep its files next to it.
 - The mock runs its scripts in a sandbox. It cannot read the plan, the answers or the comments, and it cannot send the review. Forms, pop-up windows and links that change the whole page do not work inside the frame. It can load files from the internet (for example fonts).
@@ -63,3 +63,5 @@ The frame loads only when it comes near the screen, so a plan with 3 or more moc
 - `plan-5-after-comment.png`: a comment on Layout A in the comment panel; the button shows "Comment (1)".
 - `plan-2-probe.png`: a test mock tries to read the review, send it and read the parent page. All 3 are blocked. Its CSS file next to it loads.
 - `guard-1-top.png`: 5 refused mocks (out of the project, outside folder, symlink out, web address, missing file), each with its reason.
+- `harness-layout-plan.png`: the harness layout (plan in `.factory/plans/`, mocks in `.factory/artifacts/`) in a git repository: both live mocks show inside the plan.
+- `harness-layout-comment.png`: the same plan with the question answered, a comment on Layout A, and the probe mock (its CSS loads, its reads and its send are blocked).

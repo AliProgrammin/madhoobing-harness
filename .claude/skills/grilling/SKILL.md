@@ -11,7 +11,7 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 
 **A round is a plan file, never a chat message.** The user answers on selection cards in Interrogator, the plan review page. Do not write the questions in your reply.
 
-**The user reviews in one place.** Everything that the user must read to answer goes into the plan file: the research, the findings, the flow charts and the questions. Draw a flow chart as a `mermaid` code block. Do not make a separate HTML page for a plan, a report or a diagram. For a mock of a screen, put a screenshot of it in the plan and link the page.
+**The user reviews in one place.** Everything that the user must read to answer goes into the plan file: the research, the findings, the flow charts and the questions. Draw a flow chart as a `mermaid` code block. Do not make a separate HTML page for a plan, a report or a diagram. Show a mock of a screen inside the plan: write a picture line that points to the HTML file of the mock, on its own line, for example `![Layout A](../artifacts/design/home/a.html)`. The review page shows the live mock there, and the user can write a comment on it. Keep the mock and the files that it loads in one folder of the project.
 
 **Keep the number of rounds low. The target is 2 rounds.** The user answers one long round faster than many short rounds.
 
