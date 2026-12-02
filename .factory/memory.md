@@ -129,6 +129,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D206 2026-11-30 - The harness owns the grilling skill: a round is a plan
 - D207 2026-12-01 - Harness v71: grilling has few rounds and a clear end, status has no hour estimate
 - D208 2026-12-01 - Harness v72: a scope answer sets the order, not a stop
+- D209 2026-12-02 - Attention and memory plan: 5 changes approved for the board, plan only
 
 ## Entries
 
@@ -794,6 +795,10 @@ From the agentic-infra session of 2026-11-30 (7 rounds, 51 questions). The grill
 ### D208 - 2026-12-01 - Harness v72: a scope answer sets the order, not a stop
 
 From agentic-infra on 2026-12-01: the agent finished 'AI gateway, then the rest of step 1', goal done was refused for open step 2 tickets, and it asked 'Start step 2 now?' and waited 1 h 42 min. Now the grilling end question has 'Build and continue' (recommended), 'Build, then stop' and 'Plan only'. The agent continues with the next board work and does not ask. goal done takes --limit with the user's own words to close a goal with open work, and records the words in progress.md. The user said go on 2026-12-01.
+
+### D209 - 2026-12-02 - Attention and memory plan: 5 changes approved for the board, plan only
+
+User answers of 2026-12-02 (plan round 2). Build all 5: Waiting-on-you home with notifications, answer on the card, memory rules and limits, session review at goal end, attention numbers. A notification opens the session that asked and gives the context of the work. The user's attention is scarce: this holds for the full harness and the app. Dashboard: 3 mocks first (this lifts the redesign hold for the dashboard only). Away from the Mac: the agent takes its default after 30 minutes for choices it can undo, shown in a decided-without-you list. Grilling stays, with few rounds; the agent then works as long as it can toward the goal. The session review also shows UI changes, features and solution changes, with code detail on demand. Run it on the 4 projects above the memory target. Plan and tickets only: no build until the user says so.
 
 # Try it yourself
 

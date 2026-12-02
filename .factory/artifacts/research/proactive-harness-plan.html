@@ -95,6 +95,23 @@
 <tr><td>Later</td><td>"Always do this" rules, and scheduled runs at night</td><td>Agents decide more alone, and work when you sleep</td><td>Large</td></tr>
 </table></div>
 
+<h2>What you decided on 2026-12-02</h2>
+<div class="grid g2" style="margin-top:12px">
+  <div class="card"><h3>Scope</h3><ul>
+    <li>All 5 changes go on the board.</li>
+    <li>A plan and tickets only. Nothing is built until you say so.</li>
+    <li>The dashboard starts with 3 mocks, and you select one.</li>
+    <li>The session review runs on the 4 projects with a large memory when it is built.</li>
+  </ul></div>
+  <div class="card"><h3>New rules from your notes</h3><ul>
+    <li><b>Your attention is scarce.</b> This is a rule for the full harness and the app, not only for notifications.</li>
+    <li><b>A notification opens the session that asked</b>, and it says what the work is.</li>
+    <li><b>Away from the Mac:</b> after 30 minutes the agent takes its default, only for a choice that it can undo. You see each such decision.</li>
+    <li><b>Grilling stays, with few rounds.</b> After it, the agent works toward the goal as long as it can.</li>
+    <li><b>The session review shows the full picture:</b> what changed on the screens, the new features, the changes in the solution, and the code detail when you open it.</li>
+  </ul></div>
+</div>
+
 <h2>The flow today, and the flow after</h2>
 <p>Both charts tell the same story: yesterday in the infrastructure project. Read each chart from top to bottom. The three columns are you, the agent, and the harness with the app.</p>
 
@@ -124,16 +141,45 @@
     <div class="time">06:54</div><div class="step s-you">You answer the questions. You select "Build and continue"</div><div class="empty"></div><div class="empty"></div>
     <div class="time">06:55</div><div class="empty"></div><div class="step s-agent">Records the answers, each with a type</div><div class="step s-sys">Warns if a similar decision exists, so the agent merges it</div>
     <div class="time">13:22</div><div class="empty"></div><div class="step s-agent">Finishes step 1, reports it, continues with step 2</div><div class="step s-sys">No question. This part is live from version 72</div>
-    <div class="time">14:10</div><div class="empty"></div><div class="step s-agent">Needs a real decision: a production change. Stops</div><div class="step s-sys">Banner, sound, dock badge "1". The card shows the question, 3 options and the default</div>
-    <div class="gap ok">You see the banner at once. The card shows "waiting 2 min".</div>
-    <div class="time">14:12</div><div class="step s-you">You press "2" on the card. You do not open the terminal</div><div class="step s-agent">Gets the answer and continues</div><div class="empty"></div>
-    <div class="time">18:30</div><div class="empty"></div><div class="step s-agent">Goal ends. Runs the session review before the last report</div><div class="step s-sys">Writes one page: 2 memory lines to merge, 1 to retire, 1 new rule from your correction</div>
-    <div class="time">18:35</div><div class="step s-you">You approve 3 of the 4 proposals with 4 clicks</div><div class="empty"></div><div class="step s-sys">Changes only the approved lines. Status shows: agents waited 2 min today</div>
+    <div class="time">14:10</div><div class="empty"></div><div class="step s-agent">Needs a real decision: a production change. Stops</div><div class="step s-sys">Banner, sound, dock badge "1". The banner says the project, the work and the question</div>
+    <div class="gap ok">You see the banner at once. One click opens the session that asked, with the question and its context on the screen.</div>
+    <div class="time">14:12</div><div class="step s-you">You press "2" on the card. You do not search for the terminal</div><div class="step s-agent">Gets the answer and continues</div><div class="empty"></div>
+    <div class="time">18:30</div><div class="empty"></div><div class="step s-agent">Goal ends. Runs the session review before the last report</div><div class="step s-sys">Writes one page. Part 1: what changed on the screens, the new features, the solution changes. Part 2: 4 proposals for the memory</div>
+    <div class="time">18:35</div><div class="step s-you">You read part 1 in 1 minute and approve 3 of the 4 proposals</div><div class="empty"></div><div class="step s-sys">Changes only the approved lines. Status shows: agents waited 2 min today</div>
     <div></div><div class="step s-good" style="grid-column:2 / 5">Wait: about 2 minutes when you are at the desk. The lesson reaches the harness without a request from you.</div>
   </div>
 </div>
 </div>
-<p class="note">The times in the "After" chart are an example, not a measurement. The notification helps only when you are at this Mac.</p>
+<p class="note">The times in the "After" chart are an example, not a measurement.</p>
+
+<h3>When you are away from the Mac</h3>
+<p>You selected this rule: after 30 minutes with no answer, the agent takes its default, but only for a choice that it can undo.</p>
+<div class="grid g2" style="margin-top:10px">
+<div class="flow">
+  <h3>A choice that the agent can undo</h3>
+  <span class="tag t-good">Example: "Which of 2 layouts for the settings page?"</span>
+  <div class="lanes">
+    <div></div><div class="lane-h s-you">You</div><div class="lane-h s-agent">Agent</div><div class="lane-h s-sys">Harness and app</div>
+    <div class="time">0 min</div><div class="empty"></div><div class="step s-agent">Asks, with its default: layout A. Marks the choice "I can undo this"</div><div class="step s-sys">Banner and badge</div>
+    <div class="time">0 to 30</div><div class="step s-you">You are in a meeting</div><div class="step s-agent">Works on other tickets of the goal</div><div class="step s-sys">The card shows the age of the wait</div>
+    <div class="time">30 min</div><div class="empty"></div><div class="step s-agent">Builds layout A</div><div class="step s-sys">Records "decided without you: layout A" with the time</div>
+    <div class="time">Later</div><div class="step s-you">You open the list "decided without you" and see the decision and how to reverse it</div><div class="empty"></div><div class="empty"></div>
+    <div></div><div class="step s-good" style="grid-column:2 / 5">The agent lost no time. You lost no control: the choice can be reversed.</div>
+  </div>
+</div>
+<div class="flow">
+  <h3>A choice that the agent cannot undo</h3>
+  <span class="tag t-bad">Example: "Delete the old database?"</span>
+  <div class="lanes">
+    <div></div><div class="lane-h s-you">You</div><div class="lane-h s-agent">Agent</div><div class="lane-h s-sys">Harness and app</div>
+    <div class="time">0 min</div><div class="empty"></div><div class="step s-agent">Asks. The choice deletes data</div><div class="step s-sys">Refuses the mark "can undo". Banner and badge</div>
+    <div class="time">0 to 30</div><div class="step s-you">You are in a meeting</div><div class="step s-agent">Works on other tickets of the goal</div><div class="step s-sys">The card shows the age of the wait</div>
+    <div class="time">30 min</div><div class="empty"></div><div class="step s-agent">Still waits on this one question. Continues the other work</div><div class="step s-sys">No default is taken</div>
+    <div class="time">Later</div><div class="step s-you">You answer on the card</div><div class="step s-agent">Does what you selected</div><div class="empty"></div>
+    <div></div><div class="step s-good" style="grid-column:2 / 5">Production, deleted data, money and stated limits always wait for you.</div>
+  </div>
+</div>
+</div>
 
 <h2>What the research says</h2>
 <div class="grid g3" style="margin-top:12px">
@@ -276,6 +322,7 @@
   <h3>4. Session review at the end of a goal</h3>
   <div class="meta">CLI and skill - medium - you asked if this is necessary</div>
   <p><b>What it is.</b> When a goal ends, the agent reads the transcript of that goal one more time, with one purpose: what must the harness learn from this session. It does not change the memory. It writes one page of proposals, and you approve each one with a click. Anthropic and LangChain name this "dreaming".</p>
+  <p><b>The full picture, from your note.</b> The page has 2 parts. Part 1 says what was built: what changed on the screens, the new features, and the changes in the solution. Each item is one line, and the code detail is folded under it: the files and a summary of the change. Part 2 has the proposals for the memory, 5 at most.</p>
   <p><b>Is it necessary.</b> Yes, for 2 reasons. First, agents only add memory lines. The research and your own projects show it: 329 lines in one project. Second, the lessons of this week reached the harness only because you asked me to read the transcripts. I did the session review by hand 2 times, and it gave versions 70, 71 and 72.</p>
   <div class="mock">
     <div class="sub">EXAMPLE, NOT REAL DATA - SESSION REVIEW - agentic-infra - goal "AI gateway and step 1" - 4 proposals</div>
@@ -326,17 +373,21 @@
 </div>
 
 <h2>The plan</h2>
+<p>The board has one milestone with 10 tickets: "Your attention first: a home for what waits on you, and a memory that stays small". This is the sequence. Nothing is built yet.</p>
 <div class="scroll"><table>
-<tr><th>Step</th><th>What</th><th>Where</th><th>You can try it when</th></tr>
-<tr><td>1</td><td>Notification, sound, dock badge and wait age</td><td>App</td><td>An agent waits and you see a banner</td></tr>
-<tr><td>2</td><td>The "Waiting on you" list at the top of the dashboard. I make 3 mocks first, and you select one</td><td>App</td><td>You open the app and see one list for all projects</td></tr>
-<tr><td>3</td><td>Memory types, the similar-line warning, the last-used date</td><td>CLI, version 73</td><td>An agent adds a decision that exists and gets the warning</td></tr>
-<tr><td>4</td><td>Attention numbers in the status command</td><td>CLI, version 73</td><td>You run the status command</td></tr>
-<tr><td>5</td><td>Options and a default for single questions, and the answer on the card</td><td>CLI and app</td><td>You answer a question with one key</td></tr>
-<tr><td>6</td><td>The session review command and skill</td><td>CLI, version 74</td><td>A goal ends and you get a page of proposals</td></tr>
-<tr><td>7</td><td>Run the session review on the 4 projects above the target</td><td>Your projects</td><td>Each index is under 120 lines</td></tr>
+<tr><th>Step</th><th>What</th><th>Where</th><th>Waits for</th><th>You can try it when</th></tr>
+<tr><td>1</td><td>The app notifies you when an agent waits. The banner opens the session that asked, with the context. Dock badge and wait age</td><td>App</td><td>-</td><td>An agent waits, you click the banner, and you are in that session</td></tr>
+<tr><td>2</td><td>The attention rule in the agreement, the CLI and the skills: each check-in says what the work is, what is asked, and what occurs with no answer</td><td>CLI and skills</td><td>-</td><td>A question with no context gets a warning</td></tr>
+<tr><td>3</td><td>3 mocks of the new home</td><td>Local pages</td><td>-</td><td>3 pages open in Brave and you select one</td></tr>
+<tr><td>4</td><td>Memory rules and limits</td><td>CLI</td><td>-</td><td>An agent adds a decision that exists and gets the warning</td></tr>
+<tr><td>5</td><td>Attention numbers in the status command</td><td>CLI</td><td>-</td><td>You run the status command</td></tr>
+<tr><td>6</td><td>Answer a single question on its card with one key</td><td>CLI and app</td><td>Step 1</td><td>You press a number and the agent continues</td></tr>
+<tr><td>7</td><td>The new home of the app, in the layout that you selected</td><td>App</td><td>Step 3</td><td>You open the app and see one list for all projects</td></tr>
+<tr><td>8</td><td>The default after 30 minutes for a choice that the agent can undo, and the list "decided without you"</td><td>CLI and app</td><td>Step 6</td><td>A test question gets its default after the time limit</td></tr>
+<tr><td>9</td><td>The session review at the end of a goal: what was built, and what to learn</td><td>CLI and skill</td><td>Step 4</td><td>A goal ends and you get one page</td></tr>
+<tr><td>10</td><td>Run the session review on the 4 projects with a large memory</td><td>Your projects</td><td>Step 9</td><td>Each index is under 120 lines</td></tr>
 </table></div>
-<p>Steps 1, 3 and 4 are small and do not depend on a design choice. Step 2 changes the dashboard, so it starts with mocks.</p>
+<p>Steps 1 to 5 do not depend on each other, so 5 agents can build them at the same time. Each step ships as its own harness version or app build.</p>
 
 <h2>Risks</h2>
 <ul>
