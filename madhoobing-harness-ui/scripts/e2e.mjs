@@ -37,6 +37,20 @@ const fx = await makeFixture(ROOT)
 const fxWait = await makeFixture(ROOT)
 const QUESTION = 'Which color does the button get'
 execFileSync('node', [path.join(fxWait.dir, '.factory', 'cli.mjs'), 'ticket', 'wait', 'F001', `${QUESTION} - default: blue`, '--tried', 'read the brief'], { cwd: fxWait.dir, stdio: 'ignore' })
+// The first fixture has 2 choices that an agent can undo, asked 50 and 40 minutes ago with the
+// test clock of the CLI. The time limit is 30 minutes, so the CLI takes each default when the
+// app reads `factory status`: 2 decisions taken without the user.
+const DECIDED = [
+  { q: 'Which shade of blue does the button get?', dflt: 'the brand blue', undo: 'Change the color token back to the old blue', ago: 50 },
+  { q: 'Which word does the save button show?', dflt: 'Save', undo: 'Rename the button to Keep', ago: 40 },
+]
+for (const d of DECIDED)
+  execFileSync('node', [path.join(fx.dir, '.factory', 'cli.mjs'), 'ask', d.q, '--context', 'The sign-in page', '--tried', 'read the brief', '--default', d.dflt, '--undo', d.undo], {
+    cwd: fx.dir,
+    stdio: 'ignore',
+    env: { ...process.env, FACTORY_NOW: new Date(Date.now() - d.ago * 60_000).toISOString() },
+  })
+const questionsOf = async (f) => JSON.parse(await fs.readFile(path.join(f.dir, '.factory', 'state', 'questions.json'), 'utf8')).questions
 const entry = (f) => ({ id: id(f.dir), name: f.name, path: f.dir, kind: 'develop', color: '#6B5CFF', addedAt: Date.now() })
 await fs.writeFile(path.join(userData, 'projects.json'), JSON.stringify([entry(fx), entry(fxWait)], null, 2))
 await fs.writeFile(path.join(emptyData, 'projects.json'), '[]')
@@ -208,6 +222,52 @@ check('the menu opens the skills of that project', /Skills in this project/.test
 await page.keyboard.press('Escape')
 await page.waitForTimeout(300)
 if (await page.locator('[role="dialog"][aria-label="Skills"]').count()) await page.locator('[role="dialog"][aria-label="Skills"] [aria-label="Close"]').click().catch(() => {})
+
+/* ── decided without you ───────────────────────────────────────────────── */
+// A quiet list near the foot of the column: closed, with a count and no color of a wait.
+await page.waitForSelector('.pcol .cp-dec', { timeout: 15_000 }).catch(() => {})
+const decCount = (await page.locator('.pcol .cp-dec-h .count').innerText().catch(() => '')).trim()
+check('the choices that agents took without you show as a closed list with a count', decCount === '2' && (await page.locator('.pcol .dec').count()) === 0, `count "${decCount}"`)
+await page.keyboard.press(FOLD)
+await page.waitForSelector('.pcol[data-mode="rail"]', { timeout: 3000 }).catch(() => {})
+await page.mouse.move(900, 400)
+await page.waitForTimeout(300)
+const railMark = (await page.locator('.pcol .rail .rail-b .count').innerText().catch(() => '')).trim()
+check('the folded rail shows one small mark with the count', railMark === '2', `"${railMark}"`)
+await page.click('.pcol .rail .rail-b')
+await page.waitForSelector('.pcol .pcol-over[data-pin] .dec', { timeout: 3000 }).catch(() => {})
+check('the mark opens the list over the rail', (await page.locator('.pcol .pcol-over[data-pin] .dec').count()) === 2)
+await shot('13a-decided-rail')
+await page.keyboard.press('Escape')
+await page.keyboard.press(FOLD)
+await page.waitForSelector('.pcol[data-mode="open"]', { timeout: 3000 }).catch(() => {})
+await page.click('.pcol .cp-dec-h')
+const decItems = page.locator('.pcol .dec')
+const newest = decItems.first()
+const newestText = (await newest.innerText().catch(() => '')).replace(/\s+/g, ' ')
+check(
+  'an item names the project, the question, the default it took and the time, newest first',
+  (await decItems.count()) === 2 && newestText.includes(fx.name) && newestText.includes(DECIDED[1].q) && newestText.includes(`took: ${DECIDED[1].dflt}`) && /\d+ min ago/.test(newestText),
+  newestText,
+)
+await newest.getByRole('button', { name: 'How to reverse', exact: true }).click()
+check('How to reverse shows the undo text', (await newest.innerText()).includes(`To reverse: ${DECIDED[1].undo}`))
+await shot('13b-decided-open')
+await newest.getByRole('button', { name: 'Seen', exact: true }).click()
+await page.waitForFunction(() => document.querySelectorAll('.pcol .dec').length === 1, null, { timeout: 10_000 }).catch(() => {})
+const seenQ = (await questionsOf(fx)).find((q) => q.text === DECIDED[1].q)
+check('Seen marks the choice through the CLI, and it leaves the list', !!seenQ?.seenAt && !seenQ?.reversed && (await decItems.count()) === 1, `seenAt ${seenQ?.seenAt}`)
+const last = decItems.first()
+await last.getByRole('button', { name: 'Reverse', exact: true }).click()
+const words = last.locator('textarea')
+const proposed = await words.inputValue().catch(() => '')
+const unreversed = (await questionsOf(fx)).find((q) => q.text === DECIDED[0].q)
+check('Reverse runs nothing: it shows the words to say to the agent, to confirm first', proposed.includes(DECIDED[0].undo) && !unreversed?.reversed && !unreversed?.seenAt, proposed)
+await words.fill('Use the old blue again')
+await last.getByRole('button', { name: 'Record', exact: true }).click()
+await page.waitForFunction(() => !document.querySelector('.pcol .cp-dec'), null, { timeout: 10_000 }).catch(() => {})
+const reversedQ = (await questionsOf(fx)).find((q) => q.text === DECIDED[0].q)
+check('Record writes the reversal with the words of the user through the CLI, and the list goes', reversedQ?.reversed?.said === 'Use the old blue again' && (await page.locator('.pcol .cp-dec').count()) === 0, JSON.stringify(reversedQ?.reversed))
 
 /* ── fold and open ─────────────────────────────────────────────────────── */
 await page.locator('.pcol .cp-h .iconbtn').click()

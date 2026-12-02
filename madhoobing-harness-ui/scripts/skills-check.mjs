@@ -68,15 +68,16 @@ try {
 check('the menu of the project row opens this project’s skills', /Skills in this project/.test(projText))
 
 // The review gates are an ordinary optional skill now: off in a new project, and a
-// checkbox rather than a greyed-out "on to start" row. How the agent writes is not a
-// choice, so it sits with the fixtures.
+// checkbox rather than a greyed-out "on to start" row. A skill the agreement leans on
+// (grilling, the first step of the loop) is not a choice, so it sits with the fixtures.
+// simple-english was the example here until harness v58 made it optional.
 const gateBox = page.locator('.palette[aria-label="Skills"] .pick:has-text("review-gates") input')
 check('review-gates is a plain checkbox', (await gateBox.count()) === 1)
 check('and a new project starts with it off', !(await gateBox.isChecked().catch(() => true)))
 const fixedText = await page.locator('.palette[aria-label="Skills"]').innerText()
 const alwaysOn = fixedText.split(/always on/i)[1] || ''
-check('simple-english is always on, not a choice', /simple-english/.test(alwaysOn), alwaysOn.slice(0, 80).replace(/\n/g, ' '))
-check('and it is not a checkbox', !(await page.locator('.palette[aria-label="Skills"] .pick:has-text("simple-english") input').count()))
+check('grilling is always on, not a choice', /grilling/.test(alwaysOn), alwaysOn.slice(0, 80).replace(/\n/g, ' '))
+check('and it is not a checkbox', !(await page.locator('.palette[aria-label="Skills"] .pick:has-text("grilling") input').count()))
 await page.locator('.palette[aria-label="Skills"] .pick:has-text("unslop") input').click()
 await page.waitForSelector('.palette[aria-label="Skills"] .pick:has-text("unslop") input:checked', { timeout: 20000 })
 await page.screenshot({ path: '../.factory/artifacts/e2e/28-skill-project.png' })
@@ -92,7 +93,7 @@ await page.waitForTimeout(800)
 const off = await agreement()
 check('unticking takes the folder away', !(await fs.stat(path.join(project, '.claude/skills/unslop')).catch(() => null)))
 check('and takes its words with it', !/## Unslop/.test(off) && !/`unslop`/.test(off))
-check('while the rest of the agreement stands', /`grill`/.test(off) && /# Working Agreement/.test(off))
+check('while the rest of the agreement stands', /`grilling`/.test(off) && /# Working Agreement/.test(off))
 
 /* ── drift: the project's own words still teaching a retired tool ────────── */
 // The agreement is rewritten when a skill goes. A README step is not, and a README step is

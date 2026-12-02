@@ -2,7 +2,8 @@
 //
 // The app opens on the workspace of a project. A projects column at the left lists each
 // project (components/ProjectsColumn.tsx). Open, it shows one row per project (`.pi`). Folded,
-// it is a rail of tiles, and the full column shows over the rail while the pointer is on it.
+// it is a rail of tiles, and the full column shows over the rail while the pointer is on it. On
+// a phone it takes no width: a button in the top bar (`.tb-col`) shows it over the page.
 // Each check opens its project through this file, so a change of that layout is one edit here.
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -39,13 +40,33 @@ export async function openName(page) {
   return (await name.count()) ? (await name.innerText()).trim() : null
 }
 
+/** Show the full column. Folded, the pointer goes on the rail. On a phone the column takes no
+ *  width, and the button in the top bar shows it over the page. */
+export async function showColumn(page) {
+  const rail = page.locator('.pcol[data-mode="rail"] .rail')
+  if ((await rail.count()) > 0) {
+    // A resize just before can open the column while the pointer moves: then no rail is left.
+    return rail.hover({ timeout: 5000 }).catch(async (err) => {
+      if ((await rail.count()) > 0) throw err
+    })
+  }
+  if ((await page.locator('.pcol[data-mode="phone"]').count()) === 0) return
+  if ((await page.locator('.tb-col[aria-expanded="true"]').count()) === 0) await page.click('.tb-col')
+  await page.waitForSelector('.pcol[data-mode="phone"] .pcol-over[data-pin] .colp', { state: 'visible' })
+  // The column slides in: wait until it stands still.
+  await page.waitForFunction(() => {
+    const s = getComputedStyle(document.querySelector('.pcol[data-mode="phone"] .pcol-over'))
+    return s.transform === 'none' && s.opacity === '1'
+  })
+}
+
 /** Open a project with a click on its row, as a person does. `which` is the name, or the place
  *  in the list (0 is the first). When the column is folded, the pointer goes on the rail first,
- *  so the full column shows. Returns the name. */
+ *  so the full column shows; on a phone the button in the top bar shows it. Returns the name. */
 export async function openProject(page, which = 0, { timeout = 15_000 } = {}) {
   await waitForApp(page)
   const name = typeof which === 'string' ? which : await projectName(page, which)
-  if ((await page.locator('.pcol[data-mode="rail"]').count()) > 0) await page.hover('.pcol .rail')
+  await showColumn(page)
   await projectRow(page, name).click()
   await page.waitForFunction(
     (n) => document.querySelector('.topbar .tb-name')?.textContent?.trim() === n,
@@ -62,7 +83,7 @@ export async function openProject(page, which = 0, { timeout = 15_000 } = {}) {
  *  harness", "Copy the path" or "Remove the project". */
 export async function rowMenu(page, name, item) {
   await waitForApp(page)
-  if ((await page.locator('.pcol[data-mode="rail"]').count()) > 0) await page.hover('.pcol .rail')
+  await showColumn(page)
   const row = projectRow(page, name)
   await row.hover()
   await row.locator('.pi-more').click()

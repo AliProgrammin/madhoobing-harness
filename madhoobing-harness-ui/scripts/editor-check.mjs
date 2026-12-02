@@ -605,29 +605,30 @@ async function opens(page, label, p, tab) {
   check(`${label}: a file in Source Control opens in the Files editor at the line of its first change`, want > 0, `line ${want}`)
   await page.getByRole('button', { name: 'Hide Source Control' }).click()
 
-  // A plan opens through the Plannotator review of the project's plan-review skill, in the
-  // app's browser: the skill writes the address to .factory/state/browser.url.
-  const review = path.join(p.fx.dir, '.claude', 'skills', 'plan-review', 'review.mjs')
-  check(`${label}: the project carries the plan-review skill`, await fs.stat(review).then(() => true, () => false))
+  // A plan opens through the project's own `factory review` (Plannotator when it is
+  // installed, the built-in viewer when not), in the app's browser: the CLI writes the
+  // address to .factory/state/browser.url. The plan-review skill did this up to harness v66.
+  const cli = path.join(p.fx.dir, '.factory', 'cli.mjs')
+  check(`${label}: the project carries the factory CLI that runs the plan review`, await fs.stat(cli).then(() => true, () => false))
   const plan = path.join(p.fx.dir, '.factory', 'plans', 'plan-probe.md')
   await fs.mkdir(path.dirname(plan), { recursive: true })
   await fs.writeFile(plan, '# Plan probe\n\nShip the Problems panel of the editor.\n')
-  const child = spawn(process.execPath, [review, '--title', 'Plan probe', plan], { cwd: p.fx.dir, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [cli, 'review', '--title', 'Plan probe', plan], { cwd: p.fx.dir, stdio: ['ignore', 'pipe', 'pipe'] })
   p.children.push(child)
   let said = ''
   child.stderr.on('data', (d) => { said += d })
   await expect(page.locator('.tab[aria-selected="true"]:has-text("Browser")')).toHaveCount(1, { timeout: 15000 })
-  const url = /Review: (http:\/\/localhost:\d+)/.exec(said)?.[1] ?? ''
+  const url = /Review: (http:\/\/(?:localhost|127\.0\.0\.1):\d+)/.exec(said)?.[1] ?? ''
   const port = url.split(':').pop()
   const bar = () => page.locator('.url input').inputValue()
-  await expect.poll(bar, { timeout: 10000 }).toMatch(label === 'desktop' ? new RegExp(`^http://localhost:${port}`) : new RegExp(`/preview/${port}`))
+  await expect.poll(bar, { timeout: 10000 }).toMatch(label === 'desktop' ? new RegExp(`^http://(localhost|127\\.0\\.0\\.1):${port}`) : new RegExp(`/preview/${port}`))
   let text = ''
   for (let i = 0; i < 40 && !text.includes('Ship the Problems panel'); i++) {
     await page.waitForTimeout(500)
     text = label === 'desktop'
       ? await p.app.evaluate(async ({ BrowserWindow }) => {
           for (const v of BrowserWindow.getAllWindows()[0].contentView.children) {
-            try { if (v.webContents.getURL().startsWith('http://localhost:439')) return await v.webContents.executeJavaScript('document.body.innerText') } catch { /* not a web view */ }
+            try { if (/^http:\/\/(localhost|127\.0\.0\.1):439/.test(v.webContents.getURL())) return await v.webContents.executeJavaScript('document.body.innerText') } catch { /* not a web view */ }
           }
           return ''
         })

@@ -75,6 +75,12 @@ export function makeApi(call: Call, on: On, platform: string) {
       state: (id: string) => call<ProjectState>('project:state', id),
       attention: () => call<Attention[]>('project:attention'),
     },
+    decided: {
+      /** Mark a choice that an agent took without the user as seen. */
+      seen: (id: string, n: number) => call<void>('decided:seen', id, n),
+      /** Record the words with which the user reverses that choice. */
+      reversed: (id: string, n: number, said: string) => call<void>('decided:reversed', id, n, said),
+    },
     git: {
       status: (id: string) => call<GitStatus>('git:status', id),
       diff: (id: string, path: string, staged: boolean) => call<GitDiff>('git:diff', id, path, staged),

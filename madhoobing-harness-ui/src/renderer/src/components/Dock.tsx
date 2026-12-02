@@ -7,6 +7,8 @@ import { useStore } from '../store'
 import { Icon } from '../icons'
 import type { AgentState, Project } from '@shared/types'
 import type { Fold } from '../fold'
+import { useFit } from '../fit'
+import { DOCK } from '../column'
 import { wheelReport, wheelReports } from '@shared/terminal-wheel'
 
 const DOT: Record<AgentState, string> = {
@@ -62,15 +64,6 @@ function themeColors(): Record<string, string> {
   }
 }
 
-/** The dock is a real terminal running this project's herdr session. Anything you could
- *  do in a terminal - arrow keys, a trust prompt, ctrl-c - works here, because it is one. */
-/** herdr draws a status bar and its own chrome, so a narrow dock wraps it. Remembered
- *  per machine, because how wide you want the terminal is a preference, not a default. */
-function storedWidth(): number {
-  const saved = Number(localStorage.getItem('dockWidth'))
-  return saved >= 360 && saved <= 1100 ? saved : 560
-}
-
 /** Each image in a paste or a drop becomes a file in the project, and its path is typed into
  *  the terminal with a space after it, in the order the files came. A file that is not an
  *  image is left to whatever else handles the event. */
@@ -89,6 +82,8 @@ async function pasteImages(projectId: string, files: FileList): Promise<void> {
   }
 }
 
+/** The dock is a real terminal running this project's herdr session. Anything you could
+ *  do in a terminal - arrow keys, a trust prompt, ctrl-c - works here, because it is one. */
 export function Dock({
   project,
   fold,
@@ -99,7 +94,10 @@ export function Dock({
   setFold: (fold: Fold) => void
 }): React.JSX.Element {
   const { states, herdrInstalled, warn, herdrSidebarHidden, setHerdrSidebar, terminalEpoch } = useStore()
-  const [width, setWidth] = useState(storedWidth)
+  // The saved width is in the store; a narrow window shows less of it (column.ts, fitLayout).
+  const fit = useFit()
+  const [drag, setDrag] = useState<number | null>(null)
+  const width = drag ?? fit.dock
   const state = states[project.id]
   const panes = state?.panes ?? []
   const host = useRef<HTMLDivElement>(null)
@@ -237,26 +235,29 @@ export function Dock({
 
   const rollup = state?.agent ?? 'unknown'
 
-  // Dragging the edge resizes; the terminal refits itself through its ResizeObserver.
+  // Dragging the edge resizes; the terminal refits itself through its ResizeObserver. The drag
+  // stops where the board side keeps its minimum width, so a drag cannot cover the tabs.
   const startDrag = (e: React.MouseEvent): void => {
     e.preventDefault()
     const startX = e.clientX
     const startWidth = width
+    const max = fit.dockMax
+    let last = startWidth
     const move = (ev: MouseEvent): void => {
-      const next = Math.min(1100, Math.max(360, startWidth + (startX - ev.clientX)))
-      setWidth(next)
+      last = Math.round(Math.min(max, Math.max(DOCK.min, startWidth + (startX - ev.clientX))))
+      setDrag(last)
     }
     const up = (): void => {
       window.removeEventListener('mousemove', move)
       window.removeEventListener('mouseup', up)
+      document.body.style.cursor = ''
+      setDrag(null)
+      useStore.getState().setDockWidth(last)
     }
+    document.body.style.cursor = 'col-resize'
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', up)
   }
-
-  useEffect(() => {
-    localStorage.setItem('dockWidth', String(width))
-  }, [width])
 
   return (
     // A folded dock stays mounted and only hides: unmounting it would close the terminal,

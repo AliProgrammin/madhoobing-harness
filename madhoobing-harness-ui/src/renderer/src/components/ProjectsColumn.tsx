@@ -3,17 +3,22 @@ import { useStore } from '../store'
 import { Icon } from '../icons'
 import { useNow } from '../now'
 import { markSeen, unseen } from '../ready'
+import { fitNow, useFit } from '../fit'
 import {
   answersOf,
   clampWidth,
+  decidedAge,
+  decidedRows,
+  dockForOpenColumn,
   groupsOf,
   initials,
-  isFolded,
   keyLabels,
   nextNeed,
+  reverseWords,
   rowsOf,
   shortAge,
   summaryOf,
+  type DecidedRow,
   type Row,
 } from '../column'
 import { Skills } from './Skills'
@@ -36,6 +41,8 @@ export function currentRows(): Row[] {
 export function openRow(row: Row): void {
   const s = useStore.getState()
   const id = row.project.id
+  // On a phone the column was over the page: the project takes its place.
+  if (s.drawer) s.set('drawer', false)
   if (row.wait && row.wait.kind !== 'plan') return void s.openWait(row.wait)
   if (row.wait) {
     s.set('reveal', id)
@@ -58,27 +65,34 @@ export function openNext(): void {
   void useStore.getState().openWait(row.wait)
 }
 
-/** Fold the column to the rail, or open it again. The choice is kept. */
+/** Fold the column to the rail, or open it again. The choice is kept. On a phone the column
+ *  shows over the page and hides again. A column that the window squeezed to the rail opens
+ *  when the dock gives it the room: the dock gets narrower, down to its minimum. */
 export function toggleColumn(): void {
-  const { layout, setLayout } = useStore.getState()
-  setLayout({ columnFolded: !isFolded(layout.columnFolded, window.innerWidth) })
+  const s = useStore.getState()
+  const fit = fitNow()
+  if (fit.phone) return s.set('drawer', !s.drawer)
+  if (!fit.folded) return s.setLayout({ columnFolded: true })
+  if (fitNow({ columnFolded: false }).squeezed) {
+    const dock = dockForOpenColumn(window.innerWidth, s.layout.columnWidth, s.dockWidth)
+    if (dock === null || fitNow({ columnFolded: false, dockWidth: dock }).squeezed)
+      return s.say('The window is too narrow for the open column. Put the pointer on the rail to see the column.')
+    s.setDockWidth(dock)
+  }
+  s.setLayout({ columnFolded: false })
 }
 
 type Dialog = { kind: 'skills' | 'backups' | 'update' | 'remove'; project: Project }
 
 export function ProjectsColumn(): React.JSX.Element {
-  const { projects, states, attention, behind, openId, layout, setLayout, set, scanProjects, openReview, load } = useStore()
+  const { projects, states, attention, behind, openId, drawer, setLayout, set, scanProjects, openReview, load } = useStore()
   const now = useNow()
-  const [winW, setWinW] = useState(window.innerWidth)
+  const fit = useFit()
   const [drag, setDrag] = useState<number | null>(null)
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
   const [dialog, setDialog] = useState<Dialog | null>(null)
-
-  useEffect(() => {
-    const resize = (): void => setWinW(window.innerWidth)
-    window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
-  }, [])
+  // The list "Decided without you" is closed until the user opens it: it never asks for a look.
+  const [decidedOpen, setDecidedOpen] = useState(false)
 
   // The menu closes on a click outside it and on Escape.
   useEffect(() => {
@@ -100,17 +114,53 @@ export function ProjectsColumn(): React.JSX.Element {
   }, [menu])
 
   const rows = useMemo(() => rowsOf({ projects, states, attention: unseen(attention), behind }), [projects, states, attention, behind])
-  const width = drag ?? clampWidth(layout.columnWidth)
-  const folded = projects.length > 0 && isFolded(layout.columnFolded, winW)
+  const decided = useMemo(() => decidedRows(projects, states), [projects, states])
+  const width = drag ?? fit.column
+  const folded = fit.folded
+  // Over the page, the column stays while the user works in it: the phone drawer, or the list
+  // of decisions opened from the rail.
+  const pinned = fit.phone ? drawer : folded && decidedOpen && decided.length > 0
 
-  // Drag the right edge to change the width. The width is kept when the drag ends.
+  // A pinned column closes on a click outside it and on Escape. A menu or a dialog closes first.
+  useEffect(() => {
+    if (!pinned) return
+    const close = (): void => (fit.phone ? set('drawer', false) : setDecidedOpen(false))
+    const down = (e: MouseEvent): void => {
+      const t = e.target as Element
+      if (!t.closest('.pcol, .tb-col, .pmenu, [role="dialog"]')) close()
+    }
+    const key = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || useStore.getState().palette || menu || dialog) return
+      e.stopPropagation()
+      close()
+    }
+    window.addEventListener('mousedown', down)
+    window.addEventListener('keydown', key, true)
+    return () => {
+      window.removeEventListener('mousedown', down)
+      window.removeEventListener('keydown', key, true)
+    }
+  }, [pinned, fit.phone, menu, dialog, set])
+
+  // On a phone the column hides when a project opens from it.
+  useEffect(() => {
+    if (useStore.getState().drawer) set('drawer', false)
+  }, [openId, set])
+  // The phone drawer has no place on a wide window.
+  useEffect(() => {
+    if (!fit.phone && useStore.getState().drawer) set('drawer', false)
+  }, [fit.phone, set])
+
+  // Drag the right edge to change the width. The width is kept when the drag ends. The drag
+  // stops where the board side keeps its minimum width beside the dock.
   const startDrag = (e: React.MouseEvent): void => {
     e.preventDefault()
     const startX = e.clientX
     const startW = width
+    const max = fit.columnMax
     let last = startW
     const move = (ev: MouseEvent): void => {
-      last = clampWidth(startW + ev.clientX - startX)
+      last = Math.min(max, clampWidth(startW + ev.clientX - startX))
       setDrag(last)
     }
     const up = (): void => {
@@ -138,7 +188,11 @@ export function ProjectsColumn(): React.JSX.Element {
       now={now}
       openId={openId}
       folded={folded}
+      phone={fit.phone}
       answers={answersOf(Object.values(states))}
+      decided={decided}
+      decidedOpen={decidedOpen}
+      onDecided={() => setDecidedOpen(!decidedOpen)}
       onFold={toggleColumn}
       onMore={more}
       onPlan={(row) => void openReview(row.project.id, row.plan ?? undefined)}
@@ -163,10 +217,24 @@ export function ProjectsColumn(): React.JSX.Element {
 
   return (
     <>
-      {folded ? (
+      {fit.phone && projects.length > 0 ? (
+        // On a phone the column takes no width: the button in the top bar shows it over the page.
+        <aside className="pcol" data-mode="phone">
+          <div className="pcol-over" data-pin={drawer || undefined}>{column}</div>
+          {menuEl}
+        </aside>
+      ) : folded ? (
         <aside className="pcol" data-mode="rail">
-          <Rail rows={rows} now={now} openId={openId} onOpen={toggleColumn} onNew={() => set('creating', true)} />
-          <div className="pcol-over" data-menu={menu ? true : undefined}>{column}</div>
+          <Rail
+            rows={rows}
+            now={now}
+            openId={openId}
+            decided={decided.length}
+            onOpen={toggleColumn}
+            onDecided={() => setDecidedOpen(true)}
+            onNew={() => set('creating', true)}
+          />
+          <div className="pcol-over" data-menu={menu ? true : undefined} data-pin={pinned || undefined}>{column}</div>
           {menuEl}
         </aside>
       ) : (
@@ -198,7 +266,11 @@ function Column({
   now,
   openId,
   folded,
+  phone,
   answers,
+  decided,
+  decidedOpen,
+  onDecided,
   onFold,
   onMore,
   onPlan,
@@ -210,7 +282,11 @@ function Column({
   now: number
   openId: string | null
   folded: boolean
+  phone: boolean
   answers: ReturnType<typeof answersOf>
+  decided: DecidedRow[]
+  decidedOpen: boolean
+  onDecided: () => void
   onFold: () => void
   onMore: (row: Row, e: React.MouseEvent) => void
   onPlan: (row: Row) => void
@@ -238,7 +314,11 @@ function Column({
     )
 
   const sum = summaryOf(rows)
-  const foldTitle = folded ? `Keep the column open (${KEYS.fold})` : `Fold the column to a rail (${KEYS.fold})`
+  const foldTitle = phone
+    ? 'Close the projects column'
+    : folded
+      ? `Keep the column open (${KEYS.fold})`
+      : `Fold the column to a rail (${KEYS.fold})`
   return (
     <div className="colp">
       <div className="cp-top">
@@ -248,7 +328,7 @@ function Column({
             {sum.rest}
           </h1>
           <button className="iconbtn" onClick={onFold} title={foldTitle} aria-label={foldTitle}>
-            <Icon name={folded ? 'unfoldl' : 'foldl'} size={15} />
+            <Icon name={phone ? 'x' : folded ? 'unfoldl' : 'foldl'} size={15} />
           </button>
         </div>
         <p>{sum.sub}</p>
@@ -275,6 +355,27 @@ function Column({
       </nav>
 
       <div className="cp-foot">
+        {decided.length > 0 && (
+          <section className="cp-dec" aria-label="Decided without you">
+            <button
+              className="btn cp-dec-h"
+              aria-expanded={decidedOpen}
+              onClick={onDecided}
+              title="An agent asked, got no answer in its time limit, and took its default. Each of these choices can be undone."
+            >
+              <Icon name="undo" size={13} />
+              Decided without you
+              <span className="count">{decided.length}</span>
+            </button>
+            {decidedOpen && (
+              <div className="cp-dec-list scroll">
+                {decided.map((row) => (
+                  <Decision key={row.key} row={row} now={now} />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         {answers && (
           <dl className="today" title="From factory status: the questions that agents asked, how long they waited on you, and how fast you answered">
             <div className="sec-h">Last {answers.days} days</div>
@@ -401,17 +502,125 @@ function Item({
   )
 }
 
+/** One choice that an agent took without the user. Nothing here runs the agent: "Seen" and
+ *  "Record" only tell the CLI what the user did, and the agent of the project does the undo. */
+function Decision({ row, now }: { row: DecidedRow; now: number }): React.JSX.Element {
+  const { project, decision: d } = row
+  const [how, setHow] = useState(false)
+  const [words, setWords] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const age = decidedAge(d, now)
+  const { say, warn, refresh } = useStore.getState()
+
+  const copy = async (text: string): Promise<boolean> => {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const seen = async (): Promise<void> => {
+    setBusy(true)
+    const r = await window.harness.decided.seen(project.id, d.n)
+    setBusy(false)
+    if (!r.ok) return warn(r.error)
+    await refresh(project.id)
+  }
+  const record = async (): Promise<void> => {
+    const said = (words ?? '').replace(/\s+/g, ' ').trim()
+    if (!said) return warn('Type what you want the agent to do')
+    setBusy(true)
+    const r = await window.harness.decided.reversed(project.id, d.n, said)
+    setBusy(false)
+    if (!r.ok) return warn(r.error)
+    const copied = await copy(said)
+    say(copied ? `Recorded. The words are copied: paste them in the terminal of ${project.name}.` : `Recorded. Say the words to the agent of ${project.name}.`)
+    await refresh(project.id)
+  }
+
+  return (
+    <div className="dec">
+      <div className="dec-top">
+        <span className="swatch" style={{ background: project.color }} />
+        <span className="dec-proj">{project.name}</span>
+        <span className="dec-age" title={new Date(d.decidedAt).toLocaleString()}>{age}</span>
+      </div>
+      <p className="dec-q" title={d.context ? `${d.question}\n${d.context}` : d.question}>{d.question}</p>
+      <p className="dec-took">
+        <b>took:</b> {d.default}
+      </p>
+      {how && <p className="dec-how">To reverse: {d.undo}</p>}
+      {words !== null ? (
+        <form
+          className="dec-rev"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void record()
+          }}
+        >
+          <label htmlFor={`rev-${row.key}`}>Say this to the agent of {project.name}. Change the words if you want.</label>
+          <textarea
+            id={`rev-${row.key}`}
+            rows={3}
+            value={words}
+            autoFocus
+            onChange={(e) => setWords(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                setWords(null)
+              }
+            }}
+          />
+          <div className="dec-act">
+            <button type="submit" className="btn btn-sm" disabled={busy || !words.trim()} title="Record in the project that you reverse this choice">
+              Record
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => void copy(words).then((ok) => (ok ? say('Copied') : warn('The browser did not allow the copy')))}
+            >
+              Copy
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setWords(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="dec-act">
+          <button className="btn-flat" aria-expanded={how} onClick={() => setHow(!how)}>
+            How to reverse
+          </button>
+          <button className="btn-flat" disabled={busy} onClick={() => setWords(reverseWords(d))}>
+            Reverse
+          </button>
+          <button className="btn-flat" disabled={busy} onClick={() => void seen()} title="Keep the choice. It leaves this list.">
+            Seen
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Rail({
   rows,
   now,
   openId,
+  decided,
   onOpen,
+  onDecided,
   onNew,
 }: {
   rows: Row[]
   now: number
   openId: string | null
+  decided: number
   onOpen: () => void
+  onDecided: () => void
   onNew: () => void
 }): React.JSX.Element {
   const sum = summaryOf(rows)
@@ -456,6 +665,17 @@ function Rail({
           )
         })}
       </div>
+      {decided > 0 && (
+        <button
+          className="iconbtn rail-b"
+          onClick={onDecided}
+          title={`Decided without you: ${decided}`}
+          aria-label={`Decided without you: ${decided}`}
+        >
+          <Icon name="undo" size={15} />
+          <span className="count">{decided}</span>
+        </button>
+      )}
       <button className="iconbtn" onClick={onNew} title="New project" aria-label="New project">
         <Icon name="plus" size={15} />
       </button>

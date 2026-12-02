@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws'
 import { promises as fs } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
-import { newProjectButton, openProject, projectRow, waitForApp } from './_open.mjs'
+import { newProjectButton, openProject, projectRow, showColumn, waitForApp } from './_open.mjs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -371,9 +371,12 @@ const seen = (sel) => page.locator(sel).first().isVisible()
 await page.setViewportSize({ width: 390, height: 844 })
 await page.waitForTimeout(300)
 check('at 390 wide the home page does not scroll sideways', await fits(), `${await page.evaluate(() => document.documentElement.scrollWidth)}px wide`)
-// At this width the column is the rail. The pointer on the rail shows the full column.
-check('at 390 wide the projects column is the rail', (await page.locator('.pcol[data-mode="rail"]').count()) === 1)
-await page.hover('.pcol .rail')
+// At this width the column takes no width. The button in the top bar shows it over the page.
+const colWidth = (await page.locator('.pcol').boundingBox())?.width ?? -1
+check('at 390 wide the projects column takes no width, and a button in the top bar shows it', (await page.locator('.pcol[data-mode="phone"]').count()) === 1 && colWidth === 0 && (await page.locator('.tb-col').isVisible()), `column ${colWidth}px`)
+await showColumn(page)
+const drawerBox = await page.locator('.pcol-over .colp').boundingBox()
+check('the column shows over the page and fits the phone', drawerBox && drawerBox.x >= 0 && drawerBox.x + drawerBox.width <= 390 && (await fits()), drawerBox ? `x ${drawerBox.x} width ${drawerBox.width}` : 'not shown')
 await projectRow(page, 'web-alpha').hover()
 await projectRow(page, 'web-alpha').locator('.pi-more').click()
 await page.waitForSelector('.pmenu', { timeout: 3000 })
@@ -381,6 +384,7 @@ check('the menu of a project prints no folder and offers no Copy for one', !(awa
 await page.keyboard.press('Escape')
 await page.mouse.move(300, 600)
 await shot('37-phone-home')
+await showColumn(page)
 await newProjectButton(page).click()
 await page.waitForSelector('[role="dialog"][aria-label="New project"]')
 const dialog = await page.locator('[role="dialog"][aria-label="New project"]').boundingBox()
@@ -398,9 +402,8 @@ await page.click('.tab-dock')
 await page.waitForSelector('.dock .xterm', { timeout: 10_000 })
 await page.waitForTimeout(500)
 const dockBox = await page.locator('.dock').boundingBox()
-// On a phone the projects column is always the rail at the left: the dock takes the rest.
-const railWidth = (await page.locator('.pcol').boundingBox()).width
-check('Terminal shows the dock at the full width beside the rail and hides the board', !(await seen('.board')) && dockBox.x === railWidth && dockBox.x + dockBox.width === 390 && (await fits()), `rail ${railWidth}, x ${dockBox.x} width ${dockBox.width}`)
+// On a phone the projects column takes no width: the dock takes all of it.
+check('Terminal shows the dock at the full width and hides the board', !(await seen('.board')) && dockBox.x === 0 && dockBox.width === 390 && (await fits()), `x ${dockBox.x} width ${dockBox.width}`)
 // The panel that does not fit is named with its width, so a failure says how far it goes.
 const overflow = () => page.evaluate(() => document.documentElement.scrollWidth)
 await shot('40-phone-dock')

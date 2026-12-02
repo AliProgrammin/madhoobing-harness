@@ -112,7 +112,7 @@ const theirReadme = await fs.readFile(path.join(brown, 'README.md'), 'utf8').cat
 for (const row of [
   ['an existing repo gets the ticket tree', await brownHas('.factory/tickets/todo')],
   ['it gets the factory shim', await brownHas('factory')],
-  ['it gets the skills', await brownHas('.claude/skills/grill')],
+  ['it gets the skills', await brownHas('.claude/skills/grilling')],
   ['their AGENTS.md is left alone', theirAgents.includes('Their agreement')],
   ['their README is left alone', theirReadme.includes('Do not touch')],
   ['their source is untouched', await brownHas('src/app.ts')],

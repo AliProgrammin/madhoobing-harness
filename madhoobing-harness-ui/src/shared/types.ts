@@ -128,6 +128,28 @@ export interface ProjectState {
   /** How the user answered the agents in the last days: the `attention` object of
    *  `factory status --json`. Absent for a harness older than version 74. */
   answers?: AnswerStats
+  /** The choices that an agent took by its default after the time limit, with no answer from
+   *  the user, newest first: the `decided` list of `factory status --json` (harness 77). */
+  decided?: Decided[]
+}
+
+/** One choice that an agent took without the user. Only a choice that the agent can undo gets
+ *  a default by the time limit. */
+export interface Decided {
+  /** The question id, for example "Q3", and its number for `ask --seen` and `ask --reversed`. */
+  item: string
+  n: number
+  ticket: string | null
+  question: string
+  context: string | null
+  /** The default that the agent took. */
+  default: string
+  /** How to reverse the choice, in the words of the agent. */
+  undo: string
+  decidedAt: string
+  minutes: number
+  seen: boolean
+  reversed: { at: string; said: string } | null
 }
 
 /** Where the window was, kept in preferences.json: the width of the projects column,

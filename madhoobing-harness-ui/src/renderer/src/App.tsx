@@ -6,13 +6,35 @@ import { Palette } from './components/Palette'
 import { NewProject } from './components/NewProject'
 import { Skills } from './components/Skills'
 import { MAC, NoProjects, ProjectsColumn, currentRows, openNext, openRow, toggleColumn } from './components/ProjectsColumn'
-import { shortcutOf } from './column'
+import { rowsOf, shortcutOf, summaryOf } from './column'
+import { unseen } from './ready'
 import type { HarnessApi } from '../../preload/index'
 
 declare global {
   interface Window {
     harness: HarnessApi
   }
+}
+
+/** On a phone the projects column takes no width: this button shows it over the page. It
+ *  carries the number of projects that need the user, as the rail does. Hidden on a wide window. */
+function PhoneColumnButton(): React.JSX.Element {
+  const drawer = useStore((s) => s.drawer)
+  const { projects, states, attention, behind } = useStore()
+  const need = summaryOf(rowsOf({ projects, states, attention: unseen(attention), behind })).count
+  const label = need ? `Projects: ${need} ${need === 1 ? 'needs' : 'need'} you` : 'Projects'
+  return (
+    <button
+      className="iconbtn tb-col"
+      aria-expanded={drawer}
+      aria-label={label}
+      title={label}
+      onClick={() => toggleColumn()}
+    >
+      <Icon name="side" size={15} />
+      {need > 0 && <span className="tb-col-n">{need}</span>}
+    </button>
+  )
 }
 
 function theme(): 'dark' | 'light' {
@@ -127,6 +149,7 @@ export function App(): React.JSX.Element {
   return (
     <div id="app">
       <header className="topbar">
+        {projects.length > 0 && <PhoneColumnButton />}
         <span className="mark">
           <Mark size={24} />
           <span className="mark-name">Harness</span>

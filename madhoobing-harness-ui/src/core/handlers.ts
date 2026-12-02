@@ -122,6 +122,11 @@ export function handlers(): Record<string, Handler> {
     },
     'project:state': (id: string) => projectState(id),
     'project:attention': () => attention(),
+    // A choice that an agent took without the user. The CLI is the only writer: the app only
+    // records what the user did, and the agent of the project does the undo.
+    'decided:seen': async (id: string, n: number) => factoryApi.decidedSeen((await project(id)).path, n),
+    'decided:reversed': async (id: string, n: number, said: string) =>
+      factoryApi.decidedReversed((await project(id)).path, n, said),
 
     'ticket:move': async (id: string, ticket: string, to: Status) =>
       factoryApi.moveTicket((await project(id)).path, ticket, to),

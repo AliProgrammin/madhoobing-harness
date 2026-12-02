@@ -1,8 +1,20 @@
 import { create } from 'zustand'
 import type { Attention, Behind, Layout, Project, ProjectState, WaitTarget } from '@shared/types'
 import { attentionOf } from '../../shared/attention'
-import { rowsOf, startProject } from './column'
+import { DOCK, clampDock, rowsOf, startProject } from './column'
 import { unseen } from './ready'
+import { storedFold, storeFold, type Fold } from './fold'
+
+/** herdr draws a status bar and its own chrome, so a narrow dock wraps it. Remembered per
+ *  machine, because how wide you want the terminal is a preference, not a default. */
+function storedDockWidth(): number {
+  try {
+    const saved = Number(localStorage.getItem('dockWidth'))
+    return saved >= DOCK.min && saved <= DOCK.max ? saved : DOCK.default
+  } catch {
+    return DOCK.default
+  }
+}
 
 export type Tab = 'board' | 'review' | 'artifacts' | 'files' | 'browser'
 
@@ -27,6 +39,12 @@ interface State {
   notifyFinished: boolean
   /** The width and the fold of the projects column, and the last project open. */
   layout: Layout
+  /** The saved width of the terminal dock. A narrow window shows less (column.ts, fitLayout). */
+  dockWidth: number
+  /** Which side of each project the user folded, by project id (fold.ts). */
+  folds: Record<string, Fold>
+  /** On a phone the projects column shows over the page while this is true. */
+  drawer: boolean
   /** The app's terminals start with the sidebar of herdr hidden. */
   herdrSidebarHidden: boolean
   /** Goes up by one when the terminal must attach again, for example after a change of the
@@ -56,6 +74,12 @@ interface State {
   open: (id: string, tab?: Tab) => Promise<void>
   /** Change the layout on the screen and in preferences.json. */
   setLayout: (change: Partial<Layout>) => void
+  /** Change the saved width of the dock, on the screen and in localStorage. */
+  setDockWidth: (width: number) => void
+  /** Fold a side of a project, or open it again. Kept per project in localStorage. */
+  setFold: (projectId: string, fold: Fold) => void
+  /** The fold of a project: the one set in this run, else the stored one. */
+  foldOf: (projectId: string) => Fold
   /** Change the sidebar setting, then attach the terminal again so that it shows. */
   setHerdrSidebar: (hide: boolean) => Promise<void>
   set: <K extends keyof State>(key: K, value: State[K]) => void
@@ -106,6 +130,9 @@ export const useStore = create<State>((set, get) => ({
   reveal: null,
   notifyFinished: false,
   layout: { columnWidth: null, columnFolded: null, lastProject: null },
+  dockWidth: storedDockWidth(),
+  folds: {},
+  drawer: false,
   herdrSidebarHidden: true,
   terminalEpoch: 0,
   milestoneFilters: {},
@@ -174,6 +201,23 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ layout: { ...s.layout, ...change } }))
     void window.harness.layout.set(change)
   },
+
+  setDockWidth: (width) => {
+    const next = clampDock(width)
+    set({ dockWidth: next })
+    try {
+      localStorage.setItem('dockWidth', String(next))
+    } catch {
+      /* the width is a convenience: without storage it lasts for this run */
+    }
+  },
+
+  setFold: (projectId, fold) => {
+    storeFold(projectId, fold)
+    set((s) => ({ folds: { ...s.folds, [projectId]: fold } }))
+  },
+
+  foldOf: (projectId) => (projectId in get().folds ? get().folds[projectId] : storedFold(projectId)),
 
   setHerdrSidebar: async (hide) => {
     const r = await window.harness.terminal.setSidebar(hide)

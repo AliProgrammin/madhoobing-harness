@@ -133,7 +133,7 @@ describe('the handler table', () => {
         'projects:skills', 'projects:init', 'projects:create',
         'skills:defaults', 'skills:setDefaults', 'skills:of', 'skills:drift', 'skills:set',
         'backups:get', 'backups:set', 'browser:outside', 'browser:setOutside',
-        'project:state', 'project:attention',
+        'project:state', 'project:attention', 'decided:seen', 'decided:reversed',
         'git:status', 'git:diff', 'git:stage', 'git:unstage', 'git:commit',
         'git:changes', 'git:textAt', 'git:fileHistory', 'git:blame', 'git:lineHistory', 'git:revertHunk', 'git:revertFile',
         'ticket:move', 'ticket:new', 'ticket:evidence',
@@ -148,7 +148,7 @@ describe('the handler table', () => {
         'layout:get', 'layout:set',
       ].sort(),
     )
-    expect(channels.length).toBe(73)
+    expect(channels.length).toBe(75)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

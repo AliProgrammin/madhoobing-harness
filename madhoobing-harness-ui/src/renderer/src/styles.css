@@ -205,7 +205,19 @@ svg{display:block;flex:none}
 .pcol[data-mode="rail"]:hover .pcol-over,.pcol-over[data-menu]{
   visibility:visible;opacity:1;transform:none;transition-delay:.12s,.12s,.12s;
 }
+/* Pinned: the phone drawer, or the list of decisions opened from the rail. It stays until a
+   click outside it or Escape. */
+.pcol-over[data-pin]{visibility:visible;opacity:1;transform:none;transition-delay:0s}
 .pcol-over .colp{width:272px;background:var(--raised)}
+/* On a phone the column takes no width. The button in the top bar shows it over the page. */
+.pcol[data-mode="phone"]{width:0}
+.pcol[data-mode="phone"] .pcol-over .colp{width:min(300px,calc(100vw - 48px))}
+.tb-col{display:none;position:relative;flex:none}
+.tb-col-n{
+  position:absolute;top:-2px;right:-4px;min-width:15px;height:15px;padding:0 4px;border-radius:var(--r-full);
+  display:grid;place-items:center;font:600 9.5px/1 var(--f-mono);background:var(--wait-bg);color:var(--wait);
+  box-shadow:0 0 0 1.5px var(--wait-line);
+}
 
 .colp{
   width:240px;flex:none;background:var(--surface);border-right:1px solid var(--line);
@@ -269,6 +281,34 @@ svg{display:block;flex:none}
 .today .sec-h{grid-column:1 / 3;margin-bottom:3px}
 .today dd{margin:0;font:600 11.5px/1.4 var(--f-mono);color:var(--text);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .today dt{color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Decided without you: quiet, closed until the user opens it, with no badge and no color of
+   a wait. Each item is a choice that an agent took by its default after the time limit. */
+.cp-dec{display:flex;flex-direction:column;gap:4px;min-height:0}
+.cp-dec-h{width:100%;justify-content:flex-start;color:var(--text-2)}
+.cp-dec-h svg{color:var(--text-3)}
+.cp-dec-h .count{margin-left:auto}
+.cp-dec-list{max-height:min(46vh,420px);display:flex;flex-direction:column;padding:0 3px}
+.dec{padding:8px 0 9px;border-top:1px solid var(--line-soft)}
+.dec:first-child{border-top:0}
+.dec-top{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;min-width:0}
+.dec-proj{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dec-age{margin-left:auto;flex:none;font:11px/1 var(--f-mono);font-weight:400;color:var(--text-3);white-space:nowrap}
+.dec-q{margin:5px 0 0;font-size:12px;line-height:1.4;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dec-took,.dec-how{margin:2px 0 0;font-size:12px;line-height:1.4;color:var(--text-2);overflow-wrap:anywhere}
+.dec-took b{font-weight:600;color:var(--text-3)}
+.dec-how{margin-top:5px;padding:6px 8px;border-radius:var(--r-sm);background:var(--track)}
+.dec-act{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-top:6px}
+.dec-act .btn-flat{font-size:11.5px}
+.dec-act .btn-flat[aria-expanded="true"]{color:var(--text)}
+.dec-act .btn-flat:disabled{opacity:.5;cursor:default}
+.dec-rev{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.dec-rev label{font-size:11.5px;line-height:1.4;color:var(--text-3)}
+.dec-rev textarea{
+  width:100%;resize:vertical;min-height:58px;max-height:140px;background:var(--sunken);border:1px solid var(--line);
+  border-radius:var(--r-sm);color:var(--text);padding:6px 8px;font:12px/1.45 var(--f-sans);
+}
+.dec-rev textarea:focus{outline:1px solid var(--accent)}
+.dec-rev .dec-act{gap:6px}
 .cp-add{display:flex;gap:6px}
 .cp-add .btn{flex:1;justify-content:center;min-width:0;padding:0 8px}
 .cp-keys{display:flex;flex-direction:column;gap:4px;padding:0 3px;font-size:11.5px;color:var(--text-3)}
@@ -293,6 +333,8 @@ svg{display:block;flex:none}
   font:600 11px/1 var(--f-mono);background:#FFB0201F;color:var(--wait);margin:2px 0 6px;
 }
 .rail-n.calm{background:none;color:var(--work)}
+.rail-b{position:relative;flex:none}
+.rail-b .count{position:absolute;top:-3px;right:-5px;padding:2px 4px;font-size:9.5px;background:var(--line)}
 .rt{
   width:48px;padding:5px 0;border-radius:var(--r-md);display:flex;flex-direction:column;align-items:center;gap:5px;
   border:1px solid transparent;flex:none;transition:background var(--dur) var(--ease);
@@ -366,7 +408,10 @@ svg{display:block;flex:none}
 
 /* ── project workspace ───────────────────────────────────── */
 .pj{flex:1;min-height:0;display:flex}
-.pj-main{flex:1;min-width:0;display:flex;flex-direction:column}
+/* The board side is a container: its tab strip follows its own width, not the window's. The
+   column and the dock take their width from the window, so the board side can be narrow on a
+   wide window. */
+.pj-main{flex:1;min-width:0;display:flex;flex-direction:column;container:board / inline-size}
 .tabs{
   height:38px;flex:none;display:flex;align-items:center;gap:2px;padding:0 10px;
   border-bottom:1px solid var(--line);background:var(--surface);
@@ -670,6 +715,13 @@ svg{display:block;flex:none}
 .tab-dock{display:none}
 @media (max-width:719px){
   .topbar{gap:6px;padding:0 8px}
+  .tb-col{display:grid}
+  /* Only the project name gets shorter: each button keeps its size. */
+  .topbar>:not(.spacer){flex:none}
+  .topbar>.btn-ghost{flex:0 1 auto;min-width:0}
+  /* The buttons of an open artifact go to a second line rather than past the edge. */
+  .ed-head{height:auto;min-height:34px;flex-wrap:wrap;row-gap:4px;padding-top:4px;padding-bottom:4px}
+  .ed-head .chip{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mark-name span,.topbar:has(.tb-name) .mark-name{display:none}
   .topbar .btn-ghost{padding:0 6px}
   .tb-name{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -852,7 +904,29 @@ svg{display:block;flex:none}
 .sc-commit-row>span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-commit-row code{font-size:10px;color:var(--text-3)}
 .sc-node{height:7px;width:7px;border:1px solid var(--accent);border-radius:50%;flex:none}
-@media(max-width:1250px){.source-toggle span{display:none}.pj[data-source] .tabs-in .chip{display:none}}
+/* A narrow board side: the labels go and the icons stay, each with its name as a tooltip and for
+   a screen reader. The buttons at the right end never shrink; the strip before them scrolls. */
+.tabs>.tab,.tabs>.iconbtn{flex:none}
+/* The steps follow the measured strip: about 875px with each label, 740px without the labels of
+   the buttons at the right end, 540px with only the open tab named. A chip that only informs goes
+   first; a chip that does something stays, as a dot and a number. */
+@container board (max-width:880px){
+  .tabs>.tab .tl,.changes-toggle .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tabs>.tab,.changes-toggle{padding:0 8px}
+  .tabs-in .chip:not(.chip-live){display:none}
+}
+@container board (max-width:760px){
+  .tabs-in .tab:not([aria-selected="true"]) .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tabs-in .tab:not([aria-selected="true"]){padding:0 8px}
+}
+@container board (max-width:560px){
+  .tabs-in .tab .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tabs-in .tab{padding:0 8px}
+  /* The words of a chip stay in the text, at no width, so its name and its count stay one line. */
+  .tabs-in .chip-live .ct{font-size:0}
+}
+/* The board columns follow the board side too: 2 in a row when 4 do not fit. */
+@container board (min-width:420px) and (max-width:640px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1000px){.source-control{position:absolute;inset:38px 0 0 auto;width:min(410px,100%);z-index:6;box-shadow:var(--shadow)}.pj[data-source]>.dock{max-width:none}}
 @media(max-width:719px){.source-control{inset:38px 0 0;width:100%;border-left:0}.source-toggle{padding:0 7px}.pj[data-source] .pj-body{visibility:hidden}}
 .sc-review{display:flex;flex-direction:column;gap:6px;color:var(--text-2);font-size:11px;padding:7px;border:1px solid var(--accent-line);border-radius:var(--r-sm);background:var(--accent-bg)}
@@ -923,7 +997,6 @@ svg{display:block;flex:none}
   font-size:11.5px;color:var(--text-3);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
-@media (max-width:1250px){.changes-toggle span:not(.badge){display:none}}
 
 /* ── native Harness Plannotator (Review tab) ──────────────────────────────── */
 .rv-root{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--bg)}

@@ -1,6 +1,6 @@
 // The projects column: which group each project goes in, the words of its row, and the
 // rules for the width and the fold. Pure, so the tests need no window.
-import type { AnswerStats, Attention, Behind, Pane, Project, ProjectState, WaitTarget } from '@shared/types'
+import type { AnswerStats, Attention, Behind, Decided, Pane, Project, ProjectState, WaitTarget } from '@shared/types'
 
 export type Group = 'need' | 'review' | 'work' | 'idle'
 
@@ -197,20 +197,106 @@ export const WIDTH = { min: 200, max: 420, default: 240 }
 export const RAIL = 56
 /** Under this window width the column starts folded, unless the user opened it. */
 export const WIDE = 1360
-/** Under this window width the page is the phone layout: the column is always the rail. */
-const PHONE = 720
+/** Under this window width the page is the phone layout (styles.css, "the phone"): the column
+ *  takes no space, and a button in the top bar shows it over the page. */
+export const PHONE = 720
+/** The width of the terminal dock: the saved width stays in these limits. */
+export const DOCK = { min: 360, max: 1100, default: 560 }
+/** The narrowest board side. Under about this width the tab strip shows icons only, and it
+ *  scrolls; each tab stays in reach. */
+export const BOARD_MIN = 420
+/** The width of a side that the user folded into a thin rail (styles.css, `.fold-rail`). */
+const FOLDED_SIDE = 30
 
 export function clampWidth(width: number | null | undefined): number {
   if (typeof width !== 'number' || !Number.isFinite(width)) return WIDTH.default
   return Math.round(Math.min(WIDTH.max, Math.max(WIDTH.min, width)))
 }
 
-/** Whether the column shows as the rail. `folded` is the choice of the user, null before
- *  the user made one. */
+export function clampDock(width: number | null | undefined): number {
+  if (typeof width !== 'number' || !Number.isFinite(width)) return DOCK.default
+  return Math.round(Math.min(DOCK.max, Math.max(DOCK.min, width)))
+}
+
+/** Whether the column shows as the rail by the choice of the user. `folded` is that choice,
+ *  null before the user made one. `fitLayout` can fold it for space too. */
 export function isFolded(folded: boolean | null, windowWidth: number): boolean {
   if (windowWidth < PHONE) return true
   if (folded !== null) return folded
   return windowWidth < WIDE
+}
+
+/** Which side of the open project the user folded: the board side, the dock, or neither. */
+export type SideFold = 'board' | 'dock' | null
+
+export interface Fit {
+  /** The phone layout: the column takes no space and shows over the page from a button. */
+  phone: boolean
+  /** The column shows as the rail. */
+  folded: boolean
+  /** The column is the rail only because the window has no room for it. The choice of the
+   *  user stays as it is, and the column opens again when the window has the room. */
+  squeezed: boolean
+  /** The width that the column takes: its width, the rail, or 0 on a phone. */
+  column: number
+  /** The width of the dock on the screen. It is less than the saved width when the window has
+   *  no room for the saved width. */
+  dock: number
+  /** The widest the column and the dock can drag to now, so that a drag cannot cover the
+   *  board side. */
+  columnMax: number
+  dockMax: number
+}
+
+/** How the column, the board side and the dock share the width of the window. Each keeps its
+ *  saved width while the window has the room. When it does not, the column folds to its rail
+ *  first, then the dock gets narrower, down to its minimum. The board side keeps BOARD_MIN. */
+export function fitLayout(input: {
+  windowWidth: number
+  columnWidth: number | null
+  columnFolded: boolean | null
+  dockWidth: number | null
+  /** The side of the open project that the user folded. */
+  side?: SideFold
+  /** With no project the column shows its empty state, never the rail. */
+  hasProjects?: boolean
+}): Fit {
+  const w = input.windowWidth
+  const col = clampWidth(input.columnWidth)
+  const saved = clampDock(input.dockWidth)
+  const side = input.side ?? null
+  // With no project the phone shows the column with its empty state, as the desktop does.
+  if (w < PHONE) {
+    const none = input.hasProjects === false
+    return { phone: true, folded: !none, squeezed: false, column: none ? col : 0, dock: saved, columnMax: col, dockMax: saved }
+  }
+  // The space that the project needs beside the column: a folded side is a thin rail; with the
+  // board side folded, the dock takes the rest of the width.
+  const board = side === 'board' ? FOLDED_SIDE : BOARD_MIN
+  const dockNeed = side === 'dock' ? FOLDED_SIDE : side === 'board' ? DOCK.min : saved
+  const chosen = input.hasProjects === false ? false : isFolded(input.columnFolded, w)
+  const squeezed = !chosen && input.hasProjects !== false && col + board + dockNeed > w
+  const folded = chosen || squeezed
+  const column = folded ? RAIL : col
+  const room = w - column - board
+  const dock = side ? saved : Math.max(DOCK.min, Math.min(saved, room))
+  return {
+    phone: false,
+    folded,
+    squeezed,
+    column,
+    dock,
+    columnMax: Math.max(WIDTH.min, Math.min(WIDTH.max, w - board - (side ? dockNeed : dock))),
+    dockMax: Math.max(DOCK.min, Math.min(DOCK.max, room)),
+  }
+}
+
+/** The dock width to save when the user opens a column that the window squeezed to the rail:
+ *  the widest dock beside the open column. Null when even the narrowest dock leaves no room. */
+export function dockForOpenColumn(windowWidth: number, columnWidth: number | null, dockWidth: number | null): number | null {
+  const room = windowWidth - clampWidth(columnWidth) - BOARD_MIN
+  if (room < DOCK.min) return null
+  return Math.min(clampDock(dockWidth), room)
 }
 
 /** The 3 numbers of the answers, for all projects that have them. Null when no project has
@@ -233,6 +319,45 @@ export function answersOf(states: ProjectState[]): {
     questions: all.reduce((n, a) => n + a.questions, 0),
     median: medians.length ? (lo === hi ? `${lo} min` : `${lo}-${hi} min`) : null,
   }
+}
+
+// ─────────────────────────────────────────── decided without you
+
+export interface DecidedRow {
+  project: Project
+  decision: Decided
+  /** Unique over all projects: the project id and the question number. */
+  key: string
+}
+
+/** The choices that agents took without the user and that the user did not see or reverse
+ *  yet, over all projects, the newest first. Two at the same time keep the order of the list. */
+export function decidedRows(projects: Project[], states: Record<string, ProjectState>): DecidedRow[] {
+  const out: (DecidedRow & { order: number })[] = []
+  projects.forEach((project, order) => {
+    for (const decision of states[project.id]?.decided ?? []) {
+      if (decision.seen || decision.reversed) continue
+      out.push({ project, decision, key: `${project.id}:${decision.n}`, order })
+    }
+  })
+  const time = (r: DecidedRow): number => Date.parse(r.decision.decidedAt) || 0
+  return out
+    .sort((a, b) => time(b) - time(a) || a.order - b.order || b.decision.n - a.decision.n)
+    .map(({ order: _order, ...row }) => row)
+}
+
+/** The words that the user can say to the agent of the project to reverse a choice. The user
+ *  can change them before the app records them. */
+export function reverseWords(d: Decided): string {
+  const how = d.undo.trim().replace(/[.\s]+$/, '')
+  const question = d.question.trim().replace(/[?.\s]+$/, '')
+  return `Reverse the choice on "${question}" (${d.item}): ${how}.`
+}
+
+/** The short time of a decision, for example "40 min ago" or "2 days ago". */
+export function decidedAge(d: Decided, now: number): string {
+  const age = shortAge(d.decidedAt, now)
+  return !age ? '' : age === 'now' ? 'just now' : `${age} ago`
 }
 
 // ─────────────────────────────────────────── keys
