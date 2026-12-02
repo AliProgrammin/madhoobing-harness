@@ -453,6 +453,38 @@ commands:
 that a new one on the same topic replaces, or with `retire` for one that is no longer true. Do
 not merge unrelated decisions to free a line.
 
+### What to save, and what not
+
+Save:
+
+- a correction of the user, on the second time (`--type correction`)
+- a preference of the user (`--type preference`)
+- a decision that the code does not show (`--type decision`, the default)
+- a rule that a test proved (`--type rule`)
+- a pointer to outside information (`--type pointer`)
+
+Do not save:
+
+- what the code or git records
+- release notes
+- one-time state
+- a single case: save the rule
+- a procedure with steps: that is a skill
+
+### Type, check date and age
+
+```
+./factory memory add "<title>" "<text>" --type rule                 the kind of fact
+./factory memory add "<title>" "<text>" --check-on 2027-03-01       a fact that can go out of date
+```
+
+The index line of each type other than `decision` ends with `[<type>]`. `add` warns when a live
+line has a similar title and names its id. It still writes: open the named line, then keep one
+of the two with `supersede` or `retire`. `show` records the date of use. `list` marks a line that
+is at or past its check date, and a line that no session opened for 30 days. The limit warning
+names at most 5 such lines as candidates to leave. The CLI only names them. Open each one, and
+retire it only when it is no longer true.
+
 `add` and `supersede` list the open tickets that name the main words of the new title. A decision
 that removes something cancels the tickets that build it. Cancel or change each listed ticket
 before other work, with the reason in the ticket. After a compaction the
