@@ -6,7 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import assert from 'node:assert/strict'
-import { openProject } from './_open.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'harness-milestone-'))
@@ -39,7 +38,7 @@ let browser
 const port = 9000 + Math.floor(Math.random() * 1000)
 const base = `http://127.0.0.1:${port}`
 const server = spawn(process.execPath, ['out/server/index.mjs', '--projects', temp, '--port', String(port)], {
-  cwd: root, env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: userData }, stdio: ['ignore', 'pipe', 'pipe'],
+  cwd: root, env: { ...process.env, HARNESS_USER_DATA: userData }, stdio: ['ignore', 'pipe', 'pipe'],
 })
 try {
   await new Promise((resolve, reject) => {
@@ -56,7 +55,9 @@ try {
   await page.goto(base)
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await openProject(page, 'milestone-probe')
+  const lane = page.locator('.lane').filter({ hasText: 'milestone-probe' })
+  await lane.locator('.lane-head').click()
+  await lane.getByRole('button', { name: 'Open project', exact: true }).click()
   const choose = async (...ids) => {
     const picker = page.locator('.milestone-picker')
     if (!(await picker.getAttribute('open') !== null)) await picker.locator('summary').click()

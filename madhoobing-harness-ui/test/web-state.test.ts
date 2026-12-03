@@ -10,32 +10,12 @@ const snapshot = (status = 'in-review'): ProjectState => ({
   panes: [], agent: 'unknown', handy: { notes: [], source: '.factory/verify.md', hasCredentials: false }, gates: true,
 } as ProjectState)
 beforeEach(() => {
-  useStore.setState({ projects: [project], states: {}, attention: [], openId: null })
+  useStore.setState({ projects: [project], states: {}, attention: [] })
   window.harness = {
     projects: { list: vi.fn(async () => ({ ok: true, data: [project] })), behind: vi.fn(async () => ({ ok: true, data: {} })) },
     project: { state: vi.fn(async () => ({ ok: true, data: snapshot() })), attention: vi.fn(async () => ({ ok: true, data: [] })) },
     herdr: { status: vi.fn(async () => ({ ok: true, data: { running: true, installed: true } })), panes: vi.fn(async () => ({ ok: true, data: {} })) },
-    layout: {
-      get: vi.fn(async () => ({ ok: true, data: { columnWidth: null, columnFolded: null, lastProject: null } })),
-      set: vi.fn(async () => ({ ok: true, data: {} })),
-    },
   } as any
-})
-it('opens the last project at the start, and the first project when the last one is gone', async () => {
-  const two = { ...project, id: 'two', name: 'Two', path: '/two' }
-  vi.mocked(window.harness.projects.list).mockResolvedValue({ ok: true, data: [project, two] })
-  vi.mocked(window.harness.layout.get).mockResolvedValue({ ok: true, data: { columnWidth: null, columnFolded: null, lastProject: 'two' } })
-  await useStore.getState().load()
-  expect(useStore.getState().openId).toBe('two')
-  useStore.setState({ openId: null })
-  vi.mocked(window.harness.layout.get).mockResolvedValue({ ok: true, data: { columnWidth: null, columnFolded: null, lastProject: 'gone' } })
-  await useStore.getState().load()
-  expect(useStore.getState().openId).toBe('one')
-})
-it('keeps the last project in the layout when a project opens', async () => {
-  await useStore.getState().open('one')
-  expect(window.harness.layout.set).toHaveBeenCalledWith({ lastProject: 'one' })
-  expect(useStore.getState().layout.lastProject).toBe('one')
 })
 afterEach(() => vi.restoreAllMocks())
 it('coalesces overlapping refreshes and reads again for a change during the read', async () => {

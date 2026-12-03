@@ -7,8 +7,6 @@ import { useStore } from '../store'
 import { Icon } from '../icons'
 import type { AgentState, Project } from '@shared/types'
 import type { Fold } from '../fold'
-import { useFit } from '../fit'
-import { DOCK } from '../column'
 import { wheelReport, wheelReports } from '@shared/terminal-wheel'
 
 const DOT: Record<AgentState, string> = {
@@ -64,6 +62,15 @@ function themeColors(): Record<string, string> {
   }
 }
 
+/** The dock is a real terminal running this project's herdr session. Anything you could
+ *  do in a terminal - arrow keys, a trust prompt, ctrl-c - works here, because it is one. */
+/** herdr draws a status bar and its own chrome, so a narrow dock wraps it. Remembered
+ *  per machine, because how wide you want the terminal is a preference, not a default. */
+function storedWidth(): number {
+  const saved = Number(localStorage.getItem('dockWidth'))
+  return saved >= 360 && saved <= 1100 ? saved : 560
+}
+
 /** Each image in a paste or a drop becomes a file in the project, and its path is typed into
  *  the terminal with a space after it, in the order the files came. A file that is not an
  *  image is left to whatever else handles the event. */
@@ -82,8 +89,6 @@ async function pasteImages(projectId: string, files: FileList): Promise<void> {
   }
 }
 
-/** The dock is a real terminal running this project's herdr session. Anything you could
- *  do in a terminal - arrow keys, a trust prompt, ctrl-c - works here, because it is one. */
 export function Dock({
   project,
   fold,
@@ -93,11 +98,8 @@ export function Dock({
   fold: Fold
   setFold: (fold: Fold) => void
 }): React.JSX.Element {
-  const { states, herdrInstalled, warn, herdrSidebarHidden, setHerdrSidebar, terminalEpoch } = useStore()
-  // The saved width is in the store; a narrow window shows less of it (column.ts, fitLayout).
-  const fit = useFit()
-  const [drag, setDrag] = useState<number | null>(null)
-  const width = drag ?? fit.dock
+  const { states, herdrInstalled, warn } = useStore()
+  const [width, setWidth] = useState(storedWidth)
   const state = states[project.id]
   const panes = state?.panes ?? []
   const host = useRef<HTMLDivElement>(null)
@@ -153,12 +155,6 @@ export function Dock({
       // Nothing is replayed: the main process asks herdr to redraw instead, so what lands
       // here is one clean frame of the session as it stands.
       terminal.focus()
-      // The first terminal after the setting came in changed herdr's config: say so once.
-      if (res.data.sidebarHidden)
-        useStore.getState().say('The herdr sidebar is hidden: the projects column shows your projects', {
-          label: 'Show it',
-          run: () => void useStore.getState().setHerdrSidebar(false),
-        })
     })
 
     terminal.onData((data) => void window.harness.terminal.write(project.id, data))
@@ -222,7 +218,7 @@ export function Dock({
       terminal.dispose()
       term.current = null
     }
-  }, [project.id, herdrInstalled, warn, terminalEpoch])
+  }, [project.id, herdrInstalled, warn])
 
   // The palette can change under the terminal; repaint it rather than leave it mismatched.
   useEffect(() => {
@@ -235,29 +231,26 @@ export function Dock({
 
   const rollup = state?.agent ?? 'unknown'
 
-  // Dragging the edge resizes; the terminal refits itself through its ResizeObserver. The drag
-  // stops where the board side keeps its minimum width, so a drag cannot cover the tabs.
+  // Dragging the edge resizes; the terminal refits itself through its ResizeObserver.
   const startDrag = (e: React.MouseEvent): void => {
     e.preventDefault()
     const startX = e.clientX
     const startWidth = width
-    const max = fit.dockMax
-    let last = startWidth
     const move = (ev: MouseEvent): void => {
-      last = Math.round(Math.min(max, Math.max(DOCK.min, startWidth + (startX - ev.clientX))))
-      setDrag(last)
+      const next = Math.min(1100, Math.max(360, startWidth + (startX - ev.clientX)))
+      setWidth(next)
     }
     const up = (): void => {
       window.removeEventListener('mousemove', move)
       window.removeEventListener('mouseup', up)
-      document.body.style.cursor = ''
-      setDrag(null)
-      useStore.getState().setDockWidth(last)
     }
-    document.body.style.cursor = 'col-resize'
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', up)
   }
+
+  useEffect(() => {
+    localStorage.setItem('dockWidth', String(width))
+  }, [width])
 
   return (
     // A folded dock stays mounted and only hides: unmounting it would close the terminal,
@@ -282,20 +275,6 @@ export function Dock({
             {p.title}
           </span>
         ))}
-        <button
-          className="iconbtn fold-btn"
-          role="switch"
-          aria-checked={!herdrSidebarHidden}
-          aria-label="Show the herdr sidebar"
-          title={
-            herdrSidebarHidden
-              ? "herdr's sidebar is hidden: the projects column shows your projects. Click to show it. This changes herdr's config.toml, and Harness keeps a backup."
-              : "herdr's sidebar shows. Click to start the terminal with it hidden. This changes herdr's config.toml, and Harness keeps a backup."
-          }
-          onClick={() => void setHerdrSidebar(!herdrSidebarHidden)}
-        >
-          <Icon name="side" size={14} />
-        </button>
         <button className="iconbtn fold-btn" title="Fold the terminal" onClick={() => setFold('dock')}>
           <Icon name="foldr" size={14} />
         </button>

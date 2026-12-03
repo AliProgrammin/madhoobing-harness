@@ -4,7 +4,6 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
-import { closeApp, newProjectButton, rowMenu, waitForApp } from './_open.mjs'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
 const ROOT = process.cwd()
@@ -25,7 +24,7 @@ const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS
 const page = await app.firstWindow()
 page.on('pageerror', (e) => console.log('RENDERER ERROR:', e.message))
 app.process().stderr?.on('data', (d) => process.stdout.write('MAIN-ERR: ' + d))
-await waitForApp(page)
+await page.waitForSelector('.lane', { timeout: 15000 })
 await page.waitForTimeout(800)
 
 /* ── the default for new projects ─────────────────────────────────────── */
@@ -46,7 +45,7 @@ await page.keyboard.press('Escape')
 await page.waitForTimeout(300)
 
 // And it is what the new-project dialog opens with.
-await newProjectButton(page).click()
+await page.click('.topbar .btn-primary')
 await page.waitForSelector('[aria-label="New project"]')
 await page.waitForTimeout(500)
 check('a new project starts from that default', await page.locator('[aria-label="New project"] .pick:has-text("unslop") input').isChecked())
@@ -55,7 +54,9 @@ await page.waitForTimeout(300)
 
 /* ── one project's own skills ─────────────────────────────────────────── */
 check('the project starts without the optional skill', !/## Unslop/.test(await agreement()))
-await rowMenu(page, 'skills-probe', 'Skills')
+if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
+await page.waitForSelector('.drawer-actions', { timeout: 5000 })
+await page.locator('.drawer-actions .btn:has-text("Skills")').click()
 await page.waitForSelector('.palette[aria-label="Skills"]', { timeout: 5000 })
 const projText = await page.locator('.palette[aria-label="Skills"]').innerText()
 console.log('PROJECT DIALOG:', JSON.stringify(projText.slice(0, 300)))
@@ -65,19 +66,18 @@ try {
 } catch {
   console.log('NO PICKS:', (await page.locator('.palette[aria-label="Skills"]').innerHTML()).slice(0, 400))
 }
-check('the menu of the project row opens this project’s skills', /Skills in this project/.test(projText))
+check('the drawer opens this project’s skills', /Skills in this project/.test(projText))
 
 // The review gates are an ordinary optional skill now: off in a new project, and a
-// checkbox rather than a greyed-out "on to start" row. A skill the agreement leans on
-// (grilling, the first step of the loop) is not a choice, so it sits with the fixtures.
-// simple-english was the example here until harness v58 made it optional.
+// checkbox rather than a greyed-out "on to start" row. How the agent writes is not a
+// choice, so it sits with the fixtures.
 const gateBox = page.locator('.palette[aria-label="Skills"] .pick:has-text("review-gates") input')
 check('review-gates is a plain checkbox', (await gateBox.count()) === 1)
 check('and a new project starts with it off', !(await gateBox.isChecked().catch(() => true)))
 const fixedText = await page.locator('.palette[aria-label="Skills"]').innerText()
 const alwaysOn = fixedText.split(/always on/i)[1] || ''
-check('grilling is always on, not a choice', /grilling/.test(alwaysOn), alwaysOn.slice(0, 80).replace(/\n/g, ' '))
-check('and it is not a checkbox', !(await page.locator('.palette[aria-label="Skills"] .pick:has-text("grilling") input').count()))
+check('simple-english is always on, not a choice', /simple-english/.test(alwaysOn), alwaysOn.slice(0, 80).replace(/\n/g, ' '))
+check('and it is not a checkbox', !(await page.locator('.palette[aria-label="Skills"] .pick:has-text("simple-english") input').count()))
 await page.locator('.palette[aria-label="Skills"] .pick:has-text("unslop") input').click()
 await page.waitForSelector('.palette[aria-label="Skills"] .pick:has-text("unslop") input:checked', { timeout: 20000 })
 await page.screenshot({ path: '../.factory/artifacts/e2e/28-skill-project.png' })
@@ -93,7 +93,7 @@ await page.waitForTimeout(800)
 const off = await agreement()
 check('unticking takes the folder away', !(await fs.stat(path.join(project, '.claude/skills/unslop')).catch(() => null)))
 check('and takes its words with it', !/## Unslop/.test(off) && !/`unslop`/.test(off))
-check('while the rest of the agreement stands', /`grilling`/.test(off) && /# Working Agreement/.test(off))
+check('while the rest of the agreement stands', /`grill`/.test(off) && /# Working Agreement/.test(off))
 
 /* ── drift: the project's own words still teaching a retired tool ────────── */
 // The agreement is rewritten when a skill goes. A README step is not, and a README step is
@@ -106,7 +106,8 @@ execFileSync('git', ['add', '-A'], { cwd: project })
 
 await page.keyboard.press('Escape')
 await page.waitForTimeout(400)
-await rowMenu(page, 'skills-probe', 'Skills')
+if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
+await page.locator('.drawer-actions .btn:has-text("Skills")').click()
 await page.waitForSelector('.palette[aria-label="Skills"] textarea', { timeout: 20000 }).catch(() => {})
 
 const panel = await page.locator('.palette[aria-label="Skills"]').innerText()
@@ -125,7 +126,8 @@ await page.locator('.palette[aria-label="Skills"] button:has-text("Dismiss")').c
 await page.waitForTimeout(300)
 check('and dismisses', !(await page.locator('.palette[aria-label="Skills"] textarea').count()))
 
-await closeApp(app)
+await app.close().catch(() => {})
+try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
 await stopSession(project)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(home, { recursive: true, force: true })

@@ -9,7 +9,6 @@ import { WebSocketServer } from 'ws'
 import { promises as fs } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
-import { newProjectButton, openProject, projectRow, showColumn, waitForApp } from './_open.mjs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -68,7 +67,7 @@ await fs.mkdir(SHOTS, { recursive: true })
 execFileSync('npm', ['run', 'build:web'], { cwd: ROOT, stdio: 'ignore' })
 const server = spawn(process.execPath, ['out/server/index.mjs', '--projects', projects, '--port', String(PORT), '--content-port', String(CONTENT_PORT), '--preview-port', String(PREVIEW_PORT), '--trust-proxy'], {
   cwd: ROOT,
-  env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: userData },
+  env: { ...process.env, HARNESS_USER_DATA: userData },
   stdio: ['ignore', 'pipe', 'pipe'],
 })
 let serverLog = ''
@@ -237,18 +236,23 @@ await page.waitForURL(/\/login$/, { timeout: 10_000 })
 await shot('29-web-login')
 await page.fill('input[name="password"]', PASSWORD)
 await page.click('button[type="submit"]')
-await waitForApp(page, { timeout: 15_000 })
+await page.waitForSelector('.lane', { timeout: 15_000 })
 check('the browser signs in through /login and reaches the board', new URL(page.url()).pathname === '/', page.url())
-// The app opens on the project, so wait for its board.
-await page.waitForSelector('.pj .card', { timeout: 20_000 }).catch(() => {})
+await page
+  .waitForFunction(
+    () => [...document.querySelectorAll('.lane-app')].some((e) => !/^0 tickets/.test(e.textContent || '')),
+    { timeout: 20_000 },
+  )
+  .catch(() => {})
 await page.waitForTimeout(400)
 await shot('30-web-dashboard')
 const platform = await page.evaluate(() => document.documentElement.dataset.platform)
 check('the page runs the web bridge', platform === 'web', `platform ${platform}`)
-const listed = await page.locator('.pcol .pi .pi-name').allInnerTexts()
-check('the project list is the folder', listed.length === 1 && listed[0].trim() === 'web-alpha', listed.join(', '))
+check('the project list is the folder', (await page.locator('.lane').count()) === 1 && (await page.locator('.lane').innerText()).includes('web-alpha'))
 
-await openProject(page, 'web-alpha', { timeout: 5000 })
+await page.click('.lane-head')
+await page.click('.drawer-actions .btn-primary')
+await page.waitForSelector('.pj', { timeout: 5000 })
 await page.waitForSelector('.card', { timeout: 5000 })
 const cardText = await page.locator('.card').first().innerText()
 check('the board shows the ticket', cardText.includes('Paint the door'), `${ticketId}: ${cardText.split('\n')[0]}`)
@@ -332,32 +336,34 @@ check('and its path is typed into the terminal', (await shown()).replace(/[\s│
 await page.keyboard.press('Control+U')
 
 // a new project, in the one folder, with no dialog
-await newProjectButton(page).click()
-await page.waitForSelector('[role="dialog"][aria-label="New project"]')
-check('no folder is asked for', (await page.locator('[role="dialog"][aria-label="New project"] .btn:has-text("Browse")').count()) === 0)
-await page.fill('[role="dialog"][aria-label="New project"] input:not([type="checkbox"])', 'web-beta')
+await page.click('header .btn-primary')
+await page.waitForSelector('[aria-label="New project"]')
+check('no folder is asked for', (await page.locator('[aria-label="New project"] .btn:has-text("Browse")').count()) === 0)
+await page.fill('[aria-label="New project"] input:not([type="checkbox"])', 'web-beta')
 await page.click('.btn-primary:has-text("Create project")')
 // Creating installs the project's dependencies, so this is the slow step of the run.
-await page.waitForSelector('[role="dialog"][aria-label="New project"]', { state: 'detached', timeout: 180_000 })
+await page.waitForSelector('[aria-label="New project"]', { state: 'detached', timeout: 180_000 })
 await page.waitForFunction(() => document.querySelector('.topbar')?.textContent?.includes('web-beta'), { timeout: 10_000 })
 const made = await fs.stat(path.join(projects, 'web-beta', '.factory', 'tickets', 'todo')).then(() => true, () => false)
 check('a new project is created in the folder', made, path.join(projects, 'web-beta'))
 await shot('35-web-created')
 
 // a repository cloned into the same folder
-await newProjectButton(page).click()
-await page.waitForSelector('[role="dialog"][aria-label="New project"]')
-await page.click('[role="dialog"][aria-label="New project"] .seg button:has-text("Clone a repository")')
-await page.fill('[role="dialog"][aria-label="New project"] input:not([type="checkbox"])', `file://${gamma}`)
+await page.click('header .btn-primary')
+await page.waitForSelector('[aria-label="New project"]')
+await page.click('[aria-label="New project"] .seg button:has-text("Clone a repository")')
+await page.fill('[aria-label="New project"] input:not([type="checkbox"])', `file://${gamma}`)
 await page.click('.btn-primary:has-text("Clone it")')
-await page.waitForSelector('[role="dialog"][aria-label="New project"]', { state: 'detached', timeout: 60_000 })
+await page.waitForSelector('[aria-label="New project"]', { state: 'detached', timeout: 60_000 })
 await page.waitForFunction(() => document.querySelector('.topbar')?.textContent?.includes('web-gamma'), { timeout: 10_000 })
 const cloned = await fs.stat(path.join(projects, 'web-gamma', '.git')).then(() => true, () => false)
 check('a git url is cloned into the folder', cloned, path.join(projects, 'web-gamma'))
 
-await page.waitForFunction(() => document.querySelectorAll('.pcol .pi').length >= 3, { timeout: 10_000 }).catch(() => {})
-const projectRows = await page.locator('.pcol .pi').count()
-check('the list shows every project in the folder', projectRows === 3, `${projectRows} rows`)
+await page.click('[aria-label="All projects"]')
+await page.waitForSelector('.dash', { timeout: 5000 })
+await page.waitForFunction(() => document.querySelectorAll('.lane').length >= 3, { timeout: 10_000 }).catch(() => {})
+const lanes = await page.locator('.lane').count()
+check('the list shows every project in the folder', lanes === 3, `${lanes} lanes`)
 await shot('36-web-three')
 
 /* ── the phone ─────────────────────────────────────────────────────────── */
@@ -371,28 +377,20 @@ const seen = (sel) => page.locator(sel).first().isVisible()
 await page.setViewportSize({ width: 390, height: 844 })
 await page.waitForTimeout(300)
 check('at 390 wide the home page does not scroll sideways', await fits(), `${await page.evaluate(() => document.documentElement.scrollWidth)}px wide`)
-// At this width the column takes no width. The button in the top bar shows it over the page.
-const colWidth = (await page.locator('.pcol').boundingBox())?.width ?? -1
-check('at 390 wide the projects column takes no width, and a button in the top bar shows it', (await page.locator('.pcol[data-mode="phone"]').count()) === 1 && colWidth === 0 && (await page.locator('.tb-col').isVisible()), `column ${colWidth}px`)
-await showColumn(page)
-const drawerBox = await page.locator('.pcol-over .colp').boundingBox()
-check('the column shows over the page and fits the phone', drawerBox && drawerBox.x >= 0 && drawerBox.x + drawerBox.width <= 390 && (await fits()), drawerBox ? `x ${drawerBox.x} width ${drawerBox.width}` : 'not shown')
-await projectRow(page, 'web-alpha').hover()
-await projectRow(page, 'web-alpha').locator('.pi-more').click()
-await page.waitForSelector('.pmenu', { timeout: 3000 })
-check('the menu of a project prints no folder and offers no Copy for one', !(await printsFolder()) && (await page.locator('.pmenu .pmi', { hasText: 'Copy the path' }).count()) === 0)
-await page.keyboard.press('Escape')
-await page.mouse.move(300, 600)
+// The lane may still be open from the desktop pass above; a click then would close it.
+const lane = page.locator('.lane:has-text("web-alpha")')
+if ((await lane.getAttribute('data-open')) !== 'true') await lane.locator('.lane-head').click()
+await lane.locator('.lane-drawer').waitFor()
+check('the open lane prints no folder and offers no Copy for one', !(await printsFolder()) && (await page.locator('.lane-drawer .pathrow').count()) === 0 && (await page.locator('.lane-path').count()) === 0)
 await shot('37-phone-home')
-await showColumn(page)
-await newProjectButton(page).click()
-await page.waitForSelector('[role="dialog"][aria-label="New project"]')
-const dialog = await page.locator('[role="dialog"][aria-label="New project"]').boundingBox()
+await page.click('header .btn-primary')
+await page.waitForSelector('[aria-label="New project"]')
+const dialog = await page.locator('[aria-label="New project"]').boundingBox()
 check('the New project dialog fits the phone', dialog.x >= 0 && dialog.x + dialog.width <= 390 && (await fits()), `x ${Math.round(dialog.x)} width ${Math.round(dialog.width)}`)
 await shot('38-phone-new')
 await page.keyboard.press('Escape')
-await page.waitForSelector('[role="dialog"][aria-label="New project"]', { state: 'detached' })
-await openProject(page, 'web-alpha', { timeout: 5000 })
+await page.waitForSelector('[aria-label="New project"]', { state: 'detached' })
+await page.click('.drawer-actions .btn-primary')
 await page.waitForSelector('.pj .card', { timeout: 5000 })
 await page.waitForTimeout(300)
 check('in a project the board shows and the dock is hidden', (await seen('.board')) && !(await seen('.dock')) && (await fits()))
@@ -402,10 +400,7 @@ await page.click('.tab-dock')
 await page.waitForSelector('.dock .xterm', { timeout: 10_000 })
 await page.waitForTimeout(500)
 const dockBox = await page.locator('.dock').boundingBox()
-// On a phone the projects column takes no width: the dock takes all of it.
 check('Terminal shows the dock at the full width and hides the board', !(await seen('.board')) && dockBox.x === 0 && dockBox.width === 390 && (await fits()), `x ${dockBox.x} width ${dockBox.width}`)
-// The panel that does not fit is named with its width, so a failure says how far it goes.
-const overflow = () => page.evaluate(() => document.documentElement.scrollWidth)
 await shot('40-phone-dock')
 await page.click('.tab:has-text("Board")')
 await page.waitForTimeout(300)
@@ -415,10 +410,11 @@ for (const name of ['Files', 'Artifacts', 'Browser']) {
   await page.waitForTimeout(500)
   if (name === 'Files') await page.locator('.tnode', { hasText: 'AGENTS.md' }).first().click()
   await page.waitForTimeout(300)
-  check(`the ${name} panel fits the phone`, await fits(), `${await overflow()}px wide`)
-  if (!(await fits())) await shot(`41-phone-${name.toLowerCase()}-too-wide`)
+  check(`the ${name} panel fits the phone`, await fits())
 }
 await shot('41-phone-browser')
+await page.click('[aria-label="All projects"]')
+await page.waitForSelector('.dash', { timeout: 5000 })
 await page.setViewportSize({ width: 1440, height: 920 })
 await page.waitForTimeout(300)
 

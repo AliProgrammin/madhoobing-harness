@@ -12,7 +12,6 @@ import { execFileSync } from 'node:child_process'
 import http from 'node:http'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 import { makeFixture, removeFixture } from './_fixture.mjs'
-import { closeApp, openProject } from './_open.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const SHOTS = path.join(ROOT, '.factory', 'artifacts')
@@ -47,7 +46,8 @@ let closed = false
 const shutdown = async () => {
   if (closed) return
   closed = true
-  await closeApp(app)
+  await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 3000))])
+  try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
   server.close()
   // The app names the fixture's herdr session `h-<name>-<hash>`; stop that one by its name.
   const sessions = path.join(os.homedir(), '.config/herdr/sessions')
@@ -61,7 +61,10 @@ const shutdown = async () => {
 process.on('unhandledRejection', async (e) => { console.error(e); await shutdown(); process.exit(1) })
 
 const page = await app.firstWindow()
-await openProject(page)
+await page.waitForSelector('.lane', { timeout: 15000 })
+await page.waitForTimeout(800)
+await page.click('.lane-head')
+await page.click('.drawer-actions .btn-primary')
 await page.waitForSelector('.pj')
 await page.click('.tab:has-text("Browser")')
 await page.waitForTimeout(800)

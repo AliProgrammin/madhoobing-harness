@@ -1,12 +1,11 @@
 // The ticket modal shows the evidence that proves the ticket. A ticket with a screenshot, a
-// recording and a report attached by the CLI lists the three, marks the ones git ignores
+// recording and a report attached by the CLI lists the three, marks the one git ignores
 // "(local only)", and opens each one over the ticket: the image, the video, the rendered
 // report. Escape closes the proof first and the ticket second.
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
-import { closeApp, openProject } from './_open.mjs'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
 const ROOT = process.cwd()
@@ -16,7 +15,7 @@ const home = await fs.mkdtemp(path.join(os.tmpdir(), 'eh-'))
 const id = (p) => crypto.createHash('sha1').update(p).digest('hex').slice(0, 10)
 
 // One project, one ticket, three kinds of proof attached the way an agent attaches them.
-// The template ignores .factory/**/*.png and *.webm, so the screenshot and the recording are local only.
+// The template ignores .factory/**/*.png, so the screenshot is the local-only one.
 const dir = path.join(home, 'evidence-probe')
 execFileSync('node', [CLI, 'create', dir], { stdio: 'ignore' })
 execFileSync('git', ['init', '-q'], { cwd: dir })
@@ -45,7 +44,12 @@ const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS
 const page = await app.firstWindow()
 page.on('pageerror', (e) => console.log('RENDERER ERROR:', e.message))
 app.process().stderr?.on('data', (d) => process.stdout.write('MAIN-ERR: ' + d))
-await openProject(page, 'evidence-probe')
+await page.waitForSelector('.lane', { timeout: 15000 })
+await page.waitForTimeout(800)
+const lane = page.locator('.lane:has-text("evidence-probe")')
+if (!(await lane.locator('.drawer-actions').count())) await lane.locator('.lane-head').click()
+await lane.locator('.drawer-actions .btn:has-text("Open project")').click()
+await page.waitForSelector('.pj', { timeout: 5000 })
 
 /* ── the ticket lists its evidence ────────────────────────────────────── */
 await page.locator('.card:has-text("Evidence probe")').click()
@@ -57,11 +61,9 @@ for (const file of ['F001-form.png', 'F001-walk.webm', 'verify-F001.md'])
   check(`it names ${file}`, listed.includes(`.factory/artifacts/${file}`))
 check('each row carries its date', (await rows.locator('.mono.dim3').allInnerTexts()).every((t) => /^\d{4}-\d{2}-\d{2}$/.test(t)))
 check('and what the file shows', /the form after submit/.test(listed) && /the walkthrough/.test(listed) && /blind verification/.test(listed))
-// The template ignores .factory/**/*.png and *.webm, so the report is the one tracked file.
-const marked = (await rows.filter({ hasText: '(local only)' }).allInnerTexts()).join('\n')
-check('only the ignored files are marked (local only)',
-  (await rows.filter({ hasText: '(local only)' }).count()) === 2 &&
-  /F001-form\.png/.test(marked) && /F001-walk\.webm/.test(marked) && !/verify-F001\.md/.test(marked))
+check('only the ignored file is marked (local only)',
+  (await rows.filter({ hasText: '(local only)' }).count()) === 1 &&
+  /F001-form\.png/.test(await rows.filter({ hasText: '(local only)' }).innerText()))
 check('the raw section is not printed a second time', !/## Evidence/.test(await page.locator(`${SHEET} pre`).innerText()))
 await page.screenshot({ path: '../.factory/artifacts/e2e/34-ticket-evidence.png' })
 
@@ -78,7 +80,7 @@ check('Escape closes the proof and keeps the ticket open', (await page.locator(S
 await rows.nth(1).locator('.evidence-path').click()
 await page.waitForSelector(`${PROOF} video`, { timeout: 5000 })
 check('the webm opens as a video', /F001-walk\.webm$/.test(await page.locator(`${PROOF} video`).getAttribute('src')))
-check('the ignored video carries the mark too', /\(local only\)/.test(await page.locator(`${PROOF} .pal-input`).innerText()))
+check('a tracked file carries no mark', !/\(local only\)/.test(await page.locator(`${PROOF} .pal-input`).innerText()))
 await page.keyboard.press('Escape')
 await page.waitForSelector(`${PROOF}`, { state: 'detached', timeout: 3000 })
 
@@ -86,7 +88,6 @@ await page.waitForSelector(`${PROOF}`, { state: 'detached', timeout: 3000 })
 await rows.nth(2).locator('.evidence-path').click()
 await page.waitForSelector(`${PROOF} .doc`, { timeout: 5000 })
 check('the md opens rendered', (await page.locator(`${PROOF} .doc h1`).innerText()) === 'Verify F001' && /All green/.test(await page.locator(`${PROOF} .doc`).innerText()))
-check('a tracked file carries no mark', !/\(local only\)/.test(await page.locator(`${PROOF} .pal-input`).innerText()))
 await page.screenshot({ path: '../.factory/artifacts/e2e/35-ticket-evidence-report.png' })
 await page.keyboard.press('Escape')
 await page.waitForSelector(`${PROOF}`, { state: 'detached', timeout: 3000 })
@@ -103,7 +104,8 @@ await page.waitForTimeout(600)
 check('a ticket without evidence shows no section', (await page.locator(`${SHEET} .evidence`).count()) === 0)
 await page.keyboard.press('Escape')
 
-await closeApp(app)
+await app.close().catch(() => {})
+try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
 await stopSession(dir)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(home, { recursive: true, force: true })

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, type Tab } from '../store'
 import { Icon } from '../icons'
-import { keyLabels } from '../column'
-import { MAC, currentRows, openNext, openRow, toggleColumn } from './ProjectsColumn'
 
 interface Item {
   label: string
@@ -13,7 +11,7 @@ interface Item {
 }
 
 export function Palette(): React.JSX.Element {
-  const { projects, states, attention, behind, openId, herdrSidebarHidden, set, setHerdrSidebar, addProject, scanProjects, say, openFile } = useStore()
+  const { projects, openId, set, open, addProject, scanProjects, say, openFile } = useStore()
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
   const [files, setFiles] = useState<string[]>([])
@@ -31,13 +29,12 @@ export function Palette(): React.JSX.Element {
   }, [openId])
 
   const items = useMemo<Item[]>(() => {
-    const keys = keyLabels(MAC)
-    const list: Item[] = currentRows().map((row) => ({
-      label: row.project.name,
-      sub: row.key ? keys.project.replace('1-9', String(row.key)) : row.project.kind,
+    const list: Item[] = projects.map((p) => ({
+      label: p.name,
+      sub: p.kind,
       group: 'Projects',
-      color: row.project.color,
-      run: () => openRow(row),
+      color: p.color,
+      run: () => void open(p.id),
     }))
     if (openId)
       for (const [tab, label] of [
@@ -49,18 +46,8 @@ export function Palette(): React.JSX.Element {
       ] as [Tab, string][])
         list.push({ label, sub: 'this project', group: 'Go to', run: () => set('tab', tab) })
 
-    if (projects.length)
-      list.push(
-        { label: 'Next that needs you', sub: keys.next, group: 'Go to', run: openNext },
-        { label: 'Fold or open the projects column', sub: keys.fold, group: 'Do', run: toggleColumn },
-      )
     list.push(
-      {
-        label: herdrSidebarHidden ? 'Show the herdr sidebar in the terminal' : 'Hide the herdr sidebar in the terminal',
-        sub: 'herdr config',
-        group: 'Do',
-        run: () => void setHerdrSidebar(!herdrSidebarHidden),
-      },
+      { label: 'All projects', sub: 'dashboard', group: 'Go to', run: () => useStore.getState().close() },
       { label: 'Create a project…', sub: 'new, from a harness', group: 'Do', run: () => set('creating', true) },
       { label: 'Add a project…', sub: 'one that already exists', group: 'Do', run: () => void addProject() },
       { label: 'Scan a folder…', sub: 'add every project in it', group: 'Do', run: () => void scanProjects() },
@@ -77,7 +64,7 @@ export function Palette(): React.JSX.Element {
       },
     )
     return list
-  }, [projects, states, attention, behind, openId, herdrSidebarHidden, set, setHerdrSidebar, addProject, scanProjects, say])
+  }, [projects, openId, set, open, addProject, scanProjects, say])
 
   // A file matches by its name first, then by its path. Typing is what asks for files.
   const found = useMemo<Item[]>(() => {

@@ -1,22 +1,9 @@
 import { create } from 'zustand'
-import type { Attention, Behind, Layout, Project, ProjectState, WaitTarget } from '@shared/types'
+import type { Attention, Behind, Project, ProjectState, WaitTarget } from '@shared/types'
 import { attentionOf } from '../../shared/attention'
-import { DOCK, clampDock, rowsOf, startProject } from './column'
-import { unseen } from './ready'
-import { storedFold, storeFold, type Fold } from './fold'
-
-/** herdr draws a status bar and its own chrome, so a narrow dock wraps it. Remembered per
- *  machine, because how wide you want the terminal is a preference, not a default. */
-function storedDockWidth(): number {
-  try {
-    const saved = Number(localStorage.getItem('dockWidth'))
-    return saved >= DOCK.min && saved <= DOCK.max ? saved : DOCK.default
-  } catch {
-    return DOCK.default
-  }
-}
 
 export type Tab = 'board' | 'review' | 'artifacts' | 'files' | 'browser'
+export type View = 'lanes' | 'table' | 'board'
 
 interface State {
   projects: Project[]
@@ -37,22 +24,12 @@ interface State {
   reveal: string | null
   /** A finished agent and a ready feature also show a notification. */
   notifyFinished: boolean
-  /** The width and the fold of the projects column, and the last project open. */
-  layout: Layout
-  /** The saved width of the terminal dock. A narrow window shows less (column.ts, fitLayout). */
-  dockWidth: number
-  /** Which side of each project the user folded, by project id (fold.ts). */
-  folds: Record<string, Fold>
-  /** On a phone the projects column shows over the page while this is true. */
-  drawer: boolean
-  /** The app's terminals start with the sidebar of herdr hidden. */
-  herdrSidebarHidden: boolean
-  /** Goes up by one when the terminal must attach again, for example after a change of the
-   *  sidebar setting. An attach is a new client: the agents in the session keep running. */
-  terminalEpoch: number
+  view: View
+  filter: string | null
   milestoneFilters: Record<string, string[]>
   /** Last known browser URL per project, so switching projects restores the bar cleanly. */
   browserUrls: Record<string, string>
+  openLane: string | null
   palette: boolean
   creating: boolean
   /** Pages open in the default browser of the machine, not in the app's browser. */
@@ -72,16 +49,7 @@ interface State {
   load: () => Promise<void>
   refresh: (id: string) => Promise<void>
   open: (id: string, tab?: Tab) => Promise<void>
-  /** Change the layout on the screen and in preferences.json. */
-  setLayout: (change: Partial<Layout>) => void
-  /** Change the saved width of the dock, on the screen and in localStorage. */
-  setDockWidth: (width: number) => void
-  /** Fold a side of a project, or open it again. Kept per project in localStorage. */
-  setFold: (projectId: string, fold: Fold) => void
-  /** The fold of a project: the one set in this run, else the stored one. */
-  foldOf: (projectId: string) => Fold
-  /** Change the sidebar setting, then attach the terminal again so that it shows. */
-  setHerdrSidebar: (hide: boolean) => Promise<void>
+  close: () => void
   set: <K extends keyof State>(key: K, value: State[K]) => void
   say: (message: string, action?: ToastAction) => void
   /** A toast for a refusal or an error. */
@@ -129,14 +97,11 @@ export const useStore = create<State>((set, get) => ({
   asked: null,
   reveal: null,
   notifyFinished: false,
-  layout: { columnWidth: null, columnFolded: null, lastProject: null },
-  dockWidth: storedDockWidth(),
-  folds: {},
-  drawer: false,
-  herdrSidebarHidden: true,
-  terminalEpoch: 0,
+  view: 'lanes',
+  filter: null,
   milestoneFilters: {},
   browserUrls: {},
+  openLane: null,
   palette: false,
   creating: false,
   browserOutside: false,
@@ -155,10 +120,9 @@ export const useStore = create<State>((set, get) => ({
 
   load: async () => {
     const version = ++loadVersion
-    const [projects, herdr, layout] = await Promise.all([
+    const [projects, herdr] = await Promise.all([
       window.harness.projects.list(),
       window.harness.herdr.status(),
-      window.harness.layout.get(),
     ])
     if (version !== loadVersion) return
     if (!projects.ok) {
@@ -166,64 +130,18 @@ export const useStore = create<State>((set, get) => ({
       return get().warn(projects.error)
     }
     const list = projects.data
-    const saved = layout.ok ? layout.data : get().layout
-    // There is no screen without a project: the app opens on the last project. A project
-    // that is gone (removed, or its folder moved) gives its place to another one below.
-    const current = get().openId
-    const keep = current && list.some((p) => p.id === current) ? current : null
-    const last = saved.lastProject && list.some((p) => p.id === saved.lastProject) ? saved.lastProject : null
     set({
       projects: list,
       states: Object.fromEntries(Object.entries(get().states).filter(([id]) => list.some((p) => p.id === id))),
       attention: attentionOf(list, get().states),
-      layout: saved,
-      openId: keep ?? last,
       loading: false,
       herdrRunning: herdr.ok ? herdr.data.running : false,
       herdrInstalled: herdr.ok ? herdr.data.installed : false,
     })
     await Promise.all(list.map((p) => get().refresh(p.id)))
     if (version !== loadVersion) return
-    // With no last project, the oldest wait decides, then the first project. A project that
-    // opens for its wait shows the question, as a click on its row does.
-    if (!get().openId && list.length) {
-      const { projects: ps, states, attention, behind } = get()
-      const rows = rowsOf({ projects: ps, states, attention: unseen(attention), behind })
-      const id = startProject(rows, null)
-      const wait = rows.find((r) => r.project.id === id)?.wait
-      set({ openId: id, ...(wait && wait.kind !== 'plan' ? { asked: wait.id, reveal: id } : {}) })
-    }
     const behind = await window.harness.projects.behind()
     if (behind.ok && version === loadVersion) set({ behind: behind.data })
-  },
-
-  setLayout: (change) => {
-    set((s) => ({ layout: { ...s.layout, ...change } }))
-    void window.harness.layout.set(change)
-  },
-
-  setDockWidth: (width) => {
-    const next = clampDock(width)
-    set({ dockWidth: next })
-    try {
-      localStorage.setItem('dockWidth', String(next))
-    } catch {
-      /* the width is a convenience: without storage it lasts for this run */
-    }
-  },
-
-  setFold: (projectId, fold) => {
-    storeFold(projectId, fold)
-    set((s) => ({ folds: { ...s.folds, [projectId]: fold } }))
-  },
-
-  foldOf: (projectId) => (projectId in get().folds ? get().folds[projectId] : storedFold(projectId)),
-
-  setHerdrSidebar: async (hide) => {
-    const r = await window.harness.terminal.setSidebar(hide)
-    if (!r.ok) return get().warn(r.error)
-    set((s) => ({ herdrSidebarHidden: r.data, terminalEpoch: s.terminalEpoch + 1 }))
-    get().say(r.data ? 'The terminal starts with the herdr sidebar hidden' : 'The terminal shows the herdr sidebar again')
   },
 
   // herdr changes without touching the filesystem, so the watcher never hears about it.
@@ -339,8 +257,12 @@ export const useStore = create<State>((set, get) => ({
 
   open: async (id, tab) => {
     set({ openId: id, tab: tab ?? 'board', palette: false })
-    if (get().layout.lastProject !== id) get().setLayout({ lastProject: id })
     await get().refresh(id)
+  },
+
+  close: () => {
+    void window.harness.preview.hide()
+    set({ openId: null })
   },
 
   move: async (projectId, ticket, to) => {

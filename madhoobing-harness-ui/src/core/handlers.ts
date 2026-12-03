@@ -13,7 +13,7 @@ import * as plannotator from './plannotator.js'
 import { watch, unwatch } from './watch.js'
 import * as notify from './notify.js'
 import { host } from './host.js'
-import type { Attention, BackupAgent, Behind, Layout, Project, Status } from '../shared/types.js'
+import type { Attention, BackupAgent, Behind, Project, Status } from '../shared/types.js'
 import { attentionOf } from '../shared/attention.js'
 import type { Hunk } from '../shared/git.js'
 
@@ -66,7 +66,7 @@ export function handlers(): Record<string, Handler> {
       return removed
     },
     // Which projects are on an older harness than the app's, and what each one lacks.
-    // Answered for the whole list at once, because the projects column shows every project at
+    // Answered for the whole list at once, because the dashboard asks about every lane at
     // the same moment. Carries whether the user already said "not now" to this version.
     'projects:behind': async () => {
       const [projects, notNow] = await Promise.all([registry.list(), registry.notNow()])
@@ -122,11 +122,6 @@ export function handlers(): Record<string, Handler> {
     },
     'project:state': (id: string) => projectState(id),
     'project:attention': () => attention(),
-    // A choice that an agent took without the user. The CLI is the only writer: the app only
-    // records what the user did, and the agent of the project does the undo.
-    'decided:seen': async (id: string, n: number) => factoryApi.decidedSeen((await project(id)).path, n),
-    'decided:reversed': async (id: string, n: number, said: string) =>
-      factoryApi.decidedReversed((await project(id)).path, n, said),
 
     'ticket:move': async (id: string, ticket: string, to: Status) =>
       factoryApi.moveTicket((await project(id)).path, ticket, to),
@@ -184,24 +179,8 @@ export function handlers(): Record<string, Handler> {
     }),
     'terminal:open': async (id: string, cols: number, rows: number) => {
       const p = await project(id)
-      // The config must say it before the client attaches: herdr reads it at the attach.
-      const hide = await registry.herdrSidebarHidden()
-      let changed = false
-      try {
-        changed = terminal.applySidebar(hide)
-      } catch {
-        /* the config cannot be written: the terminal opens with the sidebar of herdr */
-      }
-      return { ...(await terminal.open(p.id, p.path, p.name, cols, rows)), sidebarHidden: changed && hide }
+      return terminal.open(p.id, p.path, p.name, cols, rows)
     },
-    'terminal:sidebar': () => registry.herdrSidebarHidden(),
-    'terminal:setSidebar': async (hide: boolean) => {
-      const on = await registry.setHerdrSidebarHidden(hide === true)
-      terminal.applySidebar(on)
-      return on
-    },
-    'layout:get': () => registry.layout(),
-    'layout:set': (change: Partial<Layout>) => registry.setLayout(change),
     'terminal:write': (id: string, data: string) => {
       terminal.write(id, data)
       return true

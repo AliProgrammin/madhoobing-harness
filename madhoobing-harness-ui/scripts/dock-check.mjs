@@ -5,19 +5,16 @@ import { promises as fs } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 import { makeFixture, removeFixture } from './_fixture.mjs'
-import { closeApp, openProject } from './_open.mjs'
 
 const ROOT = process.cwd()
 const fx = await makeFixture(ROOT)
 const project = fx.dir
 const session = fx.session
-// A second project, so the check can leave the first one and attach to it again.
-const fxOther = await makeFixture(ROOT)
 const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'hd-'))
-await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([
-  { id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10), name: session, path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now() },
-  { id: crypto.createHash('sha1').update(fxOther.dir).digest('hex').slice(0, 10), name: fxOther.name, path: fxOther.dir, kind: 'develop', color: '#6B5CFF', addedAt: Date.now() },
-]))
+await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
+  id: crypto.createHash('sha1').update(project).digest('hex').slice(0, 10),
+  name: session, path: project, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
+}]))
 
 const checks = []
 const check = (n, pass, d = '') => { checks.push(pass); console.log(`${pass ? 'ok  ' : 'FAIL'} ${n}${d ? ' — ' + d : ''}`) }
@@ -44,7 +41,10 @@ const originalPane = listPanes()[0].pane_id
 // exactly as it does when a person starts it that way. That is the condition under test.
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, NO_COLOR: '1', HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
-await openProject(page, session)
+await page.waitForSelector('.lane', { timeout: 15000 })
+await page.waitForTimeout(1000)
+await page.click('.lane-head')
+await page.click('.drawer-actions .btn-primary')
 await page.waitForSelector('.dock')
 await page.waitForTimeout(4000)
 
@@ -192,9 +192,13 @@ check('scrolling down returns to the live view', paneScroll().offset_from_bottom
 
 // Reattaching used to replay every byte herdr had printed, which painted its interface
 // over itself. What comes back now is one frame, so the sidebar appears exactly once.
-await openProject(page, fxOther.name)
+await page.click('[aria-label="All projects"]')
+await page.waitForSelector('.lane', { timeout: 10000 })
 await page.waitForTimeout(600)
-await openProject(page, session)
+// The lane remembers whether its drawer was open, so open it only when it is shut.
+if (!(await page.locator('.drawer-actions').count())) await page.click('.lane-head')
+await page.waitForSelector('.drawer-actions .btn-primary', { timeout: 10000 })
+await page.click('.drawer-actions .btn-primary')
 await page.waitForSelector('.dock .xterm')
 await page.waitForTimeout(3500)
 const back = (await shown()).replace(/\s+/g, ' ')
@@ -231,13 +235,12 @@ check('and returns to the live view', paneScroll().offset_from_bottom === 0)
 const sock = path.join(os.homedir(), '.config/herdr/sessions', session, 'herdr.sock')
 check("the project has its own herdr session", await fs.stat(sock).then(() => true).catch(() => false), sock.split('/').slice(-3).join('/'))
 
-await closeApp(app)
+await app.close().catch(() => app.process().kill('SIGKILL'))
 await new Promise((r) => setTimeout(r, 1500))
 const alive = await fs.stat(sock).then(() => true).catch(() => false)
 check('closing the app leaves the session running', alive)
 
 await removeFixture(fx)
-await removeFixture(fxOther)
 if (server.exitCode === null) await new Promise((resolve) => server.once('exit', resolve))
 await fs.rm(ud, { recursive: true, force: true })
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} dock checks passed`)

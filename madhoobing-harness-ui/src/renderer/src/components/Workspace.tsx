@@ -15,7 +15,7 @@ import type { Project } from '@shared/types'
 import { waitsOnYou } from '@shared/attention'
 import { ageText } from '@shared/notify'
 import { useNow } from '../now'
-import type { Fold } from '../fold'
+import { storedFold, storeFold, type Fold } from '../fold'
 
 /** The width under which a project is one column (styles.css, "the phone"). */
 const NARROW = '(max-width:719px)'
@@ -48,6 +48,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   // On a phone the terminal and the panel take turns; on the desktop this is never read.
   const [dock, setDock] = useState(false)
   const [source, setSource] = useState(false)
+  const [folds, setFolds] = useState<Record<string, Fold>>({})
   const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
   useEffect(() => {
     const media = window.matchMedia(NARROW)
@@ -56,9 +57,11 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     return () => media.removeEventListener('change', change)
   }, [])
   // One column has no side to fold into, so a narrow window ignores the saved fold.
-  const saved = useStore((s) => s.foldOf(project.id))
-  const fold = narrow ? null : saved
-  const setFold = (next: Fold): void => useStore.getState().setFold(project.id, next)
+  const fold = narrow ? null : project.id in folds ? folds[project.id] : storedFold(project.id)
+  const setFold = (next: Fold): void => {
+    storeFold(project.id, next)
+    setFolds((f) => ({ ...f, [project.id]: next }))
+  }
   useEffect(() => {
     setNotes(false)
     setShowChanges(false)
@@ -100,26 +103,17 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
       ) : (
       <div className="pj-main">
         <div className="tabs" role="tablist">
-          <div
-            className="tabs-in"
-            // On a narrow board side the strip scrolls. A mouse wheel has no sideways move,
-            // so its turn scrolls the strip sideways and each button stays in reach.
-            onWheel={(e) => {
-              const el = e.currentTarget
-              if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY
-            }}
-          >
+          <div className="tabs-in">
           {TABS.map(([key, label, icon]) => (
             <button
               key={key}
               className="tab"
               role="tab"
               aria-selected={tab === key}
-              title={label}
               onClick={() => show(key)}
             >
               <Icon name={icon} size={13} />
-              <span className="tl">{label}</span>
+              {label}
               {key === 'board' && open > 0 && <span className="badge">{open}</span>}
               {key === 'review' && state?.review && <span className="dot dot-wait" title={`Waiting: ${state.review.title}`} />}
             </button>
@@ -135,7 +129,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               role="button"
             >
               <span className="dot dot-wait" />
-              <span className="ct">plan review</span>
+              plan review
             </span>
           )}
           {review > 0 && (
@@ -146,7 +140,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               role="button"
             >
               <span className="dot dot-wait" />
-              <span><span className="ct">needs you</span> {review}</span>
+              needs you {review}
             </span>
           )}
           {state?.next?.item && (
@@ -161,7 +155,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             onClick={() => setShowChanges(!showChanges)}
           >
             <Icon name="pulse" size={13} />
-            <span className="tl">Changes</span>
+            <span>Changes</span>
             {changes.length > 0 && changesBadge > 0 && (
               <span className={`badge${unreportedChanges.length > 0 ? ' badge-hot' : ''}`}>{changesBadge}</span>
             )}
@@ -191,10 +185,10 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
             onClick={() => void useStore.getState().reviewInPlannotator(project.id)}
           >
             <Icon name="review" size={13} />
-            <span className="tl">Diff</span>
+            <span>Diff</span>
           </button>
           <button className="tab source-toggle" aria-label="Toggle Source Control" title="Source Control" aria-pressed={source} onClick={() => setSource(!source)}>
-            <Icon name="branch" size={14} /><span className="tl">Source</span>
+            <Icon name="branch" size={14} /><span>Source</span>
           </button>
           {/* The switch a phone shows: the terminal in place of the panel, and back. */}
           <button className="tab tab-dock" aria-pressed={dock} onClick={() => setDock(!dock)}>

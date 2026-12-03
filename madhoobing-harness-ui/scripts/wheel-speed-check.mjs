@@ -6,7 +6,6 @@ import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 import { stopSession } from './_fixture.mjs'
-import { closeApp, openProject } from './_open.mjs'
 
 const ROOT = process.cwd()
 const project = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ws-')))
@@ -20,7 +19,10 @@ const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS
 let failed = false
 try {
   const page = await app.firstWindow()
-  await openProject(page)
+  await page.waitForSelector('.lane', { timeout: 15000 })
+  await page.waitForTimeout(1000)
+  await page.click('.lane-head')
+  await page.click('.drawer-actions .btn-primary')
   await page.waitForSelector('.dock .xterm', { timeout: 15000 })
   await page.waitForTimeout(3000)
   await page.locator('.dock .term-host').click()
@@ -67,7 +69,7 @@ try {
   // Herdr moves 3 lines a report, so a count can sit up to 3 lines under native.
   failed = [pad, mouse, flick].some((m) => !(m.moved >= m.native - 3))
 } finally {
-  await closeApp(app)
+  await app.close().catch(() => {})
   await stopSession(project)
   await fs.rm(ud, { recursive: true, force: true })
   await fs.rm(project, { recursive: true, force: true })

@@ -5,7 +5,6 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
-import { closeApp, openProject, waitForApp } from './_open.mjs'
 import assert from 'node:assert/strict'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
@@ -48,23 +47,22 @@ const app = await electron.launch({
 })
 try {
 const page = await app.firstWindow()
-await waitForApp(page)
+await page.waitForLoadState('domcontentloaded')
+await page.waitForSelector('.lane, .empty', { timeout: 20_000 })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 await page.waitForTimeout(2500)
 
 check('the packaged app opens its window', (await page.locator('#app').count()) === 1)
-const rows = await page.locator('.pcol .pi .pi-name').allInnerTexts()
-check('it reads a real project', rows.length === 1 && rows[0].trim() === probeName, rows.join(', '))
+check('it reads a real project', (await page.locator('.lane').count()) === 1)
+const lane = await page.locator('.lane').innerText()
+check('the board comes off disk', /\d+ done/.test(lane), lane.split('\n').join(' · ').slice(0, 60))
 
-await openProject(page, probeName, { timeout: 10_000 })
-await page.waitForSelector('.board .col', { timeout: 10_000 })
+await page.click('.lane-head')
+await page.click('.drawer-actions .btn-primary')
+await page.waitForSelector('.pj', { timeout: 10_000 })
 await page.waitForTimeout(1200)
-// The probe has 1 ticket done (F001) and 1 to do: the Done column must show what the disk says.
-const done = page.locator('.board .col').filter({ has: page.locator('.col-title', { hasText: /^Done$/ }) })
-const doneText = (await done.count()) ? await done.innerText() : ''
-check('the board comes off disk', /Probe one/.test(doneText) && !/Probe two/.test(doneText), doneText.split('\n').join(' · ').slice(0, 60))
 check('the CLI runs from inside the bundle', (await page.locator('.card').count()) > 0, `${await page.locator('.card').count()} tickets`)
 
 // node-pty is the one thing asar packaging reliably breaks.
@@ -117,7 +115,7 @@ await page.screenshot({ path: '../.factory/artifacts/e2e/21-packaged.png' })
 check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 
 } finally {
-  await closeApp(app)
+  await app.close().catch(() => app.process().kill('SIGKILL'))
   await stopSession(project)
   await fs.rm(ud, { recursive: true, force: true })
   await fs.rm(probe, { recursive: true, force: true })

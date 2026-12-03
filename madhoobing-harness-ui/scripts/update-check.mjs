@@ -7,7 +7,6 @@ import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { stopSession } from './_fixture.mjs'
-import { closeApp, projectRow, waitForApp } from './_open.mjs'
 import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'
 
 const ROOT = process.cwd()
@@ -36,9 +35,7 @@ const broken = await make('broken-probe')
 await fs.writeFile(path.join(broken, '.factory/version'), '1\n')
 await fs.chmod(path.join(broken, '.factory/cli.mjs'), 0o444)
 
-// The app opens on the first project at the start. fresh-probe is first, so the check opens
-// stale-probe itself, as a person does, and the question comes at that click.
-await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([fresh, stale, broken].map((p) => ({
+await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([stale, fresh, broken].map((p) => ({
   id: id(p), name: path.basename(p), path: p, kind: 'develop', color: '#6B5CFF', addedAt: Date.now(),
 }))))
 
@@ -54,17 +51,16 @@ const launch = async () => {
   page = await app.firstWindow()
   page.on('pageerror', (e) => console.log('RENDERER ERROR:', e.message))
   app.process().stderr?.on('data', (d) => process.stdout.write('MAIN-ERR: ' + d))
-  await waitForApp(page)
-  // The behind answer arrives after the rows do.
+  await page.waitForSelector('.lane', { timeout: 15000 })
+  // The behind answer arrives after the lanes do.
   await page.waitForTimeout(1500)
 }
-// The update question can take the place of the workspace, so wait for the name in the top
-// bar only, not for the tabs.
 const openProject = async (name) => {
-  await projectRow(page, name).click()
-  await page.waitForFunction((n) => document.querySelector('.topbar .tb-name')?.textContent?.trim() === n, name, { timeout: 5000 })
+  const lane = page.locator(`.lane:has-text("${name}")`)
+  if (!(await lane.locator('.drawer-actions').count())) await lane.locator('.lane-head').click()
+  await lane.locator('.drawer-actions .btn:has-text("Open project")').click()
+  await page.waitForSelector('.pj', { timeout: 5000 })
 }
-const notice = (name) => projectRow(page, name).locator('.pi-upd')
 const modalText = () => page.locator(MODAL).innerText()
 const visibleActions = async (phase) => {
   const layout = await page.locator(MODAL).evaluate((el) => {
@@ -75,6 +71,13 @@ const visibleActions = async (phase) => {
     }
   })
   check(`${phase}: the dialog and all actions fit the viewport`, layout.dialog && layout.buttons, JSON.stringify(layout))
+}
+
+// Back to the dashboard by the topbar mark: an Escape can land in the terminal, which
+// keeps it, and then the check waits on a dashboard that never comes.
+const goHome = async () => {
+  await page.locator('.topbar .mark').click()
+  await page.waitForSelector('.lane', { timeout: 5000 })
 }
 
 try {
@@ -136,27 +139,28 @@ const prefs = JSON.parse(await fs.readFile(path.join(ud, 'preferences.json'), 'u
 check('and is remembered for this project and version', prefs.notNow?.[id(stale)] >= 2, JSON.stringify(prefs))
 
 /* ── a current project asks nothing ───────────────────────────────────── */
+await goHome()
 await openProject('fresh-probe')
 await page.waitForTimeout(1500)
 check('a current project shows nothing', (await page.locator(MODAL).count()) === 0)
 check('and its session opens at once', (await page.locator('.dock').count()) === 1)
-check('the projects column marks only the behind projects',
-  (await notice('fresh-probe').count()) === 0 && (await notice('stale-probe').count()) === 1,
-  await notice('stale-probe').innerText().catch(() => 'no notice'))
+await goHome()
+check('the dashboard pill marks only the behind projects',
+  (await page.locator('.lane:has-text("fresh-probe") .need-pill:has-text("harness behind")').count()) === 0 &&
+  (await page.locator('.lane:has-text("stale-probe") .need-pill:has-text("harness behind")').count()) === 1)
 
-/* ── next launch: not now holds, and the column still offers the update ── */
-await closeApp(app)
+/* ── next launch: not now holds, and the dashboard still offers the update ── */
+await app.close().catch(() => {})
 await launch()
 await openProject('stale-probe')
 await page.waitForTimeout(1500)
 check('next launch does not ask again for the same version', (await page.locator(MODAL).count()) === 0)
-await projectRow(page, 'stale-probe').hover()
-await projectRow(page, 'stale-probe').locator('.pi-more').click()
-check('the "..." menu of the row offers the update too', (await page.locator('.pmenu .pmi', { hasText: 'Update harness' }).count()) === 1)
-await page.keyboard.press('Escape')
-await notice('stale-probe').click()
+await goHome()
+const laneStale = page.locator('.lane:has-text("stale-probe")')
+if (!(await laneStale.locator('.drawer-actions').count())) await laneStale.locator('.lane-head').click()
+await laneStale.locator('.drawer-actions .btn:has-text("Update harness")').click()
 await page.waitForSelector(MODAL, { timeout: 5000 })
-check('the update notice on the project row opens the same dialog', /older harness/.test(await modalText()))
+check('the drawer button opens the same dialog', /older harness/.test(await modalText()))
 
 /* ── update now: the CLI's report, warning included ───────────────────── */
 await page.locator(`${MODAL} button:has-text("Update now"):not([disabled])`).click()
@@ -172,8 +176,8 @@ check('the project\'s own ignore rule was left alone', /^\.factory\/$/m.test(awa
 await page.screenshot({ path: '../.factory/artifacts/e2e/32-update-done.png' })
 await page.locator(`${MODAL} button:has-text("Done")`).click()
 await page.setViewportSize(fullViewport)
-await notice('stale-probe').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {})
-check('and the notice is gone', (await notice('stale-probe').count()) === 0)
+await page.waitForSelector('.lane:has-text("stale-probe") .need-pill:has-text("harness behind")', { state: 'detached', timeout: 8000 })
+check('and the pill is gone', (await page.locator('.lane:has-text("stale-probe") .need-pill:has-text("harness behind")').count()) === 0)
 
 /* ── an update that fails says so and leaves the project working ──────── */
 await openProject('broken-probe')
@@ -193,7 +197,10 @@ await page.waitForSelector('.dock', { timeout: 5000 })
 check('closing it opens the session as is', (await page.locator('.tabs').count()) === 1 && (await page.locator(MODAL).count()) === 0)
 
 } finally {
-for (const opened of apps) await closeApp(opened)
+for (const opened of apps) {
+  await Promise.race([opened.close().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000))])
+  try { opened.process().kill('SIGKILL') } catch {}
+}
 for (const p of [stale, fresh, broken]) {
   await stopSession(p)
 }

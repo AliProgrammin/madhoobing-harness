@@ -1,40 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { Icon, Mark } from './icons'
+import { Dashboard } from './components/Dashboard'
 import { Workspace } from './components/Workspace'
 import { Palette } from './components/Palette'
 import { NewProject } from './components/NewProject'
 import { Skills } from './components/Skills'
-import { MAC, NoProjects, ProjectsColumn, currentRows, openNext, openRow, toggleColumn } from './components/ProjectsColumn'
-import { rowsOf, shortcutOf, summaryOf } from './column'
-import { unseen } from './ready'
 import type { HarnessApi } from '../../preload/index'
 
 declare global {
   interface Window {
     harness: HarnessApi
   }
-}
-
-/** On a phone the projects column takes no width: this button shows it over the page. It
- *  carries the number of projects that need the user, as the rail does. Hidden on a wide window. */
-function PhoneColumnButton(): React.JSX.Element {
-  const drawer = useStore((s) => s.drawer)
-  const { projects, states, attention, behind } = useStore()
-  const need = summaryOf(rowsOf({ projects, states, attention: unseen(attention), behind })).count
-  const label = need ? `Projects: ${need} ${need === 1 ? 'needs' : 'need'} you` : 'Projects'
-  return (
-    <button
-      className="iconbtn tb-col"
-      aria-expanded={drawer}
-      aria-label={label}
-      title={label}
-      onClick={() => toggleColumn()}
-    >
-      <Icon name="side" size={15} />
-      {need > 0 && <span className="tb-col-n">{need}</span>}
-    </button>
-  )
 }
 
 function theme(): 'dark' | 'light' {
@@ -46,6 +23,7 @@ export function App(): React.JSX.Element {
   const [skills, setSkills] = useState(false)
   const load = useStore((s) => s.load)
   const refresh = useStore((s) => s.refresh)
+  const close = useStore((s) => s.close)
   const set = useStore((s) => s.set)
 
   useEffect(() => {
@@ -54,7 +32,6 @@ export function App(): React.JSX.Element {
     document.documentElement.dataset.platform = window.harness.platform
     const loaded = load()
     void window.harness.browser.outside().then((r) => r.ok && set('browserOutside', r.data))
-    void window.harness.terminal.sidebar().then((r) => r.ok && set('herdrSidebarHidden', r.data))
     if (window.harness.platform === 'web') return
     void window.harness.notify.finished().then((r) => r.ok && set('notifyFinished', r.data))
     // A notification that the user clicked while the app had no window made this window.
@@ -119,41 +96,31 @@ export function App(): React.JSX.Element {
     }
   }, [])
 
-  // Each key of the app has Cmd (Ctrl on other systems): a plain key always goes to the
-  // terminal. xterm sends nothing for a Cmd key, so these reach the window from the terminal too.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         set('palette', !useStore.getState().palette)
-        return
-      }
-      if (e.key === 'Escape') {
+      } else if (e.key === 'Escape') {
         if (useStore.getState().palette) set('palette', false)
-        return
+        else if (useStore.getState().openId) close()
       }
-      const cut = shortcutOf(e, MAC)
-      if (!cut || !useStore.getState().projects.length) return
-      e.preventDefault()
-      if (cut.kind === 'next') return openNext()
-      if (cut.kind === 'fold') return toggleColumn()
-      const row = currentRows().find((r) => r.key === cut.key)
-      if (row) openRow(row)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [set])
+  }, [set, close])
 
   const project = projects.find((p) => p.id === openId)
 
   return (
     <div id="app">
       <header className="topbar">
-        {projects.length > 0 && <PhoneColumnButton />}
-        <span className="mark">
+        <button className="mark" onClick={close} aria-label="All projects">
           <Mark size={24} />
-          <span className="mark-name">Harness</span>
-        </span>
+          <span className="mark-name">
+            Harness{project ? '' : <span> · all projects</span>}
+          </span>
+        </button>
         {project && (
           <>
             <span className="dim3">
@@ -246,6 +213,10 @@ export function App(): React.JSX.Element {
             </button>
           </form>
         )}
+        <button className="btn btn-primary" onClick={() => set('creating', true)}>
+          <Icon name="plus" size={13} />
+          <span className="btn-text">New project</span>
+        </button>
       </header>
 
       {loading ? (
@@ -257,11 +228,10 @@ export function App(): React.JSX.Element {
             <h3>Reading your projects</h3>
           </div>
         </div>
+      ) : project ? (
+        <Workspace project={project} />
       ) : (
-        <div className="ws">
-          <ProjectsColumn />
-          {project ? <Workspace project={project} /> : projects.length ? <div className="pj" /> : <NoProjects />}
-        </div>
+        <Dashboard />
       )}
 
       {palette && <Palette />}

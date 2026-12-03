@@ -6,7 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { makeFixture, removeFixture } from './_fixture.mjs'
-import { closeApp, openProject, waitForApp } from './_open.mjs'
 
 const ROOT = process.cwd()
 const fx = await makeFixture(ROOT)
@@ -17,7 +16,7 @@ await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
 }]))
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
-await waitForApp(page)
+await page.waitForSelector('.lane', { timeout: 15000 })
 await app.evaluate(({ BrowserWindow }) => {
   const wc = BrowserWindow.getAllWindows()[0].webContents
   globalThis.__menus = 0
@@ -31,7 +30,8 @@ const check = (name, ok, detail = '') => {
   if (!ok) failed++
 }
 
-await openProject(page)
+await page.locator('.lane-head').first().click()
+await page.locator('.drawer-actions .btn-primary').click()
 await page.waitForSelector('.term-host', { timeout: 15000 })
 await page.waitForTimeout(800)
 await page.locator('.term-host').click({ button: 'right', position: { x: 60, y: 60 } })
@@ -42,7 +42,7 @@ await page.locator('.topbar').click({ button: 'right', position: { x: 300, y: 20
 await page.waitForTimeout(400)
 check('a right-click elsewhere still raises the app menu', (await menus()) === 1, `events: ${await menus()}`)
 await page.keyboard.press('Escape')
-await closeApp(app)
+await app.close().catch(() => app.process().kill('SIGKILL'))
 await removeFixture(fx)
 console.log(`${2 - failed}/2 context-menu checks passed`)
 process.exit(failed ? 1 : 0)

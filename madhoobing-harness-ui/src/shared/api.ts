@@ -10,7 +10,6 @@ import type {
   CheckRun,
   Evidence,
   FileNode,
-  Layout,
   OfficeDoc,
   Pane,
   PlanDetail,
@@ -74,12 +73,6 @@ export function makeApi(call: Call, on: On, platform: string) {
     project: {
       state: (id: string) => call<ProjectState>('project:state', id),
       attention: () => call<Attention[]>('project:attention'),
-    },
-    decided: {
-      /** Mark a choice that an agent took without the user as seen. */
-      seen: (id: string, n: number) => call<void>('decided:seen', id, n),
-      /** Record the words with which the user reverses that choice. */
-      reversed: (id: string, n: number, said: string) => call<void>('decided:reversed', id, n, said),
     },
     git: {
       status: (id: string) => call<GitStatus>('git:status', id),
@@ -180,12 +173,7 @@ export function makeApi(call: Call, on: On, platform: string) {
     },
     platform,
     terminal: {
-      /** `sidebarHidden` is true when this open was the one that hid the sidebar of herdr. */
-      open: (id: string, cols: number, rows: number) =>
-        call<{ herdr: boolean; sidebarHidden?: boolean }>('terminal:open', id, cols, rows),
-      /** The setting that starts the app's terminals with the sidebar of herdr hidden. */
-      sidebar: () => call<boolean>('terminal:sidebar'),
-      setSidebar: (hide: boolean) => call<boolean>('terminal:setSidebar', hide),
+      open: (id: string, cols: number, rows: number) => call<{ herdr: boolean }>('terminal:open', id, cols, rows),
       write: (id: string, data: string) => call<boolean>('terminal:write', id, data),
       resize: (id: string, cols: number, rows: number) => call<boolean>('terminal:resize', id, cols, rows),
       scrollSettings: () => call<{ path: string; configured: boolean }>('terminal:scrollSettings'),
@@ -222,11 +210,6 @@ export function makeApi(call: Call, on: On, platform: string) {
       setFinished: (on: boolean) => call<boolean>('notify:setFinished', on),
     },
     theme: { set: (mode: 'light' | 'dark' | 'system') => call<boolean>('theme:set', mode) },
-    /** The width and the fold of the projects column, and the last project open. */
-    layout: {
-      get: () => call<Layout>('layout:get'),
-      set: (change: Partial<Layout>) => call<Layout>('layout:set', change),
-    },
     on,
   }
 }

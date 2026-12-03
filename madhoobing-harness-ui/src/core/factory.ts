@@ -11,7 +11,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { AnswerStats, Behind, Board, ChangeEntry, ChangeStatus, Decided, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSummary, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
+import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSummary, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { answeredQuestions } from '../shared/plan.js'
 import { host } from './host.js'
@@ -154,13 +154,13 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy, review, ready, { waiting, answers, decided }, changes] = await Promise.all([
+  const [tickets, milestones, handy, review, ready, waiting, changes] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
     readReview(dir),
     readReady(dir),
-    readStatus(dir),
+    readWaiting(dir),
     readChanges(dir),
   ])
   // The CLI makes the same test: the review gates are on when their skill is installed.
@@ -177,88 +177,26 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), error: err.message, ...(answers ? { answers } : {}), decided }
+    return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), next, ...(answers ? { answers } : {}), decided }
+  return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), next }
 }
 
 /** What waits on the user, in the harness's own words: ticket waits and recorded questions.
- *  A CLI from before `waiting` existed, or one that fails, waits on nothing. The same call
- *  gives the `attention` numbers of harness version 74 and later, and the `decided` list of
- *  version 77 and later. */
-async function readStatus(dir: string): Promise<{ waiting: Waiting[]; answers: AnswerStats | null; decided: Decided[] }> {
+ *  A CLI from before `waiting` existed, or one that fails, waits on nothing. */
+async function readWaiting(dir: string): Promise<Waiting[]> {
   try {
-    const status = await factory(dir, ['status'])
-    const answers = answerStats(status?.attention)
-    const decided = decidedList(status?.decided)
-    if (!Array.isArray(status?.waiting)) return { waiting: [], answers, decided }
+    const { waiting } = await factory(dir, ['status'])
+    if (!Array.isArray(waiting)) return []
     const asked = await questionTimes(dir)
-    const waiting = await Promise.all(status.waiting.map(async (w: any) => {
+    return await Promise.all(waiting.map(async (w: any) => {
       const item = String(w.item)
       const since = asked.get(item) ?? (await ticketWriteTime(dir, item))
       return { item, on: String(w.on), ...(w.tried ? { tried: String(w.tried) } : {}), ...(since ? { since } : {}) }
     }))
-    return { waiting, answers, decided }
   } catch {
-    return { waiting: [], answers: null, decided: [] }
+    return []
   }
-}
-
-/** The `decided` list of `factory status --json`. An entry with a wrong shape is left out, and
- *  a CLI from before version 77 has no list. */
-export function decidedList(raw: unknown): Decided[] {
-  if (!Array.isArray(raw)) return []
-  const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
-  const out: Decided[] = []
-  for (const d of raw) {
-    const n = d?.n
-    const question = text(d?.question)
-    const dflt = text(d?.default)
-    const undo = text(d?.undo)
-    const decidedAt = text(d?.decidedAt)
-    if (!Number.isInteger(n) || n < 1 || !question || !dflt || !undo || !decidedAt || !Number.isFinite(Date.parse(decidedAt))) continue
-    const reversed = d?.reversed && text(d.reversed.at) ? { at: String(d.reversed.at), said: String(d.reversed.said ?? '') } : null
-    out.push({
-      item: text(d?.item) ?? `Q${n}`,
-      n,
-      ticket: text(d?.ticket),
-      question,
-      context: text(d?.context),
-      default: dflt,
-      undo,
-      decidedAt,
-      minutes: typeof d?.minutes === 'number' && Number.isFinite(d.minutes) ? d.minutes : 0,
-      seen: d?.seen === true,
-      reversed,
-    })
-  }
-  return out
-}
-
-/** Record that the user saw decision n: `factory ask --seen <n>`. */
-export async function decidedSeen(dir: string, n: number): Promise<void> {
-  if (!Number.isInteger(n) || n < 1) throw new Error('Name a decision by its number.')
-  await factory(dir, ['ask', '--seen', String(n)])
-}
-
-/** Record that the user reversed decision n, in the words of the user:
- *  `factory ask --reversed <n> "<what the user said>"`. The agent of the project does the undo. */
-export async function decidedReversed(dir: string, n: number, said: string): Promise<void> {
-  const words = String(said ?? '').replace(/\s+/g, ' ').trim()
-  if (!Number.isInteger(n) || n < 1) throw new Error('Name a decision by its number.')
-  if (!words) throw new Error('Type what you want the agent to do.')
-  await factory(dir, ['ask', '--reversed', String(n), words])
-}
-
-/** The `attention` object, or null when it is absent or has a wrong shape. */
-export function answerStats(raw: any): AnswerStats | null {
-  const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
-  const days = count(raw?.days)
-  const questions = count(raw?.questions)
-  const answered = count(raw?.answered)
-  const blockedMinutes = count(raw?.blockedMinutes)
-  if (!days || questions === null || answered === null || blockedMinutes === null) return null
-  return { days, questions, answered, blockedMinutes, medianAnswerMinutes: count(raw?.medianAnswerMinutes) }
 }
 
 /** When each question was recorded: the `at` of `.factory/state/questions.json`, by
