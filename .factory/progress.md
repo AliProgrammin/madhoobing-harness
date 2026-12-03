@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-03 11:14 - goal done
+Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: Reversed the projects column in the app: the dashboard and the old workspace layout are back, and the other features of the attention and memory goal stay
+
 ## 2026-12-02 21:48
 You asked for: Port the ideas of the 2 talks into the harness: your attention first, a memory that stays small, and no slop
 - Projects column in the app in place of the dashboard: open /Applications/Harness.app (live on this Mac)
