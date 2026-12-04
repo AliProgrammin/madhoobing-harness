@@ -138,11 +138,11 @@ test("F126: questions writes one page with a card for each open question that ha
   assert.doesNotMatch(page, /Take the default|I answer in the box/);
   assert.match(
     page,
-    /:::question\nBilling page - the plan: Which payment provider\?\n\nthe checkout of the shop\n\nTried: read the provider docs\n\nWith no answer: Stripe test mode\n\n- \[ \] Stripe test mode - no real money moves\n- \[ \] Paddle sandbox - a second account\n- \[ \] Not yet - this ticket is parked until you open it\n\nRecommended: Stripe test mode - no real money moves\n:::/,
+    /:::question\nBilling page - the plan: Which payment provider\?\n\nthe checkout of the shop\n\nTried: read the provider docs\n\nWith no answer: after 3 days the answer is no: the agent does not do it\. The ticket then stays held for you\.\n\n- \[ \] Stripe test mode - no real money moves\n- \[ \] Paddle sandbox - a second account\n- \[ \] Not yet - this ticket is parked until you open it\n\nRecommended: Stripe test mode - no real money moves\n:::/,
   );
   assert.match(
     page,
-    /:::question\nSign in: Which admin token do I use\?\n\nTried: the CLI has no token command\n\nWith no answer: No - I test against the sandbox\n\n- \[ \] Yes - I test against the live API with your admin token\n- \[ \] No - I test against the sandbox\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/,
+    /:::question\nSign in: Which admin token do I use\?\n\nTried: the CLI has no token command\n\nWith no answer: after 3 days the answer is no - I test against the sandbox\. The ticket then stays held for you\.\n\n- \[ \] Yes - I test against the live API with your admin token\n- \[ \] No - I test against the sandbox\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/,
   );
   // A question with no ticket has no Not yet. A card with no default says what occurs with no answer.
   assert.match(page, /:::question\nThe look: Which colour for the main button of the home page\?\n\nthe home page\n\nWith no answer: this waits until you answer\.\n\n- \[ \] Blue - the colour of the logo\n- \[ \] Green - more contrast\n\n:::/);
@@ -481,12 +481,15 @@ test("F126 round 1 (2): two cards with the same topic and question: the card num
   json(["questions"], { cwd: dir });
   const twin = json(["questions", "--apply", review(dir, [["### Q9. Billing page: Which provider? (line 9)", "Stripe"]])], { cwd: dir }).data;
   assert.equal(twin.applied.length, 0);
-  assert.match(twin.skipped[0].why, /^2 open cards have this topic and question, and the card number does not say which one/);
-  // Text alone applies when exactly one open card has it.
+  assert.equal(twin.skipped[0].why, "no page that you saw has this card: answer it on a new page");
+  // F128 round 1: text alone never applies. Only the number of the card on a page that was written counts.
   json(["ticket", "new", "Sign in"], { cwd: dir });
   json(["ticket", "wait", "F004", "Which token?", "--needs", "access", "--yes", "I do it"], { cwd: dir, ...at(after(3)) });
   json(["questions"], { cwd: dir });
-  const one = json(["questions", "--apply", review(dir, [["### Q7. Sign in: Which token? (line 30)", "the admin token"]])], { cwd: dir }).data;
+  const none = json(["questions", "--apply", review(dir, [["### Q7. Sign in: Which token? (line 30)", "the admin token"]])], { cwd: dir }).data;
+  assert.equal(none.applied.length, 0);
+  const n = state(dir).cards.find((c) => c.item === "F004").n;
+  const one = json(["questions", "--apply", review(dir, [[`### Q${n}. Sign in: Which token? (line 30)`, "the admin token"]])], { cwd: dir }).data;
   assert.deepEqual(one.applied.map((a) => a.item), ["F004"]);
 });
 

@@ -1537,6 +1537,9 @@ function readTickets(root) {
         parked: String(data.parked || "").trim(),
         saidNo: String(data["said-no"] || "").trim(),
         saidNoTold: String(data["said-no-told"] || "").trim(),
+        // F128 round 1: the user answered in their own words. next tells the agent one time.
+        userWords: String(data["user-words"] || "").trim(),
+        userWordsTold: String(data["user-words-told"] || "").trim(),
         parkedQuestion: String(data["parked-waiting-on"] || "").trim(),
         parkedBlocker: String(data["parked-blocker"] || "").trim(),
         // F129: the person or team that the wait needs, and when an agent last checked an old card.
@@ -8459,8 +8462,8 @@ const readyLine = (r) => `Ready to try: ${r.feature}${r.getTo ? ` - ${r.getTo.le
 function namingDecision(root, id) {
   const re = new RegExp(`\\b${id}\\b`, "i");
   const tickets = readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && re.test(fs.readFileSync(path.join(root, t.path), "utf8")));
-  const questions = readQuestions(root).questions.filter((q) => isOpen(q) && re.test([q.text, q.context, q.default, ...(q.options || []), q.yes].join("\n")));
-  const items = [...tickets.map((t) => ({ item: t.id, status: t.status, title: t.title })), ...questions.map((q) => ({ item: `Q${q.n}`, status: "question", title: q.text }))];
+  const questions = readQuestions(root).questions.filter((q) => (isOpen(q) || (q.parked && !q.answer && !q.cleared)) && re.test([q.text, q.context, q.default, ...(q.options || []), q.yes].join("\n")));
+  const items = [...tickets.map((t) => ({ item: t.id, status: t.status, title: t.title })), ...questions.map((q) => ({ item: `Q${q.n}`, status: q.parked ? "parked" : "question", title: q.text }))];
   if (!items.length) return null;
   const hint = `These open tickets and questions name ${id}. Check each one against the change: cancel it or update it. Nothing changed by itself.`;
   return { items, hint, lines: items.map((x) => `\n  ${x.item.padEnd(6)} ${x.status.padEnd(12)} ${x.title}`).join("") + `\n  ${hint}` };
@@ -8897,7 +8900,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
     const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
     out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") +
-      (saidNo.length ? `\n\nthe user said no:\n  ${saidNo.map((s) => s.message).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
+      (saidNo.length ? `\n\nanswers of the user:\n  ${saidNo.map((s) => s.message).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
       (newUserPass ? `\n${waste ? "" : "\n"}  ${newUserPass.hint}` : "") +
       (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : "") +
@@ -10183,11 +10186,20 @@ function needsGate(flags, dflt, command) {
     fail("needs-why", `--needs other needs --why "<why none of the 7 reasons fits>". If you cannot say why, do not ask. ${decideYourself()}`, { command: `${command} --needs other --why "<why none of the 7 fits>"` });
   }
   if (why && needs !== NEEDS_OTHER) fail("bad-args", "--why goes only with --needs other");
+  if (needs === NEEDS_OTHER && why.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length < 3) {
+    fail("needs-why", `--why needs 3 words or more: say why none of the 7 reasons fits. "${why}" does not say it.`, { command: `${command} --needs other --why "<why none of the 7 fits>"` });
+  }
   const options = (Array.isArray(flags.option) ? flags.option : []).map((o) => flat(o, "an option")).filter(Boolean);
   if (options.length > 4) fail("bad-args", `give 0 to 4 options, not ${options.length}`);
   for (const o of options) {
     if (o.includes("|")) fail("bad-args", `an option cannot contain "|": ${o}`);
     if (!optionLabel(o)) fail("bad-args", `an option starts with its label: --option "<label> - <detail>"`);
+    if (buttonLabel(o)) {
+      fail(
+        "bad-args",
+        `an option cannot have the label "${optionLabel(o)}". The CLI adds "${NOT_YET}" to each card itself, and "${TAKE_DEFAULT}" and "${ANSWER_IN_BOX}" are no real choice. Write a choice that says what occurs: --option "<label> - <what it means and what it costs>"`,
+      );
+    }
   }
   if (flags.yes === true) fail("bad-args", `--yes needs the text of what occurs on yes: --yes "<what occurs>"`);
   const yes = flags.yes ? flat(flags.yes, "the yes text") : "";
@@ -10362,6 +10374,9 @@ const NO_FALLBACK = "it does not occur";
 const STALE_CARD_DAYS = 7;
 
 const optionLabel = (o) => String(o).split(" - ")[0].trim();
+// F128 round 1: these labels are buttons of the CLI or of an old page, never a choice of the agent.
+const buttonLabel = (o) => [TAKE_DEFAULT, ANSWER_IN_BOX, NOT_YET].some((w) => sameText(optionLabel(o), w));
+const realOptions = (card) => (card.options || []).filter((o) => !buttonLabel(o));
 const noColon = (s) => String(s || "").replace(/:/g, " -").replace(/\s+/g, " ").trim();
 const sameText = (a, b) => String(a || "").replace(/\s+/g, " ").trim().toLowerCase() === String(b || "").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -10381,22 +10396,81 @@ function cardHeader(title, question, needs) {
 const PLAN_HEADING = "Plan to review";
 const BUILD_HEADING = "Questions from the build";
 
-/** The question blocks of a markdown text as the review tool counts them: each :::question,
- *  :::question-multi and :::question-text line outside a code fence. */
-function countQuestionBlocks(text) {
-  let fence = "";
-  let n = 0;
-  for (const line of String(text || "").split(/\r?\n/)) {
-    const f = line.match(/^\s*(`{3,}|~{3,})/);
-    if (f) {
-      if (!fence) fence = f[1][0];
-      else if (f[1][0] === fence) fence = "";
+// F128 round 1: the walk of the review tool (plannotator packages/core: markdown-structure.ts and
+// question-block.ts). A backtick fence opens on a line that starts with ``` after a trim, and it
+// closes only on a line of at least as many backticks; ~~~ is plain text. Display math ($$ or \[)
+// and raw HTML blocks hide a line. A directive is `:::kind` alone on its line, at any indent; it
+// closes at the first bare `:::`, so a `:::question` inside it is body text.
+const HTML_BLOCK_TAGS = new Set(["details", "summary", "div", "section", "article", "aside", "header", "footer", "blockquote", "pre", "table", "thead", "tbody", "tr", "td", "th", "ul", "ol", "li", "p", "img", "video", "picture"]);
+const VOID_HTML_TAGS = new Set(["img", "br", "hr", "source", "input", "wbr", "area", "col", "embed"]);
+
+/** The last line of the raw HTML block that line i opens, or -1. */
+function htmlBlockEnd(lines, i) {
+  const t = lines[i].trim();
+  const m = t.match(/^<\/?([a-zA-Z][a-zA-Z0-9]*)(?:\s|>|\/|$)/);
+  if (!m || !HTML_BLOCK_TAGS.has(m[1].toLowerCase())) return -1;
+  const tag = m[1].toLowerCase();
+  let end = i;
+  if (t.startsWith("</")) {
+    while (end + 1 < lines.length && lines[end + 1].trim() !== "") end++;
+    return end;
+  }
+  if (VOID_HTML_TAGS.has(tag)) {
+    while (!lines[end].includes(">") && end + 1 < lines.length && lines[end + 1].trim() !== "") end++;
+    return end;
+  }
+  const open = new RegExp(`<${tag}(?:\\s|>|/|$)`, "gi");
+  const close = new RegExp(`</${tag}\\s*>`, "gi");
+  let depth = 0;
+  for (let j = i; j < lines.length; j++) {
+    depth += (lines[j].match(open) || []).length - (lines[j].match(close) || []).length;
+    if (depth <= 0) return j;
+  }
+  return i;
+}
+
+/** The 0-based lines that open a question block, as the review tool finds them. */
+function questionBlockLines(text, { frontmatter = true } = {}) {
+  const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  let i = 0;
+  if (frontmatter && /^\s*---/.test(lines.join("\n"))) {
+    const first = lines.findIndex((l) => l.trim() !== "");
+    const close = lines.findIndex((l, j) => j > first && /^---/.test(l));
+    if (close > first) i = close + 1;
+  }
+  const found = [];
+  for (; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (t.startsWith("```")) {
+      const close = new RegExp("^\\s*`{" + t.match(/^`+/)[0].length + ",}");
+      let j = i + 1;
+      while (j < lines.length && !close.test(lines[j])) j++;
+      i = j;
       continue;
     }
-    if (!fence && /^:::question(?:-multi|-text)?(?:[\s{]|$)/.test(line)) n++;
+    const math = t.startsWith("$$") ? "$$" : t.startsWith("\\[") ? "\\]" : null;
+    if (math && !t.slice(2).includes(math)) {
+      let j = i + 1;
+      while (j < lines.length && lines[j].trim() !== "" && !lines[j].includes(math)) j++;
+      if (j < lines.length && lines[j].includes(math)) i = j;
+      continue;
+    }
+    const directive = t.match(/^:::\s*([a-zA-Z][a-zA-Z0-9-]*)\s*$/);
+    if (directive) {
+      if (["question", "question-multi", "question-text"].includes(directive[1].toLowerCase())) found.push(i);
+      let j = i + 1;
+      while (j < lines.length && lines[j].trim() !== ":::") j++;
+      i = j;
+      continue;
+    }
+    const html = htmlBlockEnd(lines, i);
+    if (html !== -1) i = html;
   }
-  return n;
+  return found;
 }
+
+/** The number of question blocks of a markdown text, as the review tool counts them. */
+const countQuestionBlocks = (text) => questionBlockLines(text).length;
 
 /** The real path of p. A file that does not exist yet gets the real path of its folder. */
 const realOr = (p) => {
@@ -10457,24 +10531,24 @@ function questionCards(root, offset = 0) {
     // The session that asked: `asked-by:` from ticket wait. The stop hook compares it with its own.
     const base = { item: t.id, ticket: t.id, question, asked: t.waitingSince || null, session: t.askedBy || null };
     if (!t.needs) legacy.push({ ...base, on: t.waitingOn });
-    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options, yes: t.yes, recommend: t.recommend, why: t.why, blocker: t.blocker, rechecked: t.rechecked || null, status: t.status });
+    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options, yes: t.yes, recommend: t.recommend, why: t.why, blocker: t.blocker, rechecked: t.rechecked || null, status: t.status, on: t.waitingOn });
   }
   for (const q of readQuestions(root).questions) {
     if (!isOpen(q)) continue;
     const question = splitDefault(q.text).question;
     const base = { item: `Q${q.n}`, ticket: null, question, asked: q.at || null, session: q.session || null };
     if (!q.needs) legacy.push({ ...base, on: q.text });
-    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], yes: q.yes || "", recommend: q.recommend || "", why: q.why || "", blocker: q.blocker || "", rechecked: q.rechecked || null });
+    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], yes: q.yes || "", recommend: q.recommend || "", why: q.why || "", blocker: q.blocker || "", rechecked: q.rechecked || null, on: q.text });
   }
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
   const byBlocker = new Map();
-  for (const c of cards) if (c.blocker) byBlocker.set(c.blocker.toLowerCase(), [...(byBlocker.get(c.blocker.toLowerCase()) || []), c]);
+  for (const c of cards) if (c.blocker) byBlocker.set(blockerKey(c.blocker), [...(byBlocker.get(blockerKey(c.blocker)) || []), c]);
   const order = [];
   const groups = [];
   const placed = new Set();
   for (const c of cards) {
     if (placed.has(c.item)) continue;
-    const members = c.blocker ? byBlocker.get(c.blocker.toLowerCase()) : [];
+    const members = c.blocker ? byBlocker.get(blockerKey(c.blocker)) : [];
     if (members.length < 2) {
       order.push(c);
       placed.add(c.item);
@@ -10497,11 +10571,12 @@ function questionCards(root, offset = 0) {
 const notYetOption = (card) => `${NOT_YET} - ${card.ticket ? "this ticket" : "this question"} is parked until you open it`;
 const noText = (card) => card.default || NO_FALLBACK;
 
-/** The kind of a card: yes (Yes, No, Not yet), choice (--option, plus Not yet with a ticket), or
- *  old (a card from before F128 with neither: the default as it is and Not yet, the choices that
- *  are safe to derive; with no default and no ticket, free text). The page has its own field for
- *  free text, so no card has a box option. */
-const cardKind = (card) => (card.yes ? "yes" : card.options.length ? "choice" : "old");
+/** The kind of a card: yes (Yes, No, Not yet), choice (2 to 4 real options, plus Not yet with a
+ *  ticket), or old (a card on disk with no real choices: it gets the choices that are true for
+ *  each card, No and Not yet, and a line that tells the user to type in Other). The page has its
+ *  own field for free text, so no card has a box option. */
+const cardKind = (card) => (card.yes ? "yes" : realOptions(card).length >= 2 ? "choice" : "old");
+const OLD_CARD_LINE = "This card is old and has no choices from the agent. Type your answer in Other.";
 
 /** The options of a card, and the one to recommend. Only --recommend puts a mark on a choice:
  *  the CLI recommends nothing by itself, and never Not yet. */
@@ -10512,11 +10587,24 @@ function cardOptions(card) {
     return { options, recommended: card.recommend === "yes" ? options[0] : card.recommend === "no" ? options[1] : "" };
   }
   if (kind === "choice") {
-    const options = [...card.options, ...(card.ticket ? [notYetOption(card)] : [])];
-    const named = card.recommend ? card.options.find((o) => sameText(optionLabel(o), card.recommend)) : null;
+    const real = realOptions(card);
+    const options = [...real, ...(card.ticket ? [notYetOption(card)] : [])];
+    const named = card.recommend ? real.find((o) => sameText(optionLabel(o), card.recommend)) : null;
     return { options, recommended: named || "" };
   }
-  return { options: [...(card.default ? [card.default] : []), ...(card.ticket ? [notYetOption(card)] : [])], recommended: "" };
+  return { options: [`${NO} - ${noText(card)}`, notYetOption(card)], recommended: "" };
+}
+
+/** What occurs with no answer, as the card says it. A yes-no card and a card for money, no-undo
+ *  or limit take No after the time limit, and the ticket stays held for the user. */
+function noAnswerText(root, card) {
+  const minutes = questionDefaultAfterMinutes(root);
+  if (!minutes || !(card.yes || card.default)) return "this waits until you answer.";
+  const held = card.ticket ? " The ticket then stays held for you." : "";
+  // A choice card names no No: its default can be one of the paid or risky options.
+  return outcomeOf(card.needs, card.yes) === "no"
+    ? `after ${spanWords(minutes)} the answer is no${cardKind(card) === "choice" ? ": the agent does not do it" : ` - ${noText(card)}`}.${held}`
+    : `after ${spanWords(minutes)} the default stands - ${card.default}.${held}`;
 }
 
 /** The choices of a group card. */
@@ -10578,22 +10666,31 @@ function renderQuestionPage(root, order, plan = null) {
   } else {
     lines.push(countLine, "");
   }
+  // F128 round 1: the line of each card opener, so that its number is the number that the review
+  // tool gives it on this page.
+  const openers = new Map();
+  const buildLine = lines.length;
+  const people = readPeople(root);
   for (const card of order) {
+    openers.set(card.item, lines.length);
     if (card.group) {
       lines.push(":::question", `${card.header}: ${card.question}`, "", `The ${card.noun}: ${card.titles.join("; ")}.`, "", ...groupOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
       continue;
     }
     const { options, recommended } = cardOptions(card);
-    lines.push(options.length ? ":::question" : ":::question-text", `${card.header}: ${card.question}`, "");
+    lines.push(":::question", `${card.header}: ${card.question}`, "");
+    if (cardKind(card) === "old") lines.push(OLD_CARD_LINE, "");
+    const person = card.blocker ? people.find((p) => blockerKey(p.name) === blockerKey(card.blocker)) : null;
+    if (person?.state === "no") lines.push(`${person.name} is recorded as no.`, "");
     if (card.why) lines.push(`Outside the 7 reasons: ${card.why}`, "");
     if (card.context) lines.push(card.context, "");
     if (card.tried) lines.push(`Tried: ${card.tried}`, "");
-    lines.push(`With no answer: ${card.yes ? `${NO} - ${noText(card)}` : card.default || "this waits until you answer."}`, "");
-    if (options.length) lines.push(...options.map((o) => `- [ ] ${o}`), "");
+    lines.push(`With no answer: ${noAnswerText(root, card)}`, "");
+    lines.push(...options.map((o) => `- [ ] ${o}`), "");
     if (recommended) lines.push(`Recommended: ${recommended}`);
     lines.push(":::", "");
   }
-  return { text: lines.join("\n"), part };
+  return { text: lines.join("\n"), part, openers, buildLine };
 }
 
 /** The cards older than 7 days that no agent checked within 7 days, each with its commands. */
@@ -10615,6 +10712,20 @@ function staleCards(cards) {
     }));
 }
 
+/** F128 round 1: the cards on disk with no real choices, each with the command that gives it
+ *  choices and keeps its wait (the same text again replaces the choices). */
+function noChoiceCards(cards) {
+  const choices = '--option "<label> - <what it means and what it costs>" --option "<label> - <what it means and what it costs>"';
+  return cards
+    .filter((c) => cardKind(c) === "old")
+    .map((c) => ({
+      item: c.item,
+      header: c.header,
+      question: c.question,
+      command: c.ticket ? `${FACTORY} ticket wait ${c.item} ${JSON.stringify(c.on)} --needs ${c.needs} ${choices}` : `${FACTORY} ask ${JSON.stringify(c.on)} --needs ${c.needs} ${choices}`,
+    }));
+}
+
 /** Write the page and the map from each card to its wait. ready marks the page as the one
  *  thing left for the user; the stop hook sets it. A page with no card is never ready. */
 function writeQuestionPage(root, { ready = false } = {}) {
@@ -10624,13 +10735,30 @@ function writeQuestionPage(root, { ready = false } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const page = renderQuestionPage(root, order, plan);
   fs.writeFileSync(file, page.text);
+  // F128 round 1: each card gets the number that the review tool gives it on this page. A card
+  // that the tool does not see (a plan above it left a fence open) gets no number.
+  const blocks = questionBlockLines(page.text, { frontmatter: false });
+  for (const c of order) {
+    const at = blocks.indexOf(page.openers.get(c.item));
+    c.n = at < 0 ? null : at + 1;
+  }
+  if (plan) plan.questions = blocks.filter((l) => l < page.buildLine).length;
   return withBoardLock(root, () => {
     const data = readQuestions(root);
     data.page = QUESTION_PAGE;
     // F130: the plan part of the page, so that apply sends its answers to the plan review file.
     data.planPart = plan ? { file: plan.file, title: plan.title, reviewFile: plan.reviewFile, startLine: page.part.startLine, endLine: page.part.endLine, questions: plan.questions, startedAt: plan.startedAt } : null;
     // The question text is in the map too: an answer applies only to the question it was given for.
-    data.cards = order.map(({ n, item, header, question, group, blocker, members }) => (group ? { n, item, header, question, group: blocker, members } : { n, item, header, question }));
+    // A group keeps each member with its question and blocker, as they were on this page.
+    const byItem = new Map(cards.map((c) => [c.item, c]));
+    data.cards = order.map(({ n, item, header, question, group, blocker, members }) =>
+      group ? { n, item, header, question, group: blocker, members: members.map((m) => ({ item: m, question: byItem.get(m).question, blocker: byItem.get(m).blocker })) } : { n, item, header, question });
+    // F128 round 1: each page that was written, with its cards, so that an answer goes to the
+    // card that had its number on the page that the user saw. The last 20 pages.
+    const pageId = crypto.createHash("sha256").update(page.text + JSON.stringify(data.cards)).digest("hex").slice(0, 12);
+    const pages = (Array.isArray(data.pages) ? data.pages : []).filter((p) => p.id !== pageId);
+    data.pages = [...pages, { id: pageId, at: new Date(attentionNow()).toISOString(), planQuestions: plan ? plan.questions : 0, cards: data.cards }].slice(-20);
+    data.pageId = pageId;
     if (!cards.length) {
       data.ready = false;
       data.readyAt = null;
@@ -10642,7 +10770,7 @@ function writeQuestionPage(root, { ready = false } = {}) {
       data.readyAt = data.ready ? data.readyAt || null : null;
     }
     writeQuestions(root, data);
-    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null, plan: plan ? planSummary(plan) : null };
+    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null, plan: plan ? planSummary(plan) : null, pageId };
   });
 }
 
@@ -10672,7 +10800,7 @@ function parkedList(root) {
 // ─────────────────────────────────────────── the answers
 
 /** The answers of the feedback of a review: "### Q<n>. <header>: <question> (line N)", then
- *  "Answer: <text>", or "Answer:" and a list. */
+ *  "Answer: <text>", or "Answer:" and a list, then an optional "Note: <text>". */
 function questionAnswers(feedback) {
   const found = [];
   let cur = null;
@@ -10684,12 +10812,25 @@ function questionAnswers(feedback) {
     const head = line.match(/^#{1,6}\s+Q(\d+)[.:]\s*(.+?)(?:\s*\(lines? [^)]*\))?\s*$/);
     if (head) {
       keep();
-      cur = { n: Number(head[1]), title: head[2], parts: [], inAnswer: false };
+      cur = { n: Number(head[1]), title: head[2], parts: [], note: [], inAnswer: false, inNote: false };
       continue;
     }
     if (!cur) continue;
     if (/^#{1,6}\s/.test(line)) {
       keep();
+      continue;
+    }
+    // F128 round 1: the review tool writes the note of a card on a line of its own.
+    const note = line.match(/^Note:\s*(.*)$/);
+    if (note) {
+      cur.inAnswer = false;
+      cur.inNote = true;
+      if (note[1].trim()) cur.note.push(note[1].trim());
+      continue;
+    }
+    if (cur.inNote) {
+      if (line.trim()) cur.note.push(line.trim());
+      else cur.inNote = false;
       continue;
     }
     const a = line.match(/^Answer:\s*(.*)$/);
@@ -10707,70 +10848,80 @@ function questionAnswers(feedback) {
   return found.map((c) => {
     const at = c.title.indexOf(": ");
     const parts = c.parts.map((p) => p.replace(/\s*\(your recommendation\)\s*$/i, "").replace(/^Other:\s*/i, "").trim()).filter(Boolean);
-    return { n: c.n, header: at < 0 ? c.title.trim() : c.title.slice(0, at).trim(), question: at < 0 ? "" : c.title.slice(at + 2).trim(), parts };
+    return { n: c.n, header: at < 0 ? c.title.trim() : c.title.slice(0, at).trim(), question: at < 0 ? "" : c.title.slice(at + 2).trim(), parts, note: c.note.join(" ") };
   });
 }
 
 const picked = (p, option) => sameText(p, option) || sameText(p, optionLabel(option));
 
-/** The answer of one card as the agent reads it: a picked option in full, the default in words.
- *  Returns { text, kind } or { why } when the answer cannot apply. kind is yes, no, park or
- *  answer: what the answer does to the board. */
+/** The answer of one card as the agent reads it. Returns { text, kind } or { why } when the
+ *  answer cannot apply. kind is what the answer does to the board: yes, no and park only for the
+ *  exact text of that button; answer for real options of a choice card; words for each other
+ *  text. Words never count as a yes. */
 function answerText(card, parts) {
   const { options } = cardOptions(card);
   const kind = cardKind(card);
-  const notYet = options.find((o) => optionLabel(o) === NOT_YET);
-  if (notYet && parts.some((p) => picked(p, notYet))) return { kind: "park", text: NOT_YET };
-  const said = [];
-  let effect = "answer";
-  for (const p of parts) {
-    if (sameText(p, ANSWER_IN_BOX)) continue;
-    if (kind === "yes" && picked(p, options[0])) {
-      said.push(`yes: ${card.yes}`);
-      effect = "yes";
-      continue;
+  const given = parts.filter((p) => !sameText(p, ANSWER_IN_BOX));
+  if (!given.length) return { why: "no answer" };
+  if (given.length === 1) {
+    const p = given[0];
+    const button = (label) => options.find((o) => optionLabel(o) === label);
+    if (button(NOT_YET) && picked(p, button(NOT_YET))) return { kind: "park", text: NOT_YET };
+    if (kind === "yes" && picked(p, button(YES))) return { kind: "yes", text: `yes: ${card.yes}` };
+    if (kind !== "choice" && picked(p, button(NO))) return { kind: "no", text: `no: ${noText(card)}` };
+    // An answer from a page of release 82 or older.
+    if (sameText(p, TAKE_DEFAULT) || sameText(p, `${TAKE_DEFAULT} - ${card.default}`)) {
+      return card.default ? { kind: "answer", text: `the default: ${card.default}` } : { why: "this card has no default" };
     }
-    if (kind === "yes" && picked(p, options[1])) {
-      said.push(`no: ${noText(card)}`);
-      effect = "no";
-      continue;
-    }
-    if (sameText(p, TAKE_DEFAULT) || sameText(p, `${TAKE_DEFAULT} - ${card.default}`) || (kind === "old" && card.default && picked(p, card.default))) {
-      if (!card.default) return { why: "this card has no default" };
-      said.push(`the default: ${card.default}`);
-      continue;
-    }
-    said.push(options.find((o) => picked(p, o)) || p);
   }
-  return said.length ? { text: said.join("; "), kind: effect } : { why: "no answer" };
+  if (kind === "choice") {
+    const real = realOptions(card);
+    const hits = given.map((p) => real.find((o) => picked(p, o)));
+    if (hits.every(Boolean)) return { kind: "answer", text: hits.join("; ") };
+    return { kind: "words", text: given.map((p, i) => hits[i] || p).join("; ") };
+  }
+  return { kind: "words", text: given.join("; ") };
+}
+
+/** What the agent reads one time when the user answered in their own words. */
+function wordsMessage(card, text) {
+  return `The user answered "${card.question}" in their own words: ${text}. Do what the words say. If they do not clearly allow the step, do not do it.` +
+    (SAFE_DEFAULT_REASONS.includes(card.needs) ? " For a spend, a step with no undo or a limit, these words do not approve the step: ask again with the user's words quoted." : "");
+}
+
+/** The pages that a review can answer: the pages written since release 86, or the card map of an
+ *  older state as one page. pageId names the one page that factory questions --open showed. */
+function reviewPages(data, pageId) {
+  const pages = Array.isArray(data.pages) && data.pages.length ? data.pages : Array.isArray(data.cards) ? [{ id: "", cards: data.cards, legacy: true }] : [];
+  return pageId ? pages.filter((p) => p.id === pageId) : pages;
 }
 
 /** The open card that one answer of the feedback is for, or the reason why there is none. The
- *  card number of the page comes first: it wins when the map has the same topic and question.
- *  Text alone applies only when exactly one open card has that topic and question. */
-function cardOfAnswer(a, cards, map, used) {
-  const m = map.find((x) => x.n === a.n && !x.group);
-  if (m && sameText(m.header, a.header) && (m.question === undefined || sameText(m.question, a.question))) {
-    const card = cards.find((c) => c.item === m.item);
-    if (!card) return { why: "no open question matches this card" };
-    if (used.has(card.item)) return { why: "two answers are for the same card" };
-    // The ticket was asked a new question after the page was written: the answer is not for it.
-    if (!sameText(card.question, a.question)) return { why: "the question changed after the page was written" };
-    return { card };
-  }
-  const same = cards.filter((c) => !used.has(c.item) && sameText(c.header, a.header) && sameText(c.question, a.question));
-  if (same.length === 1) return { card: same[0] };
-  if (same.length > 1) return { why: `${same.length} open cards have this topic and question, and the card number does not say which one: answer it on a new page` };
-  return { why: "no open question matches this card" };
+ *  answer goes only to the ticket that had this card number, with the same topic and question,
+ *  on a page that the user can have seen. Two such pages with two tickets: the answer is dropped. */
+function cardOfAnswer(a, cards, pages, used) {
+  const hits = pages.map((p) => p.cards.find((x) => x.n === a.n && !x.group)).filter((m) => m && sameText(m.header, a.header) && (m.question === undefined || sameText(m.question, a.question)));
+  const items = [...new Set(hits.map((m) => m.item))];
+  if (items.length > 1) return { why: "the page changed after you saw it, and this card number now holds another ticket with the same question: answer it on a new page" };
+  if (!items.length) return { why: "no page that you saw has this card: answer it on a new page" };
+  const card = cards.find((c) => c.item === items[0]);
+  if (!card) return { why: "this card is closed: it has an answer, or the agent closed it" };
+  if (used.has(card.item)) return { why: "two answers are for the same card" };
+  // The ticket was asked a new question after the page was written: the answer is not for it.
+  if (!sameText(card.question, a.question)) return { why: "the question changed after the page was written" };
+  return { card };
 }
 
-/** The group card that one answer is for, with what the answer does: park, no, or nothing. */
-function groupOfAnswer(a, map) {
-  const m = map.find((x) => x.n === a.n && x.group);
-  if (!m || !sameText(m.header, a.header)) return null;
+/** The group card that one answer is for: what the answer does (park, no, or nothing), and the
+ *  members as they were on the page. null when the answer is not for a group card. */
+function groupOfAnswer(a, pages) {
+  const hits = pages.map((p) => p.cards.find((x) => x.n === a.n && x.group)).filter((m) => m && sameText(m.header, a.header));
+  if (!hits.length) return null;
   const p = a.parts.find((x) => x.trim()) || "";
   const effect = /^not yet for all\b/i.test(p) ? "park" : /^no for all\b/i.test(p) ? "no" : null;
-  return { blocker: m.group, members: Array.isArray(m.members) ? m.members : [], effect };
+  const same = new Set(hits.map((m) => JSON.stringify(m.members)));
+  if (same.size > 1) return { blocker: hits[0].group, members: [], effect, why: "the group changed after you saw it: answer it on a new page" };
+  return { blocker: hits[0].group, members: Array.isArray(hits[0].members) ? hits[0].members : [], effect };
 }
 
 // ─────────────────────────────────────────── F130: the plan part of a review
@@ -10941,7 +11092,7 @@ function sayNoToTicket(root, id, question, stamp) {
 /** Apply the answers of a review of the question page. Yes and an answer close the wait. No
  *  closes it and cancels a ticket with no work. Not yet parks the ticket or question. A group
  *  answer applies to each member card with no own answer. A card with no answer stays open. */
-function applyQuestionReview(root, review) {
+function applyQuestionReview(root, review, { pageId = "" } = {}) {
   const decision = review?.decision || "annotated";
   const key = reviewKey(review);
   const before = readQuestions(root);
@@ -10954,80 +11105,98 @@ function applyQuestionReview(root, review) {
   const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback).filter((a) => !part || a.n > Number(part.questions || 0));
   const plan = part && decision !== "dismissed" ? sendPlanPart(root, part, review) : null;
   const { cards } = questionCards(root);
-  const map = Array.isArray(before.cards) ? before.cards : [];
+  // F128 round 1: the pages that the user can have seen. --open names its own page.
+  const pages = reviewPages(before, pageId);
   const applied = [];
   const skipped = [];
   const used = new Set();
   const groupAnswers = [];
+  const clean = (s) => (s ? redact(root, oneLine(String(s).replace(/[\r\n]+/g, " "), "the answer")) : "");
   for (const a of answers) {
-    const g = groupOfAnswer(a, map);
+    const g = groupOfAnswer(a, pages);
     if (g) {
-      if (g.effect) groupAnswers.push({ ...g, n: a.n });
+      if (g.why) skipped.push({ n: a.n, header: a.header, why: g.why });
+      else if (g.effect) groupAnswers.push({ ...g, n: a.n, note: clean(a.note) });
       continue;
     }
-    const { card, why } = cardOfAnswer(a, cards, map, used);
+    const { card, why } = cardOfAnswer(a, cards, pages, used);
     if (!card) {
       skipped.push({ n: a.n, header: a.header, why });
       continue;
     }
     const said = answerText(card, a.parts);
-    const text = said.text ? redact(root, oneLine(said.text.replace(/[\r\n]+/g, " "), "the answer")) : "";
+    const text = clean(said.text);
     if (!text) {
       skipped.push({ n: a.n, header: a.header, item: card.item, why: said.why || "no answer" });
       continue;
     }
     used.add(card.item);
-    applied.push({ n: a.n, item: card.item, ticket: card.ticket, header: card.header, question: card.question, answer: text, effect: said.kind, session: card.session });
+    applied.push({ n: a.n, item: card.item, ticket: card.ticket, header: card.header, question: card.question, needs: card.needs, answer: text, note: clean(a.note), effect: said.kind, session: card.session });
   }
-  // F129: a group answer applies to each member card that has no own answer.
+  // F129: a group answer applies to each member card that has no own answer. F128 round 1: only
+  // to a member that still waits on the question and the blocker that it had on the page.
   const people = [];
   for (const g of groupAnswers) {
-    for (const item of g.members) {
+    for (const m of g.members) {
+      const item = typeof m === "string" ? m : m.item;
       const card = cards.find((c) => c.item === item);
-      if (!card || used.has(item)) continue;
+      if (used.has(item)) continue;
+      if (typeof m === "string" || !card || !sameText(card.question, m.question) || blockerKey(card.blocker) !== blockerKey(m.blocker)) {
+        skipped.push({ n: g.n, header: g.blocker, item, why: `${item} is not applied: its card changed after the page was written` });
+        continue;
+      }
       used.add(item);
       const answer = g.effect === "park" ? NOT_YET : `no: ${noText(card)}`;
-      applied.push({ n: g.n, item, ticket: card.ticket, header: card.header, question: card.question, answer, effect: g.effect, session: card.session, group: g.blocker });
+      applied.push({ n: g.n, item, ticket: card.ticket, header: card.header, question: card.question, needs: card.needs, answer, note: g.note, effect: g.effect, session: card.session, group: g.blocker });
     }
-    people.push({ name: g.blocker, state: g.effect === "park" ? "not yet" : "no", titles: cards.filter((c) => g.members.includes(c.item)).map((c) => c.header) });
+    people.push({ name: g.blocker, state: g.effect === "park" ? "not yet" : "no", titles: cards.filter((c) => g.members.some((m) => (m.item || m) === c.item)).map((c) => c.header) });
   }
   const stamp = new Date(attentionNow()).toISOString();
+  const followed = [];
   withBoardLock(root, () => {
     const data = readQuestions(root);
     for (const a of applied) {
+      // F128 round 1: the note of the user goes with the answer to the ticket and to changes.
+      const full = a.note ? `${a.answer}. Note: ${a.note}` : a.answer;
+      const line = `- ${stamp.slice(0, 10)} ${a.question} - Answer: ${full}`;
       if (a.ticket) {
         const t = findTicket(root, a.ticket);
         if (!t || !t.waitingOn) continue;
         if (a.effect === "park") {
           parkTicket(root, t, stamp);
+          addTicketAnswer(root, findTicket(root, t.id), line);
           a.parked = true;
           recordAttention(root, { event: "answered", kind: "wait", id: t.id, answer: NOT_YET });
-          continue;
+        } else {
+          const dflt = splitDefault(t.waitingOn).default;
+          setField(root, t, "answer", full);
+          setField(root, t, "answered", stamp);
+          // The wait leaves with its fields, as on a move. The question stays in the Answers part.
+          clearWait(root, t);
+          addTicketAnswer(root, t, line);
+          recordAttention(root, { event: "answered", kind: "wait", id: t.id, answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^(the default|no): /, ""), dflt) });
+          if (a.effect === "words") setField(root, findTicket(root, t.id), "user-words", oneLine(wordsMessage(a, a.note ? `${a.answer} (note: ${a.note})` : a.answer), "the words"));
+          if (a.effect === "no") Object.assign(a, sayNoToTicket(root, t.id, a.question, stamp));
         }
-        const dflt = splitDefault(t.waitingOn).default;
-        setField(root, t, "answer", a.answer);
-        setField(root, t, "answered", stamp);
-        // The wait leaves with its fields, as on a move. The question stays in the Answers part.
-        clearWait(root, t);
-        addTicketAnswer(root, t, `- ${stamp.slice(0, 10)} ${a.question} - Answer: ${a.answer}`);
-        recordAttention(root, { event: "answered", kind: "wait", id: t.id, answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^(the default|no): /, ""), dflt) });
-        if (a.effect === "no") Object.assign(a, sayNoToTicket(root, t.id, a.question, stamp));
       } else {
         const q = data.questions.find((x) => `Q${x.n}` === a.item);
         if (!q || !isOpen(q)) continue;
         delete q.blocksGoal;
         if (a.effect === "park") {
           q.parked = stamp;
+          if (a.note) q.parkNote = a.note;
           a.parked = true;
           recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, answer: NOT_YET });
-          continue;
+        } else {
+          q.answer = full;
+          q.answeredAt = stamp;
+          q.answeredOn = QUESTION_PAGE;
+          if (a.effect === "words") q.words = true;
+          recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, default: questionDefault(q), answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^(the default|no): /, ""), questionDefault(q)) });
         }
-        q.answer = a.answer;
-        q.answeredAt = stamp;
-        q.answeredOn = QUESTION_PAGE;
-        recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, default: questionDefault(q), answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^(the default|no): /, ""), questionDefault(q)) });
       }
-      recordAnswerChange(root, { item: a.item, question: a.question, answer: a.cancelled ? `${a.answer} - the ticket is cancelled` : a.answer, session: a.session });
+      const change = a.parked ? `${full} - parked` : a.cancelled ? `${full} - the ticket is cancelled` : a.effect === "words" ? `the user's own words: ${full}` : full;
+      recordAnswerChange(root, { item: a.item, question: a.question, answer: change, session: a.session });
     }
     if (applied.length) {
       data.ready = false;
@@ -11036,10 +11205,13 @@ function applyQuestionReview(root, review) {
     // The record that this review file applied, so a second apply of it is refused. The last 50.
     if (decision !== "dismissed") data.appliedReviews = [...(Array.isArray(data.appliedReviews) ? data.appliedReviews : []), { key, at: stamp }].slice(-50);
     writeQuestions(root, data);
-    for (const p of people) setPerson(root, p.name, "", p.state, p.titles.join(", "));
+    for (const p of people) {
+      setPerson(root, p.name, "", p.state, p.titles.join(", "));
+      followed.push(...followBlocker(root, p.name, p.state));
+    }
   });
   const page = writeQuestionPage(root);
-  return { decision, applied, skipped, people: people.map(({ name, state }) => ({ name, state })), open: page.cards.length, page: QUESTION_PAGE, plan };
+  return { decision, applied, skipped, people: people.map(({ name, state }) => ({ name, state })), followed, open: page.cards.length, page: QUESTION_PAGE, plan };
 }
 
 function appliedLine(a) {
@@ -11049,7 +11221,8 @@ function appliedLine(a) {
     return `${head}${a.answer}. The ticket is cancelled.` + (a.dependents.length ? ` It blocks ${a.dependents.join(", ")}: cancel or change each one.` : "");
   }
   if (a.effect === "no" && a.ticket) return `${head}${a.answer}. The work is started: finish ${a.item} without that step, or cancel it: ${FACTORY} ticket move ${a.item} cancelled.`;
-  return `${head}${a.answer}`;
+  if (a.effect === "words") return `${head}the user's own words: ${a.answer}. They match no button: next tells the agent to do only what the words clearly allow.`;
+  return `${head}${a.answer}${a.note ? `. Note: ${a.note}` : ""}`;
 }
 
 function appliedOut(result) {
@@ -11059,6 +11232,7 @@ function appliedOut(result) {
     result.applied.length ? `answers applied: ${result.applied.length}` : "no answer was applied",
     ...result.applied.map(appliedLine),
     ...(result.people.length ? result.people.map((p) => `  ${p.name} is recorded as ${p.state} in ${PROJECT_RULES}`) : []),
+    ...(result.followed || []).map((f) => `  ${f.line}`),
     ...(result.skipped.length ? [`not applied: ${result.skipped.length}`, ...result.skipped.map((s) => `  Q${s.n} ${s.header}: ${s.why}`)] : []),
     `${plural(result.open, "question")} still ${result.open === 1 ? "waits" : "wait"} on the page.`,
     ...(result.applied.length ? [`The working agent reads each answer in ${FACTORY} changes.`] : []),
@@ -11093,9 +11267,10 @@ function cmdQuestions(root, positional, flags) {
     }
     // F130: with a plan on the page, .factory/state/review.json stays the record of the plan
     // review, so the app and status still see that the plan waits.
-    return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)), { state: !page.plan });
+    return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review, { pageId: page.pageId })), { state: !page.plan });
   }
   const stale = staleCards(page.cards);
+  const noChoices = noChoiceCards(page.cards);
   const body = {
     status: "ok",
     command: "questions",
@@ -11107,6 +11282,7 @@ function cmdQuestions(root, positional, flags) {
     groups: page.groups.map((g) => ({ n: g.n, blocker: g.blocker, items: g.members })),
     legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked, session: w.session })),
     stale,
+    noChoices,
     plan: page.plan,
   };
   out(
@@ -11116,6 +11292,7 @@ function cmdQuestions(root, positional, flags) {
       page.cards.map((c) => `\n  ${String(c.n).padStart(2)}. ${c.header}: ${c.question}`).join("") +
       page.groups.map((g) => `\n  ${g.blocker} is the blocker of ${g.members.join(", ")}: one group card on the page.`).join("") +
       (page.legacy.length ? `\n${plural(page.legacy.length, "old question")} with no reason: ${page.legacy.map((w) => w.item).join(", ")}. Close each one with its default, or ask it again with --needs.` : "") +
+      (noChoices.length ? `\n${plural(noChoices.length, "card")} with no choices from the agent. Write the real choices with the same text:${noChoices.map((c) => `\n  ${c.item} ${c.header}: ${c.question}\n    ${c.command}`).join("")}` : "") +
       (stale.length ? `\n${plural(stale.length, "card")} older than ${STALE_CARD_DAYS} days. Check each one against the board and the memory:${stale.map((s) => `\n  ${s.item} ${s.header}: ${s.question}\n    keep: ${s.keep}\n    close: ${s.close}`).join("")}` : "") +
       (page.cards.length ? `\nDo all work that needs no answer first. Then show the page: ${FACTORY} questions --open` : ""),
   );
@@ -11187,18 +11364,25 @@ function cmdAskPark(root, positional, flags) {
 
 /** What next says one time for each ticket with work where the user said no. mark records it. */
 function saidNoNotices(root, { mark = false } = {}) {
-  const found = readTickets(root).filter((t) => ["in-progress", "in-review", "todo"].includes(t.status) && t.saidNo && !t.saidNoTold);
-  if (!found.length) return [];
+  const live = (t) => ["in-progress", "in-review", "todo"].includes(t.status);
+  const no = readTickets(root).filter((t) => live(t) && t.saidNo && !t.saidNoTold);
+  // F128 round 1: an answer in the user's own words, said one time with its rule.
+  const words = readTickets(root).filter((t) => live(t) && t.userWords && !t.userWordsTold);
+  if (!no.length && !words.length) return [];
   if (mark) {
     withBoardLock(root, () => {
       const stamp = new Date(attentionNow()).toISOString();
-      for (const t of found) setField(root, findTicket(root, t.id) || t, "said-no-told", stamp);
+      for (const t of no) setField(root, findTicket(root, t.id) || t, "said-no-told", stamp);
+      for (const t of words) setField(root, findTicket(root, t.id) || t, "user-words-told", stamp);
     });
   }
-  return found.map((t) => {
-    const question = t.saidNo.replace(/^\d{4}-\d{2}-\d{2} - /, "");
-    return { item: t.id, question, message: `The user said no to "${question}". Finish ${t.id} without that step, or cancel it: ${FACTORY} ticket move ${t.id} cancelled.` };
-  });
+  return [
+    ...no.map((t) => {
+      const question = t.saidNo.replace(/^\d{4}-\d{2}-\d{2} - /, "");
+      return { item: t.id, question, message: `The user said no to "${question}". Finish ${t.id} without that step, or cancel it: ${FACTORY} ticket move ${t.id} cancelled.` };
+    }),
+    ...words.map((t) => ({ item: t.id, words: true, message: `${t.id}: ${t.userWords}` })),
+  ];
 }
 // ─────────────────────────────────────────── people and permissions (F129)
 
@@ -11233,7 +11417,40 @@ function readPeople(root) {
   });
 }
 
-const findPerson = (root, name) => readPeople(root).find((p) => sameText(p.name, name)) || null;
+/** The lines of `## People` that are not in the form of a person line: people warns about each. */
+const badPeopleLines = (root) => (rulesSection(readRules(root), "People") || []).filter((line) => !PERSON_LINE.test(line));
+
+/** One blocker for each name, with no case, space or punctuation: "Beyon IT.", "Beyon-IT", "beyon it". */
+const blockerKey = (name) => String(name || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+const findPerson = (root, name) => readPeople(root).find((p) => blockerKey(p.name) === blockerKey(name)) || null;
+
+/** The open cards follow a new state of their blocker. Not yet parks each one. No leaves each one
+ *  open: the page marks it, and the agent must cancel it or change the design. The caller holds
+ *  the board lock. Returns one line for each card. */
+function followBlocker(root, name, state) {
+  if (state === "available") return [];
+  const key = blockerKey(name);
+  const stamp = new Date(attentionNow()).toISOString();
+  const found = [];
+  for (const t of readTickets(root)) {
+    if (!OPEN_STATUSES.includes(t.status) || !t.waitingOn || blockerKey(t.blocker) !== key) continue;
+    if (state === "not yet") parkTicket(root, t, stamp);
+    found.push({ item: t.id, state, line: state === "not yet" ? `${t.id} is parked: ${name} is not yet available. ${FACTORY} ticket unpark ${t.id} brings it back.` : `${t.id} waits on ${name}, who is recorded as no. Cancel it or change the design.` });
+  }
+  const data = readQuestions(root);
+  let changed = false;
+  for (const q of data.questions) {
+    if (!isOpen(q) || blockerKey(q.blocker) !== key) continue;
+    if (state === "not yet") {
+      q.parked = stamp;
+      changed = true;
+    }
+    found.push({ item: `Q${q.n}`, state, line: state === "not yet" ? `Q${q.n} is parked: ${name} is not yet available. ${FACTORY} ask --unpark ${q.n} brings it back.` : `Q${q.n} waits on ${name}, who is recorded as no. Clear it or change the design.` });
+  }
+  if (changed) writeQuestions(root, data);
+  return found;
+}
 
 /** Write the line of one person with today's date. The part is added when it is missing. owns
  *  keeps the old text when it is empty; ownsIfNew is the text for a person that is not listed. */
@@ -11247,12 +11464,13 @@ function setPerson(root, name, owns, state, ownsIfNew = "") {
   const range = sectionRange(text, "People");
   let next;
   if (!range) {
-    next = text.replace(/\n*$/, "\n") + `\n## People\n\n${line}\n`;
+    next = (text.trim() ? text.replace(/\n*$/, "\n") + "\n" : "") + `## People\n\n${line}\n`;
   } else {
     const lines = text.slice(range.start, range.end).replace(/\n+$/, "").split("\n");
+    // The line of the same person, also a line in a wrong form, is replaced.
     const at = lines.findIndex((l) => {
-      const m = l.match(PERSON_LINE);
-      return m && sameText(m[1], name);
+      const m = l.match(/^- (.+?):/);
+      return m && !l.includes("<") && blockerKey(m[1]) === blockerKey(name);
     });
     if (at >= 0) lines[at] = line;
     else {
@@ -11299,16 +11517,27 @@ function cmdPeople(root, positional, flags) {
       fail("bad-args", `${FACTORY} people set "<name>" "<what they own>" --state available|not-yet|no`, { command: "factory help people" });
     }
     if (!owns && !findPerson(root, name)) fail("bad-args", `say what ${name} owns: ${FACTORY} people set "${name}" "<what they own>" --state ${state.replace(/ /g, "-")}`);
-    const p = withBoardLock(root, () => setPerson(root, name, owns ? flat(owns, "what they own") : "", state));
-    return out({ status: "ok", command: "people set", person: p, path: PROJECT_RULES }, `${p.line}\n  written to ${PROJECT_RULES}` + (state === "not yet" ? `\n  a wait with --blocker "${p.name}" now parks at once, with no card` : state === "no" ? `\n  a wait with --blocker "${p.name}" is now refused` : ""));
+    const { p, followed } = withBoardLock(root, () => {
+      const p = setPerson(root, name, owns ? flat(owns, "what they own") : "", state);
+      return { p, followed: followBlocker(root, p.name, state) };
+    });
+    if (followed.length) writeQuestionPage(root);
+    return out(
+      { status: "ok", command: "people set", person: p, path: PROJECT_RULES, followed },
+      `${p.line}\n  written to ${PROJECT_RULES}` + (state === "not yet" ? `\n  a wait with --blocker "${p.name}" now parks at once, with no card` : state === "no" ? `\n  a wait with --blocker "${p.name}" is now refused` : "") +
+        followed.map((f) => `\n  ${f.line}`).join(""),
+    );
   }
   if (sub && sub !== "list") fail("bad-args", "people takes: list, set", { command: "factory help people" });
   const people = readPeople(root);
   const permissions = rulesSection(readRules(root), "Permissions") || [];
+  const bad = badPeopleLines(root);
+  const warnings = bad.map((l) => `the line "${l}" in ## People is not in the form "- <name>: <what they own> - available|not yet|no, <YYYY-MM-DD>". No wait reads it. Write it again: ${FACTORY} people set "<name>" "<what they own>" --state <state>`);
   out(
-    { status: "ok", command: "people", people, permissions: permissions.map((l) => l.slice(2)), path: PROJECT_RULES },
+    { status: "ok", command: "people", people, permissions: permissions.map((l) => l.slice(2)), path: PROJECT_RULES, ...(warnings.length ? { warnings } : {}) },
     `people (${PROJECT_RULES}):` + (people.length ? people.map((p) => `\n  ${p.name.padEnd(16)} ${p.state.padEnd(9)} ${p.date}  ${p.owns}`).join("") : "\n  none yet") +
-      `\npermissions:` + (permissions.length ? permissions.map((l) => `\n  ${l.slice(2)}`).join("") : "\n  none yet: read-only steps are free, each change is a question"),
+      `\npermissions:` + (permissions.length ? permissions.map((l) => `\n  ${l.slice(2)}`).join("") : "\n  none yet: read-only steps are free, each change is a question") +
+      warnings.map((w) => `\nwarning: ${w}`).join(""),
   );
 }
 // ─────────────────────────────────────────── review & diagram (built-in Harness Plannotator)
@@ -13315,7 +13544,7 @@ const HELP = {
     usage: "factory questions [--open [--port <n>] [--no-open]] | --apply [<review file>]",
     summary: "Put each open question with a reason on one page of cards, show it in the review page, and send each answer back to its ticket.",
     detail:
-      "Writes .factory/plans/questions.md: a title, the line \"N questions wait for you\", then one :::question block for each open ticket wait and ask that has a reason (--needs). The topic of a card is the ticket title in plain words with no ticket id, or the first 6 words of a question with no ticket. Then the question, its context, \"Tried: ...\", \"With no answer: <default>\", the choices (Yes, No and Not yet of --yes, or the options of --option, and Not yet for a card with a ticket), and Recommended: the choice of --recommend. A card from before F128 with no choice shows its default as it is and Not yet, with no mark; with no default and no ticket it is a free text card. The review page has its own field for free text. The map from each card to its wait (cards: [{ n, item, header }]), the page path (page) and the ready mark (ready, readyAt) are in .factory/state/questions.json. The stop hook sets the ready mark when no work that needs no answer is left. --open writes the page, shows it with the same engine as factory review, and waits for the user. When the user sends, it applies the answers. --apply [<file>] applies a review file with no page, by default .factory/plans/questions.review.json. To apply an answer: the card of the feedback is found by its topic and question, or by its number in the map with the same topic. The answer goes on its ticket (answer:, answered: and a line in its Answers part) or on its question record (answer, answeredAt), the wait closes, and the changes feed gets the entry \"Answer for <item>: <answer>\", so a working agent reads it in factory changes. The ready mark is cleared. A card with no answer stays open. A wait recorded before the gate has no reason: it is not on the page, and the output names it as an old question. --json returns open, page, ready, readyAt, cards and legacy; after answers, applied, skipped and open. Under the page title is the text of the section \"## About this project\" of .factory/project.md, at most 600 characters, cut at a sentence end; with no such section there is no text. A plan that waits for review (.factory/state/review.json names it, its process lives, and it has no review file yet) is first on the page: the heading \"Plan to review: <title>\", the plan text as it is, then the heading \"Questions from the build\" and the cards. The card numbers then start after the questions of the plan, and the lines of the plan part are in .factory/state/questions.json (planPart). --open opens the page when a plan waits and no card does. On apply, the answers of the plan questions and the notes on the lines of the plan (and notes with no line) go to the review file of the plan, with the question and line numbers of the plan file, so the factory review that waits ends and its agent reads them; with no answer and no note there, no plan review file is written. --json returns plan: null or { title, file, questions }; after answers, plan: null or { file, title, reviewFile, written, why }.",
+      "Writes .factory/plans/questions.md: a title, the line \"N questions wait for you\", then one :::question block for each open ticket wait and ask that has a reason (--needs). The topic of a card is the ticket title in plain words with no ticket id, or the first 6 words of a question with no ticket. Then the question, its context, \"Tried: ...\", \"With no answer: <default>\", the choices (Yes, No and Not yet of --yes, or the options of --option, and Not yet for a card with a ticket), and Recommended: the choice of --recommend. A card on disk with no real choices shows the line \"This card is old and has no choices from the agent. Type your answer in Other.\" and the choices No - <the default, or it does not occur> and Not yet, with no mark. --json lists such cards under noChoices, each with the command that gives it real choices, and the stop hook gives one push to write them. The review page has its own field for free text. The map from each card to its wait (cards: [{ n, item, header }]), the page path (page) and the ready mark (ready, readyAt) are in .factory/state/questions.json. The stop hook sets the ready mark when no work that needs no answer is left. --open writes the page, shows it with the same engine as factory review, and waits for the user. When the user sends, it applies the answers. --apply [<file>] applies a review file with no page, by default .factory/plans/questions.review.json. To apply an answer: the card of the feedback is found by its number on a page that was written (.factory/state/questions.json keeps the last 20 pages), with the same topic and question. When two such pages have two tickets at that number, or the card is closed, the answer is dropped and the output says why. --open applies only against the page that it showed. The card numbers are the numbers of the review tool: the CLI finds the question blocks with its rules (backtick fences, display math, HTML blocks, directives at any indent; ~~~ is plain text). Yes, No and Not yet apply only for the exact text of the button; each other text is the user's own words: the wait closes, user-words: goes on the ticket, and next tells the agent one time to do only what the words clearly allow (for money, no-undo and limit the words approve nothing). A Note: line goes with the answer to the ticket, its Answers part and changes. A group answer applies only to the members that still wait on the question and blocker that they had on the page. The answer goes on its ticket (answer:, answered: and a line in its Answers part) or on its question record (answer, answeredAt), the wait closes, and the changes feed gets the entry \"Answer for <item>: <answer>\", so a working agent reads it in factory changes. The ready mark is cleared. A card with no answer stays open. A wait recorded before the gate has no reason: it is not on the page, and the output names it as an old question. --json returns open, page, ready, readyAt, cards and legacy; after answers, applied, skipped and open. Under the page title is the text of the section \"## About this project\" of .factory/project.md, at most 600 characters, cut at a sentence end; with no such section there is no text. A plan that waits for review (.factory/state/review.json names it, its process lives, and it has no review file yet) is first on the page: the heading \"Plan to review: <title>\", the plan text as it is, then the heading \"Questions from the build\" and the cards. The card numbers then start after the questions of the plan, and the lines of the plan part are in .factory/state/questions.json (planPart). --open opens the page when a plan waits and no card does. On apply, the answers of the plan questions and the notes on the lines of the plan (and notes with no line) go to the review file of the plan, with the question and line numbers of the plan file, so the factory review that waits ends and its agent reads them; with no answer and no note there, no plan review file is written. --json returns plan: null or { title, file, questions }; after answers, plan: null or { file, title, reviewFile, written, why }.",
   },
   status: {
     usage: "factory status [--json]",
@@ -13381,7 +13610,7 @@ const HELP = {
     usage: 'factory people [list] | set "<name>" "<what they own>" --state available|not-yet|no',
     summary: "The people and teams that the work depends on, and what an agent can do with no question, from the project rules.",
     detail:
-      "Reads `## People` and `## Permissions` of .factory/project.md, the file that factory update never replaces. A person line is `- <name>: <what they own> - <state>, <date>`, and the state is available, not yet or no. set writes the line of one person with the date of today, and adds the `## People` part when it is missing. A second set for the same name replaces its line; with no text for what they own, the old text stays. A wait with --blocker \"<name>\" reads this list: not yet parks the ticket at once with no card, and no refuses the wait. --json returns people: [{ name, owns, state, date }] and permissions (the lines of `## Permissions`).",
+      "Reads `## People` and `## Permissions` of .factory/project.md, the file that factory update never replaces. A person line is `- <name>: <what they own> - <state>, <date>`, and the state is available, not yet or no. set writes the line of one person with the date of today, and adds the `## People` part when it is missing. A second set for the same name replaces its line; with no text for what they own, the old text stays. A wait with --blocker \"<name>\" reads this list: not yet parks the ticket at once with no card, and no refuses the wait. A name matches with no case, space or punctuation: Beyon IT, beyon-it and Beyon IT. are one person. set also changes the open cards of that person: not yet parks each one, and no marks each one on the page as recorded as no; the output names each card. people warns about each line of `## People` in a wrong form, and no wait reads that line. --json returns people: [{ name, owns, state, date }] and permissions (the lines of `## Permissions`).",
   },
   help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
 };

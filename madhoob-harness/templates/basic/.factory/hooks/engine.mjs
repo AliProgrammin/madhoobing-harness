@@ -464,29 +464,47 @@ function decideBoard(input) {
   // F129: before the page is marked ready, each card older than 7 days that no agent checked
   // within 7 days gets one check. `questions --json` writes the page and does not mark it ready.
   // The set of cards is kept in its own file, so the same cards push one time only.
+  // F128 round 1: a card on disk with no choices from the agent gets one push too: write the real
+  // choices with the same text, before the user reads the page.
   const recheckPush = () => {
     const run = spawnSync(jsRuntime(), [cli, "questions", "--json"], { cwd: root, encoding: "utf8", timeout: 10_000 });
-    let stale = [];
+    let page = {};
     try {
-      stale = run.status === 0 ? JSON.parse(run.stdout).stale || [] : [];
+      page = run.status === 0 ? JSON.parse(run.stdout) : {};
     } catch {}
-    if (!Array.isArray(stale) || !stale.length) return null;
     const clean = (t) => String(t ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
-    const key = stale.map((c) => c.item).sort().join(",");
-    const file = path.join(stateDir, `keep-going-recheck-${session}`);
-    try {
-      if (fs.readFileSync(file, "utf8") === key) return null;
-    } catch {}
-    fs.mkdirSync(stateDir, { recursive: true });
-    fs.writeFileSync(file, key);
-    return {
-      kind: "push",
-      reason: [
-        "These cards are older than 7 days. Before the user reads them, check each one against the board and the memory. Keep a card that still holds, or close it:",
-        ...stale.map((c) => `- ${clean(c.header)}: ${clean(c.question)}\n  keep: ${c.keep}\n  close: ${c.close}`),
-        "Then stop again.",
-      ].join("\n"),
+    const once = (name, cards) => {
+      if (!Array.isArray(cards) || !cards.length) return false;
+      const key = cards.map((c) => c.item).sort().join(",");
+      const file = path.join(stateDir, `keep-going-${name}-${session}`);
+      try {
+        if (fs.readFileSync(file, "utf8") === key) return false;
+      } catch {}
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(file, key);
+      return true;
     };
+    if (once("choices", page.noChoices)) {
+      return {
+        kind: "push",
+        reason: [
+          "These cards have no choices from the agent. Before the user reads them, write the real choices with the same question text, as a grilling question: 2 to 4 options, each with what occurs, or --yes for one action:",
+          ...page.noChoices.map((c) => `- ${clean(c.header)}: ${clean(c.question)}\n  ${c.command}`),
+          "Then stop again.",
+        ].join("\n"),
+      };
+    }
+    if (once("recheck", page.stale)) {
+      return {
+        kind: "push",
+        reason: [
+          "These cards are older than 7 days. Before the user reads them, check each one against the board and the memory. Keep a card that still holds, or close it:",
+          ...page.stale.map((c) => `- ${clean(c.header)}: ${clean(c.question)}\n  keep: ${c.keep}\n  close: ${c.close}`),
+          "Then stop again.",
+        ].join("\n"),
+      };
+    }
+    return null;
   };
 
   // F126: a stop whose only reason is questions that were all recorded before this turn, on a

@@ -344,6 +344,9 @@ function readTickets(root) {
         parked: String(data.parked || "").trim(),
         saidNo: String(data["said-no"] || "").trim(),
         saidNoTold: String(data["said-no-told"] || "").trim(),
+        // F128 round 1: the user answered in their own words. next tells the agent one time.
+        userWords: String(data["user-words"] || "").trim(),
+        userWordsTold: String(data["user-words-told"] || "").trim(),
         parkedQuestion: String(data["parked-waiting-on"] || "").trim(),
         parkedBlocker: String(data["parked-blocker"] || "").trim(),
         // F129: the person or team that the wait needs, and when an agent last checked an old card.

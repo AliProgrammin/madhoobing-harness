@@ -31,7 +31,7 @@ test("F128: --yes makes a card with Yes, No and Not yet, each with what occurs, 
   assert.match(ticketText(dir, "F001"), /^yes: I remove the rule and test the route$/m);
   json(["questions"], { cwd: dir });
   const page = read(dir, ".factory/plans/questions.md");
-  assert.match(page, /With no answer: No - the rule stays\n\n- \[ \] Yes - I remove the rule and test the route\n- \[ \] No - the rule stays\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/);
+  assert.match(page, /With no answer: after 3 days the answer is no - the rule stays\. The ticket then stays held for you\.\n\n- \[ \] Yes - I remove the rule and test the route\n- \[ \] No - the rule stays\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/);
   assert.doesNotMatch(page, /Take the default|I answer in the box|Recommended/);
   // A question with no ticket has Not yet too.
   json(["ask", "May I send the launch mail? - default: no mail goes out", "--needs", "no-undo", "--yes", "the mail goes to 40 people"], { cwd: dir });
@@ -230,7 +230,7 @@ test("F128: --needs other needs --why; the card says it is outside the 7 reasons
   assert.equal(json(["ask", "Which?", "--needs", "look", "--why", "x", "--yes", "y"], { cwd: dir }).code, 2, "--why goes only with other");
 });
 
-test("F128: an old card with no choices still shows, with its default as it is and Not yet; the same question again gives it real choices and keeps its time", () => {
+test("F128: an old card with no choices shows No and Not yet and tells the user to type in Other; the same question again gives it real choices and keeps its time", () => {
   const dir = project();
   json(["ticket", "new", "Links"], { cwd: dir });
   const since = "2026-11-01T10:00:00.000Z";
@@ -239,14 +239,17 @@ test("F128: an old card with no choices still shows, with its default as it is a
   const q = json(["questions"], { cwd: dir, env: { FACTORY_NOW: "2026-11-02T10:00:00.000Z" } });
   assert.equal(q.code, 0);
   const page = read(dir, ".factory/plans/questions.md");
-  assert.match(page, /- \[ \] Keep the sslip\.io links\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/);
+  assert.match(page, /:::question\nLinks: Which domain do app links use\?\n\nThis card is old and has no choices from the agent\. Type your answer in Other\.\n\n/);
+  assert.match(page, /- \[ \] No - Keep the sslip\.io links\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/);
   assert.doesNotMatch(page, /Take the default|I answer in the box|Recommended/);
-  // The default as an answer is recorded as the default.
-  const r = answer(dir, [["### Q1. Links: Which domain do app links use? (line 5)", "Keep the sslip.io links"]]);
-  assert.equal(r.data.applied[0].answer, "the default: Keep the sslip.io links");
+  // No on an old card is the answer no.
+  const r = answer(dir, [["### Q1. Links: Which domain do app links use? (line 5)", "No"]]);
+  assert.deepEqual([r.data.applied[0].answer, r.data.applied[0].effect], ["no: Keep the sslip.io links", "no"]);
   // Rewrite: the same question again with real choices keeps waiting-since.
-  fs.writeFileSync(file, read(dir, path.relative(dir, file)).replace(/^waiting-on:.*$/m, `waiting-on: Which domain do app links use? - default: Keep the sslip.io links`).replace(/^waiting-since:.*$/m, `waiting-since: ${since}`).replace(/^needs:.*$/m, "needs: no-undo"));
-  const w = json(["ticket", "wait", "F001", "Which domain do app links use? - default: Keep the sslip.io links", "--needs", "direction", "--option", "Keep the sslip.io links - no work", "--option", "app.example.com - a DNS record", "--recommend", "app.example.com"], { cwd: dir, env: { FACTORY_NOW: "2026-11-02T10:00:00.000Z" } });
+  json(["ticket", "new", "Links again"], { cwd: dir });
+  const file2 = path.join(dir, ".factory/tickets/todo", fs.readdirSync(path.join(dir, ".factory/tickets/todo")).find((f) => f.startsWith("F002")));
+  fs.writeFileSync(file2, fs.readFileSync(file2, "utf8").replace(/^waiting-on:.*$/m, `waiting-on: Which domain do app links use? - default: Keep the sslip.io links\nneeds: no-undo\nwaiting-since: ${since}`));
+  const w = json(["ticket", "wait", "F002", "Which domain do app links use? - default: Keep the sslip.io links", "--needs", "direction", "--option", "Keep the sslip.io links - no work", "--option", "app.example.com - a DNS record", "--recommend", "app.example.com"], { cwd: dir, env: { FACTORY_NOW: "2026-11-02T10:00:00.000Z" } });
   assert.equal(w.code, 0);
-  assert.ok(ticketText(dir, "F001").includes(`\nwaiting-since: ${since}\n`));
+  assert.ok(ticketText(dir, "F002").includes(`\nwaiting-since: ${since}\n`));
 });

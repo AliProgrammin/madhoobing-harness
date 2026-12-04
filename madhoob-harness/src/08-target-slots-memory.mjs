@@ -868,8 +868,8 @@ const readyLine = (r) => `Ready to try: ${r.feature}${r.getTo ? ` - ${r.getTo.le
 function namingDecision(root, id) {
   const re = new RegExp(`\\b${id}\\b`, "i");
   const tickets = readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && re.test(fs.readFileSync(path.join(root, t.path), "utf8")));
-  const questions = readQuestions(root).questions.filter((q) => isOpen(q) && re.test([q.text, q.context, q.default, ...(q.options || []), q.yes].join("\n")));
-  const items = [...tickets.map((t) => ({ item: t.id, status: t.status, title: t.title })), ...questions.map((q) => ({ item: `Q${q.n}`, status: "question", title: q.text }))];
+  const questions = readQuestions(root).questions.filter((q) => (isOpen(q) || (q.parked && !q.answer && !q.cleared)) && re.test([q.text, q.context, q.default, ...(q.options || []), q.yes].join("\n")));
+  const items = [...tickets.map((t) => ({ item: t.id, status: t.status, title: t.title })), ...questions.map((q) => ({ item: `Q${q.n}`, status: q.parked ? "parked" : "question", title: q.text }))];
   if (!items.length) return null;
   const hint = `These open tickets and questions name ${id}. Check each one against the change: cancel it or update it. Nothing changed by itself.`;
   return { items, hint, lines: items.map((x) => `\n  ${x.item.padEnd(6)} ${x.status.padEnd(12)} ${x.title}`).join("") + `\n  ${hint}` };

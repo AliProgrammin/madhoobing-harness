@@ -31,7 +31,40 @@ function readPeople(root) {
   });
 }
 
-const findPerson = (root, name) => readPeople(root).find((p) => sameText(p.name, name)) || null;
+/** The lines of `## People` that are not in the form of a person line: people warns about each. */
+const badPeopleLines = (root) => (rulesSection(readRules(root), "People") || []).filter((line) => !PERSON_LINE.test(line));
+
+/** One blocker for each name, with no case, space or punctuation: "Beyon IT.", "Beyon-IT", "beyon it". */
+const blockerKey = (name) => String(name || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+const findPerson = (root, name) => readPeople(root).find((p) => blockerKey(p.name) === blockerKey(name)) || null;
+
+/** The open cards follow a new state of their blocker. Not yet parks each one. No leaves each one
+ *  open: the page marks it, and the agent must cancel it or change the design. The caller holds
+ *  the board lock. Returns one line for each card. */
+function followBlocker(root, name, state) {
+  if (state === "available") return [];
+  const key = blockerKey(name);
+  const stamp = new Date(attentionNow()).toISOString();
+  const found = [];
+  for (const t of readTickets(root)) {
+    if (!OPEN_STATUSES.includes(t.status) || !t.waitingOn || blockerKey(t.blocker) !== key) continue;
+    if (state === "not yet") parkTicket(root, t, stamp);
+    found.push({ item: t.id, state, line: state === "not yet" ? `${t.id} is parked: ${name} is not yet available. ${FACTORY} ticket unpark ${t.id} brings it back.` : `${t.id} waits on ${name}, who is recorded as no. Cancel it or change the design.` });
+  }
+  const data = readQuestions(root);
+  let changed = false;
+  for (const q of data.questions) {
+    if (!isOpen(q) || blockerKey(q.blocker) !== key) continue;
+    if (state === "not yet") {
+      q.parked = stamp;
+      changed = true;
+    }
+    found.push({ item: `Q${q.n}`, state, line: state === "not yet" ? `Q${q.n} is parked: ${name} is not yet available. ${FACTORY} ask --unpark ${q.n} brings it back.` : `Q${q.n} waits on ${name}, who is recorded as no. Clear it or change the design.` });
+  }
+  if (changed) writeQuestions(root, data);
+  return found;
+}
 
 /** Write the line of one person with today's date. The part is added when it is missing. owns
  *  keeps the old text when it is empty; ownsIfNew is the text for a person that is not listed. */
@@ -45,12 +78,13 @@ function setPerson(root, name, owns, state, ownsIfNew = "") {
   const range = sectionRange(text, "People");
   let next;
   if (!range) {
-    next = text.replace(/\n*$/, "\n") + `\n## People\n\n${line}\n`;
+    next = (text.trim() ? text.replace(/\n*$/, "\n") + "\n" : "") + `## People\n\n${line}\n`;
   } else {
     const lines = text.slice(range.start, range.end).replace(/\n+$/, "").split("\n");
+    // The line of the same person, also a line in a wrong form, is replaced.
     const at = lines.findIndex((l) => {
-      const m = l.match(PERSON_LINE);
-      return m && sameText(m[1], name);
+      const m = l.match(/^- (.+?):/);
+      return m && !l.includes("<") && blockerKey(m[1]) === blockerKey(name);
     });
     if (at >= 0) lines[at] = line;
     else {
@@ -97,15 +131,26 @@ function cmdPeople(root, positional, flags) {
       fail("bad-args", `${FACTORY} people set "<name>" "<what they own>" --state available|not-yet|no`, { command: "factory help people" });
     }
     if (!owns && !findPerson(root, name)) fail("bad-args", `say what ${name} owns: ${FACTORY} people set "${name}" "<what they own>" --state ${state.replace(/ /g, "-")}`);
-    const p = withBoardLock(root, () => setPerson(root, name, owns ? flat(owns, "what they own") : "", state));
-    return out({ status: "ok", command: "people set", person: p, path: PROJECT_RULES }, `${p.line}\n  written to ${PROJECT_RULES}` + (state === "not yet" ? `\n  a wait with --blocker "${p.name}" now parks at once, with no card` : state === "no" ? `\n  a wait with --blocker "${p.name}" is now refused` : ""));
+    const { p, followed } = withBoardLock(root, () => {
+      const p = setPerson(root, name, owns ? flat(owns, "what they own") : "", state);
+      return { p, followed: followBlocker(root, p.name, state) };
+    });
+    if (followed.length) writeQuestionPage(root);
+    return out(
+      { status: "ok", command: "people set", person: p, path: PROJECT_RULES, followed },
+      `${p.line}\n  written to ${PROJECT_RULES}` + (state === "not yet" ? `\n  a wait with --blocker "${p.name}" now parks at once, with no card` : state === "no" ? `\n  a wait with --blocker "${p.name}" is now refused` : "") +
+        followed.map((f) => `\n  ${f.line}`).join(""),
+    );
   }
   if (sub && sub !== "list") fail("bad-args", "people takes: list, set", { command: "factory help people" });
   const people = readPeople(root);
   const permissions = rulesSection(readRules(root), "Permissions") || [];
+  const bad = badPeopleLines(root);
+  const warnings = bad.map((l) => `the line "${l}" in ## People is not in the form "- <name>: <what they own> - available|not yet|no, <YYYY-MM-DD>". No wait reads it. Write it again: ${FACTORY} people set "<name>" "<what they own>" --state <state>`);
   out(
-    { status: "ok", command: "people", people, permissions: permissions.map((l) => l.slice(2)), path: PROJECT_RULES },
+    { status: "ok", command: "people", people, permissions: permissions.map((l) => l.slice(2)), path: PROJECT_RULES, ...(warnings.length ? { warnings } : {}) },
     `people (${PROJECT_RULES}):` + (people.length ? people.map((p) => `\n  ${p.name.padEnd(16)} ${p.state.padEnd(9)} ${p.date}  ${p.owns}`).join("") : "\n  none yet") +
-      `\npermissions:` + (permissions.length ? permissions.map((l) => `\n  ${l.slice(2)}`).join("") : "\n  none yet: read-only steps are free, each change is a question"),
+      `\npermissions:` + (permissions.length ? permissions.map((l) => `\n  ${l.slice(2)}`).join("") : "\n  none yet: read-only steps are free, each change is a question") +
+      warnings.map((w) => `\nwarning: ${w}`).join(""),
   );
 }
