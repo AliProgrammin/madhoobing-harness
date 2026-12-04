@@ -41,6 +41,8 @@ beforeEach(() => {
   vi.stubGlobal('harness', {
     platform: 'desktop',
     questions: { write },
+    // The review tool does not start in this test: the Review tab is the fallback.
+    plannotator: { questions: vi.fn(async () => ({ ok: false, error: 'no review tool' })) },
     project: { state: async () => ({ ok: true, data: current }) },
     browser: { open: browserOpen },
     preview: { hide: async () => ({ ok: true, data: true }) },

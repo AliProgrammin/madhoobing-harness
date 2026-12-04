@@ -20,10 +20,12 @@ beforeEach(async () => {
   await fs.writeFile(path.join(dir, '.factory', 'tickets', 'in-progress', 'F042-x.md'), `---\nid: F042\ntitle: Retry gate\nsession: ${S}\n---\n`)
   process.env.HARNESS_CLAUDE_PROJECTS = path.join(tmp, 'claude')
   process.env.HARNESS_CODEX_SESSIONS = path.join(tmp, 'codex')
+  process.env.HARNESS_OPENCODE_DB = path.join(tmp, 'opencode.db')
 })
 afterEach(async () => {
   delete process.env.HARNESS_CLAUDE_PROJECTS
   delete process.env.HARNESS_CODEX_SESSIONS
+  delete process.env.HARNESS_OPENCODE_DB
   await fs.rm(tmp, { recursive: true, force: true })
 })
 
@@ -69,4 +71,29 @@ it('reads a Codex apply_patch in the project, and only the bytes added since the
   expect(await writers(dir, ['codex.ts'])).toEqual({})
   await fs.appendFile(file, JSON.stringify({ timestamp: now(), type: 'response_item', payload: { type: 'custom_tool_call_output', call_id: 'c1', output: 'Exit code: 0\nSuccess.' } }) + '\n')
   expect((await writers(dir, ['codex.ts']))['codex.ts']).toMatchObject({ agent: 'codex codex-se', session: 'codex-session-1', ticket: null })
+})
+
+it('reads OpenCode edit/write and ticket move events from opencode.db', async () => {
+  const { execFileSync } = await import('node:child_process')
+  await fs.writeFile(path.join(dir, 'oc.ts'), 'x\n')
+  const db = path.join(tmp, 'opencode.db')
+  const t0 = Date.now()
+  execFileSync('sqlite3', [
+    db,
+    `CREATE TABLE session (id text PRIMARY KEY, slug text, directory text, time_updated integer);
+     CREATE TABLE part (id text PRIMARY KEY, message_id text, session_id text, time_created integer, time_updated integer, data text);
+     INSERT INTO session VALUES ('${S}', 'swift-falcon', '${dir}', ${t0});
+     INSERT INTO part VALUES ('p1', 'm1', '${S}', ${t0}, ${t0}, '${JSON.stringify({
+       type: 'tool',
+       tool: 'shell',
+       state: { status: 'completed', input: { command: './factory ticket move F042 in-progress' } },
+     })}');
+     INSERT INTO part VALUES ('p2', 'm1', '${S}', ${t0 + 1}, ${t0 + 1}, '${JSON.stringify({
+       type: 'tool',
+       tool: 'edit',
+       state: { status: 'completed', input: { path: path.join(dir, 'oc.ts') } },
+     })}');`,
+  ])
+  const w = await writers(dir, ['oc.ts'])
+  expect(w['oc.ts']).toMatchObject({ agent: 'opencode swift-falcon', session: S, ticket: 'F042', live: true })
 })
