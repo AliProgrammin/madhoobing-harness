@@ -12,7 +12,7 @@ import { UpdateHarness } from './UpdateHarness'
 import { SourceControl } from './SourceControl'
 import { ChangesPanel, markAllChangesSeen, seenChangeIds } from './ChangesPanel'
 import type { Project } from '@shared/types'
-import { questionLabel, questionsOf, waitsOnYou } from '@shared/attention'
+import { hasQuestions, questionLabel, questionsOf, waitsOnYou } from '@shared/attention'
 import { ageText } from '@shared/notify'
 import { useNow } from '../now'
 import { storedFold, storeFold, type Fold } from '../fold'
@@ -134,7 +134,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               plan review
             </span>
           )}
-          {questions.count > 0 && (
+          {hasQuestions(questions) && (
             <span
               className="chip chip-live chip-q"
               data-ready={questions.ready || undefined}

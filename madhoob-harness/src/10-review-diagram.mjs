@@ -830,7 +830,7 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
   const announce = () => {
     if (announced || done) return;
     announced = true;
-    if (stateDir) {
+    if (stateDir && reviewStateFile) {
       fs.mkdirSync(stateDir, { recursive: true });
       fs.writeFileSync(
         reviewStateFile,
@@ -961,7 +961,10 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
   });
 }
 
-async function cmdReview(positional, flags, after = null) {
+/** factory review. after handles the answers in place of printing them. state: false keeps
+ *  .factory/state/review.json for the plan review that waits (F130: the question page shows that
+ *  plan, so its own review must not replace the record). */
+async function cmdReview(positional, flags, after = null, { state = true } = {}) {
   const files = positional.map((f) => path.resolve(f));
   if (!files.length) {
     fail("bad-args", 'review needs at least one plan page: factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]', {
@@ -992,7 +995,7 @@ async function cmdReview(positional, flags, after = null) {
   const port = await pickReviewPort(flags.port);
   const url = `http://127.0.0.1:${port}`;
   const stateDir = root ? path.join(root, HOME, "state") : null;
-  const reviewStateFile = stateDir ? path.join(stateDir, "review.json") : null;
+  const reviewStateFile = stateDir && state ? path.join(stateDir, "review.json") : null;
 
   // F122: the review waits on the user from here to its answer.
   recordAttention(root, { at: startedAt, event: "asked", kind: "review", id: relPlan, text: title });
@@ -1183,7 +1186,7 @@ async function cmdReview(positional, flags, after = null) {
     server.listen(port, "127.0.0.1", resolve);
   });
 
-  if (stateDir) {
+  if (stateDir && reviewStateFile) {
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(reviewStateFile, JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, startedAt }) + "\n");
   }

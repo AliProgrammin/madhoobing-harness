@@ -847,6 +847,7 @@ function cmdStatus(root) {
   const currentGroups = groupWaits(current, (w) => w.on, (w) => w.item);
   lines.push(
     `  waiting on the user:${shared.length ? ` ${waitGroups.length} decision${waitGroups.length === 1 ? "" : "s"} for ${waiting.length} waits` : ""}`,
+    ...(questions.plan ? [`    the plan "${questions.plan.title}" waits for review. It is first on the question page: ${FACTORY} questions --open`] : []),
     ...(questions.open ? [`    ${plural(questions.open, "question")} on the question page: ${FACTORY} questions --open${questions.ready ? " (ready for the user)" : ""}`] : []),
     ...(current.length
       ? currentGroups.map((g) =>

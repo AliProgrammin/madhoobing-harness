@@ -129,6 +129,9 @@ export function handlers(): Record<string, Handler> {
       factoryApi.newTicket((await project(id)).path, title, type),
     'ticket:evidence': async (id: string, ticket: string) =>
       factoryApi.ticketEvidence((await project(id)).path, ticket),
+    // "Open again" on a parked ticket or question: the CLI of the project unparks it.
+    'ticket:unpark': async (id: string, item: string) =>
+      factoryApi.unpark((await project(id)).path, item),
 
     'plans:list': async (id: string) => factoryApi.listPlans((await project(id)).path),
     'plans:read': async (id: string, relPath: string) => factoryApi.readPlan((await project(id)).path, relPath),

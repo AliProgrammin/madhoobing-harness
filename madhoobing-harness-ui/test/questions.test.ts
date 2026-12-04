@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { questionsFrom, readProject, sendPlanReview, writeQuestions } from '../src/core/factory'
+import { parkedFrom, questionsFrom, readProject, sendPlanReview, unpark, writeQuestions } from '../src/core/factory'
 import { setHost } from '../src/core/host'
 import { nodeHost } from './host'
 
@@ -21,6 +21,8 @@ else if (args[0] === 'questions' && args[1] === '--apply') {
 } else if (args[0] === 'questions') {
   fs.writeFileSync('.factory/plans/questions.md', '# Questions\\n')
   console.log(JSON.stringify({ page: '.factory/plans/questions.md', open: 2 }))
+} else if ((args[0] === 'ticket' && args[1] === 'unpark') || (args[0] === 'ask' && args[1] === '--unpark')) {
+  console.log(JSON.stringify({ status: 'ok' }))
 } else { console.log(JSON.stringify({ error: { message: 'unknown command' } })); process.exit(1) }
 `
 
@@ -58,6 +60,36 @@ it('a CLI with no questions key is a CLI from before the question page', async (
   expect((await readProject('p', dir)).questions).toBeNull()
   expect(questionsFrom(undefined)).toBeNull()
   expect(questionsFrom({ open: '3', ready: 'yes', topics: ['a', 7, ''] })).toEqual({ open: 3, page: null, ready: false, readyAt: null, topics: ['a'] })
+})
+
+it('reads the plan that waits on the question page; a CLI with no plan field keeps it absent', async () => {
+  const plan = { title: 'The checkout plan', file: '.factory/plans/checkout.md', questions: 3 }
+  await status({ waiting: [], questions: { ...questions, plan } })
+  expect((await readProject('p', dir)).questions?.plan).toEqual(plan)
+  expect(questionsFrom({ ...questions, plan: null })?.plan).toBeNull()
+  expect(questionsFrom({ ...questions, plan: { file: '' } })?.plan).toBeNull()
+  expect(questionsFrom(questions)).not.toHaveProperty('plan')
+})
+
+it('reads the parked tickets and questions of factory status --json', async () => {
+  await status({ waiting: [], questions, parked: [
+    { item: 'F003', title: 'Pilot network', since: '2026-12-04T10:00:00.000Z', question: 'May I remove the port rule?', blocker: 'IT' },
+    { item: 'Q2', title: 'The look', since: '2026-12-03T10:00:00.000Z', question: 'Which colour?', blocker: null },
+    { title: 'no item' },
+  ] })
+  const s = await readProject('p', dir)
+  expect(s.parked).toEqual([
+    { item: 'F003', title: 'Pilot network', since: '2026-12-04T10:00:00.000Z', question: 'May I remove the port rule?', blocker: 'IT' },
+    { item: 'Q2', title: 'The look', since: '2026-12-03T10:00:00.000Z', question: 'Which colour?', blocker: null },
+  ])
+  expect(parkedFrom(undefined)).toEqual([])
+})
+
+it('Open again runs ticket unpark for a ticket and ask --unpark for a question with no ticket', async () => {
+  await unpark(dir, 'F003')
+  await unpark(dir, 'Q2')
+  expect((await calls()).slice(-2)).toEqual([['ticket', 'unpark', 'F003', '--json'], ['ask', '--unpark', '2', '--json']])
+  await expect(unpark(dir, '--force')).rejects.toThrow('is not a ticket or a question')
 })
 
 it('writes the question page fresh with factory questions, and returns its path', async () => {

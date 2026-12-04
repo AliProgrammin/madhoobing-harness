@@ -8,6 +8,9 @@ steps.
 
 Content that is not product (transcripts, research, notes) goes here, outside this repo:
 
+## About this project
+Two or three sentences: what the project is, who uses it, and what the agents work on now. The question page shows them.
+
 ## Checks
 Write the command after each label. The slot comes from `./factory slot take`.
 
