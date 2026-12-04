@@ -2201,13 +2201,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "84";
+const VERSION = "85";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  85: "the question page shows a waiting plan first and a short text about the project, and one chip counts both",
   84: "the wait example of the agreement has its tested words again",
   83: "a card has real choices, Yes, No and Not yet change the board, a blocker that is not yet asks nothing, and cards with one blocker are one card",
   82: "no answer in 3 days means no for money, a step with no undo and a limit, an answer goes to the card with its number, and a question with no ticket does not let an agent stop",
@@ -3224,66 +3225,67 @@ const SHIPPED_SKILL_FILES = new Set([
   "644457c4c4f7", "64802d14087f", "649456714a15", "64b40d73626b", "64cbea818db2", "656c0e16318b",
   "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5",
   "67a39557950a", "67bf16323a5b", "67f3ac72d9f9", "68658cb949db", "695fde57b9b0", "6996198844d6",
-  "69f75264b311", "6a729b362d2a", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d", "6dbd73c12d61",
-  "6ecc6b40ff82", "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c",
-  "7293a994851b", "729b2d477965", "72dfec68faf7", "72e73c57d79e", "72f8e981520f", "7322cf8dda42",
-  "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b",
-  "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304",
-  "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e",
-  "7ecc07226fa9", "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b", "83371582d4b5",
-  "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7",
-  "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2",
-  "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536",
-  "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
-  "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113",
-  "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380",
-  "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f", "905e318d3664",
-  "91e65bc7ebba", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258",
-  "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b",
-  "94309ecd136d", "945d8d523ee7", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46",
-  "96bea201747c", "98244db22d90", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a",
-  "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b",
-  "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce",
-  "9daafe59171e", "9deed4cb455b", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163",
-  "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c",
-  "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d",
-  "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3",
-  "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45",
-  "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860",
-  "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60",
-  "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582",
-  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
-  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
-  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
-  "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb",
-  "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f",
-  "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bc67b2ddba37",
-  "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17",
-  "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8",
-  "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af",
-  "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e",
-  "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a",
-  "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6", "c95da2868f39",
-  "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
-  "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c",
-  "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5",
-  "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999",
-  "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e",
-  "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e",
-  "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac",
-  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4", "e0cdfeffc41a",
-  "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c",
-  "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed",
-  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81", "e514889a77d2",
-  "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b",
-  "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5",
-  "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3",
-  "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd",
-  "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d",
-  "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f",
-  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
-  "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00",
-  "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
+  "69f75264b311", "6a729b362d2a", "6ae23a82f8d3", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d",
+  "6dbd73c12d61", "6ecc6b40ff82", "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99",
+  "71be31e1c44c", "7293a994851b", "729b2d477965", "72dfec68faf7", "72e73c57d79e", "72f8e981520f",
+  "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d",
+  "77be96ba858b", "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5",
+  "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8",
+  "7e7469ca1b7e", "7ecc07226fa9", "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b",
+  "83371582d4b5", "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22",
+  "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
+  "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b",
+  "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e",
+  "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c",
+  "8c438acaf113", "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c",
+  "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f",
+  "905e318d3664", "91e65bc7ebba", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c",
+  "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62",
+  "93f54f13767b", "94309ecd136d", "945d8d523ee7", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4",
+  "96aef9d20c46", "96bea201747c", "98244db22d90", "98de7e524fa6", "9a3854be402a", "9a506816d87e",
+  "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8",
+  "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1",
+  "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f",
+  "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb",
+  "a146842ed93c", "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b", "a55f016c046c",
+  "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7",
+  "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51", "a9a9f6455d97",
+  "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710",
+  "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad",
+  "ad0470a25f60", "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796",
+  "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9",
+  "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce",
+  "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333",
+  "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143",
+  "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058",
+  "ba8905ab865f", "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c",
+  "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485",
+  "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f",
+  "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436",
+  "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1",
+  "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b",
+  "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6",
+  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810",
+  "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797",
+  "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14",
+  "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9",
+  "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5",
+  "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1",
+  "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c",
+  "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4",
+  "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3",
+  "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6", "e39f980e026f",
+  "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81",
+  "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d",
+  "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3", "ea0bb0d50cbc",
+  "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e",
+  "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d",
+  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
+  "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c",
+  "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e",
+  "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce",
+  "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1",
+  "ff4e1134091a",
 ]);
 // </generated>
 
@@ -9504,6 +9506,7 @@ function cmdStatus(root) {
   const currentGroups = groupWaits(current, (w) => w.on, (w) => w.item);
   lines.push(
     `  waiting on the user:${shared.length ? ` ${waitGroups.length} decision${waitGroups.length === 1 ? "" : "s"} for ${waiting.length} waits` : ""}`,
+    ...(questions.plan ? [`    the plan "${questions.plan.title}" waits for review. It is first on the question page: ${FACTORY} questions --open`] : []),
     ...(questions.open ? [`    ${plural(questions.open, "question")} on the question page: ${FACTORY} questions --open${questions.ready ? " (ready for the user)" : ""}`] : []),
     ...(current.length
       ? currentGroups.map((g) =>
@@ -10373,9 +10376,79 @@ function cardHeader(title, question, needs) {
   return noColon(String(question || "").split(/\s+/).slice(0, 6).join(" ")).replace(/[?.!,;-]+$/, "").trim();
 }
 
+// ─────────────────────────────────────────── F130: the plan that waits for review
+
+const PLAN_HEADING = "Plan to review";
+const BUILD_HEADING = "Questions from the build";
+
+/** The question blocks of a markdown text as the review tool counts them: each :::question,
+ *  :::question-multi and :::question-text line outside a code fence. */
+function countQuestionBlocks(text) {
+  let fence = "";
+  let n = 0;
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const f = line.match(/^\s*(`{3,}|~{3,})/);
+    if (f) {
+      if (!fence) fence = f[1][0];
+      else if (f[1][0] === fence) fence = "";
+      continue;
+    }
+    if (!fence && /^:::question(?:-multi|-text)?(?:[\s{]|$)/.test(line)) n++;
+  }
+  return n;
+}
+
+/** The real path of p. A file that does not exist yet gets the real path of its folder. */
+const realOr = (p) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    try {
+      return path.join(fs.realpathSync(path.dirname(p)), path.basename(p));
+    } catch {
+      return p;
+    }
+  }
+};
+
+/** A path relative to the project, with forward slashes, or the path itself when it is outside. */
+function projectRel(root, p) {
+  const rel = path.relative(realOr(root), realOr(p));
+  return !rel || rel.startsWith("..") || path.isAbsolute(rel) ? p : rel.split(path.sep).join("/");
+}
+
+/** The plan that waits for review in this project, or null. A plan waits when
+ *  .factory/state/review.json names a markdown plan that is not the question page, its process
+ *  lives, and its review file does not exist yet. */
+function waitingPlan(root) {
+  let st;
+  try {
+    st = JSON.parse(fs.readFileSync(path.join(root, HOME, "state", "review.json"), "utf8"));
+  } catch {
+    return null;
+  }
+  const pid = Number(st?.pid);
+  if (!Number.isInteger(pid) || pid <= 0 || !pidAlive(pid)) return null;
+  const first = Array.isArray(st.pages) ? st.pages[0] : null;
+  if (typeof first !== "string" || !/\.(?:md|markdown)$/i.test(first)) return null;
+  const abs = path.resolve(root, first);
+  if (realOr(abs) === realOr(path.join(root, QUESTION_PAGE))) return null;
+  const reviewFile = typeof st.reviewFile === "string" && st.reviewFile ? path.resolve(root, st.reviewFile) : reviewFileFor(abs);
+  if (fs.existsSync(reviewFile)) return null;
+  let text;
+  try {
+    text = fs.readFileSync(abs, "utf8").replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  } catch {
+    return null;
+  }
+  const title = String(st.title || "").trim() || text.match(/^#\s+(.+)$/m)?.[1]?.trim() || path.basename(abs, path.extname(abs));
+  return { title, file: projectRel(root, abs), reviewFile: projectRel(root, reviewFile), text, questions: countQuestionBlocks(text), startedAt: st.startedAt || null };
+}
+
 /** Each open wait: a card for each one with a reason, the old waits that have none, and the page
- *  order. F129: cards that share a blocker get one group card before them. */
-function questionCards(root) {
+ *  order. F129: cards that share a blocker get one group card before them. F130: offset is the
+ *  count of question blocks of a plan above the cards, so a card number is its number on the page. */
+function questionCards(root, offset = 0) {
   const cards = [];
   const legacy = [];
   for (const t of readTickets(root)) {
@@ -10416,7 +10489,7 @@ function questionCards(root) {
       placed.add(m.item);
     }
   }
-  order.forEach((c, i) => (c.n = i + 1));
+  order.forEach((c, i) => (c.n = offset + i + 1));
   return { cards, legacy, groups, order };
 }
 
@@ -10455,10 +10528,56 @@ function groupOptions(g) {
   ];
 }
 
-/** The page: a title, the count, and one block for each card. */
-function renderQuestionPage(root, order) {
+// The section of .factory/project.md that the question page shows under its title, and the
+// guide line of the template, which is not about the project.
+const ABOUT_HEADING = "About this project";
+const ABOUT_GUIDE = "Two or three sentences: what the project is, who uses it, and what the agents work on now. The question page shows them.";
+const ABOUT_MAX = 600;
+
+/** The text of the section "## About this project" of .factory/project.md as one paragraph, at
+ *  most 600 characters, cut at a sentence end. "" with no section or an empty one. */
+function aboutProject(root) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(root, PROJECT_RULES), "utf8");
+  } catch {
+    return "";
+  }
+  const range = sectionRange(text, ABOUT_HEADING);
+  if (!range) return "";
+  const body = text
+    .slice(range.start, range.end)
+    .replace(/^##[^\n]*\n?/, "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .split(ABOUT_GUIDE)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (body.length <= ABOUT_MAX) return body;
+  const head = body.slice(0, ABOUT_MAX);
+  const ends = [...head.matchAll(/[.!?](?=\s|$)/g)];
+  if (ends.length) return head.slice(0, ends[ends.length - 1].index + 1);
+  const space = head.lastIndexOf(" ");
+  return `${space > 0 ? head.slice(0, space) : head}...`;
+}
+
+/** The page: a title, the count, and one block for each card. F130: with a plan that waits, the
+ *  page starts with the plan as it is, then the cards under their own heading. Returns the text
+ *  and the lines of the plan part (startLine, endLine), 1-based. */
+function renderQuestionPage(root, order, plan = null) {
   const count = order.filter((c) => !c.group).length;
-  const lines = [`# Questions for you - ${path.basename(root)}`, "", count === 1 ? "1 question waits for you." : `${count} questions wait for you.`, ""];
+  const countLine = count === 1 ? "1 question waits for you." : `${count} questions wait for you.`;
+  const about = aboutProject(root);
+  const lines = [`# Questions for you - ${path.basename(root)}`, "", ...(about ? [about, ""] : [])];
+  let part = null;
+  if (plan) {
+    lines.push(`# ${PLAN_HEADING}: ${plan.title}`, "");
+    const body = plan.text.split("\n");
+    part = { startLine: lines.length + 1, endLine: lines.length + body.length };
+    lines.push(...body, "", `# ${BUILD_HEADING}`, "", count ? countLine : "No question from the build waits for you.", "");
+  } else {
+    lines.push(countLine, "");
+  }
   for (const card of order) {
     if (card.group) {
       lines.push(":::question", `${card.header}: ${card.question}`, "", `The ${card.noun}: ${card.titles.join("; ")}.`, "", ...groupOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
@@ -10474,7 +10593,7 @@ function renderQuestionPage(root, order) {
     if (recommended) lines.push(`Recommended: ${recommended}`);
     lines.push(":::", "");
   }
-  return lines.join("\n");
+  return { text: lines.join("\n"), part };
 }
 
 /** The cards older than 7 days that no agent checked within 7 days, each with its commands. */
@@ -10499,13 +10618,17 @@ function staleCards(cards) {
 /** Write the page and the map from each card to its wait. ready marks the page as the one
  *  thing left for the user; the stop hook sets it. A page with no card is never ready. */
 function writeQuestionPage(root, { ready = false } = {}) {
-  const { cards, legacy, groups, order } = questionCards(root);
+  const plan = waitingPlan(root);
+  const { cards, legacy, groups, order } = questionCards(root, plan ? plan.questions : 0);
   const file = path.join(root, QUESTION_PAGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, renderQuestionPage(root, order));
+  const page = renderQuestionPage(root, order, plan);
+  fs.writeFileSync(file, page.text);
   return withBoardLock(root, () => {
     const data = readQuestions(root);
     data.page = QUESTION_PAGE;
+    // F130: the plan part of the page, so that apply sends its answers to the plan review file.
+    data.planPart = plan ? { file: plan.file, title: plan.title, reviewFile: plan.reviewFile, startLine: page.part.startLine, endLine: page.part.endLine, questions: plan.questions, startedAt: plan.startedAt } : null;
     // The question text is in the map too: an answer applies only to the question it was given for.
     data.cards = order.map(({ n, item, header, question, group, blocker, members }) => (group ? { n, item, header, question, group: blocker, members } : { n, item, header, question }));
     if (!cards.length) {
@@ -10519,16 +10642,20 @@ function writeQuestionPage(root, { ready = false } = {}) {
       data.readyAt = data.ready ? data.readyAt || null : null;
     }
     writeQuestions(root, data);
-    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null };
+    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null, plan: plan ? planSummary(plan) : null };
   });
 }
 
-/** What status and the app read, with no write: the count, the page, the ready mark, the topics. */
+const planSummary = (plan) => ({ title: plan.title, file: plan.file, questions: plan.questions });
+
+/** What status and the app read, with no write: the count, the page, the ready mark, the topics.
+ *  F130: plan is the plan that waits for review and shows first on the page, or null. */
 function questionStanding(root) {
   const { cards, legacy } = questionCards(root);
   const data = readQuestions(root);
   const ready = Boolean(data.ready) && cards.length > 0;
-  return { open: cards.length, page: QUESTION_PAGE, ready, readyAt: ready ? data.readyAt || null : null, topics: cards.map((c) => c.header), legacy: legacy.length, other: cards.filter((c) => c.needs === NEEDS_OTHER).length };
+  const plan = waitingPlan(root);
+  return { open: cards.length, page: QUESTION_PAGE, ready, readyAt: ready ? data.readyAt || null : null, topics: cards.map((c) => c.header), legacy: legacy.length, other: cards.filter((c) => c.needs === NEEDS_OTHER).length, plan: plan ? planSummary(plan) : null };
 }
 
 /** The parked tickets and questions: status --json lists them. */
@@ -10646,6 +10773,119 @@ function groupOfAnswer(a, map) {
   return { blocker: m.group, members: Array.isArray(m.members) ? m.members : [], effect };
 }
 
+// ─────────────────────────────────────────── F130: the plan part of a review
+
+/** A line label "(line 12)" or "(lines 12–14)", with each number moved by shift. */
+const shiftLabel = (text, shift) =>
+  text.replace(/\((lines?) (\d+)(?:(\s*[–-]\s*)(\d+))?\)/, (_, word, a, dash, b) => `(${word} ${Number(a) - shift}${b ? `${dash}${Number(b) - shift}` : ""})`);
+const firstLine = (text) => {
+  const m = String(text).match(/\(lines? (\d+)/);
+  return m ? Number(m[1]) : null;
+};
+
+/** The part of the feedback of the question page that belongs to the plan above the cards, in the
+ *  shape that the review tool writes for the plan alone: question numbers 1 to N of the plan and
+ *  line numbers of the plan file. Answers go by question number, notes by line range. A note with
+ *  no line (general feedback) goes to the plan: a card reads only its answer. Returns "" when the
+ *  plan part has no answer and no note. */
+function planFeedback(feedback, part) {
+  const lines = String(feedback || "").replace(/\r\n?/g, "\n").split("\n");
+  const shift = part.startLine - 1;
+  const ofPlan = (n) => n !== null && n >= part.startLine && n <= part.endLine;
+  const title = /^#\s/.test(lines[0] || "") ? lines[0] : "# File Feedback";
+  const answers = [];
+  const unanswered = [];
+  const notes = [];
+  let mode = "";
+  let cur = null;
+  const keep = () => {
+    if (cur && cur.keep) (cur.kind === "answer" ? answers : notes).push(cur.lines);
+    cur = null;
+  };
+  for (const line of lines) {
+    if (/^##\s+Answers to your questions\s*$/.test(line)) {
+      keep();
+      mode = "answers";
+      continue;
+    }
+    const note = line.match(/^##\s+(\d+)\.\s+(.*)$/);
+    if (note) {
+      keep();
+      mode = "notes";
+      const at = firstLine(note[2].split(/Feedback on|General feedback|Remove this/)[0]);
+      cur = { kind: "note", keep: at === null || ofPlan(at), lines: [`## ${note[1]}. ${shiftLabel(note[2], shift)}`] };
+      continue;
+    }
+    if (/^---\s*$/.test(line) || /^I've reviewed this /.test(line) || /^##\s/.test(line)) {
+      keep();
+      mode = /^---\s*$/.test(line) ? "end" : mode === "answers" && /^##\s/.test(line) ? "" : mode;
+      continue;
+    }
+    if (mode === "answers") {
+      const q = line.match(/^###\s+Q(\d+)[.:]\s+(.*)$/);
+      if (q) {
+        keep();
+        cur = { kind: "answer", keep: Number(q[1]) <= part.questions, lines: [`### Q${q[1]}. ${shiftLabel(q[2], shift)}`] };
+        continue;
+      }
+      if (/^###\s/.test(line)) {
+        keep();
+        mode = /^###\s+Unanswered\s*$/.test(line) ? "unanswered" : "answers";
+        continue;
+      }
+      if (cur) cur.lines.push(line);
+      continue;
+    }
+    if (mode === "unanswered") {
+      const u = line.match(/^-\s+Q(\d+)[.:]\s+(.*)$/);
+      if (u && Number(u[1]) <= part.questions) unanswered.push(`- Q${u[1]}. ${shiftLabel(u[2], shift)}`);
+      else if (/^###\s/.test(line)) mode = "answers";
+      continue;
+    }
+    if (mode === "notes" && cur) cur.lines.push(line);
+  }
+  keep();
+  const said = (entry) => entry.some((l) => /^(?:Answer|Note)\b/.test(l));
+  const real = answers.filter(said);
+  if (!real.length && !notes.length) return "";
+  const trim = (entry) => {
+    const out = [...entry];
+    while (out.length && !out[out.length - 1].trim()) out.pop();
+    return out;
+  };
+  const out = [title, ""];
+  if (answers.length) {
+    const total = answers.length + unanswered.length;
+    const answered = answers.filter((e) => e.some((l) => /^Answer\b/.test(l))).length;
+    out.push("## Answers to your questions", "", `${answered} of ${plural(total, "question")} answered.`, "");
+    for (const e of answers) out.push(...trim(e), "");
+    if (unanswered.length) out.push("### Unanswered", ...unanswered, "");
+  }
+  if (notes.length) {
+    out.push(`I've reviewed this file and have ${plural(notes.length, "piece")} of feedback:`, "");
+    notes.forEach((e, i) => out.push(...trim(e).map((l, j) => (j === 0 ? l.replace(/^##\s+\d+\./, `## ${i + 1}.`) : l)), ""));
+  }
+  out.push("---", "");
+  return out.join("\n");
+}
+
+/** Write the plan part of a review to the review file of the plan, so the waiting factory review
+ *  ends and its agent reads the answers. Nothing is written when the plan part has no answer and
+ *  no note, or when the plan has a review file already. */
+function sendPlanPart(root, part, review) {
+  const reviewFile = path.resolve(root, part.reviewFile);
+  const base = { file: part.file, title: part.title, reviewFile: part.reviewFile };
+  const feedback = planFeedback(review?.feedback, part);
+  if (!feedback) return { ...base, written: false, why: "the plan part has no answer and no note" };
+  if (fs.existsSync(reviewFile)) return { ...base, written: false, why: "the plan has a review file already" };
+  const record = { version: 1, plan: part.file, title: part.title, decision: "annotated", feedback, at: new Date(Math.max(Date.now(), attentionNow())).toISOString() };
+  fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
+  const temp = `${reviewFile}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, JSON.stringify(record, null, 2) + "\n");
+  fs.renameSync(temp, reviewFile);
+  return { ...base, written: true };
+}
+
 /** One review file applies one time: its time stamp and feedback make its key. */
 const reviewKey = (review) => crypto.createHash("sha256").update(`${review?.at || ""}\n${review?.feedback || ""}`).digest("hex").slice(0, 16);
 
@@ -10709,7 +10949,10 @@ function applyQuestionReview(root, review) {
   if (done) {
     fail("already-applied", `this review file was applied at ${done.at}. It does not apply a second time. Nothing changed. For new answers, open a new page: ${FACTORY} questions --open`);
   }
-  const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback);
+  // F130: the answers of the plan above the cards go to the plan, not to a card.
+  const part = before.planPart && typeof before.planPart === "object" && before.planPart.reviewFile ? before.planPart : null;
+  const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback).filter((a) => !part || a.n > Number(part.questions || 0));
+  const plan = part && decision !== "dismissed" ? sendPlanPart(root, part, review) : null;
   const { cards } = questionCards(root);
   const map = Array.isArray(before.cards) ? before.cards : [];
   const applied = [];
@@ -10796,7 +11039,7 @@ function applyQuestionReview(root, review) {
     for (const p of people) setPerson(root, p.name, "", p.state, p.titles.join(", "));
   });
   const page = writeQuestionPage(root);
-  return { decision, applied, skipped, people: people.map(({ name, state }) => ({ name, state })), open: page.cards.length, page: QUESTION_PAGE };
+  return { decision, applied, skipped, people: people.map(({ name, state }) => ({ name, state })), open: page.cards.length, page: QUESTION_PAGE, plan };
 }
 
 function appliedLine(a) {
@@ -10810,7 +11053,9 @@ function appliedLine(a) {
 }
 
 function appliedOut(result) {
+  const plan = result.plan;
   const lines = [
+    ...(plan ? [plan.written ? `the plan "${plan.title}": its answers and notes are in ${plan.reviewFile}. The agent that waits for the plan reads them.` : `the plan "${plan.title}": nothing was sent - ${plan.why}.`] : []),
     result.applied.length ? `answers applied: ${result.applied.length}` : "no answer was applied",
     ...result.applied.map(appliedLine),
     ...(result.people.length ? result.people.map((p) => `  ${p.name} is recorded as ${p.state} in ${PROJECT_RULES}`) : []),
@@ -10837,7 +11082,7 @@ function cmdQuestions(root, positional, flags) {
   applyDefaultAfter(root);
   const page = writeQuestionPage(root, { ready: Boolean(flags["mark-ready"]) });
   if (flags.open) {
-    if (!page.cards.length) return out({ status: "ok", command: "questions", open: 0, page: QUESTION_PAGE }, "no question with a reason waits for the user. The page is empty, so it does not open.");
+    if (!page.cards.length && !page.plan) return out({ status: "ok", command: "questions", open: 0, page: QUESTION_PAGE, plan: null }, "no question with a reason waits for the user, and no plan waits for review. The page is empty, so it does not open.");
     const title = flags.title !== undefined ? flags.title : `Questions for you - ${path.basename(root)}`;
     // The review file of the last round is applied. The review tool refuses to start when it
     // is there, so it moves to the state folder as the record of the last round.
@@ -10846,7 +11091,9 @@ function cmdQuestions(root, positional, flags) {
       fs.mkdirSync(path.join(root, HOME, "state"), { recursive: true });
       fs.renameSync(last, path.join(root, HOME, "state", "questions-last.review.json"));
     }
-    return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)));
+    // F130: with a plan on the page, .factory/state/review.json stays the record of the plan
+    // review, so the app and status still see that the plan waits.
+    return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)), { state: !page.plan });
   }
   const stale = staleCards(page.cards);
   const body = {
@@ -10860,10 +11107,12 @@ function cmdQuestions(root, positional, flags) {
     groups: page.groups.map((g) => ({ n: g.n, blocker: g.blocker, items: g.members })),
     legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked, session: w.session })),
     stale,
+    plan: page.plan,
   };
   out(
     body,
-    `${page.cards.length === 1 ? "1 question waits" : `${page.cards.length} questions wait`} for the user on ${QUESTION_PAGE}` +
+    (page.plan ? `The plan "${page.plan.title}" waits for review. It is first on the page, with ${plural(page.plan.questions, "question")}.\n` : "") +
+      `${page.cards.length === 1 ? "1 question waits" : `${page.cards.length} questions wait`} for the user on ${QUESTION_PAGE}` +
       page.cards.map((c) => `\n  ${String(c.n).padStart(2)}. ${c.header}: ${c.question}`).join("") +
       page.groups.map((g) => `\n  ${g.blocker} is the blocker of ${g.members.join(", ")}: one group card on the page.`).join("") +
       (page.legacy.length ? `\n${plural(page.legacy.length, "old question")} with no reason: ${page.legacy.map((w) => w.item).join(", ")}. Close each one with its default, or ask it again with --needs.` : "") +
@@ -11894,7 +12143,7 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
   const announce = () => {
     if (announced || done) return;
     announced = true;
-    if (stateDir) {
+    if (stateDir && reviewStateFile) {
       fs.mkdirSync(stateDir, { recursive: true });
       fs.writeFileSync(
         reviewStateFile,
@@ -12025,7 +12274,10 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
   });
 }
 
-async function cmdReview(positional, flags, after = null) {
+/** factory review. after handles the answers in place of printing them. state: false keeps
+ *  .factory/state/review.json for the plan review that waits (F130: the question page shows that
+ *  plan, so its own review must not replace the record). */
+async function cmdReview(positional, flags, after = null, { state = true } = {}) {
   const files = positional.map((f) => path.resolve(f));
   if (!files.length) {
     fail("bad-args", 'review needs at least one plan page: factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]', {
@@ -12056,7 +12308,7 @@ async function cmdReview(positional, flags, after = null) {
   const port = await pickReviewPort(flags.port);
   const url = `http://127.0.0.1:${port}`;
   const stateDir = root ? path.join(root, HOME, "state") : null;
-  const reviewStateFile = stateDir ? path.join(stateDir, "review.json") : null;
+  const reviewStateFile = stateDir && state ? path.join(stateDir, "review.json") : null;
 
   // F122: the review waits on the user from here to its answer.
   recordAttention(root, { at: startedAt, event: "asked", kind: "review", id: relPlan, text: title });
@@ -12247,7 +12499,7 @@ async function cmdReview(positional, flags, after = null) {
     server.listen(port, "127.0.0.1", resolve);
   });
 
-  if (stateDir) {
+  if (stateDir && reviewStateFile) {
     fs.mkdirSync(stateDir, { recursive: true });
     fs.writeFileSync(reviewStateFile, JSON.stringify({ url, title, pages: files, reviewFile, pid: process.pid, startedAt }) + "\n");
   }
@@ -13063,13 +13315,13 @@ const HELP = {
     usage: "factory questions [--open [--port <n>] [--no-open]] | --apply [<review file>]",
     summary: "Put each open question with a reason on one page of cards, show it in the review page, and send each answer back to its ticket.",
     detail:
-      "Writes .factory/plans/questions.md: a title, the line \"N questions wait for you\", then one :::question block for each open ticket wait and ask that has a reason (--needs). The topic of a card is the ticket title in plain words with no ticket id, or the first 6 words of a question with no ticket. Then the question, its context, \"Tried: ...\", \"With no answer: <default>\", the choices (Yes, No and Not yet of --yes, or the options of --option, and Not yet for a card with a ticket), and Recommended: the choice of --recommend. A card from before F128 with no choice shows its default as it is and Not yet, with no mark; with no default and no ticket it is a free text card. The review page has its own field for free text. The map from each card to its wait (cards: [{ n, item, header }]), the page path (page) and the ready mark (ready, readyAt) are in .factory/state/questions.json. The stop hook sets the ready mark when no work that needs no answer is left. --open writes the page, shows it with the same engine as factory review, and waits for the user. When the user sends, it applies the answers. --apply [<file>] applies a review file with no page, by default .factory/plans/questions.review.json. To apply an answer: the card of the feedback is found by its topic and question, or by its number in the map with the same topic. The answer goes on its ticket (answer:, answered: and a line in its Answers part) or on its question record (answer, answeredAt), the wait closes, and the changes feed gets the entry \"Answer for <item>: <answer>\", so a working agent reads it in factory changes. The ready mark is cleared. A card with no answer stays open. A wait recorded before the gate has no reason: it is not on the page, and the output names it as an old question. --json returns open, page, ready, readyAt, cards and legacy; after answers, applied, skipped and open.",
+      "Writes .factory/plans/questions.md: a title, the line \"N questions wait for you\", then one :::question block for each open ticket wait and ask that has a reason (--needs). The topic of a card is the ticket title in plain words with no ticket id, or the first 6 words of a question with no ticket. Then the question, its context, \"Tried: ...\", \"With no answer: <default>\", the choices (Yes, No and Not yet of --yes, or the options of --option, and Not yet for a card with a ticket), and Recommended: the choice of --recommend. A card from before F128 with no choice shows its default as it is and Not yet, with no mark; with no default and no ticket it is a free text card. The review page has its own field for free text. The map from each card to its wait (cards: [{ n, item, header }]), the page path (page) and the ready mark (ready, readyAt) are in .factory/state/questions.json. The stop hook sets the ready mark when no work that needs no answer is left. --open writes the page, shows it with the same engine as factory review, and waits for the user. When the user sends, it applies the answers. --apply [<file>] applies a review file with no page, by default .factory/plans/questions.review.json. To apply an answer: the card of the feedback is found by its topic and question, or by its number in the map with the same topic. The answer goes on its ticket (answer:, answered: and a line in its Answers part) or on its question record (answer, answeredAt), the wait closes, and the changes feed gets the entry \"Answer for <item>: <answer>\", so a working agent reads it in factory changes. The ready mark is cleared. A card with no answer stays open. A wait recorded before the gate has no reason: it is not on the page, and the output names it as an old question. --json returns open, page, ready, readyAt, cards and legacy; after answers, applied, skipped and open. Under the page title is the text of the section \"## About this project\" of .factory/project.md, at most 600 characters, cut at a sentence end; with no such section there is no text. A plan that waits for review (.factory/state/review.json names it, its process lives, and it has no review file yet) is first on the page: the heading \"Plan to review: <title>\", the plan text as it is, then the heading \"Questions from the build\" and the cards. The card numbers then start after the questions of the plan, and the lines of the plan part are in .factory/state/questions.json (planPart). --open opens the page when a plan waits and no card does. On apply, the answers of the plan questions and the notes on the lines of the plan (and notes with no line) go to the review file of the plan, with the question and line numbers of the plan file, so the factory review that waits ends and its agent reads them; with no answer and no note there, no plan review file is written. --json returns plan: null or { title, file, questions }; after answers, plan: null or { file, title, reviewFile, written, why }.",
   },
   status: {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. It writes only the defaults that the time limit took.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). It gives no time estimate. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket. The block `attention, last 7 days:` shows what the questions cost the user: the minutes that agents were blocked on the user, the median time to an answer, the number of questions with the number answered, and the share answered with the default. These are work facts, not an estimate. They come from .factory/state/attention.jsonl: ask, ticket wait and review each add one line when a question is asked and one line when it is answered. The file is local state and git ignores it. Blocked minutes are the minutes with 1 or more open waits; an ask with a default holds no work and adds none. A plan review counts each answered question of its feedback, or 1 question when the feedback has none. An answer is the default when it has the same words as the recorded default, or is the word `default`, or, in a plan review, when its answer line ends with `(your recommendation)`. A ticket wait has an answer only with `ticket wait <id> --clear \"<the answer>\"`; without it, the wait counts for the time and not for the share. The block also lists each topic where the last 3 answers were the default and the last one is in the 7 days. The topic of a plan question is its title before the first colon; the topic of each other question is its first 3 words. The list only proposes a standing decision: it changes nothing. With no record in the 7 days, the block is one line. --json returns the same numbers as attention (days, questions, answered, blockedMinutes, medianAnswerMinutes or null, defaultAnswers, comparedAnswers, defaultShare from 0 to 1 or null, defaultTopics). A wait that the time limit ended (ask --undo, ticket wait --undo) counts its minutes as blocked time, and counts as a question, but not as an answer, not for the median time to an answer and not for the default share: the user gave no answer. First, status takes the default of each marked question that is past the time limit. The block `decided without you:` then shows the number of such decisions, how many the user did not see, and the newest 3, each with how to reverse it. --json returns each one as decided, the newest first: [{ item, n, ticket or null, session or null, question, context or null, default, undo, asked, decidedAt, minutes, reason or null, seen, seenAt or null, reversed: null or { at, said } }]. reason is \"no answer in 3 days\" when the long limit of a question with a reason took the default (question-default-after: in .factory/config). The line `N questions on the question page: factory questions --open` counts the open questions with a reason, and the block `old questions, no reason:` lists the waits recorded before the gate. --json returns questions: { open, page, ready, readyAt, topics, legacy }, and each waiting entry has needs and options when it has them, and legacy: true when it has no reason.",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). It gives no time estimate. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket. The block `attention, last 7 days:` shows what the questions cost the user: the minutes that agents were blocked on the user, the median time to an answer, the number of questions with the number answered, and the share answered with the default. These are work facts, not an estimate. They come from .factory/state/attention.jsonl: ask, ticket wait and review each add one line when a question is asked and one line when it is answered. The file is local state and git ignores it. Blocked minutes are the minutes with 1 or more open waits; an ask with a default holds no work and adds none. A plan review counts each answered question of its feedback, or 1 question when the feedback has none. An answer is the default when it has the same words as the recorded default, or is the word `default`, or, in a plan review, when its answer line ends with `(your recommendation)`. A ticket wait has an answer only with `ticket wait <id> --clear \"<the answer>\"`; without it, the wait counts for the time and not for the share. The block also lists each topic where the last 3 answers were the default and the last one is in the 7 days. The topic of a plan question is its title before the first colon; the topic of each other question is its first 3 words. The list only proposes a standing decision: it changes nothing. With no record in the 7 days, the block is one line. --json returns the same numbers as attention (days, questions, answered, blockedMinutes, medianAnswerMinutes or null, defaultAnswers, comparedAnswers, defaultShare from 0 to 1 or null, defaultTopics). A wait that the time limit ended (ask --undo, ticket wait --undo) counts its minutes as blocked time, and counts as a question, but not as an answer, not for the median time to an answer and not for the default share: the user gave no answer. First, status takes the default of each marked question that is past the time limit. The block `decided without you:` then shows the number of such decisions, how many the user did not see, and the newest 3, each with how to reverse it. --json returns each one as decided, the newest first: [{ item, n, ticket or null, session or null, question, context or null, default, undo, asked, decidedAt, minutes, reason or null, seen, seenAt or null, reversed: null or { at, said } }]. reason is \"no answer in 3 days\" when the long limit of a question with a reason took the default (question-default-after: in .factory/config). The line `N questions on the question page: factory questions --open` counts the open questions with a reason, and the block `old questions, no reason:` lists the waits recorded before the gate. --json returns questions: { open, page, ready, readyAt, topics, legacy, plan }, where plan is null or the plan that waits for review and shows first on the question page ({ title, file, questions }), and each waiting entry has needs and options when it has them, and legacy: true when it has no reason.",
   },
   size: {
     usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
