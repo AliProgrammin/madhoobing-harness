@@ -46,13 +46,27 @@ Give each question 2 to 4 options. For a yes-or-no question, the options are "Ye
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round.
 
-**During the build, a question goes to the question page, not to a new round.** Before a question, check with your own tools what you can check. Use the code, the memory, a search, the CLI and the API. Ask the user only for one of 7 reasons. `money`: a paid run or a larger budget. `access`: a login that only the user can get. `no-undo`: a deletion, a change of a live app, or a message to people outside. `people`: a step that needs another person. `direction`: what to build, and for whom. `look`: a choice between designs. `limit`: a stated limit or rule to bend. If none fits, do not ask. Decide yourself, record the decision with `./factory memory add`, and continue. Record each real question with `./factory ticket wait <id> "<question> - default: <what you do>" --needs <reason>`, or with `./factory ask` when it belongs to no ticket. Do all work that needs no answer first. Collect the questions and ask them in one batch: when no other work is left, `./factory questions --open` shows all of them as cards on one page. An answer arrives through `./factory changes`.
+**The 7 reasons apply to a plan question too.** Ask the user only for one of 7 reasons. `money`: a paid run or a larger budget. `access`: a login that only the user can get. `no-undo`: a deletion, a change of a live app, or a message to people outside. `people`: a step that needs another person. `direction`: what to build, and for whom. `look`: a choice between designs. `limit`: a stated limit or rule to bend. If none fits, do not ask. Decide yourself, record the decision with `./factory memory add`, and continue. A real question outside the 7 reasons is rare: give `--needs other --why "<why none of the 7 fits>"`.
+
+**A hand test is not a question.** Make your own test account and test headless. Write what only the user can try in the feature map entry of the ticket in `.factory/verify.md`. The move to done then prints "Ready to try", and `./factory status` lists it.
+
+**During the build, a question goes to the question page, not to a new round.** Before a question, check with your own tools what you can check. Use the code, the memory, a search, the CLI and the API. Write each card as a grilling question: a headline, the context, 2 to 4 real choices each with its consequence, and the one that you recommend. Record it with `./factory ticket wait <id> "<question> - default: <what you do>" --needs <reason> --option "<label> - <what it means and what it costs>"... --recommend "<label>"`. For one action, use `--yes "<what occurs on yes>"`: the card then has Yes, No and Not yet. Use `./factory ask` with the same flags when the question belongs to no ticket. Do all work that needs no answer first. Collect the questions and ask them in one batch: when no other work is left, `./factory questions --open` shows all of them as cards on one page. An answer arrives through `./factory changes`.
 
 Use the names of the board. Before you name a milestone or a phase in a plan, run `./factory milestone list` and use those ids and titles. Do not give a milestone a second name or a second number.
 
 Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. A decision that you cannot make from the code, the memory or your research is the user's: put each to them and wait.
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed.
+
+## What this goal needs from outside
+
+Before the last round ends, the plan has this fixed part. Read `.factory/project.md` first: `## Access`, `## People` and `## Permissions`. Ask only for what is not there.
+
+1. The steps on a live system that the goal needs, as one `:::question-multi` list. The user ticks each step that the agent can do with no question. A step that you find later is a card.
+2. For each feature that needs an outside account that `## Access` does not have, one question. Recommend "Do not start it - the feature waits until you have the account".
+3. The people and teams that the goal depends on, with the state of each one: available, not yet or no.
+
+Write the answers to the project rules: `./factory people set "<name>" "<what they own>" --state available|not-yet|no`, the `## Access` list and the `## Permissions` list. Write the ticked steps to the milestone file. A wait on a person who is "not yet" then parks with no card.
 
 The last round ends with one more question block, so the user knows what happens after it:
 

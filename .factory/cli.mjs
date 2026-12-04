@@ -232,8 +232,12 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted", "open", "apply", "mark-ready"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted", "open", "apply", "mark-ready"].includes(name)) {
       flags[name] = true;
+    } else if (name === "yes") {
+      // F128: --yes "<what occurs on yes>" on ask and ticket wait. Alone, as in size --clean --yes, it is a switch.
+      const value = argv[i + 1];
+      flags.yes = value !== undefined && !value.startsWith("--") ? argv[++i] : true;
     } else if (name === "evidence") {
       const file = argv[++i];
       if (file === undefined || file.startsWith("--")) {
@@ -246,7 +250,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1523,6 +1527,21 @@ function readTickets(root) {
         options: String(data.options || "").split(" | ").map((s) => s.trim()).filter(Boolean),
         // F126: the session that recorded the wait. The stop hook compares it with its own.
         askedBy: String(data["asked-by"] || "").trim(),
+        // F128: what occurs on yes (a yes-no card), the recommended choice, and why a question
+        // with --needs other fits none of the 7 reasons.
+        yes: String(data.yes || "").trim(),
+        recommend: String(data.recommend || "").trim(),
+        why: String(data.why || "").trim(),
+        // F128: the user said not yet: the ticket is parked from this time, and its card is kept
+        // in parked-* fields. The user said no to a question while the work was started.
+        parked: String(data.parked || "").trim(),
+        saidNo: String(data["said-no"] || "").trim(),
+        saidNoTold: String(data["said-no-told"] || "").trim(),
+        parkedQuestion: String(data["parked-waiting-on"] || "").trim(),
+        parkedBlocker: String(data["parked-blocker"] || "").trim(),
+        // F129: the person or team that the wait needs, and when an agent last checked an old card.
+        blocker: String(data.blocker || "").trim(),
+        rechecked: String(data.rechecked || "").trim(),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.
@@ -2182,13 +2201,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "82";
+const VERSION = "83";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  83: "a card has real choices, Yes, No and Not yet change the board, a blocker that is not yet asks nothing, and cards with one blocker are one card",
   82: "no answer in 3 days means no for money, a step with no undo and a limit, an answer goes to the card with its number, and a question with no ticket does not let an agent stop",
   81: "a ticket whose card took its default after 3 days stays held for the user",
   80: "a second round of the question page starts: the review file of the last round moves away first",
@@ -2815,6 +2835,7 @@ const SHIPPED_HOOK_HASHES = [
   "996193c770b22b725d1b418d77bd4e3c832e814ec0b35e1249011b2a77ea4433", // .factory/hooks/engine.mjs
   "a48b455a3344cb7ce3553827679a013e9fb1ddfeb46a231d433c946b6e6f9587", // .factory/hooks/engine.mjs
   "abffed9bc9e3c392aebfa6b3e764218983812ab1a1c92b73dd337f29a231f3d0", // .factory/hooks/engine.mjs
+  "b1075464116b6ff38f3f0392556df4addd5cc051ac8a79efa5e313ca7dd52109", // .factory/hooks/engine.mjs
   "b14dc033c49b7ee25adcf8515f3cfa620b8b056fa5494026f089be61a64be4a9", // .factory/hooks/engine.mjs
   "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b", // .factory/hooks/engine.mjs
   "bb1a3966c766518afcc4c918a72f625e958b5eecac6989616849924cf1cb6d41", // .factory/hooks/engine.mjs
@@ -2883,6 +2904,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "67cf91cd55ad07d13a7932c08e77cc1c1f1536cbc3fcfdc22b26aee11bdc760c", // basic
   "6b64955b94904202596f795dd09a7f2cf7ec9e7c5d16dd445696e58a0af23127", // basic
   "6d3eb3b54f73b9550379a3e6d95fa5b5980f280bfa4a77592b26462e53151392", // basic
+  "7417251d8f3454921b36dace84d8512dfc43accbd411c7ebe73f065c9cfaed2f", // basic
   "77ddb3276aa76bd558c8c40f172b60ab0749c8cb1a044c389f7e15d65a8c6f49", // basic
   "79751f79fc080bf4a625f27f641b95dcb7dca7045c7bec0cbb438c7be5c89dd4", // basic
   "7e51683c09e11d49ec74d6c0dcaa7d72772c5b421a8434f67a0e37618e6b24d7", // basic
@@ -2951,6 +2973,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "a77817e4a61df79f337801a9e3007abe7f6df2dcb02e42564a10530d82a7d96d", // marketing
   "c150d7ffd9efc2aba0330ae01fd3042cb963fa4befde64a38539b117979c1e90", // marketing
   "c24bd4c89c88150923bc048d78f8729861bfd342025dc3cf1bf73cd7e7accd9d", // marketing
+  "c5eeae63c292310d0ba6e64814888d2692c3f168d65a67a8b6e1158b0445806f", // marketing
   "c863daf70b9ed36e52234a479a149b68a51004174ee553de4d900789aee777d9", // marketing
   "d65d2587cc0942a2efc0522a4fe47b36b373e08327dda2ff78aa2e9cfebb938b", // marketing
   "d82dfb3a310c06720336acf5690763415dd87cd13a0ad9815d9cfb305a17dcab", // marketing
@@ -3055,103 +3078,104 @@ const SHIPPED_AGREEMENT_LINES = [
   "75f152dcf93e", "7690d74d87b9", "76b4aedfcf98", "77388329f3db", "776107bda060", "777aabc41766",
   "779bc358e5ca", "77d5336e75f4", "780a750ce39b", "783c0a5778fd", "7856b83d2a18", "7880782ba5f1",
   "79836cfa9c73", "79b6b7dde584", "79d502ddb7fb", "79e8747457c8", "7a4585865cd2", "7ab73d272a05",
-  "7ac539fc8371", "7b1b4ac838c4", "7b3d4830d928", "7b4744da3eda", "7bbb42590b3e", "7bd0019699d0",
-  "7bd175b17a1d", "7bf869814254", "7c6042bb2864", "7c632671f262", "7d4088883f4c", "7d56aacebf84",
-  "7da06e2e9618", "7dc81e159328", "7de494ccb416", "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b",
-  "7edee847f5bd", "7ee2adec9382", "7eeceee94969", "7f4969249643", "7f4c578e8139", "7f6ae5a4d845",
-  "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4",
-  "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c", "83d3457f4571",
-  "84142f394dbc", "84165dddc091", "841cb63d677f", "848887267657", "8509faa003a8", "85137cb42822",
-  "851934486978", "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86b88a198d1d", "86ef094532e5",
-  "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b", "882e39ef3b0e", "8841e821e155",
-  "88498cd62256", "88bb8d83f03b", "88e826630b9d", "890791d6c77d", "890b7a72484a", "89343cdbb4bb",
-  "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8", "8a2de7cbf76b", "8a46ad61c9f8", "8a6525f70b45",
-  "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709",
-  "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2",
-  "8cca0cf30c54", "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2",
-  "8e1ff34de0ca", "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c",
-  "8ff07ec9c798", "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb",
-  "91a454d13a02", "923cf0199737", "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed",
-  "93136a2bb71b", "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06",
-  "9495671d464c", "94a2d85cdfd0", "94b4eaf0996e", "94bee180ad69", "94bf06addb85", "94ed253db459",
-  "95fb56afa28a", "961e41aab1f5", "9629b57aa25c", "969420caf53a", "96ad3fa0f644", "96aefb8a0fe9",
-  "96c2ca59be94", "970f530d1f16", "97335d5f60bc", "9749c68e545a", "9761f076aeb5", "9770173be48a",
-  "97aa553c8699", "97b8d370be12", "97d26a40de66", "98208000663b", "983816d149b9", "98cd3cb282c1",
-  "9922d927bd9e", "9943e3c8204a", "9965c732c054", "99ad135b9480", "99d56b8811d8", "99d8eb3642f8",
-  "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24",
-  "9bb4ad3515d7", "9bbc06c2a568", "9bf00f9237dc", "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6",
-  "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43", "9d7c03fd9bb4", "9d7c2696a8f8", "9db72824dc01",
-  "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b", "9e8cee7d717b",
-  "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0d63d057254", "a0e11a72e1b0",
-  "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a", "a142733601e7", "a1caad2293d3", "a1d969f73983",
-  "a2924b0746f6", "a29a8e0e7d25", "a2bc6259706f", "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c",
-  "a340f975cf3a", "a38fc0b27585", "a3beb0310066", "a49ac94ae9c3", "a4e90c255d09", "a502ccfa98d5",
-  "a510e4a8bc23", "a512164311dc", "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a64307074140",
-  "a6b020d25b73", "a6bfb5055262", "a6d57aaf4795", "a7322d578017", "a794f4cb1bf5", "a7c91889cec0",
-  "a85022d0be42", "a859d0fc1d90", "a8767ee09bd7", "a8bafe328382", "a902d9801fa6", "a90399ceb4e4",
-  "a968ac271a9b", "a9e344540c08", "aa4eecce9824", "ab52bd513b44", "ab7725cff8dd", "abb5980c218c",
-  "abf514c1b607", "ac48c934c9f0", "ac55d2372af3", "ac74741a9a1f", "aceb0d27cca5", "ad047d306d80",
-  "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4", "af85bafac2fa",
-  "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4", "afd7925d0709", "afd7a9909a24", "b00b632ad432",
-  "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2", "b1bf6d35352a",
-  "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b", "b22478996e84", "b28a023e8980", "b2b7a1f720d8",
-  "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b",
-  "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf", "b3bec8167130", "b40c29ab5f1f", "b433941230d5",
-  "b495c0fb37f0", "b497e2ec6f1d", "b4c01dec300a", "b4d366567488", "b514faf6556f", "b53c5731149c",
-  "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b63f790b106a", "b64d7f923ca3", "b69587278b30",
-  "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b86c7c59565d",
-  "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911", "b9525537d631",
-  "b958f4794898", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9",
-  "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb", "bb6158067d76", "bb7b8097cf95",
-  "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef", "bc77927b3b60", "bca398138474", "bd0e3592dce2",
-  "bd31fde37339", "bd4f165509d9", "bd62024d55fd", "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7",
-  "be1054297998", "be1ec56d66a3", "be5fcaf56b75", "beadedd7a38f", "bec3ba489471", "bec4c0f12198",
-  "bece65a96cd5", "bed61dc85627", "bf7882d9067b", "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81",
-  "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2", "c03ce4c1aef3", "c05c499f3479", "c15853f50c7d",
-  "c180af21a869", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e", "c319150f0de8",
-  "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20", "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc",
-  "c4d649af1776", "c4e3d29633e2", "c4eb398042de", "c52bacbb16be", "c55e507b657d", "c5812d25587a",
-  "c593cdba1c80", "c59835c4a5a1", "c59f9bea5237", "c6192e5c7c92", "c686c0e09036", "c691906c90e1",
-  "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d", "c8823d61dee7", "c88f564f63f9",
-  "c898db77dd47", "c916828c2ace", "c978603a4f27", "c997fda98d67", "ca095a6988ae", "caadaf3f0e41",
-  "cab3603a2b6c", "cab85f6c4084", "cad85ee6d5ec", "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9",
-  "cc14c907304b", "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb",
-  "ce417875a41d", "ce5f5b8990ce", "ce92d9b23038", "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a",
-  "cfb90c807ad4", "d0829db718e6", "d08635b4ab27", "d0af1aaab6b8", "d0bae659bd08", "d0d254f181d9",
-  "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d277fc9391a7", "d2bd311d8cea", "d2fdec1cafe5",
-  "d324d2f4739c", "d3622c87245b", "d3760c6756b5", "d390114aed03", "d3d35ee2c353", "d3e6ad528010",
-  "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469", "d50ba17064e2", "d50f1ae6bae9", "d547de1d13cb",
-  "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc", "d63fde3435de", "d64aac66324a", "d6f63fba0d6a",
-  "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7", "d84affcc334a", "d86bd9b08828", "d879ddfd19db",
-  "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8", "d9ad6c4d2f1f", "d9ba436211a3",
-  "d9f1fde12ebb", "d9ff4ab6100d", "dad53f0be250", "db009ccb5af5", "db3d0aee0f1f", "db90f5246442",
-  "db9e266d5479", "dbed26a7d51d", "dc079fd2e22f", "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438",
-  "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd7fbb485e85", "dd89f9fb95e1",
-  "dddfa9e36fa8", "ddf227030346", "de0081d9bf08", "de0e6615f4e2", "de6302a4b302", "de88da66e40d",
-  "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c", "df07d44249ef", "df40fb988ae2", "df9add53612b",
-  "e02ac0fb329b", "e06c96245340", "e09b49a3751d", "e0dbc9f57eba", "e104d343ad84", "e1710434913e",
-  "e18d6a014863", "e1cb364e4525", "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019",
-  "e235e92c52da", "e24381763d71", "e272efc162c8", "e29f778eba14", "e2a8d967b8f9", "e2ced98a6d3c",
-  "e2e7b45891e9", "e373368f8084", "e4a5369dee2f", "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d",
-  "e6336a75f9b9", "e63953cb5d7d", "e63dcf365f47", "e66761ac154a", "e751b9233b58", "e75bd1ca7492",
-  "e7a2c53182fa", "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb", "e7e0c31486d1", "e83a6419f417",
-  "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b", "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983",
-  "eafc6a0a1c27", "eb24f64904fe", "eb63a7d91d02", "eb6e7c51cb7c", "eb86b537bea4", "eba2794738b1",
-  "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0", "ec43c22accd5", "ec71f1f20574", "eca735946d79",
-  "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada", "ee1174ec5e3e", "ee1c4b88eba3", "ee2ac4495bbf",
-  "ee41d448f5f6", "ee8c68493be8", "ee9138f6aafb", "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548",
-  "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c", "efbc77e8769c", "efce407da382", "efd125ebfdcb",
-  "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f170241e5345", "f1b41a51f285", "f1b547600608",
-  "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc",
-  "f2b90654c798", "f2f8ebb5ad91", "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5",
-  "f3b3994e3402", "f3b3d6eff427", "f3b7f6e7adfe", "f3cd38ac23b7", "f4254f4dbcec", "f42a49d1e1e6",
-  "f4483b853d0f", "f48bb8f0553d", "f4c6107083ee", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596",
-  "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02", "f6facd0f94d4", "f767e9a566d5",
-  "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c", "f7bb3c4cc429", "f7e951976ebb", "f8356fccc8d0",
-  "f863535e5d75", "f895596dd25b", "f8b4bc330c27", "f91162c05f2c", "f93d8682a62c", "fa4566e13c1c",
-  "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b", "fd3e697324fb",
-  "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e",
-  "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
+  "7ac539fc8371", "7b014ef61a0c", "7b1b4ac838c4", "7b3d4830d928", "7b4744da3eda", "7bbb42590b3e",
+  "7bd0019699d0", "7bd175b17a1d", "7bf869814254", "7c6042bb2864", "7c632671f262", "7d4088883f4c",
+  "7d56aacebf84", "7da06e2e9618", "7dc81e159328", "7de494ccb416", "7e39b93a45a1", "7eb42e003f25",
+  "7ecb492f380b", "7edee847f5bd", "7ee2adec9382", "7eeceee94969", "7f4969249643", "7f4c578e8139",
+  "7f6ae5a4d845", "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9",
+  "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c",
+  "83d3457f4571", "84142f394dbc", "84165dddc091", "841cb63d677f", "848887267657", "8509faa003a8",
+  "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86b88a198d1d",
+  "86ef094532e5", "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b", "882e39ef3b0e",
+  "8841e821e155", "88498cd62256", "88bb8d83f03b", "88e826630b9d", "890791d6c77d", "890b7a72484a",
+  "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8", "8a2de7cbf76b", "8a46ad61c9f8",
+  "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc",
+  "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168",
+  "8cc885a440e2", "8cca0cf30c54", "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345",
+  "8e1b457ceee2", "8e1ff34de0ca", "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c",
+  "8f9b725a217c", "8ff07ec9c798", "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528",
+  "9177e1b1daeb", "91a454d13a02", "923cf0199737", "927a22b3e825", "927ee733aadb", "92bdee6991a4",
+  "92dabe42bbed", "93136a2bb71b", "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02",
+  "944220bd1c06", "9495671d464c", "94a2d85cdfd0", "94b4eaf0996e", "94bee180ad69", "94bf06addb85",
+  "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c", "969420caf53a", "96ad3fa0f644",
+  "96aefb8a0fe9", "96c2ca59be94", "970f530d1f16", "97335d5f60bc", "9749c68e545a", "9761f076aeb5",
+  "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66", "98208000663b", "983816d149b9",
+  "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054", "99ad135b9480", "99d56b8811d8",
+  "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5",
+  "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568", "9bf00f9237dc", "9c0b1f78eea1", "9c416566038a",
+  "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43", "9d7c03fd9bb4", "9d7c2696a8f8",
+  "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b",
+  "9e8cee7d717b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0d63d057254",
+  "a0e11a72e1b0", "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a", "a142733601e7", "a1caad2293d3",
+  "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2bc6259706f", "a2fd3bc9815d", "a307ad344ef2",
+  "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a3beb0310066", "a49ac94ae9c3", "a4e90c255d09",
+  "a502ccfa98d5", "a510e4a8bc23", "a512164311dc", "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225",
+  "a64307074140", "a6b020d25b73", "a6bfb5055262", "a6d57aaf4795", "a7322d578017", "a794f4cb1bf5",
+  "a7c91889cec0", "a85022d0be42", "a859d0fc1d90", "a8767ee09bd7", "a8bafe328382", "a902d9801fa6",
+  "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "aa4eecce9824", "ab52bd513b44", "ab7725cff8dd",
+  "abb5980c218c", "abf514c1b607", "ac48c934c9f0", "ac55d2372af3", "ac74741a9a1f", "aceb0d27cca5",
+  "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4",
+  "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4", "afd7925d0709", "afd7a9909a24",
+  "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2",
+  "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b", "b22478996e84", "b28a023e8980",
+  "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a",
+  "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf", "b3bec8167130", "b40c29ab5f1f",
+  "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4c01dec300a", "b4d366567488", "b514faf6556f",
+  "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b63f790b106a", "b64d7f923ca3",
+  "b69587278b30", "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94",
+  "b86c7c59565d", "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911",
+  "b9525537d631", "b958f4794898", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a",
+  "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb", "bb6158067d76",
+  "bb7b8097cf95", "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef", "bc77927b3b60", "bca398138474",
+  "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd62024d55fd", "bd7ebaefa745", "bd8e15365c45",
+  "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75", "beadedd7a38f", "bec3ba489471",
+  "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf7882d9067b", "bf8605e222c3", "bf9a486a86b2",
+  "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2", "c03ce4c1aef3", "c05c499f3479",
+  "c15853f50c7d", "c180af21a869", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e",
+  "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20", "c473785be330", "c4989f167dd0",
+  "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c4eb398042de", "c52bacbb16be", "c55e507b657d",
+  "c5812d25587a", "c593cdba1c80", "c59835c4a5a1", "c59f9bea5237", "c6192e5c7c92", "c686c0e09036",
+  "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d", "c8823d61dee7",
+  "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c978603a4f27", "c997fda98d67", "ca095a6988ae",
+  "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084", "cad85ee6d5ec", "cb748d9207b3", "cb82e74c9e00",
+  "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c",
+  "ce350fdeb1eb", "ce417875a41d", "ce5f5b8990ce", "ce92d9b23038", "ceb198ca798f", "cec0b430c8bb",
+  "cef364ecb98a", "cfb90c807ad4", "d0829db718e6", "d08635b4ab27", "d0af1aaab6b8", "d0bae659bd08",
+  "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d277fc9391a7", "d2bd311d8cea",
+  "d2fdec1cafe5", "d324d2f4739c", "d3622c87245b", "d3760c6756b5", "d390114aed03", "d3d35ee2c353",
+  "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469", "d50ba17064e2", "d50f1ae6bae9",
+  "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc", "d63fde3435de", "d64aac66324a",
+  "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7", "d84affcc334a", "d86bd9b08828",
+  "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8", "d9ad6c4d2f1f",
+  "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "dad53f0be250", "db009ccb5af5", "db3d0aee0f1f",
+  "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc079fd2e22f", "dc65cb644333", "dd13dc50f2de",
+  "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd7fbb485e85",
+  "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08", "de0e6615f4e2", "de6302a4b302",
+  "de88da66e40d", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c", "df07d44249ef", "df40fb988ae2",
+  "df9add53612b", "e02ac0fb329b", "e06c96245340", "e09b49a3751d", "e0dbc9f57eba", "e104d343ad84",
+  "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9",
+  "e22570dbb019", "e235e92c52da", "e24381763d71", "e272efc162c8", "e29f778eba14", "e2a8d967b8f9",
+  "e2ced98a6d3c", "e2e7b45891e9", "e373368f8084", "e4a5369dee2f", "e4f922a53fcd", "e51a90bfb0dc",
+  "e5ab06f40d0d", "e6336a75f9b9", "e63953cb5d7d", "e63dcf365f47", "e66761ac154a", "e751b9233b58",
+  "e75bd1ca7492", "e7a2c53182fa", "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb", "e7e0c31486d1",
+  "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b", "e9b69f7d4b44", "e9fe22d6c8ae",
+  "ead96f6b1983", "eafc6a0a1c27", "eb24f64904fe", "eb63a7d91d02", "eb6e7c51cb7c", "eb86b537bea4",
+  "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0", "ec43c22accd5", "ec71f1f20574",
+  "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada", "ee1174ec5e3e", "ee1c4b88eba3",
+  "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8", "ee9138f6aafb", "eeaabbb0dde6", "ef0181b6eaec",
+  "ef3505cad548", "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c", "efbc77e8769c", "efce407da382",
+  "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f170241e5345", "f1b41a51f285",
+  "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04",
+  "f2b554f17efc", "f2b90654c798", "f2f8ebb5ad91", "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1",
+  "f37d1e9332b5", "f3b3994e3402", "f3b3d6eff427", "f3b7f6e7adfe", "f3cd38ac23b7", "f4254f4dbcec",
+  "f42a49d1e1e6", "f4483b853d0f", "f48bb8f0553d", "f4c6107083ee", "f4ca7a7d81b8", "f4dcfdcd6ac9",
+  "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02", "f6facd0f94d4",
+  "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c", "f7bb3c4cc429", "f7e951976ebb",
+  "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f8b4bc330c27", "f91162c05f2c", "f93d8682a62c",
+  "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b",
+  "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3",
+  "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa",
+  "ffad9e90a63f",
 ];
 const SHIPPED_STYLE_HASHES = [
   "67cccbb2f94703307a50241eba151f3ca893610dec1420f5937d89d883379ae7", // .claude/output-styles/simple-english.md
@@ -3174,91 +3198,91 @@ const SHIPPED_SKILL_FILES = new Set([
   "21ed7c99fb11", "22ebec5ac4e9", "2317c6b61a0b", "24a42d2b770a", "24ee4d7f72b2", "250ae03c7b01",
   "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed", "265eea6c1b35", "26da0169afe1",
   "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671", "29044a3df659", "2aa2836c5c1e",
-  "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2cdb900b74f5", "2e47b8a86a68",
-  "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7", "2f783f62a622", "2fc3597707d8",
-  "3025b10f3f29", "303e1ac457e7", "3138cd268dd7", "321944d20912", "3234f201ab18", "339c6c8d94a1",
-  "33adc1f7a3a2", "33da4f9bb104", "33f044030d20", "34069b2ed374", "3479ba24987c", "34ce566c5a05",
-  "350fa9c6f4cb", "3556dc8beef5", "357b19acc7ef", "35f1799c69a7", "362190c7d3f4", "363003cd9927",
-  "36968cab7259", "37add1b25606", "37defe4f29d1", "38347be136da", "3869418a784e", "389b5c2c6a96",
-  "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565", "397b81639710", "3b5c586c356d",
-  "3c3cd7ce5e31", "3c4e1b15717a", "3d2a723589f9", "3d7eb6f9c1f2", "3db1f710b0d6", "3dc1d38a2d1f",
-  "3dcde0d10ba7", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "40c87038b5f7",
-  "41434abb14bd", "428f7e481788", "43780abcf10a", "460429f1d0cf", "4610ff358be2", "4753dc17755c",
-  "47e6b148b606", "47edbdfaf270", "48b1b024c2c2", "48e0d02a8a01", "494426367a30", "498e24fd2c27",
-  "49a0f9d70480", "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9",
-  "4abe51a54188", "4b379aff87ce", "4b82bd146e1d", "4d16bbf46b97", "4d405a06b9f1", "4db83fa39ae6",
-  "4e5d410349eb", "4e5edcb5ed08", "4e780c380249", "4e8bc700acb2", "4ea8e05d0f88", "4eb05b2c8948",
-  "4ff23f8943af", "50010db9e446", "501691487b4a", "505616ebf73d", "51319196939e", "51592b206ae9",
-  "5213f799fe30", "52707e218c63", "528bba857b84", "52be6f5d9d6c", "530e0dec4408", "54a74498cf5f",
-  "5520e97b177f", "55e690ab981e", "56283668947a", "56285b28b0ff", "5636d8347312", "56500b1f9d2f",
-  "56682ea98d78", "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93",
-  "58052394dde0", "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a",
-  "592277edb7fd", "59d788213014", "59fd621b7fb6", "5a0cf93f13f1", "5a175082e135", "5a35f7d8a2dd",
-  "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e",
-  "607561090d61", "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "63f2c07cc42b", "644457c4c4f7",
-  "64802d14087f", "649456714a15", "64b40d73626b", "64cbea818db2", "656c0e16318b", "65e5d753ceb4",
-  "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67a39557950a",
-  "67bf16323a5b", "67f3ac72d9f9", "68658cb949db", "695fde57b9b0", "6996198844d6", "69f75264b311",
-  "6a729b362d2a", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d", "6dbd73c12d61", "6ecc6b40ff82",
-  "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c", "7293a994851b",
-  "729b2d477965", "72dfec68faf7", "72e73c57d79e", "72f8e981520f", "7322cf8dda42", "73d3d76667f7",
-  "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a",
-  "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c",
-  "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "7ecc07226fa9",
-  "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b", "83371582d4b5", "833f8ba49193",
-  "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85aebe12fcb6",
-  "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2", "868d96f850ef",
-  "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962",
-  "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b",
-  "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113", "8ccbf9209977",
-  "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26",
-  "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f", "905e318d3664", "91e65bc7ebba",
-  "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a",
-  "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "94309ecd136d",
-  "945d8d523ee7", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46", "96bea201747c",
-  "98244db22d90", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d",
-  "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7",
-  "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e",
-  "9deed4cb455b", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163", "a0be737841d8",
-  "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c", "a276d8709676",
-  "a3b871663906", "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1",
-  "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d",
-  "a836d0768014", "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde",
-  "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35",
-  "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ad80a650ea14",
-  "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad",
-  "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041",
-  "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db",
-  "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b7c8b7371f42",
-  "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688",
-  "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f", "bac1f91cee19",
-  "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bce84c2c3c31", "bcfc7105f40d",
-  "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333",
-  "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3",
-  "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3",
-  "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34",
-  "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47",
-  "c868d9f84181", "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168",
-  "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2",
-  "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6",
-  "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71",
-  "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad",
-  "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
-  "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2",
-  "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63",
-  "df90dba20b66", "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b",
-  "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8",
-  "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5",
-  "e488a113ac28", "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe",
-  "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
-  "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
-  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
-  "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf",
-  "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62",
-  "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6",
-  "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6",
-  "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557",
-  "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
+  "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2c5860e24c60", "2cdb900b74f5",
+  "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7", "2f783f62a622",
+  "2fc3597707d8", "3025b10f3f29", "303e1ac457e7", "3138cd268dd7", "321944d20912", "3234f201ab18",
+  "339c6c8d94a1", "33adc1f7a3a2", "33da4f9bb104", "33f044030d20", "34069b2ed374", "3479ba24987c",
+  "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "357b19acc7ef", "35f1799c69a7", "362190c7d3f4",
+  "363003cd9927", "36968cab7259", "37add1b25606", "37defe4f29d1", "38347be136da", "3869418a784e",
+  "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565", "397b81639710",
+  "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3d2a723589f9", "3d7eb6f9c1f2", "3db1f710b0d6",
+  "3dc1d38a2d1f", "3dcde0d10ba7", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b", "401f65d709ce",
+  "40c87038b5f7", "41434abb14bd", "428f7e481788", "43780abcf10a", "460429f1d0cf", "4610ff358be2",
+  "4753dc17755c", "47e6b148b606", "47edbdfaf270", "48b1b024c2c2", "48e0d02a8a01", "494426367a30",
+  "498e24fd2c27", "49a0f9d70480", "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17",
+  "4abcab5b8ee9", "4abe51a54188", "4b379aff87ce", "4b82bd146e1d", "4d16bbf46b97", "4d405a06b9f1",
+  "4db83fa39ae6", "4e5d410349eb", "4e5edcb5ed08", "4e780c380249", "4e8bc700acb2", "4ea8e05d0f88",
+  "4eb05b2c8948", "4ff23f8943af", "50010db9e446", "501691487b4a", "505616ebf73d", "51319196939e",
+  "51592b206ae9", "5213f799fe30", "52707e218c63", "528bba857b84", "52be6f5d9d6c", "530e0dec4408",
+  "54a74498cf5f", "5520e97b177f", "55e690ab981e", "56283668947a", "56285b28b0ff", "5636d8347312",
+  "56500b1f9d2f", "56682ea98d78", "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b",
+  "57da67f12c93", "58052394dde0", "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b",
+  "58f73473ab3a", "592277edb7fd", "59d788213014", "59fd621b7fb6", "5a0cf93f13f1", "5a175082e135",
+  "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4",
+  "5dcdf4e6693e", "607561090d61", "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "63f2c07cc42b",
+  "644457c4c4f7", "64802d14087f", "649456714a15", "64b40d73626b", "64cbea818db2", "656c0e16318b",
+  "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5",
+  "67a39557950a", "67bf16323a5b", "67f3ac72d9f9", "68658cb949db", "695fde57b9b0", "6996198844d6",
+  "69f75264b311", "6a729b362d2a", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d", "6dbd73c12d61",
+  "6ecc6b40ff82", "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c",
+  "7293a994851b", "729b2d477965", "72dfec68faf7", "72e73c57d79e", "72f8e981520f", "7322cf8dda42",
+  "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b",
+  "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304",
+  "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e",
+  "7ecc07226fa9", "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b", "83371582d4b5",
+  "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7",
+  "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2",
+  "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536",
+  "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
+  "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113",
+  "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380",
+  "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f", "905e318d3664",
+  "91e65bc7ebba", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258",
+  "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b",
+  "94309ecd136d", "945d8d523ee7", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46",
+  "96bea201747c", "98244db22d90", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a",
+  "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b",
+  "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce",
+  "9daafe59171e", "9deed4cb455b", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163",
+  "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c",
+  "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d",
+  "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3",
+  "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45",
+  "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860",
+  "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60",
+  "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582",
+  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
+  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
+  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
+  "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb",
+  "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f",
+  "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bc67b2ddba37",
+  "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17",
+  "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8",
+  "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af",
+  "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e",
+  "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a",
+  "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6", "c95da2868f39",
+  "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
+  "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c",
+  "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5",
+  "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999",
+  "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e",
+  "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e",
+  "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac",
+  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4", "e0cdfeffc41a",
+  "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c",
+  "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed",
+  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81", "e514889a77d2",
+  "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b",
+  "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5",
+  "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3",
+  "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd",
+  "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d",
+  "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f",
+  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
+  "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00",
+  "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -5544,10 +5568,10 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> [--option "<label> - <detail>"]... [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> (--yes "<what occurs on yes>" | --option "<label> - <what it means and costs>"...) [--recommend <label|yes|no>] [--context "<what the work is>"] [--tried "<what you tried>"] [--blocker "<name>"] [--to requester|admin]   # or --clear`);
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
-      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --needs access --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
+      command: `${FACTORY} ticket wait ${id} "Can you make an admin token at /settings/api-tokens? - default: I test against the sandbox" --needs access --yes "I test the admin page against the live API with your token" --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
     });
   }
   if (flags.to && !QUESTION_TO.includes(flags.to)) fail("bad-flag", `--to must be one of: ${QUESTION_TO.join(", ")}`);
@@ -5556,12 +5580,25 @@ function cmdTicketWait(root, positional, flags) {
   const extra = flags.default !== undefined && !splitDefault(given).default ? oneLine(String(flags.default), "the default").replace(/\s+/g, " ").trim() : "";
   const asked = extra ? `${given} - default: ${extra}` : given;
   // F126: the gate. A wait with no reason from the list is not recorded.
-  const gate = flags.clear ? { needs: "", options: [] } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id} ${JSON.stringify(asked)}`);
+  const gate = flags.clear ? { needs: "", options: [], yes: "", recommend: "", why: "" } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id} ${JSON.stringify(asked)}`);
+  // F129: a blocker that the project rules mark "no" refuses; "not yet" parks with no card.
+  const blocker = flags.clear ? { name: "", state: "" } : blockerGate(root, flags.blocker);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (ticket.status === "done") fail("already-done", `${ticket.id} is in done/; nothing waits on it`);
+    // F128: the user said not yet. A new question on a parked ticket asks the same thing again.
+    if (!flags.clear && ticket.parked) {
+      fail("parked", `${ticket.id} is parked: the user said not yet on ${ticket.parked.slice(0, 10)}. Do not ask again. ${FACTORY} ticket unpark ${ticket.id} brings the card back when the user asks for it.`, { command: `${FACTORY} status` });
+    }
     const value = flags.clear ? "" : redact(root, asked);
+    if (blocker.state === "not yet") {
+      const stamp = new Date(attentionNow()).toISOString();
+      const values = { "waiting-on": value, needs: gate.needs, options: gate.options.join(" | "), yes: gate.yes, recommend: gate.recommend, why: gate.why, blocker: blocker.name,
+        context: redact(root, flat(flags.context, "the context")), tried: redact(root, flat(flags.tried, "the tried text")), "waiting-since": stamp, "asked-by": sessionIdentity() || "" };
+      parkTicket(root, ticket, stamp, values);
+      return out({ status: "ok", command: "ticket wait", item: ticket.id, parked: stamp, blocker: blocker.name, path: ticket.path }, blocker.parkLine(ticket.id, `${FACTORY} ticket unpark ${ticket.id}`));
+    }
     // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
     if (flags.clear && flags.undo !== undefined) fail("bad-args", "--undo marks a question; --clear ends one. Use one of them.");
     const undo = value
@@ -5571,10 +5608,14 @@ function cmdTicketWait(root, positional, flags) {
     if (undo || ticket.undo) setField(root, ticket, "undo", undo);
     // F126: each wait records when it started: the 3 day default and the stop hook read it. The
     // same question asked again keeps its first time.
-    const since = !value ? "" : ticket.waitingOn === value && ticket.waitingSince ? ticket.waitingSince : new Date(attentionNow()).toISOString();
+    // F128: the same question with new choices keeps its time, so an old card gets real choices.
+    const sameQuestion = Boolean(value && ticket.waitingOn) && splitDefault(ticket.waitingOn).question.toLowerCase() === splitDefault(value).question.toLowerCase();
+    const since = !value ? "" : sameQuestion && ticket.waitingSince ? ticket.waitingSince : new Date(attentionNow()).toISOString();
     if (since || ticket.waitingSince) setField(root, ticket, "waiting-since", since);
     if (gate.needs || ticket.needs) setField(root, ticket, "needs", gate.needs);
     if (gate.options.length || ticket.options.length) setField(root, ticket, "options", gate.options.join(" | "));
+    for (const [key, v] of [["yes", gate.yes], ["recommend", gate.recommend], ["why", gate.why], ["blocker", blocker.name]]) if (v || ticket[key]) setField(root, ticket, key, v);
+    if (ticket.rechecked && !sameQuestion) setField(root, ticket, "rechecked", "");
     const askedBy = value ? sessionIdentity() || "" : "";
     if (askedBy || ticket.askedBy) setField(root, ticket, "asked-by", askedBy);
     // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
@@ -5588,11 +5629,11 @@ function cmdTicketWait(root, positional, flags) {
     // line (C046). It leaves with the wait, as the tried text does.
     const context = value ? redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim()) : "";
     if (context || ticket.context) setField(root, ticket, "context", context);
-    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(gate.needs ? { needs: gate.needs } : {}), ...(gate.options.length ? { options: gate.options } : {}), ...(context ? { context } : {}), ...(tried ? { tried } : {}), ...(undo ? { undo, defaultAfterMinutes: defaultAfterMinutes(root) } : {}), path: ticket.path };
+    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(gate.needs ? { needs: gate.needs } : {}), ...(gate.options.length ? { options: gate.options } : {}), ...(gate.yes ? { yes: gate.yes } : {}), ...(gate.recommend ? { recommend: gate.recommend } : {}), ...(gate.why ? { why: gate.why } : {}), ...(blocker.name ? { blocker: blocker.name } : {}), ...(context ? { context } : {}), ...(tried ? { tried } : {}), ...(undo ? { undo, defaultAfterMinutes: defaultAfterMinutes(root) } : {}), path: ticket.path };
     let human = value
       ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  needs the user for: ${gate.needs}` +
         `\n  next skips only this ticket. Do all work that needs no answer first. When no such work is left, the question page holds this question: ${FACTORY} questions --open` +
-        (undo ? `\n  ${undoLine(root, undo)}` : splitDefault(value).default ? `\n  ${noAnswerLine(root, gate.needs, splitDefault(value).default)}` : "")
+        (undo ? `\n  ${undoLine(root, undo)}` : splitDefault(value).default || gate.yes ? `\n  ${noAnswerLine(root, gate.needs, splitDefault(value).default, gate.yes)}` : "")
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
     const free = value ? freeWorkLine(root) : "";
@@ -5606,12 +5647,16 @@ function cmdTicketWait(root, positional, flags) {
       ? readTickets(root).filter((t) => t.id !== ticket.id && t.status !== "done" && t.waitingOn.replace(/\s+/g, " ").trim().toLowerCase() === same)
       : [];
     const warnings = [];
+    // F128: the user said no to a question of this ticket. Said, never refused.
+    if (value && ticket.saidNo) {
+      warnings.push(`the user said no on ${ticket.saidNo.slice(0, 10)} to: ${ticket.saidNo.replace(/^\d{4}-\d{2}-\d{2} - /, "")}. Do not ask the same thing again. Finish ${ticket.id} without that step, or cancel it.`);
+    }
     if (twins.length) {
       warnings.push(`${twins.map((t) => t.id).join(", ")} already ${twins.length === 1 ? "waits" : "wait"} on the same question. Ask it once: clear this wait, or block ${ticket.id} on that ticket.`);
     }
     // A wait names the default the agent takes without an answer. Said, never refused (B044).
     if (value && !/\bdefault:/i.test(value)) {
-      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} ${JSON.stringify(`${value} - default: <what you do>`)} --needs ${gate.needs}. A reversible choice is no wait: take the default and continue.`);
+      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} ${JSON.stringify(`${value} - default: <what you do>`)} --needs ${gate.needs} ${gate.yes ? `--yes ${JSON.stringify(gate.yes)}` : gate.options.map((o) => `--option ${JSON.stringify(o)}`).join(" ")}. A reversible choice is no wait: take the default and continue.`);
     }
     // A check-in says what the work is. Said, never refused (C046).
     if (value && !context) {
@@ -6107,15 +6152,8 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     // Moving a ticket is the proof that whatever it waited on arrived. Clearing it here
     // is what stops a stale `waiting-on` from parking work forever.
     const moved = { ...ticket };
-    if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
     if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id });
-    if (ticket.tried) setField(root, moved, "tried", "");
-    if (ticket.context) setField(root, moved, "context", "");
-    if (ticket.undo) setField(root, moved, "undo", "");
-    if (ticket.waitingSince) setField(root, moved, "waiting-since", "");
-    if (ticket.needs) setField(root, moved, "needs", "");
-    if (ticket.options.length) setField(root, moved, "options", "");
-    if (ticket.askedBy) setField(root, moved, "asked-by", "");
+    clearWait(root, moved);
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.
@@ -6931,7 +6969,8 @@ function writeQuestions(root, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
 }
 
-const isOpen = (q) => !q.answer && !q.cleared;
+// F128: a parked question ("Not yet") is not open: no card, no stop, no 3 day rule.
+const isOpen = (q) => !q.answer && !q.cleared && !q.parked;
 
 /** A question and the default that its text names: "x - default: y", or "x? Default: y". */
 function splitDefault(text) {
@@ -7008,9 +7047,12 @@ function applyDefaultAfter(root) {
     }
     return null;
   };
+  // F128: a yes-no card always has its No: with no default, the No is "it does not occur".
+  const qDefault = (q) => questionDefault(q) || (q.yes ? NO_FALLBACK : "");
+  const tDefault = (t) => splitDefault(t.waitingOn).default || (t.yes ? NO_FALLBACK : "");
   const due = () => ({
-    questions: readQuestions(root).questions.filter((q) => isOpen(q) && questionDefault(q) && rule(q.undo, q.needs, q.at)),
-    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && splitDefault(t.waitingOn).default && rule(t.undo, t.needs, t.waitingSince)),
+    questions: readQuestions(root).questions.filter((q) => isOpen(q) && qDefault(q) && rule(q.undo, q.needs, q.at)),
+    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && tDefault(t) && rule(t.undo, t.needs, t.waitingSince)),
   });
   const first = due();
   if (!first.questions.length && !first.tickets.length) return [];
@@ -7020,13 +7062,13 @@ function applyDefaultAfter(root) {
     const made = [];
     const recordedAt = new Date(now).toISOString();
     for (const q of data.questions) {
-      const r = isOpen(q) && questionDefault(q) ? rule(q.undo, q.needs, q.at) : null;
+      const r = isOpen(q) && qDefault(q) ? rule(q.undo, q.needs, q.at) : null;
       if (!r) continue;
       const at = new Date(r.at).toISOString();
-      q.answer = questionDefault(q);
+      q.answer = qDefault(q);
       q.answeredAt = at;
       q.note = DECIDED_NOTE;
-      q.decided = { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(q.needs) } : {}) };
+      q.decided = { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(q.needs, q.yes) } : {}) };
       delete q.blocksGoal;
       made.push(q);
       recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
@@ -7034,7 +7076,8 @@ function applyDefaultAfter(root) {
     for (const t of tickets) {
       const r = rule(t.undo, t.needs, t.waitingSince);
       const at = new Date(r.at).toISOString();
-      const { question, default: dflt } = splitDefault(t.waitingOn);
+      const { question } = splitDefault(t.waitingOn);
+      const dflt = tDefault(t);
       const q = {
         n: data.last + 1,
         // The session that asked hears the decision. A wait from a shell with no session id goes
@@ -7043,6 +7086,7 @@ function applyDefaultAfter(root) {
         ticket: t.id,
         text: question,
         ...(t.needs ? { needs: t.needs } : {}),
+        ...(t.yes ? { yes: t.yes } : {}),
         ...(t.context ? { context: t.context } : {}),
         ...(t.tried ? { tried: t.tried } : {}),
         default: dflt,
@@ -7051,12 +7095,12 @@ function applyDefaultAfter(root) {
         answer: dflt,
         answeredAt: at,
         note: DECIDED_NOTE,
-        decided: { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(t.needs) } : {}) },
+        decided: { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(t.needs, t.yes) } : {}) },
       };
       data.last = q.n;
       data.questions.push(q);
       made.push(q);
-      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since", ...(t.needs ? ["needs"] : []), ...(t.options.length ? ["options"] : []), ...(t.askedBy ? ["asked-by"] : [])]) setField(root, t, key, "");
+      clearWait(root, t);
       // A card that got no answer: its default is the safe path, and the work of the ticket still
       // needs the user. The ticket goes to the user, so next gives it to no agent. The user's
       // answer, or `ticket own <id> --clear`, gives it back.
@@ -7190,6 +7234,7 @@ function cmdAskDecided(root, positional, flags) {
 function cmdAsk(root, positional, flags) {
   const session = sessionIdentity();
   if (flags.decided || flags.seen !== undefined || flags.reversed !== undefined) return cmdAskDecided(root, positional, flags);
+  if (flags.unpark !== undefined || flags.recheck !== undefined) return cmdAskPark(root, positional, flags);
   // F126: the stop hook told a session these decisions. Each one is told one time for the board,
   // not one time for each session. `next` marks them the same way.
   if (flags.told !== undefined) {
@@ -7243,7 +7288,7 @@ function cmdAsk(root, positional, flags) {
   }
   const text = oneLine(positional.join(" "), "the question").replace(/\s+/g, " ").trim();
   if (!text) {
-    fail("bad-args", `${FACTORY} ask "<question>" --needs <reason> --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--option "<label> - <detail>"]... [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
+    fail("bad-args", `${FACTORY} ask "<question>" --needs <reason> (--yes "<what occurs on yes>" | --option "<label> - <what it means and costs>"...) [--recommend <label|yes|no>] --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocker "<name>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>], --unpark <n>, --recheck <n> "<what you checked>"`);
   }
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
@@ -7252,12 +7297,22 @@ function cmdAsk(root, positional, flags) {
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
   const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --default "<what you do>" --undo "<how to reverse it>"` }));
+  // F129: the person or team that the question needs. A known "no" refuses; a known "not yet" parks.
+  const blocker = blockerGate(root, flags.blocker);
   withBoardLock(root, () => {
     const data = readQuestions(root);
-    // The same question two times is one question (B076).
+    // The same question two times is one question (B076). F128: its choices are replaced, so an
+    // old card gets real choices and keeps its number and its time.
     const twin = data.questions.find((x) => isOpen(x) && String(x.text).toLowerCase() === text.toLowerCase());
     if (twin) {
-      return out({ status: "ok", command: "ask", question: twin, duplicate: true }, `Q${twin.n} already asks this, and it is open. No new question.`);
+      const choices = { needs: gate.needs, options: gate.options, yes: gate.yes, recommend: gate.recommend, why: gate.why };
+      for (const [k, v] of Object.entries(choices)) {
+        if (Array.isArray(v) ? v.length : v) twin[k] = v;
+        else delete twin[k];
+      }
+      if (dflt) twin.default = dflt;
+      writeQuestions(root, data);
+      return out({ status: "ok", command: "ask", question: twin, duplicate: true }, `Q${twin.n} already asks this, and it is open. No new question. Its choices are now: ${cardOptions({ ...twin, options: twin.options || [], ticket: null, default: questionDefault(twin) }).options.join("; ")}`);
     }
     const hasDefault = Boolean(dflt || splitDefault(text).default);
     const q = {
@@ -7266,6 +7321,11 @@ function cmdAsk(root, positional, flags) {
       text,
       needs: gate.needs,
       ...(gate.options.length ? { options: gate.options } : {}),
+      ...(gate.yes ? { yes: gate.yes } : {}),
+      ...(gate.recommend ? { recommend: gate.recommend } : {}),
+      ...(gate.why ? { why: gate.why } : {}),
+      ...(blocker.name ? { blocker: blocker.name } : {}),
+      ...(blocker.state === "not yet" ? { parked: new Date(attentionNow()).toISOString() } : {}),
       ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
@@ -7276,6 +7336,9 @@ function cmdAsk(root, positional, flags) {
     data.last = q.n;
     data.questions.push(q);
     writeQuestions(root, data);
+    if (q.parked) {
+      return out({ status: "ok", command: "ask", question: q, parked: true, blocker: blocker.name }, blocker.parkLine(`Q${q.n}`, `${FACTORY} ask --unpark ${q.n}`));
+    }
     recordAttention(root, { event: "asked", kind: "ask", id: `Q${q.n}`, text, default: questionDefault(q) });
     const body = { status: "ok", command: "ask", question: q, path: path.join(HOME, ...QUESTIONS_FILE) };
     let human =
@@ -7285,7 +7348,7 @@ function cmdAsk(root, positional, flags) {
         : hasDefault && undo
         ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it at any time"
         : hasDefault
-        ? `\n  ${noAnswerLine(root, q.needs, questionDefault(q))}`
+        ? `\n  ${noAnswerLine(root, q.needs, questionDefault(q), q.yes)}`
         : `\n  continue the work that needs no answer. When no work is left that needs no answer, the question page shows all open questions in one batch: ${FACTORY} questions --open`) +
       (undo ? `\n  ${undoLine(root, undo)}` : "");
     if (undo) body.defaultAfterMinutes = defaultAfterMinutes(root);
@@ -7351,7 +7414,7 @@ function cmdGoalDone(root, positional, flags = {}) {
   const open = tickets.filter((t) =>
     // A ticket this session builds counts, with or without a milestone (audit CLI-H5).
     (scope.has(t.milestone) || (session && t.session === session && t.status === "in-progress")) &&
-    ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn &&
+    ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn && !t.parked &&
     !(session && t.session && t.session !== session && t.status !== "todo") &&
     t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
   );
@@ -8304,12 +8367,14 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     // A decision such as "no GitHub Actions" leaves a CI ticket open unless somebody looks.
     const naming = ticketsNaming(root, decisionWords(title));
     const hint = `These open tickets name the same thing. Check each one against the decision before other work. Cancel or change the ones that the decision removes: ${FACTORY} ticket move <id> cancelled, with the reason in the ticket.`;
+    const named = supersedes ? namingDecision(root, supersedes) : null;
     out(
       { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), type, checkOn, supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn, candidates } : {}),
+        ...(named ? { naming: named.items, namingHint: named.hint } : {}),
         ...(similarWarn ? { similar: similar.map((e) => ({ id: e.id, title: e.title })), similarWarning: similarWarn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
       `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
-        (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : ""),
+        (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : "") + (named ? named.lines : ""),
     );
   });
 }
@@ -8386,6 +8451,18 @@ function syncReady(root) {
 /** What the agent tells the user about a feature that is ready, in one line. */
 const readyLine = (r) => `Ready to try: ${r.feature}${r.getTo ? ` - ${r.getTo.length > 220 ? r.getTo.slice(0, 217) + "..." : r.getTo}` : ""}`;
 
+/** F129: the open tickets and open questions whose text names a decision id, for supersede and
+ *  retire. The CLI changes nothing: the agent cancels or updates each one. */
+function namingDecision(root, id) {
+  const re = new RegExp(`\\b${id}\\b`, "i");
+  const tickets = readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && re.test(fs.readFileSync(path.join(root, t.path), "utf8")));
+  const questions = readQuestions(root).questions.filter((q) => isOpen(q) && re.test([q.text, q.context, q.default, ...(q.options || []), q.yes].join("\n")));
+  const items = [...tickets.map((t) => ({ item: t.id, status: t.status, title: t.title })), ...questions.map((q) => ({ item: `Q${q.n}`, status: "question", title: q.text }))];
+  if (!items.length) return null;
+  const hint = `These open tickets and questions name ${id}. Check each one against the change: cancel it or update it. Nothing changed by itself.`;
+  return { items, hint, lines: items.map((x) => `\n  ${x.item.padEnd(6)} ${x.status.padEnd(12)} ${x.title}`).join("") + `\n  ${hint}` };
+}
+
 /** Open tickets whose title or body has every main word of a decision, as whole words. */
 function ticketsNaming(root, words) {
   if (!words.length) return [];
@@ -8426,9 +8503,10 @@ function cmdMemoryRetire(root, positional) {
       if (fs.existsSync(f)) memoryWriteEntryFile(root, e);
     }
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    const named = namingDecision(root, id);
     out(
-      { status: "ok", command: "memory retire", id, why, index: count, path: PATHS.memoryArchive },
-      `${id} retired: it leaves the index and its text moves to ${PATHS.memoryArchive}\n  index: ${plural(count, "line")}`,
+      { status: "ok", command: "memory retire", id, why, index: count, path: PATHS.memoryArchive, ...(named ? { naming: named.items, namingHint: named.hint } : {}) },
+      `${id} retired: it leaves the index and its text moves to ${PATHS.memoryArchive}\n  index: ${plural(count, "line")}` + (named ? named.lines : ""),
     );
   });
 }
@@ -8704,11 +8782,13 @@ function cmdNext(root, flags) {
   // plain next records that the session read the decision.
   applyDefaultAfter(root);
   const decided = untoldDecisions(root, asker, { shared: Boolean(flags?.shared), mark: !flags?.peek });
-  if (!flags?.peek && asker) return withBoardLock(root, () => nextAnswer(root, flags, decided));
-  return nextAnswer(root, flags, decided);
+  // F128: the user said no to a question of a ticket with work. Said one time for the board.
+  const saidNo = saidNoNotices(root, { mark: !flags?.peek });
+  if (!flags?.peek && asker) return withBoardLock(root, () => nextAnswer(root, flags, decided, saidNo));
+  return nextAnswer(root, flags, decided, saidNo);
 }
 
-function nextAnswer(root, flags, decided = []) {
+function nextAnswer(root, flags, decided = [], saidNo = []) {
   // --peek mutates nothing at all: the pause file stays, and nothing is recorded. Plain
   // `next` lifting the pause is the documented resume, and it says when it did.
   const peek = Boolean(flags?.peek);
@@ -8812,8 +8892,9 @@ function nextAnswer(root, flags, decided = []) {
     : "";
   const say = (obj, human) => {
     const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
-    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}) };
-    out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
+    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
+    out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") +
+      (saidNo.length ? `\n\nthe user said no:\n  ${saidNo.map((s) => s.message).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
       (newUserPass ? `\n${waste ? "" : "\n"}  ${newUserPass.hint}` : "") +
       (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : "") +
@@ -8826,10 +8907,12 @@ function nextAnswer(root, flags, decided = []) {
   const stalledOutside = []; // status blocked: needs a change nobody here can make
   const theirs = []; // owned by somebody who is not this agent
   const held = []; // in-progress or in-review under another session's id
+  const parkedByUser = []; // F128: the user said not yet. next gives it to nobody.
   let holder;
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
-    if (t.status === "blocked") stalledOutside.push(t);
+    if (t.parked) parkedByUser.push(t);
+    else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
     else if (t.waitingOn) waiting.push(t);
@@ -8951,6 +9034,9 @@ function nextAnswer(root, flags, decided = []) {
           : `1 answer frees ${g.items.length} tickets (${g.items.join(", ")}): ${g.on}`,
       );
     }
+    if (parkedByUser.length) {
+      parts.push(`${parkedByUser.map((t) => t.id).join(", ")} ${parkedByUser.length === 1 ? "is" : "are"} parked: the user said not yet. ${FACTORY} ticket unpark <id> brings one back when the user asks.`);
+    }
     if (unblocked.length) {
       parts.push(`${unblocked.map((t) => t.id).join(", ")} ${unblocked.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
     }
@@ -8966,6 +9052,7 @@ function nextAnswer(root, flags, decided = []) {
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
         ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
+        ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
@@ -9392,6 +9479,7 @@ function cmdStatus(root) {
     ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null, ...why(q.needs, q.options) })),
   ];
   const questions = questionStanding(root);
+  const parked = parkedList(root);
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
     try {
@@ -9423,6 +9511,8 @@ function cmdStatus(root) {
             : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
       : old.length ? [] : ["    nothing"]),
     ...(old.length ? ["  old questions, no reason:", ...old.map((w) => `    ${w.item.padEnd(6)} ${w.on}` + (w.context ? `\n           context: ${w.context}` : ""))] : []),
+    ...(questions.other ? [`    ${plural(questions.other, "card")} outside the 7 reasons`] : []),
+    ...(parked.length ? [`  parked, the user said not yet: ${parked.length}`, ...parked.map((p) => `    ${p.item.padEnd(6)} ${p.title}${p.blocker ? ` (blocker: ${p.blocker})` : ""}, since ${p.since.slice(0, 10)}`)] : []),
   );
   // F120: the defaults that the time limit took. The newest 3 here, each one in --json.
   if (decided.length) {
@@ -9473,7 +9563,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, questions, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -10043,6 +10133,8 @@ const NEEDS_REASONS = [
   ["limit", "a stated limit or rule that you want to bend"],
 ];
 const NEEDS_NAMES = NEEDS_REASONS.map(([name]) => name);
+// F128: a question outside the 7 reasons. It needs --why, and the card says so.
+const NEEDS_OTHER = "other";
 
 // For these reasons the default is what occurs with no answer, so it must be the safe path.
 const SAFE_DEFAULT_REASONS = ["money", "no-undo", "limit"];
@@ -10067,11 +10159,14 @@ function unsafeDefault(dflt) {
   return null;
 }
 
-/** The gate of ask and ticket wait: a reason from NEEDS_REASONS, 0 to 4 options, and for money,
- *  no-undo and limit a default that is the safe path. It refuses, or returns { needs, options }. */
+const flat = (value, what) => oneLine(String(value ?? ""), what).replace(/\s+/g, " ").trim();
+
+/** The gate of ask and ticket wait: a reason from NEEDS_REASONS (or other with --why), 0 to 4
+ *  options or --yes, and for money, no-undo and limit a default that is the safe path and a card
+ *  with buttons. It refuses, or returns { needs, options, yes, recommend, why }. */
 function needsGate(flags, dflt, command) {
   const needs = String(flags.needs || "").trim().toLowerCase();
-  if (!NEEDS_NAMES.includes(needs)) {
+  if (!NEEDS_NAMES.includes(needs) && needs !== NEEDS_OTHER) {
     const list = NEEDS_REASONS.map(([name, means]) => `  ${name.padEnd(10)} ${means}`).join("\n");
     fail(
       "needs-reason",
@@ -10079,12 +10174,20 @@ function needsGate(flags, dflt, command) {
       { command: `${command} --needs <reason>`, reasons: NEEDS_REASONS.map(([name, means]) => ({ name, means })) },
     );
   }
-  const options = (Array.isArray(flags.option) ? flags.option : []).map((o) => oneLine(String(o), "an option").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const why = flat(flags.why, "the why text");
+  if (needs === NEEDS_OTHER && !why) {
+    fail("needs-why", `--needs other needs --why "<why none of the 7 reasons fits>". If you cannot say why, do not ask. ${decideYourself()}`, { command: `${command} --needs other --why "<why none of the 7 fits>"` });
+  }
+  if (why && needs !== NEEDS_OTHER) fail("bad-args", "--why goes only with --needs other");
+  const options = (Array.isArray(flags.option) ? flags.option : []).map((o) => flat(o, "an option")).filter(Boolean);
   if (options.length > 4) fail("bad-args", `give 0 to 4 options, not ${options.length}`);
   for (const o of options) {
     if (o.includes("|")) fail("bad-args", `an option cannot contain "|": ${o}`);
     if (!optionLabel(o)) fail("bad-args", `an option starts with its label: --option "<label> - <detail>"`);
   }
+  if (flags.yes === true) fail("bad-args", `--yes needs the text of what occurs on yes: --yes "<what occurs>"`);
+  const yes = flags.yes ? flat(flags.yes, "the yes text") : "";
+  if (yes && options.length) fail("bad-args", "give --yes for a yes-no card, or --option for a choice card, not both");
   if (SAFE_DEFAULT_REASONS.includes(needs) && dflt) {
     const hit = unsafeDefault(dflt);
     if (hit) {
@@ -10095,7 +10198,92 @@ function needsGate(flags, dflt, command) {
       );
     }
   }
-  return { needs, options };
+  // F128: each card has real choices, as a grilling question has. The user sees on each button
+  // what occurs. The review page has its own field for free text.
+  if (!yes && !options.length) {
+    fail(
+      "needs-choices",
+      `this question has no choices. Write the real choices that the user can pick, each with what occurs: ` +
+        `--yes "<what occurs on yes>" for a yes-no card (Yes, No, Not yet), or 2 to 4 --option "<label> - <what it means and what it costs>". ` +
+        `Example: for "Which domain do app links use?" give one option for each candidate domain, with what occurs with it. Add --recommend "<label>" for the choice that you recommend.`,
+      { command: `${command} --needs ${needs} --option "<label> - <what it means and what it costs>" --option "<label> - <what it means and what it costs>" --recommend "<label>"` },
+    );
+  }
+  if (options.length === 1) fail("bad-args", `give 2 to 4 options, not 1. For one action, use --yes "<what occurs on yes>"`);
+  const asked = flags.recommend !== undefined ? flat(flags.recommend, "the recommended choice") : "";
+  let recommend = "";
+  if (asked) {
+    if (sameText(asked, NOT_YET) || sameText(optionLabel(asked), NOT_YET)) fail("bad-args", `--recommend cannot name "${NOT_YET}": recommend a real choice`);
+    if (yes) {
+      if (!["yes", "no"].includes(asked.toLowerCase())) fail("bad-args", `--recommend on a yes-no card is yes or no, not "${asked}"`);
+      recommend = asked.toLowerCase();
+    } else if (options.length) {
+      const hit = options.find((o) => sameText(optionLabel(o), asked) || sameText(o, asked));
+      if (!hit) fail("bad-args", `--recommend names no option: "${asked}". Give the label of one --option.`);
+      recommend = optionLabel(hit);
+    }
+  }
+  return { needs, options, yes, recommend, why };
+}
+
+// ─────────────────────────────────────────── the fields of a wait
+
+// The fields of a wait on a ticket. They leave together: on an answer, a move, the 3 day rule.
+// "Not yet" keeps each one under parked-<field>, so that unpark brings the card back as it was.
+const WAIT_FIELDS = ["waiting-on", "tried", "context", "undo", "waiting-since", "needs", "options", "asked-by", "yes", "recommend", "why", "blocker", "rechecked"];
+
+function waitField(t, key) {
+  const value = { "waiting-on": t.waitingOn, tried: t.tried, context: t.context, undo: t.undo, "waiting-since": t.waitingSince, needs: t.needs, options: (t.options || []).join(" | "), "asked-by": t.askedBy, yes: t.yes, recommend: t.recommend, why: t.why, blocker: t.blocker, rechecked: t.rechecked }[key];
+  return String(value || "");
+}
+
+/** Clear each field of the wait of a ticket. */
+function clearWait(root, ticket) {
+  for (const key of WAIT_FIELDS) if (waitField(ticket, key)) setField(root, ticket, key, "");
+}
+
+/** Take frontmatter lines out of a ticket. setField keeps an empty key; this removes the line. */
+function dropFields(root, ticket, test) {
+  const file = path.join(root, ticket.path);
+  const text = fs.readFileSync(file, "utf8");
+  const m = text.match(FRONT_RE);
+  if (!m) return;
+  const eol = m[0].match(/\r\n?|\n/)[0];
+  const front = m[1].split(/\r\n?|\n/).filter((line) => !test((line.match(/^([A-Za-z][\w-]*):/) || [])[1] || ""));
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, `---${eol}${front.join(eol)}${eol}---${eol}` + text.slice(m[0].length));
+  fs.renameSync(temp, file);
+}
+
+/** The parked-* fields of a ticket, as they are in the file. */
+function parkedFields(root, ticket) {
+  const m = fs.readFileSync(path.join(root, ticket.path), "utf8").match(FRONT_RE);
+  const kept = {};
+  for (const line of (m ? m[1] : "").split(/\r\n?|\n/)) {
+    const kv = line.match(/^parked-([\w-]+):\s*(.*)$/);
+    if (kv && kv[2].trim() && WAIT_FIELDS.includes(kv[1])) kept[kv[1]] = kv[2].trim();
+  }
+  return kept;
+}
+
+/** Park a ticket: the wait moves to parked-* fields, and next gives the ticket to nobody.
+ *  values names the wait when it is not on the ticket yet (a known "not yet" blocker). */
+function parkTicket(root, ticket, stamp, values = null) {
+  for (const key of WAIT_FIELDS) {
+    const v = values ? String(values[key] || "") : waitField(ticket, key);
+    if (v) setField(root, ticket, `parked-${key}`, v);
+    if (waitField(ticket, key)) setField(root, ticket, key, "");
+  }
+  setField(root, ticket, "parked", stamp);
+}
+
+/** Bring a parked ticket back: its card returns, and the time of the wait starts again. */
+function unparkTicket(root, ticket) {
+  const kept = parkedFields(root, ticket);
+  for (const [key, v] of Object.entries(kept)) if (key !== "rechecked") setField(root, ticket, key, v);
+  if (kept["waiting-on"]) setField(root, ticket, "waiting-since", new Date(attentionNow()).toISOString());
+  dropFields(root, ticket, (key) => key === "parked" || key.startsWith("parked-"));
+  return kept;
 }
 
 // ─────────────────────────────────────────── the default after days
@@ -10124,15 +10312,16 @@ const spanWords = (minutes) => {
   return plural(n, unit);
 };
 
-// For money, no-undo and limit no answer means no: the agent does not do the thing. For the
-// other reasons the default stands. In both cases the ticket stays held for the user.
-const outcomeOf = (needs) => (SAFE_DEFAULT_REASONS.includes(needs) ? "no" : "default");
+// For money, no-undo and limit no answer means no: the agent does not do the thing. A yes-no
+// card means no too (F128). For the other reasons the default stands. In each case the ticket
+// stays held for the user.
+const outcomeOf = (needs, yes = "") => (yes || SAFE_DEFAULT_REASONS.includes(needs) ? "no" : "default");
 
 /** What the agent reads when it records a question with a reason and a default. */
-function noAnswerLine(root, needs, dflt) {
+function noAnswerLine(root, needs, dflt, yes = "") {
   const minutes = questionDefaultAfterMinutes(root);
   if (!minutes) return "with no answer the question waits for the user. Do other work now.";
-  return outcomeOf(needs) === "no"
+  return outcomeOf(needs, yes) === "no"
     ? `With no answer for ${spanWords(minutes)} the answer is no: you do not do it. Do other work now.`
     : `With no answer for ${spanWords(minutes)} the default stands: ${dflt}. Do other work now.`;
 }
@@ -10156,8 +10345,17 @@ function heldDecision(root, ticket) {
 
 const QUESTION_PAGE = `${HOME}/plans/questions.md`;
 const QUESTION_REVIEW = `${HOME}/plans/questions.review.json`;
+// F126 cards had these choices. No card shows them now, but an answer with these words from a
+// page that was open before the change still applies.
 const TAKE_DEFAULT = "Take the default";
 const ANSWER_IN_BOX = "I answer in the box";
+// F128: the 3 answers of a yes-no card, and the park of each card with a ticket.
+const YES = "Yes";
+const NO = "No";
+const NOT_YET = "Not yet";
+const NO_FALLBACK = "it does not occur";
+// F129: a card older than this, and not checked again within it, gets one check before the page.
+const STALE_CARD_DAYS = 7;
 
 const optionLabel = (o) => String(o).split(" - ")[0].trim();
 const noColon = (s) => String(s || "").replace(/:/g, " -").replace(/\s+/g, " ").trim();
@@ -10165,7 +10363,7 @@ const sameText = (a, b) => String(a || "").replace(/\s+/g, " ").trim().toLowerCa
 
 /** The topic of a card in plain words: the ticket title with no ticket id, or the first 6 words
  *  of the question. A colon ends the topic on the page, so the topic has none. */
-const REASON_TOPIC = { money: "Money", access: "Access", "no-undo": "No undo", people: "Other people", direction: "Product direction", look: "The look", limit: "A limit" };
+const REASON_TOPIC = { money: "Money", access: "Access", "no-undo": "No undo", people: "Other people", direction: "Product direction", look: "The look", limit: "A limit", other: "Outside the 7 reasons" };
 function cardHeader(title, question, needs) {
   const plain = noColon(String(title || "").replace(/\b[FBC]\d{3,}\b/g, " ")).replace(/^[\s-]+|[\s-]+$/g, "");
   if (plain) return plain;
@@ -10174,7 +10372,8 @@ function cardHeader(title, question, needs) {
   return noColon(String(question || "").split(/\s+/).slice(0, 6).join(" ")).replace(/[?.!,;-]+$/, "").trim();
 }
 
-/** Each open wait: a card for each one with a reason, and the old waits that have none. */
+/** Each open wait: a card for each one with a reason, the old waits that have none, and the page
+ *  order. F129: cards that share a blocker get one group card before them. */
 function questionCards(root) {
   const cards = [];
   const legacy = [];
@@ -10184,39 +10383,92 @@ function questionCards(root) {
     // The session that asked: `asked-by:` from ticket wait. The stop hook compares it with its own.
     const base = { item: t.id, ticket: t.id, question, asked: t.waitingSince || null, session: t.askedBy || null };
     if (!t.needs) legacy.push({ ...base, on: t.waitingOn });
-    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options });
+    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options, yes: t.yes, recommend: t.recommend, why: t.why, blocker: t.blocker, rechecked: t.rechecked || null, status: t.status });
   }
   for (const q of readQuestions(root).questions) {
     if (!isOpen(q)) continue;
     const question = splitDefault(q.text).question;
     const base = { item: `Q${q.n}`, ticket: null, question, asked: q.at || null, session: q.session || null };
     if (!q.needs) legacy.push({ ...base, on: q.text });
-    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [] });
+    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], yes: q.yes || "", recommend: q.recommend || "", why: q.why || "", blocker: q.blocker || "", rechecked: q.rechecked || null });
   }
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
-  cards.forEach((c, i) => (c.n = i + 1));
-  return { cards, legacy };
-}
-
-/** The options of a card, and the one to recommend: the default, when the card has one. */
-function cardOptions(card) {
-  if (!card.options.length) {
-    return card.default ? { options: [`${TAKE_DEFAULT} - ${card.default}`, ANSWER_IN_BOX], recommended: `${TAKE_DEFAULT} - ${card.default}` } : { options: [], recommended: "" };
+  const byBlocker = new Map();
+  for (const c of cards) if (c.blocker) byBlocker.set(c.blocker.toLowerCase(), [...(byBlocker.get(c.blocker.toLowerCase()) || []), c]);
+  const order = [];
+  const groups = [];
+  const placed = new Set();
+  for (const c of cards) {
+    if (placed.has(c.item)) continue;
+    const members = c.blocker ? byBlocker.get(c.blocker.toLowerCase()) : [];
+    if (members.length < 2) {
+      order.push(c);
+      placed.add(c.item);
+      continue;
+    }
+    const noun = members.every((m) => m.ticket) ? "tickets" : "questions";
+    const g = { group: true, item: `G-${c.blocker}`, blocker: c.blocker, members: members.map((m) => m.item), header: noColon(c.blocker), question: `${members.length} ${noun} wait`, noun, titles: members.map((m) => m.header) };
+    groups.push(g);
+    order.push(g);
+    for (const m of members) {
+      order.push(m);
+      placed.add(m.item);
+    }
   }
-  const hit = card.default ? card.options.find((o) => sameText(optionLabel(o), card.default) || sameText(o, card.default)) : null;
-  return { options: card.options, recommended: hit || "" };
+  order.forEach((c, i) => (c.n = i + 1));
+  return { cards, legacy, groups, order };
 }
 
-/** The page: a title, the count, and one block for each card. A card with no option and no
- *  default is a free text card. */
-function renderQuestionPage(root, cards) {
-  const lines = [`# Questions for you - ${path.basename(root)}`, "", cards.length === 1 ? "1 question waits for you." : `${cards.length} questions wait for you.`, ""];
-  for (const card of cards) {
+/** The "Not yet" choice of a card: what it parks. */
+const notYetOption = (card) => `${NOT_YET} - ${card.ticket ? "this ticket" : "this question"} is parked until you open it`;
+const noText = (card) => card.default || NO_FALLBACK;
+
+/** The kind of a card: yes (Yes, No, Not yet), choice (--option, plus Not yet with a ticket), or
+ *  old (a card from before F128 with neither: the default as it is and Not yet, the choices that
+ *  are safe to derive; with no default and no ticket, free text). The page has its own field for
+ *  free text, so no card has a box option. */
+const cardKind = (card) => (card.yes ? "yes" : card.options.length ? "choice" : "old");
+
+/** The options of a card, and the one to recommend. Only --recommend puts a mark on a choice:
+ *  the CLI recommends nothing by itself, and never Not yet. */
+function cardOptions(card) {
+  const kind = cardKind(card);
+  if (kind === "yes") {
+    const options = [`${YES} - ${card.yes}`, `${NO} - ${noText(card)}`, notYetOption(card)];
+    return { options, recommended: card.recommend === "yes" ? options[0] : card.recommend === "no" ? options[1] : "" };
+  }
+  if (kind === "choice") {
+    const options = [...card.options, ...(card.ticket ? [notYetOption(card)] : [])];
+    const named = card.recommend ? card.options.find((o) => sameText(optionLabel(o), card.recommend)) : null;
+    return { options, recommended: named || "" };
+  }
+  return { options: [...(card.default ? [card.default] : []), ...(card.ticket ? [notYetOption(card)] : [])], recommended: "" };
+}
+
+/** The choices of a group card. */
+function groupOptions(g) {
+  return [
+    `${NOT_YET} for all - parks ${g.members.length} ${g.noun} and records ${noColon(g.blocker)} as not yet`,
+    `${NO} for all - each card gets the answer no, and ${noColon(g.blocker)} is recorded as no`,
+    "I answer them one by one below",
+  ];
+}
+
+/** The page: a title, the count, and one block for each card. */
+function renderQuestionPage(root, order) {
+  const count = order.filter((c) => !c.group).length;
+  const lines = [`# Questions for you - ${path.basename(root)}`, "", count === 1 ? "1 question waits for you." : `${count} questions wait for you.`, ""];
+  for (const card of order) {
+    if (card.group) {
+      lines.push(":::question", `${card.header}: ${card.question}`, "", `The ${card.noun}: ${card.titles.join("; ")}.`, "", ...groupOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      continue;
+    }
     const { options, recommended } = cardOptions(card);
     lines.push(options.length ? ":::question" : ":::question-text", `${card.header}: ${card.question}`, "");
+    if (card.why) lines.push(`Outside the 7 reasons: ${card.why}`, "");
     if (card.context) lines.push(card.context, "");
     if (card.tried) lines.push(`Tried: ${card.tried}`, "");
-    lines.push(`With no answer: ${card.default || "this waits until you answer."}`, "");
+    lines.push(`With no answer: ${card.yes ? `${NO} - ${noText(card)}` : card.default || "this waits until you answer."}`, "");
     if (options.length) lines.push(...options.map((o) => `- [ ] ${o}`), "");
     if (recommended) lines.push(`Recommended: ${recommended}`);
     lines.push(":::", "");
@@ -10224,18 +10476,37 @@ function renderQuestionPage(root, cards) {
   return lines.join("\n");
 }
 
+/** The cards older than 7 days that no agent checked within 7 days, each with its commands. */
+function staleCards(cards) {
+  const limit = attentionNow() - STALE_CARD_DAYS * 1440 * 60_000;
+  const old = (at) => {
+    const t = Date.parse(at || "");
+    return !Number.isFinite(t) || t <= limit;
+  };
+  return cards
+    .filter((c) => Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
+    .map((c) => ({
+      item: c.item,
+      header: c.header,
+      question: c.question,
+      asked: c.asked,
+      keep: c.ticket ? `${FACTORY} ticket recheck ${c.item} "<what you checked>"` : `${FACTORY} ask --recheck ${c.item.slice(1)} "<what you checked>"`,
+      close: c.ticket ? `${FACTORY} ticket wait ${c.item} --clear` : `${FACTORY} ask --clear ${c.item.slice(1)}`,
+    }));
+}
+
 /** Write the page and the map from each card to its wait. ready marks the page as the one
  *  thing left for the user; the stop hook sets it. A page with no card is never ready. */
 function writeQuestionPage(root, { ready = false } = {}) {
-  const { cards, legacy } = questionCards(root);
+  const { cards, legacy, groups, order } = questionCards(root);
   const file = path.join(root, QUESTION_PAGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, renderQuestionPage(root, cards));
+  fs.writeFileSync(file, renderQuestionPage(root, order));
   return withBoardLock(root, () => {
     const data = readQuestions(root);
     data.page = QUESTION_PAGE;
     // The question text is in the map too: an answer applies only to the question it was given for.
-    data.cards = cards.map(({ n, item, header, question }) => ({ n, item, header, question }));
+    data.cards = order.map(({ n, item, header, question, group, blocker, members }) => (group ? { n, item, header, question, group: blocker, members } : { n, item, header, question }));
     if (!cards.length) {
       data.ready = false;
       data.readyAt = null;
@@ -10247,7 +10518,7 @@ function writeQuestionPage(root, { ready = false } = {}) {
       data.readyAt = data.ready ? data.readyAt || null : null;
     }
     writeQuestions(root, data);
-    return { cards, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null };
+    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null };
   });
 }
 
@@ -10256,7 +10527,18 @@ function questionStanding(root) {
   const { cards, legacy } = questionCards(root);
   const data = readQuestions(root);
   const ready = Boolean(data.ready) && cards.length > 0;
-  return { open: cards.length, page: QUESTION_PAGE, ready, readyAt: ready ? data.readyAt || null : null, topics: cards.map((c) => c.header), legacy: legacy.length };
+  return { open: cards.length, page: QUESTION_PAGE, ready, readyAt: ready ? data.readyAt || null : null, topics: cards.map((c) => c.header), legacy: legacy.length, other: cards.filter((c) => c.needs === NEEDS_OTHER).length };
+}
+
+/** The parked tickets and questions: status --json lists them. */
+function parkedList(root) {
+  const tickets = readTickets(root)
+    .filter((t) => OPEN_STATUSES.includes(t.status) && t.parked)
+    .map((t) => ({ item: t.id, title: t.title, since: t.parked, question: splitDefault(t.parkedQuestion).question || null, blocker: t.parkedBlocker || null }));
+  const questions = readQuestions(root)
+    .questions.filter((q) => q.parked && !q.answer && !q.cleared)
+    .map((q) => ({ item: `Q${q.n}`, title: cardHeader("", splitDefault(q.text).question, q.needs), since: q.parked, question: splitDefault(q.text).question, blocker: q.blocker || null }));
+  return [...tickets, ...questions];
 }
 
 // ─────────────────────────────────────────── the answers
@@ -10301,28 +10583,45 @@ function questionAnswers(feedback) {
   });
 }
 
+const picked = (p, option) => sameText(p, option) || sameText(p, optionLabel(option));
+
 /** The answer of one card as the agent reads it: a picked option in full, the default in words.
- *  Returns { text } or { why } when the answer cannot apply. */
+ *  Returns { text, kind } or { why } when the answer cannot apply. kind is yes, no, park or
+ *  answer: what the answer does to the board. */
 function answerText(card, parts) {
   const { options } = cardOptions(card);
+  const kind = cardKind(card);
+  const notYet = options.find((o) => optionLabel(o) === NOT_YET);
+  if (notYet && parts.some((p) => picked(p, notYet))) return { kind: "park", text: NOT_YET };
   const said = [];
+  let effect = "answer";
   for (const p of parts) {
     if (sameText(p, ANSWER_IN_BOX)) continue;
-    if (sameText(p, TAKE_DEFAULT) || sameText(p, `${TAKE_DEFAULT} - ${card.default}`)) {
+    if (kind === "yes" && picked(p, options[0])) {
+      said.push(`yes: ${card.yes}`);
+      effect = "yes";
+      continue;
+    }
+    if (kind === "yes" && picked(p, options[1])) {
+      said.push(`no: ${noText(card)}`);
+      effect = "no";
+      continue;
+    }
+    if (sameText(p, TAKE_DEFAULT) || sameText(p, `${TAKE_DEFAULT} - ${card.default}`) || (kind === "old" && card.default && picked(p, card.default))) {
       if (!card.default) return { why: "this card has no default" };
       said.push(`the default: ${card.default}`);
       continue;
     }
-    said.push(options.find((o) => sameText(optionLabel(o), p) || sameText(o, p)) || p);
+    said.push(options.find((o) => picked(p, o)) || p);
   }
-  return said.length ? { text: said.join("; ") } : { why: "no answer" };
+  return said.length ? { text: said.join("; "), kind: effect } : { why: "no answer" };
 }
 
 /** The open card that one answer of the feedback is for, or the reason why there is none. The
  *  card number of the page comes first: it wins when the map has the same topic and question.
  *  Text alone applies only when exactly one open card has that topic and question. */
 function cardOfAnswer(a, cards, map, used) {
-  const m = map.find((x) => x.n === a.n);
+  const m = map.find((x) => x.n === a.n && !x.group);
   if (m && sameText(m.header, a.header) && (m.question === undefined || sameText(m.question, a.question))) {
     const card = cards.find((c) => c.item === m.item);
     if (!card) return { why: "no open question matches this card" };
@@ -10337,17 +10636,26 @@ function cardOfAnswer(a, cards, map, used) {
   return { why: "no open question matches this card" };
 }
 
+/** The group card that one answer is for, with what the answer does: park, no, or nothing. */
+function groupOfAnswer(a, map) {
+  const m = map.find((x) => x.n === a.n && x.group);
+  if (!m || !sameText(m.header, a.header)) return null;
+  const p = a.parts.find((x) => x.trim()) || "";
+  const effect = /^not yet for all\b/i.test(p) ? "park" : /^no for all\b/i.test(p) ? "no" : null;
+  return { blocker: m.group, members: Array.isArray(m.members) ? m.members : [], effect };
+}
+
 /** One review file applies one time: its time stamp and feedback make its key. */
 const reviewKey = (review) => crypto.createHash("sha256").update(`${review?.at || ""}\n${review?.feedback || ""}`).digest("hex").slice(0, 16);
 
-/** Append one line to the `## Answers` part of a ticket: the question stays with its answer. */
-function addTicketAnswer(root, ticket, line) {
+/** Append one line to a `## ` part of a ticket (by default Answers): the question stays with its answer. */
+function addTicketAnswer(root, ticket, line, heading = "Answers") {
   const file = path.join(root, ticket.path);
   const text = fs.readFileSync(file, "utf8");
-  const range = sectionRange(text, "Answers");
+  const range = sectionRange(text, heading);
   const next = range
     ? text.slice(0, range.end).replace(/\s*$/, "\n") + line + "\n" + (range.end < text.length ? "\n" + text.slice(range.end) : "")
-    : text.replace(/\s*$/, "\n") + "\n## Answers\n\n" + line + "\n";
+    : text.replace(/\s*$/, "\n") + `\n## ${heading}\n\n` + line + "\n";
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, next);
   fs.renameSync(temp, file);
@@ -10372,8 +10680,26 @@ function recordAnswerChange(root, { item, question, answer, session }) {
   writeChanges(root, data);
 }
 
-/** Apply the answers of a review of the question page. Each answered card closes its wait and
- *  writes the answer on its ticket or question record. A card with no answer stays open. */
+/** "No" on a ticket: the answer stays on the ticket. With no work started (todo or blocked, no
+ *  commit) the ticket is cancelled, and each open ticket that it blocks is named. With work, the
+ *  ticket stays, and next tells the agent one time to finish it without that step or cancel it.
+ *  The caller holds the board lock. */
+function sayNoToTicket(root, id, question, stamp) {
+  const date = stamp.slice(0, 10);
+  let t = findTicket(root, id);
+  setField(root, t, "said-no", `${date} - ${question}`);
+  t = findTicket(root, id);
+  const started = !["todo", "blocked"].includes(t.status) || ticketCommits(root, t.id).length > 0;
+  if (started) return { cancelled: false, dependents: [] };
+  moveTicket(root, t, "cancelled", "", null);
+  addTicketAnswer(root, findTicket(root, id), `- the user said no on ${date}: ${question}`, "Notes");
+  const dependents = readTickets(root).filter((x) => OPEN_STATUSES.includes(x.status) && x.blockedBy.some((b) => b.toUpperCase() === id.toUpperCase())).map((x) => x.id);
+  return { cancelled: true, dependents };
+}
+
+/** Apply the answers of a review of the question page. Yes and an answer close the wait. No
+ *  closes it and cancels a ticket with no work. Not yet parks the ticket or question. A group
+ *  answer applies to each member card with no own answer. A card with no answer stays open. */
 function applyQuestionReview(root, review) {
   const decision = review?.decision || "annotated";
   const key = reviewKey(review);
@@ -10388,7 +10714,13 @@ function applyQuestionReview(root, review) {
   const applied = [];
   const skipped = [];
   const used = new Set();
+  const groupAnswers = [];
   for (const a of answers) {
+    const g = groupOfAnswer(a, map);
+    if (g) {
+      if (g.effect) groupAnswers.push({ ...g, n: a.n });
+      continue;
+    }
     const { card, why } = cardOfAnswer(a, cards, map, used);
     if (!card) {
       skipped.push({ n: a.n, header: a.header, why });
@@ -10401,7 +10733,19 @@ function applyQuestionReview(root, review) {
       continue;
     }
     used.add(card.item);
-    applied.push({ n: a.n, item: card.item, ticket: card.ticket, header: card.header, question: card.question, answer: text, session: card.session });
+    applied.push({ n: a.n, item: card.item, ticket: card.ticket, header: card.header, question: card.question, answer: text, effect: said.kind, session: card.session });
+  }
+  // F129: a group answer applies to each member card that has no own answer.
+  const people = [];
+  for (const g of groupAnswers) {
+    for (const item of g.members) {
+      const card = cards.find((c) => c.item === item);
+      if (!card || used.has(item)) continue;
+      used.add(item);
+      const answer = g.effect === "park" ? NOT_YET : `no: ${noText(card)}`;
+      applied.push({ n: g.n, item, ticket: card.ticket, header: card.header, question: card.question, answer, effect: g.effect, session: card.session, group: g.blocker });
+    }
+    people.push({ name: g.blocker, state: g.effect === "park" ? "not yet" : "no", titles: cards.filter((c) => g.members.includes(c.item)).map((c) => c.header) });
   }
   const stamp = new Date(attentionNow()).toISOString();
   withBoardLock(root, () => {
@@ -10410,25 +10754,36 @@ function applyQuestionReview(root, review) {
       if (a.ticket) {
         const t = findTicket(root, a.ticket);
         if (!t || !t.waitingOn) continue;
+        if (a.effect === "park") {
+          parkTicket(root, t, stamp);
+          a.parked = true;
+          recordAttention(root, { event: "answered", kind: "wait", id: t.id, answer: NOT_YET });
+          continue;
+        }
         const dflt = splitDefault(t.waitingOn).default;
         setField(root, t, "answer", a.answer);
         setField(root, t, "answered", stamp);
         // The wait leaves with its fields, as on a move. The question stays in the Answers part.
-        const fields = { tried: t.tried, context: t.context, undo: t.undo, "waiting-since": t.waitingSince, needs: t.needs, options: t.options.length, "asked-by": t.askedBy };
-        setField(root, t, "waiting-on", "");
-        for (const [key, has] of Object.entries(fields)) if (has) setField(root, t, key, "");
+        clearWait(root, t);
         addTicketAnswer(root, t, `- ${stamp.slice(0, 10)} ${a.question} - Answer: ${a.answer}`);
-        recordAttention(root, { event: "answered", kind: "wait", id: t.id, answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^the default: /, ""), dflt) });
+        recordAttention(root, { event: "answered", kind: "wait", id: t.id, answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^(the default|no): /, ""), dflt) });
+        if (a.effect === "no") Object.assign(a, sayNoToTicket(root, t.id, a.question, stamp));
       } else {
         const q = data.questions.find((x) => `Q${x.n}` === a.item);
         if (!q || !isOpen(q)) continue;
+        delete q.blocksGoal;
+        if (a.effect === "park") {
+          q.parked = stamp;
+          a.parked = true;
+          recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, answer: NOT_YET });
+          continue;
+        }
         q.answer = a.answer;
         q.answeredAt = stamp;
         q.answeredOn = QUESTION_PAGE;
-        delete q.blocksGoal;
-        recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, default: questionDefault(q), answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^the default: /, ""), questionDefault(q)) });
+        recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, default: questionDefault(q), answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^(the default|no): /, ""), questionDefault(q)) });
       }
-      recordAnswerChange(root, { item: a.item, question: a.question, answer: a.answer, session: a.session });
+      recordAnswerChange(root, { item: a.item, question: a.question, answer: a.cancelled ? `${a.answer} - the ticket is cancelled` : a.answer, session: a.session });
     }
     if (applied.length) {
       data.ready = false;
@@ -10437,15 +10792,27 @@ function applyQuestionReview(root, review) {
     // The record that this review file applied, so a second apply of it is refused. The last 50.
     if (decision !== "dismissed") data.appliedReviews = [...(Array.isArray(data.appliedReviews) ? data.appliedReviews : []), { key, at: stamp }].slice(-50);
     writeQuestions(root, data);
+    for (const p of people) setPerson(root, p.name, "", p.state, p.titles.join(", "));
   });
   const page = writeQuestionPage(root);
-  return { decision, applied, skipped, open: page.cards.length, page: QUESTION_PAGE };
+  return { decision, applied, skipped, people: people.map(({ name, state }) => ({ name, state })), open: page.cards.length, page: QUESTION_PAGE };
+}
+
+function appliedLine(a) {
+  const head = `  ${a.item.padEnd(6)} ${a.header}: `;
+  if (a.parked) return `${head}parked. ${a.ticket ? `${FACTORY} ticket unpark ${a.item}` : `${FACTORY} ask --unpark ${a.item.slice(1)}`} brings the card back.`;
+  if (a.cancelled) {
+    return `${head}${a.answer}. The ticket is cancelled.` + (a.dependents.length ? ` It blocks ${a.dependents.join(", ")}: cancel or change each one.` : "");
+  }
+  if (a.effect === "no" && a.ticket) return `${head}${a.answer}. The work is started: finish ${a.item} without that step, or cancel it: ${FACTORY} ticket move ${a.item} cancelled.`;
+  return `${head}${a.answer}`;
 }
 
 function appliedOut(result) {
   const lines = [
     result.applied.length ? `answers applied: ${result.applied.length}` : "no answer was applied",
-    ...result.applied.map((a) => `  ${a.item.padEnd(6)} ${a.header}: ${a.answer}`),
+    ...result.applied.map(appliedLine),
+    ...(result.people.length ? result.people.map((p) => `  ${p.name} is recorded as ${p.state} in ${PROJECT_RULES}`) : []),
     ...(result.skipped.length ? [`not applied: ${result.skipped.length}`, ...result.skipped.map((s) => `  Q${s.n} ${s.header}: ${s.why}`)] : []),
     `${plural(result.open, "question")} still ${result.open === 1 ? "waits" : "wait"} on the page.`,
     ...(result.applied.length ? [`The working agent reads each answer in ${FACTORY} changes.`] : []),
@@ -10480,6 +10847,7 @@ function cmdQuestions(root, positional, flags) {
     }
     return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)));
   }
+  const stale = staleCards(page.cards);
   const body = {
     status: "ok",
     command: "questions",
@@ -10487,15 +10855,210 @@ function cmdQuestions(root, positional, flags) {
     page: QUESTION_PAGE,
     ready: page.ready,
     readyAt: page.readyAt,
-    cards: page.cards.map((c) => ({ n: c.n, item: c.item, header: c.header, question: c.question, needs: c.needs, asked: c.asked, session: c.session })),
+    cards: page.cards.map((c) => ({ n: c.n, item: c.item, header: c.header, question: c.question, needs: c.needs, asked: c.asked, session: c.session, ...(c.blocker ? { blocker: c.blocker } : {}) })),
+    groups: page.groups.map((g) => ({ n: g.n, blocker: g.blocker, items: g.members })),
     legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked, session: w.session })),
+    stale,
   };
   out(
     body,
     `${page.cards.length === 1 ? "1 question waits" : `${page.cards.length} questions wait`} for the user on ${QUESTION_PAGE}` +
       page.cards.map((c) => `\n  ${String(c.n).padStart(2)}. ${c.header}: ${c.question}`).join("") +
+      page.groups.map((g) => `\n  ${g.blocker} is the blocker of ${g.members.join(", ")}: one group card on the page.`).join("") +
       (page.legacy.length ? `\n${plural(page.legacy.length, "old question")} with no reason: ${page.legacy.map((w) => w.item).join(", ")}. Close each one with its default, or ask it again with --needs.` : "") +
+      (stale.length ? `\n${plural(stale.length, "card")} older than ${STALE_CARD_DAYS} days. Check each one against the board and the memory:${stale.map((s) => `\n  ${s.item} ${s.header}: ${s.question}\n    keep: ${s.keep}\n    close: ${s.close}`).join("")}` : "") +
       (page.cards.length ? `\nDo all work that needs no answer first. Then show the page: ${FACTORY} questions --open` : ""),
+  );
+}
+
+// ─────────────────────────────────────────── park, unpark, recheck
+
+/** factory ticket unpark <id>: the card of a parked ticket comes back as it was. */
+function cmdTicketUnpark(root, positional) {
+  const [id] = positional;
+  if (!id) fail("bad-args", `${FACTORY} ticket unpark <id>`, { command: "factory help ticket" });
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    if (!ticket.parked) fail("not-parked", `${ticket.id} is not parked`, { command: `${FACTORY} status` });
+    const kept = unparkTicket(root, ticket);
+    const question = kept["waiting-on"] || "";
+    out(
+      { status: "ok", command: "ticket unpark", item: ticket.id, waitingOn: question, path: ticket.path },
+      question
+        ? `${ticket.id} is back on the question page: ${question}\n  next skips only this ticket until the user answers`
+        : `${ticket.id} is back in the queue`,
+    );
+  });
+}
+
+/** factory ticket recheck <id> "<what you checked>": an old card still holds. */
+function cmdTicketRecheck(root, positional) {
+  const [id, ...rest] = positional;
+  const what = flat(rest.join(" "), "the check");
+  if (!id || !what) fail("bad-args", `${FACTORY} ticket recheck <id> "<what you checked>"`, { command: "factory help ticket" });
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    if (!ticket.waitingOn) fail("not-waiting", `${ticket.id} has no open question`, { command: `${FACTORY} questions` });
+    const stamp = new Date(attentionNow()).toISOString();
+    setField(root, ticket, "rechecked", stamp);
+    addTicketAnswer(root, ticket, `- ${stamp.slice(0, 10)} checked again: ${redact(root, what)}`, "Notes");
+    out({ status: "ok", command: "ticket recheck", item: ticket.id, rechecked: stamp, path: ticket.path }, `${ticket.id} is checked again: the card stays on the page`);
+  });
+}
+
+/** ask --unpark <n> and ask --recheck <n> "<what you checked>": the same for a question with no ticket. */
+function cmdAskPark(root, positional, flags) {
+  const which = flags.unpark !== undefined ? flags.unpark : flags.recheck;
+  const n = Number(String(which).replace(/^q/i, ""));
+  if (!Number.isInteger(n)) fail("bad-args", `name a question by its number: ${FACTORY} ask --list`);
+  const what = flat(positional.join(" "), "the check");
+  if (flags.recheck !== undefined && !what) fail("bad-args", `${FACTORY} ask --recheck ${n} "<what you checked>"`);
+  return withBoardLock(root, () => {
+    const data = readQuestions(root);
+    const q = data.questions.find((x) => x.n === n);
+    if (!q) fail("no-such-question", `no question Q${n}`, { command: `${FACTORY} ask --list` });
+    const stamp = new Date(attentionNow()).toISOString();
+    if (flags.unpark !== undefined) {
+      if (!q.parked || q.answer || q.cleared) fail("not-parked", `Q${n} is not parked`);
+      delete q.parked;
+      q.at = stamp;
+      writeQuestions(root, data);
+      return out({ status: "ok", command: "ask", unparked: `Q${n}` }, `Q${n} is back on the question page: ${q.text}`);
+    }
+    if (!isOpen(q)) fail("already-answered", `Q${n} is not open`);
+    q.rechecked = stamp;
+    q.recheckNote = redact(root, what);
+    writeQuestions(root, data);
+    out({ status: "ok", command: "ask", rechecked: `Q${n}`, at: stamp }, `Q${n} is checked again: the card stays on the page`);
+  });
+}
+
+/** What next says one time for each ticket with work where the user said no. mark records it. */
+function saidNoNotices(root, { mark = false } = {}) {
+  const found = readTickets(root).filter((t) => ["in-progress", "in-review", "todo"].includes(t.status) && t.saidNo && !t.saidNoTold);
+  if (!found.length) return [];
+  if (mark) {
+    withBoardLock(root, () => {
+      const stamp = new Date(attentionNow()).toISOString();
+      for (const t of found) setField(root, findTicket(root, t.id) || t, "said-no-told", stamp);
+    });
+  }
+  return found.map((t) => {
+    const question = t.saidNo.replace(/^\d{4}-\d{2}-\d{2} - /, "");
+    return { item: t.id, question, message: `The user said no to "${question}". Finish ${t.id} without that step, or cancel it: ${FACTORY} ticket move ${t.id} cancelled.` };
+  });
+}
+// ─────────────────────────────────────────── people and permissions (F129)
+
+// The people and teams that the work depends on live in the project rules, the file that
+// factory update never replaces. The user says one time that a person is not available, and no
+// agent asks again: a wait with that blocker parks at once, with no card.
+const PROJECT_RULES = `${HOME}/project.md`;
+const PEOPLE_STATES = ["available", "not yet", "no"];
+// "- <name>: <what they own> - <state>, <date>"
+const PERSON_LINE = /^- (.+?): (.*) - (available|not yet|no), (\d{4}-\d{2}-\d{2})\s*$/i;
+
+/** The list lines of one `## ` part of the project rules, or null when the part is missing. */
+function rulesSection(text, heading) {
+  const range = sectionRange(text, heading);
+  if (!range) return null;
+  return text.slice(range.start, range.end).split("\n").filter((l) => l.startsWith("- ") && !l.includes("<"));
+}
+
+function readRules(root) {
+  try {
+    return fs.readFileSync(path.join(root, PROJECT_RULES), "utf8").replace(/\r\n?/g, "\n");
+  } catch {
+    return "";
+  }
+}
+
+/** Each person of `## People`: { name, owns, state, date }. */
+function readPeople(root) {
+  return (rulesSection(readRules(root), "People") || []).flatMap((line) => {
+    const m = line.match(PERSON_LINE);
+    return m ? [{ name: m[1].trim(), owns: m[2].trim(), state: m[3].toLowerCase(), date: m[4] }] : [];
+  });
+}
+
+const findPerson = (root, name) => readPeople(root).find((p) => sameText(p.name, name)) || null;
+
+/** Write the line of one person with today's date. The part is added when it is missing. owns
+ *  keeps the old text when it is empty; ownsIfNew is the text for a person that is not listed. */
+function setPerson(root, name, owns, state, ownsIfNew = "") {
+  const file = path.join(root, PROJECT_RULES);
+  const text = readRules(root);
+  const old = findPerson(root, name);
+  const what = flat(owns || old?.owns || ownsIfNew || "not said", "what they own").replace(/ - (available|not yet|no),/gi, ",");
+  name = old ? old.name : noColon(name);
+  const line = `- ${name}: ${what} - ${state}, ${today()}`;
+  const range = sectionRange(text, "People");
+  let next;
+  if (!range) {
+    next = text.replace(/\n*$/, "\n") + `\n## People\n\n${line}\n`;
+  } else {
+    const lines = text.slice(range.start, range.end).replace(/\n+$/, "").split("\n");
+    const at = lines.findIndex((l) => {
+      const m = l.match(PERSON_LINE);
+      return m && sameText(m[1], name);
+    });
+    if (at >= 0) lines[at] = line;
+    else {
+      // The example line of the template leaves when the first real line comes.
+      const example = lines.findIndex((l) => l.startsWith("- <"));
+      if (example >= 0) lines[example] = line;
+      else lines.push(line);
+    }
+    next = text.slice(0, range.start) + lines.join("\n") + "\n" + (range.end < text.length ? "\n" + text.slice(range.end) : "");
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, next);
+  return { name, owns: what, state, date: today(), line };
+}
+
+/** The gate of --blocker on ask and ticket wait. A blocker that the project rules mark "no"
+ *  refuses. "not yet" tells the caller to park at once. Unknown or available: a normal card. */
+function blockerGate(root, given) {
+  const name = given === undefined ? "" : flat(given, "the blocker");
+  if (!name) return { name: "", state: "" };
+  const person = findPerson(root, name);
+  if (person?.state === "no") {
+    fail(
+      "blocker-no",
+      `the project rules say "${person.name}: no" (${person.date}). Do not ask. Cancel the ticket (${FACTORY} ticket move <id> cancelled, with the reason), or change the design so that it does not need ${person.name}.`,
+      { command: `${FACTORY} people` },
+    );
+  }
+  const state = person ? person.state : "";
+  return {
+    name: person ? person.name : name,
+    state,
+    parkLine: (item, back) => `${item} is parked with no card: the project rules say "${person?.name || name}: not yet" (${person?.date || ""}). ${back} brings it back.`,
+  };
+}
+
+/** factory people [set "<name>" "<what they own>" --state available|not-yet|no] */
+function cmdPeople(root, positional, flags) {
+  const sub = positional.shift();
+  if (sub === "set") {
+    const [name, owns] = positional;
+    const state = String(flags.state || "").trim().toLowerCase().replace(/-/g, " ");
+    if (!name || !flat(name, "the name") || !PEOPLE_STATES.includes(state)) {
+      fail("bad-args", `${FACTORY} people set "<name>" "<what they own>" --state available|not-yet|no`, { command: "factory help people" });
+    }
+    if (!owns && !findPerson(root, name)) fail("bad-args", `say what ${name} owns: ${FACTORY} people set "${name}" "<what they own>" --state ${state.replace(/ /g, "-")}`);
+    const p = withBoardLock(root, () => setPerson(root, name, owns ? flat(owns, "what they own") : "", state));
+    return out({ status: "ok", command: "people set", person: p, path: PROJECT_RULES }, `${p.line}\n  written to ${PROJECT_RULES}` + (state === "not yet" ? `\n  a wait with --blocker "${p.name}" now parks at once, with no card` : state === "no" ? `\n  a wait with --blocker "${p.name}" is now refused` : ""));
+  }
+  if (sub && sub !== "list") fail("bad-args", "people takes: list, set", { command: "factory help people" });
+  const people = readPeople(root);
+  const permissions = rulesSection(readRules(root), "Permissions") || [];
+  out(
+    { status: "ok", command: "people", people, permissions: permissions.map((l) => l.slice(2)), path: PROJECT_RULES },
+    `people (${PROJECT_RULES}):` + (people.length ? people.map((p) => `\n  ${p.name.padEnd(16)} ${p.state.padEnd(9)} ${p.date}  ${p.owns}`).join("") : "\n  none yet") +
+      `\npermissions:` + (permissions.length ? permissions.map((l) => `\n  ${l.slice(2)}`).join("") : "\n  none yet: read-only steps are free, each change is a question"),
   );
 }
 // ─────────────────────────────────────────── review & diagram (built-in Harness Plannotator)
@@ -12490,7 +13053,7 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. A plain next first puts the in-progress tickets of a session with no sign of life for 3 days back in todo, with their waits, and names them on stderr; --peek moves nothing. Waits with the same words show as one line: 1 answer frees N tickets. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
   },
   ask: {
-    usage: 'factory ask "<question>" --context "<what the work is>" --tried "<what you tried>" --needs money|access|no-undo|people|direction|look|limit [--default "<what you do>" [--undo "<how to reverse it>"]] [--option "<label> - <detail>"]... [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>] | --decided | --seen <n|all> | --reversed <n> "<what the user said>" | --told <Qn,...>',
+    usage: 'factory ask "<question>" --context "<what the work is>" --tried "<what you tried>" --needs money|access|no-undo|people|direction|look|limit|other [--why "<why none of the 7 fits>"] (--yes "<what occurs on yes>" | --option "<label> - <detail>"...) [--recommend <label|yes|no>] [--blocker "<name>"] [--default "<what you do>" [--undo "<how to reverse it>"]] [--blocks-goal] | --list | --unpark <n> | --recheck <n> "<what you checked>" | --answer <n> "<answer>" | --clear [<n>] | --decided | --seen <n|all> | --reversed <n> "<what the user said>" | --told <Qn,...>',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
       "The gate (F126): ask and ticket wait record a question only with --needs <reason>, one of 7 reasons: money (a paid run, a larger budget or a new paid service), access (a token, an account or a login that only the user can get), no-undo (a deletion of data, a change of a live app, or a message to people outside), people (a step that needs another person, for example IT or security), direction (what to build, and for whom), look (a choice between designs) and limit (a stated limit or rule that you want to bend). With no reason, or a word that is not one of them, the command records nothing, exits 2 with the error code needs-reason, prints the 7 reasons and says: if none fits, do not ask. Decide yourself, record the decision with factory memory add, and continue. Check with your own tools first what you can check. The question records its reason as needs. --option \"<label> - <detail>\" gives the card on the question page an option; give 0 to 4. The default of a question is the safe path: for money, no-undo and limit, a --default that names production, deleted data, money, secrets, a push, a message to people or a stated limit is refused with the error code unsafe-default, unless it says the word in the negative (\"I do not deploy\"). A question with a reason and a default takes its default after 3 days with no answer (question-default-after: 3d in .factory/config, off turns it off): status, next and the stop hook move it to the decided list with the reason \"no answer in 3 days\". A question with no default never does. factory questions puts each open question with a reason on one page (factory help questions). A question recorded before the gate has no reason: it stays open and readable, and status lists it under old questions, no reason. A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question. From the third open question of a session, ask prints a plan line: do all work that needs no answer first, then show the questions on one page with factory questions --open, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. A question without --blocks-goal blocks no work, as a ticket wait does (F126): next hands out each free ticket, and the stop hook pushes it as any other work. A question never permits a stop while free work is on the board. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. When the long limit of question-default-after takes the default of a question with a reason, next, status, ask --decided and the stop hook say it in its own words (message): for money, no-undo and limit, no answer means no (outcome: no), and for the other reasons the default stands (outcome: default). Its ticket goes to the user (owner: user), and a move of it to in-progress by a session prints a warning that names the question. Each decision is told one time: plain next and --told <items> (the stop hook) mark it. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. --context says what the work is, in one line: the user reads the question cold. It stays with the question, and ask --list, status, next and the wait line of the stop hook show it after the question. ask warns, and still records the question, when there is no --context, and when the question has no default and no --blocks-goal: a check-in says what the work is, what is asked, and what occurs with no answer. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user. --undo \"<how to reverse it>\" marks a choice that the agent can reverse later: a layout, a name, an order, a library that is easy to swap. Without the mark, a question waits with no time limit. The mark needs a default: without one, ask refuses it. When a marked question has no answer after the time limit, the CLI records the default as the answer, with the time and the note `decided without you`. `default-after: 30` in .factory/config sets the limit in minutes; 0 or off turns it off; with no key the limit is 30. No daemon runs: next, status, ask --list and ask --decided take each default that is due, and the stop hook does it through next --peek. The answered event in .factory/state/attention.jsonl has usedDefault: true and byTimeLimit: true, and its time is the end of the limit. Then next and the stop hook tell the session that asked: the default was taken after 30 minutes: <default>. To reverse: <undo text>. ask refuses the mark when the question, its default or the undo text names production or a deploy, deleted or overwritten data, money or a paid plan, secrets, credentials or access, a push or a publish to the outside, a message or an email to people, or a stated limit, budget or rule. The refusal names the word that matched: ask without --undo. The word list is a guard against a careless mark, not a proof: a choice that you cannot undo never gets the mark, whatever its words. --decided lists each decision taken without the user, the newest first: the question, its context, the default, when, how to reverse it, and whether the user saw it. --seen <n> records that the user saw decision n, and --seen all marks each one. --reversed <n> \"<what the user said>\" records that the user reversed decision n and prints its undo text: do the undo, then do what the user said. It re-opens nothing.",
@@ -12499,7 +13062,7 @@ const HELP = {
     usage: "factory questions [--open [--port <n>] [--no-open]] | --apply [<review file>]",
     summary: "Put each open question with a reason on one page of cards, show it in the review page, and send each answer back to its ticket.",
     detail:
-      "Writes .factory/plans/questions.md: a title, the line \"N questions wait for you\", then one :::question block for each open ticket wait and ask that has a reason (--needs). The topic of a card is the ticket title in plain words with no ticket id, or the first 6 words of a question with no ticket. Then the question, its context, \"Tried: ...\", \"With no answer: <default>\", the options of --option, or with none \"Take the default - <default>\" and \"I answer in the box\", and Recommended: the default option. A question with no option and no default is a free text card. The map from each card to its wait (cards: [{ n, item, header }]), the page path (page) and the ready mark (ready, readyAt) are in .factory/state/questions.json. The stop hook sets the ready mark when no work that needs no answer is left. --open writes the page, shows it with the same engine as factory review, and waits for the user. When the user sends, it applies the answers. --apply [<file>] applies a review file with no page, by default .factory/plans/questions.review.json. To apply an answer: the card of the feedback is found by its topic and question, or by its number in the map with the same topic. The answer goes on its ticket (answer:, answered: and a line in its Answers part) or on its question record (answer, answeredAt), the wait closes, and the changes feed gets the entry \"Answer for <item>: <answer>\", so a working agent reads it in factory changes. The ready mark is cleared. A card with no answer stays open. A wait recorded before the gate has no reason: it is not on the page, and the output names it as an old question. --json returns open, page, ready, readyAt, cards and legacy; after answers, applied, skipped and open.",
+      "Writes .factory/plans/questions.md: a title, the line \"N questions wait for you\", then one :::question block for each open ticket wait and ask that has a reason (--needs). The topic of a card is the ticket title in plain words with no ticket id, or the first 6 words of a question with no ticket. Then the question, its context, \"Tried: ...\", \"With no answer: <default>\", the choices (Yes, No and Not yet of --yes, or the options of --option, and Not yet for a card with a ticket), and Recommended: the choice of --recommend. A card from before F128 with no choice shows its default as it is and Not yet, with no mark; with no default and no ticket it is a free text card. The review page has its own field for free text. The map from each card to its wait (cards: [{ n, item, header }]), the page path (page) and the ready mark (ready, readyAt) are in .factory/state/questions.json. The stop hook sets the ready mark when no work that needs no answer is left. --open writes the page, shows it with the same engine as factory review, and waits for the user. When the user sends, it applies the answers. --apply [<file>] applies a review file with no page, by default .factory/plans/questions.review.json. To apply an answer: the card of the feedback is found by its topic and question, or by its number in the map with the same topic. The answer goes on its ticket (answer:, answered: and a line in its Answers part) or on its question record (answer, answeredAt), the wait closes, and the changes feed gets the entry \"Answer for <item>: <answer>\", so a working agent reads it in factory changes. The ready mark is cleared. A card with no answer stays open. A wait recorded before the gate has no reason: it is not on the page, and the output names it as an old question. --json returns open, page, ready, readyAt, cards and legacy; after answers, applied, skipped and open.",
   },
   status: {
     usage: "factory status [--json]",
@@ -12526,7 +13089,7 @@ const HELP = {
       "limited frees each in-progress and in-review ticket of the session at once - no 30-minute wait - and writes a `## Hand-off` section into each: the time, the reset time, the note and the changed files from git status. The session is the one running the command, or --session. --until is the reset time, as an ISO time or epoch seconds. next gives a freed ticket to another session with its hand-off note, and that session takes it with ticket move <id> in-progress. When the limited session asks for work again, a ticket another session took is held there, so it gets other free work. The host hooks run this command: Claude Code's StopFailure hook on rate_limit and the Codex Stop hook. status lists the sessions at a usage limit. review reads the transcript of the session and prints the facts for the review at the end of a goal; the session-review skill says how to use them. It uses no model and opens no network connection: the transcript stays on this machine. It reads Claude Code transcripts only: <config>/projects/<the folder, each sign other than a letter or a digit as a dash>/<session id>.jsonl, where <config> is CLAUDE_CONFIG_DIR or ~/.claude. For Codex, Cursor, OpenCode and pi the harness does not know the place or the format of a transcript, so review refuses for them. --transcript names the file, and can be given more than one time. The goal starts at the first user message after the last goal done that the user answered; --since <ISO time> sets the start, and --all reads the whole transcript. The digest has: the user's messages with their times (not tool results, reminders, hook text or task notifications, and not the lines of a helper agent); possible corrections, a user message after an agent reply with the word no, not, why, still, again, i said, i want, don't, stop, wrong or instead, or with most main words of an earlier message, which the agent judges; each stop where the agent waited 2 minutes or more for the user, with the wait and the last text of the agent; the questions of .factory/state/attention.jsonl that were asked in the goal, with the wait and the answer; the failed tool calls, grouped by command, with a count; the factory commands and how often; the memory lines added, retired and opened, from the transcript and .factory/state/memory-use.json, the index size and its target; the tickets done in the goal with the behavior and the place that done recorded, and their screenshots from the evidence; the commits of the goal, the changed lines by top folder with the work not committed yet, and the changed screen files (tsx, jsx, vue, svelte, css, scss, sass, less, html); and externalContent, true when the session called WebFetch, WebSearch, an MCP tool or a web helper agent, with a count: text from outside can carry planted instructions. Each quoted text is cut to 300 characters, each list has a limit, and omitted says how many items each list left out. --json returns the same data.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin] --needs money|access|no-undo|people|direction|look|limit [--default "<what you do>"] [--option "<label> - <detail>"]... [--undo "<how to reverse the default>"] | --clear ["<the answer>"]\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin] --needs money|access|no-undo|people|direction|look|limit|other [--why "<why none of the 7 fits>"] (--yes "<what occurs on yes>" | --option "<label> - <detail>"...) [--recommend <label|yes|no>] [--blocker "<name>"] [--default "<what you do>"] [--undo "<how to reverse the default>"] | --clear ["<the answer>"]\nfactory ticket unpark <id>\nfactory ticket recheck <id> "<what you checked>"\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
     summary: "Create, list, show, move, close, release, own, and record checks and evidence on tickets.",
     detail:
       "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it. It needs --needs <reason>, as ask does (factory help ask): with no reason from the 7, it records nothing. --default \"<what you do>\" is the same as \" - default: <what you do>\" in the text. --option \"<label> - <detail>\" gives its card an option on the question page (factory help questions). Each wait records its start in `waiting-since:`, and `needs:` and `options:` in the ticket. A wait blocks only its own ticket: next still hands out each other free ticket and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. --context records, in the ticket's `context:` field, what the work is, in one line: the user reads the question cold. status, next, report and the wait line of the stop hook show it after the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>`, when there is no --context and when there is no --tried, and it always records the wait. `wait <id> --clear \"<the answer>\"` records what the user answered, for the attention numbers of status. --undo \"<how to reverse the default>\" marks a wait whose default the agent can reverse, as on ask (factory help ask): after the time limit of `default-after:` the CLI clears the wait, takes the default as the answer and records the decision as Q<n> in the list of ask --decided. The ticket keeps the mark in its `undo:` and `waiting-since:` fields. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
@@ -12561,8 +13124,23 @@ const HELP = {
     detail:
       "For .py files, runs .factory/tools/architecture-diagrams/scripts/generate.py into .factory/plans/ (or --out) and prints the generated file path and Markdown embed line. Exits 3 when Graphviz (dot) is missing. For .mmd/.mermaid files, checks basic Mermaid diagram syntax, optionally writes to --out, and prints a ready-to-embed markdown fence.",
   },
+  people: {
+    usage: 'factory people [list] | set "<name>" "<what they own>" --state available|not-yet|no',
+    summary: "The people and teams that the work depends on, and what an agent can do with no question, from the project rules.",
+    detail:
+      "Reads `## People` and `## Permissions` of .factory/project.md, the file that factory update never replaces. A person line is `- <name>: <what they own> - <state>, <date>`, and the state is available, not yet or no. set writes the line of one person with the date of today, and adds the `## People` part when it is missing. A second set for the same name replaces its line; with no text for what they own, the old text stays. A wait with --blocker \"<name>\" reads this list: not yet parks the ticket at once with no card, and no refuses the wait. --json returns people: [{ name, owns, state, date }] and permissions (the lines of `## Permissions`).",
+  },
   help: { usage: "factory help [command] [--json]", summary: "Show this help.", detail: "" },
 };
+
+// F128 and F129: the cards with real choices, the effect of each answer, blockers and old cards.
+const CARD_HELP =
+  " Each new question needs real choices, as a grilling question has: --yes \"<what occurs on yes>\" makes a yes-no card with Yes - <yes text>, No - <the default> and Not yet; or 2 to 4 --option \"<label> - <what it means and what it costs>\". With neither, the command refuses (exit 2). Each card with a ticket also gets Not yet. --recommend \"<label>\" (yes or no on a yes-no card) puts the mark on one choice; the CLI recommends nothing by itself and refuses a mark on Not yet. The line With no answer stays on the card as text. The same question again on a ticket that waits, or with ask, replaces its choices and keeps its time: so an old card gets real choices. --needs other --why \"<why none of the 7 fits>\" asks outside the 7 reasons: the card says so, and status --json counts such cards in questions.other. --blocker \"<name>\" names the person or team that the question needs: with the state not yet in factory people the ticket parks at once with no card, with no the command refuses, and cards that share a blocker get one group card on the page.";
+HELP.ask.detail += CARD_HELP + " ask --unpark <n> brings a parked question back. ask --recheck <n> \"<what you checked>\" keeps an old card.";
+HELP.ticket.detail += CARD_HELP + " ticket unpark <id> brings the card of a parked ticket back as it was, and the time of the wait starts again. ticket recheck <id> \"<what you checked>\" records that an agent checked an old card against the board and the memory: the card stays, and the stop check does not ask again for 7 days. A wait on a parked ticket is refused. A wait on a ticket where the user said no prints the old answer.";
+HELP.questions.detail +=
+  " F128: the answers change the board. Yes closes the wait with the answer \"yes: <yes text>\". No records \"no: <the default>\": a ticket with no work (todo or blocked, no commit) is cancelled with the reason \"the user said no on <date>: <question>\", and the output names each open ticket that it blocks; a ticket with work stays, gets said-no:, and next tells the agent one time to finish it without that step or to cancel it. Not yet parks the ticket: parked: <date>, the wait kept in parked-* fields, no card, next skips it, goal done and the stop hook do not count it, the 3 day rule does not touch it, and status --json lists it in parked: [{ item, title, since, question, blocker }]. With no answer for 3 days, a yes-no card takes its No, and the ticket is held for the user: it is not cancelled. F129: cards that share a blocker get one group card first: Not yet for all, No for all, or I answer them one by one below. A group answer applies to each member card with no own answer, and writes the state of the blocker in factory people. --json also returns groups and stale: the cards older than 7 days that no agent checked within 7 days, each with its keep and close command.";
+HELP.memory.detail += " supersede and retire also print each open ticket and each open question whose text names the old decision id. Check each one, and cancel or update it. Nothing changes by itself.";
 
 function cmdHelp(positional) {
   const which = positional[0];
@@ -12578,7 +13156,7 @@ function cmdHelp(positional) {
   const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
   // The overview is read in each session, so it names each command once, by its use. The
   // detail is in factory help <command>.
-  const groups = { work: ["next", "ticket", "start", "done", "changes", "review", "diagram", "goal", "ask", "questions", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const groups = { work: ["next", "ticket", "start", "done", "changes", "review", "diagram", "goal", "ask", "questions", "pause", "status", "report"], record: ["memory", "people", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
   const grouped = Object.values(groups).flat();
   groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
   const hereRoot = findRoot(process.cwd());
@@ -12674,6 +13252,8 @@ function main(argv) {
       return cmdAsk(requireRoot(flags), positional, flags);
     case "questions":
       return cmdQuestions(requireRoot(flags), positional, flags);
+    case "people":
+      return cmdPeople(requireRoot(flags), positional, flags);
     case "status":
       return cmdStatus(requireRoot(flags));
     case "brief":
@@ -12749,6 +13329,8 @@ function main(argv) {
       if (sub === "done") return cmdTicketDone(root, positional, flags);
       if (sub === "release") return cmdTicketRelease(root, positional, flags);
       if (sub === "wait") return cmdTicketWait(root, positional, flags);
+      if (sub === "unpark") return cmdTicketUnpark(root, positional);
+      if (sub === "recheck") return cmdTicketRecheck(root, positional);
       if (sub === "own") return cmdTicketOwn(root, positional, flags);
       if (sub === "block") return cmdTicketBlock(root, positional, flags);
       if (sub === "list") return cmdTicketList(root, flags);
@@ -12758,7 +13340,7 @@ function main(argv) {
       if (sub === "renumber") return fail("removed", "ticket renumber left in version 43.");
       if (sub === "checks") return cmdTicketChecks(root, positional, flags);
       if (sub === "evidence") return cmdEvidence(root, "ticket", positional);
-      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, block, serves, touches, checks, evidence, list, show", { command: "factory help ticket" });
+      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, unpark, recheck, block, serves, touches, checks, evidence, list, show", { command: "factory help ticket" });
     }
     case "milestone": {
       const root = requireRoot(flags);

@@ -39,6 +39,10 @@ the options "Yes" and "No" and a recommendation. Each proposal changes exactly O
 - Retire one named memory line, with the reason.
 - Report one harness problem, for example "the agent searched the help 6 times for one command".
 
+List the cards of the goal that were outside the 7 reasons (`--needs other`). `./factory status
+--json` counts them in `questions.other`. When one class of them repeats, propose a new reason as
+a harness problem.
+
 A correction that the user gave 2 times becomes a proposal for a rule. A mistake that showed up 2
 times becomes a proposal for a lint rule or a test. It does not become a memory line. When the digest says
 `externalContent: true`, each proposal shows the mark "this session read web pages": text from a
