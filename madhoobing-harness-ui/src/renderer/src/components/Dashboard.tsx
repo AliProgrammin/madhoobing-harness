@@ -6,7 +6,7 @@ import { Backups } from './Backups'
 import { UpdateHarness } from './UpdateHarness'
 import { markSeen, unseen } from '../ready'
 import { hasQuestions, planOutsidePage, questionLabel, questionsOf, waitsOnYou } from '@shared/attention'
-import type { AgentState, Board, Project, ProjectState } from '@shared/types'
+import type { AgentState, Board, Project, ProjectState, Where } from '@shared/types'
 
 const LABEL: Record<AgentState, string> = {
   working: 'Working',
@@ -257,10 +257,20 @@ function ParkedDialog({ project, onClose }: { project: Project; onClose: () => v
  *  a ticket in review, the tickets that the user parked, and a feature that is ready to try.
  *  Each chip opens its own place, and never opens the card under it. */
 function NeedChips({ project, state }: { project: Project; state?: ProjectState }): React.JSX.Element | null {
-  const { attention, openReview, openQuestions, openInBrowser } = useStore()
+  const { attention, openReview, openQuestions, openInBrowser, refresh, say, warn } = useStore()
   const [, setSeen] = useState(0)
   const [showParked, setShowParked] = useState(false)
+  const [typing, setTyping] = useState(false)
   if (!state) return null
+  // Each types into the agent pane of the project that waits at its prompt.
+  const typeInto = async (run: () => ReturnType<typeof window.harness.agent.tell>, done: string): Promise<void> => {
+    setTyping(true)
+    const r = await run()
+    setTyping(false)
+    if (r.ok) say(done)
+    else warn(r.error)
+    await refresh(project.id)
+  }
   const q = questionsOf(state)
   const waits = waitsOnYou(project, state)
   const parked = state.parked ?? []
@@ -272,6 +282,43 @@ function NeedChips({ project, state }: { project: Project; state?: ProjectState 
   }
   return (
     <>
+      {(state.stalled ?? []).map((s) => (
+        <span
+          key={s.session}
+          className="need-pill need-stop"
+          data-wait
+          title={`The agent stopped by an error ${s.minutes} min ago, with work left. Continue types "continue" into its terminal.`}
+        >
+          <Icon name="warn" size={11} />
+          Stopped by an error - {s.minutes} min
+          <button
+            className="need-act"
+            disabled={typing}
+            onClick={press(() => void typeInto(() => window.harness.agent.continue(project.id, s.host), 'The agent got "continue".'))}
+          >
+            Continue
+          </button>
+        </span>
+      ))}
+      {state.answered && (
+        <span className="need-pill" data-wait title={`You sent "${state.answered.title}". The app did not know that the agent waits at its prompt, so it did not type into its terminal.`}>
+          <Icon name="send" size={11} />
+          Your answers are in - the agent did not continue
+          <button
+            className="need-act"
+            disabled={typing}
+            onClick={press(() => void typeInto(() => window.harness.agent.tell(project.id), 'The agent got the line about your answers.'))}
+          >
+            Tell the agent
+          </button>
+        </span>
+      )}
+      {(state.where?.expired ?? []).map((name) => (
+        <span key={name} className="need-pill need-stop" title="The last login check of the project failed. Log in again.">
+          <Icon name="lock" size={11} />
+          Login expired: {name}
+        </span>
+      ))}
       {hasQuestions(q) && (
         <button
           className="need-pill need-btn need-q"
@@ -334,6 +381,49 @@ function NeedChips({ project, state }: { project: Project; state?: ProjectState 
         </button>
       )}
     </>
+  )
+}
+
+/** The 3 first lines of `factory status`, first on the card: finished or not, where to open
+ *  it, and what is left. A CLI from before them gives no `where`, and the card shows nothing. */
+function WhereLines({ project, where }: { project: Project; where: Where }): React.JSX.Element {
+  const { openInBrowser } = useStore()
+  const first = where.open[0]
+  const counted = where.linesWork !== null && where.linesTotal !== null && where.linesTotal > 0
+  return (
+    <div className="lane-where">
+      <div>
+        <span className="k">State</span>
+        <b>{where.finished ? 'Finished' : 'Not finished'}</b>
+        {where.goal && <span>: {where.goal}</span>}
+        {counted && <span className="dim3"> - {where.linesWork} of {where.linesTotal} lines work</span>}
+      </div>
+      <div>
+        <span className="k">Open it</span>
+        {first ? (
+          <>
+            {first.env && <span>{first.env}: </span>}
+            <button
+              className="where-link"
+              title={where.open.map((o) => `${o.env ? `${o.env}: ` : ''}${o.url}`).join('\n')}
+              onClick={(e) => {
+                e.stopPropagation()
+                void openInBrowser(first.url, project.id)
+              }}
+            >
+              {first.url}
+            </button>
+            {where.open.length > 1 && <span className="dim3"> and {where.open.length - 1} more</span>}
+          </>
+        ) : (
+          <span className="dim3">No address is written in the project rules.</span>
+        )}
+      </div>
+      <div>
+        <span className="k">Left</span>
+        {where.left || <span className="dim3">Nothing is left.</span>}
+      </div>
+    </div>
   )
 }
 
@@ -418,6 +508,7 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
           <Icon name="chev" size={14} />
         </span>
       </div>
+      {state?.where && <WhereLines project={project} where={state.where} />}
 
       {isOpen && (
         <div className="lane-drawer">

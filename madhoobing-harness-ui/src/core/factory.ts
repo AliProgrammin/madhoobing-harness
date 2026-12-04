@@ -11,7 +11,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, Parked, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSubmitResult, PlanSummary, ProjectState, QuestionPlan, Questions, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
+import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, LaterItem, Milestone, Parked, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSubmitResult, PlanSummary, ProjectState, QuestionPlan, Questions, ReadyFeature, ShortTicket, Stalled, Status, Ticket, UpdateReport, Waiting, Where } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { answeredQuestions } from '../shared/plan.js'
 import { host } from './host.js'
@@ -156,7 +156,7 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy, review, ready, { waiting, questions, parked }, changes] = await Promise.all([
+  const [tickets, milestones, handy, review, ready, { waiting, questions, parked, where, later, stalled }, changes] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
@@ -179,30 +179,137 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, review, ready, waiting, questions, parked, changes, gates, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, review, ready, waiting, questions, parked, where, later, stalled, changes, gates, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, handy, review, ready, waiting, questions, parked, changes, gates, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, review, ready, waiting, questions, parked, where, later, stalled, changes, gates, board: boardOf(tickets), next }
+}
+
+interface StatusRead {
+  waiting: Waiting[]
+  questions: Questions | null
+  parked: Parked[]
+  where: Where | null
+  later: LaterItem[]
+  stalled: Stalled[]
 }
 
 /** What waits on the user, in the harness's own words: ticket waits, recorded questions, and
  *  the question page. A CLI from before `waiting` existed, or one that fails, waits on
- *  nothing. A CLI from before the question page has no `questions`: null. */
-async function readStatus(dir: string): Promise<{ waiting: Waiting[]; questions: Questions | null; parked: Parked[] }> {
+ *  nothing. A CLI from before the question page has no `questions`: null. A CLI from before
+ *  `where`, `later` and `stalled` has none of them: null and empty lists. */
+async function readStatus(dir: string): Promise<StatusRead> {
   try {
     const status = await factory(dir, ['status'])
     const questions = questionsFrom(status?.questions)
     const parked = parkedFrom(status?.parked)
-    if (!Array.isArray(status?.waiting)) return { waiting: [], questions, parked }
+    const extra = { where: whereFrom(status?.where), later: laterFrom(status?.later), stalled: stalledFrom(status?.stalled) }
+    if (!Array.isArray(status?.waiting)) return { waiting: [], questions, parked, ...extra }
     const asked = await questionTimes(dir)
     const waiting = await Promise.all(status.waiting.map(async (w: any) => {
       const item = String(w.item)
       const since = asked.get(item) ?? (await ticketWriteTime(dir, item))
       return { item, on: String(w.on), ...(w.tried ? { tried: String(w.tried) } : {}), ...(since ? { since } : {}) }
     }))
-    return { waiting, questions, parked }
+    return { waiting, questions, parked, ...extra }
   } catch {
-    return { waiting: [], questions: null, parked: [] }
+    return { waiting: [], questions: null, parked: [], where: null, later: [], stalled: [] }
   }
+}
+
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+const count = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null)
+
+/** The `where` of `factory status --json`, checked field by field. Not an object: null. An
+ *  `open` entry counts only with an http or https url, because a click opens it. */
+export function whereFrom(raw: unknown): Where | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const w = raw as Record<string, unknown>
+  const open = (Array.isArray(w.open) ? w.open : []).flatMap((o: any) => {
+    try {
+      const u = new URL(text(o?.url))
+      return u.protocol === 'http:' || u.protocol === 'https:' ? [{ env: text(o?.env), url: u.href }] : []
+    } catch {
+      return []
+    }
+  })
+  return {
+    finished: w.finished === true,
+    goal: text(w.goal),
+    linesWork: count(w.linesWork),
+    linesTotal: count(w.linesTotal),
+    open,
+    left: text(w.left),
+    expired: Array.isArray(w.expired) ? w.expired.map(text).filter(Boolean) : [],
+  }
+}
+
+/** The `later` of `factory status --json`. An entry with no item, or with a kind that is not
+ *  `later` or `parked`, is left out. */
+export function laterFrom(raw: unknown): LaterItem[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((l: any) => {
+    const item = text(l?.item)
+    if (!item || (l.kind !== 'later' && l.kind !== 'parked')) return []
+    return [{ item, title: text(l.title) || item, why: text(l.why), since: text(l.since), kind: l.kind, question: text(l.question) || null, blocker: text(l.blocker) || null }]
+  })
+}
+
+/** The `stalled` of `factory status --json`. An entry needs a session. */
+export function stalledFrom(raw: unknown): Stalled[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((s: any) => {
+    const session = text(s?.session)
+    if (!session) return []
+    const since = text(s.since)
+    const minutes = count(s.minutes) ?? (Number.isFinite(Date.parse(since)) ? Math.floor((Date.now() - Date.parse(since)) / 60_000) : 0)
+    return [{ session, host: text(s.host), since, minutes, tickets: Array.isArray(s.tickets) ? s.tickets.map(text).filter(Boolean) : [] }]
+  })
+}
+
+/** `factory show <id> --short --json`, checked field by field. A CLI from before the short
+ *  form refuses the command or the flag: null, and the app reads the ticket file itself. */
+export async function ticketShort(dir: string, id: string): Promise<ShortTicket | null> {
+  let raw: any
+  try {
+    raw = await factory(dir, ['show', id, '--short'])
+  } catch (err: any) {
+    if (/no command|no-such-command|unknown flag|bad-flag/i.test(err?.message || '')) return null
+    throw err
+  }
+  return shortFrom(raw)
+}
+
+export function shortFrom(raw: any): ShortTicket | null {
+  if (!raw || typeof raw !== 'object' || !text(raw.id)) return null
+  const want = raw.proof?.want === 'screenshot' || raw.proof?.want === 'video' ? raw.proof.want : ''
+  const files = (Array.isArray(raw.proof?.files) ? raw.proof.files : []).flatMap((f: any) => {
+    const p = text(f?.path)
+    if (!p) return []
+    return [{ path: p, kind: f.kind === 'image' || f.kind === 'video' ? f.kind : 'other', exists: f.exists !== false, shows: text(f.shows) }]
+  })
+  return {
+    id: text(raw.id),
+    title: text(raw.title),
+    status: text(raw.status),
+    forWhom: text(raw.forWhom),
+    howToTry: text(raw.howToTry),
+    doneWhen: (Array.isArray(raw.doneWhen) ? raw.doneWhen : []).flatMap((d: any) =>
+      text(d?.text) ? [{ text: text(d.text), checked: d.checked === true }] : []),
+    proof: { want, files },
+    waitingOn: text(raw.waitingOn),
+    parked: text(raw.parked),
+  }
+}
+
+/** Ask for a proof of one ticket: `ticket proof <id> screenshot|video|none`. */
+export async function ticketProof(dir: string, id: string, want: string): Promise<unknown> {
+  if (!['screenshot', 'video', 'none'].includes(want)) throw new Error(`"${want}" is not a kind of proof.`)
+  return factory(dir, ['ticket', 'proof', id, want])
+}
+
+/** Take a ticket out of the Later list: `ticket now <id>`. */
+export async function ticketNow(dir: string, id: string): Promise<unknown> {
+  return factory(dir, ['ticket', 'now', id])
 }
 
 /** The `questions` of `factory status --json`, checked field by field. Anything that is not

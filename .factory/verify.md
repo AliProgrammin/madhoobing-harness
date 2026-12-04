@@ -55,6 +55,21 @@ When a user-facing ticket is done, add or correct its entry.
 - Use it: the chip "N parked" opens a list with the title, the question, the blocker and the date of each one. "Open again" runs `ticket unpark <id>` (or `ask --unpark <n>`) through the CLI of the project, and the card reloads.
 - Traps: a project with an older CLI has no `parked` list and shows no chip.
 
+### A short ticket, the proof, the 3 lines, Later, and a stopped session (F139)
+- Get to it: the dashboard and the Board tab of a project (source build), with a CLI that has the fields of milestone M27.
+- Use it: a click on a ticket opens its short form: For whom and why, How to try it, Done when, and Proof. An image shows and a video plays inside the ticket. Commits, hand-off notes and checks fold under "Details". "Ask for a screenshot" and "Ask for a video" run `ticket proof <id> screenshot|video`. The project card starts with 3 lines: finished or not with "N of M lines work", the first address (a click opens it in the app browser), and what is left. "Login expired: <name>" is a chip. The board has a Later column before To do: "Do it now" runs `ticket now <id>`, and a parked ticket has "Open again". "Stopped by an error - N min" is a chip with "Continue", which types `continue` into the agent pane of the project that waits at its prompt. One macOS banner comes for each stop.
+- Traps: with an older CLI the ticket reads from its file (the goal shows when "For whom and why" is absent), the card has no 3 lines, and the Later column is empty. Continue refuses when no agent pane waits, or when more than one waits. Screenshots: `madhoobing-harness-ui/.factory/artifacts/F139/`, made with stubbed data.
+
+### The Review tab opens the real question page (B085)
+- Get to it: the Review tab of a project, the entry of `.factory/plans/questions.md`.
+- Use it: a click on the entry runs `questions --open` and opens the real page in Interrogator, as the chip does. The tab never draws that file. A normal plan with `:::question` cards keeps its answer pickers and shows no fence line.
+- Traps: when Interrogator does not start, the tab shows "Open the question page" to try again.
+
+### The app tells the agent that the user sent a page (F140)
+- Get to it: any project open in the app, when the CLI writes `.factory/state/answered.json`.
+- Use it: 15 seconds after the change, when the project has exactly one agent pane and it waits at its prompt, the app types `The user sent the page "<title>". Read the answers and continue.` and enter, one time for each `at`. When that agent works, it does nothing. In each other case the card shows "Your answers are in - the agent did not continue" with "Tell the agent".
+- Traps: herdr gives no session id, so the app does not check that the pane runs the session that the file names. An answer older than 30 minutes does nothing.
+
 ### Needs you counts only what waits on you (B075)
 - Get to it: the Needs you list of the app, in the source build. The installed app does not have it yet.
 - Use it: a recorded question shows as a row with its default. A ticket in review shows only in a project with review gates on.

@@ -18,6 +18,7 @@ import type {
   PlanSummary,
   Project,
   ProjectState,
+  ShortTicket,
   Status,
   UpdateReport,
   WaitTarget,
@@ -98,6 +99,19 @@ export function makeApi(call: Call, on: On, platform: string) {
       evidence: (id: string, ticket: string) => call<Evidence[]>('ticket:evidence', id, ticket),
       /** Opens a parked ticket or question (`Q3`) again: `ticket unpark` or `ask --unpark`. */
       unpark: (id: string, item: string) => call<unknown>('ticket:unpark', id, item),
+      /** `show <id> --short`: null for a CLI from before the short form. */
+      short: (id: string, ticket: string) => call<ShortTicket | null>('ticket:short', id, ticket),
+      /** `ticket proof <id> screenshot|video|none`. */
+      proof: (id: string, ticket: string, want: 'screenshot' | 'video' | 'none') => call<unknown>('ticket:proof', id, ticket, want),
+      /** `ticket now <id>`: a ticket of the Later list is work for now again. */
+      now: (id: string, ticket: string) => call<unknown>('ticket:now', id, ticket),
+    },
+    /** Type into the agent pane of a project that waits at its prompt. */
+    agent: {
+      /** `continue`, for a session that stopped by an error. `agent` is the host of the session. */
+      continue: (id: string, agent: string) => call<void>('agent:continue', id, agent),
+      /** The line that says the user sent a page. */
+      tell: (id: string) => call<void>('agent:tell', id),
     },
     plans: {
       list: (id: string) => call<PlanSummary[]>('plans:list', id),

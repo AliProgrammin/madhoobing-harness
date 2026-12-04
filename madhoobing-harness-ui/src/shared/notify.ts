@@ -33,9 +33,13 @@ const NEED: Record<Row['kind'], string> = {
   review: 'work is ready for your look',
   ready: 'a feature is ready to try',
   finished: 'an agent finished',
+  stalled: 'an agent stopped by an error',
 }
 
-type Row = Attention | (WaitTarget & { kind: 'finished'; pane: string })
+type Row =
+  | Attention
+  | (WaitTarget & { kind: 'finished'; pane: string })
+  | (WaitTarget & { kind: 'stalled'; minutes: number; ticket: string | null })
 
 /** The most topics that the banner of a question page lists. */
 const TOPICS = 4
@@ -48,19 +52,25 @@ export function topicLines(topics: string[]): string {
 }
 
 /** Each thing of one project that can get a notification: the rows of the attention list
- *  apart from the questions, each agent that finished, and the question page when it becomes
- *  ready. A single recorded question gets no notification. The ready time is in the id, so
- *  the same ready state gives one notification, and a later ready state gives a new one. */
+ *  apart from the questions, each agent that finished, each session that stopped by an
+ *  error, and the question page when it becomes ready. A single recorded question gets no
+ *  notification. The ready time is in the id, so the same ready state gives one
+ *  notification, and a later ready state gives a new one. The same is true of the last sign
+ *  of life of a stopped session. */
 function rows(project: Project, state: ProjectState): Row[] {
   const finished = state.panes
     .filter((p) => p.state === 'done')
     .map((p) => ({ id: `${project.id}:finished:${p.id}`, projectId: project.id, kind: 'finished' as const, pane: p.title }))
+  const stalled = (state.stalled ?? []).map((s) => ({
+    id: `${project.id}:stalled:${s.session}:${s.since}`, projectId: project.id, kind: 'stalled' as const,
+    minutes: s.minutes, ticket: s.tickets[0] ?? null,
+  }))
   const all = attentionOf([project], { [project.id]: state })
   const questions = all.find((r) => r.kind === 'question')
   const page = state.questions?.ready && questions && !questions.old
     ? [{ ...questions, id: `${project.id}:questions:ready:${state.questions.readyAt ?? ''}` }]
     : []
-  return [...all.filter((r) => r.kind !== 'question'), ...page, ...finished]
+  return [...all.filter((r) => r.kind !== 'question'), ...page, ...stalled, ...finished]
 }
 
 /** The 3 parts of the notification for one row: the project with what it needs, the topic,
@@ -70,6 +80,9 @@ export function noteOf(project: Project, state: ProjectState, row: Row): WaitNot
   const head = `${project.name}: ${NEED[row.kind]}`
   if (row.kind === 'finished')
     return { ...target, project: head, work: '', question: line(`${row.pane || 'An agent'} finished. Nothing waits on you.`, 200) }
+  if (row.kind === 'stalled')
+    return { ...target, project: head, work: workLine(state, row.ticket),
+      question: `It stopped ${row.minutes} min ago with work left. Press Continue on the project card.` }
   if (row.kind === 'question') {
     const n = row.count ?? 0
     return { ...target, project: `${project.name}: ${n} question${n === 1 ? ' waits' : 's wait'} for you`, work: '',

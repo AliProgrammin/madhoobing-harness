@@ -214,7 +214,7 @@ export const useStore = create<State>((set, get) => ({
     set({ reveal: target.projectId, palette: false })
     if (target.kind === 'plan') return get().openReview(target.projectId, target.plan)
     if (target.kind === 'question') return get().openQuestions(target.projectId)
-    set({ asked: target.kind === 'finished' || target.kind === 'ready' ? null : target.id })
+    set({ asked: target.kind === 'finished' || target.kind === 'ready' || target.kind === 'stalled' ? null : target.id })
     if (target.projectId !== get().openId) await get().open(target.projectId, 'board')
     else await get().refresh(target.projectId)
   },

@@ -88,6 +88,35 @@ describe('which waits get a notification', () => {
   })
 })
 
+describe('the banner of a session that stopped by an error', () => {
+  const stalled = (since = '2026-12-04T09:00:00.000Z', minutes = 14) =>
+    state({ stalled: [{ session: 'abc', host: 'claude', since, minutes, tickets: ['F001'] }] })
+
+  it('gives one banner when a session becomes stalled, and never the same one again', () => {
+    const first = run(state(), [])
+    const now = run(stalled(), [...first.seen])
+    expect(now.notes).toEqual([{
+      id: 'p:stalled:abc:2026-12-04T09:00:00.000Z', projectId: 'p', kind: 'stalled',
+      project: 'Lunch: an agent stopped by an error', work: 'The order form',
+      question: 'It stopped 14 min ago with work left. Press Continue on the project card.',
+    }])
+    // More minutes on the same stop is the same event.
+    expect(run(stalled(undefined, 30), [...now.seen]).notes).toEqual([])
+  })
+
+  it('a session that came back and stopped again is a new banner', () => {
+    const now = run(stalled(), [])
+    const back = run(state(), [...now.seen])
+    expect(back.notes).toEqual([])
+    expect(run(stalled('2026-12-04T11:00:00.000Z'), [...back.seen]).notes.map((n) => n.id)).toEqual(['p:stalled:abc:2026-12-04T11:00:00.000Z'])
+  })
+
+  it('shows nothing at the first look, and nothing for the project on the screen', () => {
+    expect(run(stalled(), null).notes).toEqual([])
+    expect(run(stalled(), [], { viewing: 'p' }).notes).toEqual([])
+  })
+})
+
 describe('the banner of the question page', () => {
   it('gives no banner for a single recorded question', () => {
     // A CLI from before the question page: each wait was one banner before.

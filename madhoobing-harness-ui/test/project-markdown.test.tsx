@@ -20,7 +20,10 @@ const text = '# Report\n\n<script>alert(1)</script>\n\n<img src=x onerror="alert
 
 it('shows evidence markdown through the sanitizer', async () => {
   vi.stubGlobal('harness', {
-    ticket: { evidence: async () => ({ ok: true, data: [{ date: '2026-10-01', path: 'report.md', note: 'the report', local: false }] }) },
+    ticket: {
+      evidence: async () => ({ ok: true, data: [{ date: '2026-10-01', path: 'report.md', note: 'the report', local: false }] }),
+      short: async () => ({ ok: true, data: null }),
+    },
     files: { read: async () => ({ ok: true, data: { url: '/files/one/report.md', kind: 'text', ext: '.md', text } }) },
   })
   const container = document.createElement('div')
