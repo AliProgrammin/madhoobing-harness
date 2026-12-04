@@ -19,7 +19,7 @@ Each host reads this file, Claude Code via `CLAUDE.md`. A markdown rule does not
 runtime action. Do not say that it does.
 
 ## The factory CLI
-`./factory` tracks work. Run `./factory help` first. Work to the session goal. Skip tickets for 1-turn fixes.
+`./factory` tracks work. Run `./factory help` first. Work to the session goal. 1-turn fix: no ticket.
 
 Loop: `./factory next`, `./factory start <id>`, `./factory done <id> --behavior "<what>" --where "<env>"`.
 Run `./factory changes` for updates. On "cont" or "continue", run `./factory goal continue`.
@@ -39,7 +39,7 @@ On "stop", run `./factory pause` and stop. Never run it to end a push.
 ## Questions and defaults
 - The user's attention is scarce. Ask only for what truly needs the user.
 - A check-in names the work, the question, and what occurs with no answer.
-- Before handoff, record questions, do other goal work, ask in one batch, and stop.
+- Before handoff, record questions, do other work, ask in one batch, and stop.
 - After handoff, the user is gone. Do not stop to ask.
 - "Decide yourself" or "I go to sleep" from the user holds for the rest of the session.
 - Order, priority and reversible choices are not questions. Take a default, record it with
@@ -52,8 +52,8 @@ On "stop", run `./factory pause` and stop. Never run it to end a push.
   user to connect a browser extension. Search before you ask the user for a fact.
 - Put no code in a Bash heredoc (`<<EOF`). Run a script file.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer:
-  `./factory ticket wait <id> "<question> - default: <what you do>" --tried "<what you tried>"`.
-  Use `./factory ask` with no ticket. In `mode: cloud`, each question is a `ticket wait`.
+  `./factory ticket wait <id> "<question> - default: <what you do>" --needs <reason> --tried "<what you tried>"`.
+  No ticket: `./factory ask`. In `mode: cloud`, each question is a `ticket wait`.
 
 ## Replies
 - Write prose in Simplified Technical English.

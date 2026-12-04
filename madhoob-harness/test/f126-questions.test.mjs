@@ -127,7 +127,7 @@ test("F126: questions writes one page with a card for each open question that ha
   assert.equal(r.code, 0);
   assert.equal(r.data.open, 3);
   assert.equal(r.data.page, ".factory/plans/questions.md");
-  assert.deepEqual(r.data.cards.map((c) => [c.n, c.item, c.header]), [[1, "F001", "Billing page - the plan"], [2, "F002", "Sign in"], [3, "Q1", "Which colour for the main button"]]);
+  assert.deepEqual(r.data.cards.map((c) => [c.n, c.item, c.header]), [[1, "F001", "Billing page - the plan"], [2, "F002", "Sign in"], [3, "Q1", "The look"]]);
   const page = read(dir, ".factory/plans/questions.md");
   assert.match(page, /^# Questions for you - app\n\n3 questions wait for you\.\n/);
   // No ticket id where the user reads, and the old wait is not a card.
@@ -143,10 +143,10 @@ test("F126: questions writes one page with a card for each open question that ha
     /:::question\nSign in: Which admin token do I use\?\n\nTried: the CLI has no token command\n\nWith no answer: I test against the sandbox\n\n- \[ \] Take the default - I test against the sandbox\n- \[ \] I answer in the box\n\nRecommended: Take the default - I test against the sandbox\n:::/,
   );
   // No option and no default: a free text card.
-  assert.match(page, /:::question-text\nWhich colour for the main button: Which colour for the main button of the home page\?\n\nthe home page\n\n:::/);
+  assert.match(page, /:::question-text\nThe look: Which colour for the main button of the home page\?\n\nthe home page\n\n:::/);
   const s = state(dir);
   assert.equal(s.page, ".factory/plans/questions.md");
-  assert.deepEqual(s.cards, [{ n: 1, item: "F001", header: "Billing page - the plan" }, { n: 2, item: "F002", header: "Sign in" }, { n: 3, item: "Q1", header: "Which colour for the main button" }]);
+  assert.deepEqual(s.cards, [{ n: 1, item: "F001", header: "Billing page - the plan" }, { n: 2, item: "F002", header: "Sign in" }, { n: 3, item: "Q1", header: "The look" }]);
   assert.equal(s.ready, false);
   // The question records are still there.
   assert.equal(s.questions.length, 1);
@@ -220,13 +220,13 @@ test("F126: an answer to a question with no ticket closes it; a multi answer and
   const feedback = [
     "## Answers to your questions",
     "",
-    "### Q1. Which pages go in the first: Which pages go in the first release of the site? (line 5)",
+    "### Q1. Product direction: Which pages go in the first release of the site? (line 5)",
     "Answer:",
     "- Home",
     "- Pricing",
     "- Other: a contact page too",
     "",
-    "### Q2. Which tone for the copy of: Which tone for the copy of the site? (line 15)",
+    "### Q2. The look: Which tone for the copy of the site? (line 15)",
     "Answer: Other: warm and short",
   ].join("\n");
   const file = path.join(dir, "answers.json");
