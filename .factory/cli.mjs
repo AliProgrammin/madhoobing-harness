@@ -2205,13 +2205,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "88";
+const VERSION = "89";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  89: "a second ask with the same text replaces its context, and a card that is written again keeps its first asking session",
   88: "each card carries a reference that comes back with the answer, an open page does not change, and typed text never approves a spend, a step with no undo or a limit",
   87: "a comment that the user writes on a card reaches its ticket",
   86: "an answer goes only to the card that the user saw, a note reaches the ticket, free text never counts as yes, and no card is without real choices",
@@ -5632,7 +5633,8 @@ function cmdTicketWait(root, positional, flags) {
     if (gate.options.length || ticket.options.length) setField(root, ticket, "options", gate.options.join(" | "));
     for (const [key, v] of [["yes", gate.yes], ["recommend", gate.recommend], ["why", gate.why], ["blocker", blocker.name]]) if (v || ticket[key]) setField(root, ticket, key, v);
     if (ticket.rechecked && !sameQuestion) setField(root, ticket, "rechecked", "");
-    const askedBy = value ? sessionIdentity() || "" : "";
+    // B084: the same question written again keeps the session that asked it first.
+    const askedBy = !value ? "" : sameQuestion && ticket.askedBy ? ticket.askedBy : sessionIdentity() || "";
     if (askedBy || ticket.askedBy) setField(root, ticket, "asked-by", askedBy);
     // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
     if (value) recordAttention(root, { event: "asked", kind: "wait", id: ticket.id, text: value, default: splitDefault(value).default });
@@ -7331,6 +7333,10 @@ function cmdAsk(root, positional, flags) {
         else delete twin[k];
       }
       if (dflt) twin.default = dflt;
+      // B084: the words around the question are replaced too, when the agent gives new ones.
+      if (context) twin.context = context;
+      if (tried) twin.tried = tried;
+      if (blocker.name) twin.blocker = blocker.name;
       writeQuestions(root, data);
       return out({ status: "ok", command: "ask", question: twin, duplicate: true }, `Q${twin.n} already asks this, and it is open. No new question. Its choices are now: ${cardOptions({ ...twin, options: twin.options || [], ticket: null, default: questionDefault(twin) }).options.join("; ")}`);
     }

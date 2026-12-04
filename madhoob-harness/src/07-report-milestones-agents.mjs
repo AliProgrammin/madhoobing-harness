@@ -937,6 +937,10 @@ function cmdAsk(root, positional, flags) {
         else delete twin[k];
       }
       if (dflt) twin.default = dflt;
+      // B084: the words around the question are replaced too, when the agent gives new ones.
+      if (context) twin.context = context;
+      if (tried) twin.tried = tried;
+      if (blocker.name) twin.blocker = blocker.name;
       writeQuestions(root, data);
       return out({ status: "ok", command: "ask", question: twin, duplicate: true }, `Q${twin.n} already asks this, and it is open. No new question. Its choices are now: ${cardOptions({ ...twin, options: twin.options || [], ticket: null, default: questionDefault(twin) }).options.join("; ")}`);
     }

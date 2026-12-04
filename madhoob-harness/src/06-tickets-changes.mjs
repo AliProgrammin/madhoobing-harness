@@ -391,7 +391,8 @@ function cmdTicketWait(root, positional, flags) {
     if (gate.options.length || ticket.options.length) setField(root, ticket, "options", gate.options.join(" | "));
     for (const [key, v] of [["yes", gate.yes], ["recommend", gate.recommend], ["why", gate.why], ["blocker", blocker.name]]) if (v || ticket[key]) setField(root, ticket, key, v);
     if (ticket.rechecked && !sameQuestion) setField(root, ticket, "rechecked", "");
-    const askedBy = value ? sessionIdentity() || "" : "";
+    // B084: the same question written again keeps the session that asked it first.
+    const askedBy = !value ? "" : sameQuestion && ticket.askedBy ? ticket.askedBy : sessionIdentity() || "";
     if (askedBy || ticket.askedBy) setField(root, ticket, "asked-by", askedBy);
     // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
     if (value) recordAttention(root, { event: "asked", kind: "wait", id: ticket.id, text: value, default: splitDefault(value).default });

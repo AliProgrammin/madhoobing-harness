@@ -340,3 +340,21 @@ test("design (11): a stop of factory questions --open stops the review tool and 
   assert.equal(alive(), false, "the server of the review tool stopped");
   assert.deepEqual(fs.readdirSync(path.join(dir, ".factory/state/questions-open")), []);
 });
+
+test("B084: a second ask with the same text replaces the context, and a card written again keeps its first asking session", () => {
+  const dir = project();
+  json(["ask", "Which color for the logo?", "--needs", "look", "--context", "old words", "--option", "Red - warm", "--option", "Blue - calm"], { cwd: dir });
+  json(["ask", "Which color for the logo?", "--needs", "look", "--context", "new words", "--option", "Red - warm", "--option", "Green - fresh"], { cwd: dir });
+  json(["questions"], { cwd: dir });
+  const page = fs.readFileSync(path.join(dir, ".factory/plans/questions.md"), "utf8");
+  assert.match(page, /new words/);
+  assert.doesNotMatch(page, /old words/);
+
+  json(["ticket", "new", "Pick a host", "--type", "feature"], { cwd: dir });
+  const first = { cwd: dir, env: { CLAUDE_CODE_SESSION_ID: "session-one" } };
+  const second = { cwd: dir, env: { CLAUDE_CODE_SESSION_ID: "session-two" } };
+  json(["ticket", "wait", "F001", "Which host? - default: none", "--needs", "direction", "--option", "A - small", "--option", "B - large"], first);
+  json(["ticket", "wait", "F001", "Which host? - default: none", "--needs", "direction", "--option", "A - small", "--option", "C - medium"], second);
+  const file = fs.readdirSync(path.join(dir, ".factory/tickets/todo")).find((f) => f.startsWith("F001-"));
+  assert.match(fs.readFileSync(path.join(dir, ".factory/tickets/todo", file), "utf8"), /^asked-by: session-one$/m);
+});

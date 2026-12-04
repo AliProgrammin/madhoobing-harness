@@ -1,12 +1,13 @@
 // ─────────────────────────────────────────── commands
 
-const VERSION = "88";
+const VERSION = "89";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  89: "a second ask with the same text replaces its context, and a card that is written again keeps its first asking session",
   88: "each card carries a reference that comes back with the answer, an open page does not change, and typed text never approves a spend, a step with no undo or a limit",
   87: "a comment that the user writes on a card reaches its ticket",
   86: "an answer goes only to the card that the user saw, a note reaches the ticket, free text never counts as yes, and no card is without real choices",
