@@ -351,9 +351,12 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
         warn(r.error)
         return
       }
-      setDetail((prev) => (prev ? { ...prev, review: r.data } : prev))
-      hydratedKeyRef.current = `${project.id}:${detail.relPath}:${r.data.at}`
-      say(decision === 'approved' ? 'Plan approved — agent notified' : 'Changes requested — agent notified')
+      const { applied, applyError, ...answer } = r.data
+      setDetail((prev) => (prev ? { ...prev, review: answer } : prev))
+      hydratedKeyRef.current = `${project.id}:${detail.relPath}:${answer.at}`
+      if (applyError) warn(`The answers are saved, but the CLI did not put them on the tickets: ${applyError}`)
+      else if (applied) say('Answers sent. The CLI put them on the tickets.')
+      else say(decision === 'approved' ? 'Plan approved — agent notified' : 'Changes requested — agent notified')
       setShowGeneralComposer(false)
       await Promise.all([loadList(), refresh(project.id)])
     },

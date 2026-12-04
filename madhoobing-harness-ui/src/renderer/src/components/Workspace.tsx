@@ -12,7 +12,7 @@ import { UpdateHarness } from './UpdateHarness'
 import { SourceControl } from './SourceControl'
 import { ChangesPanel, markAllChangesSeen, seenChangeIds } from './ChangesPanel'
 import type { Project } from '@shared/types'
-import { waitsOnYou } from '@shared/attention'
+import { questionLabel, questionsOf, waitsOnYou } from '@shared/attention'
 import { ageText } from '@shared/notify'
 import { useNow } from '../now'
 import { storedFold, storeFold, type Fold } from '../fold'
@@ -36,11 +36,12 @@ const TABS: [Tab, string, string][] = [
 const askedBehind = new Set<string>()
 
 export function Workspace({ project }: { project: Project }): React.JSX.Element {
-  const { tab, states, set, openReview, attention, asked, reveal } = useStore()
+  const { tab, states, set, openReview, openQuestions, attention, asked, reveal } = useStore()
   const now = useNow()
   const state = states[project.id]
-  // The question that a notification opened. It goes away with its wait, or on the x.
-  const askedRow = attention.find((a) => a.id === asked && a.projectId === project.id && a.kind !== 'plan')
+  // The wait that a notification opened: an agent that waits in its terminal, or a ticket in
+  // review. It goes away with its wait, or on the x. Questions open their own page.
+  const askedRow = attention.find((a) => a.id === asked && a.projectId === project.id && (a.kind === 'blocked' || a.kind === 'review'))
   const handy = state?.handy
   const [notes, setNotes] = useState(false)
   const [showChanges, setShowChanges] = useState(false)
@@ -82,6 +83,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   }, [reveal, project.id])
   const open = (state?.tickets ?? []).filter((t) => t.status !== 'done').length
   const review = waitsOnYou(project, state)
+  const questions = questionsOf(state)
   const changes = state?.changes ?? []
   const unseenChanges = changes.filter((c) => !seenChanges.has(c.id))
   const unreportedChanges = unseenChanges.filter((c) => !c.reported)
@@ -132,10 +134,22 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
               plan review
             </span>
           )}
+          {questions.count > 0 && (
+            <span
+              className="chip chip-live chip-q"
+              data-ready={questions.ready || undefined}
+              title={questions.ready ? 'The agent has no more work that it can do with no answer.' : 'The agent continues with other work.'}
+              onClick={() => void openQuestions(project.id)}
+              role="button"
+            >
+              <span className={`dot ${questions.ready ? 'dot-q' : 'dot-idle'}`} />
+              {questionLabel(questions)}
+            </span>
+          )}
           {review > 0 && (
             <span
               className="chip chip-live"
-              title="Questions, blocked agents and reviews waiting on you"
+              title="Blocked agents and reviews waiting on you"
               onClick={() => show('board')}
               role="button"
             >

@@ -137,7 +137,7 @@ describe('the handler table', () => {
         'git:status', 'git:diff', 'git:stage', 'git:unstage', 'git:commit',
         'git:changes', 'git:textAt', 'git:fileHistory', 'git:blame', 'git:lineHistory', 'git:revertHunk', 'git:revertFile',
         'ticket:move', 'ticket:new', 'ticket:evidence',
-        'plans:list', 'plans:read', 'plans:submit',
+        'plans:list', 'plans:read', 'plans:submit', 'questions:write',
         'plannotator:annotate', 'plannotator:review',
         'files:tree', 'files:list', 'files:stamps', 'files:search', 'files:read', 'files:write', 'files:makeWritable', 'files:pasteImage', 'files:artifacts', 'files:office', 'files:createCredentials',
         'checks:commands', 'checks:run', 'checks:stop', 'checks:state',
@@ -147,7 +147,7 @@ describe('the handler table', () => {
         'terminal:configureScrolling',
       ].sort(),
     )
-    expect(channels.length).toBe(69)
+    expect(channels.length).toBe(70)
     expect(channels.some((c) => c.startsWith('preview:'))).toBe(false)
   })
 

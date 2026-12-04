@@ -29,17 +29,27 @@ it('polls board paths only and receives a handoff created after startup', async 
   await fs.writeFile(path.join(root, '.factory/verify.md'), '# Verify\n')
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
   send.mockClear()
-  // A plan review that opens or ends is a row in Needs you, so it refreshes the project.
+  // A plan review that opens or ends is a chip on the card, so it refreshes the project.
   await fs.writeFile(path.join(root, '.factory/state/review.json'), '{}')
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
   send.mockClear()
   await fs.rm(path.join(root, '.factory/state/review.json'))
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
   send.mockClear()
-  // A feature that becomes ready to try is a row in Needs you too.
+  // A feature that becomes ready to try is a chip on the card too.
   await fs.writeFile(path.join(root, '.factory/state/ready.json'), '[]')
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
   send.mockClear()
+  // Each state file of the questions changes the count or the ready state of the question page.
+  for (const file of ['questions.json', 'questions-ready.json']) {
+    await fs.writeFile(path.join(root, '.factory/state', file), '{}')
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
+    send.mockClear()
+  }
+  // A different state file changes nothing that the app shows.
+  await fs.writeFile(path.join(root, '.factory/state/heartbeat.json'), '{}')
+  await new Promise((r) => setTimeout(r, 1200))
+  expect(send).not.toHaveBeenCalledWith('project:changed', 'probe')
   // changes.json feeds the What Changed strip, so writing it refreshes the project live.
   await fs.writeFile(path.join(root, '.factory/changes.json'), JSON.stringify({ version: 1, entries: [] }))
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('project:changed', 'probe'), { timeout: 2500 })
@@ -61,7 +71,7 @@ it('polls board paths only and receives a handoff created after startup', async 
   await vi.waitFor(() => expect(openUrl).toHaveBeenCalledWith(url, 'probe'), { timeout: 2500 })
   expect(send).toHaveBeenCalledWith('project:openUrl', { projectId: 'probe', url, outside: false })
   server.close()
-}, 10_000)
+}, 20_000)
 
 it('tells the page when the host sent a handed-over page to the default browser', async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'harness-watch-'))

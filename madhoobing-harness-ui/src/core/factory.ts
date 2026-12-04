@@ -11,7 +11,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSummary, ProjectState, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
+import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSubmitResult, PlanSummary, ProjectState, Questions, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { answeredQuestions } from '../shared/plan.js'
 import { host } from './host.js'
@@ -156,13 +156,13 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy, review, ready, waiting, changes] = await Promise.all([
+  const [tickets, milestones, handy, review, ready, { waiting, questions }, changes] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
     readReview(dir),
     readReady(dir),
-    readWaiting(dir),
+    readStatus(dir),
     readChanges(dir),
   ])
   // The CLI makes the same test: the review gates are on when their skill is installed.
@@ -179,25 +179,79 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, review, ready, waiting, questions, changes, gates, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, handy, review, ready, waiting, changes, gates, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, review, ready, waiting, questions, changes, gates, board: boardOf(tickets), next }
 }
 
-/** What waits on the user, in the harness's own words: ticket waits and recorded questions.
- *  A CLI from before `waiting` existed, or one that fails, waits on nothing. */
-async function readWaiting(dir: string): Promise<Waiting[]> {
+/** What waits on the user, in the harness's own words: ticket waits, recorded questions, and
+ *  the question page. A CLI from before `waiting` existed, or one that fails, waits on
+ *  nothing. A CLI from before the question page has no `questions`: null. */
+async function readStatus(dir: string): Promise<{ waiting: Waiting[]; questions: Questions | null }> {
   try {
-    const { waiting } = await factory(dir, ['status'])
-    if (!Array.isArray(waiting)) return []
+    const status = await factory(dir, ['status'])
+    const questions = questionsFrom(status?.questions)
+    if (!Array.isArray(status?.waiting)) return { waiting: [], questions }
     const asked = await questionTimes(dir)
-    return await Promise.all(waiting.map(async (w: any) => {
+    const waiting = await Promise.all(status.waiting.map(async (w: any) => {
       const item = String(w.item)
       const since = asked.get(item) ?? (await ticketWriteTime(dir, item))
       return { item, on: String(w.on), ...(w.tried ? { tried: String(w.tried) } : {}), ...(since ? { since } : {}) }
     }))
+    return { waiting, questions }
   } catch {
-    return []
+    return { waiting: [], questions: null }
+  }
+}
+
+/** The `questions` of `factory status --json`, checked field by field. Anything that is not
+ *  an object is a CLI from before the question page: null. */
+export function questionsFrom(raw: unknown): Questions | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const q = raw as Record<string, unknown>
+  const open = Number(q.open)
+  return {
+    open: Number.isFinite(open) && open > 0 ? Math.floor(open) : 0,
+    page: typeof q.page === 'string' && q.page.trim() ? q.page.trim() : null,
+    ready: q.ready === true,
+    readyAt: typeof q.readyAt === 'string' && q.readyAt ? q.readyAt : null,
+    topics: Array.isArray(q.topics) ? q.topics.filter((t): t is string => typeof t === 'string' && !!t.trim()) : [],
+  }
+}
+
+/** The question page, when `factory questions` names no page. */
+const QUESTION_PAGE = `${FACTORY_DIR}/plans/questions.md`
+
+/** Write the question page fresh: `factory questions`. Returns the page path, relative to
+ *  the project. */
+export async function writeQuestions(dir: string): Promise<string> {
+  const out = await factory(dir, ['questions'])
+  return typeof out?.page === 'string' && out.page.trim() ? out.page.trim() : QUESTION_PAGE
+}
+
+/** Send the answers of a plan from the Review tab. When the plan is the question page that
+ *  `factory status` names, the CLI then applies the answers to their tickets with
+ *  `factory questions --apply <review file>`. The answers stay saved when the CLI refuses:
+ *  `applyError` then says why. */
+export async function sendPlanReview(dir: string, relPath: string, payload: PlanSubmitPayload): Promise<PlanSubmitResult> {
+  const answer = await submitPlanReview(dir, relPath, payload)
+  const page = questionsFrom((await factory(dir, ['status']).catch(() => null))?.questions)?.page
+  if (!page || !(await samePlan(dir, page, answer.plan))) return answer
+  const { reviewRel } = await resolvePlanPath(dir, answer.plan)
+  try {
+    await factory(dir, ['questions', '--apply', reviewRel])
+    return { ...answer, applied: true }
+  } catch (err: any) {
+    return { ...answer, applied: false, applyError: err?.message || 'The factory CLI failed.' }
+  }
+}
+
+/** Two plan paths name the same file in `.factory/plans/`. */
+async function samePlan(dir: string, a: string, b: string): Promise<boolean> {
+  try {
+    return (await resolvePlanPath(dir, a)).full === (await resolvePlanPath(dir, b)).full
+  } catch {
+    return false
   }
 }
 

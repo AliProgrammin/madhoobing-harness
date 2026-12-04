@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { readProject } from '../src/core/factory'
 import { setHost } from '../src/core/host'
 import { nodeHost } from './host'
-import { attentionOf, waitsOnYou } from '../src/shared/attention'
+import { attentionOf, questionLabel, questionsOf, waitsOnYou } from '../src/shared/attention'
 import type { Project, ProjectState, Ticket } from '../src/shared/types'
 
 const project = { id: 'p', name: 'Lunch' } as Project
@@ -27,20 +27,40 @@ it('with the review gates on, each ticket in review waits on you', () => {
   expect(waitsOnYou(project, s)).toBe(1)
 })
 
-it('each recorded question is one row, with its default apart from the question', () => {
-  const s = state({
-    gates: false,
-    waiting: [
-      { item: 'B002', on: 'Which logo? - default: I keep the old one', tried: 'read the brief' },
-      { item: 'Q3', on: 'Install the app?' },
-    ],
-  })
-  const rows = attentionOf([project], { p: s })
-  expect(rows).toEqual([
-    { id: 'p:wait:B002', projectId: 'p', kind: 'question', title: 'Which logo?', default: 'I keep the old one', meta: 'Lunch · B002', ticket: 'B002' },
-    { id: 'p:wait:Q3', projectId: 'p', kind: 'question', title: 'Install the app?', default: undefined, meta: 'Lunch · Q3', ticket: null },
+const page = { open: 3, page: '.factory/plans/questions.md', ready: true, readyAt: '2026-12-04T10:00:00.000Z', topics: ['The logo', 'The price', 'The host'] }
+const waits = [
+  { item: 'B002', on: 'Which logo? - default: I keep the old one', tried: 'read the brief' },
+  { item: 'Q3', on: 'Install the app?' },
+]
+
+it('the questions of a project are one row with a count, not one row for each question', () => {
+  const s = state({ gates: false, waiting: waits, questions: page })
+  expect(attentionOf([project], { p: s })).toEqual([
+    { id: 'p:questions', projectId: 'p', kind: 'question', title: '3 questions', meta: 'Lunch', ticket: null,
+      count: 3, old: false, ready: true, plan: '.factory/plans/questions.md', since: '2026-12-04T10:00:00.000Z' },
   ])
-  expect(waitsOnYou(project, s)).toBe(2)
+  // The count has its own label: it does not count as awaiting you.
+  expect(waitsOnYou(project, s)).toBe(0)
+  expect(questionLabel(questionsOf(state({ questions: { ...page, open: 1 } })))).toBe('1 question')
+})
+
+it('a project with no open question has no question row', () => {
+  const s = state({ gates: false, waiting: waits, questions: { ...page, open: 0, ready: false, topics: [] } })
+  expect(attentionOf([project], { p: s })).toEqual([])
+})
+
+it('a CLI from before the question page: its waits count as old questions, so the project keeps its signal', () => {
+  const s = state({ gates: false, waiting: waits })
+  const q = questionsOf(s)
+  expect(q).toMatchObject({ count: 2, old: true, ready: false, page: null })
+  expect(questionLabel(q)).toBe('2 old questions')
+  expect(attentionOf([project], { p: s }).map((r) => [r.id, r.title, r.old])).toEqual([['p:questions', '2 old questions', true]])
+})
+
+it('an agent that waits in its terminal still awaits you', () => {
+  const s = state({ gates: false, agent: 'blocked', panes: [{ id: '1', title: 'claude', state: 'blocked', agent: 'claude', message: 'Allow the push?' }] })
+  expect(attentionOf([project], { p: s }).map((r) => [r.kind, r.title])).toEqual([['blocked', 'Allow the push?']])
+  expect(waitsOnYou(project, s)).toBe(1)
 })
 
 it('a plan review and a ready feature do not count as awaiting you', () => {

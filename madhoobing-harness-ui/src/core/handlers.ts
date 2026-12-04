@@ -132,8 +132,11 @@ export function handlers(): Record<string, Handler> {
 
     'plans:list': async (id: string) => factoryApi.listPlans((await project(id)).path),
     'plans:read': async (id: string, relPath: string) => factoryApi.readPlan((await project(id)).path, relPath),
+    // A send of the question page also runs `factory questions --apply`, in every host.
     'plans:submit': async (id: string, relPath: string, payload: import('../shared/types.js').PlanSubmitPayload) =>
-      factoryApi.submitPlanReview((await project(id)).path, relPath, payload),
+      factoryApi.sendPlanReview((await project(id)).path, relPath, payload),
+    // `factory questions` writes the question page fresh before the Review tab opens it.
+    'questions:write': async (id: string) => factoryApi.writeQuestions((await project(id)).path),
 
     'git:status': async (id: string) => git.status((await project(id)).path),
     'git:diff': async (id: string, rel: string, staged: boolean) => git.diff((await project(id)).path, rel, staged),

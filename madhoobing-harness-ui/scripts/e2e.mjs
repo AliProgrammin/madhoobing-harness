@@ -111,15 +111,12 @@ check('a lane reads its board off disk', /\d+ done/.test(laneText), laneText.spl
 const noScroll = await page.evaluate(() => document.body.scrollHeight <= window.innerHeight + 1)
 check('the dashboard fits one screen', noScroll)
 
-// The two numbers count different things - the stat counts projects, the queue counts the
-// items inside them - so they agree when neither can be true without the other.
+// The list of lines is gone: what waits on you is a chip on the card of its project.
+check('the dashboard has no Needs you list', (await page.locator('.box-attn').count()) === 0 && !(await page.locator('.dash').innerText()).includes('Needs you'))
+// The stat counts projects, and each project that waits on you has a chip that says so.
 const waiting = Number((await page.locator('.stat', { hasText: 'Waiting on you' }).innerText()).match(/\d+/)?.[0])
-const queue = Number(await page.locator('.box-attn .count').innerText())
-check(
-  'waiting-on-you agrees with the queue',
-  (waiting > 0) === (queue > 0) && queue >= waiting,
-  `${waiting} project(s), ${queue} item(s)`,
-)
+const waitingLanes = await page.locator('.lane:has(.lane-need [data-wait])').count()
+check('waiting-on-you agrees with the cards', waiting === waitingLanes, `${waiting} project(s), ${waitingLanes} card(s)`)
 
 /* ── the other two dashboard views ─────────────────────────────────────── */
 await page.click('[aria-pressed][data-view="table"], .seg button:has-text("Table")')
@@ -170,7 +167,7 @@ await shot('07-artifacts')
 // The list is the default layout: one row per file under its group heading.
 const arts = await page.locator('.arts-split .tnode:not(.agroup)').count()
 check('artifacts are found on disk', arts > 0, `${arts} artifacts`)
-check('no ticket queue in the artifacts panel', (await page.locator('.panel .attn-card').count()) === 0)
+check('no wait card in the artifacts panel', (await page.locator('.panel .attn-card').count()) === 0)
 
 /* ── files ─────────────────────────────────────────────────────────────── */
 await page.click('.tab:has-text("Files")')

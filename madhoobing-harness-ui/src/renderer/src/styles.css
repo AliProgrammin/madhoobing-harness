@@ -127,19 +127,18 @@ svg{display:block;flex:none}
 .scroll::-webkit-scrollbar-thumb:hover{background:var(--text-3);background-clip:content-box}
 
 /* ── dashboard ───────────────────────────────────────────
-   Locked to the viewport. Two boxes across the top, projects
+   Locked to the viewport. The numbers across the top, projects
    filling everything under them. Only a box scrolls, never
    the page - so nothing you looked at moves out of reach.  */
 .dash{
   flex:1;min-height:0;display:grid;gap:12px;padding:13px 14px;
-  grid-template-columns:minmax(320px,0.85fr) minmax(0,1.15fr);
-  grid-template-areas:"now attn" "proj proj";
+  grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"now" "proj";
   grid-template-rows:auto minmax(0,1fr);
 }
 .box-now{grid-area:now}
-/* The queue is capped and scrolls inside, so a long one cannot push Projects off the
-   screen. The header, and its count, stay put. */
-.box-attn{grid-area:attn;max-height:296px}
+/* With the whole width, the four numbers sit in one row. */
+.box-now .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
 /* Hugs its content when there are few projects, fills and scrolls when there are many.
    An empty bordered box stretched down the screen reads as something missing. */
 .box-proj{grid-area:proj;align-self:start;max-height:100%}
@@ -154,18 +153,10 @@ svg{display:block;flex:none}
 }
 .box-head .rule{flex:1;height:1px;background:var(--line-soft);margin:0 2px}
 .box-in{padding:11px 12px;min-height:0}
-.box-attn .box-in{padding-right:10px}
 .count{
   font:600 11px/1 var(--f-mono);padding:3px 6px;border-radius:var(--r-sm);
   background:var(--track);color:var(--text-3);
 }
-.count.hot{background:#FFB0201F;color:var(--wait)}
-.clear{display:flex;align-items:center;gap:11px;padding:10px 2px;color:var(--text-2)}
-.clear-glyph{
-  width:32px;height:32px;border-radius:10px;flex:none;display:grid;place-items:center;
-  background:#17C4A01F;color:var(--work);
-}
-.clear b{font-weight:600;font-size:13px;color:var(--text);display:block}
 
 .eyebrow{
   font:600 10.5px/1 var(--f-mono);letter-spacing:.09em;text-transform:uppercase;
@@ -173,8 +164,6 @@ svg{display:block;flex:none}
 }
 .eyebrow .rule{flex:1;height:1px;background:var(--line-soft)}
 
-/* attention: the queue that makes you open the app */
-.attn{display:flex;flex-direction:column;gap:8px}
 .attn-card{
   display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:var(--r-lg);
   background:var(--surface);border:1px solid var(--line);
@@ -193,14 +182,11 @@ svg{display:block;flex:none}
 .attn-meta{font-size:12px;color:var(--text-3);display:flex;align-items:center;gap:7px;margin-top:2px}
 .attn-actions{display:flex;gap:6px;flex:none}
 .attn-meta-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* The question that a notification opened, on top of the project panel. */
+/* The wait that a notification opened, on top of the project panel. */
 .pj-asked{flex:none;margin:10px 12px 0}
 .pj-asked:hover{transform:none}
-/* A feature ready to try is news, not a wait. */
-.attn-ready::before{background:var(--work)}
-.attn-ready .attn-icon{background:#17C4A01F;color:var(--work)}
 
-/* stats: two by two, so the box stays the height of the queue beside it */
+/* stats: two by two where the width is small */
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .stat{
   padding:10px 11px;border-radius:var(--r-md);background:var(--sunken);
@@ -245,8 +231,8 @@ svg{display:block;flex:none}
 .lane:hover{border-color:var(--accent-line);box-shadow:var(--shadow)}
 .lane[data-open="true"]{border-color:var(--accent-line)}
 .lane-head{
-  display:grid;grid-template-columns:15px 200px 92px 1fr 108px 128px 22px;
-  align-items:center;gap:12px;padding:12px 13px;width:100%;text-align:left;
+  display:grid;grid-template-columns:15px 200px 92px minmax(120px,1fr) 108px minmax(128px,auto) 22px;
+  align-items:center;gap:12px;padding:12px 13px;width:100%;text-align:left;cursor:pointer;
 }
 .lane-mark{width:4px;height:26px;border-radius:var(--r-full)}
 .lane-id{min-width:0}
@@ -273,11 +259,22 @@ svg{display:block;flex:none}
 
 .lane-app{font:11.5px/1 var(--f-mono);color:var(--text-3);display:flex;align-items:center;gap:6px}
 .live{width:5px;height:5px;border-radius:var(--r-full);background:var(--work)}
-.lane-need{display:flex;justify-content:flex-end;gap:6px}
+.lane-need{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 .need-pill{
   display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:var(--r-full);
   background:#FFB0201F;color:var(--wait);font:600 11px/1 var(--f-sans);white-space:nowrap;
 }
+/* A chip that opens its own place: a border on hover says it is something to press. */
+.need-btn{border:1px solid transparent;cursor:pointer;transition:border-color var(--dur) var(--ease)}
+.need-btn:hover{border-color:currentColor}
+/* The question count is quiet while the agent continues with other work. When the agent has
+   no more work that it can do with no answer, it takes the accent: the thing to look at. */
+.need-q{background:var(--track);color:var(--text-2)}
+.need-q[data-ready]{background:var(--accent-bg);color:var(--accent);border-color:var(--accent-line)}
+.dot-q{background:var(--accent)}
+.chip-q[data-ready]{border-color:var(--accent);color:var(--accent)}
+/* A feature ready to try is news, not a wait. */
+.need-ready{background:#17C4A01F;color:var(--work)}
 .chev{color:var(--text-3);transition:transform var(--dur) var(--ease)}
 .lane[data-open="true"] .chev{transform:rotate(90deg)}
 
@@ -627,8 +624,10 @@ svg{display:block;flex:none}
 
 @media (max-width:1080px){
   .stats{grid-template-columns:repeat(2,1fr)}
-  .lane-head{grid-template-columns:15px 1fr 90px 22px}
-  .lane-head .lane-bar,.lane-head .lane-app,.lane-head .lane-need{display:none}
+  /* The chips stay: the question count is in no other place on the dashboard. */
+  .lane-head{grid-template-columns:15px 1fr 90px auto 22px}
+  .lane-head .lane-bar,.lane-head .lane-app{display:none}
+  .box-now .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dock{width:340px}
   .board{grid-template-columns:repeat(2,1fr)}
 }
@@ -653,7 +652,7 @@ svg{display:block;flex:none}
   /* The whole page scrolls, box by box, instead of each box inside itself. */
   .dash{display:flex;flex-direction:column;overflow-y:auto}
   .box{flex:none}
-  .box-attn,.box-proj{max-height:none}
+  .box-proj{max-height:none}
   .box-proj .box-head{flex-wrap:wrap}
 
   /* The pane chips scroll inside the dock header; the page never grows sideways for them. */

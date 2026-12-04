@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Attention, Behind, Project, ProjectState, WaitTarget } from '@shared/types'
-import { attentionOf } from '../../shared/attention'
+import { attentionOf, questionsOf } from '../../shared/attention'
 
 export type Tab = 'board' | 'review' | 'artifacts' | 'files' | 'browser'
 export type View = 'lanes' | 'table' | 'board'
@@ -60,6 +60,8 @@ interface State {
   openFile: (rel: string, projectId?: string, line?: number) => Promise<void>
   openReview: (projectId?: string, relPath?: string) => Promise<void>
   openWait: (target: WaitTarget) => Promise<void>
+  /** Write the question page of a project fresh, and open it on the Review tab. */
+  openQuestions: (projectId: string) => Promise<void>
   openInPlannotator: (rel: string, projectId?: string) => Promise<void>
   reviewInPlannotator: (projectId?: string) => Promise<void>
   move: (projectId: string, ticket: string, to: string) => Promise<void>
@@ -204,15 +206,34 @@ export const useStore = create<State>((set, get) => ({
     else set({ tab: 'review' })
   },
 
-  /** Open the view that asked: the Review tab on the plan for a plan review; for each other
-   *  wait, the project with its terminal and the question on top of its panel. */
+  /** Open the view that asked: the Review tab on the plan for a plan review, the question
+   *  page for the questions; for each other wait, the project with its terminal and the wait
+   *  on top of its panel. */
   openWait: async (target) => {
     if (!get().projects.some((p) => p.id === target.projectId)) return
     set({ reveal: target.projectId, palette: false })
     if (target.kind === 'plan') return get().openReview(target.projectId, target.plan)
+    if (target.kind === 'question') return get().openQuestions(target.projectId)
     set({ asked: target.kind === 'finished' || target.kind === 'ready' ? null : target.id })
     if (target.projectId !== get().openId) await get().open(target.projectId, 'board')
     else await get().refresh(target.projectId)
+  },
+
+  /** A CLI from before the question page has no page and no `factory questions`: its old
+   *  questions are on the board. */
+  openQuestions: async (projectId) => {
+    if (!get().projects.some((p) => p.id === projectId)) return
+    set({ asked: null, palette: false })
+    const state = get().states[projectId]
+    const q = questionsOf(state)
+    if (state && q.old) {
+      if (projectId !== get().openId) return get().open(projectId, 'board')
+      return set({ tab: 'board' })
+    }
+    const r = await window.harness.questions.write(projectId)
+    if (!r.ok) get().warn(`The question page was not written fresh: ${r.error}`)
+    const page = r.ok ? r.data : q.page
+    await get().openReview(projectId, page ?? undefined)
   },
 
   /** Open any project file in Interrogator Annotate, following the top-bar browser switch. */
