@@ -22,7 +22,7 @@ function cmdReport(root, positional, flags) {
     ...(waste?.count ? [wasteLine(waste)] : []),
     ...syncReady(root).map(readyLine),
     // F132: each move that the ticket check let through because it was off, since the last report.
-    ...readChanges(root).entries.filter((e) => e && e.kind === "check-off" && e.reported === false).map((e) => `Warning: ${e.behavior}`),
+    ...readChanges(root).entries.filter((e) => e && ["check-off", "warning"].includes(e.kind) && e.reported === false).map((e) => `Warning: ${e.behavior}`),
   ];
   // Mark any unreported entries in .factory/changes.json as reported so the stop hook
   // knows the summary went out, and surface their behavior bullets under Done:.
@@ -65,7 +65,7 @@ function cmdReport(root, positional, flags) {
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, where, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   // F126: an answer of the user is in the feed for the agent. It is not work that is done.
-  const doneChanges = reportedChanges.filter((c) => !["answer", "check-off"].includes(c.kind));
+  const doneChanges = reportedChanges.filter((c) => !["answer", "check-off", "warning"].includes(c.kind));
   if (doneChanges.length) {
     human +=
       "\n\nDone:\n" +
@@ -1083,10 +1083,12 @@ function cmdGoalDone(root, positional, flags = {}) {
   }
   // F135: a complete milestone of this version in the goal holds the goal open while its check
   // fails or has not run. An older milestone gives one warning line.
-  const gates = limit ? [] : readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete).map((m) => ({ m, gate: checkGate(root, m, "goal done") })).filter((g) => g.gate);
+  const gates = readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete).map((m) => ({ m, gate: checkGate(root, m, "goal done") })).filter((g) => g.gate);
   const red = gates.filter((g) => g.gate.refuse);
-  if (red.length) fail("goal-open", `goal done is refused: ${red.map((g) => g.gate.message).join(" ")}`, { command: `${FACTORY} milestone check ${red[0].m.id}` });
-  const checkWarnings = gates.map((g) => g.gate.message);
+  if (red.length && !limit) fail("goal-open", `goal done is refused: ${red.map((g) => g.gate.message).join(" ")}`, { command: `${FACTORY} milestone check ${red[0].m.id}` });
+  // The user's words end the goal, and the report says what the check did not see.
+  for (const g of red) recordWarning(root, `${g.m.id}-check-limit`, `the goal ended on the user's words, and the milestone check of ${g.m.id} did not pass: ${g.gate.message}`);
+  const checkWarnings = gates.map((g) => (g.gate.refuse ? `the user's words end the goal, but ${g.gate.message}` : g.gate.message));
   fs.rmSync(goalAllFile(root, session), { force: true });
   fs.rmSync(path.join(root, HOME, ...GOAL_START), { force: true });
   // The proof request and the mode belong to the goal that ends here.

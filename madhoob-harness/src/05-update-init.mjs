@@ -481,8 +481,11 @@ function wantedHosts(root, flags) {
 function setConfig(root, key, value) {
   const file = path.join(root, PATHS.config);
   const body = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\n*$/, "") : "";
-  const lines = body ? body.split("\n").filter((l) => !l.startsWith(`${key}:`)) : [];
-  const next = [...lines, `${key}: ${value}`].join("\n") + "\n";
+  // The line keeps its place, so that a second key written later does not reorder the file.
+  const lines = body ? body.split("\n") : [];
+  const at = lines.findIndex((l) => l.startsWith(`${key}:`));
+  const kept = lines.filter((l, i) => i === at || !l.startsWith(`${key}:`));
+  const next = (at < 0 ? [...kept, `${key}: ${value}`] : kept.map((l) => (l.startsWith(`${key}:`) ? `${key}: ${value}` : l))).join("\n") + "\n";
   if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === next) return false;
   if (!DRY_RUN) fs.writeFileSync(file, next);
   return true;

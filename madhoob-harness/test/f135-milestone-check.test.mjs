@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CLI, cleanEnv, json, project } from "./_stop-hook-helpers.mjs";
+import { CLI, cleanEnv, gitRepo, json, project } from "./_stop-hook-helpers.mjs";
 
 // The check is a heavy check: each test gets its own heavy lock.
 const lockEnv = () => ({ FACTORY_HEAVY_LOCK_FILE: path.join(fs.mkdtempSync(path.join(os.tmpdir(), "f135-lock-")), "heavy.lock") });
@@ -31,7 +31,7 @@ test("F135: a green test command passes the check, records it in the milestone, 
   assert.deepEqual([r.data.tests.command, r.data.tests.state, r.data.tests.exitCode], ["echo all green", "passed", 0]);
   assert.deepEqual(r.data.brief, []);
   const milestone = fs.readFileSync(path.join(dir, r.data.path), "utf8");
-  assert.match(milestone, /## Milestone check\n\n- \S+ passed: tests passed \(echo all green, exit 0, \d+ s\); brief lines ok\n/);
+  assert.match(milestone, /## Milestone check\n\n- \S+ passed: tests passed \(echo all green, exit 0, \d+ s\); brief lines ok; covered: F001 done; head none\n/);
   assert.equal(json(["milestone", "fold", "M1"], { cwd: dir }).code, 0);
 });
 
@@ -89,6 +89,9 @@ test("F135: each line of the brief that the milestone serves with no done ticket
 const oldMilestone = (dir) => {
   const file = path.join(dir, ".factory/milestones/M1-checkout.md");
   fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^made: .*\n/m, ""));
+  // A project updated by an older path has no checks-from mark: it trusts the made line alone.
+  const config = path.join(dir, ".factory/config");
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace(/^checks-from:.*\n/m, ""));
 };
 
 test("F135: milestone new writes made; an old milestone folds and closes the goal with one warning line, a new one is refused", () => {
@@ -143,4 +146,63 @@ test("F135: a red suite says in one line that the command does not read the list
   tests(dir, "exit 1");
   const r = spawnSync(process.execPath, [CLI, "milestone", "check", "M1"], { cwd: dir, encoding: "utf8", env: cleanEnv(lockEnv()) });
   assert.match(r.stdout, /A red test can stay only when the test command of the project skips it and "## Known red checks" of \.factory\/project\.md names it\. This command does not read that list\./);
+});
+
+test("F135 fix 3: a passed check goes stale when a ticket joins, a ticket changes status, or a product commit lands", () => {
+  const dir = project();
+  const git = gitRepo(dir);
+  board(dir);
+  tests(dir, "true");
+  const r = check(dir);
+  assert.match(r.data.covered, /^F001 done$/);
+  assert.match(r.data.head, /^[0-9a-f]{40}$/);
+  // A board commit (only .factory/) does not make it stale.
+  git("add", "-A");
+  git("commit", "-qm", "board: update");
+  assert.equal(json(["milestone", "fold", "M1"], { cwd: dir }).code, 0, "a fresh pass folds");
+  // A new milestone: the work changes after the check.
+  json(["milestone", "new", "Reports"], { cwd: dir });
+  json(["ticket", "new", "Export", "--milestone", "M2"], { cwd: dir });
+  json(["done", "F002"], { cwd: dir });
+  assert.equal(json(["milestone", "check", "M2"], { cwd: dir, env: lockEnv() }).data.result, "passed");
+  json(["ticket", "new", "Export to csv", "--milestone", "M2"], { cwd: dir });
+  json(["done", "F003"], { cwd: dir });
+  assert.match(json(["milestone", "fold", "M2"], { cwd: dir }).data.error.message, /its last milestone check passed \([^)]+\), but F003 joined the milestone: run it again/);
+  assert.equal(json(["milestone", "check", "M2"], { cwd: dir, env: lockEnv() }).data.result, "passed");
+  fs.writeFileSync(path.join(dir, "app.js"), "console.log(1);\n");
+  git("add", "app.js");
+  git("commit", "-qm", "F003: the export");
+  assert.match(json(["milestone", "fold", "M2"], { cwd: dir }).data.error.message, /1 commit changed the product after the check/);
+});
+
+test("F135 fix 3: a ticket of the milestone that changes status after the check makes it stale", () => {
+  const dir = project();
+  board(dir);
+  json(["ticket", "new", "Nice to have", "--milestone", "M1"], { cwd: dir });
+  json(["milestone", "requires", "M1", "F001"], { cwd: dir });
+  tests(dir, "true");
+  assert.equal(check(dir).data.covered, "F001 done, F002 todo");
+  json(["start", "F002"], { cwd: dir });
+  assert.match(json(["milestone", "fold", "M1"], { cwd: dir }).data.error.message, /F002 moved from todo to in-progress/);
+});
+
+test("F135 fix 4: a milestone above the checks-from mark is new, with or without made", () => {
+  const dir = project();
+  board(dir);
+  const file = path.join(dir, ".factory/milestones/M1-checkout.md");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^made: .*\n/m, ""));
+  assert.equal(json(["milestone", "fold", "M1"], { cwd: dir }).data.error.code, "milestone-check");
+});
+
+test("F135 fix 6: goal done --limit ends the goal while a check is red, with one warning line that the report shows", () => {
+  const dir = project();
+  board(dir);
+  tests(dir, "exit 1");
+  check(dir);
+  json(["goal", "continue"], { cwd: dir });
+  const r = json(["goal", "done", "the checkout", "--limit", "the user said stop now"], { cwd: dir });
+  assert.equal(r.code, 0);
+  assert.match(r.data.warnings[0], /^the user's words end the goal, but M1 cannot close the goal: its last milestone check failed/);
+  const report = json(["report", "a checkout", "Card payment works"], { cwd: dir }).data;
+  assert.match(report.text, /- Warning: the goal ended on the user's words, and the milestone check of M1 did not pass: /);
 });

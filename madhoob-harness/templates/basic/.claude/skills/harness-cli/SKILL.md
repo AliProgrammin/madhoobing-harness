@@ -55,7 +55,8 @@ passes. It asks one time what code can go: delete it, then `./factory milestone 
 "<what you deleted>"`.
 
 In the known mode (`./factory goal mode known`), a normal-risk ticket needs its green checks only.
-The one review of the milestone comes at the milestone check. Give each scope a budget with
+The one review of the milestone comes at the milestone check: it does not pass until you record
+it with `./factory milestone check <id> --reviewed "<what you reviewed and what you found>"`. Give each scope a budget with
 `./factory milestone budget <id> 4h`. When the work passes it, `next` says so: record the rest with
 `./factory ticket later <id> "<why>"` and continue with the next scope.
 

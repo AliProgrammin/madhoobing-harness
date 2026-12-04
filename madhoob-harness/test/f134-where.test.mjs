@@ -26,7 +26,7 @@ test("F134: status and report start with 3 lines, and status --json has the same
   const dir = project();
   // An old project with no part and no brief still answers.
   const old = json(["status"], { cwd: dir }).data.where;
-  assert.deepEqual(old, { finished: true, goal: "", linesWork: null, linesTotal: null, open: [], left: "Nothing is left.", expired: [] });
+  assert.deepEqual(old, { finished: true, goal: "", linesWork: null, linesTotal: null, open: [], left: "Nothing is left.", expired: [], forYou: 0, agentOpen: 0 });
   setPart(dir, "Where to open it", ["- staging: https://staging.example.com", "- production: https://example.com"]);
   json(["milestone", "new", "Checkout"], { cwd: dir });
   json(["brief", "set", "Pay with a card\nGet a receipt"], { cwd: dir });
@@ -37,7 +37,7 @@ test("F134: status and report start with 3 lines, and status --json has the same
   assert.deepEqual(where, {
     finished: false, goal: "M1 Checkout", linesWork: 1, linesTotal: 2,
     open: [{ env: "staging", url: "https://staging.example.com" }, { env: "production", url: "https://example.com" }],
-    left: "1 open ticket: Receipt mail.", expired: [],
+    left: "1 open ticket: Receipt mail.", expired: [], forYou: 0, agentOpen: 1,
   });
   const lines = text(dir, ["status"]).split("\n");
   assert.deepEqual(lines.slice(0, 4), [
@@ -78,4 +78,20 @@ test("F134: a check that passes the time limit of 20 seconds is unknown", { time
   const began = Date.now();
   assert.equal(json(["access", "check"], { cwd: dir }).data.access[0].state, "unknown");
   assert.ok(Date.now() - began < 28_000);
+});
+
+test("F134 fix 2 and 11: a ticket in progress or one that a person owns is never Finished: yes", () => {
+  const dir = project();
+  json(["ticket", "new", "A user can refund"], { cwd: dir });
+  json(["ticket", "own", "F001", "ali"], { cwd: dir });
+  const theirs = json(["status"], { cwd: dir }).data.where;
+  assert.equal(theirs.finished, false);
+  assert.equal(theirs.left, "1 ticket waits for you: A user can refund (ali).");
+  assert.match(text(dir, ["status"]), /\n {2}Finished: no - 1 ticket waits for you\n {2}Open it: .*\n {2}Left: 1 ticket waits for you: A user can refund \(ali\)\.\n/);
+  json(["ticket", "own", "F001", "--clear"], { cwd: dir });
+  json(["start", "F001"], { cwd: dir, env: { CLAUDE_CODE_SESSION_ID: "s-live" } });
+  json(["ticket", "later", "F001", "not now"], { cwd: dir });
+  const running = json(["status"], { cwd: dir }).data.where;
+  assert.equal(running.finished, false);
+  assert.equal(running.left, "1 open ticket: A user can refund.");
 });

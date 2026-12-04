@@ -18,7 +18,6 @@ const GUIDE_FIX = new Map([
 const PROOF_KINDS = ["screenshot", "video"];
 const PROOF_IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 const PROOF_VIDEO = /\.(mp4|webm|mov|m4v|mkv)$/i;
-const NO_SCREEN = /^No screen:[ \t]*\S/m;
 
 /** The body that `ticket new` writes, with the guide text in each part. */
 function newTicketBody(typeKey) {
@@ -84,9 +83,109 @@ function unclearParts(root, ticket) {
     found.push({ what: "an empty How to try it", message: `"How to try it" is empty. Write a part "## How to try it": a link or a screen name, then numbered steps.` });
   }
   for (const e of readEvidence(root, ticket)) {
-    if (!fs.existsSync(path.join(root, e.path))) found.push({ what: `the lost proof file ${e.path}`, message: `the proof file ${e.path} is not on the disk. Put the file there, or remove its line from "## Evidence".` });
+    if (!insideRoot(e.path)) found.push({ what: `the proof file ${e.path} outside the project`, message: `the proof file ${e.path} is outside the project. Copy it into ${PATHS.artifacts} and list that path in "## Evidence".` });
+    else if (!locateFile(root, e.path)) found.push({ what: `the lost proof file ${e.path}`, message: `the proof file ${e.path} is not on the disk, in this checkout or in another checkout of the repository. Put the file there, or remove its line from "## Evidence".` });
   }
   return found;
+}
+
+// ─────────────────────────────────────────── which items the checks hold (fix round 1)
+
+// `made:` is information, not the gate: an agent can delete the line. factory create, init and
+// update write one mark in .factory/config, one time: the highest id of each letter at that moment.
+// A ticket or a milestone with a higher id is new, with or without `made:`. A project with no mark
+// (updated by an older path) trusts `made:` alone.
+const CHECKS_FROM = "checks-from";
+
+function markChecksFrom(dir) {
+  if (DRY_RUN || readConfig(dir)[CHECKS_FROM]) return;
+  const top = { F: 0, B: 0, C: 0, M: 0 };
+  const ids = [...readTickets(dir).map((t) => t.id), ...archivedTicketIds(dir), ...readMilestones(dir).map((m) => m.id)];
+  for (const id of ids) {
+    const m = String(id).match(/^([FBCM])(\d+)$/i);
+    if (m) top[m[1].toUpperCase()] = Math.max(top[m[1].toUpperCase()], Number(m[2]));
+  }
+  setConfig(dir, CHECKS_FROM, `F${String(top.F).padStart(3, "0")} B${String(top.B).padStart(3, "0")} C${String(top.C).padStart(3, "0")} M${top.M}`);
+}
+
+/** True when the checks hold this ticket or milestone: it has `made:`, or its id is above the mark. */
+function isNewItem(root, item) {
+  if (item.made) return true;
+  const raw = readConfig(root)[CHECKS_FROM];
+  const m = String(item.id || "").match(/^([A-Z])(\d+)$/i);
+  if (!raw || !m) return false;
+  const mark = new RegExp(`\\b${m[1].toUpperCase()}(\\d+)\\b`, "i").exec(raw);
+  return Number(m[2]) > (mark ? Number(mark[1]) : 0);
+}
+
+// ─────────────────────────────────────────── where a proof file is (fix round 1)
+
+/** A path relative to the project root that stays inside it. */
+const insideRoot = (rel) => {
+  const r = path.posix.normalize(String(rel || "").replace(/\\/g, "/"));
+  return Boolean(r) && !path.isAbsolute(r) && r !== ".." && !r.startsWith("../");
+};
+
+// Git ignores the images and videos under .factory/, so a proof file lives in the checkout that
+// made it. Each other checkout of the repository counts: the main one and every worktree.
+const CHECKOUTS = new Map();
+function checkouts(root) {
+  if (CHECKOUTS.has(root)) return CHECKOUTS.get(root);
+  const list = [root];
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 5_000 });
+  const prefix = git("rev-parse", "--show-prefix");
+  const trees = git("worktree", "list", "--porcelain");
+  if (prefix.status === 0 && trees.status === 0) {
+    for (const line of trees.stdout.split("\n")) {
+      const m = line.match(/^worktree (.+)$/);
+      if (m) list.push(path.join(m[1], prefix.stdout.trim()));
+    }
+  }
+  const seen = new Set();
+  const out = list.filter((dir) => {
+    let key = dir;
+    try {
+      key = fs.realpathSync(dir);
+    } catch {
+      return false;
+    }
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  CHECKOUTS.set(root, out);
+  return out;
+}
+
+/** The checkout that holds a proof file, or null. */
+function locateFile(root, rel) {
+  if (!insideRoot(rel)) return null;
+  return checkouts(root).find((dir) => {
+    try {
+      return fs.statSync(path.join(dir, rel)).isFile();
+    } catch {
+      return false;
+    }
+  }) || null;
+}
+
+/** image, video, empty or other, from the first bytes of a file. */
+function contentKind(file) {
+  let head;
+  try {
+    const fd = fs.openSync(file, "r");
+    head = Buffer.alloc(16);
+    const n = fs.readSync(fd, head, 0, 16, 0);
+    fs.closeSync(fd);
+    head = head.subarray(0, n);
+  } catch {
+    return "other";
+  }
+  if (!head.length) return "empty";
+  const at = (i, s) => head.subarray(i, i + s.length).toString("latin1") === s;
+  if (at(0, "\x89PNG") || (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) || at(0, "GIF8") || (at(0, "RIFF") && at(8, "WEBP"))) return "image";
+  if ((head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) || ["ftyp", "moov", "mdat", "wide", "free"].some((box) => at(4, box))) return "video";
+  return "other";
 }
 
 /** What is missing, said once for each kind: "guide text in Goal, Done when; an empty How to try it". */
@@ -105,27 +204,46 @@ function recordCheckOff(root, ticket, missing) {
   return behavior;
 }
 
+/** A warning for the user in the changes log, which the report shows: a goal that ended on the
+ *  user's words while a milestone check was red or missing. The caller holds no lock. */
+function recordWarning(root, id, behavior) {
+  withBoardLock(root, () => {
+    const data = readChanges(root);
+    data.entries = [{ id, kind: "warning", title: "", behavior: redact(root, behavior), where: "not live yet", status: "built", date: today(), at: new Date().toISOString(), reported: false, session: "" }, ...data.entries.filter((e) => e?.id !== id)];
+    writeChanges(root, data);
+  });
+}
+
 /** The moves with the ticket check off since the last report. */
 const checksOffCount = (root) => readChanges(root).entries.filter((e) => e && e.kind === "check-off" && e.reported === false).length;
 
 /** The image and video files that prove a ticket: its evidence, and the artifacts that carry its id. */
 function proofFiles(root, ticket) {
-  const listed = readEvidence(root, ticket);
+  const listed = readEvidence(root, ticket).filter((e) => insideRoot(e.path));
   const named = artifactsNaming(root, ticket.id).filter((rel) => !listed.some((e) => e.path === rel)).map((rel) => ({ path: rel, note: "" }));
-  return [...listed, ...named].map((e) => ({
-    path: e.path,
-    kind: PROOF_IMAGE.test(e.path) ? "image" : PROOF_VIDEO.test(e.path) ? "video" : "other",
-    exists: fs.existsSync(path.join(root, e.path)),
-    shows: e.note || "",
-  }));
+  return [...listed, ...named].map((e) => {
+    const where = locateFile(root, e.path);
+    const content = where ? contentKind(path.join(where, e.path)) : "";
+    return {
+      path: e.path,
+      // The first bytes decide; a file that is not on the disk keeps the kind of its name.
+      kind: where ? (["image", "video"].includes(content) ? content : "other") : PROOF_IMAGE.test(e.path) ? "image" : PROOF_VIDEO.test(e.path) ? "video" : "other",
+      exists: Boolean(where),
+      shows: e.note || "",
+      ...(where && where !== root ? { checkout: where } : {}),
+    };
+  });
 }
+
+/** "No screen: <why>" counts with a reason of one word or more, outside an HTML comment. */
+const saysNoScreen = (text) => /^No screen:[ \t]*[^\n]*[A-Za-z]{3}/m.test(text.replace(/<!--[\s\S]*?-->/g, ""));
 
 /** F133: why a ticket with a proof request cannot move to done yet, or "". */
 function proofMissing(root, ticket) {
-  if (!ticket.proof || NO_SCREEN.test(ticketText(root, ticket))) return "";
+  if (!ticket.proof || saysNoScreen(ticketText(root, ticket))) return "";
   const kind = ticket.proof === "video" ? "video" : "image";
   if (proofFiles(root, ticket).some((f) => f.exists && f.kind === kind)) return "";
-  return `the user asked for a ${ticket.proof} of this ticket, and no ${kind} file of it is on the disk. ` +
+  return `the user asked for a ${ticket.proof} of this ticket, and no ${kind} file of it is on the disk: the first bytes of the file must be those of ${kind === "video" ? "an mp4, mov or webm video" : "a png, jpg, gif or webp image"}, inside the project, in this checkout or another checkout of the repository. ` +
     `Record one with the steps of "How to try it" (the browser-qa skill), then ${FACTORY} ticket evidence ${ticket.id} <path> "<what it shows, and on which environment>". ` +
     `A ticket with no screen says so in one line of the ticket: "No screen: <why>".`;
 }
@@ -140,15 +258,18 @@ function ownerCheck(root, ticket, status) {
   const off = process.env.FACTORY_TICKET_CHECK === "off";
   const unclear = unclearParts(root, ticket);
   const proof = status === "done" ? proofMissing(root, ticket) : "";
-  if (off && ticket.made && unclear.length) {
+  const fresh = isNewItem(root, ticket);
+  // A proof file that git ignores can be in another checkout of the repository: say where.
+  const elsewhere = proofFiles(root, ticket).filter((f) => f.checkout).map((f) => `the proof file ${f.path} is in the checkout ${f.checkout}, not in this one.`);
+  if (off && fresh && unclear.length) {
     if (proof) fail("ticket-unclear", `${ticket.id} cannot move to ${status}: ${proof} Then run the move again.`, { command: `${FACTORY} show ${ticket.id} --short` });
-    return [`${recordCheckOff(root, ticket, missingWords(unclear))}. The user reads this line in the report.`];
+    return [`${recordCheckOff(root, ticket, missingWords(unclear))}. The user reads this line in the report.`, ...elsewhere];
   }
-  const refused = [...(ticket.made ? unclear.map((u) => u.message) : []), ...(proof ? [proof] : [])];
+  const refused = [...(fresh ? unclear.map((u) => u.message) : []), ...(proof ? [proof] : [])];
   if (refused.length) {
     fail("ticket-unclear", `${ticket.id} cannot move to ${status}: ${refused.join(" ")} Then run the move again.`, { command: `${FACTORY} show ${ticket.id} --short` });
   }
-  return ticket.made || off ? [] : unclear.map((u) => `${ticket.id} is an old ticket, so it moves. ${u.message}`);
+  return [...(fresh || off ? [] : unclear.map((u) => `${ticket.id} is an old ticket, so it moves. ${u.message}`)), ...elsewhere];
 }
 
 // A title in product words says what a person can do. A file name, a code or an id says nothing
@@ -255,6 +376,11 @@ function writeGoalState(root, patch) {
 /** steps or known. A project with no recorded mode works in steps. */
 const goalMode = (root) => (readGoalState(root).mode === "known" ? "known" : "steps");
 
+/** The one line that next and done say in the known mode. The agreement names a review for each
+ *  normal-risk ticket, and it cannot change: this line replaces that review for this goal. */
+const knownModeLine = (milestone) =>
+  `Known mode: a normal-risk ticket needs its green checks only. For this goal, this replaces the review for each ticket that the agreement names. The one review comes at ${FACTORY} milestone check ${milestone || "<milestone>"}. High risk keeps its blind verification.`;
+
 /** factory goal proof screenshot|video|none: each open ticket of the goal with a screen, and each
  *  ticket that ticket new writes in this goal. */
 function cmdGoalProof(root, positional) {
@@ -267,7 +393,7 @@ function cmdGoalProof(root, positional) {
     const set = [];
     const noScreen = [];
     for (const t of open) {
-      if (NO_SCREEN.test(ticketText(root, t))) {
+      if (saysNoScreen(ticketText(root, t))) {
         noScreen.push(t.id);
         continue;
       }
@@ -368,13 +494,18 @@ function cmdAccess(root, positional) {
 
 /** The 3 first lines of status and report: finished or not, where to open it, what is left. */
 function whereStanding(root, tickets) {
-  const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status) && t.owner === AGENT_OWNER && !t.later && !t.parked);
+  // Work in progress is never "not for now": a Later or parked mark does not hide it.
+  const running = (t) => t.status === "in-progress" || t.status === "in-review";
+  const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status) && t.owner === AGENT_OWNER && (running(t) || (!t.later && !t.parked)));
+  // A ticket that a person owns is work left too: it waits for the user or the team.
+  const theirs = tickets.filter((t) => OPEN_STATUSES.includes(t.status) && t.owner !== AGENT_OWNER);
   const waits = open.filter((t) => t.waitingOn);
   const brief = readBrief(root);
   const lines = brief ? briefCoverage(brief, tickets, root) : null;
   const linesTotal = lines ? lines.length : null;
   const linesWork = lines ? lines.filter((l) => l.done > 0 && l.done === l.tickets).length : null;
-  const finished = !open.length && (linesTotal === null || linesWork === linesTotal);
+  const finished = !open.length && !theirs.length && (linesTotal === null || linesWork === linesTotal);
+  const forYou = `${plural(theirs.length, "ticket")} ${theirs.length === 1 ? "waits" : "wait"} for you: ${theirs.slice(0, 3).map((t) => `${t.title || t.id} (${t.owner})`).join("; ")}${theirs.length > 3 ? `; and ${theirs.length - 3} more` : ""}.`;
   const milestones = readMilestones(root);
   const active = milestones.filter((m) => open.some((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase()));
   const last = [...milestones].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).pop();
@@ -383,16 +514,19 @@ function whereStanding(root, tickets) {
   const names = open.slice(0, 3).map((t) => t.title || t.id).join("; ");
   const left = finished
     ? "Nothing is left."
-    : (open.length ? `${plural(open.length, "open ticket")}${waits.length ? `, ${waits.length} ${waits.length === 1 ? "waits" : "wait"} on the user` : ""}: ${names}${open.length > 3 ? `; and ${open.length - 3} more` : ""}.` : "") +
-      (noTicket ? `${open.length ? " " : ""}${plural(noTicket, "line")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "") ||
-      `${linesTotal - linesWork} of ${linesTotal} lines of the brief do not work yet.`;
+    : [
+        open.length ? `${plural(open.length, "open ticket")}${waits.length ? `, ${waits.length} ${waits.length === 1 ? "waits" : "wait"} on the user` : ""}: ${names}${open.length > 3 ? `; and ${open.length - 3} more` : ""}.` : "",
+        theirs.length ? forYou : "",
+        noTicket ? `${plural(noTicket, "line")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "",
+      ].filter(Boolean).join(" ") || `${linesTotal - linesWork} of ${linesTotal} lines of the brief do not work yet.`;
   const expired = accessList(root).filter((l) => l.state === "expired").map((l) => l.name);
-  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired };
+  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length };
 }
 
 function whereLines(where) {
+  const state = where.finished ? "yes" : !where.agentOpen && where.forYou ? `no - ${plural(where.forYou, "ticket")} ${where.forYou === 1 ? "waits" : "wait"} for you` : "no";
   return [
-    `Finished: ${where.finished ? "yes" : "no"}${where.linesTotal !== null ? ` - ${where.linesWork} of ${where.linesTotal} lines of the brief work` : ""}${where.goal ? `. Goal: ${where.goal}` : ""}`,
+    `Finished: ${state}${where.linesTotal !== null ? ` - ${where.linesWork} of ${where.linesTotal} lines of the brief work` : ""}${where.goal ? `. Goal: ${where.goal}` : ""}`,
     `Open it: ${where.open.length ? where.open.map((o) => `${o.env} ${o.url}`).join(", ") : `no address yet - write it under "## Where to open it" in ${PROJECT_RULES}`}`,
     `Left: ${where.left}${where.expired.length ? ` Expired login: ${where.expired.join(", ")} - renew it before you leave.` : ""}`,
   ];
@@ -401,7 +535,7 @@ function whereLines(where) {
 // ─────────────────────────────────────────── Later: work that is not for now (F137)
 
 /** factory ticket later <id> "<why>" */
-function cmdTicketLater(root, positional) {
+function cmdTicketLater(root, positional, flags = {}) {
   const [id, ...rest] = positional;
   const why = oneLine(rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
   if (!id || !why) fail("bad-args", `${FACTORY} ticket later <id> "<why it is not for now>"`, { command: "factory help ticket" });
@@ -409,6 +543,9 @@ function cmdTicketLater(root, positional) {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (!OPEN_STATUSES.includes(ticket.status)) fail("not-open", `${ticket.id} is in ${ticket.status}: only open work can wait for later`);
+    // The hold of a live session counts as for a move: --take takes it on purpose.
+    const from = guardHeld(root, ticket, flags);
+    if (from) noteTaken(root, from, ticket.id, `${callerOf(flags) || "a person"} (put in Later)`);
     const since = ticket.later || new Date(attentionNow()).toISOString();
     setField(root, ticket, "later", since);
     setField(root, ticket, "later-why", redact(root, why));
@@ -420,13 +557,14 @@ function cmdTicketLater(root, positional) {
 }
 
 /** factory ticket now <id> */
-function cmdTicketNow(root, positional) {
+function cmdTicketNow(root, positional, flags = {}) {
   const [id] = positional;
   if (!id) fail("bad-args", `${FACTORY} ticket now <id>`, { command: "factory help ticket" });
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (!ticket.later) fail("not-later", `${ticket.id} is not in Later`, { command: `${FACTORY} status` });
+    guardHeld(root, ticket, flags);
     dropFields(root, ticket, (key) => key === "later" || key === "later-why");
     out({ status: "ok", command: "ticket now", item: ticket.id, path: ticket.path }, `${ticket.id} is work of now again: next can give it`);
   });
@@ -434,13 +572,15 @@ function cmdTicketNow(root, positional) {
 
 /** The Later list of status: the Later tickets, then the parked tickets and questions. */
 function laterList(root, tickets) {
+  // A ticket shows one time: a parked ticket with a Later mark is parked, with its Later reason.
   const later = tickets
-    .filter((t) => OPEN_STATUSES.includes(t.status) && t.later)
+    .filter((t) => OPEN_STATUSES.includes(t.status) && t.later && !t.parked)
     .map((t) => ({ item: t.id, title: t.title, why: t.laterWhy, since: t.later, kind: "later", question: null, blocker: null }));
+  const laterWhy = new Map(tickets.filter((t) => t.later).map((t) => [t.id, t.laterWhy]));
   const parked = parkedList(root).map((p) => ({
     item: p.item,
     title: p.title,
-    why: p.blocker ? `${p.blocker} is not available yet` : "the user said not yet",
+    why: laterWhy.get(p.item) || (p.blocker ? `${p.blocker} is not available yet` : "the user said not yet"),
     since: p.since,
     kind: "parked",
     question: p.question,
@@ -503,8 +643,9 @@ function stalledSessions(root, tickets) {
     if (age === null || age < STALLED_MS) continue;
     const lastLife = Date.now() - age;
     const stop = lastAllowedStop(root, session);
-    // The stop check runs after the last command of the turn, so a normal stop is at or after it.
-    if (stop !== null && stop >= lastLife - 2_000) continue;
+    // The stop check runs after the last command of the turn, so a normal stop is at or after it. A
+    // parallel stop hook can write a heartbeat a few seconds after the mark: 30 seconds of slack.
+    if (stop !== null && stop >= lastLife - 30_000) continue;
     const host = ids.map((id) => readClaim(root, id)?.host).find((h) => h && h !== "unknown") || "unknown";
     found.push({ session, host, since: new Date(lastLife).toISOString(), minutes: Math.floor(age / 60_000), tickets: ids });
   }

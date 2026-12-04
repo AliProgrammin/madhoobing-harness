@@ -59,3 +59,25 @@ test("F137: the dream skill lists each Later item older than 30 days as one grou
   assert.match(skill, /- \[ \] Keep all/);
   assert.match(skill, /- \[ \] Cancel all/);
 });
+
+test("F137 fix 2: ticket later respects the hold of a live session as a move does", () => {
+  const dir = project();
+  json(["ticket", "new", "Search"], { cwd: dir });
+  json(["start", "F001"], { cwd: dir, env: { FACTORY_SESSION: "other-live" } });
+  const refused = json(["ticket", "later", "F001", "not now"], { cwd: dir, env: { FACTORY_SESSION: "me" } });
+  assert.equal(refused.code, 2);
+  assert.equal(refused.data.error.code, "held");
+  assert.match(refused.data.error.message, /^F001 is held by session other-live/);
+  assert.equal(json(["ticket", "later", "F001", "not now", "--take"], { cwd: dir, env: { FACTORY_SESSION: "me" } }).code, 0);
+  assert.equal(json(["ticket", "later", "F001", "again"], { cwd: dir, env: { FACTORY_SESSION: "other-live" } }).code, 0, "the holder itself may");
+});
+
+test("F137 fix 9: a parked ticket with a Later mark shows one time, as parked, with its Later reason", () => {
+  const dir = project();
+  json(["ticket", "new", "Pay"], { cwd: dir });
+  json(["people", "set", "Finance", "card provider", "--state", "not-yet"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which provider? - default: none", "--needs", "people", "--yes", "Stripe", "--blocker", "Finance"], { cwd: dir });
+  json(["ticket", "later", "F001", "after the launch"], { cwd: dir });
+  const later = json(["status"], { cwd: dir }).data.later;
+  assert.deepEqual(later.map((l) => [l.item, l.kind, l.why]), [["F001", "parked", "after the launch"]]);
+});

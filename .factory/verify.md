@@ -83,7 +83,7 @@ When a user-facing ticket is done, add or correct its entry.
 ### A screenshot or a video when the user asks (F133)
 - Get to it: `./factory ticket proof <id> screenshot|video|none`, or `./factory goal proof ...` after the proof question of grilling.
 - Use it: record the file with the steps of "How to try it" (browser-qa), name it with the id under `.factory/artifacts/`. The move to done refuses the ticket until the file is on the disk.
-- Traps: a ticket with no screen needs the line "No screen: <why>". A screenshot request needs an image, a video request a video.
+- Traps: a ticket with no screen needs the line "No screen: <why>". A screenshot request needs an image, a video request a video. The first bytes decide, the file must be inside the project, and a file that git ignores counts in any checkout of the repository.
 
 ### Where are we, and logins that expired (F134)
 - Get to it: `./factory status`, `./factory report`, `./factory access check`.
@@ -93,7 +93,7 @@ When a user-facing ticket is done, add or correct its entry.
 ### The milestone check (F135)
 - Get to it: `./factory milestone check <id>`.
 - Use it: it runs the command after `- Tests:` in `.factory/project.md` and lists the brief lines of the milestone with no done ticket or no proof. `milestone fold` waits until it passes.
-- Traps: only a milestone with `made:` (from `milestone new` of this version) holds fold and goal done; an older one gives a warning line. With no test command, a new milestone fails until the rules have one or `--no-tests "<why>"` records the reason. A run past `--limit` says timed out.
+- Traps: a milestone with `made:` or an id above `checks-from:` in `.factory/config` holds fold and goal done; an older one gives a warning line. A passed check goes stale when a ticket joins or moves, or a product commit lands. In the known mode the check needs `--reviewed "<text>"`. With no test command, a new milestone fails until the rules have one or `--no-tests "<why>"` records the reason. A run past `--limit` says timed out.
 
 ### The known mode and the budget of a scope (F136)
 - Get to it: `./factory goal mode known`, `./factory milestone budget <id> 4h`.

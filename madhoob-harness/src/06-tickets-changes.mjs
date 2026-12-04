@@ -571,7 +571,7 @@ function readChanges(root) {
 }
 
 /** One line of the feed. An answer of the user reads "Answer for <item>: <answer>". */
-const changeLine = (e) => (e.kind === "check-off" ? `- ${e.behavior} (${e.date})` : e.kind === "answer" ? `- ${e.behavior}${e.question ? ` (question: ${e.question})` : ""} (${e.date})` : `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
+const changeLine = (e) => (["check-off", "warning"].includes(e.kind) ? `- ${e.behavior} (${e.date})` : e.kind === "answer" ? `- ${e.behavior}${e.question ? ` (question: ${e.question})` : ""} (${e.date})` : `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
 
 function renderChangesMd(entries) {
   const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
@@ -579,7 +579,7 @@ function renderChangesMd(entries) {
     ? entries.map(changeLine)
     : ["- (no changes recorded yet)"];
   // F126: an answer of the user is news for the agent, not a feature.
-  const rows = entries.filter((e) => !["answer", "check-off"].includes(e.kind)).map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
+  const rows = entries.filter((e) => !["answer", "check-off", "warning"].includes(e.kind)).map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
   return [
     "# Changes",
     "",
@@ -657,7 +657,7 @@ function cmdChanges(root, flags = {}) {
     : flags["mark-reported"]
       ? marked
       : entries.filter((e) => e && e.reported === false);
-  const features = entries.filter((e) => e && !["answer", "check-off"].includes(e.kind));
+  const features = entries.filter((e) => e && !["answer", "check-off", "warning"].includes(e.kind));
   const currentState = (flags.all ? features : features.slice(0, 10)).map((e) => ({
     id: e.id,
     title: e.title,
@@ -1028,6 +1028,12 @@ function moveTicket(root, ticket, status, session, takenFrom) {
         `${ticket.id} is user-facing and ${PATHS.verify} has no feature map entry for it. Add one under "## Feature map": ` +
         "how a user gets to it, how to use it, and its known traps.";
       human += `\n  warning: ${body.featureMapMissing}`;
+    }
+
+    // F136: the known mode replaces the review for each ticket, for this goal.
+    if (status === "done" && goalMode(root) === "known") {
+      body.knownMode = knownModeLine(ticket.milestone);
+      human += `\n  ${body.knownMode}`;
     }
 
     // The user learns at once that a feature is ready, not at the end of the goal.

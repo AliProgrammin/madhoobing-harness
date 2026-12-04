@@ -94,6 +94,8 @@ test("M3: a next call before 256 KB of tool output still counts as taking work",
 function oldMilestones(dir) {
   const folder = path.join(dir, ".factory/milestones");
   for (const f of fs.readdirSync(folder)) fs.writeFileSync(path.join(folder, f), fs.readFileSync(path.join(folder, f), "utf8").replace(/^made: .*\n/m, ""));
+  const config = path.join(dir, ".factory/config");
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace(/^checks-from:.*\n/m, ""));
 }
 
 test("D108: after continue the goal covers all active milestones, and goal done is refused while work in them is open", () => {

@@ -172,6 +172,7 @@ function installCli(dir, keepTheirs = false) {
   fs.mkdirSync(path.join(dir, HOME), { recursive: true });
   fs.copyFileSync(fileURLToPath(import.meta.url), path.join(dir, PATHS.cli));
   fs.writeFileSync(path.join(dir, PATHS.version), VERSION + "\n");
+  markChecksFrom(dir);
   // Only the harness itself knows where it is. The copy inside a project leaves the record
   // as it found it.
   if (haveTemplates()) {

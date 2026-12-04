@@ -6,6 +6,7 @@
 const CHECK_PART = "Milestone check";
 const DELETE_PART = "Code to delete";
 const NO_TESTS_PART = "No tests";
+const REVIEW_PART = "Review";
 const CHECK_LIMIT_MINUTES = 30;
 
 /** The command after "- Tests:" under "## Checks" of the project rules, or "". */
@@ -18,21 +19,57 @@ function testCommand(root) {
   return /^<.*>$/.test(command) ? "" : command;
 }
 
-/** The last recorded check of a milestone: { at, state }, or null. */
+/** The last recorded check of a milestone: { at, state, covered, head }, or null. */
 function lastMilestoneCheck(root, milestone) {
   const lines = readSection(root, milestone, CHECK_PART);
-  const m = (lines[lines.length - 1] || "").match(/^- (\S+) (passed|failed|timed out):/);
-  return m ? { at: m[1], state: m[2] } : null;
+  const line = lines[lines.length - 1] || "";
+  const m = line.match(/^- (\S+) (passed|failed|timed out):/);
+  const cover = line.match(/; covered: (.*?); head (\S+)$/);
+  return m ? { at: m[1], state: m[2], covered: cover ? cover[1] : null, head: cover ? cover[2] : null } : null;
 }
 
-/** What the milestone check says to fold and goal done: null when the last check passed. A
- *  milestone that this version made is refused; an older milestone gets one warning line, so the
- *  projects with milestones in flight keep working. */
+/** What a check covers: each ticket of the milestone with its status, and the commit of HEAD. */
+function checkCoverage(root, milestone) {
+  const covered = readTickets(root)
+    .filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase())
+    .map((t) => `${t.id} ${t.status}`)
+    .sort()
+    .join(", ") || "no ticket";
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", timeout: 5_000 });
+  return { covered, head: head.status === 0 ? head.stdout.trim() : "none" };
+}
+
+/** Why a passed check no longer covers the milestone, or "". A board commit does not count: only
+ *  a commit that changes the product outside .factory/. */
+function staleCheck(root, milestone, check) {
+  if (!check.covered) return "it was recorded by an older version, with no record of what it covered";
+  const now = checkCoverage(root, milestone);
+  const before = new Map(check.covered.split(", ").map((x) => x.split(" ")));
+  const changed = now.covered.split(", ").filter((x) => x !== "no ticket").flatMap((x) => {
+    const [id, status] = x.split(" ");
+    if (!before.has(id)) return [`${id} joined the milestone`];
+    return before.get(id) !== status ? [`${id} moved from ${before.get(id)} to ${status}`] : [];
+  });
+  if (check.head !== "none" && now.head !== check.head) {
+    const r = spawnSync("git", ["rev-list", "--count", `${check.head}..HEAD`, "--", ".", `:(exclude)${HOME}`], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    const n = r.status === 0 ? Number(r.stdout.trim()) : NaN;
+    if (!Number.isFinite(n)) changed.push(`the commit ${check.head.slice(0, 7)} of the check is not in the history`);
+    else if (n > 0) changed.push(`${plural(n, "commit")} changed the product after the check`);
+  }
+  return changed.join(", ");
+}
+
+/** What the milestone check says to fold and goal done: null when the last check passed and still
+ *  covers the milestone. A milestone that the checks hold is refused; an older milestone gets one
+ *  warning line, so the projects with milestones in flight keep working. */
 function checkGate(root, milestone, what) {
   const check = lastMilestoneCheck(root, milestone);
-  if (check?.state === "passed") return null;
-  const state = check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run";
-  return milestone.made
+  const stale = check?.state === "passed" ? staleCheck(root, milestone, check) : "";
+  if (check?.state === "passed" && !stale) return null;
+  const state = stale
+    ? `its last milestone check passed (${check.at}), but ${stale}: run it again`
+    : check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run";
+  return isNewItem(root, milestone)
     ? { refuse: true, message: `${milestone.id} cannot ${what === "fold" ? "fold" : "close the goal"}: ${state}. Run ${FACTORY} milestone check ${milestone.id}, and fix what it lists.` }
     : { refuse: false, message: `${milestone.id} is an old milestone, so ${what} goes on, but ${state}. Run it: ${FACTORY} milestone check ${milestone.id}.` };
 }
@@ -106,6 +143,14 @@ async function cmdMilestoneCheck(root, positional, flags) {
     if (!why) fail("bad-args", `say why the project has no tests: ${FACTORY} milestone check ${milestone.id} --no-tests "<why>"`);
     withBoardLock(root, () => setSection(root, milestone, NO_TESTS_PART, [`- ${today()} ${why}`]));
   }
+  // F136: in the known mode the check holds the one review of the milestone. The agent records it.
+  if (flags.reviewed !== undefined) {
+    const said = redact(root, oneLine(String(flags.reviewed), "the review").replace(/\s+/g, " ").trim());
+    if (said.split(" ").filter(Boolean).length < 5) fail("bad-args", `say what you reviewed and what you found, in 5 words or more: ${FACTORY} milestone check ${milestone.id} --reviewed "<what you reviewed and what you found>"`);
+    withBoardLock(root, () => setSection(root, milestone, REVIEW_PART, [...readSection(root, milestone, REVIEW_PART), `- ${today()} ${said}`]));
+  }
+  const reviews = readSection(root, milestone, REVIEW_PART).map((l) => l.replace(/^- /, ""));
+  const fresh = isNewItem(root, milestone);
   const noTests = (readSection(root, milestone, NO_TESTS_PART).pop() || "").replace(/^- (\d{4}-\d{2}-\d{2} )?/, "");
   let tests = { command, state: noTests ? "skipped" : "none", exitCode: null, durationMs: 0, tail: "", ...(noTests ? { reason: noTests } : {}) };
   if (command) {
@@ -118,9 +163,11 @@ async function cmdMilestoneCheck(root, positional, flags) {
   const gaps = briefGaps(root, milestone, readTickets(root));
   // The suite part holds the check when it failed, or when a milestone of this version has no
   // test command and no recorded reason.
-  const suiteHolds = tests.state === "failed" || (tests.state === "none" && Boolean(milestone.made));
-  const result = tests.state === "timed out" ? "timed out" : suiteHolds || gaps.length ? "failed" : "passed";
+  const suiteHolds = tests.state === "failed" || (tests.state === "none" && fresh);
   const mode = goalMode(root);
+  const reviewMissing = mode === "known" && !reviews.length;
+  const result = tests.state === "timed out" ? "timed out" : suiteHolds || gaps.length || reviewMissing ? "failed" : "passed";
+  const coverage = checkCoverage(root, milestone);
 
   const stamp = new Date().toISOString();
   const testWords = command
@@ -129,7 +176,7 @@ async function cmdMilestoneCheck(root, positional, flags) {
   const gapWords = gaps.length ? `${plural(gaps.length, "brief line")} open: ${gaps.map((g) => `${g.line} ${g.why}`).join(", ")}` : "brief lines ok";
   withBoardLock(root, () => {
     const kept = readSection(root, milestone, CHECK_PART).slice(-4);
-    setSection(root, milestone, CHECK_PART, [...kept, `- ${stamp} ${result}: ${testWords}; ${gapWords}`]);
+    setSection(root, milestone, CHECK_PART, [...kept, `- ${stamp} ${result}: ${testWords}; ${gapWords}${reviewMissing ? "; the review is not recorded" : ""}; covered: ${coverage.covered}; head ${coverage.head}`]);
   });
 
   const lines = [`${milestone.id}  milestone check ${result}`];
@@ -143,9 +190,11 @@ async function cmdMilestoneCheck(root, positional, flags) {
   }
   for (const g of gaps) lines.push(`  ${g.line} ${g.text} - ${g.why}`);
   if (gaps.length) lines.push(`  each line of the brief needs a done ticket with proof: ${FACTORY} ticket checks <id> "<command>" or ${FACTORY} ticket evidence <id> <path>`);
-  const review = mode === "known"
-    ? `Known mode: this is the one review of ${milestone.id}. Review its work now against the "Done when" lists of its tickets: your own structured review or one second agent. High risk keeps its blind verification.`
-    : "";
+  const review = mode !== "known"
+    ? ""
+    : reviewMissing
+      ? `Known mode: this is the one review of ${milestone.id}, and the check does not pass until you record it. Review its work now against the "Done when" lists of its tickets: your own structured review or one second agent. High risk keeps its blind verification. Then: ${FACTORY} milestone check ${milestone.id} --reviewed "<what you reviewed and what you found>"`
+      : `Known mode: the review of ${milestone.id} is recorded: ${reviews[reviews.length - 1]}`;
   if (review) lines.push(`  ${review}`);
   const ask = deleted.length
     ? ""
@@ -153,7 +202,7 @@ async function cmdMilestoneCheck(root, positional, flags) {
   if (ask) lines.push(`  ${ask}`);
   lines.push(result === "passed"
     ? `  ${milestone.id} can fold: ${FACTORY} milestone fold ${milestone.id}`
-    : milestone.made ? `  ${milestone.id} cannot fold while the check fails.` : `  ${milestone.id} is an old milestone: fold goes on with a warning, but fix what the check lists.`);
+    : fresh ? `  ${milestone.id} cannot fold while the check fails.` : `  ${milestone.id} is an old milestone: fold goes on with a warning, but fix what the check lists.`);
 
   out(
     {
@@ -164,7 +213,9 @@ async function cmdMilestoneCheck(root, positional, flags) {
       tests,
       brief: gaps,
       mode,
-      ...(review ? { review } : {}),
+      covered: coverage.covered,
+      head: coverage.head,
+      ...(review ? { review, reviewed: reviews } : {}),
       ...(ask ? { deleteQuestion: ask } : { deleted: deleted.map((l) => l.replace(/^- /, "")) }),
       path: milestone.path,
     },
@@ -208,6 +259,12 @@ function cmdMilestoneBudget(root, positional) {
     const m = readMilestones(root).find((x) => x.id.toUpperCase() === String(id).toUpperCase());
     if (!m) fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
     setField(root, m, "budget", none ? "" : String(given).trim());
+    // A budget set after work started: its clock starts now, not at a start it never saw.
+    const begun = readTickets(root).some((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase() && ["in-progress", "in-review", "done"].includes(t.status));
+    if (!none && !m.started && begun) {
+      m.started = new Date(attentionNow()).toISOString();
+      setField(root, m, "started", m.started);
+    }
     out(
       { status: "ok", command: "milestone budget", item: m.id, budget: none ? "" : String(given).trim(), started: m.started || null, path: m.path },
       none ? `${m.id} has no budget` : `${m.id} has a budget of ${String(given).trim()}. The clock starts at its first ticket in progress${m.started ? ` (it started ${m.started})` : ""}. When the work passes it, next says to record the rest and move to the next scope.`,

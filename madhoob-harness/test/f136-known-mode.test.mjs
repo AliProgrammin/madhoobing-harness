@@ -31,7 +31,7 @@ test("F136: in the known mode next says that a normal-risk ticket needs its gree
   json(["start", "F001"], { cwd: dir });
   const known = json(["next"], { cwd: dir }).data;
   assert.equal(known.mode, "known");
-  assert.match(known.hint, /Known mode: a normal-risk ticket needs its green checks only, with no review for the ticket\. The one review comes at \.\/factory milestone check M1\./);
+  assert.match(known.hint, /Known mode: a normal-risk ticket needs its green checks only\. For this goal, this replaces the review for each ticket that the agreement names\. The one review comes at \.\/factory milestone check M1\./);
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   const review = json(["next"], { cwd: dir }).data;
   assert.doesNotMatch(review.hint, /green checks and one review/);
@@ -53,7 +53,14 @@ test("F136: the milestone check holds the one review in the known mode, and asks
   assert.match(steps.deleteQuestion, /^What code can we delete\?/);
   json(["goal", "mode", "known"], { cwd: dir });
   const known = json(["milestone", "check", "M1"], { cwd: dir, env: lockEnv() }).data;
-  assert.match(known.review, /^Known mode: this is the one review of M1\./);
+  assert.match(known.review, /^Known mode: this is the one review of M1, and the check does not pass until you record it\./);
+  // Fix round 1: in the known mode the check passes only with the review recorded, in 5 words or more.
+  assert.equal(known.result, "failed");
+  assert.equal(json(["milestone", "check", "M1", "--reviewed", "looked at it"], { cwd: dir, env: lockEnv() }).code, 2);
+  const reviewed = json(["milestone", "check", "M1", "--reviewed", "read the card flow against its Done when list, no fault"], { cwd: dir, env: lockEnv() }).data;
+  assert.equal(reviewed.result, "passed");
+  assert.match(reviewed.review, /^Known mode: the review of M1 is recorded: \d{4}-\d{2}-\d{2} read the card flow/);
+  assert.match(fs.readFileSync(path.join(dir, reviewed.path), "utf8"), /## Review\n\n- \d{4}-\d{2}-\d{2} read the card flow against its Done when list, no fault\n/);
   const answer = json(["milestone", "check", "M1", "--answer", "removed the old cart module"], { cwd: dir }).data;
   assert.equal(answer.deleted, "removed the old cart module");
   const after = json(["milestone", "check", "M1"], { cwd: dir, env: lockEnv() }).data;
@@ -79,6 +86,21 @@ test("F136: a milestone budget starts at its first ticket in progress, and next 
   assert.deepEqual(late.overBudget.milestone, "M1");
   assert.equal(late.overBudget.minutes, 150);
   assert.match(late.hint, /M1 passed its budget of 2h: 150 min since its first ticket started\. Record the rest that can wait: \.\/factory ticket later <id> "<why>"/);
+});
+
+test("F136: a budget set after work started starts its clock at the time it is set; done says the known-mode line", () => {
+  const dir = project();
+  json(["milestone", "new", "Checkout"], { cwd: dir });
+  json(["ticket", "new", "Card payment", "--milestone", "M1"], { cwd: dir });
+  json(["ticket", "new", "Receipt", "--milestone", "M1"], { cwd: dir });
+  json(["start", "F001"], { cwd: dir, env: { FACTORY_NOW: "2026-12-04T06:00:00.000Z" } });
+  const set = json(["milestone", "budget", "M1", "2h"], { cwd: dir, env: { FACTORY_NOW: "2026-12-04T09:00:00.000Z" } }).data;
+  assert.equal(set.started, "2026-12-04T09:00:00.000Z");
+  assert.equal(json(["next", "--peek"], { cwd: dir, env: { FACTORY_NOW: "2026-12-04T10:00:00.000Z" } }).data.overBudget, undefined);
+  assert.equal(json(["next", "--peek"], { cwd: dir, env: { FACTORY_NOW: "2026-12-04T11:30:00.000Z" } }).data.overBudget.minutes, 150);
+  json(["goal", "mode", "known"], { cwd: dir });
+  const done = json(["done", "F001"], { cwd: dir }).data;
+  assert.match(done.knownMode, /For this goal, this replaces the review for each ticket that the agreement names\./);
 });
 
 test("F136: a question for the user works as in the steps mode", () => {

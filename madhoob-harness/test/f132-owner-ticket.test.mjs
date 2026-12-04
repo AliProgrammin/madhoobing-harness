@@ -8,6 +8,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { CLI, cleanEnv, json, project } from "./_stop-hook-helpers.mjs";
 
+// A real image: the proof check reads the first bytes.
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+// A project updated by an older path has no checks-from mark: it trusts the made line alone.
+const dropMark = (dir) => {
+  const c = path.join(dir, ".factory/config");
+  fs.writeFileSync(c, fs.readFileSync(c, "utf8").replace(/^checks-from:.*\n/m, ""));
+};
+
 // The suite turns the owner check off for its old fixtures (test/setup.mjs). These tests turn it on.
 const ON = { FACTORY_TICKET_CHECK: "" };
 const run = (dir, args) => json(args, { cwd: dir, env: ON });
@@ -71,12 +79,13 @@ test("F132: an empty How to try it and a proof file that is not on the disk are 
   const lost = run(dir, ["done", "F001"]);
   assert.equal(lost.code, 2);
   assert.match(lost.data.error.message, /the proof file \.factory\/artifacts\/gone\.png is not on the disk/);
-  fs.writeFileSync(path.join(dir, ".factory/artifacts/gone.png"), "png");
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/gone.png"), PNG);
   assert.equal(run(dir, ["done", "F001"]).code, 0);
 });
 
 test("F132: an old ticket with no made line still moves, with a warning only", () => {
   const dir = project();
+  dropMark(dir);
   run(dir, ["ticket", "new", "Old work"]);
   const f = file(dir, "F001");
   fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/^made: .*\n/m, ""));
@@ -118,7 +127,7 @@ test("F132: show --short prints the owner form, and --json gives the same fields
   const dir = project();
   run(dir, ["ticket", "new", "A user can reset the password"]);
   writeParts(dir, "F001");
-  fs.writeFileSync(path.join(dir, ".factory/artifacts/F001-reset.png"), "png");
+  fs.writeFileSync(path.join(dir, ".factory/artifacts/F001-reset.png"), PNG);
   const s = json(["show", "F001", "--short"], { cwd: dir }).data;
   assert.deepEqual(Object.keys(s).filter((k) => k !== "command").sort(), ["doneWhen", "forWhom", "howToTry", "id", "parked", "proof", "status", "title", "waitingOn"]);
   assert.equal(s.id, "F001");
@@ -141,4 +150,29 @@ test("F132: show --short prints the owner form, and --json gives the same fields
   assert.equal(fresh.forWhom, "");
   assert.equal(fresh.howToTry, "");
   assert.deepEqual(fresh.doneWhen, []);
+});
+
+test("F132 fix 4: create, init and update write the checks-from mark one time; a ticket above it is new with or without made", () => {
+  const dir = project();
+  const config = path.join(dir, ".factory/config");
+  assert.match(fs.readFileSync(config, "utf8"), /^checks-from: F000 B000 C000 M0$/m);
+  // A ticket made by hand, with no made line.
+  fs.writeFileSync(path.join(dir, ".factory/tickets/todo/F900-hand-made.md"), "---\nid: F900\ntitle: Hand made\nmilestone:\nblocked-by: []\nowner: agent\n---\n\n## Goal\n\nOne sentence on what has to become true.\n");
+  assert.equal(run(dir, ["done", "F900"]).data.error.code, "ticket-unclear");
+  // A made line that an agent deleted.
+  run(dir, ["ticket", "new", "A user can tag a note"]);
+  const f = file(dir, "F901");
+  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/^made: .*\n/m, ""));
+  assert.equal(run(dir, ["done", "F901"]).data.error.code, "ticket-unclear");
+  // The mark is written one time: an update keeps it.
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace(/^checks-from:.*$/m, "checks-from: F950 B000 C000 M0"));
+  fs.writeFileSync(path.join(dir, ".factory/version"), "1\n");
+  assert.equal(json(["update", dir]).code, 0);
+  assert.match(fs.readFileSync(config, "utf8"), /^checks-from: F950 B000 C000 M0$/m);
+  assert.equal(run(dir, ["done", "F901"]).code, 0, "F901 is under the mark and has no made line: an old ticket");
+  // A project with no mark writes it at its next update, from its highest ids.
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace(/^checks-from:.*\n/m, ""));
+  fs.writeFileSync(path.join(dir, ".factory/version"), "1\n");
+  json(["update", dir]);
+  assert.match(fs.readFileSync(config, "utf8"), /^checks-from: F901 B000 C000 M0$/m);
 });

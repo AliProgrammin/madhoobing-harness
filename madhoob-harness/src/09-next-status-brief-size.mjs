@@ -454,7 +454,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   // F136: in the known mode a normal-risk ticket needs its green checks only. The one review of
   // the milestone comes at the milestone check.
   const known = goalMode(root) === "known";
-  const knownLine = ` Known mode: a normal-risk ticket needs its green checks only, with no review for the ticket. The one review comes at ${FACTORY} milestone check ${pick.milestone || "<milestone>"}. High risk keeps its blind verification.`;
+  const knownLine = ` ${knownModeLine(pick.milestone)}`;
   const parked = waiting.length
     ? ` ${waiting.map((t) => t.id).join(" and ")} ${waiting.length === 1 ? "waits" : "wait"} on the user; ${pick.id} does not.`
     : " Nothing on this board waits on the user.";
@@ -1247,6 +1247,9 @@ function oldProofs(root, ageMs = PROOF_AGE_MS) {
   for (const file of [PATHS.memory, PATHS.memoryArchive]) if (fs.existsSync(path.join(root, file))) links.push(fs.readFileSync(path.join(root, file), "utf8"));
   const text = links.join("\n");
   const names = (p) => new RegExp(`${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`).test(text);
+  // A file named with the id of an open or done ticket is its proof, listed or not yet linked.
+  const ids = readTickets(root).filter((t) => t.status !== "cancelled").map((t) => t.id);
+  const proofOf = (name) => ids.some((id) => new RegExp(`(^|[^A-Za-z0-9])${id}(?![A-Za-z0-9])`, "i").test(name));
   const inGit = gitIn(root, "rev-parse", "--is-inside-work-tree").status === 0;
   const lsRes = inGit ? gitIn(root, "ls-files", "-z", "--", PATHS.artifacts) : { status: 0, stdout: "" };
   if (inGit && lsRes.status !== 0) return [];
@@ -1256,7 +1259,7 @@ function oldProofs(root, ageMs = PROOF_AGE_MS) {
     for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
       const r = `${rel}${e.name}`;
       if (e.isDirectory()) walk(`${r}/`, linked || names(r));
-      else if (e.isFile() && e.name !== ".gitkeep" && !/^verify-[^/]+\.json$/.test(e.name) && !linked && !text.includes(e.name) &&
+      else if (e.isFile() && e.name !== ".gitkeep" && !/^verify-[^/]+\.json$/.test(e.name) && !linked && !text.includes(e.name) && !proofOf(e.name) &&
         Date.now() - fs.lstatSync(path.join(root, r)).mtimeMs >= ageMs) found.push({ path: r, tracked: tracked.has(r) });
     }
   };

@@ -43,3 +43,16 @@ test("F138: the stop check records each allowed stop, so a normal stop is never 
   assert.ok(fs.existsSync(path.join(dir, ".factory/state/keep-going-turn-s1")));
   assert.deepEqual(json(["status"], { cwd: dir }).data.stalled, []);
 });
+
+test("F138 fix 10: a heartbeat up to 30 seconds after the allowed stop is the same stop; later is a new turn", () => {
+  const dir = project();
+  json(["ticket", "new", "Card payment"], { cwd: dir });
+  json(["start", "F001"], { cwd: dir, ...as("s1") });
+  age(beatFile(dir, "s1"), 30);
+  const lastBeat = fs.statSync(beatFile(dir, "s1")).mtimeMs;
+  const turn = path.join(dir, ".factory/state/keep-going-turn-s1");
+  fs.writeFileSync(turn, new Date(lastBeat - 20_000).toISOString() + "\n");
+  assert.deepEqual(json(["status"], { cwd: dir }).data.stalled, [], "a parallel stop hook beat 20 s after the mark");
+  fs.writeFileSync(turn, new Date(lastBeat - 90_000).toISOString() + "\n");
+  assert.deepEqual(json(["status"], { cwd: dir }).data.stalled.map((s) => s.session), ["s1"]);
+});

@@ -45,6 +45,7 @@ function climb(target = "  command: node score.mjs\n  threshold: 0.9\n") {
     // F135: a milestone of this version holds goal done until its check passes. These tests are
     // about the target, so the milestone is from before that version.
     fs.writeFileSync(path.join(base, rel), fs.readFileSync(path.join(base, rel), "utf8").replace(/^made: .*\n/m, ""));
+    fs.writeFileSync(path.join(base, ".factory/config"), fs.readFileSync(path.join(base, ".factory/config"), "utf8").replace(/^checks-from:.*\n/m, ""));
     fs.writeFileSync(path.join(base, "score.mjs"), 'import fs from "node:fs";\nconsole.log("building...");\nconsole.log(fs.readFileSync("score.json", "utf8").trim());\n');
     const gg = (...a) => execFileSync("git", a, { cwd: base, stdio: "pipe", encoding: "utf8" });
     gg("init", "-q", "-b", "main");
