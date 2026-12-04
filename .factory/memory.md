@@ -140,6 +140,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D219 2026-12-04 - The 140 old waits went through the gate on 2026-12-04: 64 cards, 76 closed
 - D220 2026-12-04 - The lint pilot ends with its default: the lint stays in the harness repository only, with no rule changed
 - D221 2026-12-04 - Fewer questions: cards get Yes, No and Not yet, and the usual answers are known before the build
+- D222 2026-12-04 - The harness-dream skill: the user starts it, readers use the Sonnet model, and it only proposes
 
 ## Entries
 
@@ -855,6 +856,10 @@ The old question on the lint rule set was closed on 2026-12-04 as a choice that 
 ### D221 - 2026-12-04 - Fewer questions: cards get Yes, No and Not yet, and the usual answers are known before the build
 
 The user approved the plan fewer-questions.md on 2026-12-04. A May I card has Yes, No and Not yet. No cancels a ticket with no work, Not yet parks it. Permissions are set for each project in grilling, with read-only steps free as the start. The live steps of a goal are one list in the plan. A feature with no outside account is asked for each feature in the plan. The people list is one list in each project, not one for the Mac. Cards with one blocker are one card. Plan questions and build cards go on one page with one chip. The 14 Agentic-lab defaults open again. The 45 open cards go through the new rules, with context for each project. A question outside the 7 reasons uses --needs other with a reason, and the session review counts such cards. Next step: build and continue.
+
+### D222 - 2026-12-04 - The harness-dream skill: the user starts it, readers use the Sonnet model, and it only proposes
+
+The user asked on 2026-12-04 for a skill that the user starts by hand. It collects the session digests of each harness project since the last run with no model (.claude/skills/harness-dream/collect.mjs), starts one reader agent for each project on the Sonnet model, groups the observations, and shows at most 5 proposals on one plan page in Interrogator. Nothing changes before the user approves. The skill file does not name the model, because no skill names a model (D109). This entry names it.
 
 # Try it yourself
 

@@ -1,0 +1,3 @@
+### D222 - 2026-12-04 - The harness-dream skill: the user starts it, readers use the Sonnet model, and it only proposes
+
+The user asked on 2026-12-04 for a skill that the user starts by hand. It collects the session digests of each harness project since the last run with no model (.claude/skills/harness-dream/collect.mjs), starts one reader agent for each project on the Sonnet model, groups the observations, and shows at most 5 proposals on one plan page in Interrogator. Nothing changes before the user approves. The skill file does not name the model, because no skill names a model (D109). This entry names it.

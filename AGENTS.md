@@ -184,6 +184,7 @@ Written by this project's own agents from their experience here, and read like a
 
 - `app-harness-bundle` - copy a new harness version into the app bundle and prove it matches (learned from C029, C031, C032, F003)
 - `cloud-release-proof` - compare cloud source with the live release and collect proof before restoring it (learned from C016, B023, C019)
+- `harness-dream` - read the sessions of each project since the last run and propose harness improvements on one plan page (learned from M25, M26)
 - `harness-rollout` - roll a harness version into a project that kept its own agreement or hooks (learned from M12)
 - `harness-version-change` - change a shipped harness file and keep hashes, mirrors and the template lock in step (learned from F059, F060, F061, F064, F067, F069, B056)
 - `mac-runtime-access` - diagnose runtime access and check the Mac package signature (learned from C009, B015, F037, B017, C013, C014)
