@@ -17,6 +17,10 @@ Stop at a boundary: a milestone end, before a push, or one high-risk ticket (sec
 isolation, payments, destructive data work, production). Not after each ticket. Normal work needs
 its own checks plus one review against acceptance criteria. Low-risk work needs its direct check.
 
+In the known mode (`./factory goal mode known`), a normal-risk ticket needs its green checks only,
+with no review for the ticket. The one review of the milestone comes at `./factory milestone check
+<id>`, with the full tests and the lines of the brief. High risk keeps its blind verification.
+
 ## 2. Brief the fresh eyes, and starve them
 
 Read `.factory/verify.md` first. While its recipe is empty, check `# Try it yourself` in

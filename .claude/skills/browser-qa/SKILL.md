@@ -116,6 +116,20 @@ that fails in each browser. For each "Done when" line about something a user see
 When such a line has no evidence file, `./factory ticket move <id> done` warns. After 2 failed
 fix rounds on the same problem, change the design and say so.
 
+When the user asked for a picture (`proof: screenshot` or `proof: video` in the ticket), the move
+to done refuses the ticket until the file is on the disk. For a video:
+
+1. Name the file with the ticket id: `.factory/artifacts/<id>-<what>.webm`.
+2. `playwright-cli video-start .factory/artifacts/<id>-<what>.webm`, then do the steps of "How to
+   try it", one by one. `playwright-cli video-show-actions` names each action on the page.
+3. `playwright-cli video-stop`. Keep the video from 10 to 60 seconds: only the steps, no setup.
+4. Record it with the environment that it shows:
+   `./factory ticket evidence <id> <path> "<what it shows> - on <environment>"`. A video shows one
+   path with the data of that environment. It is not a test.
+
+A screenshot is the same: the last step of "How to try it", one image, named with the id. A ticket
+with no screen says so in one line of the ticket: "No screen: <why>".
+
 **Done when:** the ticket lists one evidence file for each line that names an environment.
 
 ## 6. Turn what you found into tests
