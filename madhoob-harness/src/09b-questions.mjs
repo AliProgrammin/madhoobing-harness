@@ -252,9 +252,79 @@ function cardHeader(title, question, needs) {
   return noColon(String(question || "").split(/\s+/).slice(0, 6).join(" ")).replace(/[?.!,;-]+$/, "").trim();
 }
 
+// ─────────────────────────────────────────── F130: the plan that waits for review
+
+const PLAN_HEADING = "Plan to review";
+const BUILD_HEADING = "Questions from the build";
+
+/** The question blocks of a markdown text as the review tool counts them: each :::question,
+ *  :::question-multi and :::question-text line outside a code fence. */
+function countQuestionBlocks(text) {
+  let fence = "";
+  let n = 0;
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const f = line.match(/^\s*(`{3,}|~{3,})/);
+    if (f) {
+      if (!fence) fence = f[1][0];
+      else if (f[1][0] === fence) fence = "";
+      continue;
+    }
+    if (!fence && /^:::question(?:-multi|-text)?(?:[\s{]|$)/.test(line)) n++;
+  }
+  return n;
+}
+
+/** The real path of p. A file that does not exist yet gets the real path of its folder. */
+const realOr = (p) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    try {
+      return path.join(fs.realpathSync(path.dirname(p)), path.basename(p));
+    } catch {
+      return p;
+    }
+  }
+};
+
+/** A path relative to the project, with forward slashes, or the path itself when it is outside. */
+function projectRel(root, p) {
+  const rel = path.relative(realOr(root), realOr(p));
+  return !rel || rel.startsWith("..") || path.isAbsolute(rel) ? p : rel.split(path.sep).join("/");
+}
+
+/** The plan that waits for review in this project, or null. A plan waits when
+ *  .factory/state/review.json names a markdown plan that is not the question page, its process
+ *  lives, and its review file does not exist yet. */
+function waitingPlan(root) {
+  let st;
+  try {
+    st = JSON.parse(fs.readFileSync(path.join(root, HOME, "state", "review.json"), "utf8"));
+  } catch {
+    return null;
+  }
+  const pid = Number(st?.pid);
+  if (!Number.isInteger(pid) || pid <= 0 || !pidAlive(pid)) return null;
+  const first = Array.isArray(st.pages) ? st.pages[0] : null;
+  if (typeof first !== "string" || !/\.(?:md|markdown)$/i.test(first)) return null;
+  const abs = path.resolve(root, first);
+  if (realOr(abs) === realOr(path.join(root, QUESTION_PAGE))) return null;
+  const reviewFile = typeof st.reviewFile === "string" && st.reviewFile ? path.resolve(root, st.reviewFile) : reviewFileFor(abs);
+  if (fs.existsSync(reviewFile)) return null;
+  let text;
+  try {
+    text = fs.readFileSync(abs, "utf8").replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  } catch {
+    return null;
+  }
+  const title = String(st.title || "").trim() || text.match(/^#\s+(.+)$/m)?.[1]?.trim() || path.basename(abs, path.extname(abs));
+  return { title, file: projectRel(root, abs), reviewFile: projectRel(root, reviewFile), text, questions: countQuestionBlocks(text), startedAt: st.startedAt || null };
+}
+
 /** Each open wait: a card for each one with a reason, the old waits that have none, and the page
- *  order. F129: cards that share a blocker get one group card before them. */
-function questionCards(root) {
+ *  order. F129: cards that share a blocker get one group card before them. F130: offset is the
+ *  count of question blocks of a plan above the cards, so a card number is its number on the page. */
+function questionCards(root, offset = 0) {
   const cards = [];
   const legacy = [];
   for (const t of readTickets(root)) {
@@ -295,7 +365,7 @@ function questionCards(root) {
       placed.add(m.item);
     }
   }
-  order.forEach((c, i) => (c.n = i + 1));
+  order.forEach((c, i) => (c.n = offset + i + 1));
   return { cards, legacy, groups, order };
 }
 
@@ -334,10 +404,56 @@ function groupOptions(g) {
   ];
 }
 
-/** The page: a title, the count, and one block for each card. */
-function renderQuestionPage(root, order) {
+// The section of .factory/project.md that the question page shows under its title, and the
+// guide line of the template, which is not about the project.
+const ABOUT_HEADING = "About this project";
+const ABOUT_GUIDE = "Two or three sentences: what the project is, who uses it, and what the agents work on now. The question page shows them.";
+const ABOUT_MAX = 600;
+
+/** The text of the section "## About this project" of .factory/project.md as one paragraph, at
+ *  most 600 characters, cut at a sentence end. "" with no section or an empty one. */
+function aboutProject(root) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(root, PROJECT_RULES), "utf8");
+  } catch {
+    return "";
+  }
+  const range = sectionRange(text, ABOUT_HEADING);
+  if (!range) return "";
+  const body = text
+    .slice(range.start, range.end)
+    .replace(/^##[^\n]*\n?/, "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .split(ABOUT_GUIDE)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (body.length <= ABOUT_MAX) return body;
+  const head = body.slice(0, ABOUT_MAX);
+  const ends = [...head.matchAll(/[.!?](?=\s|$)/g)];
+  if (ends.length) return head.slice(0, ends[ends.length - 1].index + 1);
+  const space = head.lastIndexOf(" ");
+  return `${space > 0 ? head.slice(0, space) : head}...`;
+}
+
+/** The page: a title, the count, and one block for each card. F130: with a plan that waits, the
+ *  page starts with the plan as it is, then the cards under their own heading. Returns the text
+ *  and the lines of the plan part (startLine, endLine), 1-based. */
+function renderQuestionPage(root, order, plan = null) {
   const count = order.filter((c) => !c.group).length;
-  const lines = [`# Questions for you - ${path.basename(root)}`, "", count === 1 ? "1 question waits for you." : `${count} questions wait for you.`, ""];
+  const countLine = count === 1 ? "1 question waits for you." : `${count} questions wait for you.`;
+  const about = aboutProject(root);
+  const lines = [`# Questions for you - ${path.basename(root)}`, "", ...(about ? [about, ""] : [])];
+  let part = null;
+  if (plan) {
+    lines.push(`# ${PLAN_HEADING}: ${plan.title}`, "");
+    const body = plan.text.split("\n");
+    part = { startLine: lines.length + 1, endLine: lines.length + body.length };
+    lines.push(...body, "", `# ${BUILD_HEADING}`, "", count ? countLine : "No question from the build waits for you.", "");
+  } else {
+    lines.push(countLine, "");
+  }
   for (const card of order) {
     if (card.group) {
       lines.push(":::question", `${card.header}: ${card.question}`, "", `The ${card.noun}: ${card.titles.join("; ")}.`, "", ...groupOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
@@ -353,7 +469,7 @@ function renderQuestionPage(root, order) {
     if (recommended) lines.push(`Recommended: ${recommended}`);
     lines.push(":::", "");
   }
-  return lines.join("\n");
+  return { text: lines.join("\n"), part };
 }
 
 /** The cards older than 7 days that no agent checked within 7 days, each with its commands. */
@@ -378,13 +494,17 @@ function staleCards(cards) {
 /** Write the page and the map from each card to its wait. ready marks the page as the one
  *  thing left for the user; the stop hook sets it. A page with no card is never ready. */
 function writeQuestionPage(root, { ready = false } = {}) {
-  const { cards, legacy, groups, order } = questionCards(root);
+  const plan = waitingPlan(root);
+  const { cards, legacy, groups, order } = questionCards(root, plan ? plan.questions : 0);
   const file = path.join(root, QUESTION_PAGE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, renderQuestionPage(root, order));
+  const page = renderQuestionPage(root, order, plan);
+  fs.writeFileSync(file, page.text);
   return withBoardLock(root, () => {
     const data = readQuestions(root);
     data.page = QUESTION_PAGE;
+    // F130: the plan part of the page, so that apply sends its answers to the plan review file.
+    data.planPart = plan ? { file: plan.file, title: plan.title, reviewFile: plan.reviewFile, startLine: page.part.startLine, endLine: page.part.endLine, questions: plan.questions, startedAt: plan.startedAt } : null;
     // The question text is in the map too: an answer applies only to the question it was given for.
     data.cards = order.map(({ n, item, header, question, group, blocker, members }) => (group ? { n, item, header, question, group: blocker, members } : { n, item, header, question }));
     if (!cards.length) {
@@ -398,16 +518,20 @@ function writeQuestionPage(root, { ready = false } = {}) {
       data.readyAt = data.ready ? data.readyAt || null : null;
     }
     writeQuestions(root, data);
-    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null };
+    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null, plan: plan ? planSummary(plan) : null };
   });
 }
 
-/** What status and the app read, with no write: the count, the page, the ready mark, the topics. */
+const planSummary = (plan) => ({ title: plan.title, file: plan.file, questions: plan.questions });
+
+/** What status and the app read, with no write: the count, the page, the ready mark, the topics.
+ *  F130: plan is the plan that waits for review and shows first on the page, or null. */
 function questionStanding(root) {
   const { cards, legacy } = questionCards(root);
   const data = readQuestions(root);
   const ready = Boolean(data.ready) && cards.length > 0;
-  return { open: cards.length, page: QUESTION_PAGE, ready, readyAt: ready ? data.readyAt || null : null, topics: cards.map((c) => c.header), legacy: legacy.length, other: cards.filter((c) => c.needs === NEEDS_OTHER).length };
+  const plan = waitingPlan(root);
+  return { open: cards.length, page: QUESTION_PAGE, ready, readyAt: ready ? data.readyAt || null : null, topics: cards.map((c) => c.header), legacy: legacy.length, other: cards.filter((c) => c.needs === NEEDS_OTHER).length, plan: plan ? planSummary(plan) : null };
 }
 
 /** The parked tickets and questions: status --json lists them. */
@@ -525,6 +649,119 @@ function groupOfAnswer(a, map) {
   return { blocker: m.group, members: Array.isArray(m.members) ? m.members : [], effect };
 }
 
+// ─────────────────────────────────────────── F130: the plan part of a review
+
+/** A line label "(line 12)" or "(lines 12–14)", with each number moved by shift. */
+const shiftLabel = (text, shift) =>
+  text.replace(/\((lines?) (\d+)(?:(\s*[–-]\s*)(\d+))?\)/, (_, word, a, dash, b) => `(${word} ${Number(a) - shift}${b ? `${dash}${Number(b) - shift}` : ""})`);
+const firstLine = (text) => {
+  const m = String(text).match(/\(lines? (\d+)/);
+  return m ? Number(m[1]) : null;
+};
+
+/** The part of the feedback of the question page that belongs to the plan above the cards, in the
+ *  shape that the review tool writes for the plan alone: question numbers 1 to N of the plan and
+ *  line numbers of the plan file. Answers go by question number, notes by line range. A note with
+ *  no line (general feedback) goes to the plan: a card reads only its answer. Returns "" when the
+ *  plan part has no answer and no note. */
+function planFeedback(feedback, part) {
+  const lines = String(feedback || "").replace(/\r\n?/g, "\n").split("\n");
+  const shift = part.startLine - 1;
+  const ofPlan = (n) => n !== null && n >= part.startLine && n <= part.endLine;
+  const title = /^#\s/.test(lines[0] || "") ? lines[0] : "# File Feedback";
+  const answers = [];
+  const unanswered = [];
+  const notes = [];
+  let mode = "";
+  let cur = null;
+  const keep = () => {
+    if (cur && cur.keep) (cur.kind === "answer" ? answers : notes).push(cur.lines);
+    cur = null;
+  };
+  for (const line of lines) {
+    if (/^##\s+Answers to your questions\s*$/.test(line)) {
+      keep();
+      mode = "answers";
+      continue;
+    }
+    const note = line.match(/^##\s+(\d+)\.\s+(.*)$/);
+    if (note) {
+      keep();
+      mode = "notes";
+      const at = firstLine(note[2].split(/Feedback on|General feedback|Remove this/)[0]);
+      cur = { kind: "note", keep: at === null || ofPlan(at), lines: [`## ${note[1]}. ${shiftLabel(note[2], shift)}`] };
+      continue;
+    }
+    if (/^---\s*$/.test(line) || /^I've reviewed this /.test(line) || /^##\s/.test(line)) {
+      keep();
+      mode = /^---\s*$/.test(line) ? "end" : mode === "answers" && /^##\s/.test(line) ? "" : mode;
+      continue;
+    }
+    if (mode === "answers") {
+      const q = line.match(/^###\s+Q(\d+)[.:]\s+(.*)$/);
+      if (q) {
+        keep();
+        cur = { kind: "answer", keep: Number(q[1]) <= part.questions, lines: [`### Q${q[1]}. ${shiftLabel(q[2], shift)}`] };
+        continue;
+      }
+      if (/^###\s/.test(line)) {
+        keep();
+        mode = /^###\s+Unanswered\s*$/.test(line) ? "unanswered" : "answers";
+        continue;
+      }
+      if (cur) cur.lines.push(line);
+      continue;
+    }
+    if (mode === "unanswered") {
+      const u = line.match(/^-\s+Q(\d+)[.:]\s+(.*)$/);
+      if (u && Number(u[1]) <= part.questions) unanswered.push(`- Q${u[1]}. ${shiftLabel(u[2], shift)}`);
+      else if (/^###\s/.test(line)) mode = "answers";
+      continue;
+    }
+    if (mode === "notes" && cur) cur.lines.push(line);
+  }
+  keep();
+  const said = (entry) => entry.some((l) => /^(?:Answer|Note)\b/.test(l));
+  const real = answers.filter(said);
+  if (!real.length && !notes.length) return "";
+  const trim = (entry) => {
+    const out = [...entry];
+    while (out.length && !out[out.length - 1].trim()) out.pop();
+    return out;
+  };
+  const out = [title, ""];
+  if (answers.length) {
+    const total = answers.length + unanswered.length;
+    const answered = answers.filter((e) => e.some((l) => /^Answer\b/.test(l))).length;
+    out.push("## Answers to your questions", "", `${answered} of ${plural(total, "question")} answered.`, "");
+    for (const e of answers) out.push(...trim(e), "");
+    if (unanswered.length) out.push("### Unanswered", ...unanswered, "");
+  }
+  if (notes.length) {
+    out.push(`I've reviewed this file and have ${plural(notes.length, "piece")} of feedback:`, "");
+    notes.forEach((e, i) => out.push(...trim(e).map((l, j) => (j === 0 ? l.replace(/^##\s+\d+\./, `## ${i + 1}.`) : l)), ""));
+  }
+  out.push("---", "");
+  return out.join("\n");
+}
+
+/** Write the plan part of a review to the review file of the plan, so the waiting factory review
+ *  ends and its agent reads the answers. Nothing is written when the plan part has no answer and
+ *  no note, or when the plan has a review file already. */
+function sendPlanPart(root, part, review) {
+  const reviewFile = path.resolve(root, part.reviewFile);
+  const base = { file: part.file, title: part.title, reviewFile: part.reviewFile };
+  const feedback = planFeedback(review?.feedback, part);
+  if (!feedback) return { ...base, written: false, why: "the plan part has no answer and no note" };
+  if (fs.existsSync(reviewFile)) return { ...base, written: false, why: "the plan has a review file already" };
+  const record = { version: 1, plan: part.file, title: part.title, decision: "annotated", feedback, at: new Date(Math.max(Date.now(), attentionNow())).toISOString() };
+  fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
+  const temp = `${reviewFile}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, JSON.stringify(record, null, 2) + "\n");
+  fs.renameSync(temp, reviewFile);
+  return { ...base, written: true };
+}
+
 /** One review file applies one time: its time stamp and feedback make its key. */
 const reviewKey = (review) => crypto.createHash("sha256").update(`${review?.at || ""}\n${review?.feedback || ""}`).digest("hex").slice(0, 16);
 
@@ -588,7 +825,10 @@ function applyQuestionReview(root, review) {
   if (done) {
     fail("already-applied", `this review file was applied at ${done.at}. It does not apply a second time. Nothing changed. For new answers, open a new page: ${FACTORY} questions --open`);
   }
-  const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback);
+  // F130: the answers of the plan above the cards go to the plan, not to a card.
+  const part = before.planPart && typeof before.planPart === "object" && before.planPart.reviewFile ? before.planPart : null;
+  const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback).filter((a) => !part || a.n > Number(part.questions || 0));
+  const plan = part && decision !== "dismissed" ? sendPlanPart(root, part, review) : null;
   const { cards } = questionCards(root);
   const map = Array.isArray(before.cards) ? before.cards : [];
   const applied = [];
@@ -675,7 +915,7 @@ function applyQuestionReview(root, review) {
     for (const p of people) setPerson(root, p.name, "", p.state, p.titles.join(", "));
   });
   const page = writeQuestionPage(root);
-  return { decision, applied, skipped, people: people.map(({ name, state }) => ({ name, state })), open: page.cards.length, page: QUESTION_PAGE };
+  return { decision, applied, skipped, people: people.map(({ name, state }) => ({ name, state })), open: page.cards.length, page: QUESTION_PAGE, plan };
 }
 
 function appliedLine(a) {
@@ -689,7 +929,9 @@ function appliedLine(a) {
 }
 
 function appliedOut(result) {
+  const plan = result.plan;
   const lines = [
+    ...(plan ? [plan.written ? `the plan "${plan.title}": its answers and notes are in ${plan.reviewFile}. The agent that waits for the plan reads them.` : `the plan "${plan.title}": nothing was sent - ${plan.why}.`] : []),
     result.applied.length ? `answers applied: ${result.applied.length}` : "no answer was applied",
     ...result.applied.map(appliedLine),
     ...(result.people.length ? result.people.map((p) => `  ${p.name} is recorded as ${p.state} in ${PROJECT_RULES}`) : []),
@@ -716,7 +958,7 @@ function cmdQuestions(root, positional, flags) {
   applyDefaultAfter(root);
   const page = writeQuestionPage(root, { ready: Boolean(flags["mark-ready"]) });
   if (flags.open) {
-    if (!page.cards.length) return out({ status: "ok", command: "questions", open: 0, page: QUESTION_PAGE }, "no question with a reason waits for the user. The page is empty, so it does not open.");
+    if (!page.cards.length && !page.plan) return out({ status: "ok", command: "questions", open: 0, page: QUESTION_PAGE, plan: null }, "no question with a reason waits for the user, and no plan waits for review. The page is empty, so it does not open.");
     const title = flags.title !== undefined ? flags.title : `Questions for you - ${path.basename(root)}`;
     // The review file of the last round is applied. The review tool refuses to start when it
     // is there, so it moves to the state folder as the record of the last round.
@@ -725,7 +967,9 @@ function cmdQuestions(root, positional, flags) {
       fs.mkdirSync(path.join(root, HOME, "state"), { recursive: true });
       fs.renameSync(last, path.join(root, HOME, "state", "questions-last.review.json"));
     }
-    return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)));
+    // F130: with a plan on the page, .factory/state/review.json stays the record of the plan
+    // review, so the app and status still see that the plan waits.
+    return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)), { state: !page.plan });
   }
   const stale = staleCards(page.cards);
   const body = {
@@ -739,10 +983,12 @@ function cmdQuestions(root, positional, flags) {
     groups: page.groups.map((g) => ({ n: g.n, blocker: g.blocker, items: g.members })),
     legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked, session: w.session })),
     stale,
+    plan: page.plan,
   };
   out(
     body,
-    `${page.cards.length === 1 ? "1 question waits" : `${page.cards.length} questions wait`} for the user on ${QUESTION_PAGE}` +
+    (page.plan ? `The plan "${page.plan.title}" waits for review. It is first on the page, with ${plural(page.plan.questions, "question")}.\n` : "") +
+      `${page.cards.length === 1 ? "1 question waits" : `${page.cards.length} questions wait`} for the user on ${QUESTION_PAGE}` +
       page.cards.map((c) => `\n  ${String(c.n).padStart(2)}. ${c.header}: ${c.question}`).join("") +
       page.groups.map((g) => `\n  ${g.blocker} is the blocker of ${g.members.join(", ")}: one group card on the page.`).join("") +
       (page.legacy.length ? `\n${plural(page.legacy.length, "old question")} with no reason: ${page.legacy.map((w) => w.item).join(", ")}. Close each one with its default, or ask it again with --needs.` : "") +

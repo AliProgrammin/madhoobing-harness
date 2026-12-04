@@ -23,7 +23,7 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 - If the user gives a limit ("1 round only"), obey it. Put each open question in that round. Take your recommended answer for each question that stays open, and list these defaults in your reply.
 
 1. Write the round to `.factory/plans/<topic>-round-<n>.md`. Start with the "Round <n> of about <total>" line. Then say what the work is, in one or two sentences. Then write a short "What exists today" section, the `## Decided, with the reason` list, and one block for each question that needs the user.
-2. Run `./factory review .factory/plans/<topic>-round-<n>.md --title "<topic>: round <n>"`. The command waits for the user and prints the answers. It also writes them to `<plan>.review.json`.
+2. Run `./factory review .factory/plans/<topic>-round-<n>.md --title "<topic>: round <n>"`. The command waits for the user and prints the answers. It also writes them to `<plan>.review.json`. While it waits, the plan also shows first on the question page of the project.
 3. In your reply, write one line only: the round is open for answers. Then read the answers and compute the next round.
 
 Format each question in the plan file like so. The fence lines `:::question` and `:::` are required: a heading such as `### Q1:` or a line such as `**Q1** - ...` shows no answer card.

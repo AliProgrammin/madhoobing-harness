@@ -7,17 +7,35 @@ export interface QuestionCount extends Questions {
   old: boolean
 }
 
-/** The question count of a project. A CLI from before the question page has no
+/** The question count of a project: the cards of its question page plus the questions of the
+ *  plan that waits for review on the same page. A CLI from before the question page has no
  *  `questions`: each of its `waiting` entries counts as an old question, so the project keeps
  *  its signal until its harness is updated. */
 export function questionsOf(state: ProjectState | undefined): QuestionCount {
-  if (state?.questions) return { ...state.questions, count: state.questions.open, old: false }
+  if (state?.questions) return { ...state.questions, count: state.questions.open + (state.questions.plan?.questions ?? 0), old: false }
   return { open: 0, page: null, ready: false, readyAt: null, topics: [], count: state?.waiting?.length ?? 0, old: true }
 }
 
-/** "3 questions", "1 question", or "2 old questions" for a CLI from before the question page. */
-export function questionLabel(q: Pick<QuestionCount, 'count' | 'old'>): string {
-  return `${q.count} ${q.old ? 'old ' : ''}question${q.count === 1 ? '' : 's'}`
+/** The question page has something for the user: a card or a plan. */
+export const hasQuestions = (q: QuestionCount): boolean => q.count > 0 || !!q.plan
+
+/** "3 questions", "1 question", "A plan and 3 questions", "A plan to review", or "2 old
+ *  questions" for a CLI from before the question page. */
+export function questionLabel(q: Pick<QuestionCount, 'count' | 'old' | 'plan'>): string {
+  const n = `${q.count} ${q.old ? 'old ' : ''}question${q.count === 1 ? '' : 's'}`
+  if (q.plan) return q.count ? `A plan and ${n}` : 'A plan to review'
+  return n
+}
+
+/** The separate chip of a plan review stays only where the question page does not show that
+ *  plan: a CLI from before the plan was on the page (no `plan` field), or a review of a page
+ *  that the CLI does not put there. */
+export function planOutsidePage(state: ProjectState | undefined): boolean {
+  if (!state?.review) return false
+  const q = state.questions
+  if (!q || !('plan' in q)) return true
+  if (q.plan) return false
+  return !!state.review.plan && state.review.plan !== q.page
 }
 
 /** The board and attention list describe the same project snapshot. The questions of a
@@ -48,7 +66,7 @@ export function attentionOf(projects: Project[], states: Record<string, ProjectS
         meta: r.getTo ? `${p.name} · ${r.getTo}` : p.name, ticket: null, url: r.url ?? undefined, seenKey: `${r.feature}\n${r.at}` })
     }
     const q = questionsOf(state)
-    if (q.count > 0) {
+    if (hasQuestions(q)) {
       out.push({ id: `${p.id}:questions`, projectId: p.id, kind: 'question', title: questionLabel(q), meta: p.name, ticket: null,
         count: q.count, old: q.old, ready: q.ready, ...(q.page ? { plan: q.page } : {}), ...(q.readyAt ? { since: q.readyAt } : {}) })
     }

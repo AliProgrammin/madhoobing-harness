@@ -342,7 +342,7 @@ test("F126: with no work left, the stop writes the page, marks it ready, and say
   assert.deepEqual(s.cards.map((c) => c.item), ["F001", "F002"]);
   assert.match(read(dir, ".factory/plans/questions.md"), /2 questions wait for you\./);
   const status = json(["status"], { cwd: dir }).data.questions;
-  assert.deepEqual(status, { open: 2, page: ".factory/plans/questions.md", ready: true, readyAt: s.readyAt, topics: ["Billing page", "Sign in"], legacy: 0, other: 0 });
+  assert.deepEqual(status, { open: 2, page: ".factory/plans/questions.md", ready: true, readyAt: s.readyAt, topics: ["Billing page", "Sign in"], legacy: 0, other: 0, plan: null });
   assert.match(text(dir, ["status"]).out, /    2 questions on the question page: \.\/factory questions --open \(ready for the user\)/);
   // The next turn: nothing new, the page was ready before it. One push.
   const second = hook(dir);

@@ -19,6 +19,7 @@ const state = (extra: Partial<ProjectState> = {}): ProjectState => ({
 
 const write = vi.fn(async () => ({ ok: true, data: PAGE }))
 const browserOpen = vi.fn(async () => ({ ok: true, data: true }))
+const unpark = vi.fn(async (_id: string, _item: string) => ({ ok: true, data: { status: 'ok' } }))
 let current = state()
 let container: HTMLDivElement
 let root: ReturnType<typeof createRoot>
@@ -37,10 +38,12 @@ const chip = (text: string): HTMLElement | undefined =>
 beforeEach(() => {
   write.mockClear()
   browserOpen.mockClear()
+  unpark.mockClear()
   localStorage.clear()
   vi.stubGlobal('harness', {
     platform: 'desktop',
     questions: { write },
+    ticket: { unpark },
     // The review tool does not start in this test: the Review tab is the fallback.
     plannotator: { questions: vi.fn(async () => ({ ok: false, error: 'no review tool' })) },
     project: { state: async () => ({ ok: true, data: current }) },
@@ -121,6 +124,80 @@ describe('the dashboard', () => {
     expect(browserOpen).toHaveBeenCalledWith('http://localhost:5173/', 'one')
     show(current)
     expect(chip('ready to try')).toBeUndefined()
+  })
+})
+
+describe('one chip for the question page and its plan', () => {
+  const plan = { title: 'The checkout plan', file: '.factory/plans/checkout.md', questions: 2 }
+  const review = { url: 'http://127.0.0.1:4391', title: 'The checkout plan', plan: plan.file }
+
+  it('counts the cards and the plan questions in one chip, says that a plan waits, and drops the separate plan chip', async () => {
+    show(state({ review, questions: questions({ plan }) }))
+    const q = chip('A plan and 5 questions')!
+    expect(q).toBeTruthy()
+    expect(q.title).toContain('A plan waits for review: The checkout plan')
+    expect(chip('A plan is ready for review')).toBeUndefined()
+    expect(container.querySelectorAll('.lane-need .need-q').length).toBe(1)
+    // The banner of the plan stays.
+    expect(useStore.getState().attention.some((a) => a.kind === 'plan')).toBe(true)
+    await act(async () => q.click())
+    expect(write).toHaveBeenCalledWith('one')
+    expect(useStore.getState().pendingPlan).toBe(PAGE)
+  })
+
+  it('a plan with no card from the build still gets the chip', () => {
+    show(state({ review, questions: questions({ open: 0, topics: [], plan }) }))
+    expect(chip('A plan and 2 questions')).toBeTruthy()
+    show(state({ review, questions: questions({ open: 0, topics: [], plan: { ...plan, questions: 0 } }) }))
+    expect(chip('A plan to review')).toBeTruthy()
+  })
+
+  it('keeps the separate plan chip for a CLI with no plan field', () => {
+    show(state({ review, questions: questions() }))
+    expect(chip('A plan is ready for review')).toBeTruthy()
+    expect(chip('3 questions')).toBeTruthy()
+  })
+})
+
+describe('the parked tickets of a project', () => {
+  const parked = [
+    { item: 'F003', title: 'Pilot network', since: '2026-12-04T10:00:00.000Z', question: 'May I remove the port rule on pilot?', blocker: 'IT' },
+    { item: 'Q2', title: 'The look', since: '2026-12-03T09:00:00.000Z', question: 'Which colour for the main button?', blocker: null },
+  ]
+
+  it('shows no chip with nothing parked', () => {
+    show(state({ parked: [] }))
+    expect(chip('parked')).toBeUndefined()
+  })
+
+  it('shows the count, and a click lists each one with its question, its blocker and its date, and does not open the card', async () => {
+    show(state({ parked }))
+    await act(async () => chip('2 parked')!.click())
+    expect(useStore.getState().openLane).toBeNull()
+    const dialog = container.querySelector('[role="dialog"]')!
+    expect(dialog.getAttribute('aria-label')).toBe('Parked in Lunch')
+    const rows = [...dialog.querySelectorAll('li')].map((li) => li.textContent)
+    expect(rows[0]).toContain('Pilot network')
+    expect(rows[0]).toContain('Question: May I remove the port rule on pilot?')
+    expect(rows[0]).toContain('Blocker: IT')
+    expect(rows[0]).toContain('Parked on 2026-12-04')
+    expect(rows[1]).toContain('The look')
+    expect(rows[1]).not.toContain('Blocker')
+    // A click in the dialog does not open the card under it.
+    await act(async () => (dialog as HTMLElement).click())
+    expect(useStore.getState().openLane).toBeNull()
+  })
+
+  it('Open again runs the CLI of the project, then the status loads again', async () => {
+    show(state({ parked }))
+    await act(async () => chip('2 parked')!.click())
+    current = state({ parked: parked.slice(1) })
+    const button = [...container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent === 'Open again')!
+    await act(async () => button.click())
+    expect(unpark).toHaveBeenCalledWith('one', 'F003')
+    expect(useStore.getState().states.one.parked?.map((p) => p.item)).toEqual(['Q2'])
+    expect(chip('1 parked')).toBeTruthy()
+    expect([...container.querySelectorAll('[role="dialog"] li')].length).toBe(1)
   })
 })
 

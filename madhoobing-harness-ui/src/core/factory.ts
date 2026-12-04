@@ -11,7 +11,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import matter from 'gray-matter'
-import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSubmitResult, PlanSummary, ProjectState, Questions, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
+import type { Behind, Board, ChangeEntry, ChangeStatus, Evidence, Handy, HandyNote, Milestone, Parked, PlanComment, PlanDecision, PlanDetail, PlanReview, PlanReviewAnswer, PlanSubmitPayload, PlanSubmitResult, PlanSummary, ProjectState, QuestionPlan, Questions, ReadyFeature, Status, Ticket, UpdateReport, Waiting } from '../shared/types.js'
 import { STATUSES } from '../shared/types.js'
 import { answeredQuestions } from '../shared/plan.js'
 import { host } from './host.js'
@@ -156,7 +156,7 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
   }
   if (!isProject(dir)) return { ...base, error: 'This folder has no .factory/tickets tree.' }
 
-  const [tickets, milestones, handy, review, ready, { waiting, questions }, changes] = await Promise.all([
+  const [tickets, milestones, handy, review, ready, { waiting, questions, parked }, changes] = await Promise.all([
     readTickets(dir),
     readMilestones(dir),
     readHandy(dir),
@@ -179,33 +179,35 @@ export async function readProject(id: string, dir: string): Promise<ProjectState
       next = await factory(dir, ['next'])
     }
   } catch (err: any) {
-    return { ...base, tickets, milestones, handy, review, ready, waiting, questions, changes, gates, board: boardOf(tickets), error: err.message }
+    return { ...base, tickets, milestones, handy, review, ready, waiting, questions, parked, changes, gates, board: boardOf(tickets), error: err.message }
   }
-  return { ...base, tickets, milestones, handy, review, ready, waiting, questions, changes, gates, board: boardOf(tickets), next }
+  return { ...base, tickets, milestones, handy, review, ready, waiting, questions, parked, changes, gates, board: boardOf(tickets), next }
 }
 
 /** What waits on the user, in the harness's own words: ticket waits, recorded questions, and
  *  the question page. A CLI from before `waiting` existed, or one that fails, waits on
  *  nothing. A CLI from before the question page has no `questions`: null. */
-async function readStatus(dir: string): Promise<{ waiting: Waiting[]; questions: Questions | null }> {
+async function readStatus(dir: string): Promise<{ waiting: Waiting[]; questions: Questions | null; parked: Parked[] }> {
   try {
     const status = await factory(dir, ['status'])
     const questions = questionsFrom(status?.questions)
-    if (!Array.isArray(status?.waiting)) return { waiting: [], questions }
+    const parked = parkedFrom(status?.parked)
+    if (!Array.isArray(status?.waiting)) return { waiting: [], questions, parked }
     const asked = await questionTimes(dir)
     const waiting = await Promise.all(status.waiting.map(async (w: any) => {
       const item = String(w.item)
       const since = asked.get(item) ?? (await ticketWriteTime(dir, item))
       return { item, on: String(w.on), ...(w.tried ? { tried: String(w.tried) } : {}), ...(since ? { since } : {}) }
     }))
-    return { waiting, questions }
+    return { waiting, questions, parked }
   } catch {
-    return { waiting: [], questions: null }
+    return { waiting: [], questions: null, parked: [] }
   }
 }
 
 /** The `questions` of `factory status --json`, checked field by field. Anything that is not
- *  an object is a CLI from before the question page: null. */
+ *  an object is a CLI from before the question page: null. A CLI from before the plan was on
+ *  the question page has no `plan` field: it stays absent. */
 export function questionsFrom(raw: unknown): Questions | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const q = raw as Record<string, unknown>
@@ -216,7 +218,41 @@ export function questionsFrom(raw: unknown): Questions | null {
     ready: q.ready === true,
     readyAt: typeof q.readyAt === 'string' && q.readyAt ? q.readyAt : null,
     topics: Array.isArray(q.topics) ? q.topics.filter((t): t is string => typeof t === 'string' && !!t.trim()) : [],
+    ...('plan' in q ? { plan: planFrom(q.plan) } : {}),
   }
+}
+
+function planFrom(raw: unknown): QuestionPlan | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const p = raw as Record<string, unknown>
+  if (typeof p.file !== 'string' || !p.file.trim()) return null
+  const n = Number(p.questions)
+  return {
+    title: typeof p.title === 'string' && p.title.trim() ? p.title.trim() : p.file.trim(),
+    file: p.file.trim(),
+    questions: Number.isFinite(n) && n > 0 ? Math.floor(n) : 0,
+  }
+}
+
+/** The `parked` of `factory status --json`. A CLI from before parking has none: an empty list. */
+export function parkedFrom(raw: unknown): Parked[] {
+  if (!Array.isArray(raw)) return []
+  const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  return raw.flatMap((p: any) => {
+    const item = text(p?.item)
+    if (!item) return []
+    return [{ item, title: text(p.title) ?? item, since: text(p.since) ?? '', question: text(p.question), blocker: text(p.blocker) }]
+  })
+}
+
+/** Open a parked ticket or question again with the CLI of the project: `ticket unpark <id>`, or
+ *  `ask --unpark <n>` for a question with no ticket (`Q3`). */
+export async function unpark(dir: string, item: string): Promise<unknown> {
+  const id = String(item ?? '').trim()
+  const q = /^Q(\d+)$/i.exec(id)
+  if (q) return factory(dir, ['ask', '--unpark', q[1]])
+  if (!/^[A-Za-z]+\d+$/.test(id)) throw new Error(`"${id}" is not a ticket or a question.`)
+  return factory(dir, ['ticket', 'unpark', id])
 }
 
 /** The question page, when `factory questions` names no page. */

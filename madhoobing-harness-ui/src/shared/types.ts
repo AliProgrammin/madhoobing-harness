@@ -124,6 +124,8 @@ export interface ProjectState {
   /** The question page of the project, as `factory status` reports it. Null for a CLI from
    *  before the question page: its `waiting` entries then count as old questions. */
   questions?: Questions | null
+  /** The tickets and questions that the user parked with "Not yet", as `factory status` lists them. */
+  parked?: Parked[]
   /** The review-gates skill is installed. Only then a ticket in review waits on the user. */
   gates?: boolean
   /** Plain-English behavior changes read from `.factory/changes.json`, newest first. */
@@ -166,6 +168,27 @@ export interface Questions {
   readyAt: string | null
   /** One plain line for each open question. */
   topics: string[]
+  /** The plan that waits for review and shows first on the question page. Null when no plan
+   *  waits. Absent for a CLI from before the plan was on the question page. */
+  plan?: QuestionPlan | null
+}
+
+/** A plan on the question page: its title, its file and the count of its question blocks. */
+export interface QuestionPlan {
+  title: string
+  file: string
+  questions: number
+}
+
+/** One entry of `parked` in `factory status --json`: a ticket or a question (`Q3`) that the
+ *  user answered with "Not yet". */
+export interface Parked {
+  item: string
+  title: string
+  /** When it was parked, as an ISO time. */
+  since: string
+  question: string | null
+  blocker: string | null
 }
 
 /** One dated entry of `.factory/state/ready.json`. */

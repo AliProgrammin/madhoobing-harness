@@ -45,6 +45,16 @@ When a user-facing ticket is done, add or correct its entry.
 - Use it: `./factory people set "Beyon IT" "the domains" --state not-yet`. A wait that names Beyon IT with `--blocker` parks at once, with no card. Cards with the same blocker share one group card on the question page: Not yet for all, No for all, or one by one.
 - Traps: a blocker with the state no refuses the wait. A group answer writes the state of the blocker in `## People`.
 
+### One question page with the waiting plan first, and one chip (F130)
+- Get to it: while `./factory review <plan>` waits, run `./factory questions --open`, or press the question chip of the project on the dashboard (source build).
+- Use it: the page starts with the text of `## About this project` of `.factory/project.md`, then "Plan to review: <title>" and the plan as it is, then "Questions from the build" and the cards. One send gives the plan answers and the notes on its lines to the waiting `factory review`, and the card answers to their tickets. The chip says "A plan and N questions". `./factory status --json` has `questions.plan`.
+- Traps: with no answer and no note on the plan part, no plan review file is written and the plan still waits. A plan in HTML is not on the page. The app keeps the separate plan chip for a project with an older CLI.
+
+### The dashboard shows parked tickets (F131)
+- Get to it: the project card on the dashboard (source build), when the user said Not yet to a card.
+- Use it: the chip "N parked" opens a list with the title, the question, the blocker and the date of each one. "Open again" runs `ticket unpark <id>` (or `ask --unpark <n>`) through the CLI of the project, and the card reloads.
+- Traps: a project with an older CLI has no `parked` list and shows no chip.
+
 ### Needs you counts only what waits on you (B075)
 - Get to it: the Needs you list of the app, in the source build. The installed app does not have it yet.
 - Use it: a recorded question shows as a row with its default. A ticket in review shows only in a project with review gates on.

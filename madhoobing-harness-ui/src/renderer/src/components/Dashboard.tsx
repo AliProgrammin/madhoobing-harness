@@ -5,7 +5,7 @@ import { Skills } from './Skills'
 import { Backups } from './Backups'
 import { UpdateHarness } from './UpdateHarness'
 import { markSeen, unseen } from '../ready'
-import { questionLabel, questionsOf, waitsOnYou } from '@shared/attention'
+import { hasQuestions, planOutsidePage, questionLabel, questionsOf, waitsOnYou } from '@shared/attention'
 import type { AgentState, Board, Project, ProjectState } from '@shared/types'
 
 const LABEL: Record<AgentState, string> = {
@@ -179,16 +179,91 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
   )
 }
 
-/** What a project needs from the user, on its card: the count of its questions (marked when
- *  the agent has no more work without an answer), a plan that is ready for review, an agent
- *  that waits in its terminal or a ticket in review, and a feature that is ready to try. Each
- *  chip opens its own place, and never opens the card under it. */
+/** The tickets and questions that the user parked with "Not yet", in a small list. "Open again"
+ *  runs the CLI of the project, then the status of the project loads again. */
+function ParkedDialog({ project, onClose }: { project: Project; onClose: () => void }): React.JSX.Element {
+  const { states, refresh, say, warn } = useStore()
+  const parked = states[project.id]?.parked ?? []
+  const [busy, setBusy] = useState<string | null>(null)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+
+  const openAgain = async (item: string, title: string): Promise<void> => {
+    setBusy(item)
+    const r = await window.harness.ticket.unpark(project.id, item)
+    if (r.ok) say(`${title} is open again`)
+    else warn(r.error)
+    await refresh(project.id)
+    setBusy(null)
+  }
+
+  return (
+    // The dialog sits inside the card in the tree: a click in it must not open the card.
+    <div
+      className="veil"
+      onClick={(e) => {
+        e.stopPropagation()
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="palette" style={{ width: 'min(620px, 92vw)' }} role="dialog" aria-label={`Parked in ${project.name}`}>
+        <div className="pal-input" style={{ gap: 10 }}>
+          <Icon name="inbox" size={15} />
+          <b style={{ flex: 1, fontSize: 14.5 }}>Parked in {project.name}</b>
+          <span className="kbd">esc</span>
+        </div>
+        <div style={{ padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="dim3" style={{ fontSize: 12, lineHeight: 1.5 }}>
+            You said &quot;Not yet&quot; to each of these. The agents do not work on them. &quot;Open again&quot; puts
+            the question back on the question page.
+          </div>
+          {parked.length ? (
+            <ol className="backups parked">
+              {parked.map((p) => (
+                <li key={p.item} className="pick" style={{ alignItems: 'flex-start', cursor: 'default' }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <b style={{ fontFamily: 'var(--f-sans)' }}>{p.title}</b>
+                    {p.question && <small>Question: {p.question}</small>}
+                    {p.blocker && <small>Blocker: {p.blocker}</small>}
+                    {p.since && <small>Parked on {p.since.slice(0, 10)}</small>}
+                  </span>
+                  <button className="btn btn-sm" disabled={busy !== null} onClick={() => void openAgain(p.item, p.title)}>
+                    {busy === p.item ? 'Opening…' : 'Open again'}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="dim3" style={{ fontSize: 12.5 }}>Nothing is parked now.</div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** What a project needs from the user, on its card: one chip for its question page (the cards
+ *  and a plan that waits for review, marked when the agent has no more work without an
+ *  answer), a plan review that the page does not show, an agent that waits in its terminal or
+ *  a ticket in review, the tickets that the user parked, and a feature that is ready to try.
+ *  Each chip opens its own place, and never opens the card under it. */
 function NeedChips({ project, state }: { project: Project; state?: ProjectState }): React.JSX.Element | null {
   const { attention, openReview, openQuestions, openInBrowser } = useStore()
   const [, setSeen] = useState(0)
+  const [showParked, setShowParked] = useState(false)
   if (!state) return null
   const q = questionsOf(state)
   const waits = waitsOnYou(project, state)
+  const parked = state.parked ?? []
   const ready = unseen(attention.filter((a) => a.projectId === project.id)).filter((a) => a.kind === 'ready')
   const first = ready[0]
   const press = (run: () => void) => (e: React.MouseEvent): void => {
@@ -197,14 +272,18 @@ function NeedChips({ project, state }: { project: Project; state?: ProjectState 
   }
   return (
     <>
-      {q.count > 0 && (
+      {hasQuestions(q) && (
         <button
           className="need-pill need-btn need-q"
           data-wait
           data-ready={q.ready || undefined}
           title={q.old
             ? 'Questions from an older harness. Update the harness to get the question page.'
-            : [q.ready ? 'The agent has no more work that it can do with no answer.' : 'The agent continues with other work.', ...q.topics.map((t) => `- ${t}`)].join('\n')}
+            : [
+                q.plan ? `A plan waits for review: ${q.plan.title}. It is first on the page.` : '',
+                q.ready ? 'The agent has no more work that it can do with no answer.' : 'The agent continues with other work.',
+                ...q.topics.map((t) => `- ${t}`),
+              ].filter(Boolean).join('\n')}
           onClick={press(() => void openQuestions(project.id))}
         >
           {q.ready && <span className="dot dot-q" />}
@@ -212,7 +291,18 @@ function NeedChips({ project, state }: { project: Project; state?: ProjectState 
           {questionLabel(q)}
         </button>
       )}
-      {state.review && (
+      {parked.length > 0 && (
+        <button
+          className="need-pill need-btn need-q"
+          title={`You said "Not yet" to ${parked.length === 1 ? 'this' : 'these'}. Show the list.`}
+          onClick={press(() => setShowParked(true))}
+        >
+          <Icon name="inbox" size={11} />
+          {parked.length} parked
+        </button>
+      )}
+      {showParked && <ParkedDialog project={project} onClose={() => setShowParked(false)} />}
+      {state.review && planOutsidePage(state) && (
         <button
           className="need-pill need-btn"
           data-wait
