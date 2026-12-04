@@ -2201,13 +2201,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "83";
+const VERSION = "84";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  84: "the wait example of the agreement has its tested words again",
   83: "a card has real choices, Yes, No and Not yet change the board, a blocker that is not yet asks nothing, and cards with one blocker are one card",
   82: "no answer in 3 days means no for money, a step with no undo and a limit, an answer goes to the card with its number, and a question with no ticket does not let an agent stop",
   81: "a ticket whose card took its default after 3 days stays held for the user",

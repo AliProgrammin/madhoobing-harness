@@ -52,7 +52,7 @@ On "stop", run `./factory pause` and stop. Never run it to end a push.
   user to connect a browser extension. Search before you ask the user for a fact.
 - Put no code in a Bash heredoc (`<<EOF`). Run a script file.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer:
-  `./factory ticket wait <id> "<question> - default: <what you do>" --needs <reason> --yes "<what>" --tried "<tried>"`.
+  `./factory ticket wait <id> "<question> - default: <what you do>" --needs <reason> --tried "<what you tried>"`.
   No ticket: `./factory ask`. In `mode: cloud`, each question is a `ticket wait`.
 
 ## Replies
