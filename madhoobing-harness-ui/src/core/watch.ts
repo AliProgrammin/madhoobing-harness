@@ -8,6 +8,7 @@ import net from 'node:net'
 import chokidar, { type FSWatcher } from 'chokidar'
 import { host } from './host.js'
 import { limitSeen } from './backup.js'
+import { answeredSeen } from './wake.js'
 
 const watchers = new Map<string, FSWatcher>()
 const archiveClosers = new Map<string, Array<() => void>>()
@@ -35,7 +36,7 @@ export function watch(id: string, root: string): void {
       const [first, second] = relative.split(path.sep)
       if (!inputs.has(first)) return true
       if (first === 'tickets' && !!second && archiveTicketDirs.has(second)) return true
-      return first === 'state' && !!second && !['browser.url', 'limited', 'review.json', 'ready.json'].includes(second) && !second.startsWith('questions')
+      return first === 'state' && !!second && !['browser.url', 'limited', 'review.json', 'ready.json', 'answered.json'].includes(second) && !second.startsWith('questions')
     },
     usePolling: true,
     interval: 500,
@@ -43,8 +44,11 @@ export function watch(id: string, root: string): void {
   })
   // A session at its usage limit: put a backup agent on the work it freed.
   const limited = path.join(factory, 'state', 'limited')
+  // The user sent a page: tell the agent that waits at its prompt.
+  const answered = path.join(factory, 'state', 'answered.json')
   const onFile = (p: string): void => {
     if (path.dirname(path.resolve(p)) === limited) limitSeen(id, root, p)
+    else if (path.resolve(p) === answered) void answeredSeen(id, root, p)
     else void takeHandoff(p, handoff, id)
   }
   w.on('add', onFile)

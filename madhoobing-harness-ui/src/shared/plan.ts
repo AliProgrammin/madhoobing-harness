@@ -132,6 +132,7 @@ function parseSectionBlocks(
   let mdBuf: string[] = []
   let blockIdx = 0
   let currentSubheading = ''
+  let inQuestion = false
   const inDecisionSection = DECISION_SECTION_RE.test(sectionHeading)
 
   const flushMd = (): void => {
@@ -178,6 +179,19 @@ function parseSectionBlocks(
       } else {
         mdBuf.push(...fenceLines)
       }
+      continue
+    }
+
+    // The fence lines of a `:::question` card are syntax of the review page, not text. The
+    // options inside the card stay a decision picker, with the same key as before.
+    if (/^:::question(?:-multi|-text)?$/.test(trimmed)) {
+      inQuestion = true
+      i++
+      continue
+    }
+    if (inQuestion && trimmed === ':::') {
+      inQuestion = false
+      i++
       continue
     }
 
@@ -326,7 +340,8 @@ export function parsePlan(raw: string, fallbackTitle = 'Plan'): ParsedPlan {
     else introLines.push(line)
   }
 
-  const intro = introLines.join('\n').trim()
+  // The intro shows as text, so the fence lines of a question card leave it too.
+  const intro = introLines.filter((l) => !/^:::(?:question(?:-multi|-text)?)?$/.test(l.trim())).join('\n').trim()
   const hadSections = rawSections.length > 0
   if (!hadSections) {
     rawSections.push({ heading: 'Overview', level: 2, lines: introLines })

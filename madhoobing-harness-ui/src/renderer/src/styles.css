@@ -275,6 +275,20 @@ svg{display:block;flex:none}
 .chip-q[data-ready]{border-color:var(--accent);color:var(--accent)}
 /* A feature ready to try is news, not a wait. */
 .need-ready{background:#17C4A01F;color:var(--work)}
+/* A session that stopped by an error, and a login that expired: each stops the work. */
+.need-stop{background:#FF5C5C1F;color:var(--fail)}
+/* The button inside a chip: it acts, the chip around it says why. */
+.need-act{
+  margin-left:3px;height:16px;padding:0 7px;border-radius:var(--r-full);border:1px solid currentColor;
+  background:none;color:inherit;font:600 10.5px/1 var(--f-sans);cursor:pointer;
+}
+.need-act:hover:not(:disabled){background:var(--surface)}
+.need-act:disabled{opacity:.5;cursor:default}
+/* The 3 first lines of the project: finished or not, where to open it, what is left. */
+.lane-where{display:flex;flex-direction:column;gap:3px;padding:0 13px 11px 40px;margin-top:-3px;font-size:12px;line-height:1.45;color:var(--text-2);overflow-wrap:anywhere}
+.lane-where b{font-weight:600;color:var(--text)}
+.lane-where .k{display:inline-block;width:62px;font:600 10px/1 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--text-3)}
+.where-link{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-align:left}
 .chev{color:var(--text-3);transition:transform var(--dur) var(--ease)}
 .lane[data-open="true"] .chev{transform:rotate(90deg)}
 
@@ -303,6 +317,9 @@ svg{display:block;flex:none}
 
 /* unified board */
 .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+/* A project board has the Later column before To do. */
+.board-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.card-later{cursor:pointer}
 .milestone-filter{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;font-size:12px}
 .milestone-picker{min-width:0;max-width:100%;flex:0 1 420px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface)}
 .milestone-picker summary{padding:8px 10px;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
@@ -602,6 +619,25 @@ svg{display:block;flex:none}
 }
 .evidence-path:hover{color:var(--accent)}
 .evidence-edit{margin-left:auto;white-space:nowrap}
+/* The short form of a ticket: each part has a small title, the long parts fold under Details. */
+.tk-part{margin-bottom:18px}
+.tk-part .doc{max-width:none;margin:0;font-size:13px}
+.tk-part .doc>:last-child{margin-bottom:0}
+.tk-done{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.tk-done li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;color:var(--text-2)}
+.tk-done li[data-checked]{color:var(--text-3)}
+.tk-box{flex:none;width:15px;height:15px;margin-top:2px;border:1.5px solid var(--line);border-radius:4px;display:grid;place-items:center;color:var(--work)}
+.tk-done li[data-checked] .tk-box{border-color:var(--work);background:#17C4A01F}
+.tk-proof{display:flex;flex-direction:column;gap:6px}
+.tk-media{display:block;max-width:100%;max-height:360px;border-radius:var(--r-md);border:1px solid var(--line-soft);background:var(--sunken);cursor:zoom-in}
+video.tk-media{width:100%;cursor:auto}
+.tk-media-wait{height:120px}
+.tk-missing{color:var(--fail);font:12.5px/1.5 var(--f-mono)}
+.tk-none{font-size:12.5px;margin:0}
+.tk-ask{margin-top:10px}
+.tk-ask .btn[aria-pressed="true"]{color:var(--accent);border-color:var(--accent-line)}
+.tk-details{margin:0}
+.tk-details .sheet-text{padding:0 16px 16px;max-height:360px;overflow:auto}
 .palette{width:min(560px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 24px 60px -18px #000A;overflow:hidden}
 .pal-input{display:flex;align-items:center;gap:10px;padding:13px 15px;border-bottom:1px solid var(--line-soft)}
 .pal-input input{flex:1;background:none;border:0;outline:0;font-size:14.5px}

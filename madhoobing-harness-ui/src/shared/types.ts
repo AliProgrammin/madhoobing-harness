@@ -130,6 +130,78 @@ export interface ProjectState {
   gates?: boolean
   /** Plain-English behavior changes read from `.factory/changes.json`, newest first. */
   changes?: ChangeEntry[]
+  /** The 3 first lines of `factory status`: finished or not, where to open it, what is left.
+   *  Null for a CLI from before them. */
+  where?: Where | null
+  /** The Later list of `factory status`: work that is not for now, and parked work. */
+  later?: LaterItem[]
+  /** Sessions that stopped by an error with a ticket in progress. */
+  stalled?: Stalled[]
+  /** The user sent a page, and the app did not tell the agent: it could not know that the
+   *  session waits at its prompt. Null when nothing waits for a click. */
+  answered?: AnsweredWait | null
+}
+
+/** `where` of `factory status --json`. */
+export interface Where {
+  finished: boolean
+  goal: string
+  linesWork: number | null
+  linesTotal: number | null
+  open: { env: string; url: string }[]
+  left: string
+  /** The logins that `access check` last marked expired. */
+  expired: string[]
+}
+
+/** One entry of `later` in `factory status --json`. */
+export interface LaterItem {
+  item: string
+  title: string
+  why: string
+  since: string
+  kind: 'later' | 'parked'
+  question: string | null
+  blocker: string | null
+}
+
+/** One entry of `stalled` in `factory status --json`. */
+export interface Stalled {
+  session: string
+  host: string
+  /** The last sign of life, as an ISO time. */
+  since: string
+  minutes: number
+  tickets: string[]
+}
+
+/** What the app keeps of `.factory/state/answered.json` while it waits for a click. */
+export interface AnsweredWait {
+  at: string
+  kind: 'plan' | 'questions'
+  title: string
+}
+
+/** One proof file of a ticket, as `show --short --json` returns it. `path` is relative to the
+ *  project root. */
+export interface ProofFile {
+  path: string
+  kind: 'image' | 'video' | 'other'
+  exists: boolean
+  shows: string
+}
+
+/** `factory show <id> --short --json`. */
+export interface ShortTicket {
+  id: string
+  title: string
+  status: string
+  forWhom: string
+  howToTry: string
+  doneWhen: { text: string; checked: boolean }[]
+  proof: { want: 'screenshot' | 'video' | ''; files: ProofFile[] }
+  waitingOn: string
+  parked: string
 }
 
 export type ChangeStatus = 'live' | 'built' | 'blocked'
@@ -301,7 +373,7 @@ export interface Attention {
 export interface WaitTarget {
   id: string
   projectId: string
-  kind: AttentionKind | 'finished'
+  kind: AttentionKind | 'finished' | 'stalled'
   /** Relative path to the plan, for a plan review. */
   plan?: string
 }

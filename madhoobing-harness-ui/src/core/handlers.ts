@@ -12,6 +12,7 @@ import * as backup from './backup.js'
 import * as plannotator from './plannotator.js'
 import { watch, unwatch } from './watch.js'
 import * as notify from './notify.js'
+import * as wake from './wake.js'
 import { host } from './host.js'
 import type { Attention, BackupAgent, Behind, Project, Status } from '../shared/types.js'
 import { attentionOf } from '../shared/attention.js'
@@ -37,7 +38,7 @@ async function attention(): Promise<Attention[]> {
 async function projectState(id: string) {
   const p = await project(id)
   watch(p.id, p.path)
-  const state = { ...(await factoryApi.readProject(p.id, p.path)), limitWait: backup.limitWait(p.id) }
+  const state = { ...(await factoryApi.readProject(p.id, p.path)), limitWait: backup.limitWait(p.id), answered: wake.answeredWait(p.id) }
   try {
     const panes = await herdr.panesFor(p.path, p.name)
     const full = { ...state, panes, agent: herdr.rollup(panes) }
@@ -62,6 +63,7 @@ export function handlers(): Record<string, Handler> {
       await registry.remove(id)
       unwatch(id)
       notify.forget(id)
+      wake.forget(id)
       terminal.detach(id)
       return removed
     },
@@ -132,6 +134,23 @@ export function handlers(): Record<string, Handler> {
     // "Open again" on a parked ticket or question: the CLI of the project unparks it.
     'ticket:unpark': async (id: string, item: string) =>
       factoryApi.unpark((await project(id)).path, item),
+    // The short form of a ticket, or null for a CLI from before it.
+    'ticket:short': async (id: string, ticket: string) =>
+      factoryApi.ticketShort((await project(id)).path, ticket),
+    'ticket:proof': async (id: string, ticket: string, want: string) =>
+      factoryApi.ticketProof((await project(id)).path, ticket, want),
+    // "Do it now" on a ticket of the Later list.
+    'ticket:now': async (id: string, ticket: string) =>
+      factoryApi.ticketNow((await project(id)).path, ticket),
+    // "Continue" on a session that stopped by an error, and "Tell the agent" when the user
+    // sent a page: each types into the agent pane of this project that waits at its prompt.
+    'agent:continue': async (id: string, agent = '') =>
+      wake.continueAgent((await project(id)).path, String(agent ?? '')),
+    'agent:tell': async (id: string) => {
+      const p = await project(id)
+      await wake.tellAgent(p.id, p.path)
+      host().send('project:changed', p.id)
+    },
 
     'plans:list': async (id: string) => factoryApi.listPlans((await project(id)).path),
     'plans:read': async (id: string, relPath: string) => factoryApi.readPlan((await project(id)).path, relPath),

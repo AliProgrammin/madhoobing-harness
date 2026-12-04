@@ -20,6 +20,8 @@ interface DraftComment extends PlanComment {
 }
 
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5]
+/** The question page, when `factory status` names no page. */
+const QUESTION_PAGE = '.factory/plans/questions.md'
 
 function nextZoom(current: number, dir: 'in' | 'out' | 'reset'): number {
   if (dir === 'reset') return 1
@@ -114,8 +116,14 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
   const refresh = useStore((s) => s.refresh)
   const openFile = useStore((s) => s.openFile)
   const openInBrowser = useStore((s) => s.openInBrowser)
+  const openQuestions = useStore((s) => s.openQuestions)
   const state = states[project.id]
   const themeMode = useThemeMode()
+  // The question page has cards that only Interrogator draws, and the CLI writes it fresh when
+  // it opens. So this tab never draws that file: its entry opens the real page, as the chip does.
+  const questionPage = state?.questions?.page ?? QUESTION_PAGE
+  const isQuestionPage = useCallback((rel: string | null | undefined): boolean =>
+    !!rel && (rel === questionPage || rel === QUESTION_PAGE), [questionPage])
 
   const [plans, setPlans] = useState<PlanSummary[] | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -148,6 +156,11 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
   const hydratedKeyRef = useRef<string>('')
   const scrollRef = useRef<HTMLDivElement>(null)
 
+  // Read through refs: a new value of either must not reload the list and lose the selection.
+  const pendingRef = useRef(pendingPlan)
+  pendingRef.current = pendingPlan
+  const questionPageRef = useRef(isQuestionPage)
+  questionPageRef.current = isQuestionPage
   const loadList = useCallback(async (): Promise<void> => {
     const r = await window.harness.plans.list(project.id)
     if (!r.ok) {
@@ -159,12 +172,14 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
     const list = r.data
     setPlans(list)
     setSelected((cur) => {
-      if (pendingPlan && list.some((p) => p.relPath === pendingPlan)) return pendingPlan
+      const pending = pendingRef.current
+      if (pending && list.some((p) => p.relPath === pending)) return pending
       if (cur && list.some((p) => p.relPath === cur)) return cur
-      const waiting = list.find((p) => p.waiting)
-      return waiting?.relPath ?? list[0]?.relPath ?? null
+      const plans = list.filter((p) => !questionPageRef.current(p.relPath))
+      const waiting = plans.find((p) => p.waiting)
+      return waiting?.relPath ?? plans[0]?.relPath ?? list[0]?.relPath ?? null
     })
-  }, [project.id, pendingPlan])
+  }, [project.id])
 
   // Clear pendingPlan once consumed
   useEffect(() => {
@@ -204,19 +219,19 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
   }, [project.id])
 
   useEffect(() => {
-    if (!selected) {
+    if (!selected || isQuestionPage(selected)) {
       setDetail(null)
       return
     }
     void loadDetail(selected)
-  }, [selected, loadDetail])
+  }, [selected, loadDetail, isQuestionPage])
 
   // Also refresh active plan when plans list changes (e.g. .review.json updated or file edited)
   const selectedSummary = useMemo(() => plans?.find((p) => p.relPath === selected) ?? null, [plans, selected])
   useEffect(() => {
-    if (!selected || !selectedSummary) return
+    if (!selected || !selectedSummary || isQuestionPage(selected)) return
     void loadDetail(selected)
-  }, [selected, selectedSummary?.mtime, selectedSummary?.waiting, selectedSummary?.decision, loadDetail])
+  }, [selected, selectedSummary?.mtime, selectedSummary?.waiting, selectedSummary?.decision, loadDetail, isQuestionPage])
 
   const parsed = useMemo(() => (detail ? parsePlan(detail.content, detail.title) : null), [detail])
 
@@ -444,7 +459,8 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
                     key={p.relPath}
                     className="rv-plan-item"
                     aria-current={selected === p.relPath}
-                    onClick={() => setSelected(p.relPath)}
+                    title={isQuestionPage(p.relPath) ? 'Opens the question page in Interrogator' : undefined}
+                    onClick={() => (isQuestionPage(p.relPath) ? void openQuestions(project.id) : setSelected(p.relPath))}
                   >
                     <div className="rv-plan-top">
                       <span className="rv-plan-title">{p.title}</span>
@@ -462,7 +478,22 @@ export const ReviewPanel = memo(function ReviewPanel({ project }: { project: Pro
         )}
 
         <div className="rv-main">
-          {detail && parsed ? (
+          {isQuestionPage(selected) ? (
+            <div className="empty" style={{ marginTop: 70 }}>
+              <div className="empty-glyph">
+                <Icon name="ask" size={20} />
+              </div>
+              <h3>The question page</h3>
+              <p>
+                You answer the questions on the real question page, with its cards. The page is
+                written fresh when it opens.
+              </p>
+              <button className="btn btn-primary btn-sm" onClick={() => void openQuestions(project.id)}>
+                <Icon name="ask" size={12} />
+                Open the question page
+              </button>
+            </div>
+          ) : detail && parsed ? (
             <>
               <div className="rv-topbar">
                 {plans.length > 1 && !sidebarOpen && (
