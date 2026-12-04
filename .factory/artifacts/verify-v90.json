@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "e1f80d9f866d19cf5ceaf300e88c058134fb5bf1",
+  "worktree": "fdb87b507a977437a95d08a23ae4fe34645e0ec23d52015458a6fd4557e680a8",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-12-04T18:46:31.705Z",
+  "durationMs": 108283,
+  "heavy": true,
+  "lockWaitMs": 0,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && nice npm test",
+      "exitCode": 0,
+      "durationMs": 108283,
+      "tail": ".61s)\nok   marketing.test.mjs (5/5, 13.43s)\nok   vnext-c044-f112.test.mjs (5/5, 3.05s)\nok   review-v48.test.mjs (14/14, 7.97s)\nok   judge.test.mjs (4/4, 0.26s)\nok   ready.test.mjs (3/3, 2.38s)\nok   instructions.test.mjs (8/8, 0.07s)\nok   agreement.test.mjs (23/23, 11.53s)\nok   lean.test.mjs (19/19, 9.90s)\nok   shipped-agents.test.mjs (9/9, 5.99s)\nok   vnext-f110-f111.test.mjs (15/15, 19.39s)\nok   proof.test.mjs (8/8, 9.93s)\nok   f125-lint-skills.test.mjs (5/5, 0.92s)\nok   attention.test.mjs (5/5, 2.84s)\nok   f123-session-review.test.mjs (12/12, 4.00s)\nok   attention-c046.test.mjs (13/13, 4.88s)\nok   plan-review.test.mjs (11/11, 7.97s)\nok   f120-decided.test.mjs (12/12, 7.95s)\nok   f130-one-page.test.mjs (8/8, 3.94s)\nok   f129-people.test.mjs (7/7, 5.19s)\nok   f133-proof.test.mjs (4/4, 2.57s)\nok   f132-owner-ticket.test.mjs (6/6, 4.05s)\nok   f128-answers.test.mjs (12/12, 9.49s)\nok   f128-design.test.mjs (12/12, 9.68s)\nok   f138-stalled.test.mjs (2/2, 1.15s)\nok   f140-continue.test.mjs (3/3, 0.76s)\nok   f128-round1.test.mjs (8/8, 9.71s)\nok   f137-later.test.mjs (3/3, 1.75s)\nok   f136-known-mode.test.mjs (5/5, 3.16s)\nok   vnext-f114-scout.test.mjs (5/5, 2.34s)\nok   memory-f121.test.mjs (12/12, 3.64s)\nok   f135-milestone-check.test.mjs (8/8, 7.36s)\nok   vnext-f115-remote-checks.test.mjs (6/6, 4.85s)\nok   f126-questions.test.mjs (24/24, 17.84s)\nok   f134-where.test.mjs (4/4, 21.39s)\n# tests 920\n# suites 0\n# pass 920\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 108116"
+    }
+  ],
+  "attestation": "executed"
+}
