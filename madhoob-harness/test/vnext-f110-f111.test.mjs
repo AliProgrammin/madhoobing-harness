@@ -160,7 +160,7 @@ test("F110: done writes changes.json and changes.md with inferred status, newest
 test("ask tells the session to put its questions in a plan from the third open question", (t) => {
   const { dir } = project(t);
   const env = { FACTORY_SESSION: "sess-plan" };
-  const ask = (text, e = env) => json(["ask", "--needs", "direction", text, "--tried", "read the config"], { cwd: dir, env: e });
+  const ask = (text, e = env) => json(["ask", "--needs", "direction", "--yes", "I do it", text, "--tried", "read the config"], { cwd: dir, env: e });
   assert.equal(ask("Which node size?").data.plan, undefined);
   assert.equal(ask("Which database?").data.plan, undefined);
   // The question of another session does not count.
@@ -169,11 +169,11 @@ test("ask tells the session to put its questions in a plan from the third open q
   // F126: the questions go on the one question page, after the work that needs no answer.
   assert.match(third.data.plan, /^3 questions are open in this session\. Do not ask them as a list in the chat\. Do all work that needs no answer first/);
   assert.match(third.data.plan, /questions --open/);
-  const human = run(["ask", "--needs", "direction", "Which monitor?", "--tried", "read the config"], { cwd: dir, env }).stdout;
+  const human = run(["ask", "--needs", "direction", "--yes", "I do it", "Which monitor?", "--tried", "read the config"], { cwd: dir, env }).stdout;
   assert.match(human, /plan: 4 questions are open in this session/);
   // An answered question frees a place.
-  json(["ask", "--needs", "direction", "--answer", "1", "small"], { cwd: dir, env });
-  json(["ask", "--needs", "direction", "--answer", "2", "Postgres"], { cwd: dir, env });
+  json(["ask", "--needs", "direction", "--yes", "I do it", "--answer", "1", "small"], { cwd: dir, env });
+  json(["ask", "--needs", "direction", "--yes", "I do it", "--answer", "2", "Postgres"], { cwd: dir, env });
   assert.equal(ask("Which bucket?").data.plan, "3 questions are open in this session." + third.data.plan.slice("3 questions are open in this session.".length));
 });
 
@@ -182,9 +182,9 @@ test("waits with the same words show as one decision in status and in next", (t)
   const env = { FACTORY_SESSION: "sess-group" };
   for (const title of ["Pay by card", "Refund an order", "Send a receipt"]) json(["ticket", "new", title], { cwd: dir, env });
   const paid = "Run one paid session (about 3 USD)? - default: no paid session";
-  json(["ticket", "wait", "--needs", "direction", "F001", paid, "--tried", "tests are green"], { cwd: dir, env });
-  json(["ticket", "wait", "--needs", "direction", "F002", paid, "--tried", "tests are green"], { cwd: dir, env });
-  json(["ticket", "wait", "--needs", "direction", "F003", "Which mail sender? - default: the test sender", "--tried", "read the config"], { cwd: dir, env });
+  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", paid, "--tried", "tests are green"], { cwd: dir, env });
+  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", paid, "--tried", "tests are green"], { cwd: dir, env });
+  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F003", "Which mail sender? - default: the test sender", "--tried", "read the config"], { cwd: dir, env });
 
   const status = json(["status"], { cwd: dir, env });
   assert.deepEqual(status.data.waitGroups, [
@@ -212,7 +212,7 @@ test("next puts the in-progress tickets of a session that is dead for days back 
   json(["ticket", "new", "Pay by card"], { cwd: dir, env: dead });
   json(["ticket", "new", "Refund an order"], { cwd: dir, env: dead });
   json(["start", "F001"], { cwd: dir, env: dead });
-  json(["ticket", "wait", "--needs", "direction", "F001", "Which bank? - default: the test bank", "--tried", "read the docs"], { cwd: dir, env: dead });
+  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "Which bank? - default: the test bank", "--tried", "read the docs"], { cwd: dir, env: dead });
   json(["start", "F002"], { cwd: dir, env: idle });
   const beat = (session, hoursAgo) => {
     const file = path.join(dir, ".factory/state/heartbeat", session);
@@ -242,13 +242,13 @@ test("a recorded question or wait names the free work, so the session does not s
   const env = { FACTORY_SESSION: "sess-free" };
   json(["ticket", "new", "Pay by card"], { cwd: dir, env });
   json(["ticket", "new", "Refund an order"], { cwd: dir, env });
-  const wait = json(["ticket", "wait", "--needs", "direction", "F001", "Which bank? - default: the test bank", "--tried", "read the docs"], { cwd: dir, env });
+  const wait = json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "Which bank? - default: the test bank", "--tried", "read the docs"], { cwd: dir, env });
   assert.match(wait.data.freeWork, /^free work now: F002 Refund an order\. Do not stop for this question: run .*start F002/);
-  const ask = json(["ask", "--needs", "direction", "Which region?", "--tried", "read the config"], { cwd: dir, env });
+  const ask = json(["ask", "--needs", "direction", "--yes", "I do it", "Which region?", "--tried", "read the config"], { cwd: dir, env });
   assert.match(ask.data.freeWork, /^free work now: F002 Refund an order/);
   // With nothing free, the line is absent.
-  json(["ticket", "wait", "--needs", "direction", "F002", "Which refund rule? - default: full refund", "--tried", "read the docs"], { cwd: dir, env });
-  const last = json(["ask", "--needs", "direction", "Which currency?", "--tried", "read the config"], { cwd: dir, env });
+  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", "Which refund rule? - default: full refund", "--tried", "read the docs"], { cwd: dir, env });
+  const last = json(["ask", "--needs", "direction", "--yes", "I do it", "Which currency?", "--tried", "read the config"], { cwd: dir, env });
   assert.equal(last.data.freeWork, undefined);
 });
 
@@ -262,8 +262,8 @@ test("F110: changes command prints 4 sections, supports --all and --mark-reporte
 
   json(["done", "F001", "--behavior", "Users can sign in with SSO", "--where", "live on https://sso.test"], { cwd: dir, env });
   json(["start", "F002"], { cwd: dir, env });
-  json(["ticket", "wait", "--needs", "direction", "F004", "Which domain should we use?", "--tried", "checked DNS"], { cwd: dir, env });
-  json(["ask", "--needs", "direction", "Should we enable billing?", "--tried", "read config"], { cwd: dir, env });
+  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F004", "Which domain should we use?", "--tried", "checked DNS"], { cwd: dir, env });
+  json(["ask", "--needs", "direction", "--yes", "I do it", "Should we enable billing?", "--tried", "read config"], { cwd: dir, env });
 
   const human = run(["changes"], { cwd: dir, env }).stdout;
   assert.match(human, /## Latest changes/);
@@ -363,7 +363,7 @@ test("F110: Stop hook pushes once for unreported changes on empty board, waits, 
   json(["ticket", "new", "Ship C"], { cwd: dir, env: { FACTORY_SESSION: "s-other" } });
   json(["ticket", "new", "Blocked D"], { cwd: dir, env: { FACTORY_SESSION: "s-other" } });
   json(["done", "F003", "--behavior", "Shipped C"], { cwd: dir, env: { FACTORY_SESSION: "s-other" } });
-  json(["ticket", "wait", "--needs", "direction", "F004", "Need key", "--tried", "checked env"], { cwd: dir, env: { FACTORY_SESSION: "s-other" } });
+  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F004", "Need key", "--tried", "checked env"], { cwd: dir, env: { FACTORY_SESSION: "s-other" } });
 
   const pShared = decide({ isSubagent: false, sessionId: "oc-1", sharedGoalMarker: true, cwd: dir, tookWork: true });
   assert.equal(pShared.kind, "push");

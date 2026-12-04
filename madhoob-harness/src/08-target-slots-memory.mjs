@@ -779,12 +779,14 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     // A decision such as "no GitHub Actions" leaves a CI ticket open unless somebody looks.
     const naming = ticketsNaming(root, decisionWords(title));
     const hint = `These open tickets name the same thing. Check each one against the decision before other work. Cancel or change the ones that the decision removes: ${FACTORY} ticket move <id> cancelled, with the reason in the ticket.`;
+    const named = supersedes ? namingDecision(root, supersedes) : null;
     out(
       { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), type, checkOn, supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn, candidates } : {}),
+        ...(named ? { naming: named.items, namingHint: named.hint } : {}),
         ...(similarWarn ? { similar: similar.map((e) => ({ id: e.id, title: e.title })), similarWarning: similarWarn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
       `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
-        (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : ""),
+        (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : "") + (named ? named.lines : ""),
     );
   });
 }
@@ -861,6 +863,18 @@ function syncReady(root) {
 /** What the agent tells the user about a feature that is ready, in one line. */
 const readyLine = (r) => `Ready to try: ${r.feature}${r.getTo ? ` - ${r.getTo.length > 220 ? r.getTo.slice(0, 217) + "..." : r.getTo}` : ""}`;
 
+/** F129: the open tickets and open questions whose text names a decision id, for supersede and
+ *  retire. The CLI changes nothing: the agent cancels or updates each one. */
+function namingDecision(root, id) {
+  const re = new RegExp(`\\b${id}\\b`, "i");
+  const tickets = readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && re.test(fs.readFileSync(path.join(root, t.path), "utf8")));
+  const questions = readQuestions(root).questions.filter((q) => isOpen(q) && re.test([q.text, q.context, q.default, ...(q.options || []), q.yes].join("\n")));
+  const items = [...tickets.map((t) => ({ item: t.id, status: t.status, title: t.title })), ...questions.map((q) => ({ item: `Q${q.n}`, status: "question", title: q.text }))];
+  if (!items.length) return null;
+  const hint = `These open tickets and questions name ${id}. Check each one against the change: cancel it or update it. Nothing changed by itself.`;
+  return { items, hint, lines: items.map((x) => `\n  ${x.item.padEnd(6)} ${x.status.padEnd(12)} ${x.title}`).join("") + `\n  ${hint}` };
+}
+
 /** Open tickets whose title or body has every main word of a decision, as whole words. */
 function ticketsNaming(root, words) {
   if (!words.length) return [];
@@ -901,9 +915,10 @@ function cmdMemoryRetire(root, positional) {
       if (fs.existsSync(f)) memoryWriteEntryFile(root, e);
     }
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    const named = namingDecision(root, id);
     out(
-      { status: "ok", command: "memory retire", id, why, index: count, path: PATHS.memoryArchive },
-      `${id} retired: it leaves the index and its text moves to ${PATHS.memoryArchive}\n  index: ${plural(count, "line")}`,
+      { status: "ok", command: "memory retire", id, why, index: count, path: PATHS.memoryArchive, ...(named ? { naming: named.items, namingHint: named.hint } : {}) },
+      `${id} retired: it leaves the index and its text moves to ${PATHS.memoryArchive}\n  index: ${plural(count, "line")}` + (named ? named.lines : ""),
     );
   });
 }

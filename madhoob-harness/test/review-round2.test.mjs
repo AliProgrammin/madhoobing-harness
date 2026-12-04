@@ -159,7 +159,7 @@ test("B070 CLI-M5: a board lock that a killed process left is taken over at once
 test("B070 CLI-M7: a move writes the session and the folder of a ticket, and leaves no temp file", (t) => {
   const dir = project(t);
   json(dir, ["ticket", "new", "A"]);
-  json(dir, ["ticket", "wait", "--needs", "direction", "F001", "x - default: y", "--tried", "z"]);
+  json(dir, ["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "x - default: y", "--tried", "z"]);
   assert.equal(json(dir, ["ticket", "move", "F001", "in-progress"], { FACTORY_SESSION: "s1" }).code, 0);
   const folder = path.join(dir, ".factory/tickets/in-progress");
   assert.deepEqual(fs.readdirSync(folder).filter((f) => f !== ".gitkeep").map((f) => f.replace(/-.*/, "")), ["F001"]);

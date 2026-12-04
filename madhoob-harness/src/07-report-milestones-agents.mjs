@@ -591,7 +591,8 @@ function writeQuestions(root, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
 }
 
-const isOpen = (q) => !q.answer && !q.cleared;
+// F128: a parked question ("Not yet") is not open: no card, no stop, no 3 day rule.
+const isOpen = (q) => !q.answer && !q.cleared && !q.parked;
 
 /** A question and the default that its text names: "x - default: y", or "x? Default: y". */
 function splitDefault(text) {
@@ -668,9 +669,12 @@ function applyDefaultAfter(root) {
     }
     return null;
   };
+  // F128: a yes-no card always has its No: with no default, the No is "it does not occur".
+  const qDefault = (q) => questionDefault(q) || (q.yes ? NO_FALLBACK : "");
+  const tDefault = (t) => splitDefault(t.waitingOn).default || (t.yes ? NO_FALLBACK : "");
   const due = () => ({
-    questions: readQuestions(root).questions.filter((q) => isOpen(q) && questionDefault(q) && rule(q.undo, q.needs, q.at)),
-    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && splitDefault(t.waitingOn).default && rule(t.undo, t.needs, t.waitingSince)),
+    questions: readQuestions(root).questions.filter((q) => isOpen(q) && qDefault(q) && rule(q.undo, q.needs, q.at)),
+    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && tDefault(t) && rule(t.undo, t.needs, t.waitingSince)),
   });
   const first = due();
   if (!first.questions.length && !first.tickets.length) return [];
@@ -680,13 +684,13 @@ function applyDefaultAfter(root) {
     const made = [];
     const recordedAt = new Date(now).toISOString();
     for (const q of data.questions) {
-      const r = isOpen(q) && questionDefault(q) ? rule(q.undo, q.needs, q.at) : null;
+      const r = isOpen(q) && qDefault(q) ? rule(q.undo, q.needs, q.at) : null;
       if (!r) continue;
       const at = new Date(r.at).toISOString();
-      q.answer = questionDefault(q);
+      q.answer = qDefault(q);
       q.answeredAt = at;
       q.note = DECIDED_NOTE;
-      q.decided = { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(q.needs) } : {}) };
+      q.decided = { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(q.needs, q.yes) } : {}) };
       delete q.blocksGoal;
       made.push(q);
       recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
@@ -694,7 +698,8 @@ function applyDefaultAfter(root) {
     for (const t of tickets) {
       const r = rule(t.undo, t.needs, t.waitingSince);
       const at = new Date(r.at).toISOString();
-      const { question, default: dflt } = splitDefault(t.waitingOn);
+      const { question } = splitDefault(t.waitingOn);
+      const dflt = tDefault(t);
       const q = {
         n: data.last + 1,
         // The session that asked hears the decision. A wait from a shell with no session id goes
@@ -703,6 +708,7 @@ function applyDefaultAfter(root) {
         ticket: t.id,
         text: question,
         ...(t.needs ? { needs: t.needs } : {}),
+        ...(t.yes ? { yes: t.yes } : {}),
         ...(t.context ? { context: t.context } : {}),
         ...(t.tried ? { tried: t.tried } : {}),
         default: dflt,
@@ -711,12 +717,12 @@ function applyDefaultAfter(root) {
         answer: dflt,
         answeredAt: at,
         note: DECIDED_NOTE,
-        decided: { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(t.needs) } : {}) },
+        decided: { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(t.needs, t.yes) } : {}) },
       };
       data.last = q.n;
       data.questions.push(q);
       made.push(q);
-      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since", ...(t.needs ? ["needs"] : []), ...(t.options.length ? ["options"] : []), ...(t.askedBy ? ["asked-by"] : [])]) setField(root, t, key, "");
+      clearWait(root, t);
       // A card that got no answer: its default is the safe path, and the work of the ticket still
       // needs the user. The ticket goes to the user, so next gives it to no agent. The user's
       // answer, or `ticket own <id> --clear`, gives it back.
@@ -850,6 +856,7 @@ function cmdAskDecided(root, positional, flags) {
 function cmdAsk(root, positional, flags) {
   const session = sessionIdentity();
   if (flags.decided || flags.seen !== undefined || flags.reversed !== undefined) return cmdAskDecided(root, positional, flags);
+  if (flags.unpark !== undefined || flags.recheck !== undefined) return cmdAskPark(root, positional, flags);
   // F126: the stop hook told a session these decisions. Each one is told one time for the board,
   // not one time for each session. `next` marks them the same way.
   if (flags.told !== undefined) {
@@ -903,7 +910,7 @@ function cmdAsk(root, positional, flags) {
   }
   const text = oneLine(positional.join(" "), "the question").replace(/\s+/g, " ").trim();
   if (!text) {
-    fail("bad-args", `${FACTORY} ask "<question>" --needs <reason> --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--option "<label> - <detail>"]... [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
+    fail("bad-args", `${FACTORY} ask "<question>" --needs <reason> (--yes "<what occurs on yes>" | --option "<label> - <what it means and costs>"...) [--recommend <label|yes|no>] --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocker "<name>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>], --unpark <n>, --recheck <n> "<what you checked>"`);
   }
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
@@ -912,12 +919,22 @@ function cmdAsk(root, positional, flags) {
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
   const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --default "<what you do>" --undo "<how to reverse it>"` }));
+  // F129: the person or team that the question needs. A known "no" refuses; a known "not yet" parks.
+  const blocker = blockerGate(root, flags.blocker);
   withBoardLock(root, () => {
     const data = readQuestions(root);
-    // The same question two times is one question (B076).
+    // The same question two times is one question (B076). F128: its choices are replaced, so an
+    // old card gets real choices and keeps its number and its time.
     const twin = data.questions.find((x) => isOpen(x) && String(x.text).toLowerCase() === text.toLowerCase());
     if (twin) {
-      return out({ status: "ok", command: "ask", question: twin, duplicate: true }, `Q${twin.n} already asks this, and it is open. No new question.`);
+      const choices = { needs: gate.needs, options: gate.options, yes: gate.yes, recommend: gate.recommend, why: gate.why };
+      for (const [k, v] of Object.entries(choices)) {
+        if (Array.isArray(v) ? v.length : v) twin[k] = v;
+        else delete twin[k];
+      }
+      if (dflt) twin.default = dflt;
+      writeQuestions(root, data);
+      return out({ status: "ok", command: "ask", question: twin, duplicate: true }, `Q${twin.n} already asks this, and it is open. No new question. Its choices are now: ${cardOptions({ ...twin, options: twin.options || [], ticket: null, default: questionDefault(twin) }).options.join("; ")}`);
     }
     const hasDefault = Boolean(dflt || splitDefault(text).default);
     const q = {
@@ -926,6 +943,11 @@ function cmdAsk(root, positional, flags) {
       text,
       needs: gate.needs,
       ...(gate.options.length ? { options: gate.options } : {}),
+      ...(gate.yes ? { yes: gate.yes } : {}),
+      ...(gate.recommend ? { recommend: gate.recommend } : {}),
+      ...(gate.why ? { why: gate.why } : {}),
+      ...(blocker.name ? { blocker: blocker.name } : {}),
+      ...(blocker.state === "not yet" ? { parked: new Date(attentionNow()).toISOString() } : {}),
       ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
@@ -936,6 +958,9 @@ function cmdAsk(root, positional, flags) {
     data.last = q.n;
     data.questions.push(q);
     writeQuestions(root, data);
+    if (q.parked) {
+      return out({ status: "ok", command: "ask", question: q, parked: true, blocker: blocker.name }, blocker.parkLine(`Q${q.n}`, `${FACTORY} ask --unpark ${q.n}`));
+    }
     recordAttention(root, { event: "asked", kind: "ask", id: `Q${q.n}`, text, default: questionDefault(q) });
     const body = { status: "ok", command: "ask", question: q, path: path.join(HOME, ...QUESTIONS_FILE) };
     let human =
@@ -945,7 +970,7 @@ function cmdAsk(root, positional, flags) {
         : hasDefault && undo
         ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it at any time"
         : hasDefault
-        ? `\n  ${noAnswerLine(root, q.needs, questionDefault(q))}`
+        ? `\n  ${noAnswerLine(root, q.needs, questionDefault(q), q.yes)}`
         : `\n  continue the work that needs no answer. When no work is left that needs no answer, the question page shows all open questions in one batch: ${FACTORY} questions --open`) +
       (undo ? `\n  ${undoLine(root, undo)}` : "");
     if (undo) body.defaultAfterMinutes = defaultAfterMinutes(root);
@@ -1011,7 +1036,7 @@ function cmdGoalDone(root, positional, flags = {}) {
   const open = tickets.filter((t) =>
     // A ticket this session builds counts, with or without a milestone (audit CLI-H5).
     (scope.has(t.milestone) || (session && t.session === session && t.status === "in-progress")) &&
-    ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn &&
+    ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn && !t.parked &&
     !(session && t.session && t.session !== session && t.status !== "todo") &&
     t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
   );

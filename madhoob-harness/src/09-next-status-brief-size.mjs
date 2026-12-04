@@ -126,11 +126,13 @@ function cmdNext(root, flags) {
   // plain next records that the session read the decision.
   applyDefaultAfter(root);
   const decided = untoldDecisions(root, asker, { shared: Boolean(flags?.shared), mark: !flags?.peek });
-  if (!flags?.peek && asker) return withBoardLock(root, () => nextAnswer(root, flags, decided));
-  return nextAnswer(root, flags, decided);
+  // F128: the user said no to a question of a ticket with work. Said one time for the board.
+  const saidNo = saidNoNotices(root, { mark: !flags?.peek });
+  if (!flags?.peek && asker) return withBoardLock(root, () => nextAnswer(root, flags, decided, saidNo));
+  return nextAnswer(root, flags, decided, saidNo);
 }
 
-function nextAnswer(root, flags, decided = []) {
+function nextAnswer(root, flags, decided = [], saidNo = []) {
   // --peek mutates nothing at all: the pause file stays, and nothing is recorded. Plain
   // `next` lifting the pause is the documented resume, and it says when it did.
   const peek = Boolean(flags?.peek);
@@ -234,8 +236,9 @@ function nextAnswer(root, flags, decided = []) {
     : "";
   const say = (obj, human) => {
     const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
-    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}) };
-    out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
+    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
+    out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") +
+      (saidNo.length ? `\n\nthe user said no:\n  ${saidNo.map((s) => s.message).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
       (newUserPass ? `\n${waste ? "" : "\n"}  ${newUserPass.hint}` : "") +
       (outsideBrief ? `\n\noutside the brief: ${plural(outsideBrief.count, "open ticket")} (${outsideBrief.tickets.join(", ")}). ${outsideBrief.hint}` : "") + (stale ? `\n\nstale install: ${stale.message}` : "") + (behind ? `\n\nharness behind: ${behind.message}` : "") +
@@ -248,10 +251,12 @@ function nextAnswer(root, flags, decided = []) {
   const stalledOutside = []; // status blocked: needs a change nobody here can make
   const theirs = []; // owned by somebody who is not this agent
   const held = []; // in-progress or in-review under another session's id
+  const parkedByUser = []; // F128: the user said not yet. next gives it to nobody.
   let holder;
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
-    if (t.status === "blocked") stalledOutside.push(t);
+    if (t.parked) parkedByUser.push(t);
+    else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
     else if (t.waitingOn) waiting.push(t);
@@ -373,6 +378,9 @@ function nextAnswer(root, flags, decided = []) {
           : `1 answer frees ${g.items.length} tickets (${g.items.join(", ")}): ${g.on}`,
       );
     }
+    if (parkedByUser.length) {
+      parts.push(`${parkedByUser.map((t) => t.id).join(", ")} ${parkedByUser.length === 1 ? "is" : "are"} parked: the user said not yet. ${FACTORY} ticket unpark <id> brings one back when the user asks.`);
+    }
     if (unblocked.length) {
       parts.push(`${unblocked.map((t) => t.id).join(", ")} ${unblocked.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
     }
@@ -388,6 +396,7 @@ function nextAnswer(root, flags, decided = []) {
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
         ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
+        ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
@@ -814,6 +823,7 @@ function cmdStatus(root) {
     ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null, ...why(q.needs, q.options) })),
   ];
   const questions = questionStanding(root);
+  const parked = parkedList(root);
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
     try {
@@ -845,6 +855,8 @@ function cmdStatus(root) {
             : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
       : old.length ? [] : ["    nothing"]),
     ...(old.length ? ["  old questions, no reason:", ...old.map((w) => `    ${w.item.padEnd(6)} ${w.on}` + (w.context ? `\n           context: ${w.context}` : ""))] : []),
+    ...(questions.other ? [`    ${plural(questions.other, "card")} outside the 7 reasons`] : []),
+    ...(parked.length ? [`  parked, the user said not yet: ${parked.length}`, ...parked.map((p) => `    ${p.item.padEnd(6)} ${p.title}${p.blocker ? ` (blocker: ${p.blocker})` : ""}, since ${p.since.slice(0, 10)}`)] : []),
   );
   // F120: the defaults that the time limit took. The newest 3 here, each one in --json.
   if (decided.length) {
@@ -895,7 +907,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, questions, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line

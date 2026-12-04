@@ -26,9 +26,9 @@ const REASONS = ["money", "access", "no-undo", "people", "direction", "look", "l
 function board(dir, now = T0) {
   json(["ticket", "new", "F002 Billing page: the plan"], { cwd: dir, ...at(now) });
   json(["ticket", "new", "Sign in"], { cwd: dir, ...at(now) });
-  const w1 = json(["ticket", "wait", "F001", "Which payment provider?", "--needs", "money", "--default", "Stripe test mode", "--option", "Stripe test mode - no real money moves", "--option", "Paddle sandbox - a second account", "--context", "the checkout of the shop", "--tried", "read the provider docs"], { cwd: dir, ...at(now) });
-  const w2 = json(["ticket", "wait", "F002", "Which admin token do I use? - default: I test against the sandbox", "--needs", "access", "--tried", "the CLI has no token command"], { cwd: dir, ...at(now) });
-  const q = json(["ask", "Which colour for the main button of the home page?", "--needs", "look", "--context", "the home page"], { cwd: dir, ...at(now) });
+  const w1 = json(["ticket", "wait", "F001", "Which payment provider?", "--needs", "money", "--default", "Stripe test mode", "--option", "Stripe test mode - no real money moves", "--option", "Paddle sandbox - a second account", "--recommend", "Stripe test mode", "--context", "the checkout of the shop", "--tried", "read the provider docs"], { cwd: dir, ...at(now) });
+  const w2 = json(["ticket", "wait", "F002", "Which admin token do I use? - default: I test against the sandbox", "--needs", "access", "--yes", "I test against the live API with your admin token", "--tried", "the CLI has no token command"], { cwd: dir, ...at(now) });
+  const q = json(["ask", "Which colour for the main button of the home page?", "--needs", "look", "--option", "Blue - the colour of the logo", "--option", "Green - more contrast", "--context", "the home page"], { cwd: dir, ...at(now) });
   return { w1, w2, q };
 }
 
@@ -51,7 +51,7 @@ test("F126: ask and ticket wait refuse a question with no reason or a wrong one,
   assert.equal(fs.existsSync(path.join(dir, ".factory/state/questions.json")), false);
   assert.match(ticketText(dir, "F001"), /^waiting-on:$/m);
   // A reason in capitals is the same reason. The wait records it.
-  const ok = json(["ticket", "wait", "F001", "Which provider? - default: none", "--needs", "Money"], { cwd: dir });
+  const ok = json(["ticket", "wait", "F001", "Which provider? - default: none", "--needs", "Money", "--yes", "I do it"], { cwd: dir });
   assert.equal(ok.code, 0);
   assert.equal(ok.data.needs, "money");
   assert.match(ticketText(dir, "F001"), /^needs: money$/m);
@@ -83,20 +83,20 @@ test("F126: for money, no-undo and limit the default must be the safe path, and 
     ["limit", "go over the budget"],
   ];
   for (const [needs, dflt] of refused) {
-    const r = json(["ask", `What about ${needs}?`, "--needs", needs, "--default", dflt], { cwd: dir });
+    const r = json(["ask", `What about ${needs}?`, "--needs", needs, "--yes", "I do it", "--default", dflt], { cwd: dir });
     assert.equal(r.data.error?.code, "unsafe-default", `${needs}: ${dflt}`);
     assert.match(r.data.error.message, /the default must be the safe path/);
   }
   assert.equal(fs.existsSync(path.join(dir, ".factory/state/questions.json")), false);
   // The text default counts too.
   json(["ticket", "new", "Clean up"], { cwd: dir });
-  assert.equal(json(["ticket", "wait", "F001", "Which rows go? - default: wipe the table", "--needs", "no-undo"], { cwd: dir }).data.error.code, "unsafe-default");
+  assert.equal(json(["ticket", "wait", "F001", "Which rows go? - default: wipe the table", "--needs", "no-undo", "--yes", "I do it"], { cwd: dir }).data.error.code, "unsafe-default");
   // Safe defaults pass: the word said in the negative, or no risky word.
   for (const [needs, dflt] of [["money", "I wait and do not charge anyone"], ["no-undo", "I keep the old rows and delete nothing"], ["limit", "I do not skip the tests"], ["money", "the free plan"]]) {
-    assert.equal(json(["ask", `Safe ${needs} ${dflt}?`, "--needs", needs, "--default", dflt], { cwd: dir }).code, 0, `${needs}: ${dflt}`);
+    assert.equal(json(["ask", `Safe ${needs} ${dflt}?`, "--needs", needs, "--yes", "I do it", "--default", dflt], { cwd: dir }).code, 0, `${needs}: ${dflt}`);
   }
   // Other reasons do not check the default.
-  assert.equal(json(["ask", "Which host?", "--needs", "direction", "--default", "deploy to the staging host"], { cwd: dir }).code, 0);
+  assert.equal(json(["ask", "Which host?", "--needs", "direction", "--yes", "I do it", "--default", "deploy to the staging host"], { cwd: dir }).code, 0);
 });
 
 test("F126: a wait from before the gate stays readable, and status marks it as an old question with no reason", () => {
@@ -132,19 +132,20 @@ test("F126: questions writes one page with a card for each open question that ha
   assert.match(page, /^# Questions for you - app\n\n3 questions wait for you\.\n/);
   // No ticket id where the user reads, and the old wait is not a card.
   assert.doesNotMatch(page, /F00\d|Q1\b|an old key/);
-  assert.equal((page.match(/^:::question$/gm) || []).length, 2);
-  assert.equal((page.match(/^:::question-text$/gm) || []).length, 1);
+  // F128: each card has real choices. No card has "Take the default" or "I answer in the box".
+  assert.equal((page.match(/^:::question$/gm) || []).length, 3);
+  assert.equal((page.match(/^:::question-text$/gm) || []).length, 0);
+  assert.doesNotMatch(page, /Take the default|I answer in the box/);
   assert.match(
     page,
-    /:::question\nBilling page - the plan: Which payment provider\?\n\nthe checkout of the shop\n\nTried: read the provider docs\n\nWith no answer: Stripe test mode\n\n- \[ \] Stripe test mode - no real money moves\n- \[ \] Paddle sandbox - a second account\n\nRecommended: Stripe test mode - no real money moves\n:::/,
+    /:::question\nBilling page - the plan: Which payment provider\?\n\nthe checkout of the shop\n\nTried: read the provider docs\n\nWith no answer: Stripe test mode\n\n- \[ \] Stripe test mode - no real money moves\n- \[ \] Paddle sandbox - a second account\n- \[ \] Not yet - this ticket is parked until you open it\n\nRecommended: Stripe test mode - no real money moves\n:::/,
   );
   assert.match(
     page,
-    /:::question\nSign in: Which admin token do I use\?\n\nTried: the CLI has no token command\n\nWith no answer: I test against the sandbox\n\n- \[ \] Take the default - I test against the sandbox\n- \[ \] I answer in the box\n\nRecommended: Take the default - I test against the sandbox\n:::/,
+    /:::question\nSign in: Which admin token do I use\?\n\nTried: the CLI has no token command\n\nWith no answer: No - I test against the sandbox\n\n- \[ \] Yes - I test against the live API with your admin token\n- \[ \] No - I test against the sandbox\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/,
   );
-  // No option and no default: a free text card.
-  // F126 fix round 1: a card with no default says what occurs with no answer.
-  assert.match(page, /:::question-text\nThe look: Which colour for the main button of the home page\?\n\nthe home page\n\nWith no answer: this waits until you answer\.\n\n:::/);
+  // A question with no ticket has no Not yet. A card with no default says what occurs with no answer.
+  assert.match(page, /:::question\nThe look: Which colour for the main button of the home page\?\n\nthe home page\n\nWith no answer: this waits until you answer\.\n\n- \[ \] Blue - the colour of the logo\n- \[ \] Green - more contrast\n\n:::/);
   const s = state(dir);
   assert.equal(s.page, ".factory/plans/questions.md");
   assert.deepEqual(s.cards, [
@@ -169,7 +170,7 @@ const FEEDBACK = [
   "Answer: Paddle sandbox (your recommendation)",
   "",
   "### Q2. Sign in: Which admin token do I use? (line 20)",
-  "Answer: Take the default",
+  "Answer: Yes",
   "",
   "I've reviewed this file and have 1 piece of feedback:",
   "",
@@ -188,7 +189,7 @@ test("F126: questions --apply writes each answer on its ticket, closes the wait,
   fs.writeFileSync(file, JSON.stringify({ version: 1, plan: ".factory/plans/questions.md", decision: "annotated", feedback: FEEDBACK, at: after(60) }));
   const r = json(["questions", "--apply"], { cwd: dir, ...at(after(60)) });
   assert.equal(r.code, 0);
-  assert.deepEqual(r.data.applied.map((a) => [a.item, a.answer]), [["F001", "Paddle sandbox - a second account"], ["F002", "the default: I test against the sandbox"]]);
+  assert.deepEqual(r.data.applied.map((a) => [a.item, a.answer]), [["F001", "Paddle sandbox - a second account"], ["F002", "yes: I test against the live API with your admin token"]]);
   assert.equal(r.data.open, 1, "the card with no answer stays open");
   const f1 = ticketText(dir, "F001");
   assert.match(f1, /^answer: Paddle sandbox - a second account$/m);
@@ -196,7 +197,7 @@ test("F126: questions --apply writes each answer on its ticket, closes the wait,
   assert.match(f1, /^waiting-on:$/m);
   assert.match(f1, /^needs:$/m);
   assert.ok(f1.includes(`\n## Answers\n\n- ${after(60).slice(0, 10)} Which payment provider? - Answer: Paddle sandbox - a second account\n`));
-  assert.match(ticketText(dir, "F002"), /^answer: the default: I test against the sandbox$/m);
+  assert.match(ticketText(dir, "F002"), /^answer: yes: I test against the live API with your admin token$/m);
   // The question with no answer is still open, and next can hand out the answered tickets.
   const s = state(dir);
   assert.equal(s.questions[0].answer, undefined);
@@ -207,7 +208,7 @@ test("F126: questions --apply writes each answer on its ticket, closes the wait,
   // The working agent reads the answers in factory changes.
   const changes = text(dir, ["changes"]).out;
   assert.match(changes, /- Answer for F001: Paddle sandbox - a second account \(question: Which payment provider\?\)/);
-  assert.match(changes, /- Answer for F002: the default: I test against the sandbox/);
+  assert.match(changes, /- Answer for F002: yes: I test against the live API with your admin token/);
   assert.doesNotMatch(changes.split("## Current state")[1].split("##")[0], /Answer for/, "an answer is not a feature");
   const feed = JSON.parse(read(dir, ".factory/changes.json")).entries;
   assert.deepEqual(feed.map((e) => [e.id, e.kind, e.reported]), [["ANSWER-F002", "answer", false], ["ANSWER-F001", "answer", false]]);
@@ -221,7 +222,7 @@ test("F126: questions --apply writes each answer on its ticket, closes the wait,
 test("F126: an answer to a question with no ticket closes it; a multi answer and an Other text are kept; a dismissed review applies nothing", () => {
   const dir = project();
   json(["ask", "Which pages go in the first release of the site?", "--needs", "direction", "--option", "Home - the front page", "--option", "Pricing - the plans"], { cwd: dir });
-  json(["ask", "Which tone for the copy of the site?", "--needs", "look"], { cwd: dir });
+  json(["ask", "Which tone for the copy of the site?", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column"], { cwd: dir });
   json(["questions"], { cwd: dir });
   const feedback = [
     "## Answers to your questions",
@@ -317,7 +318,7 @@ test("F126: a wait blocks only its own ticket: next and the stop hook hand out t
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir });
   json(["ticket", "new", "Home layout"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money", "--yes", "I do it"], { cwd: dir });
   assert.equal(json(["next", "--peek"], { cwd: dir }).data.item, "F002");
   const r = hook(dir);
   assert.equal(r?.decision, "block");
@@ -329,8 +330,8 @@ test("F126: with no work left, the stop writes the page, marks it ready, and say
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir });
   json(["ticket", "new", "Sign in"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money"], { cwd: dir });
-  json(["ticket", "wait", "F002", "Which token? - default: the sandbox", "--needs", "access"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money", "--yes", "I do it"], { cwd: dir });
+  json(["ticket", "wait", "F002", "Which token? - default: the sandbox", "--needs", "access", "--yes", "I do it"], { cwd: dir });
   const line = "Waiting on your answers: 2 questions on the question page. No other action is needed.";
   const first = hook(dir);
   assert.equal(first?.decision, undefined, "the stop is allowed");
@@ -341,7 +342,7 @@ test("F126: with no work left, the stop writes the page, marks it ready, and say
   assert.deepEqual(s.cards.map((c) => c.item), ["F001", "F002"]);
   assert.match(read(dir, ".factory/plans/questions.md"), /2 questions wait for you\./);
   const status = json(["status"], { cwd: dir }).data.questions;
-  assert.deepEqual(status, { open: 2, page: ".factory/plans/questions.md", ready: true, readyAt: s.readyAt, topics: ["Billing page", "Sign in"], legacy: 0 });
+  assert.deepEqual(status, { open: 2, page: ".factory/plans/questions.md", ready: true, readyAt: s.readyAt, topics: ["Billing page", "Sign in"], legacy: 0, other: 0 });
   assert.match(text(dir, ["status"]).out, /    2 questions on the question page: \.\/factory questions --open \(ready for the user\)/);
   // The next turn: nothing new, the page was ready before it. One push.
   const second = hook(dir);
@@ -352,7 +353,7 @@ test("F126: with no work left, the stop writes the page, marks it ready, and say
   assert.equal(hook(dir)?.systemMessage, line);
   assert.equal(state(dir).readyAt, s.readyAt, "the page stays ready from the first time");
   // A question that is new in this turn: no push.
-  json(["ask", "Which tone for the copy?", "--needs", "look"], { cwd: dir });
+  json(["ask", "Which tone for the copy?", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column"], { cwd: dir });
   assert.equal(hook(dir)?.systemMessage, "Waiting on your answers: 3 questions on the question page. No other action is needed.");
 });
 
@@ -371,9 +372,9 @@ test("F126: a wait from before the gate alone gets one push, then the old wait l
 test("F126: a question with a reason and a default takes its default after 3 days, and status lists it as decided", () => {
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir, ...at(T0) });
-  json(["ticket", "wait", "F001", "Which provider? - default: I wait and do not charge anyone", "--needs", "money"], { cwd: dir, ...at(T0) });
-  json(["ask", "Which tone for the copy?", "--needs", "look", "--default", "warm and short"], { cwd: dir, ...at(T0) });
-  json(["ask", "Which logo?", "--needs", "look"], { cwd: dir, ...at(T0) });
+  json(["ticket", "wait", "F001", "Which provider? - default: I wait and do not charge anyone", "--needs", "money", "--yes", "I do it"], { cwd: dir, ...at(T0) });
+  json(["ask", "Which tone for the copy?", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column", "--default", "warm and short"], { cwd: dir, ...at(T0) });
+  json(["ask", "Which logo?", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column"], { cwd: dir, ...at(T0) });
   assert.deepEqual(json(["status"], { cwd: dir, ...at(after(3 * DAY - 1)) }).data.decided, []);
   const s = json(["status"], { cwd: dir, ...at(after(3 * DAY + 5)) }).data;
   assert.deepEqual(s.decided.map((d) => [d.ticket, d.question, d.default, d.reason, d.decidedAt, d.undo]).sort(), [
@@ -397,12 +398,12 @@ test("F126: a question with a reason and a default takes its default after 3 day
 test("F126: question-default-after sets the time, and off turns it off", () => {
   const two = project();
   fs.appendFileSync(path.join(two, ".factory/config"), "\nquestion-default-after: 2d\n");
-  json(["ask", "Which tone?", "--needs", "look", "--default", "warm"], { cwd: two, ...at(T0) });
+  json(["ask", "Which tone?", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column", "--default", "warm"], { cwd: two, ...at(T0) });
   const d = json(["status"], { cwd: two, ...at(after(2 * DAY)) }).data.decided;
   assert.deepEqual(d.map((x) => [x.reason, x.minutes]), [["no answer in 2 days", 2 * DAY]]);
   const off = project();
   fs.appendFileSync(path.join(off, ".factory/config"), "\nquestion-default-after: off\n");
-  json(["ask", "Which tone?", "--needs", "look", "--default", "warm"], { cwd: off, ...at(T0) });
+  json(["ask", "Which tone?", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column", "--default", "warm"], { cwd: off, ...at(T0) });
   assert.deepEqual(json(["status"], { cwd: off, ...at(after(30 * DAY)) }).data.decided, []);
 });
 
@@ -417,14 +418,14 @@ test("F126: the help names the questions command and the new flags", () => {
   assert.match(q.detail, /Answer for <item>: <answer>/);
   const ask = json(["help", "ask"], { cwd: dir }).data;
   assert.match(ask.usage, /--needs money\|access\|no-undo\|people\|direction\|look\|limit/);
-  assert.match(ask.usage, /\[--option "<label> - <detail>"\]\.\.\./);
+  assert.match(ask.usage, /\(--yes "<what occurs on yes>" \| --option "<label> - <detail>"\.\.\.\)/);
   assert.match(ask.detail, /if none fits, do not ask\. Decide yourself/);
   assert.match(json(["help", "ticket"], { cwd: dir }).data.usage, /ticket wait .* --needs money\|access/);
 });
 
 test("F126: a second round of the question page starts - the review file of the last round moves to the state folder", () => {
   const dir = project();
-  json(["ask", "Which tone for the copy of the site?", "--needs", "look"], { cwd: dir });
+  json(["ask", "Which tone for the copy of the site?", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column"], { cwd: dir });
   fs.mkdirSync(path.join(dir, ".factory/plans"), { recursive: true });
   fs.writeFileSync(path.join(dir, ".factory/plans/questions.review.json"), JSON.stringify({ decision: "annotated", feedback: "" }));
   // The built-in engine with a port that is in use fails fast, after the move.
@@ -446,7 +447,7 @@ test("F126 round 1 (1): an ask question never opens a stop while free work is on
   const dir = project();
   json(["ticket", "new", "Home layout"], { cwd: dir });
   json(["ticket", "new", "Footer"], { cwd: dir });
-  json(["ask", "Which plan do we target first?", "--needs", "direction", "--context", "the pricing page", "--tried", "read the brief"], { cwd: dir, env: { FACTORY_SESSION: "test" } });
+  json(["ask", "Which plan do we target first?", "--needs", "direction", "--yes", "I do it", "--context", "the pricing page", "--tried", "read the brief"], { cwd: dir, env: { FACTORY_SESSION: "test" } });
   assert.equal(json(["next", "--peek", "--session", "test"], { cwd: dir }).data.item, "F001");
   for (let i = 0; i < 4; i++) {
     const r = hook(dir);
@@ -463,8 +464,8 @@ test("F126 round 1 (2): two cards with the same topic and question: the card num
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir });
   json(["ticket", "new", "Billing page"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which provider?", "--needs", "money", "--context", "the shop of the north team"], { cwd: dir, ...at(T0) });
-  json(["ticket", "wait", "F002", "Which provider?", "--needs", "money", "--context", "the shop of the south team"], { cwd: dir, ...at(after(1)) });
+  json(["ticket", "wait", "F001", "Which provider?", "--needs", "money", "--yes", "I do it", "--context", "the shop of the north team"], { cwd: dir, ...at(T0) });
+  json(["ticket", "wait", "F002", "Which provider?", "--needs", "money", "--yes", "I do it", "--context", "the shop of the south team"], { cwd: dir, ...at(after(1)) });
   json(["questions"], { cwd: dir });
   const r = json(["questions", "--apply", review(dir, [["### Q2. Billing page: Which provider? (line 20)", "Paddle sandbox"]])], { cwd: dir }).data;
   assert.deepEqual(r.applied.map((a) => [a.n, a.item]), [[2, "F002"]]);
@@ -476,14 +477,14 @@ test("F126 round 1 (2): two cards with the same topic and question: the card num
   assert.match(ticketText(dir, "F001"), /^waiting-on: Which provider\?$/m);
   // A number that the map does not know, with text that 2 open cards share: skipped, not guessed.
   json(["ticket", "new", "Billing page"], { cwd: dir });
-  json(["ticket", "wait", "F003", "Which provider?", "--needs", "money"], { cwd: dir, ...at(after(2)) });
+  json(["ticket", "wait", "F003", "Which provider?", "--needs", "money", "--yes", "I do it"], { cwd: dir, ...at(after(2)) });
   json(["questions"], { cwd: dir });
   const twin = json(["questions", "--apply", review(dir, [["### Q9. Billing page: Which provider? (line 9)", "Stripe"]])], { cwd: dir }).data;
   assert.equal(twin.applied.length, 0);
   assert.match(twin.skipped[0].why, /^2 open cards have this topic and question, and the card number does not say which one/);
   // Text alone applies when exactly one open card has it.
   json(["ticket", "new", "Sign in"], { cwd: dir });
-  json(["ticket", "wait", "F004", "Which token?", "--needs", "access"], { cwd: dir, ...at(after(3)) });
+  json(["ticket", "wait", "F004", "Which token?", "--needs", "access", "--yes", "I do it"], { cwd: dir, ...at(after(3)) });
   json(["questions"], { cwd: dir });
   const one = json(["questions", "--apply", review(dir, [["### Q7. Sign in: Which token? (line 30)", "the admin token"]])], { cwd: dir }).data;
   assert.deepEqual(one.applied.map((a) => a.item), ["F004"]);
@@ -492,10 +493,10 @@ test("F126 round 1 (2): two cards with the same topic and question: the card num
 test("F126 round 1 (2): an answer for a question that changed after the page was written is skipped", () => {
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which provider?", "--needs", "money"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which provider?", "--needs", "money", "--yes", "I do it"], { cwd: dir });
   json(["questions"], { cwd: dir });
   assert.deepEqual(state(dir).cards, [{ n: 1, item: "F001", header: "Billing page", question: "Which provider?" }]);
-  json(["ticket", "wait", "F001", "Which currency?", "--needs", "money"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which currency?", "--needs", "money", "--yes", "I do it"], { cwd: dir });
   const r = json(["questions", "--apply", review(dir, [["### Q1. Billing page: Which provider? (line 6)", "Stripe"]])], { cwd: dir }).data;
   assert.equal(r.applied.length, 0);
   assert.equal(r.skipped[0].why, "the question changed after the page was written");
@@ -506,9 +507,9 @@ test("F126 round 1 (2): an answer for a question that changed after the page was
 test("F126 round 1 (3): at ask time a question for money, no-undo or limit says that no answer means no", () => {
   const dir = project();
   json(["ticket", "new", "Mail service"], { cwd: dir });
-  const w = text(dir, ["ticket", "wait", "F001", "Do we buy the paid plan? - default: I wait and do not buy it", "--needs", "money"]).out;
+  const w = text(dir, ["ticket", "wait", "F001", "Do we buy the paid plan? - default: I wait and do not buy it", "--needs", "money", "--yes", "I do it"]).out;
   assert.match(w, /\n  With no answer for 3 days the answer is no: you do not do it\. Do other work now\./);
-  const a = text(dir, ["ask", "Which layout for the home page?", "--needs", "look", "--default", "a grid of cards"]).out;
+  const a = text(dir, ["ask", "Which layout for the home page?", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column", "--default", "a grid of cards"]).out;
   assert.match(a, /\n  With no answer for 3 days the default stands: a grid of cards\. Do other work now\./);
   assert.doesNotMatch(a, /take the default and continue/);
 });
@@ -519,8 +520,8 @@ test("F126 round 1 (3): after 3 days the agent reads no or the default stands, t
   json(["ticket", "new", "Mail service"], { cwd: dir });
   json(["ticket", "new", "Home layout"], { cwd: dir });
   json(["ticket", "new", "Footer"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Do we buy the paid plan? - default: I wait and do not buy it", "--needs", "money"], { cwd: dir, env: { FACTORY_NOW: ago, FACTORY_SESSION: "test" } });
-  json(["ticket", "wait", "F002", "Which layout? - default: a grid of cards", "--needs", "look"], { cwd: dir, env: { FACTORY_NOW: ago, FACTORY_SESSION: "test" } });
+  json(["ticket", "wait", "F001", "Do we buy the paid plan? - default: I wait and do not buy it", "--needs", "money", "--yes", "I do it"], { cwd: dir, env: { FACTORY_NOW: ago, FACTORY_SESSION: "test" } });
+  json(["ticket", "wait", "F002", "Which layout? - default: a grid of cards", "--needs", "look", "--option", "Grid - a grid of cards", "--option", "List - one column"], { cwd: dir, env: { FACTORY_NOW: ago, FACTORY_SESSION: "test" } });
   const no = "No answer in 3 days, so the answer is no. Do not do what the question asked about. F001 is held for the user.";
   const stands = "No answer in 3 days. The default stands: a grid of cards. F002 is held for the user until the user answers.";
   const s = json(["status"], { cwd: dir }).data;
@@ -568,7 +569,7 @@ test("F126 round 1 (4): a default is safe only when the risky word itself is neg
     ["limit", "skip the check"],
   ];
   for (const [needs, dflt] of refused) {
-    assert.equal(json(["ask", `Refused ${dflt}?`, "--needs", needs, "--default", dflt], { cwd: dir }).data.error?.code, "unsafe-default", dflt);
+    assert.equal(json(["ask", `Refused ${dflt}?`, "--needs", needs, "--yes", "I do it", "--default", dflt], { cwd: dir }).data.error?.code, "unsafe-default", dflt);
   }
   const accepted = [
     ["no-undo", "I do not deploy"],
@@ -580,14 +581,14 @@ test("F126 round 1 (4): a default is safe only when the risky word itself is neg
     ["money", "the free plan"],
   ];
   for (const [needs, dflt] of accepted) {
-    assert.equal(json(["ask", `Accepted ${dflt}?`, "--needs", needs, "--default", dflt], { cwd: dir }).code, 0, dflt);
+    assert.equal(json(["ask", `Accepted ${dflt}?`, "--needs", needs, "--yes", "I do it", "--default", dflt], { cwd: dir }).code, 0, dflt);
   }
 });
 
 test("F126 round 1 (5): on the first stop of a new session, a question of another session counts as old", () => {
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money"], { cwd: dir, env: { FACTORY_SESSION: "s-old" } });
+  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money", "--yes", "I do it"], { cwd: dir, env: { FACTORY_SESSION: "s-old" } });
   json(["questions", "--mark-ready"], { cwd: dir });
   const first = hook(dir, { session_id: "s-new" });
   assert.equal(first?.decision, "block");
@@ -596,7 +597,7 @@ test("F126 round 1 (5): on the first stop of a new session, a question of anothe
   // The session that asked, on its first stop: the question is its own and new.
   const own = project();
   json(["ticket", "new", "Billing page"], { cwd: own });
-  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money"], { cwd: own, env: { FACTORY_SESSION: "test" } });
+  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money", "--yes", "I do it"], { cwd: own, env: { FACTORY_SESSION: "test" } });
   assert.equal(hook(own)?.systemMessage, "Waiting on your answers: 1 question on the question page. No other action is needed.");
 });
 
@@ -605,8 +606,8 @@ test("F126 round 1 (6): hints are commands that pass the gate, and Take the defa
   json(["ticket", "new", "Billing page"], { cwd: dir });
   const refused = text(dir, ["ticket", "wait", "F001", "Which provider?"]);
   assert.match(refused.err, /try: \.\/factory ticket wait F001 "Which provider\?" --needs <reason>/);
-  const warned = json(["ticket", "wait", "F001", "Which provider?", "--needs", "money"], { cwd: dir }).data.warning;
-  assert.match(warned, /Add it: \.\/factory ticket wait F001 "Which provider\? - default: <what you do>" --needs money\./);
+  const warned = json(["ticket", "wait", "F001", "Which provider?", "--needs", "money", "--option", "Stripe - cards", "--option", "Paddle - tax"], { cwd: dir }).data.warning;
+  assert.match(warned, /Add it: \.\/factory ticket wait F001 "Which provider\? - default: <what you do>" --needs money --option "Stripe - cards" --option "Paddle - tax"\./);
   json(["questions"], { cwd: dir });
   assert.match(read(dir, ".factory/plans/questions.md"), /With no answer: this waits until you answer\./);
   const r = json(["questions", "--apply", review(dir, [["### Q1. Billing page: Which provider? (line 6)", "Take the default"]])], { cwd: dir }).data;
