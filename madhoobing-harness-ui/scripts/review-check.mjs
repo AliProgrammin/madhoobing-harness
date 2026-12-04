@@ -22,7 +22,7 @@ for (let i = 1; i <= 8; i++) {
   const out = execFileSync('./factory', ['ticket', 'new', `Review me ${i}`, '--json'], { cwd: project, encoding: 'utf8' })
   const id = JSON.parse(out).item
   ids.push(id)
-  execFileSync('./factory', ['ticket', 'move', id, 'in-review'], { cwd: project, stdio: 'ignore' })
+  execFileSync('./factory', ['ticket', 'move', id, 'in-review'], { cwd: project, stdio: 'ignore', env: { ...process.env, FACTORY_TICKET_CHECK: 'off' } })
 }
 
 await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{

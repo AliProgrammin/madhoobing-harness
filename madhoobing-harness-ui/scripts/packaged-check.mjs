@@ -29,7 +29,8 @@ const project = path.join(probe, probeName)
 execFileSync(process.execPath, [bundledCli, 'create', project])
 execFileSync(process.execPath, [bundledCli, 'ticket', 'new', 'Probe one', '--project', project])
 execFileSync(process.execPath, [bundledCli, 'ticket', 'new', 'Probe two', '--project', project])
-execFileSync(process.execPath, [bundledCli, 'ticket', 'move', 'F001', 'done', '--project', project])
+// A probe ticket is blank. The ticket check refuses a blank ticket, so this fixture turns it off.
+execFileSync(process.execPath, [bundledCli, 'ticket', 'move', 'F001', 'done', '--project', project], { env: { ...process.env, FACTORY_TICKET_CHECK: 'off' }, stdio: 'pipe' })
 
 const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'pk-'))
 await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify([{
