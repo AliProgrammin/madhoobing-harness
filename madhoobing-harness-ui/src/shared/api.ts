@@ -112,6 +112,8 @@ export function makeApi(call: Call, on: On, platform: string) {
         call<{ url: string; mode: 'annotate'; file?: string }>('plannotator:annotate', id, rel),
       review: (id: string) =>
         call<{ url: string; mode: 'review' }>('plannotator:review', id),
+      questions: (id: string) =>
+        call<{ url: string; mode: 'questions' }>('plannotator:questions', id),
     },
     files: {
       /** The tree from the project root, or below one folder. A folder with no `children`

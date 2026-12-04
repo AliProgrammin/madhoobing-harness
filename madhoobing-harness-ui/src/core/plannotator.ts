@@ -9,7 +9,7 @@ import path from 'node:path'
 
 export interface PlannotatorSession {
   url: string
-  mode: 'annotate' | 'review'
+  mode: 'annotate' | 'review' | 'questions'
   file?: string
 }
 
@@ -184,6 +184,40 @@ export async function annotate(projectPath: string, relPath: string): Promise<Pl
   try {
     entry.url = await waitReady(child, entry.url)
     return { url: entry.url, mode: 'annotate', file: rel }
+  } catch (e) {
+    stopKey(key)
+    throw e
+  }
+}
+
+/** Show the question page of a project in Interrogator. The CLI of the project runs the page
+ *  (`factory questions --open`), and when the user sends it, the same CLI puts each answer on
+ *  its ticket. One page for each project: a second call gives the page that runs. */
+export async function questions(projectPath: string, node: string, nodeEnv: NodeJS.ProcessEnv): Promise<PlannotatorSession> {
+  const root = realpathSync(projectPath)
+  const cli = path.join(root, '.factory', 'cli.mjs')
+  if (!existsSync(cli)) throw new Error('This project has no factory CLI.')
+  const key = `questions:${root}`
+  const existing = active.get(key)
+  if (existing && existing.child.exitCode === null && (await isReachable(existing.url))) {
+    return { url: existing.url, mode: 'questions' }
+  }
+  stopKey(key)
+
+  const port = await pickPort()
+  const child = spawn(node, [cli, 'questions', '--open', '--no-open', '--port', String(port)], {
+    cwd: root,
+    env: { ...process.env, ...nodeEnv },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const entry: Running = { child, url: `http://127.0.0.1:${port}`, port }
+  active.set(key, entry)
+  child.once('exit', () => {
+    if (active.get(key) === entry) active.delete(key)
+  })
+  try {
+    entry.url = await waitReady(child, entry.url)
+    return { url: entry.url, mode: 'questions' }
   } catch (e) {
     stopKey(key)
     throw e

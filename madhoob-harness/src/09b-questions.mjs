@@ -97,9 +97,12 @@ const sameText = (a, b) => String(a || "").replace(/\s+/g, " ").trim().toLowerCa
 
 /** The topic of a card in plain words: the ticket title with no ticket id, or the first 6 words
  *  of the question. A colon ends the topic on the page, so the topic has none. */
-function cardHeader(title, question) {
+const REASON_TOPIC = { money: "Money", access: "Access", "no-undo": "No undo", people: "Other people", direction: "Product direction", look: "The look", limit: "A limit" };
+function cardHeader(title, question, needs) {
   const plain = noColon(String(title || "").replace(/\b[FBC]\d{3,}\b/g, " ")).replace(/^[\s-]+|[\s-]+$/g, "");
   if (plain) return plain;
+  // A question with no ticket: its reason says more than the start of its own text.
+  if (REASON_TOPIC[needs]) return REASON_TOPIC[needs];
   return noColon(String(question || "").split(/\s+/).slice(0, 6).join(" ")).replace(/[?.!,;-]+$/, "").trim();
 }
 
@@ -112,14 +115,14 @@ function questionCards(root) {
     const { question, default: dflt } = splitDefault(t.waitingOn);
     const base = { item: t.id, ticket: t.id, question, asked: t.waitingSince || null };
     if (!t.needs) legacy.push({ ...base, on: t.waitingOn });
-    else cards.push({ ...base, header: cardHeader(t.title, question), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options, session: t.session || null });
+    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options, session: t.session || null });
   }
   for (const q of readQuestions(root).questions) {
     if (!isOpen(q)) continue;
     const question = splitDefault(q.text).question;
     const base = { item: `Q${q.n}`, ticket: null, question, asked: q.at || null };
     if (!q.needs) legacy.push({ ...base, on: q.text });
-    else cards.push({ ...base, header: cardHeader("", question), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], session: q.session || null });
+    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], session: q.session || null });
   }
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
   cards.forEach((c, i) => (c.n = i + 1));

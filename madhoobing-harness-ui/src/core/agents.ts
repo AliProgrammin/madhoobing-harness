@@ -6,10 +6,14 @@
 // Only what is needed leaves this file: a project path, an agent name, a session id, a ticket
 // id and a time. Transcripts are read as a stream, only for the open project, only the last
 // seven days, and only the bytes added since the last read.
+import { execFile } from 'node:child_process'
 import { createReadStream, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import matter from 'gray-matter'
+
+const execFileAsync = promisify(execFile)
 
 import type { Writer } from '../shared/git.js'
 // Writer.agent is a Claude session's name, a subagent's type and id, or "codex" and an id;
@@ -43,6 +47,7 @@ const claudeRoots = (): string[] =>
     path.join(os.homedir(), '.claude-work', 'projects'),
   ]).filter(Boolean)
 const codexRoot = (): string => process.env.HARNESS_CODEX_SESSIONS ?? path.join(os.homedir(), '.codex', 'sessions')
+const opencodeDb = (): string => process.env.HARNESS_OPENCODE_DB ?? path.join(os.homedir(), '.local', 'share', 'opencode', 'opencode.db')
 
 /** Claude Code names a project folder by its working directory, each other character a dash. */
 const encode = (dir: string): string => dir.replace(/[^a-zA-Z0-9]/g, '-')
@@ -197,6 +202,64 @@ async function follow(file: string, dirs: string[], budget: { left: number }, co
   return s
 }
 
+/** Read completed write/edit and ticket-move tool calls from OpenCode's SQLite store. */
+async function opencodeFollow(dirs: string[]): Promise<Seen | null> {
+  const db = opencodeDb()
+  const st = await fs.stat(db).catch(() => null)
+  if (!st) return null
+  const walSt = await fs.stat(`${db}-wal`).catch(() => null)
+  const mtime = Math.max(st.mtimeMs, walSt?.mtimeMs ?? 0)
+  if (Date.now() - mtime > WEEK) return null
+  const key = `${dirs[0]}\0${db}`
+  let s = seen.get(key)
+  if (!s) {
+    s = { offset: Date.now() - WEEK, mtime: 0, rest: '', writes: [], moves: [], pending: new Map() }
+    seen.set(key, s)
+  }
+  if (s.mtime === mtime) return s
+  const since = Math.floor(s.offset)
+  const sql = `
+    SELECT p.session_id AS session, s.slug AS slug, s.directory AS cwd, p.time_updated AS at,
+           json_extract(p.data, '$.tool') AS tool,
+           COALESCE(json_extract(p.data, '$.state.input.filePath'), json_extract(p.data, '$.state.input.path')) AS file,
+           json_extract(p.data, '$.state.input.command') AS command
+    FROM part p
+    JOIN session s ON s.id = p.session_id
+    WHERE p.time_updated > ${since}
+      AND json_extract(p.data, '$.type') = 'tool'
+      AND json_extract(p.data, '$.state.status') = 'completed'
+      AND json_extract(p.data, '$.tool') IN ('edit', 'write', 'bash', 'shell')
+    ORDER BY p.time_updated ASC;
+  `
+  try {
+    const { stdout } = await execFileAsync('sqlite3', ['-readonly', '-json', db, sql], { maxBuffer: 16 * 1024 * 1024 })
+    const rows: Array<{ session: string; slug?: string; cwd?: string; at: number; tool: string; file?: string; command?: string }> =
+      stdout.trim() ? JSON.parse(stdout) : []
+    for (const r of rows) {
+      const at = Number(r.at) || Date.now()
+      if (at > s.offset) s.offset = at
+      const cwd = String(r.cwd ?? '')
+      const inProj = cwd && (relOf(dirs, '.', cwd) !== null || dirs.includes(path.resolve(cwd)))
+      if (r.tool === 'bash' || r.tool === 'shell') {
+        if (!inProj) continue
+        const m = MOVE.exec(String(r.command ?? ''))
+        if (m) s.moves.push({ ticket: m[1], at, session: r.session })
+      } else if (r.tool === 'edit' || r.tool === 'write') {
+        const rel = relOf(dirs, String(r.file ?? ''), cwd || '/')
+        if (rel) {
+          const agent = r.slug ? `opencode ${r.slug}` : `opencode ${String(r.session).slice(0, 8)}`
+          s.writes.push({ rel, at, agent, session: r.session })
+        }
+      }
+    }
+    s.mtime = mtime
+    if (s.writes.length > 5000) s.writes = s.writes.slice(-5000)
+  } catch {
+    /* sqlite3 unavailable or locked: skip */
+  }
+  return s
+}
+
 const fronts = new Map<string, { mtime: number; data: { id?: string; session?: string } }>()
 
 /** The ticket ids each session holds on the board, from `session:` in each ticket. */
@@ -244,6 +307,8 @@ export async function writers(dir: string, rels: string[]): Promise<Record<strin
     const s = await follow(f, dirs, budget, true)
     if (s) all.push(s)
   }
+  const oc = await opencodeFollow(dirs)
+  if (oc) all.push(oc)
   const want = new Set(rels)
   const last = new Map<string, Write>()
   for (const s of all)

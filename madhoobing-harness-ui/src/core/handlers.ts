@@ -211,5 +211,6 @@ export function handlers(): Record<string, Handler> {
     'herdr:startAgent': (paneId: string, kind: string) => herdr.startAgent(paneId, kind),
     'plannotator:annotate': async (id: string, rel: string) => plannotator.annotate((await project(id)).path, rel),
     'plannotator:review': async (id: string) => plannotator.review((await project(id)).path),
+    'plannotator:questions': async (id: string) => plannotator.questions((await project(id)).path, host().node, host().nodeEnv ?? {}),
   }
 }

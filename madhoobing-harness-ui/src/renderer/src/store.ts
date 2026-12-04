@@ -230,6 +230,11 @@ export const useStore = create<State>((set, get) => ({
       if (projectId !== get().openId) return get().open(projectId, 'board')
       return set({ tab: 'board' })
     }
+    // The real question page: Interrogator draws each question as a card, and the CLI that
+    // runs the page puts each answer on its ticket. The Review tab is the fallback.
+    get().say('Opening the question page in Interrogator...')
+    const live = await window.harness.plannotator.questions(projectId)
+    if (live.ok) return get().openInBrowser(live.data.url, projectId)
     const r = await window.harness.questions.write(projectId)
     if (!r.ok) get().warn(`The question page was not written fresh: ${r.error}`)
     const page = r.ok ? r.data : q.page
