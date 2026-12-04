@@ -141,6 +141,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D220 2026-12-04 - The lint pilot ends with its default: the lint stays in the harness repository only, with no rule changed
 - D221 2026-12-04 - Fewer questions: cards get Yes, No and Not yet, and the usual answers are known before the build
 - D222 2026-12-04 - The harness-dream skill: the user starts it, readers use the Sonnet model, and it only proposes
+- D223 2026-12-04 - A card reference travels with the answer, and an open question page does not change
 
 ## Entries
 
@@ -860,6 +861,10 @@ The user approved the plan fewer-questions.md on 2026-12-04. A May I card has Ye
 ### D222 - 2026-12-04 - The harness-dream skill: the user starts it, readers use the Sonnet model, and it only proposes
 
 The user asked on 2026-12-04 for a skill that the user starts by hand. It collects the session digests of each harness project since the last run with no model (.claude/skills/harness-dream/collect.mjs), starts one reader agent for each project on the Sonnet model, groups the observations, and shows at most 5 proposals on one plan page in Interrogator. Nothing changes before the user approves. The skill file does not name the model, because no skill names a model (D109). This entry names it.
+
+### D223 - 2026-12-04 - A card reference travels with the answer, and an open question page does not change
+
+Two independent checks on 2026-12-04 found that matching an answer to a card by its place on the page fails when the page is written again. From harness version 88 each card headline starts with a short reference, for example [k7f3], and an answer applies only to the open card with that reference. An open page is a session file that no other command writes. Typed text never approves a spend, a step with no undo or a limit: only the Yes button does. A typed no or not yet counts.
 
 # Try it yourself
 

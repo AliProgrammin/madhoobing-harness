@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-04 20:31 - goal done
+Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: Cards have real choices, each answer changes the board, one page and one chip for each project. Harness version 89 in 10 projects.
+
+## 2026-12-04 20:28
+You asked for: Agents ask less, cards have real choices as a plan question has, and each answer changes the board
+- A question with no real choice is refused, and each card has Yes, No and Not yet or 2 to 4 options; No cancels a ticket with no work, Not yet parks it, and a typed text never approves a spend, a step with no undo or a limit; cards with one blocker are one card, and a blocker that is not yet asks nothing; one page and one chip for each project hold a waiting plan and the build cards; the cards of 8 projects have real choices and context; the skill harness-dream proposes harness improvements on your word
+- You answer the cards project by project; 3 proposals wait in the session review page
+
 ## 2026-12-04 16:05 - goal done
 Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: Questions go to one page for each project in Interrogator, only for 7 reasons, and the Needs you list left the dashboard. Harness version 82 in 10 projects, the app installed, 140 old waits through the gate.
 
