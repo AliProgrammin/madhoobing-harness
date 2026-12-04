@@ -5,6 +5,7 @@ milestone: M26
 blocked-by: [F128]
 waiting-on:
 owner: agent
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
@@ -28,3 +29,9 @@ The user says one time that a person or a team is not available, and no agent of
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Commits
+
+- 2524208 F128: each card has real choices (Yes, No, Not yet or options), and each answer changes the board
+- a5f32cc F129: people and permissions in the project rules, blockers that park with no card, and a check of old cards
+- 03d615a F129: the list of top-level commands in the clean test names people

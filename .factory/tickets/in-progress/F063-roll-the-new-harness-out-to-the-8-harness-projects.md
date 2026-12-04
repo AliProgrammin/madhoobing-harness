@@ -6,10 +6,12 @@ blocked-by: [F062]
 waiting-on: Can you start one red-team-review run on atlas-platform? The skill text says that only the user starts that skill. - default: I do not start the skill, and the ticket stays open until the report exists
 owner: agent
 session: 63b89d87-b743-43c7-8707-a00f9d99062b
-tried: The rollout and the app install are complete; the skill text says that only the user starts it
+tried: The skill is installed. An agent cannot start it: its text forbids that.
 waiting-since: 2026-12-04T12:28:40.069Z
 needs: limit
-context: The new harness is rolled out to the 8 harness projects and the app is installed. The last step is one red-team review report of atlas-platform.
+context: The red-team review is a skill that attacks a project as an outside reviewer and writes a report. Its own text says that only you can start it, so no agent starts it. The harness needs one real run on atlas-platform to prove that the skill works after its last change.
+yes: You type /red-team-review in a session of atlas-platform. I then read the report and close this work
+asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal

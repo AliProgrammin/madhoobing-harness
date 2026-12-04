@@ -6,10 +6,13 @@ blocked-by: []
 waiting-on: Do you approve the memory clean-up proposals of the 4 large projects: 30 cards in 4 plan files named memory-cleanup-2026-12-03.md? - default: No memory line changes
 owner: agent
 session:
-tried: The agent wrote the proposals; only the owner can approve a retirement or a merge of a decision
-context: The memory index of 4 projects is above its target of 120 lines. An agent read each entry and grouped what can be retired or merged. Nothing changes before you answer.
+tried: The 4 pages exist: .factory/plans/memory-cleanup-2026-12-03.md in docker-manged-agent, Agentic-lab, orlan-claude and this repository.
+context: The memory of 4 large projects is above its target, so agents can miss an old decision. An agent read each memory and wrote 30 proposals: lines to retire, to merge, or to move to a skill. A merge keeps each fact. No memory line changed. The proposals are on 4 pages, one for each project.
 waiting-since: 2026-12-04T12:28:39.876Z
 needs: direction
+options: Show me the 4 pages - I open them one by one in the review page, and you answer each proposal | Apply only the exact duplicates - I retire lines that repeat another line word for word, and the other proposals stay open | Drop the proposals - no memory line changes, and the 4 projects stay above the target
+recommend: Show me the 4 pages
+asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal

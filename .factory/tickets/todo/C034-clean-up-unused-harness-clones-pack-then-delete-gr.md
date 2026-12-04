@@ -7,8 +7,11 @@ waiting-on: Do you say yes for each clean-up group of the unused harness clones 
 owner: agent
 waiting-since: 2026-12-04T12:28:39.675Z
 needs: no-undo
-tried: The agent read the ticket, the board and the memory on 2026-12-04. No later decision answers it.
-context: Unused harness clones use disk space on this Mac. The plan packs them first, then removes them group by group.
+tried: The list of folders with their size and their unpushed commits is in the ticket.
+context: This Mac has old copies of the harness repository that nobody uses. They take disk space and confuse the search. The clean-up has 3 groups: push what has commits that are not on GitHub, pack the others into one archive file, then delete the folders. A deleted folder does not come back.
+options: Push and pack, then delete - I push each copy that has commits, pack the others into one archive, and delete the folders after both passed | Push and pack only - nothing is deleted, and the folders stay on the disk
+recommend: Push and pack only
+asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal

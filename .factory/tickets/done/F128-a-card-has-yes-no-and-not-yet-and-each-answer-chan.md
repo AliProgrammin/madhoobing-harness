@@ -28,3 +28,9 @@ The user sees on each button what occurs, and the answer cancels, parks or conti
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Commits
+
+- 4d1ae69 F128: plan approved - fewer questions, milestone M26 and its tickets
+- 2524208 F128: each card has real choices (Yes, No, Not yet or options), and each answer changes the board
+- 9a4841a F128: the harness-dream skill - read the sessions of each project and propose harness improvements on one plan page

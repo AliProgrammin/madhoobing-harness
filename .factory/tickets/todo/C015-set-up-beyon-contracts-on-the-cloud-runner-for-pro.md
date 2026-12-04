@@ -7,8 +7,10 @@ waiting-on: C015 changes IAM permissions and adds a deploy key on production acc
 owner: agent
 waiting-since: 2026-12-04T12:28:39.467Z
 needs: no-undo
-tried: The agent read the ticket, the board and the memory on 2026-12-04. No later decision answers it.
-context: The cloud runner must edit, test and deploy Beyon Contracts to its own production environment. For that it needs new IAM permissions and a deploy key in the production account.
+tried: The ticket and its plan are written. No cloud change was made.
+context: Beyon Contracts is an app that must run on the cloud runner in production. The set-up changes access rules in the production AWS account and adds a key that can deploy. A wrong access rule in production is hard to see and to reverse, so the work starts only in its own session, on your word.
+yes: I start this work in its own session, change the access rules, add the deploy key, and show you each change before it goes live
+asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal

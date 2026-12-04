@@ -6,10 +6,12 @@ blocked-by: []
 waiting-on: Can you try the banner one time? Run ./factory ask "Banner test" --needs look --default "none" --context "test" in a project that is not on the screen. Then say if a banner showed and if a click opened that project. - default: The ticket stays open
 owner: agent
 session:
-tried: A test question at night with a screen capture (black screen) and a search of the system log (no line)
-context: The notification code is in the installed app and its tests pass, but the screen was off in the night and the system log showed no proof of a real banner. macOS can also ask you one time to allow notifications for Harness.
+tried: The app tests pass. A headless test cannot see a macOS banner.
+context: The app shows a macOS banner when an agent has no work left without your answer. The tests prove the logic. Nobody saw a real banner on your screen, and nobody proved that a click on it opens the correct project. Only a person at this Mac can see that.
 waiting-since: 2026-12-04T12:28:40.293Z
 needs: access
+yes: I give you one command to run in a project that is not on the screen. You tell me if the banner showed and if a click opened that project
+asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
