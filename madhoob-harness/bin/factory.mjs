@@ -10352,6 +10352,13 @@ function cmdQuestions(root, positional, flags) {
   if (flags.open) {
     if (!page.cards.length) return out({ status: "ok", command: "questions", open: 0, page: QUESTION_PAGE }, "no question with a reason waits for the user. The page is empty, so it does not open.");
     const title = flags.title !== undefined ? flags.title : `Questions for you - ${path.basename(root)}`;
+    // The review file of the last round is applied. The review tool refuses to start when it
+    // is there, so it moves to the state folder as the record of the last round.
+    const last = path.join(root, QUESTION_REVIEW);
+    if (fs.existsSync(last)) {
+      fs.mkdirSync(path.join(root, HOME, "state"), { recursive: true });
+      fs.renameSync(last, path.join(root, HOME, "state", "questions-last.review.json"));
+    }
     return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)));
   }
   const body = {

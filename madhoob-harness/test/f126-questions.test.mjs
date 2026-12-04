@@ -409,3 +409,14 @@ test("F126: the help names the questions command and the new flags", () => {
   assert.match(ask.detail, /if none fits, do not ask\. Decide yourself/);
   assert.match(json(["help", "ticket"], { cwd: dir }).data.usage, /ticket wait .* --needs money\|access/);
 });
+
+test("F126: a second round of the question page starts - the review file of the last round moves to the state folder", () => {
+  const dir = project();
+  json(["ask", "Which tone for the copy of the site?", "--needs", "look"], { cwd: dir });
+  fs.mkdirSync(path.join(dir, ".factory/plans"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".factory/plans/questions.review.json"), JSON.stringify({ decision: "annotated", feedback: "" }));
+  // The built-in engine with a port that is in use fails fast, after the move.
+  spawnSync(process.execPath, [CLI, "questions", "--open", "--no-open", "--port", "1"], { cwd: dir, encoding: "utf8", timeout: 5000, env: cleanEnv({}) });
+  assert.equal(fs.existsSync(path.join(dir, ".factory/plans/questions.review.json")), false);
+  assert.equal(fs.existsSync(path.join(dir, ".factory/state/questions-last.review.json")), true);
+});
