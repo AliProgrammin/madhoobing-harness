@@ -18,4 +18,6 @@
 # notify: on       send an OS notification when open questions wait on you (default: off).
 # default-after: 30   minutes until a question marked --undo takes its default with no answer
 #               (default: 30). 0 or off: such a question waits with no limit.
+# question-default-after: 3d   time until a question with a reason (--needs) and a default
+#               takes its default with no answer (default: 3d; d, h or m). off: it waits.
 mode: local

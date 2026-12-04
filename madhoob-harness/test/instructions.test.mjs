@@ -50,6 +50,26 @@ test('grilling skill keeps design-tree rounds and sub-agent fact lookup, and a r
   assert.match(grilling, /a picture line that points to the HTML file of the mock/)
 })
 
+test('F126: the skills check with tools first, ask only for the 7 reasons, and ask in one batch on the question page', () => {
+  const flat = (p) => read(basic + p).replace(/\s+/g, ' ')
+  const cli = flat('.claude/skills/harness-cli/SKILL.md')
+  const grilling = flat('.claude/skills/grilling/SKILL.md')
+  for (const [name, text] of [['harness-cli', cli], ['grilling', grilling]]) {
+    assert.match(text, /check with your own tools what you can check/, name)
+    for (const reason of ['money', 'access', 'no-undo', 'people', 'direction', 'look', 'limit']) assert.match(text, new RegExp('`' + reason + '`'), `${name}: ${reason}`)
+    assert.match(text, /If none fits, do not ask\. Decide yourself, record the decision with `\.\/factory memory add`, and continue/, name)
+    assert.match(text, /Do all work that needs no answer first/, name)
+    assert.match(text, /ask them in one batch/, name)
+    assert.match(text, /`\.\/factory questions --open` shows/, name)
+    assert.match(text, /An answer arrives through `\.\/factory changes`/, name)
+    assert.match(text, /--needs <reason>/, name)
+  }
+  // The agreement names the flag in the one line that shows a wait. It stays under its limit.
+  const agreement = read(basic + 'AGENTS.md')
+  assert.match(agreement, /ticket wait <id> "<question> - default: <what you do>" --needs <reason>/)
+  assert.ok(Buffer.byteLength(agreement) <= 7998)
+})
+
 test('browser-qa opens one page for each command', () => {
   assert.match(read(basic + '.claude/skills/browser-qa/SKILL.md'), /run one `open` command for each page/)
 })

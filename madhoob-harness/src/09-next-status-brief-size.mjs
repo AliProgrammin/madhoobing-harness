@@ -385,7 +385,7 @@ function nextAnswer(root, flags, decided = []) {
         ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
         hint: waiting.length
-          ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
+          ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
             (asked.length ? ` Ask all open questions in one batch, and stop. ${FACTORY} ask --answer <n> "<answer>" records an answer.` : "")
           : theirs.length
@@ -412,7 +412,7 @@ function nextAnswer(root, flags, decided = []) {
     if (!peek && session && !(pick.session && ours.has(pick.session) && pick.status !== "todo")) writeClaim(root, pick.id, session, "next");
     const cloud = readConfig(root).mode === "cloud";
     const reason = `${pick.id} is outside the brief. It needs the user's yes before you build it.`;
-    const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --tried "<what you tried>"`;
+    const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --needs direction --tried "<what you tried>"`;
     const yes = `After the user's yes: ${FACTORY} brief add "<the user's words>", then ${FACTORY} ticket serves ${pick.id} <the new line>, then ${FACTORY} ticket wait ${pick.id} --clear.`;
     const hint = cloud
       ? `Nobody is at the keyboard (mode: cloud). Record the question: ${ask}. The ticket then waits, and the user answers later.`
@@ -801,11 +801,15 @@ function cmdStatus(root) {
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
+  // F126: a wait with a reason carries it and its options. A wait from before the gate has no
+  // reason: it stays readable, marked legacy.
+  const why = (needs, options) => (needs ? { needs, ...(options?.length ? { options } : {}) } : { legacy: true });
   const waiting = [
-    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}) })),
+    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}), ...why(t.needs, t.options) })),
     ...allTargets(root).filter((t) => t.stop).map((t) => ({ item: t.item, on: t.stop.question, kind: "target" })),
-    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null })),
+    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null, ...why(q.needs, q.options) })),
   ];
+  const questions = questionStanding(root);
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
     try {
@@ -824,21 +828,26 @@ function cmdStatus(root) {
   lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
   const waitGroups = groupWaits(waiting, (w) => w.on, (w) => w.item);
   const shared = waitGroups.filter((g) => g.items.length > 1);
+  const current = waiting.filter((w) => !w.legacy);
+  const old = waiting.filter((w) => w.legacy);
+  const currentGroups = groupWaits(current, (w) => w.on, (w) => w.item);
   lines.push(
     `  waiting on the user:${shared.length ? ` ${waitGroups.length} decision${waitGroups.length === 1 ? "" : "s"} for ${waiting.length} waits` : ""}`,
-    ...(waiting.length
-      ? waitGroups.map((g) =>
+    ...(questions.open ? [`    ${plural(questions.open, "question")} on the question page: ${FACTORY} questions --open${questions.ready ? " (ready for the user)" : ""}`] : []),
+    ...(current.length
+      ? currentGroups.map((g) =>
           g.items.length === 1
-            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.context ? `\n           context: ${g.first.context}` : "") + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
+            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.context ? `\n           context: ${g.first.context}` : "") + (g.first.tried ? `\n           tried: ${g.first.tried}` : "") + (g.first.needs ? `\n           needs: ${g.first.needs}` : "")
             : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
-      : ["    nothing"]),
+      : old.length ? [] : ["    nothing"]),
+    ...(old.length ? ["  old questions, no reason:", ...old.map((w) => `    ${w.item.padEnd(6)} ${w.on}` + (w.context ? `\n           context: ${w.context}` : ""))] : []),
   );
   // F120: the defaults that the time limit took. The newest 3 here, each one in --json.
   if (decided.length) {
     const notSeen = decided.filter((d) => !d.seen).length;
     lines.push(
       `  decided without you: ${decided.length}, ${notSeen} not seen - ${FACTORY} ask --decided`,
-      ...decided.slice(0, 3).map((d) => `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + `\n           to reverse: ${d.undo}` + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
+      ...decided.slice(0, 3).map((d) => `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + (d.reason ? `\n           why: ${d.reason}` : "") + `\n           to reverse: ${d.undo || "no undo text"}` + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
     );
   }
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
@@ -882,7 +891,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, questions, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line

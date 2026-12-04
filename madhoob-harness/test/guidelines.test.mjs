@@ -133,16 +133,16 @@ test("the agreement puts the smallest end-to-end slice first", () => {
 test("ticket wait --tried records the text on the ticket", (t) => {
   const dir = project(t);
   json(["ticket", "new", "Sign in"], dir);
-  const r = json(["ticket", "wait", "F001", "the admin login - default: I make a test account", "--context", "the sign-in test", "--tried", "the API returned 403, the headless sign-in page asks for a code"], dir);
+  const r = json(["ticket", "wait", "--needs", "direction", "F001", "the admin login - default: I make a test account", "--context", "the sign-in test", "--tried", "the API returned 403, the headless sign-in page asks for a code"], dir);
   assert.equal(r.code, 0);
   assert.equal(r.data.tried, "the API returned 403, the headless sign-in page asks for a code");
   assert.equal(r.data.warning, undefined, "a default, a context and a tried text: nothing to warn about");
   assert.match(read(ticketFile(dir, "F001")), /^tried: the API returned 403, the headless sign-in page asks for a code$/m);
 
   // --clear and a move both remove it with the wait.
-  json(["ticket", "wait", "F001", "--clear"], dir);
+  json(["ticket", "wait", "--needs", "direction", "F001", "--clear"], dir);
   assert.match(read(ticketFile(dir, "F001")), /^tried:$/m);
-  json(["ticket", "wait", "F001", "a token - default: the sandbox", "--tried", "the CLI has no token command"], dir);
+  json(["ticket", "wait", "--needs", "direction", "F001", "a token - default: the sandbox", "--tried", "the CLI has no token command"], dir);
   json(["ticket", "move", "F001", "in-progress"], dir);
   assert.match(read(ticketFile(dir, "F001")), /^tried:$/m);
 });
@@ -150,20 +150,20 @@ test("ticket wait --tried records the text on the ticket", (t) => {
 test("ticket wait without --tried still works and asks for it", (t) => {
   const dir = project(t);
   json(["ticket", "new", "Sign in"], dir);
-  const r = json(["ticket", "wait", "F001", "the admin login - default: I make a test account"], dir);
+  const r = json(["ticket", "wait", "--needs", "direction", "F001", "the admin login - default: I make a test account"], dir);
   assert.equal(r.code, 0, "a warning, not a refusal");
   assert.equal(r.data.waitingOn, "the admin login - default: I make a test account");
   assert.match(r.data.warning, /--tried "<what you tried/);
-  assert.match(run(["ticket", "wait", "F001", "the admin login - default: a test account"], dir).stdout, /warning: .*--tried/);
+  assert.match(run(["ticket", "wait", "--needs", "direction", "F001", "the admin login - default: a test account"], dir).stdout, /warning: .*--tried/);
 });
 
 test("status and next show the tried text with what needs the user", (t) => {
   const dir = project(t);
   json(["ticket", "new", "Sign in"], dir);
-  json(["ticket", "wait", "F001", "the admin login - default: a test account", "--tried", "the API returned 403"], dir);
+  json(["ticket", "wait", "--needs", "direction", "F001", "the admin login - default: a test account", "--tried", "the API returned 403"], dir);
 
   const status = json(["status"], dir);
-  assert.deepEqual(status.data.waiting, [{ item: "F001", on: "the admin login - default: a test account", tried: "the API returned 403" }]);
+  assert.deepEqual(status.data.waiting, [{ item: "F001", on: "the admin login - default: a test account", tried: "the API returned 403", needs: "direction" }]);
   assert.match(run(["status"], dir).stdout, /F001 +the admin login - default: a test account\n +tried: the API returned 403/);
 
   const next = json(["next"], dir);
@@ -177,8 +177,8 @@ test("report shows what needs the user with the tried text", (t) => {
   json(["ticket", "new", "Sign in"], dir);
   json(["ticket", "new", "Pay"], dir);
   assert.equal(json(["report", "the login", "it works on staging"], dir).data.needsUser, undefined, "no wait, no field");
-  json(["ticket", "wait", "F001", "the admin login - default: a test account", "--tried", "the API returned 403"], dir);
-  json(["ticket", "wait", "F002", "the card of the company - default: the sandbox"], dir);
+  json(["ticket", "wait", "--needs", "direction", "F001", "the admin login - default: a test account", "--tried", "the API returned 403"], dir);
+  json(["ticket", "wait", "--needs", "direction", "F002", "the card of the company - default: the sandbox"], dir);
   const r = json(["report", "the login", "it works on staging"], dir);
   assert.deepEqual(r.data.needsUser, [
     { item: "F001", on: "the admin login - default: a test account", tried: "the API returned 403" },

@@ -143,7 +143,7 @@ function removeInside(root, folder, rel) {
 
 // The scratch files of a session carry its id. A session with no heartbeat for 7 days ended,
 // and its files only fill the folder. A file of a live session, or with no session id, stays.
-const SCRATCH = /^(?:goal-done|goal-all|keep-going(?:-said|-board|-bg|-jobs|-checked)?|verify-reminder|notified|brief-said|compactions)-(.+)$/;
+const SCRATCH = /^(?:goal-done|goal-all|keep-going(?:-said|-board|-bg|-jobs|-checked|-turn|-old)?|verify-reminder|notified|brief-said|compactions)-(.+)$/;
 const SCRATCH_DEAD_MS = 7 * 24 * 60 * 60_000;
 function deadScratch(root) {
   const dir = path.join(root, HOME, "state");
@@ -329,6 +329,9 @@ function readTickets(root) {
         // F120: how to reverse the default, and when the wait started: `ticket wait --undo`.
         undo: String(data.undo || "").trim(),
         waitingSince: String(data["waiting-since"] || "").trim(),
+        // F126: why the wait needs the user (one of NEEDS_REASONS), and the options of its card.
+        needs: String(data.needs || "").trim(),
+        options: String(data.options || "").split(" | ").map((s) => s.trim()).filter(Boolean),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.

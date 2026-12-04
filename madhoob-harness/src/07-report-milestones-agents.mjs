@@ -59,10 +59,12 @@ function cmdReport(root, positional, flags) {
     .map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), tried: t.tried }));
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
-  if (reportedChanges.length) {
+  // F126: an answer of the user is in the feed for the agent. It is not work that is done.
+  const doneChanges = reportedChanges.filter((c) => c.kind !== "answer");
+  if (doneChanges.length) {
     human +=
       "\n\nDone:\n" +
-      reportedChanges.map((c) => `- **${c.title}** (${c.status} - ${c.where}): ${c.behavior}`).join("\n");
+      doneChanges.map((c) => `- **${c.title}** (${c.status} - ${c.where}): ${c.behavior}`).join("\n");
   }
   if (finished.length) {
     human += "\n  finished since the last report:" + finished.map((f) => `\n    ${f.item} ${f.title}`).join("") +
@@ -576,7 +578,8 @@ const QUESTIONS_FILE = ["state", "questions.json"];
 function readQuestions(root) {
   try {
     const data = JSON.parse(fs.readFileSync(path.join(root, HOME, ...QUESTIONS_FILE), "utf8"));
-    return { last: Number(data.last) || 0, questions: Array.isArray(data.questions) ? data.questions : [] };
+    // F126: the same file holds the state of the question page (page, ready, readyAt, cards).
+    return { ...data, last: Number(data.last) || 0, questions: Array.isArray(data.questions) ? data.questions : [] };
   } catch {
     return { last: 0, questions: [] };
   }
@@ -645,16 +648,29 @@ function undoLine(root, undo) {
  *  must not hold the lock. */
 function applyDefaultAfter(root) {
   const minutes = defaultAfterMinutes(root);
-  if (!minutes) return [];
-  const limitMs = minutes * 60_000;
+  // F126: a question with a reason (--needs) and a default takes it after `question-default-after:`.
+  const longMinutes = questionDefaultAfterMinutes(root);
+  if (!minutes && !longMinutes) return [];
   const now = attentionNow();
-  const dueAt = (since) => {
+  const dueAt = (since, limit) => {
     const t = Date.parse(since);
-    return Number.isFinite(t) && t + limitMs <= now ? t + limitMs : null;
+    return Number.isFinite(t) && t + limit * 60_000 <= now ? t + limit * 60_000 : null;
+  };
+  // The rule of one wait: --undo takes the short limit; a reason takes the long one.
+  const rule = (undo, needs, since) => {
+    if (undo && minutes) {
+      const at = dueAt(since, minutes);
+      return at === null ? null : { at, minutes };
+    }
+    if (needs && longMinutes) {
+      const at = dueAt(since, longMinutes);
+      return at === null ? null : { at, minutes: longMinutes, reason: noAnswerReason(longMinutes) };
+    }
+    return null;
   };
   const due = () => ({
-    questions: readQuestions(root).questions.filter((q) => isOpen(q) && q.undo && questionDefault(q) && dueAt(q.at) !== null),
-    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && t.undo && splitDefault(t.waitingOn).default && dueAt(t.waitingSince) !== null),
+    questions: readQuestions(root).questions.filter((q) => isOpen(q) && questionDefault(q) && rule(q.undo, q.needs, q.at)),
+    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && splitDefault(t.waitingOn).default && rule(t.undo, t.needs, t.waitingSince)),
   });
   const first = due();
   if (!first.questions.length && !first.tickets.length) return [];
@@ -664,39 +680,42 @@ function applyDefaultAfter(root) {
     const made = [];
     const recordedAt = new Date(now).toISOString();
     for (const q of data.questions) {
-      if (!isOpen(q) || !q.undo || !questionDefault(q) || dueAt(q.at) === null) continue;
-      const at = new Date(dueAt(q.at)).toISOString();
+      const r = isOpen(q) && questionDefault(q) ? rule(q.undo, q.needs, q.at) : null;
+      if (!r) continue;
+      const at = new Date(r.at).toISOString();
       q.answer = questionDefault(q);
       q.answeredAt = at;
       q.note = DECIDED_NOTE;
-      q.decided = { minutes, recordedAt };
+      q.decided = { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason } : {}) };
       delete q.blocksGoal;
       made.push(q);
-      recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes });
+      recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
     }
     for (const t of tickets) {
-      const at = new Date(dueAt(t.waitingSince)).toISOString();
+      const r = rule(t.undo, t.needs, t.waitingSince);
+      const at = new Date(r.at).toISOString();
       const { question, default: dflt } = splitDefault(t.waitingOn);
       const q = {
         n: data.last + 1,
         session: t.session || "",
         ticket: t.id,
         text: question,
+        ...(t.needs ? { needs: t.needs } : {}),
         ...(t.context ? { context: t.context } : {}),
         ...(t.tried ? { tried: t.tried } : {}),
         default: dflt,
-        undo: t.undo,
+        ...(t.undo ? { undo: t.undo } : {}),
         at: t.waitingSince,
         answer: dflt,
         answeredAt: at,
         note: DECIDED_NOTE,
-        decided: { minutes, recordedAt },
+        decided: { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason } : {}) },
       };
       data.last = q.n;
       data.questions.push(q);
       made.push(q);
-      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since"]) setField(root, t, key, "");
-      recordAttention(root, { at, event: "answered", kind: "wait", id: t.id, answer: dflt, usedDefault: true, byTimeLimit: true, minutes });
+      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since", ...(t.needs ? ["needs"] : []), ...(t.options.length ? ["options"] : [])]) setField(root, t, key, "");
+      recordAttention(root, { at, event: "answered", kind: "wait", id: t.id, answer: dflt, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
     }
     writeQuestions(root, data);
     return made;
@@ -713,10 +732,12 @@ function decidedEntry(q) {
     question: q.text,
     context: q.context || null,
     default: q.answer,
-    undo: q.undo,
+    undo: q.undo || null,
     asked: q.at,
     decidedAt: q.answeredAt,
     minutes: q.decided.minutes,
+    // F126: "no answer in 3 days" for a question with a reason. null for the --undo limit.
+    reason: q.decided.reason || null,
     seen: Boolean(q.seenAt),
     seenAt: q.seenAt || null,
     reversed: q.reversed || null,
@@ -734,7 +755,7 @@ function decidedList(root) {
 /** What the agent reads when its question was decided without the user. */
 function decidedNote(d) {
   return `${d.item}${d.ticket ? ` (${d.ticket})` : ""} ${d.question}\n` +
-    `    the default was taken after ${plural(d.minutes, "minute")}: ${d.default}. To reverse: ${d.undo}.\n` +
+    `    the default was taken ${decidedWhy(d)}: ${d.default}. ${d.undo ? `To reverse: ${d.undo}.` : "It has no undo text."}\n` +
     `    Continue with the default. When the user reverses it: ${FACTORY} ask --reversed ${d.n} "<what the user said>"`;
 }
 
@@ -759,9 +780,12 @@ function decidedHuman(d) {
   const state = d.reversed ? `reversed by the user: ${d.reversed.said}` : d.seen ? "seen by the user" : "not seen by the user";
   return `${d.item}${d.ticket ? ` (${d.ticket})` : ""}  ${d.question}` +
     (d.context ? `\n  context: ${d.context}` : "") +
-    `\n  default taken: ${d.default}\n  when: ${d.decidedAt}, after ${plural(d.minutes, "minute")} with no answer` +
-    `\n  to reverse: ${d.undo}\n  ${state}`;
+    `\n  default taken: ${d.default}\n  when: ${d.decidedAt}, ${d.reason || `after ${plural(d.minutes, "minute")} with no answer`}` +
+    `\n  to reverse: ${d.undo || "no undo text"}\n  ${state}`;
 }
+
+/** Why the CLI took a default: the --undo limit, or no answer to a question with a reason. */
+const decidedWhy = (d) => (d.reason ? `because there was ${d.reason}` : `after ${plural(d.minutes, "minute")}`);
 
 /** ask --decided, --seen and --reversed. */
 function cmdAskDecided(root, positional, flags) {
@@ -801,7 +825,7 @@ function cmdAskDecided(root, positional, flags) {
     if (flags.reversed === undefined) return out({ status: "ok", command: "ask", seen: [n], decision: d }, `Q${n} is seen by the user`);
     out(
       { status: "ok", command: "ask", reversed: d, undo: d.undo },
-      `Q${n} is reversed by the user: ${d.reversed.said}\n  undo the default now: ${d.undo}\n  then do what the user said. Nothing else re-opens: record a new question if one is left`,
+      `Q${n} is reversed by the user: ${d.reversed.said}\n  undo the default now: ${d.undo || "the question has no undo text. Find how to reverse the default"}\n  then do what the user said. Nothing else re-opens: record a new question if one is left`,
     );
   });
 }
@@ -849,10 +873,12 @@ function cmdAsk(root, positional, flags) {
   }
   const text = oneLine(positional.join(" "), "the question").replace(/\s+/g, " ").trim();
   if (!text) {
-    fail("bad-args", `${FACTORY} ask "<question>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
+    fail("bad-args", `${FACTORY} ask "<question>" --needs <reason> --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--option "<label> - <detail>"]... [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
   }
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
+  // F126: the gate. A question with no reason from the list is not recorded.
+  const gate = needsGate(flags, dflt || splitDefault(text).default, `${FACTORY} ask "${text}"`);
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
   const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --default "<what you do>" --undo "<how to reverse it>"` }));
@@ -868,6 +894,8 @@ function cmdAsk(root, positional, flags) {
       n: data.last + 1,
       session: session || "",
       text,
+      needs: gate.needs,
+      ...(gate.options.length ? { options: gate.options } : {}),
       ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
@@ -881,7 +909,7 @@ function cmdAsk(root, positional, flags) {
     recordAttention(root, { event: "asked", kind: "ask", id: `Q${q.n}`, text, default: questionDefault(q) });
     const body = { status: "ok", command: "ask", question: q, path: path.join(HOME, ...QUESTIONS_FILE) };
     let human =
-      `Q${q.n} waits on the user: ${text}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") +
+      `Q${q.n} waits on the user: ${text}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  needs the user for: ${q.needs}` +
       (q.blocksGoal
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
         : hasDefault
@@ -908,7 +936,7 @@ function cmdAsk(root, positional, flags) {
     // page has a card for each decision.
     const openHere = data.questions.filter((x) => isOpen(x) && x.session === q.session).length;
     if (openHere >= 3) {
-      body.plan = `${openHere} questions are open in this session. Put them in one plan in ${HOME}/plans/, each as a block the user can answer with a click: ${QUESTION_FORMAT}. Then run: ${FACTORY} review <plan>. Do not ask them as a list in the chat.`;
+      body.plan = `${openHere} questions are open in this session. Do not ask them as a list in the chat. Do all work that needs no answer first. Then show them all on one page, each as a card the user can answer with a click: ${FACTORY} questions --open.`;
       human += `\n  plan: ${body.plan}`;
     }
     const to = flags.to && QUESTION_TO.includes(flags.to) ? flags.to : ADMIN_WORDS.test(text) ? "admin" : "requester";

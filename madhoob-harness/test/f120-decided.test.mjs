@@ -23,11 +23,11 @@ const config = (dir, line) => fs.appendFileSync(path.join(dir, ".factory/config"
 const questions = (dir) => JSON.parse(fs.readFileSync(path.join(dir, ".factory/state/questions.json"), "utf8")).questions;
 const events = (dir) => fs.readFileSync(path.join(dir, ".factory/state/attention.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const askLayout = (dir, now = T0) =>
-  cli(dir, ["ask", "Which layout for the project list?", "--context", "the home screen", "--tried", "the mock", "--default", "a grid of cards", "--undo", "swap the grid class for the list class"], now);
+  cli(dir, ["ask", "--needs", "direction", "Which layout for the project list?", "--context", "the home screen", "--tried", "the mock", "--default", "a grid of cards", "--undo", "swap the grid class for the list class"], now);
 
 test("F120: a question with no --undo mark waits with no time limit", () => {
   const dir = project();
-  assert.equal(cli(dir, ["ask", "Which name for the app?", "--default", "Harbor", "--context", "the title", "--tried", "a search"]).code, 0);
+  assert.equal(cli(dir, ["ask", "--needs", "direction", "Which name for the app?", "--default", "Harbor", "--context", "the title", "--tried", "a search"]).code, 0);
   const s = cli(dir, ["status"], after(600));
   assert.deepEqual(s.data.decided, []);
   assert.ok(s.data.waiting.some((w) => w.item === "Q1"));
@@ -36,32 +36,32 @@ test("F120: a question with no --undo mark waits with no time limit", () => {
 
 test("F120: --undo needs a default, and the refusal says why", () => {
   const dir = project();
-  const r = cli(dir, ["ask", "Which layout for the list?", "--undo", "swap the class"]);
+  const r = cli(dir, ["ask", "--needs", "direction", "Which layout for the list?", "--undo", "swap the class"]);
   assert.notEqual(r.code, 0);
   assert.equal(r.data.error.code, "undo-needs-default");
   assert.match(r.data.error.message, /needs a default/);
   assert.equal(fs.existsSync(path.join(dir, ".factory/state/questions.json")), false);
   // A default in the text counts.
-  assert.equal(cli(dir, ["ask", "Which layout for the list? default: a grid", "--undo", "swap the class"]).code, 0);
+  assert.equal(cli(dir, ["ask", "--needs", "direction", "Which layout for the list? default: a grid", "--undo", "swap the class"]).code, 0);
 });
 
 test("F120: the CLI refuses the mark for a choice that touches production, data, money, secrets, the outside, people or a limit", () => {
   const dir = project();
   const cases = [
-    [["ask", "Deploy the fix now?", "--default", "yes"], "Deploy"],
-    [["ask", "Which data do we show?", "--default", "the production data"], "production"],
-    [["ask", "Which branch do we release?", "--default", "main"], "release"],
-    [["ask", "Clean the old rows?", "--default", "delete the old rows"], "delete"],
-    [["ask", "Which table?", "--default", "drop the table users"], "drop the table"],
-    [["ask", "Which plan for the hosting?", "--default", "the paid plan"], "paid"],
-    [["ask", "How much do we spend on ads?", "--default", "100"], "spend"],
-    [["ask", "Where does the key live?", "--default", "in the secrets file"], "secrets"],
-    [["ask", "Who gets admin?", "--default", "grant access to the team"], "grant access"],
-    [["ask", "Ship the docs?", "--default", "publish them to npm"], "publish"],
-    [["ask", "Tell the testers?", "--default", "send an email to each tester"], "send"],
-    [["ask", "The suite is slow. Skip the tests?", "--default", "skip the tests"], "Skip the tests"],
-    [["ask", "Go over the budget for this week?", "--default", "yes"], "budget"],
-    [["ask", "Which layout?", "--default", "a grid", "--undo", "git push the old version"], "push"],
+    [["ask", "--needs", "direction", "Deploy the fix now?", "--default", "yes"], "Deploy"],
+    [["ask", "--needs", "direction", "Which data do we show?", "--default", "the production data"], "production"],
+    [["ask", "--needs", "direction", "Which branch do we release?", "--default", "main"], "release"],
+    [["ask", "--needs", "direction", "Clean the old rows?", "--default", "delete the old rows"], "delete"],
+    [["ask", "--needs", "direction", "Which table?", "--default", "drop the table users"], "drop the table"],
+    [["ask", "--needs", "direction", "Which plan for the hosting?", "--default", "the paid plan"], "paid"],
+    [["ask", "--needs", "direction", "How much do we spend on ads?", "--default", "100"], "spend"],
+    [["ask", "--needs", "direction", "Where does the key live?", "--default", "in the secrets file"], "secrets"],
+    [["ask", "--needs", "direction", "Who gets admin?", "--default", "grant access to the team"], "grant access"],
+    [["ask", "--needs", "direction", "Ship the docs?", "--default", "publish them to npm"], "publish"],
+    [["ask", "--needs", "direction", "Tell the testers?", "--default", "send an email to each tester"], "send"],
+    [["ask", "--needs", "direction", "The suite is slow. Skip the tests?", "--default", "skip the tests"], "Skip the tests"],
+    [["ask", "--needs", "direction", "Go over the budget for this week?", "--default", "yes"], "budget"],
+    [["ask", "--needs", "direction", "Which layout?", "--default", "a grid", "--undo", "git push the old version"], "push"],
   ];
   for (const [args, word] of cases) {
     const r = cli(dir, [...args, "--undo", args.includes("--undo") ? args[args.indexOf("--undo") + 1] : "revert the commit"]);
@@ -74,7 +74,7 @@ test("F120: the CLI refuses the mark for a choice that touches production, data,
   assert.equal(fs.existsSync(path.join(dir, ".factory/state/questions.json")), false);
   // The same guard is on ticket wait.
   cli(dir, ["ticket", "new", "Billing page"]);
-  const w = cli(dir, ["ticket", "wait", "F001", "Which provider? - default: charge with the test card", "--undo", "switch the provider"]);
+  const w = cli(dir, ["ticket", "wait", "--needs", "direction", "F001", "Which provider? - default: charge with the test card", "--undo", "switch the provider"]);
   assert.equal(w.data.error.code, "cannot-undo");
   assert.match(w.data.error.message, /"charge"/);
   // A cheap choice gets the mark.
@@ -95,7 +95,7 @@ test("F120: status takes the default after 30 minutes, records the time and the 
   assert.deepEqual(d, {
     item: "Q1", n: 1, ticket: null, session: S, question: "Which layout for the project list?", context: "the home screen",
     default: "a grid of cards", undo: "swap the grid class for the list class", asked: T0, decidedAt: after(30), minutes: 30,
-    seen: false, seenAt: null, reversed: null,
+    reason: null, seen: false, seenAt: null, reversed: null,
   });
   assert.ok(!s.data.waiting.some((w) => w.item === "Q1"));
   const q = questions(dir)[0];
@@ -111,7 +111,7 @@ test("F120: the answered event has usedDefault and byTimeLimit, and a ticket wai
   const dir = project();
   askLayout(dir);
   cli(dir, ["ticket", "new", "Home screen"]);
-  cli(dir, ["ticket", "wait", "F001", "Which font? - default: the system font", "--context", "the home screen", "--tried", "the brand page", "--undo", "change the font stack"], after(10));
+  cli(dir, ["ticket", "wait", "--needs", "direction", "F001", "Which font? - default: the system font", "--context", "the home screen", "--tried", "the brand page", "--undo", "change the font stack"], after(10));
   cli(dir, ["status"], after(120));
   const ended = events(dir).filter((e) => e.event === "answered");
   assert.deepEqual(ended.map((e) => [e.kind, e.id, e.at, e.usedDefault, e.byTimeLimit, e.minutes, e.answer]), [
@@ -140,9 +140,11 @@ test("F120: default-after in the config sets the limit, and 0 or off turns it of
   for (const value of ["off", "0"]) {
     const dir = project();
     config(dir, `default-after: ${value}`);
+    // F126: a question with a reason also has the 3 day limit. This test is about the 30 minutes.
+    config(dir, "question-default-after: off");
     const r = askLayout(dir);
     assert.equal(r.code, 0);
-    assert.match(text(dir, ["ask", "--list"], after(1)), /can undo: swap the grid class/);
+    assert.match(text(dir, ["ask", "--needs", "direction", "--list"], after(1)), /can undo: swap the grid class/);
     assert.deepEqual(cli(dir, ["status"], after(6000)).data.decided, []);
     assert.equal(questions(dir)[0].answer, undefined);
   }
@@ -164,17 +166,17 @@ test("F120: next takes the default, and tells the session that asked what to con
 test("F120: ask --list takes the default and names the list", () => {
   const dir = project();
   askLayout(dir);
-  const r = cli(dir, ["ask", "--list"], after(31));
+  const r = cli(dir, ["ask", "--needs", "direction", "--list"], after(31));
   assert.deepEqual(r.data.questions, []);
   assert.equal(r.data.decided, 1);
-  assert.match(text(dir, ["ask", "--list"], after(31)), /1 decision taken without the user, 1 not seen: .* ask --decided/);
+  assert.match(text(dir, ["ask", "--needs", "direction", "--list"], after(31)), /1 decision taken without the user, 1 not seen: .* ask --decided/);
 });
 
 test("F120: a ticket wait with --undo frees the ticket after the limit, and next gives it back with the default", () => {
   const dir = project();
   cli(dir, ["ticket", "new", "Home screen"]);
   cli(dir, ["ticket", "move", "F001", "in-progress"]);
-  const w = cli(dir, ["ticket", "wait", "F001", "Which font? - default: the system font", "--context", "the home screen", "--tried", "the brand page", "--undo", "change the font stack"]);
+  const w = cli(dir, ["ticket", "wait", "--needs", "direction", "F001", "Which font? - default: the system font", "--context", "the home screen", "--tried", "the brand page", "--undo", "change the font stack"]);
   assert.equal(w.code, 0);
   assert.equal(w.data.undo, "change the font stack");
   const folder = path.join(dir, ".factory/tickets/in-progress");
@@ -189,7 +191,7 @@ test("F120: a ticket wait with --undo frees the ticket after the limit, and next
   assert.equal(n.data.decided[0].default, "the system font");
   assert.match(file(), /^waiting-on:$/m);
   assert.match(file(), /^undo:$/m);
-  const list = cli(dir, ["ask", "--decided"], after(32)).data.decided;
+  const list = cli(dir, ["ask", "--needs", "direction", "--decided"], after(32)).data.decided;
   assert.equal(list.length, 1);
   assert.equal(list[0].item, "Q1");
   assert.equal(list[0].question, "Which font?");
@@ -199,7 +201,7 @@ test("F120: a ticket wait with --undo frees the ticket after the limit, and next
 test("F120: the stop hook takes the default and pushes the session one time to continue with it", () => {
   const dir = project();
   cli(dir, ["ticket", "new", "Home screen"], T0, "test");
-  cli(dir, ["ask", "Which layout for the project list?", "--context", "the home screen", "--tried", "the mock", "--default", "a grid of cards", "--undo", "swap the grid class for the list class"], T0, "test");
+  cli(dir, ["ask", "--needs", "direction", "Which layout for the project list?", "--context", "the home screen", "--tried", "the mock", "--default", "a grid of cards", "--undo", "swap the grid class for the list class"], T0, "test");
   const stop = (now) => {
     const r = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/claude.mjs")], {
       input: JSON.stringify({ session_id: "test", cwd: dir, transcript_path: transcriptOf(WORK_LINE) }),
@@ -221,32 +223,32 @@ test("F120: the stop hook takes the default and pushes the session one time to c
 test("F120: ask --decided lists each decision, --seen marks it, and --reversed records the user's word and prints the undo", () => {
   const dir = project();
   askLayout(dir);
-  cli(dir, ["ask", "Which order for the menu?", "--default", "by name", "--undo", "sort by date again", "--context", "the menu", "--tried", "a look"], after(5));
-  cli(dir, ["ask", "Which icon set?", "--default", "the outline set", "--undo", "swap the import", "--context", "the icons", "--tried", "a look"], after(6));
-  cli(dir, ["ask", "Which date format?", "--default", "ISO", "--undo", "change the format string", "--context", "the table", "--tried", "a look"], after(7));
+  cli(dir, ["ask", "--needs", "direction", "Which order for the menu?", "--default", "by name", "--undo", "sort by date again", "--context", "the menu", "--tried", "a look"], after(5));
+  cli(dir, ["ask", "--needs", "direction", "Which icon set?", "--default", "the outline set", "--undo", "swap the import", "--context", "the icons", "--tried", "a look"], after(6));
+  cli(dir, ["ask", "--needs", "direction", "Which date format?", "--default", "ISO", "--undo", "change the format string", "--context", "the table", "--tried", "a look"], after(7));
   const s = cli(dir, ["status"], after(60));
   assert.deepEqual(s.data.decided.map((d) => d.item), ["Q4", "Q3", "Q2", "Q1"]);
   const human = text(dir, ["status"], after(60));
   assert.match(human, /decided without you: 4, 4 not seen/);
   assert.equal((human.match(/to reverse:/g) || []).length, 3);
-  const listed = text(dir, ["ask", "--decided"], after(60));
+  const listed = text(dir, ["ask", "--needs", "direction", "--decided"], after(60));
   assert.match(listed, /Q1 {2}Which layout for the project list\?\n {2}context: the home screen\n {2}default taken: a grid of cards\n {2}when: 2026-12-02T10:30:00\.000Z, after 30 minutes with no answer\n {2}to reverse: swap the grid class for the list class\n {2}not seen by the user/);
 
-  assert.equal(cli(dir, ["ask", "--seen", "2"], after(61)).code, 0);
-  const r = cli(dir, ["ask", "--reversed", "1", "use a list, not a grid"], after(62));
+  assert.equal(cli(dir, ["ask", "--needs", "direction", "--seen", "2"], after(61)).code, 0);
+  const r = cli(dir, ["ask", "--needs", "direction", "--reversed", "1", "use a list, not a grid"], after(62));
   assert.equal(r.code, 0);
   assert.equal(r.data.undo, "swap the grid class for the list class");
   assert.deepEqual(r.data.reversed.reversed, { at: after(62), said: "use a list, not a grid" });
-  assert.match(text(dir, ["ask", "--reversed", "3", "by date"], after(63)), /undo the default now: swap the import/);
-  assert.equal(cli(dir, ["ask", "--reversed", "1", "again"], after(64)).data.error.code, "already-reversed");
-  assert.equal(cli(dir, ["ask", "--reversed", "9", "x"], after(64)).data.error.code, "no-such-question");
-  const after2 = cli(dir, ["ask", "--decided"], after(65)).data;
+  assert.match(text(dir, ["ask", "--needs", "direction", "--reversed", "3", "by date"], after(63)), /undo the default now: swap the import/);
+  assert.equal(cli(dir, ["ask", "--needs", "direction", "--reversed", "1", "again"], after(64)).data.error.code, "already-reversed");
+  assert.equal(cli(dir, ["ask", "--needs", "direction", "--reversed", "9", "x"], after(64)).data.error.code, "no-such-question");
+  const after2 = cli(dir, ["ask", "--needs", "direction", "--decided"], after(65)).data;
   assert.equal(after2.notSeen, 1);
   assert.equal(after2.decided.find((d) => d.n === 1).seen, true);
   // Nothing re-opens.
-  assert.deepEqual(cli(dir, ["ask", "--list"], after(65)).data.questions, []);
-  cli(dir, ["ask", "--seen", "all"], after(66));
-  assert.equal(cli(dir, ["ask", "--decided"], after(66)).data.notSeen, 0);
+  assert.deepEqual(cli(dir, ["ask", "--needs", "direction", "--list"], after(65)).data.questions, []);
+  cli(dir, ["ask", "--needs", "direction", "--seen", "all"], after(66));
+  assert.equal(cli(dir, ["ask", "--needs", "direction", "--decided"], after(66)).data.notSeen, 0);
 });
 
 test("F120: the help text says the word list is a guard, not a proof, and the config template names default-after", () => {

@@ -197,7 +197,7 @@ test("C7: a CRLF ticket keeps its title and owner", () => {
   assert.equal(list[0].owner, "Ali");
   const next = json(["next"], { cwd: dir }).data;
   assert.equal(next.item, null, "a person's ticket is not handed to the agent");
-  assert.equal(json(["ticket", "wait", "F001", "the key"], { cwd: dir }).code, 0);
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "F001", "the key"], { cwd: dir }).code, 0);
   const after = read(dir, ".factory/tickets/todo/F001-crlf.md");
   assert.match(after, /^waiting-on: the key\r$/m);
   assert.match(after, /^title: Windows ticket\r$/m);
@@ -311,7 +311,7 @@ test("status prints in-progress tickets and sessions, open count per active mile
   json(["ticket", "new", "Building", "--milestone", "M1"], { cwd: dir });
   json(["ticket", "move", "F004", "in-progress"], { cwd: dir, env: { FACTORY_SESSION: "sess-a" } });
   json(["ticket", "new", "Waiting", "--milestone", "M1"], { cwd: dir });
-  json(["ticket", "wait", "F005", "an API key; without it I use the sandbox"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F005", "an API key; without it I use the sandbox"], { cwd: dir });
   json(["ticket", "new", "Later"], { cwd: dir });
 
   const s = json(["status"], { cwd: dir });
@@ -320,7 +320,7 @@ test("status prints in-progress tickets and sessions, open count per active mile
   assert.deepEqual(s.data.milestones, [{ id: "M1", title: "First", open: 2 }]);
   // Version 71: the estimate measured clock time from start to done, nights included. It left.
   assert.equal("estimate" in s.data, false);
-  assert.deepEqual(s.data.waiting, [{ item: "F005", on: "an API key; without it I use the sandbox" }]);
+  assert.deepEqual(s.data.waiting, [{ item: "F005", on: "an API key; without it I use the sandbox", needs: "direction" }]);
 
   const text = run(["status"], { cwd: dir }).stdout;
   assert.match(text, /F004.*sess-a/);
@@ -359,35 +359,35 @@ test("ticket wait warns when the same text already waits on another ticket", () 
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
   json(["ticket", "new", "Two"], { cwd: dir });
-  assert.equal(json(["ticket", "wait", "F001", "Which order? - default: by date", "--context", "the list page", "--tried", "the ticket names no order"], { cwd: dir }).data.warning, undefined);
-  const second = json(["ticket", "wait", "F002", "which  order? - default: by date"], { cwd: dir });
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "F001", "Which order? - default: by date", "--context", "the list page", "--tried", "the ticket names no order"], { cwd: dir }).data.warning, undefined);
+  const second = json(["ticket", "wait", "--needs", "direction", "F002", "which  order? - default: by date"], { cwd: dir });
   assert.equal(second.code, 0);
   assert.match(second.data.warning, /F001/);
-  assert.match(run(["ticket", "wait", "F002", "Which order? - default: by date"], { cwd: dir }).stdout, /warning:.*F001/);
+  assert.match(run(["ticket", "wait", "--needs", "direction", "F002", "Which order? - default: by date"], { cwd: dir }).stdout, /warning:.*F001/);
 });
 
 test("B044: ticket wait warns when the question names no default", () => {
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
-  const bare = json(["ticket", "wait", "F001", "Which color?"], { cwd: dir });
+  const bare = json(["ticket", "wait", "--needs", "direction", "F001", "Which color?"], { cwd: dir });
   assert.equal(bare.code, 0);
   assert.match(bare.data.warning, /- default: <what you do>/);
-  assert.match(run(["ticket", "wait", "F001", "Which color?"], { cwd: dir }).stdout, /warning:.*- default: <what you do>/);
-  assert.equal(json(["ticket", "wait", "F001", "Which color? - default: blue", "--context", "the first page", "--tried", "the design file names no color"], { cwd: dir }).data.warning, undefined);
-  assert.doesNotMatch(run(["ticket", "wait", "F001", "Which color? - Default: blue", "--context", "the first page", "--tried", "the design file names no color"], { cwd: dir }).stdout, /warning/);
+  assert.match(run(["ticket", "wait", "--needs", "direction", "F001", "Which color?"], { cwd: dir }).stdout, /warning:.*- default: <what you do>/);
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "F001", "Which color? - default: blue", "--context", "the first page", "--tried", "the design file names no color"], { cwd: dir }).data.warning, undefined);
+  assert.doesNotMatch(run(["ticket", "wait", "--needs", "direction", "F001", "Which color? - Default: blue", "--context", "the first page", "--tried", "the design file names no color"], { cwd: dir }).stdout, /warning/);
 });
 
 test("ticket wait help says a wait names the default the agent takes", () => {
   assert.match(run(["help", "ticket"]).stdout, /default/);
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
-  assert.match(run(["ticket", "wait", "F001"], { cwd: dir }).stderr, /default/);
+  assert.match(run(["ticket", "wait", "--needs", "direction", "F001"], { cwd: dir }).stderr, /default/);
 });
 
 test("moving a waiting ticket prints the question it clears", () => {
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
-  json(["ticket", "wait", "F001", "the staging password"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "the staging password"], { cwd: dir });
   const r = run(["ticket", "move", "F001", "in-progress"], { cwd: dir });
   assert.equal(r.code, 0);
   assert.match(r.stdout, /cleared.*the staging password/);
@@ -434,7 +434,7 @@ test("B038: a CR-only ticket keeps its title and owner, and own, wait, block and
   assert.equal(t.title, "Old Mac ticket");
   assert.equal(t.owner, "carol");
   assert.equal(json(["next"], { cwd: dir }).data.item, "F001", "a person's CR-only ticket is not handed to the agent");
-  assert.equal(json(["ticket", "wait", "F002", "the key"], { cwd: dir }).code, 0);
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "F002", "the key"], { cwd: dir }).code, 0);
   assert.equal(json(["ticket", "block", "F002", "F001"], { cwd: dir }).code, 0);
   assert.equal(json(["ticket", "own", "F002", "dave"], { cwd: dir }).code, 0);
   const after = json(["ticket", "show", "F002"], { cwd: dir }).data;

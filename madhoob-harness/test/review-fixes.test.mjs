@@ -175,7 +175,7 @@ test("B070: ticket evidence refuses a file outside the project", (t) => {
 test("B070 CLI-M1: a $ in a wait text is kept as written", (t) => {
   const dir = project(t);
   json(dir, ["ticket", "new", "A"]);
-  json(dir, ["ticket", "wait", "F001", "pay $& now $1 - default: x", "--tried", "y"]);
+  json(dir, ["ticket", "wait", "--needs", "direction", "F001", "pay $& now $1 - default: x", "--tried", "y"]);
   assert.match(read(ticketFile(dir, "F001")), /^waiting-on: pay \$& now \$1 - default: x$/m);
 });
 

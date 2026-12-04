@@ -612,7 +612,7 @@ test("a ticket can wait on the user, and next stops instead of handing it out", 
   json(["ticket", "new", "Needs a token"], { cwd: dir });
   assert.equal(json(["next"], { cwd: dir }).data.action, "implement");
 
-  json(["ticket", "wait", "F001", "an admin token from /settings/api-tokens"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "an admin token from /settings/api-tokens"], { cwd: dir });
   const next = json(["next"], { cwd: dir }).data;
   assert.equal(next.action, "stop", "nothing here is the agent's to take");
   assert.match(next.reason, /F001 waits on you: an admin token/);
@@ -623,12 +623,12 @@ test("a ticket can wait on the user, and next stops instead of handing it out", 
 test("moving a waiting ticket clears what it waited on", () => {
   const dir = project();
   json(["ticket", "new", "Needs a token"], { cwd: dir });
-  json(["ticket", "wait", "F001", "a token"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "a token"], { cwd: dir });
   const moved = json(["ticket", "move", "F001", "in-progress"], { cwd: dir }).data;
   assert.equal(moved.waitingOnCleared, "a token");
   assert.equal(json(["next"], { cwd: dir }).data.action, "implement", "and it is work again");
 
-  json(["ticket", "wait", "F001", "--clear"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "--clear"], { cwd: dir });
   assert.equal(json(["next"], { cwd: dir }).data.action, "implement");
 });
 
@@ -639,7 +639,7 @@ test("the stop hook lets the turn end once the wait is on the ticket", () => {
   json(["ticket", "new", "Needs a token"], { cwd: dir });
   assert.equal(hook(dir).decision, "block", "unrecorded, the stop is refused");
 
-  json(["ticket", "wait", "F001", "an admin token"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "an admin token"], { cwd: dir });
   assert.notEqual(hook(dir)?.decision, "block", "recorded, the stop is legitimate");
 });
 
@@ -651,7 +651,7 @@ test("next never claims nothing waits on the user while something does", () => {
   json(["ticket", "move", "F002", "in-review"], { cwd: dir });
   assert.match(json(["next"], { cwd: dir }).data.hint, /Nothing on this board waits on the user/);
 
-  json(["ticket", "wait", "F001", "a decision"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "a decision"], { cwd: dir });
   const hint = json(["next"], { cwd: dir }).data.hint;
   assert.ok(!/Nothing on this board waits on the user/.test(hint));
   assert.match(hint, /F001 waits on the user; F002 does not/);
