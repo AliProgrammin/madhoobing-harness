@@ -1,12 +1,13 @@
 // ─────────────────────────────────────────── commands
 
-const VERSION = "79";
+const VERSION = "80";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  80: "a second round of the question page starts: the review file of the last round moves away first",
   79: "an agent asks only for 7 reasons, all questions are on one page for each project in Interrogator, a question never stops other work, and a card takes its default after 3 days",
   78: "A mock shows live inside a plan: a picture line that points to the HTML file of the mock.",
   77: "A question can carry --undo: after 30 minutes with no answer the agent takes its default for a choice that it can undo, and factory ask --decided lists each decision that was taken without the user.",

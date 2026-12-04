@@ -2180,13 +2180,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "79";
+const VERSION = "80";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  80: "a second round of the question page starts: the review file of the last round moves away first",
   79: "an agent asks only for 7 reasons, all questions are on one page for each project in Interrogator, a question never stops other work, and a card takes its default after 3 days",
   78: "A mock shows live inside a plan: a picture line that points to the HTML file of the mock.",
   77: "A question can carry --undo: after 30 minutes with no answer the agent takes its default for a choice that it can undo, and factory ask --decided lists each decision that was taken without the user.",
@@ -10352,6 +10353,13 @@ function cmdQuestions(root, positional, flags) {
   if (flags.open) {
     if (!page.cards.length) return out({ status: "ok", command: "questions", open: 0, page: QUESTION_PAGE }, "no question with a reason waits for the user. The page is empty, so it does not open.");
     const title = flags.title !== undefined ? flags.title : `Questions for you - ${path.basename(root)}`;
+    // The review file of the last round is applied. The review tool refuses to start when it
+    // is there, so it moves to the state folder as the record of the last round.
+    const last = path.join(root, QUESTION_REVIEW);
+    if (fs.existsSync(last)) {
+      fs.mkdirSync(path.join(root, HOME, "state"), { recursive: true });
+      fs.renameSync(last, path.join(root, HOME, "state", "questions-last.review.json"));
+    }
     return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)));
   }
   const body = {
