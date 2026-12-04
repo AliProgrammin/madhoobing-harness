@@ -377,6 +377,9 @@ test("F126: a question with a reason and a default takes its default after 3 day
   // The wait is gone from the ticket. The question with no default still waits.
   assert.match(ticketText(dir, "F001"), /^waiting-on:$/m);
   assert.deepEqual(s.waiting.map((w) => w.item), ["Q2"]);
+  // The ticket is held for the user: next gives it to no agent.
+  assert.match(ticketText(dir, "F001"), /^owner: user$/m);
+  assert.notEqual(json(["next", "--peek"], { cwd: dir, ...at(after(3 * DAY + 5)) }).data.item, "F001");
   assert.match(text(dir, ["status"], { FACTORY_NOW: after(3 * DAY + 5) }).out, /why: no answer in 3 days/);
   // next tells the session, with the reason.
   assert.match(text(dir, ["next"], { FACTORY_NOW: after(3 * DAY + 6) }).out, /the default was taken because there was no answer in 3 days: I wait and do not charge anyone\. It has no undo text\./);
