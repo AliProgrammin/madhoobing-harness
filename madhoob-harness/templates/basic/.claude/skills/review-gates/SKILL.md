@@ -46,7 +46,7 @@ Do not stop for the step *before* the gate. Measuring is not acting:
 - Reading production logs is yours. Changing production is the gate.
 
 Stopping one step early wastes the user's turn and yours. Walk up to the gate, then ask. After
-the grilling handoff the user is gone: record the gate with `./factory ticket wait <id> "<what>"`
+the grilling handoff the user is gone: record the gate with `./factory ticket wait <id> "<what>" --needs <reason>`
 and carry on with the rest of the goal.
 
 ## How to ask

@@ -29,7 +29,8 @@ this skill does not restate them.
    test it, per AGENTS.md "Verification and checks"
    commit it - the commit lands only after the checks ran green
 ./factory done <id> --behavior "<what>" --where "<env>"    ->  record checks/evidence, log change, move to done
-./factory changes                                          ->  show finished behavior summaries
+./factory changes                                          ->  show finished behavior summaries and answers
+./factory questions --open                                 ->  all open questions on one page, when no other work is left
 ./factory report "<asked>" "<bullet>"...                   ->  once, when the goal is done
 ```
 
@@ -166,28 +167,53 @@ item has a real recorded blocker. Before the handoff, an unapproved plan can als
 
 AGENTS.md "Questions and defaults" is the rule. Before the handoff, settle the plan with the user.
 After it, an order, a priority or a reversible choice gets a default and `./factory memory add`.
+Do not wait for a second approval for work the user already approved. A running agent or render
+is not a question.
+
+Before a question, check with your own tools what you can check. Use search, the code, the
+memory, the CLI, the API and a headless browser. A fact that you can find is not a question. Ask the user
+only for one of these 7 reasons. Give the reason with `--needs`:
+
+- `money` - a paid run, a larger budget or a new paid service
+- `access` - a token, an account or a login that only the user can get
+- `no-undo` - a deletion of data, a change of a live app, or a message to people outside
+- `people` - a step that needs another person, for example IT or security
+- `direction` - what to build, and for whom
+- `look` - a choice between designs
+- `limit` - a stated limit or rule that you want to bend
+
+If none fits, do not ask. Decide yourself, record the decision with `./factory memory add`, and
+continue. `ask` and `ticket wait` refuse a question with no reason from the list.
+
 Only a ticket that cannot pass without the answer gets `./factory ticket wait <id> "<question> -
-default: <what you do>" --tried "<what you tried>"`. Try your own tools first: search, the CLI,
-the API, a headless browser. `--tried` records the attempt in the `tried:` field of the ticket,
-and `status` and `next` show it with the question. Without `--tried`, the command warns and still
-records the wait. Do not wait for a second approval for work the user already approved.
-A running agent or render is not a question.
+default: <what you do>" --needs <reason> --tried "<what you tried>"`. `--tried` records the
+attempt in the `tried:` field of the ticket, and `status` and `next` show it with the question.
+Give 2 to 4 choices with `--option "<label> - <detail>"`, one flag for each choice. The default is
+the safe path: what you do when the user does not answer. For `money`, `no-undo` and `limit`, the
+CLI refuses a default that spends, deletes, sends, deploys or bends a rule.
 
-For one question that the user can answer now, in the session, use the question tool of your host:
-the tool that Claude Code, Codex, OpenCode and pi each have to ask the user and show options. Give
-it 2 to 4 options and say which one you recommend. Do not build a question page of your own. A
-round of more than one question is a plan: `./factory review`. Record the question with
-`./factory ask` also when the user can be away, so that the board and the app show the wait.
+Collect the questions, and ask them in one batch. Do all work that needs no answer first. That is
+the other tickets, and the work with no ticket that you named in your reply. A wait stops only its
+own ticket. Do not build a waiting ticket with its default. When no other work is left,
+`./factory questions --open` shows each open question with a reason as a card on one page. The
+stop hook also writes that page and marks it ready when no work is left. Do not
+write the questions in your reply and do not build a question page of your own. When the user
+sends the page, the CLI writes each answer on its ticket and closes its wait. An answer arrives
+through `./factory changes`: "Answer for <item>: <answer>". Read it and continue the work.
 
-A wait is a hard stop for its ticket. Do not build a waiting ticket with its default. Some
-questions belong to no ticket: a plan that waits for approval, or a product choice. Record each one
-with `./factory ask "<question>" --tried "<what you tried>" [--default "<what you do>"]`. Add
-`--blocks-goal` for a question that the goal itself waits on. While a question is open, `next`
-hands out only free work in the goal. The stop hook pushes that work once, not 6 times. Is
-nothing else in the goal free? Then ask all open questions in one batch, and stop. The stop hook then
-shows the question line. OS notifications are off by default; `notify: on` in `.factory/config`
-turns them on for open question batches. Record the answer with
-`./factory ask --answer <n> "<answer>"`. `./factory ask --list` shows each open question.
+Some questions belong to no ticket: a plan that waits for approval, or a product choice. Record each
+one with `./factory ask "<question>" --needs <reason> --tried "<what you tried>" [--default "<what
+you do>"]`. Add `--blocks-goal` for a question that the goal itself waits on. While a question is
+open, `next` hands out only free work in the goal. The stop hook pushes that work once, not 6
+times. A question that was open before this turn gets one push when its page was ready before this
+turn. Then do the work that needs no answer, and stop again. OS notifications are off by default;
+`notify: on` in `.factory/config` turns them on for open question batches. When the user answers
+in the session, record it with `./factory ask --answer <n> "<answer>"`. `./factory ask --list`
+shows each open question.
+
+A question with a reason and a default takes its default after 3 days with no answer.
+`question-default-after: 3d` in `.factory/config` sets the time, and `off` turns it off. `status`
+then lists it as decided, with the reason "no answer in 3 days". A question with no default waits for the user.
 
 Before the user leaves, record each login or access step that the goal needs as a wait, with the
 command that you ran. When the user asks what waits or what is left, answer from
@@ -232,7 +258,7 @@ for a clone without them, or `factory update` for an existing harness project.
 
 ## Unattended output and guards
 
-- `./factory ticket wait <id> "<what>" [--to requester|admin]` appends
+- `./factory ticket wait <id> "<what>" --needs <reason> [--to requester|admin]` appends
   `{ kind: "question", to, ticket, text, at }`. Without `--to`, a question about access,
   credentials, permissions, tokens, environments or deploys goes to the admin, the rest to the
   requester.
@@ -302,7 +328,7 @@ with the tickets that serve it. Each ticket names its lines with `serves: [R1, R
 tickets that serve no line. They wait for the user's yes, asked in one batch. The user decides.
 The list refuses nothing. `outside` always means not yet agreed. `next` gives the tickets that
 serve the brief first. When only outside work is left, `next` returns `ask`: record the question
-with `./factory ticket wait <id>`. The user's yes makes the brief grow. `./factory brief add
+with `./factory ticket wait <id> "<question>" --needs direction`. The user's yes makes the brief grow. `./factory brief add
 "<the user's words>"` prints the new line. `./factory ticket serves <id> <line>` points the ticket
 at it. `./factory ticket wait <id> --clear` ends the wait.
 

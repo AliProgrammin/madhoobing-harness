@@ -232,7 +232,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "yes", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted", "open", "apply", "mark-ready"].includes(name)) {
       flags[name] = true;
     } else if (name === "evidence") {
       const file = argv[++i];
@@ -246,12 +246,12 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
       }
-      if (name === "check" || name === "transcript") {
+      if (name === "check" || name === "transcript" || name === "option") {
         if (!Array.isArray(flags[name])) flags[name] = [];
         flags[name].push(value);
       } else {
@@ -1332,7 +1332,7 @@ function removeInside(root, folder, rel) {
 
 // The scratch files of a session carry its id. A session with no heartbeat for 7 days ended,
 // and its files only fill the folder. A file of a live session, or with no session id, stays.
-const SCRATCH = /^(?:goal-done|goal-all|keep-going(?:-said|-board|-bg|-jobs|-checked)?|verify-reminder|notified|brief-said|compactions)-(.+)$/;
+const SCRATCH = /^(?:goal-done|goal-all|keep-going(?:-said|-board|-bg|-jobs|-checked|-turn|-old)?|verify-reminder|notified|brief-said|compactions)-(.+)$/;
 const SCRATCH_DEAD_MS = 7 * 24 * 60 * 60_000;
 function deadScratch(root) {
   const dir = path.join(root, HOME, "state");
@@ -1518,6 +1518,9 @@ function readTickets(root) {
         // F120: how to reverse the default, and when the wait started: `ticket wait --undo`.
         undo: String(data.undo || "").trim(),
         waitingSince: String(data["waiting-since"] || "").trim(),
+        // F126: why the wait needs the user (one of NEEDS_REASONS), and the options of its card.
+        needs: String(data.needs || "").trim(),
+        options: String(data.options || "").split(" | ").map((s) => s.trim()).filter(Boolean),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.
@@ -5528,18 +5531,24 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> [--option "<label> - <detail>"]... [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
-      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
+      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --needs access --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
     });
   }
   if (flags.to && !QUESTION_TO.includes(flags.to)) fail("bad-flag", `--to must be one of: ${QUESTION_TO.join(", ")}`);
+  // F126: --default "<what you do>" is the same as " - default: <what you do>" in the text.
+  const given = flags.clear ? "" : String(what).replace(/\s+/g, " ").trim();
+  const extra = flags.default !== undefined && !splitDefault(given).default ? oneLine(String(flags.default), "the default").replace(/\s+/g, " ").trim() : "";
+  const asked = extra ? `${given} - default: ${extra}` : given;
+  // F126: the gate. A wait with no reason from the list is not recorded.
+  const gate = flags.clear ? { needs: "", options: [] } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id}`);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (ticket.status === "done") fail("already-done", `${ticket.id} is in done/; nothing waits on it`);
-    const value = flags.clear ? "" : redact(root, what.replace(/\s+/g, " ").trim());
+    const value = flags.clear ? "" : redact(root, asked);
     // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
     if (flags.clear && flags.undo !== undefined) fail("bad-args", "--undo marks a question; --clear ends one. Use one of them.");
     const undo = value
@@ -5547,7 +5556,12 @@ function cmdTicketWait(root, positional, flags) {
       : "";
     setField(root, ticket, "waiting-on", value);
     if (undo || ticket.undo) setField(root, ticket, "undo", undo);
-    if (undo || ticket.waitingSince) setField(root, ticket, "waiting-since", undo ? new Date(attentionNow()).toISOString() : "");
+    // F126: each wait records when it started: the 3 day default and the stop hook read it. The
+    // same question asked again keeps its first time.
+    const since = !value ? "" : ticket.waitingOn === value && ticket.waitingSince ? ticket.waitingSince : new Date(attentionNow()).toISOString();
+    if (since || ticket.waitingSince) setField(root, ticket, "waiting-since", since);
+    if (gate.needs || ticket.needs) setField(root, ticket, "needs", gate.needs);
+    if (gate.options.length || ticket.options.length) setField(root, ticket, "options", gate.options.join(" | "));
     // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
     if (value) recordAttention(root, { event: "asked", kind: "wait", id: ticket.id, text: value, default: splitDefault(value).default });
     else if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id, ...(what ? { answer: redact(root, what.replace(/\s+/g, " ").trim()), usedDefault: tookDefault(what, splitDefault(ticket.waitingOn).default) } : {}) });
@@ -5559,9 +5573,10 @@ function cmdTicketWait(root, positional, flags) {
     // line (C046). It leaves with the wait, as the tried text does.
     const context = value ? redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim()) : "";
     if (context || ticket.context) setField(root, ticket, "context", context);
-    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(context ? { context } : {}), ...(tried ? { tried } : {}), ...(undo ? { undo, defaultAfterMinutes: defaultAfterMinutes(root) } : {}), path: ticket.path };
+    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(gate.needs ? { needs: gate.needs } : {}), ...(gate.options.length ? { options: gate.options } : {}), ...(context ? { context } : {}), ...(tried ? { tried } : {}), ...(undo ? { undo, defaultAfterMinutes: defaultAfterMinutes(root) } : {}), path: ticket.path };
     let human = value
-      ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  next skips it, and the stop hook counts this as a legitimate stop` +
+      ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  needs the user for: ${gate.needs}` +
+        `\n  next skips only this ticket. Do all work that needs no answer first. When no such work is left, the question page holds this question: ${FACTORY} questions --open` +
         (undo ? `\n  ${undoLine(root, undo)}` : "")
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
@@ -5726,12 +5741,16 @@ function readChanges(root) {
   }
 }
 
+/** One line of the feed. An answer of the user reads "Answer for <item>: <answer>". */
+const changeLine = (e) => (e.kind === "answer" ? `- ${e.behavior}${e.question ? ` (question: ${e.question})` : ""} (${e.date})` : `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
+
 function renderChangesMd(entries) {
   const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
   const latest = entries.length
-    ? entries.map((e) => `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`)
+    ? entries.map(changeLine)
     : ["- (no changes recorded yet)"];
-  const rows = entries.map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
+  // F126: an answer of the user is news for the agent, not a feature.
+  const rows = entries.filter((e) => e.kind !== "answer").map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
   return [
     "# Changes",
     "",
@@ -5809,7 +5828,8 @@ function cmdChanges(root, flags = {}) {
     : flags["mark-reported"]
       ? marked
       : entries.filter((e) => e && e.reported === false);
-  const currentState = (flags.all ? entries : entries.slice(0, 10)).map((e) => ({
+  const features = entries.filter((e) => e && e.kind !== "answer");
+  const currentState = (flags.all ? features : features.slice(0, 10)).map((e) => ({
     id: e.id,
     title: e.title,
     status: e.status,
@@ -5848,7 +5868,7 @@ function cmdChanges(root, flags = {}) {
   const lines = [];
   lines.push("## Latest changes");
   if (latest.length) {
-    for (const e of latest) lines.push(`- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
+    for (const e of latest) lines.push(changeLine(e));
   } else {
     lines.push("- (no unreported changes)");
   }
@@ -6078,6 +6098,8 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.context) setField(root, moved, "context", "");
     if (ticket.undo) setField(root, moved, "undo", "");
     if (ticket.waitingSince) setField(root, moved, "waiting-since", "");
+    if (ticket.needs) setField(root, moved, "needs", "");
+    if (ticket.options.length) setField(root, moved, "options", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.
@@ -6353,10 +6375,12 @@ function cmdReport(root, positional, flags) {
     .map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), tried: t.tried }));
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
-  if (reportedChanges.length) {
+  // F126: an answer of the user is in the feed for the agent. It is not work that is done.
+  const doneChanges = reportedChanges.filter((c) => c.kind !== "answer");
+  if (doneChanges.length) {
     human +=
       "\n\nDone:\n" +
-      reportedChanges.map((c) => `- **${c.title}** (${c.status} - ${c.where}): ${c.behavior}`).join("\n");
+      doneChanges.map((c) => `- **${c.title}** (${c.status} - ${c.where}): ${c.behavior}`).join("\n");
   }
   if (finished.length) {
     human += "\n  finished since the last report:" + finished.map((f) => `\n    ${f.item} ${f.title}`).join("") +
@@ -6870,7 +6894,8 @@ const QUESTIONS_FILE = ["state", "questions.json"];
 function readQuestions(root) {
   try {
     const data = JSON.parse(fs.readFileSync(path.join(root, HOME, ...QUESTIONS_FILE), "utf8"));
-    return { last: Number(data.last) || 0, questions: Array.isArray(data.questions) ? data.questions : [] };
+    // F126: the same file holds the state of the question page (page, ready, readyAt, cards).
+    return { ...data, last: Number(data.last) || 0, questions: Array.isArray(data.questions) ? data.questions : [] };
   } catch {
     return { last: 0, questions: [] };
   }
@@ -6939,16 +6964,29 @@ function undoLine(root, undo) {
  *  must not hold the lock. */
 function applyDefaultAfter(root) {
   const minutes = defaultAfterMinutes(root);
-  if (!minutes) return [];
-  const limitMs = minutes * 60_000;
+  // F126: a question with a reason (--needs) and a default takes it after `question-default-after:`.
+  const longMinutes = questionDefaultAfterMinutes(root);
+  if (!minutes && !longMinutes) return [];
   const now = attentionNow();
-  const dueAt = (since) => {
+  const dueAt = (since, limit) => {
     const t = Date.parse(since);
-    return Number.isFinite(t) && t + limitMs <= now ? t + limitMs : null;
+    return Number.isFinite(t) && t + limit * 60_000 <= now ? t + limit * 60_000 : null;
+  };
+  // The rule of one wait: --undo takes the short limit; a reason takes the long one.
+  const rule = (undo, needs, since) => {
+    if (undo && minutes) {
+      const at = dueAt(since, minutes);
+      return at === null ? null : { at, minutes };
+    }
+    if (needs && longMinutes) {
+      const at = dueAt(since, longMinutes);
+      return at === null ? null : { at, minutes: longMinutes, reason: noAnswerReason(longMinutes) };
+    }
+    return null;
   };
   const due = () => ({
-    questions: readQuestions(root).questions.filter((q) => isOpen(q) && q.undo && questionDefault(q) && dueAt(q.at) !== null),
-    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && t.undo && splitDefault(t.waitingOn).default && dueAt(t.waitingSince) !== null),
+    questions: readQuestions(root).questions.filter((q) => isOpen(q) && questionDefault(q) && rule(q.undo, q.needs, q.at)),
+    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && splitDefault(t.waitingOn).default && rule(t.undo, t.needs, t.waitingSince)),
   });
   const first = due();
   if (!first.questions.length && !first.tickets.length) return [];
@@ -6958,39 +6996,42 @@ function applyDefaultAfter(root) {
     const made = [];
     const recordedAt = new Date(now).toISOString();
     for (const q of data.questions) {
-      if (!isOpen(q) || !q.undo || !questionDefault(q) || dueAt(q.at) === null) continue;
-      const at = new Date(dueAt(q.at)).toISOString();
+      const r = isOpen(q) && questionDefault(q) ? rule(q.undo, q.needs, q.at) : null;
+      if (!r) continue;
+      const at = new Date(r.at).toISOString();
       q.answer = questionDefault(q);
       q.answeredAt = at;
       q.note = DECIDED_NOTE;
-      q.decided = { minutes, recordedAt };
+      q.decided = { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason } : {}) };
       delete q.blocksGoal;
       made.push(q);
-      recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes });
+      recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
     }
     for (const t of tickets) {
-      const at = new Date(dueAt(t.waitingSince)).toISOString();
+      const r = rule(t.undo, t.needs, t.waitingSince);
+      const at = new Date(r.at).toISOString();
       const { question, default: dflt } = splitDefault(t.waitingOn);
       const q = {
         n: data.last + 1,
         session: t.session || "",
         ticket: t.id,
         text: question,
+        ...(t.needs ? { needs: t.needs } : {}),
         ...(t.context ? { context: t.context } : {}),
         ...(t.tried ? { tried: t.tried } : {}),
         default: dflt,
-        undo: t.undo,
+        ...(t.undo ? { undo: t.undo } : {}),
         at: t.waitingSince,
         answer: dflt,
         answeredAt: at,
         note: DECIDED_NOTE,
-        decided: { minutes, recordedAt },
+        decided: { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason } : {}) },
       };
       data.last = q.n;
       data.questions.push(q);
       made.push(q);
-      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since"]) setField(root, t, key, "");
-      recordAttention(root, { at, event: "answered", kind: "wait", id: t.id, answer: dflt, usedDefault: true, byTimeLimit: true, minutes });
+      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since", ...(t.needs ? ["needs"] : []), ...(t.options.length ? ["options"] : [])]) setField(root, t, key, "");
+      recordAttention(root, { at, event: "answered", kind: "wait", id: t.id, answer: dflt, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
     }
     writeQuestions(root, data);
     return made;
@@ -7007,10 +7048,12 @@ function decidedEntry(q) {
     question: q.text,
     context: q.context || null,
     default: q.answer,
-    undo: q.undo,
+    undo: q.undo || null,
     asked: q.at,
     decidedAt: q.answeredAt,
     minutes: q.decided.minutes,
+    // F126: "no answer in 3 days" for a question with a reason. null for the --undo limit.
+    reason: q.decided.reason || null,
     seen: Boolean(q.seenAt),
     seenAt: q.seenAt || null,
     reversed: q.reversed || null,
@@ -7028,7 +7071,7 @@ function decidedList(root) {
 /** What the agent reads when its question was decided without the user. */
 function decidedNote(d) {
   return `${d.item}${d.ticket ? ` (${d.ticket})` : ""} ${d.question}\n` +
-    `    the default was taken after ${plural(d.minutes, "minute")}: ${d.default}. To reverse: ${d.undo}.\n` +
+    `    the default was taken ${decidedWhy(d)}: ${d.default}. ${d.undo ? `To reverse: ${d.undo}.` : "It has no undo text."}\n` +
     `    Continue with the default. When the user reverses it: ${FACTORY} ask --reversed ${d.n} "<what the user said>"`;
 }
 
@@ -7053,9 +7096,12 @@ function decidedHuman(d) {
   const state = d.reversed ? `reversed by the user: ${d.reversed.said}` : d.seen ? "seen by the user" : "not seen by the user";
   return `${d.item}${d.ticket ? ` (${d.ticket})` : ""}  ${d.question}` +
     (d.context ? `\n  context: ${d.context}` : "") +
-    `\n  default taken: ${d.default}\n  when: ${d.decidedAt}, after ${plural(d.minutes, "minute")} with no answer` +
-    `\n  to reverse: ${d.undo}\n  ${state}`;
+    `\n  default taken: ${d.default}\n  when: ${d.decidedAt}, ${d.reason || `after ${plural(d.minutes, "minute")} with no answer`}` +
+    `\n  to reverse: ${d.undo || "no undo text"}\n  ${state}`;
 }
+
+/** Why the CLI took a default: the --undo limit, or no answer to a question with a reason. */
+const decidedWhy = (d) => (d.reason ? `because there was ${d.reason}` : `after ${plural(d.minutes, "minute")}`);
 
 /** ask --decided, --seen and --reversed. */
 function cmdAskDecided(root, positional, flags) {
@@ -7095,7 +7141,7 @@ function cmdAskDecided(root, positional, flags) {
     if (flags.reversed === undefined) return out({ status: "ok", command: "ask", seen: [n], decision: d }, `Q${n} is seen by the user`);
     out(
       { status: "ok", command: "ask", reversed: d, undo: d.undo },
-      `Q${n} is reversed by the user: ${d.reversed.said}\n  undo the default now: ${d.undo}\n  then do what the user said. Nothing else re-opens: record a new question if one is left`,
+      `Q${n} is reversed by the user: ${d.reversed.said}\n  undo the default now: ${d.undo || "the question has no undo text. Find how to reverse the default"}\n  then do what the user said. Nothing else re-opens: record a new question if one is left`,
     );
   });
 }
@@ -7143,10 +7189,12 @@ function cmdAsk(root, positional, flags) {
   }
   const text = oneLine(positional.join(" "), "the question").replace(/\s+/g, " ").trim();
   if (!text) {
-    fail("bad-args", `${FACTORY} ask "<question>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
+    fail("bad-args", `${FACTORY} ask "<question>" --needs <reason> --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--option "<label> - <detail>"]... [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>]`);
   }
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
+  // F126: the gate. A question with no reason from the list is not recorded.
+  const gate = needsGate(flags, dflt || splitDefault(text).default, `${FACTORY} ask "${text}"`);
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
   const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --default "<what you do>" --undo "<how to reverse it>"` }));
@@ -7162,6 +7210,8 @@ function cmdAsk(root, positional, flags) {
       n: data.last + 1,
       session: session || "",
       text,
+      needs: gate.needs,
+      ...(gate.options.length ? { options: gate.options } : {}),
       ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
@@ -7175,7 +7225,7 @@ function cmdAsk(root, positional, flags) {
     recordAttention(root, { event: "asked", kind: "ask", id: `Q${q.n}`, text, default: questionDefault(q) });
     const body = { status: "ok", command: "ask", question: q, path: path.join(HOME, ...QUESTIONS_FILE) };
     let human =
-      `Q${q.n} waits on the user: ${text}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") +
+      `Q${q.n} waits on the user: ${text}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  needs the user for: ${q.needs}` +
       (q.blocksGoal
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
         : hasDefault
@@ -7202,7 +7252,7 @@ function cmdAsk(root, positional, flags) {
     // page has a card for each decision.
     const openHere = data.questions.filter((x) => isOpen(x) && x.session === q.session).length;
     if (openHere >= 3) {
-      body.plan = `${openHere} questions are open in this session. Put them in one plan in ${HOME}/plans/, each as a block the user can answer with a click: ${QUESTION_FORMAT}. Then run: ${FACTORY} review <plan>. Do not ask them as a list in the chat.`;
+      body.plan = `${openHere} questions are open in this session. Do not ask them as a list in the chat. Do all work that needs no answer first. Then show them all on one page, each as a card the user can answer with a click: ${FACTORY} questions --open.`;
       human += `\n  plan: ${body.plan}`;
     }
     const to = flags.to && QUESTION_TO.includes(flags.to) ? flags.to : ADMIN_WORDS.test(text) ? "admin" : "requester";
@@ -8857,7 +8907,7 @@ function nextAnswer(root, flags, decided = []) {
         ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
         hint: waiting.length
-          ? `Nothing here is yours until the user answers. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
+          ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
             (asked.length ? ` Ask all open questions in one batch, and stop. ${FACTORY} ask --answer <n> "<answer>" records an answer.` : "")
           : theirs.length
@@ -8884,7 +8934,7 @@ function nextAnswer(root, flags, decided = []) {
     if (!peek && session && !(pick.session && ours.has(pick.session) && pick.status !== "todo")) writeClaim(root, pick.id, session, "next");
     const cloud = readConfig(root).mode === "cloud";
     const reason = `${pick.id} is outside the brief. It needs the user's yes before you build it.`;
-    const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --tried "<what you tried>"`;
+    const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --needs direction --tried "<what you tried>"`;
     const yes = `After the user's yes: ${FACTORY} brief add "<the user's words>", then ${FACTORY} ticket serves ${pick.id} <the new line>, then ${FACTORY} ticket wait ${pick.id} --clear.`;
     const hint = cloud
       ? `Nobody is at the keyboard (mode: cloud). Record the question: ${ask}. The ticket then waits, and the user answers later.`
@@ -9273,11 +9323,15 @@ function cmdStatus(root) {
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);
   // A target that stopped is a question for the user, like a ticket wait (B057).
+  // F126: a wait with a reason carries it and its options. A wait from before the gate has no
+  // reason: it stays readable, marked legacy.
+  const why = (needs, options) => (needs ? { needs, ...(options?.length ? { options } : {}) } : { legacy: true });
   const waiting = [
-    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}) })),
+    ...open.filter((t) => t.waitingOn).map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), ...(t.tried ? { tried: t.tried } : {}), ...why(t.needs, t.options) })),
     ...allTargets(root).filter((t) => t.stop).map((t) => ({ item: t.item, on: t.stop.question, kind: "target" })),
-    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null })),
+    ...readQuestions(root).questions.filter(isOpen).map((q) => ({ item: `Q${q.n}`, on: q.text, ...(q.context ? { context: q.context } : {}), ...(q.tried ? { tried: q.tried } : {}), kind: "question", session: q.session || null, ...why(q.needs, q.options) })),
   ];
+  const questions = questionStanding(root);
   const limitedDir = path.join(root, HOME, "state", "limited");
   const limited = (fs.existsSync(limitedDir) ? fs.readdirSync(limitedDir) : []).flatMap((f) => {
     try {
@@ -9296,21 +9350,26 @@ function cmdStatus(root) {
   lines.push("  open by milestone:", ...(milestones.length ? milestones.map((m) => `    ${m.id.padEnd(6)} ${m.title}  ${m.open} open`) : ["    no milestone has open tickets"]));
   const waitGroups = groupWaits(waiting, (w) => w.on, (w) => w.item);
   const shared = waitGroups.filter((g) => g.items.length > 1);
+  const current = waiting.filter((w) => !w.legacy);
+  const old = waiting.filter((w) => w.legacy);
+  const currentGroups = groupWaits(current, (w) => w.on, (w) => w.item);
   lines.push(
     `  waiting on the user:${shared.length ? ` ${waitGroups.length} decision${waitGroups.length === 1 ? "" : "s"} for ${waiting.length} waits` : ""}`,
-    ...(waiting.length
-      ? waitGroups.map((g) =>
+    ...(questions.open ? [`    ${plural(questions.open, "question")} on the question page: ${FACTORY} questions --open${questions.ready ? " (ready for the user)" : ""}`] : []),
+    ...(current.length
+      ? currentGroups.map((g) =>
           g.items.length === 1
-            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.context ? `\n           context: ${g.first.context}` : "") + (g.first.tried ? `\n           tried: ${g.first.tried}` : "")
+            ? `    ${g.first.item.padEnd(6)} ${g.on}` + (g.first.context ? `\n           context: ${g.first.context}` : "") + (g.first.tried ? `\n           tried: ${g.first.tried}` : "") + (g.first.needs ? `\n           needs: ${g.first.needs}` : "")
             : `    1 answer frees ${g.items.length} tickets: ${g.on}\n           tickets: ${g.items.join(", ")}`)
-      : ["    nothing"]),
+      : old.length ? [] : ["    nothing"]),
+    ...(old.length ? ["  old questions, no reason:", ...old.map((w) => `    ${w.item.padEnd(6)} ${w.on}` + (w.context ? `\n           context: ${w.context}` : ""))] : []),
   );
   // F120: the defaults that the time limit took. The newest 3 here, each one in --json.
   if (decided.length) {
     const notSeen = decided.filter((d) => !d.seen).length;
     lines.push(
       `  decided without you: ${decided.length}, ${notSeen} not seen - ${FACTORY} ask --decided`,
-      ...decided.slice(0, 3).map((d) => `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + `\n           to reverse: ${d.undo}` + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
+      ...decided.slice(0, 3).map((d) => `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + (d.reason ? `\n           why: ${d.reason}` : "") + `\n           to reverse: ${d.undo || "no undo text"}` + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
     );
   }
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
@@ -9354,7 +9413,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, questions, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -9909,6 +9968,400 @@ function cmdVerifyIds(root) {
   if (found.length) process.exit(1);
 }
 
+// ─────────────────────────────────────────── questions: the gate and the question page (F126)
+
+// An agent asks the user only for one of these reasons. Each other doubt is the agent's to
+// decide: it takes a default, records it with memory add, and continues. The gate is in the
+// CLI, so it holds for each host.
+const NEEDS_REASONS = [
+  ["money", "a paid run, a larger budget or a new paid service"],
+  ["access", "a token, an account or a login that only the user can get"],
+  ["no-undo", "a deletion of data, a change of a live app, or a message to people outside"],
+  ["people", "a step that needs another person, for example IT or security"],
+  ["direction", "the product direction: what to build, and for whom"],
+  ["look", "a choice between designs"],
+  ["limit", "a stated limit or rule that you want to bend"],
+];
+const NEEDS_NAMES = NEEDS_REASONS.map(([name]) => name);
+
+// For these reasons the default is what occurs with no answer, so it must be the safe path.
+const SAFE_DEFAULT_REASONS = ["money", "no-undo", "limit"];
+// A default that names a risky word only to say that it does not do it is safe: "I do not deploy".
+const NEGATION = /\b(?:not|no|never|without|waits?|keeps?)\b/i;
+
+const decideYourself = () => `If none fits, do not ask. Decide yourself, record the decision with ${FACTORY} memory add, and continue.`;
+
+/** The first risky word of a default that is not said in the negative, or null. */
+function unsafeDefault(dflt) {
+  const text = String(dflt || "");
+  for (const [topic, pattern] of NO_UNDO_WORDS) {
+    const m = text.match(pattern);
+    if (m && !NEGATION.test(text.slice(0, m.index))) return { word: m[0], topic };
+  }
+  return null;
+}
+
+/** The gate of ask and ticket wait: a reason from NEEDS_REASONS, 0 to 4 options, and for money,
+ *  no-undo and limit a default that is the safe path. It refuses, or returns { needs, options }. */
+function needsGate(flags, dflt, command) {
+  const needs = String(flags.needs || "").trim().toLowerCase();
+  if (!NEEDS_NAMES.includes(needs)) {
+    const list = NEEDS_REASONS.map(([name, means]) => `  ${name.padEnd(10)} ${means}`).join("\n");
+    fail(
+      "needs-reason",
+      `${needs ? `"${flags.needs}" is not a reason` : "this question names no reason"}. Ask the user only for one of these 7 reasons, with --needs <reason>:\n${list}\n${decideYourself()}`,
+      { command: `${command} --needs <reason>`, reasons: NEEDS_REASONS.map(([name, means]) => ({ name, means })) },
+    );
+  }
+  const options = (Array.isArray(flags.option) ? flags.option : []).map((o) => oneLine(String(o), "an option").replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (options.length > 4) fail("bad-args", `give 0 to 4 options, not ${options.length}`);
+  for (const o of options) {
+    if (o.includes("|")) fail("bad-args", `an option cannot contain "|": ${o}`);
+    if (!optionLabel(o)) fail("bad-args", `an option starts with its label: --option "<label> - <detail>"`);
+  }
+  if (SAFE_DEFAULT_REASONS.includes(needs) && dflt) {
+    const hit = unsafeDefault(dflt);
+    if (hit) {
+      fail(
+        "unsafe-default",
+        `the default is refused: "${hit.word}" names ${hit.topic}. A question for the reason ${needs} takes its default when the user does not answer, so the default must be the safe path. ` +
+          `Name a default that spends nothing, deletes nothing, sends nothing and bends no rule, for example "I wait and do not start it".`,
+      );
+    }
+  }
+  return { needs, options };
+}
+
+// ─────────────────────────────────────────── the default after days
+
+// A question with a reason and a default takes its default after this time with no answer.
+// `question-default-after: 3d` in .factory/config sets it (d, h or m; a plain number is days).
+// off turns it off. A question with no default never takes one.
+const QUESTION_DEFAULT_AFTER_MINUTES = 3 * 1440;
+
+function questionDefaultAfterMinutes(root) {
+  const raw = String(readConfig(root)["question-default-after"] ?? "").trim().toLowerCase();
+  if (raw === "") return QUESTION_DEFAULT_AFTER_MINUTES;
+  if (["off", "no", "false", "0"].includes(raw)) return 0;
+  const m = raw.match(/^(\d+(?:\.\d+)?)\s*([dhm]?)$/);
+  if (!m) return QUESTION_DEFAULT_AFTER_MINUTES;
+  return Math.round(Number(m[1]) * { d: 1440, h: 60, m: 1, "": 1440 }[m[2]]);
+}
+
+/** "no answer in 3 days": the reason of a default that the long limit took. */
+function noAnswerReason(minutes) {
+  const [n, unit] = minutes % 1440 === 0 ? [minutes / 1440, "day"] : minutes % 60 === 0 ? [minutes / 60, "hour"] : [minutes, "minute"];
+  return `no answer in ${plural(n, unit)}`;
+}
+
+// ─────────────────────────────────────────── the question page
+
+const QUESTION_PAGE = `${HOME}/plans/questions.md`;
+const QUESTION_REVIEW = `${HOME}/plans/questions.review.json`;
+const TAKE_DEFAULT = "Take the default";
+const ANSWER_IN_BOX = "I answer in the box";
+
+const optionLabel = (o) => String(o).split(" - ")[0].trim();
+const noColon = (s) => String(s || "").replace(/:/g, " -").replace(/\s+/g, " ").trim();
+const sameText = (a, b) => String(a || "").replace(/\s+/g, " ").trim().toLowerCase() === String(b || "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** The topic of a card in plain words: the ticket title with no ticket id, or the first 6 words
+ *  of the question. A colon ends the topic on the page, so the topic has none. */
+function cardHeader(title, question) {
+  const plain = noColon(String(title || "").replace(/\b[FBC]\d{3,}\b/g, " ")).replace(/^[\s-]+|[\s-]+$/g, "");
+  if (plain) return plain;
+  return noColon(String(question || "").split(/\s+/).slice(0, 6).join(" ")).replace(/[?.!,;-]+$/, "").trim();
+}
+
+/** Each open wait: a card for each one with a reason, and the old waits that have none. */
+function questionCards(root) {
+  const cards = [];
+  const legacy = [];
+  for (const t of readTickets(root)) {
+    if (!OPEN_STATUSES.includes(t.status) || !t.waitingOn) continue;
+    const { question, default: dflt } = splitDefault(t.waitingOn);
+    const base = { item: t.id, ticket: t.id, question, asked: t.waitingSince || null };
+    if (!t.needs) legacy.push({ ...base, on: t.waitingOn });
+    else cards.push({ ...base, header: cardHeader(t.title, question), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options, session: t.session || null });
+  }
+  for (const q of readQuestions(root).questions) {
+    if (!isOpen(q)) continue;
+    const question = splitDefault(q.text).question;
+    const base = { item: `Q${q.n}`, ticket: null, question, asked: q.at || null };
+    if (!q.needs) legacy.push({ ...base, on: q.text });
+    else cards.push({ ...base, header: cardHeader("", question), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], session: q.session || null });
+  }
+  cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
+  cards.forEach((c, i) => (c.n = i + 1));
+  return { cards, legacy };
+}
+
+/** The options of a card, and the one to recommend: the default, when the card has one. */
+function cardOptions(card) {
+  if (!card.options.length) {
+    return card.default ? { options: [`${TAKE_DEFAULT} - ${card.default}`, ANSWER_IN_BOX], recommended: `${TAKE_DEFAULT} - ${card.default}` } : { options: [], recommended: "" };
+  }
+  const hit = card.default ? card.options.find((o) => sameText(optionLabel(o), card.default) || sameText(o, card.default)) : null;
+  return { options: card.options, recommended: hit || "" };
+}
+
+/** The page: a title, the count, and one block for each card. A card with no option and no
+ *  default is a free text card. */
+function renderQuestionPage(root, cards) {
+  const lines = [`# Questions for you - ${path.basename(root)}`, "", cards.length === 1 ? "1 question waits for you." : `${cards.length} questions wait for you.`, ""];
+  for (const card of cards) {
+    const { options, recommended } = cardOptions(card);
+    lines.push(options.length ? ":::question" : ":::question-text", `${card.header}: ${card.question}`, "");
+    if (card.context) lines.push(card.context, "");
+    if (card.tried) lines.push(`Tried: ${card.tried}`, "");
+    if (card.default) lines.push(`With no answer: ${card.default}`, "");
+    if (options.length) lines.push(...options.map((o) => `- [ ] ${o}`), "");
+    if (recommended) lines.push(`Recommended: ${recommended}`);
+    lines.push(":::", "");
+  }
+  return lines.join("\n");
+}
+
+/** Write the page and the map from each card to its wait. ready marks the page as the one
+ *  thing left for the user; the stop hook sets it. A page with no card is never ready. */
+function writeQuestionPage(root, { ready = false } = {}) {
+  const { cards, legacy } = questionCards(root);
+  const file = path.join(root, QUESTION_PAGE);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, renderQuestionPage(root, cards));
+  return withBoardLock(root, () => {
+    const data = readQuestions(root);
+    data.page = QUESTION_PAGE;
+    data.cards = cards.map(({ n, item, header }) => ({ n, item, header }));
+    if (!cards.length) {
+      data.ready = false;
+      data.readyAt = null;
+    } else if (ready && !data.ready) {
+      data.ready = true;
+      data.readyAt = new Date(attentionNow()).toISOString();
+    } else {
+      data.ready = Boolean(data.ready);
+      data.readyAt = data.ready ? data.readyAt || null : null;
+    }
+    writeQuestions(root, data);
+    return { cards, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null };
+  });
+}
+
+/** What status and the app read, with no write: the count, the page, the ready mark, the topics. */
+function questionStanding(root) {
+  const { cards, legacy } = questionCards(root);
+  const data = readQuestions(root);
+  const ready = Boolean(data.ready) && cards.length > 0;
+  return { open: cards.length, page: QUESTION_PAGE, ready, readyAt: ready ? data.readyAt || null : null, topics: cards.map((c) => c.header), legacy: legacy.length };
+}
+
+// ─────────────────────────────────────────── the answers
+
+/** The answers of the feedback of a review: "### Q<n>. <header>: <question> (line N)", then
+ *  "Answer: <text>", or "Answer:" and a list. */
+function questionAnswers(feedback) {
+  const found = [];
+  let cur = null;
+  const keep = () => {
+    if (cur) found.push(cur);
+    cur = null;
+  };
+  for (const line of String(feedback || "").split(/\r?\n/)) {
+    const head = line.match(/^#{1,6}\s+Q(\d+)[.:]\s*(.+?)(?:\s*\(lines? [^)]*\))?\s*$/);
+    if (head) {
+      keep();
+      cur = { n: Number(head[1]), title: head[2], parts: [], inAnswer: false };
+      continue;
+    }
+    if (!cur) continue;
+    if (/^#{1,6}\s/.test(line)) {
+      keep();
+      continue;
+    }
+    const a = line.match(/^Answer:\s*(.*)$/);
+    if (a) {
+      cur.inAnswer = true;
+      if (a[1].trim()) cur.parts.push(a[1].trim());
+      continue;
+    }
+    if (!cur.inAnswer) continue;
+    const item = line.match(/^\s*[-*]\s+(.+)$/);
+    if (item) cur.parts.push(item[1].trim());
+    else if (line.trim() || cur.parts.length) cur.inAnswer = false;
+  }
+  keep();
+  return found.map((c) => {
+    const at = c.title.indexOf(": ");
+    const parts = c.parts.map((p) => p.replace(/\s*\(your recommendation\)\s*$/i, "").replace(/^Other:\s*/i, "").trim()).filter(Boolean);
+    return { n: c.n, header: at < 0 ? c.title.trim() : c.title.slice(0, at).trim(), question: at < 0 ? "" : c.title.slice(at + 2).trim(), parts };
+  });
+}
+
+/** The answer of one card as the agent reads it: a picked option in full, the default in words. */
+function answerText(card, parts) {
+  const { options } = cardOptions(card);
+  const said = [];
+  for (const p of parts) {
+    if (sameText(p, ANSWER_IN_BOX)) continue;
+    if (sameText(p, TAKE_DEFAULT) || sameText(p, `${TAKE_DEFAULT} - ${card.default}`)) {
+      said.push(`the default: ${card.default}`);
+      continue;
+    }
+    said.push(options.find((o) => sameText(optionLabel(o), p) || sameText(o, p)) || p);
+  }
+  return said.join("; ");
+}
+
+/** Append one line to the `## Answers` part of a ticket: the question stays with its answer. */
+function addTicketAnswer(root, ticket, line) {
+  const file = path.join(root, ticket.path);
+  const text = fs.readFileSync(file, "utf8");
+  const range = sectionRange(text, "Answers");
+  const next = range
+    ? text.slice(0, range.end).replace(/\s*$/, "\n") + line + "\n" + (range.end < text.length ? "\n" + text.slice(range.end) : "")
+    : text.replace(/\s*$/, "\n") + "\n## Answers\n\n" + line + "\n";
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, next);
+  fs.renameSync(temp, file);
+}
+
+/** One entry in the changes feed for each answer, so a working agent reads it in factory changes. */
+function recordAnswerChange(root, { item, question, answer, session }) {
+  const data = readChanges(root);
+  const entry = {
+    id: `ANSWER-${item}`,
+    kind: "answer",
+    title: `Answer for ${item}`,
+    behavior: `Answer for ${item}: ${answer}`,
+    question,
+    where: QUESTION_PAGE,
+    status: "built",
+    date: today(),
+    reported: false,
+    session: session || "",
+  };
+  data.entries = [entry, ...data.entries.filter((e) => String(e?.id || "").toUpperCase() !== entry.id)];
+  writeChanges(root, data);
+}
+
+/** Apply the answers of a review of the question page. Each answered card closes its wait and
+ *  writes the answer on its ticket or question record. A card with no answer stays open. */
+function applyQuestionReview(root, review) {
+  const decision = review?.decision || "annotated";
+  const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback);
+  const { cards } = questionCards(root);
+  const saved = readQuestions(root).cards;
+  const map = Array.isArray(saved) ? saved : [];
+  const applied = [];
+  const skipped = [];
+  const used = new Set();
+  for (const a of answers) {
+    // The card with the same topic and question. A page that changed since the user opened it
+    // still maps by the words; the card number of the map is the second way.
+    let card = cards.find((c) => !used.has(c.item) && sameText(c.header, a.header) && sameText(c.question, a.question));
+    if (!card) {
+      const m = map.find((x) => x.n === a.n && sameText(x.header, a.header));
+      card = m ? cards.find((c) => c.item === m.item && !used.has(c.item)) : null;
+    }
+    if (!card) {
+      skipped.push({ n: a.n, header: a.header, why: "no open question matches this card" });
+      continue;
+    }
+    const text = redact(root, oneLine(answerText(card, a.parts).replace(/[\r\n]+/g, " "), "the answer"));
+    if (!text) {
+      skipped.push({ n: a.n, header: a.header, item: card.item, why: "no answer" });
+      continue;
+    }
+    used.add(card.item);
+    applied.push({ n: a.n, item: card.item, ticket: card.ticket, header: card.header, question: card.question, answer: text, session: card.session });
+  }
+  const stamp = new Date(attentionNow()).toISOString();
+  withBoardLock(root, () => {
+    const data = readQuestions(root);
+    for (const a of applied) {
+      if (a.ticket) {
+        const t = findTicket(root, a.ticket);
+        if (!t || !t.waitingOn) continue;
+        const dflt = splitDefault(t.waitingOn).default;
+        setField(root, t, "answer", a.answer);
+        setField(root, t, "answered", stamp);
+        // The wait leaves with its fields, as on a move. The question stays in the Answers part.
+        const fields = { tried: t.tried, context: t.context, undo: t.undo, "waiting-since": t.waitingSince, needs: t.needs, options: t.options.length };
+        setField(root, t, "waiting-on", "");
+        for (const [key, has] of Object.entries(fields)) if (has) setField(root, t, key, "");
+        addTicketAnswer(root, t, `- ${stamp.slice(0, 10)} ${a.question} - Answer: ${a.answer}`);
+        recordAttention(root, { event: "answered", kind: "wait", id: t.id, answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^the default: /, ""), dflt) });
+      } else {
+        const q = data.questions.find((x) => `Q${x.n}` === a.item);
+        if (!q || !isOpen(q)) continue;
+        q.answer = a.answer;
+        q.answeredAt = stamp;
+        q.answeredOn = QUESTION_PAGE;
+        delete q.blocksGoal;
+        recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, default: questionDefault(q), answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^the default: /, ""), questionDefault(q)) });
+      }
+      recordAnswerChange(root, { item: a.item, question: a.question, answer: a.answer, session: a.session });
+    }
+    if (applied.length) {
+      data.ready = false;
+      data.readyAt = null;
+    }
+    writeQuestions(root, data);
+  });
+  const page = writeQuestionPage(root);
+  return { decision, applied, skipped, open: page.cards.length, page: QUESTION_PAGE };
+}
+
+function appliedOut(result) {
+  const lines = [
+    result.applied.length ? `answers applied: ${result.applied.length}` : "no answer was applied",
+    ...result.applied.map((a) => `  ${a.item.padEnd(6)} ${a.header}: ${a.answer}`),
+    ...(result.skipped.length ? [`not applied: ${result.skipped.length}`, ...result.skipped.map((s) => `  Q${s.n} ${s.header}: ${s.why}`)] : []),
+    `${plural(result.open, "question")} still ${result.open === 1 ? "waits" : "wait"} on the page.`,
+    ...(result.applied.length ? [`The working agent reads each answer in ${FACTORY} changes.`] : []),
+  ];
+  out({ status: "ok", command: "questions", ...result }, lines.join("\n"));
+}
+
+/** factory questions [--open | --apply [file] | --mark-ready] */
+function cmdQuestions(root, positional, flags) {
+  if (flags.apply) {
+    const file = positional[0] ? path.resolve(positional[0]) : path.join(root, QUESTION_REVIEW);
+    if (!fs.existsSync(file)) fail("no-such-file", `no review file at ${path.relative(root, file) || file}`, { command: `${FACTORY} questions --open` });
+    let review;
+    try {
+      review = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      fail("bad-review", `${path.relative(root, file) || file} is not a review file: it is not JSON`);
+    }
+    return appliedOut(applyQuestionReview(root, review));
+  }
+  applyDefaultAfter(root);
+  const page = writeQuestionPage(root, { ready: Boolean(flags["mark-ready"]) });
+  if (flags.open) {
+    if (!page.cards.length) return out({ status: "ok", command: "questions", open: 0, page: QUESTION_PAGE }, "no question with a reason waits for the user. The page is empty, so it does not open.");
+    const title = flags.title !== undefined ? flags.title : `Questions for you - ${path.basename(root)}`;
+    return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review)));
+  }
+  const body = {
+    status: "ok",
+    command: "questions",
+    open: page.cards.length,
+    page: QUESTION_PAGE,
+    ready: page.ready,
+    readyAt: page.readyAt,
+    cards: page.cards.map((c) => ({ n: c.n, item: c.item, header: c.header, question: c.question, needs: c.needs, asked: c.asked })),
+    legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked })),
+  };
+  out(
+    body,
+    `${page.cards.length === 1 ? "1 question waits" : `${page.cards.length} questions wait`} for the user on ${QUESTION_PAGE}` +
+      page.cards.map((c) => `\n  ${String(c.n).padStart(2)}. ${c.header}: ${c.question}`).join("") +
+      (page.legacy.length ? `\n${plural(page.legacy.length, "old question")} with no reason: ${page.legacy.map((w) => w.item).join(", ")}. Close each one with its default, or ask it again with --needs.` : "") +
+      (page.cards.length ? `\nDo all work that needs no answer first. Then show the page: ${FACTORY} questions --open` : ""),
+  );
+}
 // ─────────────────────────────────────────── review & diagram (built-in Harness Plannotator)
 
 const REVIEW_PORTS = Array.from({ length: 10 }, (_, i) => 4390 + i);
@@ -10710,7 +11163,7 @@ function findPlannotatorBin(flags) {
   return null;
 }
 
-async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw }) {
+async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw, after }) {
   fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
   const plain = plainQuestions(files);
   if (plain) {
@@ -10789,8 +11242,10 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
     }
     if (review) {
       try { fs.writeFileSync(reviewFile, JSON.stringify(normalized, null, 2) + "\n"); } catch {}
-      process.stdout.write(JSON.stringify(normalized) + "\n");
+      // F126: a caller that handles the answers (factory questions --open) prints its own result.
+      if (!after) process.stdout.write(JSON.stringify(normalized) + "\n");
       if (!flags["no-open"] && normalized.decision !== "dismissed") closeReviewTab(port);
+      if (after) after(normalized);
     }
     process.exit(code);
   };
@@ -10870,7 +11325,7 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
   });
 }
 
-async function cmdReview(positional, flags) {
+async function cmdReview(positional, flags, after = null) {
   const files = positional.map((f) => path.resolve(f));
   if (!files.length) {
     fail("bad-args", 'review needs at least one plan page: factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]', {
@@ -10922,6 +11377,7 @@ async function cmdReview(positional, flags) {
       startedAt,
       startedAtMs,
       initialReviewRaw,
+      after,
     });
   }
 
@@ -10945,8 +11401,9 @@ async function cmdReview(positional, flags) {
     cleanupState();
     reviewAttention(root, relPlan, review);
     if (review) {
-      process.stdout.write(JSON.stringify(review) + "\n");
+      if (!after) process.stdout.write(JSON.stringify(review) + "\n");
       if (!flags["no-open"]) closeReviewTab(port);
+      if (after) after(review);
     }
     const closeTimer = setTimeout(() => process.exit(code), 300);
     closeTimer.unref();
@@ -11897,16 +12354,22 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. A plain next first puts the in-progress tickets of a session with no sign of life for 3 days back in todo, with their waits, and names them on stderr; --peek moves nothing. Waits with the same words show as one line: 1 answer frees N tickets. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
   },
   ask: {
-    usage: 'factory ask "<question>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>" [--undo "<how to reverse it>"]] [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>] | --decided | --seen <n|all> | --reversed <n> "<what the user said>"',
+    usage: 'factory ask "<question>" --context "<what the work is>" --tried "<what you tried>" --needs money|access|no-undo|people|direction|look|limit [--default "<what you do>" [--undo "<how to reverse it>"]] [--option "<label> - <detail>"]... [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>] | --decided | --seen <n|all> | --reversed <n> "<what the user said>"',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
-      "A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question.From the third open question of a session, ask prints a plan line: put the questions in one plan as :::question blocks and open it with factory review, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. --context says what the work is, in one line: the user reads the question cold. It stays with the question, and ask --list, status, next and the wait line of the stop hook show it after the question. ask warns, and still records the question, when there is no --context, and when the question has no default and no --blocks-goal: a check-in says what the work is, what is asked, and what occurs with no answer. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user. --undo \"<how to reverse it>\" marks a choice that the agent can reverse later: a layout, a name, an order, a library that is easy to swap. Without the mark, a question waits with no time limit. The mark needs a default: without one, ask refuses it. When a marked question has no answer after the time limit, the CLI records the default as the answer, with the time and the note `decided without you`. `default-after: 30` in .factory/config sets the limit in minutes; 0 or off turns it off; with no key the limit is 30. No daemon runs: next, status, ask --list and ask --decided take each default that is due, and the stop hook does it through next --peek. The answered event in .factory/state/attention.jsonl has usedDefault: true and byTimeLimit: true, and its time is the end of the limit. Then next and the stop hook tell the session that asked: the default was taken after 30 minutes: <default>. To reverse: <undo text>. ask refuses the mark when the question, its default or the undo text names production or a deploy, deleted or overwritten data, money or a paid plan, secrets, credentials or access, a push or a publish to the outside, a message or an email to people, or a stated limit, budget or rule. The refusal names the word that matched: ask without --undo. The word list is a guard against a careless mark, not a proof: a choice that you cannot undo never gets the mark, whatever its words. --decided lists each decision taken without the user, the newest first: the question, its context, the default, when, how to reverse it, and whether the user saw it. --seen <n> records that the user saw decision n, and --seen all marks each one. --reversed <n> \"<what the user said>\" records that the user reversed decision n and prints its undo text: do the undo, then do what the user said. It re-opens nothing.",
+      "The gate (F126): ask and ticket wait record a question only with --needs <reason>, one of 7 reasons: money (a paid run, a larger budget or a new paid service), access (a token, an account or a login that only the user can get), no-undo (a deletion of data, a change of a live app, or a message to people outside), people (a step that needs another person, for example IT or security), direction (what to build, and for whom), look (a choice between designs) and limit (a stated limit or rule that you want to bend). With no reason, or a word that is not one of them, the command records nothing, exits 2 with the error code needs-reason, prints the 7 reasons and says: if none fits, do not ask. Decide yourself, record the decision with factory memory add, and continue. Check with your own tools first what you can check. The question records its reason as needs. --option \"<label> - <detail>\" gives the card on the question page an option; give 0 to 4. The default of a question is the safe path: for money, no-undo and limit, a --default that names production, deleted data, money, secrets, a push, a message to people or a stated limit is refused with the error code unsafe-default, unless it says the word in the negative (\"I do not deploy\"). A question with a reason and a default takes its default after 3 days with no answer (question-default-after: 3d in .factory/config, off turns it off): status, next and the stop hook move it to the decided list with the reason \"no answer in 3 days\". A question with no default never does. factory questions puts each open question with a reason on one page (factory help questions). A question recorded before the gate has no reason: it stays open and readable, and status lists it under old questions, no reason. A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question. From the third open question of a session, ask prints a plan line: do all work that needs no answer first, then show the questions on one page with factory questions --open, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. --context says what the work is, in one line: the user reads the question cold. It stays with the question, and ask --list, status, next and the wait line of the stop hook show it after the question. ask warns, and still records the question, when there is no --context, and when the question has no default and no --blocks-goal: a check-in says what the work is, what is asked, and what occurs with no answer. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user. --undo \"<how to reverse it>\" marks a choice that the agent can reverse later: a layout, a name, an order, a library that is easy to swap. Without the mark, a question waits with no time limit. The mark needs a default: without one, ask refuses it. When a marked question has no answer after the time limit, the CLI records the default as the answer, with the time and the note `decided without you`. `default-after: 30` in .factory/config sets the limit in minutes; 0 or off turns it off; with no key the limit is 30. No daemon runs: next, status, ask --list and ask --decided take each default that is due, and the stop hook does it through next --peek. The answered event in .factory/state/attention.jsonl has usedDefault: true and byTimeLimit: true, and its time is the end of the limit. Then next and the stop hook tell the session that asked: the default was taken after 30 minutes: <default>. To reverse: <undo text>. ask refuses the mark when the question, its default or the undo text names production or a deploy, deleted or overwritten data, money or a paid plan, secrets, credentials or access, a push or a publish to the outside, a message or an email to people, or a stated limit, budget or rule. The refusal names the word that matched: ask without --undo. The word list is a guard against a careless mark, not a proof: a choice that you cannot undo never gets the mark, whatever its words. --decided lists each decision taken without the user, the newest first: the question, its context, the default, when, how to reverse it, and whether the user saw it. --seen <n> records that the user saw decision n, and --seen all marks each one. --reversed <n> \"<what the user said>\" records that the user reversed decision n and prints its undo text: do the undo, then do what the user said. It re-opens nothing.",
+  },
+  questions: {
+    usage: "factory questions [--open [--port <n>] [--no-open]] | --apply [<review file>]",
+    summary: "Put each open question with a reason on one page of cards, show it in the review page, and send each answer back to its ticket.",
+    detail:
+      "Writes .factory/plans/questions.md: a title, the line \"N questions wait for you\", then one :::question block for each open ticket wait and ask that has a reason (--needs). The topic of a card is the ticket title in plain words with no ticket id, or the first 6 words of a question with no ticket. Then the question, its context, \"Tried: ...\", \"With no answer: <default>\", the options of --option, or with none \"Take the default - <default>\" and \"I answer in the box\", and Recommended: the default option. A question with no option and no default is a free text card. The map from each card to its wait (cards: [{ n, item, header }]), the page path (page) and the ready mark (ready, readyAt) are in .factory/state/questions.json. The stop hook sets the ready mark when no work that needs no answer is left. --open writes the page, shows it with the same engine as factory review, and waits for the user. When the user sends, it applies the answers. --apply [<file>] applies a review file with no page, by default .factory/plans/questions.review.json. To apply an answer: the card of the feedback is found by its topic and question, or by its number in the map with the same topic. The answer goes on its ticket (answer:, answered: and a line in its Answers part) or on its question record (answer, answeredAt), the wait closes, and the changes feed gets the entry \"Answer for <item>: <answer>\", so a working agent reads it in factory changes. The ready mark is cleared. A card with no answer stays open. A wait recorded before the gate has no reason: it is not on the page, and the output names it as an old question. --json returns open, page, ready, readyAt, cards and legacy; after answers, applied, skipped and open.",
   },
   status: {
     usage: "factory status [--json]",
     summary: "Show in one look what runs, what is left and what needs the user. It writes only the defaults that the time limit took.",
     detail:
-      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). It gives no time estimate. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket. The block `attention, last 7 days:` shows what the questions cost the user: the minutes that agents were blocked on the user, the median time to an answer, the number of questions with the number answered, and the share answered with the default. These are work facts, not an estimate. They come from .factory/state/attention.jsonl: ask, ticket wait and review each add one line when a question is asked and one line when it is answered. The file is local state and git ignores it. Blocked minutes are the minutes with 1 or more open waits; an ask with a default holds no work and adds none. A plan review counts each answered question of its feedback, or 1 question when the feedback has none. An answer is the default when it has the same words as the recorded default, or is the word `default`, or, in a plan review, when its answer line ends with `(your recommendation)`. A ticket wait has an answer only with `ticket wait <id> --clear \"<the answer>\"`; without it, the wait counts for the time and not for the share. The block also lists each topic where the last 3 answers were the default and the last one is in the 7 days. The topic of a plan question is its title before the first colon; the topic of each other question is its first 3 words. The list only proposes a standing decision: it changes nothing. With no record in the 7 days, the block is one line. --json returns the same numbers as attention (days, questions, answered, blockedMinutes, medianAnswerMinutes or null, defaultAnswers, comparedAnswers, defaultShare from 0 to 1 or null, defaultTopics). A wait that the time limit ended (ask --undo, ticket wait --undo) counts its minutes as blocked time, and counts as a question, but not as an answer, not for the median time to an answer and not for the default share: the user gave no answer. First, status takes the default of each marked question that is past the time limit. The block `decided without you:` then shows the number of such decisions, how many the user did not see, and the newest 3, each with how to reverse it. --json returns each one as decided, the newest first: [{ item, n, ticket or null, session or null, question, context or null, default, undo, asked, decidedAt, minutes, seen, seenAt or null, reversed: null or { at, said } }].",
+      "Prints the in-progress tickets with the session building each one and when that session last ran a factory command, the open ticket count for each milestone that still has open tickets, and every waiting-on question: each ticket wait with its tried text, and each target that stopped and waits on the user (kind target). It gives no time estimate. It also lists the sessions at a usage limit, with the reset time when known. Last, it shows what slows the work, as numbers only: the time waited for the heavy lock (all verify receipts and target runs), the total check time and the slowest check of the receipts in .factory/artifacts/verify-*.json, each check command that went red with how often, the open waits on the user, the usage-limit stops, and the state of each target: met, climbing, plateau, cap, changed, regression or invalid. --json returns the same data: inProgress, milestones, waiting, limited and blockers (receipts, lockWaitMs, checkMs, slowest or null, red, waiting, limited, targets). When .factory/brief.md exists, it also prints how many open tickets are outside the brief and which brief lines have no ticket. The block `attention, last 7 days:` shows what the questions cost the user: the minutes that agents were blocked on the user, the median time to an answer, the number of questions with the number answered, and the share answered with the default. These are work facts, not an estimate. They come from .factory/state/attention.jsonl: ask, ticket wait and review each add one line when a question is asked and one line when it is answered. The file is local state and git ignores it. Blocked minutes are the minutes with 1 or more open waits; an ask with a default holds no work and adds none. A plan review counts each answered question of its feedback, or 1 question when the feedback has none. An answer is the default when it has the same words as the recorded default, or is the word `default`, or, in a plan review, when its answer line ends with `(your recommendation)`. A ticket wait has an answer only with `ticket wait <id> --clear \"<the answer>\"`; without it, the wait counts for the time and not for the share. The block also lists each topic where the last 3 answers were the default and the last one is in the 7 days. The topic of a plan question is its title before the first colon; the topic of each other question is its first 3 words. The list only proposes a standing decision: it changes nothing. With no record in the 7 days, the block is one line. --json returns the same numbers as attention (days, questions, answered, blockedMinutes, medianAnswerMinutes or null, defaultAnswers, comparedAnswers, defaultShare from 0 to 1 or null, defaultTopics). A wait that the time limit ended (ask --undo, ticket wait --undo) counts its minutes as blocked time, and counts as a question, but not as an answer, not for the median time to an answer and not for the default share: the user gave no answer. First, status takes the default of each marked question that is past the time limit. The block `decided without you:` then shows the number of such decisions, how many the user did not see, and the newest 3, each with how to reverse it. --json returns each one as decided, the newest first: [{ item, n, ticket or null, session or null, question, context or null, default, undo, asked, decidedAt, minutes, reason or null, seen, seenAt or null, reversed: null or { at, said } }]. reason is \"no answer in 3 days\" when the long limit of a question with a reason took the default (question-default-after: in .factory/config). The line `N questions on the question page: factory questions --open` counts the open questions with a reason, and the block `old questions, no reason:` lists the waits recorded before the gate. --json returns questions: { open, page, ready, readyAt, topics, legacy }, and each waiting entry has needs and options when it has them, and legacy: true when it has no reason.",
   },
   size: {
     usage: "factory size [--number] [--json]\nfactory size --waste\nfactory size --clean [--yes]",
@@ -11927,10 +12390,10 @@ const HELP = {
       "limited frees each in-progress and in-review ticket of the session at once - no 30-minute wait - and writes a `## Hand-off` section into each: the time, the reset time, the note and the changed files from git status. The session is the one running the command, or --session. --until is the reset time, as an ISO time or epoch seconds. next gives a freed ticket to another session with its hand-off note, and that session takes it with ticket move <id> in-progress. When the limited session asks for work again, a ticket another session took is held there, so it gets other free work. The host hooks run this command: Claude Code's StopFailure hook on rate_limit and the Codex Stop hook. status lists the sessions at a usage limit. review reads the transcript of the session and prints the facts for the review at the end of a goal; the session-review skill says how to use them. It uses no model and opens no network connection: the transcript stays on this machine. It reads Claude Code transcripts only: <config>/projects/<the folder, each sign other than a letter or a digit as a dash>/<session id>.jsonl, where <config> is CLAUDE_CONFIG_DIR or ~/.claude. For Codex, Cursor, OpenCode and pi the harness does not know the place or the format of a transcript, so review refuses for them. --transcript names the file, and can be given more than one time. The goal starts at the first user message after the last goal done that the user answered; --since <ISO time> sets the start, and --all reads the whole transcript. The digest has: the user's messages with their times (not tool results, reminders, hook text or task notifications, and not the lines of a helper agent); possible corrections, a user message after an agent reply with the word no, not, why, still, again, i said, i want, don't, stop, wrong or instead, or with most main words of an earlier message, which the agent judges; each stop where the agent waited 2 minutes or more for the user, with the wait and the last text of the agent; the questions of .factory/state/attention.jsonl that were asked in the goal, with the wait and the answer; the failed tool calls, grouped by command, with a count; the factory commands and how often; the memory lines added, retired and opened, from the transcript and .factory/state/memory-use.json, the index size and its target; the tickets done in the goal with the behavior and the place that done recorded, and their screenshots from the evidence; the commits of the goal, the changed lines by top folder with the work not committed yet, and the changed screen files (tsx, jsx, vue, svelte, css, scss, sass, less, html); and externalContent, true when the session called WebFetch, WebSearch, an MCP tool or a web helper agent, with a count: text from outside can carry planted instructions. Each quoted text is cut to 300 characters, each list has a limit, and omitted says how many items each list left out. --json returns the same data.",
   },
   ticket: {
-    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin] [--undo "<how to reverse the default>"] | --clear ["<the answer>"]\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
+    usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin] --needs money|access|no-undo|people|direction|look|limit [--default "<what you do>"] [--option "<label> - <detail>"]... [--undo "<how to reverse the default>"] | --clear ["<the answer>"]\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
     summary: "Create, list, show, move, close, release, own, and record checks and evidence on tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. --context records, in the ticket's `context:` field, what the work is, in one line: the user reads the question cold. status, next, report and the wait line of the stop hook show it after the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>`, when there is no --context and when there is no --tried, and it always records the wait. `wait <id> --clear \"<the answer>\"` records what the user answered, for the attention numbers of status. --undo \"<how to reverse the default>\" marks a wait whose default the agent can reverse, as on ask (factory help ask): after the time limit of `default-after:` the CLI clears the wait, takes the default as the answer and records the decision as Q<n> in the list of ask --decided. The ticket keeps the mark in its `undo:` and `waiting-since:` fields. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it. It needs --needs <reason>, as ask does (factory help ask): with no reason from the 7, it records nothing. --default \"<what you do>\" is the same as \" - default: <what you do>\" in the text. --option \"<label> - <detail>\" gives its card an option on the question page (factory help questions). Each wait records its start in `waiting-since:`, and `needs:` and `options:` in the ticket. A wait blocks only its own ticket: next still hands out each other free ticket and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. --context records, in the ticket's `context:` field, what the work is, in one line: the user reads the question cold. status, next, report and the wait line of the stop hook show it after the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>`, when there is no --context and when there is no --tried, and it always records the wait. `wait <id> --clear \"<the answer>\"` records what the user answered, for the attention numbers of status. --undo \"<how to reverse the default>\" marks a wait whose default the agent can reverse, as on ask (factory help ask): after the time limit of `default-after:` the CLI clears the wait, takes the default as the answer and records the decision as Q<n> in the list of ask --decided. The ticket keeps the mark in its `undo:` and `waiting-since:` fields. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
@@ -11979,7 +12442,7 @@ function cmdHelp(positional) {
   const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
   // The overview is read in each session, so it names each command once, by its use. The
   // detail is in factory help <command>.
-  const groups = { work: ["next", "ticket", "start", "done", "changes", "review", "diagram", "goal", "ask", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const groups = { work: ["next", "ticket", "start", "done", "changes", "review", "diagram", "goal", "ask", "questions", "pause", "status", "report"], record: ["memory", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
   const grouped = Object.values(groups).flat();
   groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
   const hereRoot = findRoot(process.cwd());
@@ -12073,6 +12536,8 @@ function main(argv) {
       return cmdPause(requireRoot(flags));
     case "ask":
       return cmdAsk(requireRoot(flags), positional, flags);
+    case "questions":
+      return cmdQuestions(requireRoot(flags), positional, flags);
     case "status":
       return cmdStatus(requireRoot(flags));
     case "brief":

@@ -474,11 +474,12 @@ test("B057: the hook says milestone for a target wait and does not repeat the id
   assert.equal(both.status, "Waiting on your answers to 2 milestones: M1, M2. ./factory status lists them. No other action is needed.");
   assert.doesNotMatch(both.status, /ticket/);
 
-  // A ticket wait and a target wait: each named for what it is.
+  // A ticket wait and a target wait: each named for what it is. F126: a wait with a reason is on
+  // the question page, and the line says so after the targets.
   json(["ticket", "new", "Needs a key", "--milestone", "M1"], { cwd: dir });
-  json(["ticket", "wait", "F001", "the staging key"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "the staging key"], { cwd: dir });
   const mixed = (await engine(dir))({ ...INPUT, cwd: dir });
-  assert.match(mixed.status, /^Waiting on your answers to 1 ticket and 2 milestones: F001, M1, M2\./);
+  assert.equal(mixed.status, "Waiting on your answers to 2 milestones: M1, M2. ./factory status lists them. Also 1 question on the question page. No other action is needed.");
 });
 
 test("B057: next puts two waits on two lines", () => {

@@ -27,6 +27,7 @@ import {
   codexStop,
   handoffBoard,
   ticketText,
+  legacyWait,
 } from "./_stop-hook-helpers.mjs";
 
 // ─────────────────────────────────────────── B030: stop only when nothing can be built
@@ -458,12 +459,14 @@ test("F047: a stop allowed on a running job says what it waits on and that no ac
   assert.equal(r?.systemMessage, "Waiting on background work: e2e tests. No other action is needed.");
 });
 
+// F126: these waits are from before the gate (no reason), so the old wait line still names them.
+// A wait with a reason goes on the question page: f126-questions.test.mjs.
 test("F047: many waits make one short status line, not every question", () => {
   const dir = project();
   const long = "a long question that goes on and on about tenants, tokens and regions ".repeat(4);
   for (let i = 1; i <= 13; i++) {
     json(["ticket", "new", `Needs thing ${i}`], { cwd: dir });
-    json(["ticket", "wait", `F${String(i).padStart(3, "0")}`, `${long} ${i}`], { cwd: dir });
+    legacyWait(dir, `F${String(i).padStart(3, "0")}`, `${long} ${i}`);
   }
   const line = hook(dir)?.systemMessage;
   assert.equal(line, "Waiting on your answers to 13 tickets: F001, F002, F003 and 10 more. ./factory status lists them. No other action is needed.");
@@ -472,7 +475,7 @@ test("F047: many waits make one short status line, not every question", () => {
 test("F047: one long wait is cut to a short line", () => {
   const dir = project();
   json(["ticket", "new", "Needs a key"], { cwd: dir });
-  json(["ticket", "wait", "F001", "x".repeat(300)], { cwd: dir });
+  legacyWait(dir, "F001", "x".repeat(300));
   const line = hook(dir)?.systemMessage;
   assert.ok(line.length < 160, line);
   assert.match(line, /^Waiting on your answer: F001 - x+\u2026\. No other action is needed\.$/);
@@ -481,7 +484,7 @@ test("F047: one long wait is cut to a short line", () => {
 test("F047: a stop allowed on a ticket wait says what it waits on and that no action is needed", () => {
   const dir = project();
   json(["ticket", "new", "Needs a key"], { cwd: dir });
-  json(["ticket", "wait", "F001", "the staging key"], { cwd: dir });
+  legacyWait(dir, "F001", "the staging key");
   const r = hook(dir);
   assert.equal(r?.decision, undefined);
   assert.equal(r?.hookSpecificOutput, undefined);
@@ -489,7 +492,7 @@ test("F047: a stop allowed on a ticket wait says what it waits on and that no ac
   // Codex says the same line in its own shape.
   assert.equal(codexStop(dir, "cx-2")?.systemMessage, r.systemMessage);
   // A board with nothing waiting stays silent.
-  json(["ticket", "wait", "F001", "--clear"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "--clear"], { cwd: dir });
   json(["ticket", "move", "F001", "done"], { cwd: dir });
   assert.equal(hook(dir), null);
 });

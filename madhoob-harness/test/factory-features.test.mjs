@@ -586,7 +586,7 @@ test("create and init write mode: local, and help names the file and the modes",
 test("in local mode wait, report and moves write nothing to the outbox", () => {
   const dir = project();
   json(["ticket", "new", "Login"], { cwd: dir });
-  json(["ticket", "wait", "F001", "an admin token"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "F001", "an admin token"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   json(["ticket", "move", "F001", "done"], { cwd: dir });
   json(["report", "--ticket", "F001", "login", "works"], { cwd: dir });
@@ -600,15 +600,15 @@ test("in cloud mode ticket wait sends the question, to the admin for access word
   json(["ticket", "new", "Login"], { cwd: dir });
   json(["ticket", "new", "Deploy"], { cwd: dir });
 
-  const r = json(["ticket", "wait", "F001", "which colour for the button"], { cwd: dir });
+  const r = json(["ticket", "wait", "--needs", "direction", "F001", "which colour for the button"], { cwd: dir });
   assert.equal(r.data.to, "requester");
   assert.equal(r.data.outbox, ".factory/state/outbox.jsonl");
-  assert.match(run(["ticket", "wait", "F001", "which colour"], { cwd: dir }).stdout, /sent to the requester through \.factory\/state\/outbox\.jsonl/);
-  assert.equal(json(["ticket", "wait", "F002", "an API token for the staging environment"], { cwd: dir }).data.to, "admin");
-  assert.equal(json(["ticket", "wait", "F002", "a decision"], { cwd: dir, }).data.to, "requester");
-  assert.equal(json(["ticket", "wait", "F002", "a decision", "--to", "admin"], { cwd: dir }).data.to, "admin");
-  assert.equal(json(["ticket", "wait", "F002", "a decision", "--to", "boss"], { cwd: dir }).code, 2, "--to takes two names only");
-  json(["ticket", "wait", "F002", "--clear"], { cwd: dir });
+  assert.match(run(["ticket", "wait", "--needs", "direction", "F001", "which colour"], { cwd: dir }).stdout, /sent to the requester through \.factory\/state\/outbox\.jsonl/);
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "F002", "an API token for the staging environment"], { cwd: dir }).data.to, "admin");
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "F002", "a decision"], { cwd: dir, }).data.to, "requester");
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "F002", "a decision", "--to", "admin"], { cwd: dir }).data.to, "admin");
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "F002", "a decision", "--to", "boss"], { cwd: dir }).code, 2, "--to takes two names only");
+  json(["ticket", "wait", "--needs", "direction", "F002", "--clear"], { cwd: dir });
 
   const lines = outbox(dir);
   assert.deepEqual(lines.map((l) => [l.kind, l.to, l.ticket, l.text]), [

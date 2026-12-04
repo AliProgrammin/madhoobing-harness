@@ -9,6 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { legacyWait } from "./_stop-hook-helpers.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.resolve(here, "../bin/factory.mjs");
@@ -419,7 +420,7 @@ test("B066: when only outside work is left, next names the ask and the path afte
   assert.match(human, new RegExp(`\\./factory ticket wait ${id} "<question> - default: <what you do>"`));
   assert.match(human, new RegExp(`\\./factory brief add "<the user's words>", then \\./factory ticket serves ${id} <the new line>`));
   // The ask: the ticket waits, and next stops on the wait.
-  assert.equal(run(["ticket", "wait", id, "Add CI to the product? - default: no CI", "--tried", "read the brief"], dir).code, 0);
+  assert.equal(run(["ticket", "wait", "--needs", "direction", id, "Add CI to the product? - default: no CI", "--tried", "read the brief"], dir).code, 0);
   const stop = json(["next"], dir).data;
   assert.equal(stop.action, "stop");
   assert.equal(stop.waiting[0].item, id);
@@ -428,7 +429,7 @@ test("B066: when only outside work is left, next names the ask and the path afte
   assert.equal(added.id, "R2");
   assert.match(fs.readFileSync(path.join(dir, ".factory/brief.md"), "utf8"), /^R2\. Run the tests on each push$/m);
   assert.match(run(["ticket", "serves", id, "r2"], dir).stdout, /serves \[R2\]\n {2}It still waits on the user/);
-  run(["ticket", "wait", id, "--clear"], dir);
+  run(["ticket", "wait", "--needs", "direction", id, "--clear"], dir);
   const now = json(["next"], dir).data;
   assert.equal(now.action, "implement");
   assert.equal(now.item, id);
@@ -481,7 +482,7 @@ test("B066: the stop hook names the ask, not a build, for work outside the brief
   const again = hook(dir, { stop_hook_active: true });
   assert.doesNotMatch(again.reason, /Build it|unblocked work/);
   assert.match(again.reason, new RegExp(`${id} - "?Add CI"? is outside the brief and needs the user's yes\\. Ask: \\./factory ticket wait ${id} `));
-  run(["ticket", "wait", id, "Add CI? - default: no", "--tried", "read the brief"], dir);
+  run(["ticket", "wait", "--needs", "direction", id, "Add CI? - default: no", "--tried", "read the brief"], dir);
   const waiting = hook(dir, { stop_hook_active: true });
   assert.notEqual(waiting?.decision, "block", "all work waits, so the session can stop");
 });
@@ -505,7 +506,8 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
     say({ stop_hook_active: true });
     cli("ticket", "move", "F001", "in-review");
     say({ stop_hook_active: true });
-    cli("ticket", "wait", "F002", "Which colour?", "--tried", "read the docs"); // a wait with a default is no wait line since B076
+    // F126: a wait from before the gate, as both versions read it. The old CLI has no --needs.
+    legacyWait(dir, "F002", "Which colour?");
     cli("ticket", "move", "F001", "done");
     say({ stop_hook_active: true });
     cli("ticket", "wait", "F002", "--clear");
@@ -513,7 +515,8 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
     say({ stop_hook_active: true });
     return said;
   };
-  const norm = (arr) => arr.map((s) => s.replace("./factory start F001", "./factory ticket move F001 in-progress"));
+  // F126 adds --needs <reason> to the commands that the push names.
+  const norm = (arr) => arr.map((s) => s.replace("./factory start F001", "./factory ticket move F001 in-progress").split(" --needs <reason>").join(""));
   assert.deepEqual(norm(steps(now)), steps(old));
 });
 

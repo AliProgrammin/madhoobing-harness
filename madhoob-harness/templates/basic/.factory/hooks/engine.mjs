@@ -233,10 +233,37 @@ export function scanLines(file, visit) {
 // The stop hook is supportive and never traps the user, so any error in the decision allows
 // the stop.
 export function decide(input) {
+  let result = ALLOW;
   try {
-    return decideBoard(input);
+    result = decideBoard(input);
+  } catch {}
+  if (result?.kind === "allow") markTurnEnd(input);
+  return result;
+}
+
+// F126: the end of the last turn of a session, in .factory/state/keep-going-turn-<session>. Each
+// allowed stop ends a turn, so the next turn starts after this time. A question recorded before
+// it is old in the next turn. It is host-neutral: each host's stop runs this decision.
+function turnFile(root, session) {
+  return path.join(root, ".factory", "state", `keep-going-turn-${session}`);
+}
+
+function markTurnEnd(input) {
+  try {
+    if (input.isSubagent || (input.sessionId && !safeSession(input.sessionId))) return;
+    const root = findRoot(input.cwd);
+    if (!root || !fs.existsSync(path.join(root, ".factory", "cli.mjs"))) return;
+    fs.mkdirSync(path.join(root, ".factory", "state"), { recursive: true });
+    fs.writeFileSync(turnFile(root, input.sessionId || "session"), new Date().toISOString() + "\n");
+  } catch {}
+}
+
+function lastTurnEnd(root, session) {
+  try {
+    const t = Date.parse(fs.readFileSync(turnFile(root, session), "utf8").trim());
+    return Number.isFinite(t) ? t : null;
   } catch {
-    return ALLOW;
+    return null;
   }
 }
 
@@ -302,7 +329,7 @@ function decideBoard(input) {
     return {
       kind: "push",
       reason: list
-        .map((d) => `${d.item}${d.ticket ? ` (${d.ticket})` : ""} was decided without the user: ${quote(d.question)}. The default was taken after ${d.minutes} minutes: ${quote(d.default)}. To reverse: ${quote(d.undo)}.`)
+        .map((d) => `${d.item}${d.ticket ? ` (${d.ticket})` : ""} was decided without the user: ${quote(d.question)}. The default was taken ${d.reason ? `because there was ${d.reason}` : `after ${d.minutes} minutes`}: ${quote(d.default)}.${d.undo ? ` To reverse: ${quote(d.undo)}.` : ""}`)
         .concat("Continue the work with the default. The user sees the decision in ./factory status. When the user reverses it: ./factory ask --reversed <n> \"<what the user said>\", then do the undo.")
         .join("\n"),
     };
@@ -410,6 +437,48 @@ function decideBoard(input) {
     } catch {
       return null;
     }
+  };
+
+  // F126: the question page. `questions --mark-ready` writes it and marks it ready when it has a
+  // card. It returns the cards and the old waits with no reason, each with the time it was asked.
+  const questionPage = () => {
+    const run = spawnSync(jsRuntime(), [cli, "questions", "--mark-ready", "--json"], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    if (run.status !== 0 || !run.stdout) return null;
+    try {
+      return JSON.parse(run.stdout);
+    } catch {
+      return null;
+    }
+  };
+
+  // F126: a stop whose only reason is questions that were all recorded before this turn, on a
+  // page that was ready before this turn, gets one push for each set of questions. The set is
+  // kept in its own file, because the said-once store is cleared on each stop with no work.
+  const oldQuestionsPush = (nextAnswer, page) => {
+    const cards = Array.isArray(page.cards) ? page.cards : [];
+    const legacy = Array.isArray(page.legacy) ? page.legacy : [];
+    if (!cards.length && !legacy.length) return null;
+    const otherReason =
+      ["heldElsewhere", "ownedElsewhere", "blockedExternally", "cycles", "cancelledBlockers"].some((k) => Array.isArray(nextAnswer[k]) && nextAnswer[k].length) ||
+      (Array.isArray(nextAnswer.waiting) ? nextAnswer.waiting : []).some((w) => w.kind === "target");
+    if (otherReason) return null;
+    const turnStart = lastTurnEnd(root, session);
+    const before = (at) => turnStart !== null && Number.isFinite(Date.parse(at)) && Date.parse(at) <= turnStart;
+    // A wait from before the gate has no time: it is old.
+    const allOld = [...cards, ...legacy].every((q) => !q.asked || before(q.asked));
+    const readyBefore = !cards.length || before(page.readyAt);
+    if (!allOld || !readyBefore) return null;
+    const key = [...cards, ...legacy].map((q) => q.item).sort().join(",");
+    const file = path.join(stateDir, `keep-going-old-${session}`);
+    try {
+      if (fs.readFileSync(file, "utf8") === key) return null;
+    } catch {}
+    fs.mkdirSync(stateDir, { recursive: true });
+    fs.writeFileSync(file, key);
+    return {
+      kind: "push",
+      reason: "These questions are old, and none is new in this turn. If work exists that needs no answer, do it now, also work with no ticket that you named in your reply. If no such work exists, stop again.",
+    };
   };
 
   // A turn that ends while background work runs is a pause, not a stop: the job's own report
@@ -568,6 +637,23 @@ function decideBoard(input) {
     if (!unreportedChanges().length) fs.rmSync(spoken, { force: true });
     // A wait with a default does not wait on an answer: status shows it (B076).
     const waiting = (Array.isArray(next.waiting) ? next.waiting : []).filter((w) => !w.default);
+    // F126: no work that needs no answer is left. The questions with a reason go on one page,
+    // the page is marked ready, and the user reads one line. Old questions alone get one push.
+    const page = questionPage();
+    if (page) {
+      const old = oldQuestionsPush(next, page);
+      if (old) return old;
+    }
+    if (page?.open) {
+      notify(root, session, waiting);
+      const count = page.open === 1 ? "1 question" : `${page.open} questions`;
+      // A target that stopped, or a wait from before the gate, is not on the page: name it too.
+      const onPage = new Set((Array.isArray(page.cards) ? page.cards : []).map((c) => c.item));
+      const others = waiting.filter((w) => !onPage.has(w.item));
+      if (!others.length) return waitLine(`your answers: ${count} on the question page`);
+      const line = waitingLine(others);
+      return { ...line, status: line.status.replace("No other action is needed.", `Also ${count} on the question page. No other action is needed.`) };
+    }
     if (!waiting.length) return ALLOW;
     notify(root, session, waiting);
     return waitingLine(waiting);
@@ -646,7 +732,7 @@ function decideBoard(input) {
     if (outside) {
       return {
         kind: "push",
-        reason: `${next.item}${next.title ? ` - ${quote(next.title)}` : ""} is outside the brief and needs the user's yes. Ask: ./factory ticket wait ${next.item} "<question> - default: <what you do>". The ticket then waits, and you can stop.`,
+        reason: `${next.item}${next.title ? ` - ${quote(next.title)}` : ""} is outside the brief and needs the user's yes. Ask: ./factory ticket wait ${next.item} "<question> - default: <what you do>" --needs direction. The ticket then waits, and you can stop.`,
       };
     }
     return {
@@ -664,7 +750,7 @@ function decideBoard(input) {
         ? "Stop only when the goal is verified, an unapproved plan or review gate needs the user, or nothing left in the goal can be built. Collect each running child or render first."
         : "Stop only when the goal is verified, a plan awaits approval, or nothing left in the goal can be built. Collect each running child or render first.",
       "Order, priority and reversible choices are not blockers: pick a default, record it with ./factory memory add, and continue.",
-      `Wait only on a ticket that cannot pass without the user's answer, with your default: ./factory ticket wait ${next.item} "<question> - default: <what you do>". A question with no ticket, such as a plan approval: ./factory ask "<question>" --tried "<what you tried>" --blocks-goal. Then do the other work.`,
+      `Wait only on a ticket that cannot pass without the user's answer, with your default: ./factory ticket wait ${next.item} "<question> - default: <what you do>" --needs <reason>. A question with no ticket, such as a plan approval: ./factory ask "<question>" --needs <reason> --tried "<what you tried>" --blocks-goal. Then do the other work.`,
       `If the goal is finished and ${next.item} belongs to another goal: ./factory goal done "<what you finished>". ./factory pause is the user's stop, not an answer to this push.`,
     ].join("\n"),
   };

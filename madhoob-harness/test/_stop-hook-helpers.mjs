@@ -139,6 +139,16 @@ export function handoffBoard() {
   return dir;
 }
 
+/** F126: a wait as a CLI from before the gate wrote it: no reason, so it is not on the question
+ *  page. `since` sets its start; null leaves it out, as an old CLI did for a wait with no --undo. */
+export function legacyWait(dir, id, text, { since = new Date().toISOString(), context = "" } = {}) {
+  const d = path.join(dir, ".factory/tickets/todo");
+  const file = path.join(d, fs.readdirSync(d).find((n) => n.startsWith(id)));
+  const lines = [`waiting-on: ${text}`, ...(since ? [`waiting-since: ${since}`] : []), ...(context ? [`context: ${context}`] : [])];
+  const body = fs.readFileSync(file, "utf8").replace(/^(?:waiting-since|context):.*\n/gm, "").replace(/^waiting-on:.*$/m, () => lines.join("\n"));
+  fs.writeFileSync(file, body);
+}
+
 export const ticketText = (dir, id) => {
   for (const s of ["todo", "in-progress", "in-review", "done"]) {
     const d = path.join(dir, ".factory/tickets", s);
