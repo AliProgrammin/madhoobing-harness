@@ -2,6 +2,14 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-04 16:05
+You asked for: Remove the Needs you list. Agents ask their questions in Interrogator, a question does not stop other work, and only decisions that truly need you reach you
+- An agent can ask only with one of 7 reasons, and each project has one question page of cards in Interrogator
+- The app dashboard shows a question count on each project in place of the Needs you list
+- 140 old waits became 64 cards, and 76 are closed with a reason in one list
+- No answer in 3 days means no for money, a step with no undo and a limit, and the ticket stays held for you
+- Next: you answer the cards, project by project
+
 ## 2026-12-03 11:14 - goal done
 Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: Reversed the projects column in the app: the dashboard and the old workspace layout are back, and the other features of the attention and memory goal stay
 
