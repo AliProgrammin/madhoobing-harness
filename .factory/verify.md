@@ -35,6 +35,16 @@ When a user-facing ticket is done, add or correct its entry.
 - Use it: the output lists each ticket that reached done since the last report. The reply of the agent starts with `Done:` and one line for each.
 - Traps: the first report of a project has no list. The desk of version 52 and 53 is removed.
 
+### Each question card has Yes, No and Not yet, and the answer changes the board (F128)
+- Get to it: the question page of a project with the next harness version: `./factory questions --open`.
+- Use it: a card for one action has Yes, No and Not yet, each with what occurs. A card with choices has the choices and Not yet. Yes continues the ticket. No cancels a ticket with no work, and `next` tells the agent to finish a started ticket without the step. Not yet parks the ticket: `./factory status` lists it, and `./factory ticket unpark <id>` brings the card back.
+- Traps: an agent that asks with no `--yes` and no `--option` is refused. A card from an older version shows its default and Not yet only, with no mark.
+
+### A person who is "not yet" causes no question (F129)
+- Get to it: `## People` in `.factory/project.md`, and `./factory people`.
+- Use it: `./factory people set "Beyon IT" "the domains" --state not-yet`. A wait that names Beyon IT with `--blocker` parks at once, with no card. Cards with the same blocker share one group card on the question page: Not yet for all, No for all, or one by one.
+- Traps: a blocker with the state no refuses the wait. A group answer writes the state of the blocker in `## People`.
+
 ### Needs you counts only what waits on you (B075)
 - Get to it: the Needs you list of the app, in the source build. The installed app does not have it yet.
 - Use it: a recorded question shows as a row with its default. A ticket in review shows only in a project with review gates on.

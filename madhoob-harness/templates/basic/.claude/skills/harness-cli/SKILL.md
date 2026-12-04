@@ -183,15 +183,56 @@ only for one of these 7 reasons. Give the reason with `--needs`:
 - `limit` - a stated limit or rule that you want to bend
 
 If none fits, do not ask. Decide yourself, record the decision with `./factory memory add`, and
-continue. `ask` and `ticket wait` refuse a question with no reason from the list.
+continue. `ask` and `ticket wait` refuse a question with no reason from the list. A real question
+outside the 7 reasons is rare: `--needs other --why "<why none of the 7 fits>"`. The card says
+that it is outside the 7 reasons, and `status --json` counts such cards in `questions.other`.
+
+A hand test is not a question. Make your own test account and test headless. Write what only the
+user can try in the feature map entry of the ticket in `.factory/verify.md`. The move to done
+prints "Ready to try", and `status` lists it.
 
 Only a ticket that cannot pass without the answer gets `./factory ticket wait <id> "<question> -
-default: <what you do>" --needs <reason> --tried "<what you tried>"`. `--tried` records the
-attempt in the `tried:` field of the ticket, and `status` and `next` show it with the question.
-Give 2 to 4 choices with `--option "<label> - <detail>"`, one flag for each choice. The default is
-the safe path: what you do when the user does not answer. For `money`, `no-undo` and `limit`, the
-CLI refuses a default that spends, deletes, sends, deploys or bends a rule, and no answer means no:
-you do not do it.
+default: <what you do>" --needs <reason> --tried "<what you tried>"` and its choices. `--tried`
+records the attempt in the `tried:` field of the ticket, and `status` and `next` show it with the
+question. Write each card as a grilling question: a headline, the context, 2 to 4 real choices
+each with its consequence, and the one that you recommend. The CLI refuses a question with no
+choices:
+
+- `--yes "<what occurs on yes>"` makes a yes-no card: "Yes - <yes text>", "No - <the default>" and
+  "Not yet".
+- `--option "<label> - <what it means and what it costs>"`, 2 to 4 times, makes a choice card.
+- `--recommend "<label>"` (or `--recommend yes|no`) marks the choice that you recommend. The CLI
+  marks nothing by itself, and never "Not yet".
+
+Each card with a ticket also gets "Not yet". The page has its own field for free text. The default
+is the safe path: what occurs when the user does not answer. For `money`, `no-undo` and `limit`,
+the CLI refuses a default that spends, deletes, sends, deploys or bends a rule. With no answer for
+3 days, a yes-no card and a question for these 3 reasons take their No: you do not do it. The same
+question again, with new choices, replaces the choices and keeps the time of the wait.
+
+Each answer changes the board:
+
+- Yes closes the wait. The answer is "yes: <yes text>".
+- No closes the wait. A ticket with no work (todo or blocked, no commit) is cancelled with the
+  reason. The output names each ticket that it blocks: cancel or change each one. A ticket
+  with work stays, and `next` tells you one time: finish it without that step, or cancel it. A new
+  wait on it shows the old answer. Do not ask the same thing again.
+- Not yet parks the ticket: no card, `next` skips it, and `goal done` and the stop hook do not
+  count it. `status --json` lists it under `parked`. `./factory ticket unpark <id>` (or
+  `./factory ask --unpark <n>`) brings the card back when the user asks.
+
+`./factory people` lists the people and teams of `## People` in `.factory/project.md`, and the
+lines of `## Permissions`. `./factory people set "<name>" "<what they own>" --state
+available|not-yet|no` writes a line with the date. Name the person that a question needs with
+`--blocker "<name>"`. With the state not yet, the ticket parks at once with no card. With no, the
+CLI refuses: cancel the ticket or change the design. Cards with the same blocker get one group
+card: "Not yet for all", "No for all", or one by one. A group answer sets the state of the
+blocker.
+
+A card can get old. Before the page is ready, the stop hook gives one push for each card that is
+older than 7 days. Check it against the board and the memory. Then keep it or close it. Keep it
+with `./factory ticket recheck <id> "<what you checked>"`, or with `./factory ask --recheck <n>
+"<what you checked>"` for a question with no ticket.
 
 Collect the questions, and ask them in one batch. Do all work that needs no answer first. That is
 the other tickets, and the work with no ticket that you named in your reply. A wait stops only its
@@ -497,7 +538,8 @@ commands:
 
 `add` warns from 100 index lines and always writes. The index target is 120 lines. Free a line with `supersede` for a decision
 that a new one on the same topic replaces, or with `retire` for one that is no longer true. Do
-not merge unrelated decisions to free a line.
+not merge unrelated decisions to free a line. `supersede` and `retire` print each open ticket and
+each open question that names the old decision id. Check each one, and cancel or update it.
 
 ### What to save, and what not
 

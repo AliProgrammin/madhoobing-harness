@@ -461,6 +461,34 @@ function decideBoard(input) {
     }
   };
 
+  // F129: before the page is marked ready, each card older than 7 days that no agent checked
+  // within 7 days gets one check. `questions --json` writes the page and does not mark it ready.
+  // The set of cards is kept in its own file, so the same cards push one time only.
+  const recheckPush = () => {
+    const run = spawnSync(jsRuntime(), [cli, "questions", "--json"], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    let stale = [];
+    try {
+      stale = run.status === 0 ? JSON.parse(run.stdout).stale || [] : [];
+    } catch {}
+    if (!Array.isArray(stale) || !stale.length) return null;
+    const clean = (t) => String(t ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
+    const key = stale.map((c) => c.item).sort().join(",");
+    const file = path.join(stateDir, `keep-going-recheck-${session}`);
+    try {
+      if (fs.readFileSync(file, "utf8") === key) return null;
+    } catch {}
+    fs.mkdirSync(stateDir, { recursive: true });
+    fs.writeFileSync(file, key);
+    return {
+      kind: "push",
+      reason: [
+        "These cards are older than 7 days. Before the user reads them, check each one against the board and the memory. Keep a card that still holds, or close it:",
+        ...stale.map((c) => `- ${clean(c.header)}: ${clean(c.question)}\n  keep: ${c.keep}\n  close: ${c.close}`),
+        "Then stop again.",
+      ].join("\n"),
+    };
+  };
+
   // F126: a stop whose only reason is questions that were all recorded before this turn, on a
   // page that was ready before this turn, gets one push for each set of questions. The set is
   // kept in its own file, because the said-once store is cleared on each stop with no work.
@@ -655,6 +683,8 @@ function decideBoard(input) {
     const waiting = (Array.isArray(next.waiting) ? next.waiting : []).filter((w) => !w.default);
     // F126: no work that needs no answer is left. The questions with a reason go on one page,
     // the page is marked ready, and the user reads one line. Old questions alone get one push.
+    const recheck = recheckPush();
+    if (recheck) return recheck;
     const page = questionPage();
     if (page) {
       const old = oldQuestionsPush(next, page);
