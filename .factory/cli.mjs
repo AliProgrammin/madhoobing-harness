@@ -250,7 +250,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests", "reviewed"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -2223,13 +2223,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "90";
+const VERSION = "91";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  91: "a proof file is found in each working copy and must be a real image or video, a milestone check goes stale after new work, a removed line cannot skip the ticket rules, and Later respects a session that holds a ticket",
   90: "a ticket has for whom and why and how to try it, a screenshot or a video on request, 3 first lines in each status, a milestone check, a mode for a known scope, a Later list, and a session that stopped by an error shows",
   89: "a second ask with the same text replaces its context, and a card that is written again keeps its first asking session",
   88: "each card carries a reference that comes back with the answer, an open page does not change, and typed text never approves a spend, a step with no undo or a limit",
@@ -2395,6 +2396,7 @@ function installCli(dir, keepTheirs = false) {
   fs.mkdirSync(path.join(dir, HOME), { recursive: true });
   fs.copyFileSync(fileURLToPath(import.meta.url), path.join(dir, PATHS.cli));
   fs.writeFileSync(path.join(dir, PATHS.version), VERSION + "\n");
+  markChecksFrom(dir);
   // Only the harness itself knows where it is. The copy inside a project leaves the record
   // as it found it.
   if (haveTemplates()) {
@@ -3258,68 +3260,68 @@ const SHIPPED_SKILL_FILES = new Set([
   "60ee849849a7", "63c002257ee1", "63f2c07cc42b", "644457c4c4f7", "64802d14087f", "649456714a15",
   "64b40d73626b", "64cbea818db2", "656c0e16318b", "65e5d753ceb4", "6664fe3422ff", "667d87198dcd",
   "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67a39557950a", "67bf16323a5b", "67f3ac72d9f9",
-  "68658cb949db", "695fde57b9b0", "6996198844d6", "69f75264b311", "6a729b362d2a", "6ae23a82f8d3",
-  "6b23e44a5ace", "6c382f828375", "6d5feb22da4d", "6dbd73c12d61", "6ecc6b40ff82", "6ff0b3aafe00",
-  "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c", "7293a994851b", "729b2d477965",
-  "72c1fc7b14ac", "72dfec68faf7", "72e73c57d79e", "72f8e981520f", "7322cf8dda42", "73d3d76667f7",
-  "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a",
-  "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c",
-  "7b55cdd6eda6", "7bc2f90135c7", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e",
-  "7ecc07226fa9", "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b", "83371582d4b5",
-  "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7",
-  "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2",
-  "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536",
-  "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
-  "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113",
-  "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380",
-  "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f", "905e318d3664",
-  "91e65bc7ebba", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258",
-  "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b",
-  "94309ecd136d", "945d8d523ee7", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46",
-  "96bea201747c", "98244db22d90", "98b556120a80", "98de7e524fa6", "9a3854be402a", "9a506816d87e",
-  "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8",
-  "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1",
-  "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f",
-  "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb",
-  "a146842ed93c", "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b", "a55f016c046c",
-  "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7",
-  "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51", "a9a9f6455d97",
-  "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710",
-  "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad",
-  "ad0470a25f60", "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796",
-  "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9",
-  "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce",
-  "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333",
-  "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143",
-  "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058",
-  "ba8905ab865f", "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c",
-  "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485",
-  "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bf8a03ee1541", "bffa706b760c", "c05f1e85b890",
-  "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463",
-  "c2b7c71b8436", "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb",
-  "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec",
-  "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521",
-  "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63",
-  "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5",
-  "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7",
-  "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab",
-  "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5",
-  "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc",
-  "d93db82165a1", "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45",
-  "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66",
-  "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc",
-  "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6",
-  "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28",
-  "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
-  "e76ee604d86a", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
-  "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
-  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
-  "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf",
-  "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62",
-  "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6",
-  "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6",
-  "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557",
-  "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
+  "68658cb949db", "6926fa9a882e", "695fde57b9b0", "6996198844d6", "69f75264b311", "6a729b362d2a",
+  "6ae23a82f8d3", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d", "6dbd73c12d61", "6ecc6b40ff82",
+  "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c", "7293a994851b",
+  "729b2d477965", "72c1fc7b14ac", "72dfec68faf7", "72e73c57d79e", "72f8e981520f", "7322cf8dda42",
+  "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b",
+  "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304",
+  "7b04f16b6e4c", "7b55cdd6eda6", "7bc2f90135c7", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8",
+  "7e7469ca1b7e", "7ecc07226fa9", "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b",
+  "83371582d4b5", "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22",
+  "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
+  "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b",
+  "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e",
+  "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c",
+  "8c438acaf113", "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c",
+  "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f",
+  "905e318d3664", "91e65bc7ebba", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c",
+  "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62",
+  "93f54f13767b", "94309ecd136d", "945d8d523ee7", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4",
+  "96aef9d20c46", "96bea201747c", "98244db22d90", "98b556120a80", "98de7e524fa6", "9a3854be402a",
+  "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2",
+  "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957",
+  "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b", "9ed569418edc", "9fa9e5cd55b0",
+  "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874",
+  "a13e82d8e3eb", "a146842ed93c", "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b",
+  "a55f016c046c", "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486",
+  "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51",
+  "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d",
+  "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65",
+  "accd7fc589ad", "ad0470a25f60", "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0",
+  "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70",
+  "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6",
+  "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537",
+  "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53",
+  "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb",
+  "ba6dae79b058", "ba8905ab865f", "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3",
+  "bbfb8f7c359c", "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011",
+  "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bf8a03ee1541", "bffa706b760c",
+  "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1",
+  "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f",
+  "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03",
+  "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181",
+  "c8a60eeaf521", "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168",
+  "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2",
+  "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6",
+  "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71",
+  "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad",
+  "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
+  "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2",
+  "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63",
+  "df90dba20b66", "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b",
+  "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8",
+  "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5",
+  "e488a113ac28", "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe",
+  "e748d9f91d5b", "e76ee604d86a", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db",
+  "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449",
+  "ede89555d9b0", "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845",
+  "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1",
+  "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17",
+  "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60",
+  "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43",
+  "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
+  "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -3990,8 +3992,11 @@ function wantedHosts(root, flags) {
 function setConfig(root, key, value) {
   const file = path.join(root, PATHS.config);
   const body = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\n*$/, "") : "";
-  const lines = body ? body.split("\n").filter((l) => !l.startsWith(`${key}:`)) : [];
-  const next = [...lines, `${key}: ${value}`].join("\n") + "\n";
+  // The line keeps its place, so that a second key written later does not reorder the file.
+  const lines = body ? body.split("\n") : [];
+  const at = lines.findIndex((l) => l.startsWith(`${key}:`));
+  const kept = lines.filter((l, i) => i === at || !l.startsWith(`${key}:`));
+  const next = (at < 0 ? [...kept, `${key}: ${value}`] : kept.map((l) => (l.startsWith(`${key}:`) ? `${key}: ${value}` : l))).join("\n") + "\n";
   if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === next) return false;
   if (!DRY_RUN) fs.writeFileSync(file, next);
   return true;
@@ -5833,7 +5838,7 @@ function readChanges(root) {
 }
 
 /** One line of the feed. An answer of the user reads "Answer for <item>: <answer>". */
-const changeLine = (e) => (e.kind === "check-off" ? `- ${e.behavior} (${e.date})` : e.kind === "answer" ? `- ${e.behavior}${e.question ? ` (question: ${e.question})` : ""} (${e.date})` : `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
+const changeLine = (e) => (["check-off", "warning"].includes(e.kind) ? `- ${e.behavior} (${e.date})` : e.kind === "answer" ? `- ${e.behavior}${e.question ? ` (question: ${e.question})` : ""} (${e.date})` : `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
 
 function renderChangesMd(entries) {
   const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
@@ -5841,7 +5846,7 @@ function renderChangesMd(entries) {
     ? entries.map(changeLine)
     : ["- (no changes recorded yet)"];
   // F126: an answer of the user is news for the agent, not a feature.
-  const rows = entries.filter((e) => !["answer", "check-off"].includes(e.kind)).map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
+  const rows = entries.filter((e) => !["answer", "check-off", "warning"].includes(e.kind)).map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
   return [
     "# Changes",
     "",
@@ -5919,7 +5924,7 @@ function cmdChanges(root, flags = {}) {
     : flags["mark-reported"]
       ? marked
       : entries.filter((e) => e && e.reported === false);
-  const features = entries.filter((e) => e && !["answer", "check-off"].includes(e.kind));
+  const features = entries.filter((e) => e && !["answer", "check-off", "warning"].includes(e.kind));
   const currentState = (flags.all ? features : features.slice(0, 10)).map((e) => ({
     id: e.id,
     title: e.title,
@@ -6292,6 +6297,12 @@ function moveTicket(root, ticket, status, session, takenFrom) {
       human += `\n  warning: ${body.featureMapMissing}`;
     }
 
+    // F136: the known mode replaces the review for each ticket, for this goal.
+    if (status === "done" && goalMode(root) === "known") {
+      body.knownMode = knownModeLine(ticket.milestone);
+      human += `\n  ${body.knownMode}`;
+    }
+
     // The user learns at once that a feature is ready, not at the end of the goal.
     if (status === "done") {
       const ready = syncReady(root);
@@ -6445,7 +6456,7 @@ function cmdReport(root, positional, flags) {
     ...(waste?.count ? [wasteLine(waste)] : []),
     ...syncReady(root).map(readyLine),
     // F132: each move that the ticket check let through because it was off, since the last report.
-    ...readChanges(root).entries.filter((e) => e && e.kind === "check-off" && e.reported === false).map((e) => `Warning: ${e.behavior}`),
+    ...readChanges(root).entries.filter((e) => e && ["check-off", "warning"].includes(e.kind) && e.reported === false).map((e) => `Warning: ${e.behavior}`),
   ];
   // Mark any unreported entries in .factory/changes.json as reported so the stop hook
   // knows the summary went out, and surface their behavior bullets under Done:.
@@ -6488,7 +6499,7 @@ function cmdReport(root, positional, flags) {
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, where, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   // F126: an answer of the user is in the feed for the agent. It is not work that is done.
-  const doneChanges = reportedChanges.filter((c) => !["answer", "check-off"].includes(c.kind));
+  const doneChanges = reportedChanges.filter((c) => !["answer", "check-off", "warning"].includes(c.kind));
   if (doneChanges.length) {
     human +=
       "\n\nDone:\n" +
@@ -7506,10 +7517,12 @@ function cmdGoalDone(root, positional, flags = {}) {
   }
   // F135: a complete milestone of this version in the goal holds the goal open while its check
   // fails or has not run. An older milestone gives one warning line.
-  const gates = limit ? [] : readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete).map((m) => ({ m, gate: checkGate(root, m, "goal done") })).filter((g) => g.gate);
+  const gates = readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete).map((m) => ({ m, gate: checkGate(root, m, "goal done") })).filter((g) => g.gate);
   const red = gates.filter((g) => g.gate.refuse);
-  if (red.length) fail("goal-open", `goal done is refused: ${red.map((g) => g.gate.message).join(" ")}`, { command: `${FACTORY} milestone check ${red[0].m.id}` });
-  const checkWarnings = gates.map((g) => g.gate.message);
+  if (red.length && !limit) fail("goal-open", `goal done is refused: ${red.map((g) => g.gate.message).join(" ")}`, { command: `${FACTORY} milestone check ${red[0].m.id}` });
+  // The user's words end the goal, and the report says what the check did not see.
+  for (const g of red) recordWarning(root, `${g.m.id}-check-limit`, `the goal ended on the user's words, and the milestone check of ${g.m.id} did not pass: ${g.gate.message}`);
+  const checkWarnings = gates.map((g) => (g.gate.refuse ? `the user's words end the goal, but ${g.gate.message}` : g.gate.message));
   fs.rmSync(goalAllFile(root, session), { force: true });
   fs.rmSync(path.join(root, HOME, ...GOAL_START), { force: true });
   // The proof request and the mode belong to the goal that ends here.
@@ -9186,7 +9199,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   // F136: in the known mode a normal-risk ticket needs its green checks only. The one review of
   // the milestone comes at the milestone check.
   const known = goalMode(root) === "known";
-  const knownLine = ` Known mode: a normal-risk ticket needs its green checks only, with no review for the ticket. The one review comes at ${FACTORY} milestone check ${pick.milestone || "<milestone>"}. High risk keeps its blind verification.`;
+  const knownLine = ` ${knownModeLine(pick.milestone)}`;
   const parked = waiting.length
     ? ` ${waiting.map((t) => t.id).join(" and ")} ${waiting.length === 1 ? "waits" : "wait"} on the user; ${pick.id} does not.`
     : " Nothing on this board waits on the user.";
@@ -9979,6 +9992,9 @@ function oldProofs(root, ageMs = PROOF_AGE_MS) {
   for (const file of [PATHS.memory, PATHS.memoryArchive]) if (fs.existsSync(path.join(root, file))) links.push(fs.readFileSync(path.join(root, file), "utf8"));
   const text = links.join("\n");
   const names = (p) => new RegExp(`${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`).test(text);
+  // A file named with the id of an open or done ticket is its proof, listed or not yet linked.
+  const ids = readTickets(root).filter((t) => t.status !== "cancelled").map((t) => t.id);
+  const proofOf = (name) => ids.some((id) => new RegExp(`(^|[^A-Za-z0-9])${id}(?![A-Za-z0-9])`, "i").test(name));
   const inGit = gitIn(root, "rev-parse", "--is-inside-work-tree").status === 0;
   const lsRes = inGit ? gitIn(root, "ls-files", "-z", "--", PATHS.artifacts) : { status: 0, stdout: "" };
   if (inGit && lsRes.status !== 0) return [];
@@ -9988,7 +10004,7 @@ function oldProofs(root, ageMs = PROOF_AGE_MS) {
     for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
       const r = `${rel}${e.name}`;
       if (e.isDirectory()) walk(`${r}/`, linked || names(r));
-      else if (e.isFile() && e.name !== ".gitkeep" && !/^verify-[^/]+\.json$/.test(e.name) && !linked && !text.includes(e.name) &&
+      else if (e.isFile() && e.name !== ".gitkeep" && !/^verify-[^/]+\.json$/.test(e.name) && !linked && !text.includes(e.name) && !proofOf(e.name) &&
         Date.now() - fs.lstatSync(path.join(root, r)).mtimeMs >= ageMs) found.push({ path: r, tracked: tracked.has(r) });
     }
   };
@@ -11853,7 +11869,6 @@ const GUIDE_FIX = new Map([
 const PROOF_KINDS = ["screenshot", "video"];
 const PROOF_IMAGE = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
 const PROOF_VIDEO = /\.(mp4|webm|mov|m4v|mkv)$/i;
-const NO_SCREEN = /^No screen:[ \t]*\S/m;
 
 /** The body that `ticket new` writes, with the guide text in each part. */
 function newTicketBody(typeKey) {
@@ -11919,9 +11934,109 @@ function unclearParts(root, ticket) {
     found.push({ what: "an empty How to try it", message: `"How to try it" is empty. Write a part "## How to try it": a link or a screen name, then numbered steps.` });
   }
   for (const e of readEvidence(root, ticket)) {
-    if (!fs.existsSync(path.join(root, e.path))) found.push({ what: `the lost proof file ${e.path}`, message: `the proof file ${e.path} is not on the disk. Put the file there, or remove its line from "## Evidence".` });
+    if (!insideRoot(e.path)) found.push({ what: `the proof file ${e.path} outside the project`, message: `the proof file ${e.path} is outside the project. Copy it into ${PATHS.artifacts} and list that path in "## Evidence".` });
+    else if (!locateFile(root, e.path)) found.push({ what: `the lost proof file ${e.path}`, message: `the proof file ${e.path} is not on the disk, in this checkout or in another checkout of the repository. Put the file there, or remove its line from "## Evidence".` });
   }
   return found;
+}
+
+// ─────────────────────────────────────────── which items the checks hold (fix round 1)
+
+// `made:` is information, not the gate: an agent can delete the line. factory create, init and
+// update write one mark in .factory/config, one time: the highest id of each letter at that moment.
+// A ticket or a milestone with a higher id is new, with or without `made:`. A project with no mark
+// (updated by an older path) trusts `made:` alone.
+const CHECKS_FROM = "checks-from";
+
+function markChecksFrom(dir) {
+  if (DRY_RUN || readConfig(dir)[CHECKS_FROM]) return;
+  const top = { F: 0, B: 0, C: 0, M: 0 };
+  const ids = [...readTickets(dir).map((t) => t.id), ...archivedTicketIds(dir), ...readMilestones(dir).map((m) => m.id)];
+  for (const id of ids) {
+    const m = String(id).match(/^([FBCM])(\d+)$/i);
+    if (m) top[m[1].toUpperCase()] = Math.max(top[m[1].toUpperCase()], Number(m[2]));
+  }
+  setConfig(dir, CHECKS_FROM, `F${String(top.F).padStart(3, "0")} B${String(top.B).padStart(3, "0")} C${String(top.C).padStart(3, "0")} M${top.M}`);
+}
+
+/** True when the checks hold this ticket or milestone: it has `made:`, or its id is above the mark. */
+function isNewItem(root, item) {
+  if (item.made) return true;
+  const raw = readConfig(root)[CHECKS_FROM];
+  const m = String(item.id || "").match(/^([A-Z])(\d+)$/i);
+  if (!raw || !m) return false;
+  const mark = new RegExp(`\\b${m[1].toUpperCase()}(\\d+)\\b`, "i").exec(raw);
+  return Number(m[2]) > (mark ? Number(mark[1]) : 0);
+}
+
+// ─────────────────────────────────────────── where a proof file is (fix round 1)
+
+/** A path relative to the project root that stays inside it. */
+const insideRoot = (rel) => {
+  const r = path.posix.normalize(String(rel || "").replace(/\\/g, "/"));
+  return Boolean(r) && !path.isAbsolute(r) && r !== ".." && !r.startsWith("../");
+};
+
+// Git ignores the images and videos under .factory/, so a proof file lives in the checkout that
+// made it. Each other checkout of the repository counts: the main one and every worktree.
+const CHECKOUTS = new Map();
+function checkouts(root) {
+  if (CHECKOUTS.has(root)) return CHECKOUTS.get(root);
+  const list = [root];
+  const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", timeout: 5_000 });
+  const prefix = git("rev-parse", "--show-prefix");
+  const trees = git("worktree", "list", "--porcelain");
+  if (prefix.status === 0 && trees.status === 0) {
+    for (const line of trees.stdout.split("\n")) {
+      const m = line.match(/^worktree (.+)$/);
+      if (m) list.push(path.join(m[1], prefix.stdout.trim()));
+    }
+  }
+  const seen = new Set();
+  const out = list.filter((dir) => {
+    let key = dir;
+    try {
+      key = fs.realpathSync(dir);
+    } catch {
+      return false;
+    }
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  CHECKOUTS.set(root, out);
+  return out;
+}
+
+/** The checkout that holds a proof file, or null. */
+function locateFile(root, rel) {
+  if (!insideRoot(rel)) return null;
+  return checkouts(root).find((dir) => {
+    try {
+      return fs.statSync(path.join(dir, rel)).isFile();
+    } catch {
+      return false;
+    }
+  }) || null;
+}
+
+/** image, video, empty or other, from the first bytes of a file. */
+function contentKind(file) {
+  let head;
+  try {
+    const fd = fs.openSync(file, "r");
+    head = Buffer.alloc(16);
+    const n = fs.readSync(fd, head, 0, 16, 0);
+    fs.closeSync(fd);
+    head = head.subarray(0, n);
+  } catch {
+    return "other";
+  }
+  if (!head.length) return "empty";
+  const at = (i, s) => head.subarray(i, i + s.length).toString("latin1") === s;
+  if (at(0, "\x89PNG") || (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) || at(0, "GIF8") || (at(0, "RIFF") && at(8, "WEBP"))) return "image";
+  if ((head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) || ["ftyp", "moov", "mdat", "wide", "free"].some((box) => at(4, box))) return "video";
+  return "other";
 }
 
 /** What is missing, said once for each kind: "guide text in Goal, Done when; an empty How to try it". */
@@ -11940,27 +12055,46 @@ function recordCheckOff(root, ticket, missing) {
   return behavior;
 }
 
+/** A warning for the user in the changes log, which the report shows: a goal that ended on the
+ *  user's words while a milestone check was red or missing. The caller holds no lock. */
+function recordWarning(root, id, behavior) {
+  withBoardLock(root, () => {
+    const data = readChanges(root);
+    data.entries = [{ id, kind: "warning", title: "", behavior: redact(root, behavior), where: "not live yet", status: "built", date: today(), at: new Date().toISOString(), reported: false, session: "" }, ...data.entries.filter((e) => e?.id !== id)];
+    writeChanges(root, data);
+  });
+}
+
 /** The moves with the ticket check off since the last report. */
 const checksOffCount = (root) => readChanges(root).entries.filter((e) => e && e.kind === "check-off" && e.reported === false).length;
 
 /** The image and video files that prove a ticket: its evidence, and the artifacts that carry its id. */
 function proofFiles(root, ticket) {
-  const listed = readEvidence(root, ticket);
+  const listed = readEvidence(root, ticket).filter((e) => insideRoot(e.path));
   const named = artifactsNaming(root, ticket.id).filter((rel) => !listed.some((e) => e.path === rel)).map((rel) => ({ path: rel, note: "" }));
-  return [...listed, ...named].map((e) => ({
-    path: e.path,
-    kind: PROOF_IMAGE.test(e.path) ? "image" : PROOF_VIDEO.test(e.path) ? "video" : "other",
-    exists: fs.existsSync(path.join(root, e.path)),
-    shows: e.note || "",
-  }));
+  return [...listed, ...named].map((e) => {
+    const where = locateFile(root, e.path);
+    const content = where ? contentKind(path.join(where, e.path)) : "";
+    return {
+      path: e.path,
+      // The first bytes decide; a file that is not on the disk keeps the kind of its name.
+      kind: where ? (["image", "video"].includes(content) ? content : "other") : PROOF_IMAGE.test(e.path) ? "image" : PROOF_VIDEO.test(e.path) ? "video" : "other",
+      exists: Boolean(where),
+      shows: e.note || "",
+      ...(where && where !== root ? { checkout: where } : {}),
+    };
+  });
 }
+
+/** "No screen: <why>" counts with a reason of one word or more, outside an HTML comment. */
+const saysNoScreen = (text) => /^No screen:[ \t]*[^\n]*[A-Za-z]{3}/m.test(text.replace(/<!--[\s\S]*?-->/g, ""));
 
 /** F133: why a ticket with a proof request cannot move to done yet, or "". */
 function proofMissing(root, ticket) {
-  if (!ticket.proof || NO_SCREEN.test(ticketText(root, ticket))) return "";
+  if (!ticket.proof || saysNoScreen(ticketText(root, ticket))) return "";
   const kind = ticket.proof === "video" ? "video" : "image";
   if (proofFiles(root, ticket).some((f) => f.exists && f.kind === kind)) return "";
-  return `the user asked for a ${ticket.proof} of this ticket, and no ${kind} file of it is on the disk. ` +
+  return `the user asked for a ${ticket.proof} of this ticket, and no ${kind} file of it is on the disk: the first bytes of the file must be those of ${kind === "video" ? "an mp4, mov or webm video" : "a png, jpg, gif or webp image"}, inside the project, in this checkout or another checkout of the repository. ` +
     `Record one with the steps of "How to try it" (the browser-qa skill), then ${FACTORY} ticket evidence ${ticket.id} <path> "<what it shows, and on which environment>". ` +
     `A ticket with no screen says so in one line of the ticket: "No screen: <why>".`;
 }
@@ -11975,15 +12109,18 @@ function ownerCheck(root, ticket, status) {
   const off = process.env.FACTORY_TICKET_CHECK === "off";
   const unclear = unclearParts(root, ticket);
   const proof = status === "done" ? proofMissing(root, ticket) : "";
-  if (off && ticket.made && unclear.length) {
+  const fresh = isNewItem(root, ticket);
+  // A proof file that git ignores can be in another checkout of the repository: say where.
+  const elsewhere = proofFiles(root, ticket).filter((f) => f.checkout).map((f) => `the proof file ${f.path} is in the checkout ${f.checkout}, not in this one.`);
+  if (off && fresh && unclear.length) {
     if (proof) fail("ticket-unclear", `${ticket.id} cannot move to ${status}: ${proof} Then run the move again.`, { command: `${FACTORY} show ${ticket.id} --short` });
-    return [`${recordCheckOff(root, ticket, missingWords(unclear))}. The user reads this line in the report.`];
+    return [`${recordCheckOff(root, ticket, missingWords(unclear))}. The user reads this line in the report.`, ...elsewhere];
   }
-  const refused = [...(ticket.made ? unclear.map((u) => u.message) : []), ...(proof ? [proof] : [])];
+  const refused = [...(fresh ? unclear.map((u) => u.message) : []), ...(proof ? [proof] : [])];
   if (refused.length) {
     fail("ticket-unclear", `${ticket.id} cannot move to ${status}: ${refused.join(" ")} Then run the move again.`, { command: `${FACTORY} show ${ticket.id} --short` });
   }
-  return ticket.made || off ? [] : unclear.map((u) => `${ticket.id} is an old ticket, so it moves. ${u.message}`);
+  return [...(fresh || off ? [] : unclear.map((u) => `${ticket.id} is an old ticket, so it moves. ${u.message}`)), ...elsewhere];
 }
 
 // A title in product words says what a person can do. A file name, a code or an id says nothing
@@ -12090,6 +12227,11 @@ function writeGoalState(root, patch) {
 /** steps or known. A project with no recorded mode works in steps. */
 const goalMode = (root) => (readGoalState(root).mode === "known" ? "known" : "steps");
 
+/** The one line that next and done say in the known mode. The agreement names a review for each
+ *  normal-risk ticket, and it cannot change: this line replaces that review for this goal. */
+const knownModeLine = (milestone) =>
+  `Known mode: a normal-risk ticket needs its green checks only. For this goal, this replaces the review for each ticket that the agreement names. The one review comes at ${FACTORY} milestone check ${milestone || "<milestone>"}. High risk keeps its blind verification.`;
+
 /** factory goal proof screenshot|video|none: each open ticket of the goal with a screen, and each
  *  ticket that ticket new writes in this goal. */
 function cmdGoalProof(root, positional) {
@@ -12102,7 +12244,7 @@ function cmdGoalProof(root, positional) {
     const set = [];
     const noScreen = [];
     for (const t of open) {
-      if (NO_SCREEN.test(ticketText(root, t))) {
+      if (saysNoScreen(ticketText(root, t))) {
         noScreen.push(t.id);
         continue;
       }
@@ -12203,13 +12345,18 @@ function cmdAccess(root, positional) {
 
 /** The 3 first lines of status and report: finished or not, where to open it, what is left. */
 function whereStanding(root, tickets) {
-  const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status) && t.owner === AGENT_OWNER && !t.later && !t.parked);
+  // Work in progress is never "not for now": a Later or parked mark does not hide it.
+  const running = (t) => t.status === "in-progress" || t.status === "in-review";
+  const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status) && t.owner === AGENT_OWNER && (running(t) || (!t.later && !t.parked)));
+  // A ticket that a person owns is work left too: it waits for the user or the team.
+  const theirs = tickets.filter((t) => OPEN_STATUSES.includes(t.status) && t.owner !== AGENT_OWNER);
   const waits = open.filter((t) => t.waitingOn);
   const brief = readBrief(root);
   const lines = brief ? briefCoverage(brief, tickets, root) : null;
   const linesTotal = lines ? lines.length : null;
   const linesWork = lines ? lines.filter((l) => l.done > 0 && l.done === l.tickets).length : null;
-  const finished = !open.length && (linesTotal === null || linesWork === linesTotal);
+  const finished = !open.length && !theirs.length && (linesTotal === null || linesWork === linesTotal);
+  const forYou = `${plural(theirs.length, "ticket")} ${theirs.length === 1 ? "waits" : "wait"} for you: ${theirs.slice(0, 3).map((t) => `${t.title || t.id} (${t.owner})`).join("; ")}${theirs.length > 3 ? `; and ${theirs.length - 3} more` : ""}.`;
   const milestones = readMilestones(root);
   const active = milestones.filter((m) => open.some((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase()));
   const last = [...milestones].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).pop();
@@ -12218,16 +12365,19 @@ function whereStanding(root, tickets) {
   const names = open.slice(0, 3).map((t) => t.title || t.id).join("; ");
   const left = finished
     ? "Nothing is left."
-    : (open.length ? `${plural(open.length, "open ticket")}${waits.length ? `, ${waits.length} ${waits.length === 1 ? "waits" : "wait"} on the user` : ""}: ${names}${open.length > 3 ? `; and ${open.length - 3} more` : ""}.` : "") +
-      (noTicket ? `${open.length ? " " : ""}${plural(noTicket, "line")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "") ||
-      `${linesTotal - linesWork} of ${linesTotal} lines of the brief do not work yet.`;
+    : [
+        open.length ? `${plural(open.length, "open ticket")}${waits.length ? `, ${waits.length} ${waits.length === 1 ? "waits" : "wait"} on the user` : ""}: ${names}${open.length > 3 ? `; and ${open.length - 3} more` : ""}.` : "",
+        theirs.length ? forYou : "",
+        noTicket ? `${plural(noTicket, "line")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "",
+      ].filter(Boolean).join(" ") || `${linesTotal - linesWork} of ${linesTotal} lines of the brief do not work yet.`;
   const expired = accessList(root).filter((l) => l.state === "expired").map((l) => l.name);
-  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired };
+  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length };
 }
 
 function whereLines(where) {
+  const state = where.finished ? "yes" : !where.agentOpen && where.forYou ? `no - ${plural(where.forYou, "ticket")} ${where.forYou === 1 ? "waits" : "wait"} for you` : "no";
   return [
-    `Finished: ${where.finished ? "yes" : "no"}${where.linesTotal !== null ? ` - ${where.linesWork} of ${where.linesTotal} lines of the brief work` : ""}${where.goal ? `. Goal: ${where.goal}` : ""}`,
+    `Finished: ${state}${where.linesTotal !== null ? ` - ${where.linesWork} of ${where.linesTotal} lines of the brief work` : ""}${where.goal ? `. Goal: ${where.goal}` : ""}`,
     `Open it: ${where.open.length ? where.open.map((o) => `${o.env} ${o.url}`).join(", ") : `no address yet - write it under "## Where to open it" in ${PROJECT_RULES}`}`,
     `Left: ${where.left}${where.expired.length ? ` Expired login: ${where.expired.join(", ")} - renew it before you leave.` : ""}`,
   ];
@@ -12236,7 +12386,7 @@ function whereLines(where) {
 // ─────────────────────────────────────────── Later: work that is not for now (F137)
 
 /** factory ticket later <id> "<why>" */
-function cmdTicketLater(root, positional) {
+function cmdTicketLater(root, positional, flags = {}) {
   const [id, ...rest] = positional;
   const why = oneLine(rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
   if (!id || !why) fail("bad-args", `${FACTORY} ticket later <id> "<why it is not for now>"`, { command: "factory help ticket" });
@@ -12244,6 +12394,9 @@ function cmdTicketLater(root, positional) {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (!OPEN_STATUSES.includes(ticket.status)) fail("not-open", `${ticket.id} is in ${ticket.status}: only open work can wait for later`);
+    // The hold of a live session counts as for a move: --take takes it on purpose.
+    const from = guardHeld(root, ticket, flags);
+    if (from) noteTaken(root, from, ticket.id, `${callerOf(flags) || "a person"} (put in Later)`);
     const since = ticket.later || new Date(attentionNow()).toISOString();
     setField(root, ticket, "later", since);
     setField(root, ticket, "later-why", redact(root, why));
@@ -12255,13 +12408,14 @@ function cmdTicketLater(root, positional) {
 }
 
 /** factory ticket now <id> */
-function cmdTicketNow(root, positional) {
+function cmdTicketNow(root, positional, flags = {}) {
   const [id] = positional;
   if (!id) fail("bad-args", `${FACTORY} ticket now <id>`, { command: "factory help ticket" });
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (!ticket.later) fail("not-later", `${ticket.id} is not in Later`, { command: `${FACTORY} status` });
+    guardHeld(root, ticket, flags);
     dropFields(root, ticket, (key) => key === "later" || key === "later-why");
     out({ status: "ok", command: "ticket now", item: ticket.id, path: ticket.path }, `${ticket.id} is work of now again: next can give it`);
   });
@@ -12269,13 +12423,15 @@ function cmdTicketNow(root, positional) {
 
 /** The Later list of status: the Later tickets, then the parked tickets and questions. */
 function laterList(root, tickets) {
+  // A ticket shows one time: a parked ticket with a Later mark is parked, with its Later reason.
   const later = tickets
-    .filter((t) => OPEN_STATUSES.includes(t.status) && t.later)
+    .filter((t) => OPEN_STATUSES.includes(t.status) && t.later && !t.parked)
     .map((t) => ({ item: t.id, title: t.title, why: t.laterWhy, since: t.later, kind: "later", question: null, blocker: null }));
+  const laterWhy = new Map(tickets.filter((t) => t.later).map((t) => [t.id, t.laterWhy]));
   const parked = parkedList(root).map((p) => ({
     item: p.item,
     title: p.title,
-    why: p.blocker ? `${p.blocker} is not available yet` : "the user said not yet",
+    why: laterWhy.get(p.item) || (p.blocker ? `${p.blocker} is not available yet` : "the user said not yet"),
     since: p.since,
     kind: "parked",
     question: p.question,
@@ -12338,8 +12494,9 @@ function stalledSessions(root, tickets) {
     if (age === null || age < STALLED_MS) continue;
     const lastLife = Date.now() - age;
     const stop = lastAllowedStop(root, session);
-    // The stop check runs after the last command of the turn, so a normal stop is at or after it.
-    if (stop !== null && stop >= lastLife - 2_000) continue;
+    // The stop check runs after the last command of the turn, so a normal stop is at or after it. A
+    // parallel stop hook can write a heartbeat a few seconds after the mark: 30 seconds of slack.
+    if (stop !== null && stop >= lastLife - 30_000) continue;
     const host = ids.map((id) => readClaim(root, id)?.host).find((h) => h && h !== "unknown") || "unknown";
     found.push({ session, host, since: new Date(lastLife).toISOString(), minutes: Math.floor(age / 60_000), tickets: ids });
   }
@@ -12353,6 +12510,7 @@ function stalledSessions(root, tickets) {
 const CHECK_PART = "Milestone check";
 const DELETE_PART = "Code to delete";
 const NO_TESTS_PART = "No tests";
+const REVIEW_PART = "Review";
 const CHECK_LIMIT_MINUTES = 30;
 
 /** The command after "- Tests:" under "## Checks" of the project rules, or "". */
@@ -12365,21 +12523,57 @@ function testCommand(root) {
   return /^<.*>$/.test(command) ? "" : command;
 }
 
-/** The last recorded check of a milestone: { at, state }, or null. */
+/** The last recorded check of a milestone: { at, state, covered, head }, or null. */
 function lastMilestoneCheck(root, milestone) {
   const lines = readSection(root, milestone, CHECK_PART);
-  const m = (lines[lines.length - 1] || "").match(/^- (\S+) (passed|failed|timed out):/);
-  return m ? { at: m[1], state: m[2] } : null;
+  const line = lines[lines.length - 1] || "";
+  const m = line.match(/^- (\S+) (passed|failed|timed out):/);
+  const cover = line.match(/; covered: (.*?); head (\S+)$/);
+  return m ? { at: m[1], state: m[2], covered: cover ? cover[1] : null, head: cover ? cover[2] : null } : null;
 }
 
-/** What the milestone check says to fold and goal done: null when the last check passed. A
- *  milestone that this version made is refused; an older milestone gets one warning line, so the
- *  projects with milestones in flight keep working. */
+/** What a check covers: each ticket of the milestone with its status, and the commit of HEAD. */
+function checkCoverage(root, milestone) {
+  const covered = readTickets(root)
+    .filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase())
+    .map((t) => `${t.id} ${t.status}`)
+    .sort()
+    .join(", ") || "no ticket";
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", timeout: 5_000 });
+  return { covered, head: head.status === 0 ? head.stdout.trim() : "none" };
+}
+
+/** Why a passed check no longer covers the milestone, or "". A board commit does not count: only
+ *  a commit that changes the product outside .factory/. */
+function staleCheck(root, milestone, check) {
+  if (!check.covered) return "it was recorded by an older version, with no record of what it covered";
+  const now = checkCoverage(root, milestone);
+  const before = new Map(check.covered.split(", ").map((x) => x.split(" ")));
+  const changed = now.covered.split(", ").filter((x) => x !== "no ticket").flatMap((x) => {
+    const [id, status] = x.split(" ");
+    if (!before.has(id)) return [`${id} joined the milestone`];
+    return before.get(id) !== status ? [`${id} moved from ${before.get(id)} to ${status}`] : [];
+  });
+  if (check.head !== "none" && now.head !== check.head) {
+    const r = spawnSync("git", ["rev-list", "--count", `${check.head}..HEAD`, "--", ".", `:(exclude)${HOME}`], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    const n = r.status === 0 ? Number(r.stdout.trim()) : NaN;
+    if (!Number.isFinite(n)) changed.push(`the commit ${check.head.slice(0, 7)} of the check is not in the history`);
+    else if (n > 0) changed.push(`${plural(n, "commit")} changed the product after the check`);
+  }
+  return changed.join(", ");
+}
+
+/** What the milestone check says to fold and goal done: null when the last check passed and still
+ *  covers the milestone. A milestone that the checks hold is refused; an older milestone gets one
+ *  warning line, so the projects with milestones in flight keep working. */
 function checkGate(root, milestone, what) {
   const check = lastMilestoneCheck(root, milestone);
-  if (check?.state === "passed") return null;
-  const state = check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run";
-  return milestone.made
+  const stale = check?.state === "passed" ? staleCheck(root, milestone, check) : "";
+  if (check?.state === "passed" && !stale) return null;
+  const state = stale
+    ? `its last milestone check passed (${check.at}), but ${stale}: run it again`
+    : check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run";
+  return isNewItem(root, milestone)
     ? { refuse: true, message: `${milestone.id} cannot ${what === "fold" ? "fold" : "close the goal"}: ${state}. Run ${FACTORY} milestone check ${milestone.id}, and fix what it lists.` }
     : { refuse: false, message: `${milestone.id} is an old milestone, so ${what} goes on, but ${state}. Run it: ${FACTORY} milestone check ${milestone.id}.` };
 }
@@ -12453,6 +12647,14 @@ async function cmdMilestoneCheck(root, positional, flags) {
     if (!why) fail("bad-args", `say why the project has no tests: ${FACTORY} milestone check ${milestone.id} --no-tests "<why>"`);
     withBoardLock(root, () => setSection(root, milestone, NO_TESTS_PART, [`- ${today()} ${why}`]));
   }
+  // F136: in the known mode the check holds the one review of the milestone. The agent records it.
+  if (flags.reviewed !== undefined) {
+    const said = redact(root, oneLine(String(flags.reviewed), "the review").replace(/\s+/g, " ").trim());
+    if (said.split(" ").filter(Boolean).length < 5) fail("bad-args", `say what you reviewed and what you found, in 5 words or more: ${FACTORY} milestone check ${milestone.id} --reviewed "<what you reviewed and what you found>"`);
+    withBoardLock(root, () => setSection(root, milestone, REVIEW_PART, [...readSection(root, milestone, REVIEW_PART), `- ${today()} ${said}`]));
+  }
+  const reviews = readSection(root, milestone, REVIEW_PART).map((l) => l.replace(/^- /, ""));
+  const fresh = isNewItem(root, milestone);
   const noTests = (readSection(root, milestone, NO_TESTS_PART).pop() || "").replace(/^- (\d{4}-\d{2}-\d{2} )?/, "");
   let tests = { command, state: noTests ? "skipped" : "none", exitCode: null, durationMs: 0, tail: "", ...(noTests ? { reason: noTests } : {}) };
   if (command) {
@@ -12465,9 +12667,11 @@ async function cmdMilestoneCheck(root, positional, flags) {
   const gaps = briefGaps(root, milestone, readTickets(root));
   // The suite part holds the check when it failed, or when a milestone of this version has no
   // test command and no recorded reason.
-  const suiteHolds = tests.state === "failed" || (tests.state === "none" && Boolean(milestone.made));
-  const result = tests.state === "timed out" ? "timed out" : suiteHolds || gaps.length ? "failed" : "passed";
+  const suiteHolds = tests.state === "failed" || (tests.state === "none" && fresh);
   const mode = goalMode(root);
+  const reviewMissing = mode === "known" && !reviews.length;
+  const result = tests.state === "timed out" ? "timed out" : suiteHolds || gaps.length || reviewMissing ? "failed" : "passed";
+  const coverage = checkCoverage(root, milestone);
 
   const stamp = new Date().toISOString();
   const testWords = command
@@ -12476,7 +12680,7 @@ async function cmdMilestoneCheck(root, positional, flags) {
   const gapWords = gaps.length ? `${plural(gaps.length, "brief line")} open: ${gaps.map((g) => `${g.line} ${g.why}`).join(", ")}` : "brief lines ok";
   withBoardLock(root, () => {
     const kept = readSection(root, milestone, CHECK_PART).slice(-4);
-    setSection(root, milestone, CHECK_PART, [...kept, `- ${stamp} ${result}: ${testWords}; ${gapWords}`]);
+    setSection(root, milestone, CHECK_PART, [...kept, `- ${stamp} ${result}: ${testWords}; ${gapWords}${reviewMissing ? "; the review is not recorded" : ""}; covered: ${coverage.covered}; head ${coverage.head}`]);
   });
 
   const lines = [`${milestone.id}  milestone check ${result}`];
@@ -12490,9 +12694,11 @@ async function cmdMilestoneCheck(root, positional, flags) {
   }
   for (const g of gaps) lines.push(`  ${g.line} ${g.text} - ${g.why}`);
   if (gaps.length) lines.push(`  each line of the brief needs a done ticket with proof: ${FACTORY} ticket checks <id> "<command>" or ${FACTORY} ticket evidence <id> <path>`);
-  const review = mode === "known"
-    ? `Known mode: this is the one review of ${milestone.id}. Review its work now against the "Done when" lists of its tickets: your own structured review or one second agent. High risk keeps its blind verification.`
-    : "";
+  const review = mode !== "known"
+    ? ""
+    : reviewMissing
+      ? `Known mode: this is the one review of ${milestone.id}, and the check does not pass until you record it. Review its work now against the "Done when" lists of its tickets: your own structured review or one second agent. High risk keeps its blind verification. Then: ${FACTORY} milestone check ${milestone.id} --reviewed "<what you reviewed and what you found>"`
+      : `Known mode: the review of ${milestone.id} is recorded: ${reviews[reviews.length - 1]}`;
   if (review) lines.push(`  ${review}`);
   const ask = deleted.length
     ? ""
@@ -12500,7 +12706,7 @@ async function cmdMilestoneCheck(root, positional, flags) {
   if (ask) lines.push(`  ${ask}`);
   lines.push(result === "passed"
     ? `  ${milestone.id} can fold: ${FACTORY} milestone fold ${milestone.id}`
-    : milestone.made ? `  ${milestone.id} cannot fold while the check fails.` : `  ${milestone.id} is an old milestone: fold goes on with a warning, but fix what the check lists.`);
+    : fresh ? `  ${milestone.id} cannot fold while the check fails.` : `  ${milestone.id} is an old milestone: fold goes on with a warning, but fix what the check lists.`);
 
   out(
     {
@@ -12511,7 +12717,9 @@ async function cmdMilestoneCheck(root, positional, flags) {
       tests,
       brief: gaps,
       mode,
-      ...(review ? { review } : {}),
+      covered: coverage.covered,
+      head: coverage.head,
+      ...(review ? { review, reviewed: reviews } : {}),
       ...(ask ? { deleteQuestion: ask } : { deleted: deleted.map((l) => l.replace(/^- /, "")) }),
       path: milestone.path,
     },
@@ -12555,6 +12763,12 @@ function cmdMilestoneBudget(root, positional) {
     const m = readMilestones(root).find((x) => x.id.toUpperCase() === String(id).toUpperCase());
     if (!m) fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
     setField(root, m, "budget", none ? "" : String(given).trim());
+    // A budget set after work started: its clock starts now, not at a start it never saw.
+    const begun = readTickets(root).some((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase() && ["in-progress", "in-review", "done"].includes(t.status));
+    if (!none && !m.started && begun) {
+      m.started = new Date(attentionNow()).toISOString();
+      setField(root, m, "started", m.started);
+    }
     out(
       { status: "ok", command: "milestone budget", item: m.id, budget: none ? "" : String(given).trim(), started: m.started || null, path: m.path },
       none ? `${m.id} has no budget` : `${m.id} has a budget of ${String(given).trim()}. The clock starts at its first ticket in progress${m.started ? ` (it started ${m.started})` : ""}. When the work passes it, next says to record the rest and move to the next scope.`,
@@ -14699,9 +14913,9 @@ HELP.ticket.detail +=
 HELP.goal.usage += "\nfactory goal proof screenshot|video|none\nfactory goal mode known|steps";
 HELP.goal.detail +=
   " proof sets the proof request on each open ticket of the goal that has no line \"No screen: <why>\", and ticket new writes it on each new ticket of the goal; none clears it. mode records how the goal builds: steps (the default) or known, one plan with no stop between scopes. In the known mode, next and the move texts say that a normal-risk ticket needs its green checks only, and the one review comes at milestone check. status --json returns mode. The proof request and the mode live in .factory/state/goal.json, and goal done clears them. goal done is also refused while a complete milestone of the goal, made by this version (made: in its file), has a milestone check that failed, timed out or did not run; an older milestone gives one warning line.";
-HELP.milestone.usage += '\nfactory milestone check <id> [--limit <minutes>] [--no-tests "<why>"] | --answer "<what code you deleted, or nothing and why>"\nfactory milestone budget <id> <time>|none';
+HELP.milestone.usage += '\nfactory milestone check <id> [--limit <minutes>] [--no-tests "<why>"] [--reviewed "<what you reviewed and what you found>"] | --answer "<what code you deleted, or nothing and why>"\nfactory milestone budget <id> <time>|none';
 HELP.milestone.detail +=
-  " check runs the command after \"- Tests:\" under \"## Checks\" of .factory/project.md as a heavy check, with a time limit of 30 minutes (--limit sets it), and lists each line of the brief that the milestone serves with no done ticket, or with no done ticket that has proof. The result is passed, failed or timed out: a run that hits its limit says timed out, not failed. With no test command, the check says so; a milestone made by this version fails until the project rules have a test command or --no-tests \"<why>\" records the reason in \"## No tests\" of the milestone file, which the output shows each time. An older milestone is not held for it. The result goes to the part \"## Milestone check\" of the milestone file, and the command exits 1 unless it passed. A red test can stay only on the list of known red checks of the project rules, and the test command skips it. milestone new writes made: <version>. fold refuses such a milestone until the last check passed; an older milestone folds with one warning line. The check asks one time what code can be deleted; --answer records the answer in \"## Code to delete\". In the known mode it holds the one review of the milestone. budget sets the time budget of a scope (4h, 90m, 1.5d): its clock starts at the first ticket in progress (started:), and when the work passes it, next says to record the rest with ticket later and move to the next scope.";
+  " check runs the command after \"- Tests:\" under \"## Checks\" of .factory/project.md as a heavy check, with a time limit of 30 minutes (--limit sets it), and lists each line of the brief that the milestone serves with no done ticket, or with no done ticket that has proof. The result is passed, failed or timed out: a run that hits its limit says timed out, not failed. With no test command, the check says so; a milestone made by this version fails until the project rules have a test command or --no-tests \"<why>\" records the reason in \"## No tests\" of the milestone file, which the output shows each time. An older milestone is not held for it. The result goes to the part \"## Milestone check\" of the milestone file, and the command exits 1 unless it passed. A red test can stay only on the list of known red checks of the project rules, and the test command skips it. milestone new writes made: <version>. fold refuses such a milestone until the last check passed; an older milestone folds with one warning line. The check asks one time what code can be deleted; --answer records the answer in \"## Code to delete\". In the known mode it holds the one review of the milestone: it does not pass until --reviewed \"<what you reviewed and what you found>\" (5 words or more) records it in \"## Review\". Each check records what it covered: the tickets of the milestone with their status, and the commit of HEAD. fold and goal done need a new check when a ticket joins or changes status, or when a commit outside .factory/ lands after it. A milestone above the checks-from mark of .factory/config, which create, init and update write one time, is new with or without made:. budget sets the time budget of a scope (4h, 90m, 1.5d): its clock starts at the first ticket in progress (started:), or at the time it is set when work started before, and when the work passes it, next says to record the rest with ticket later and move to the next scope.";
 HELP.status.detail +=
   " M27: status starts with 3 lines: finished or not (with the lines of the brief that work), where to open it (the lines of \"## Where to open it\" in .factory/project.md, \"- <environment>: <url>\"), and what is left, with each expired login. --json returns where: { finished, goal, linesWork, linesTotal, open: [{ env, url }], left, expired }, access: [{ name, state, checked }], mode (steps or known), later: [{ item, title, why, since, kind: later|parked, question, blocker }] and stalled: [{ session, host, since, minutes, tickets }] and checksOff, the moves since the last report that the ticket check let through while it was off; each one is a warning line in the move, a line in the changes log and a warning in the report. A session is stalled when it holds a ticket in progress, has no sign of life for 10 minutes or more, and its last turn did not end with an allowed stop of the stop check, which records each allowed stop. report starts with the same 3 lines.";
 HELP.review.detail += " When the user sends the page, the last line of the output is \"The user sent the page. Read the answers above and continue.\" (not with --json), and .factory/state/answered.json gets { at, kind: plan or questions, title, file, session }. Start the command as a background job of your host with a time limit, never in a detached shell, so the end of the command wakes the session.";
@@ -14909,8 +15123,8 @@ function main(argv) {
       if (sub === "checks") return cmdTicketChecks(root, positional, flags);
       if (sub === "evidence") return cmdEvidence(root, "ticket", positional);
       if (sub === "proof") return cmdTicketProof(root, positional);
-      if (sub === "later") return cmdTicketLater(root, positional);
-      if (sub === "now") return cmdTicketNow(root, positional);
+      if (sub === "later") return cmdTicketLater(root, positional, flags);
+      if (sub === "now") return cmdTicketNow(root, positional, flags);
       return fail("bad-args", "ticket takes: new, move, done, release, own, wait, unpark, recheck, block, serves, touches, checks, evidence, proof, later, now, list, show", { command: "factory help ticket" });
     }
     case "milestone": {

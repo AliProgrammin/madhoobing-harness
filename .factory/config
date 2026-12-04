@@ -1,1 +1,2 @@
 hosts: claude, codex, cursor, opencode
+checks-from: F140 B085 C050 M27
