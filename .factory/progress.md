@@ -2,6 +2,17 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-04 22:29 - goal done
+Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: The first dream run is built: clear tickets, proof on request, 3 first lines, Later, a stopped session shows, the known mode. Harness version 91 in 10 projects and in the app.
+
+## 2026-12-04 22:29
+Finished: no. Goal: M15 Agents check repo claims and prove ready; M22 A smaller harness that keeps projects clean, and the last editor parts; M24 Your attention first: a home for what waits on you, and a memory that stays small; M26 Fewer questions: the harness learns the usual answers before the build, and each answer changes the board; M4 The software factory, phase 1
+Open it: no address yet - write it under "## Where to open it" in .factory/project.md
+Left: 19 open tickets, 7 wait on the user: The memory folder of a project can hold 2 or more entry files with one id, and a change goes into the first one; A card hides a normal word as [hidden] when the word matches a value in the credentials file; Set up Beyon Contracts on the cloud runner for production deployment; and 16 more.
+You asked for: Clear tickets, a screenshot or a video when I ask, where are we, speed and quality, and pick up my answers when I click submit
+- A new ticket has for whom and why and how to try it, and a blank ticket cannot close; a screenshot or a video on request, for the full goal or for named features; each status and each project card starts with 3 lines: finished or not, where to open it, what is left; a Later column before To do; a session that stopped by an error shows with a Continue button; a fast mode for a goal with a full brief; an agent continues by itself when you send a page
+- The second run of the bake-off brief, in its own session in the bake-off project
+
 ## 2026-12-04 20:31 - goal done
 Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: Cards have real choices, each answer changes the board, one page and one chip for each project. Harness version 89 in 10 projects.
 

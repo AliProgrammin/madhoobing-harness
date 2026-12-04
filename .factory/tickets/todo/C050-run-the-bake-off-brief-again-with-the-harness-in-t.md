@@ -5,6 +5,8 @@ milestone: M27
 blocked-by: [F132, F135, F136]
 waiting-on:
 owner: agent
+later: 2026-12-04T19:29:43.889Z
+later-why: It is a build of many hours in the bake-off project. It needs its own fresh session there.
 ---
 
 ## Goal
