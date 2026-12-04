@@ -875,9 +875,13 @@ function cmdAsk(root, positional, flags) {
     const open = readQuestions(root).questions.filter(isOpen);
     const decided = decidedList(root);
     const notSeen = decided.filter((d) => !d.seen).length;
+    // F128: an answer in the user's own words, with its rule, for 7 days.
+    const since = attentionNow() - 7 * 1440 * 60_000;
+    const words = readQuestions(root).questions.filter((q) => q.userWords && Date.parse(q.answeredAt || "") >= since).map((q) => ({ item: `Q${q.n}`, message: q.userWords }));
     return out(
-      { status: "ok", command: "ask", questions: open, decided: decided.length, notSeen },
+      { status: "ok", command: "ask", questions: open, decided: decided.length, notSeen, ...(words.length ? { words } : {}) },
       (open.length ? open.map(questionLine).join("\n") : "no open question") +
+        (words.length ? `\nanswered in the user's own words:${words.map((w) => `\n  ${w.item} ${w.message}`).join("")}` : "") +
         (decided.length ? `\n${plural(decided.length, "decision")} taken without the user, ${notSeen} not seen: ${FACTORY} ask --decided` : ""),
     );
   }
@@ -918,7 +922,7 @@ function cmdAsk(root, positional, flags) {
   const gate = needsGate(flags, dflt || splitDefault(text).default, `${FACTORY} ask ${JSON.stringify(text)}`);
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
-  const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --default "<what you do>" --undo "<how to reverse it>"` }));
+  const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --needs <reason> --yes "<what occurs on yes>" --default "<what you do>" --undo "<how to reverse it>"` }));
   // F129: the person or team that the question needs. A known "no" refuses; a known "not yet" parks.
   const blocker = blockerGate(root, flags.blocker);
   withBoardLock(root, () => {
@@ -947,7 +951,7 @@ function cmdAsk(root, positional, flags) {
       ...(gate.recommend ? { recommend: gate.recommend } : {}),
       ...(gate.why ? { why: gate.why } : {}),
       ...(blocker.name ? { blocker: blocker.name } : {}),
-      ...(blocker.state === "not yet" ? { parked: new Date(attentionNow()).toISOString() } : {}),
+      ...(blocker.state === "not yet" ? { parked: new Date(attentionNow()).toISOString(), parkedBy: "blocker" } : {}),
       ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
@@ -1054,7 +1058,7 @@ function cmdGoalDone(root, positional, flags = {}) {
     fail(
       "goal-open",
       `goal done is refused: ${parts.join(" ")} ` +
-        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>". ` +
+        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>" --needs <reason> --yes "<what occurs on yes>". ` +
         `An answer that names what to build first sets the order, not a stop. Only when the user's own words end the goal here: ${FACTORY} goal done "<what you finished>" --limit "<the user's words>".`,
       { command: `${FACTORY} next` },
     );

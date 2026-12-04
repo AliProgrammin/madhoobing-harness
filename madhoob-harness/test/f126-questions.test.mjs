@@ -7,6 +7,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { CLI, cleanEnv, hook, json, legacyWait, project, ticketText } from "./_stop-hook-helpers.mjs";
+import { withRefs } from "./_question-helpers.mjs";
 
 // The clock of a test starts at the real minute: a command with no FACTORY_NOW runs at the real
 // time, and must not see a question as 3 days old.
@@ -138,17 +139,19 @@ test("F126: questions writes one page with a card for each open question that ha
   assert.doesNotMatch(page, /Take the default|I answer in the box/);
   assert.match(
     page,
-    /:::question\nBilling page - the plan: Which payment provider\?\n\nthe checkout of the shop\n\nTried: read the provider docs\n\nWith no answer: after 3 days the answer is no: the agent does not do it\. The ticket then stays held for you\.\n\n- \[ \] Stripe test mode - no real money moves\n- \[ \] Paddle sandbox - a second account\n- \[ \] Not yet - this ticket is parked until you open it\n\nRecommended: Stripe test mode - no real money moves\n:::/,
+    /:::question\n\[[a-z0-9]{4}\] Billing page - the plan: Which payment provider\?\n\nthe checkout of the shop\n\nTried: read the provider docs\n\nWith no answer: after 3 days the answer is no: the agent does not do it\. The ticket then stays held for you\.\n\n- \[ \] Stripe test mode - no real money moves\n- \[ \] Paddle sandbox - a second account\n- \[ \] Not yet - this ticket is parked until you open it\n\nRecommended: Stripe test mode - no real money moves\n:::/,
   );
   assert.match(
     page,
-    /:::question\nSign in: Which admin token do I use\?\n\nTried: the CLI has no token command\n\nWith no answer: after 3 days the answer is no - I test against the sandbox\. The ticket then stays held for you\.\n\n- \[ \] Yes - I test against the live API with your admin token\n- \[ \] No - I test against the sandbox\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/,
+    /:::question\n\[[a-z0-9]{4}\] Sign in: Which admin token do I use\?\n\nTried: the CLI has no token command\n\nWith no answer: after 3 days the answer is no - I test against the sandbox\. The ticket then stays held for you\.\n\n- \[ \] Yes - I test against the live API with your admin token\n- \[ \] No - I test against the sandbox\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/,
   );
   // A question with no ticket has no Not yet. A card with no default says what occurs with no answer.
-  assert.match(page, /:::question\nThe look: Which colour for the main button of the home page\?\n\nthe home page\n\nWith no answer: this waits until you answer\.\n\n- \[ \] Blue - the colour of the logo\n- \[ \] Green - more contrast\n\n:::/);
+  assert.match(page, /:::question\n\[[a-z0-9]{4}\] The look: Which colour for the main button of the home page\?\n\nthe home page\n\nWith no answer: this waits until you answer\.\n\n- \[ \] Blue - the colour of the logo\n- \[ \] Green - more contrast\n\n:::/);
   const s = state(dir);
   assert.equal(s.page, ".factory/plans/questions.md");
-  assert.deepEqual(s.cards.map(({ lines, ...c }) => c), [
+  // F128: each headline starts with the reference of its card.
+  assert.ok(s.cards.every((c) => /^[a-z0-9]{4}$/.test(c.ref) && c.header.startsWith(`[${c.ref}] `)));
+  assert.deepEqual(s.cards.map(({ n, item, header, question }) => ({ n, item, header: header.replace(/^\[[a-z0-9]+\] /, ""), question })), [
     { n: 1, item: "F001", header: "Billing page - the plan", question: "Which payment provider?" },
     { n: 2, item: "F002", header: "Sign in", question: "Which admin token do I use?" },
     { n: 3, item: "Q1", header: "The look", question: "Which colour for the main button of the home page?" },
@@ -186,7 +189,7 @@ test("F126: questions --apply writes each answer on its ticket, closes the wait,
   json(["questions", "--mark-ready"], { cwd: dir });
   assert.equal(state(dir).ready, true);
   const file = path.join(dir, ".factory/plans/questions.review.json");
-  fs.writeFileSync(file, JSON.stringify({ version: 1, plan: ".factory/plans/questions.md", decision: "annotated", feedback: FEEDBACK, at: after(60) }));
+  fs.writeFileSync(file, JSON.stringify({ version: 1, plan: ".factory/plans/questions.md", decision: "annotated", feedback: withRefs(dir, FEEDBACK), at: after(60) }));
   const r = json(["questions", "--apply"], { cwd: dir, ...at(after(60)) });
   assert.equal(r.code, 0);
   assert.deepEqual(r.data.applied.map((a) => [a.item, a.answer]), [["F001", "Paddle sandbox - a second account"], ["F002", "yes: I test against the live API with your admin token"]]);
@@ -241,7 +244,7 @@ test("F126: an answer to a question with no ticket closes it; a multi answer and
   const file = path.join(dir, "answers.json");
   fs.writeFileSync(file, JSON.stringify({ decision: "dismissed", feedback }));
   assert.equal(json(["questions", "--apply", file], { cwd: dir }).data.applied.length, 0);
-  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback }));
+  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback: withRefs(dir, feedback) }));
   const r = json(["questions", "--apply", file], { cwd: dir }).data;
   assert.deepEqual(r.applied.map((a) => [a.item, a.answer]), [["Q1", "Home - the front page; Pricing - the plans; a contact page too"], ["Q2", "warm and short"]]);
   const qs = state(dir).questions;
@@ -302,16 +305,18 @@ test("F126: questions --open shows the page with the review engine, and the send
   });
   const done = new Promise((resolve) => child.on("close", (code) => resolve(code)));
   const plan = await fetch(`${url}/api/plan`).then((r) => r.json());
-  assert.equal(plan.pages[0].path, ".factory/plans/questions.md");
+  // F128: the open page is a session file that no other command writes. It leaves with the session.
+  assert.match(plan.pages[0].path, /^\.factory\/state\/questions-open\/\d+\.md$/);
   assert.match(plan.title, /^Questions for you - app$/);
-  const sent = await fetch(`${url}/api/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: "annotated", choices: {}, comments: [], feedback: FEEDBACK }) });
+  const sent = await fetch(`${url}/api/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: "annotated", choices: {}, comments: [], feedback: withRefs(dir, FEEDBACK) }) });
   assert.equal(sent.status, 200);
   assert.equal(await done, 0, stderr);
   const result = JSON.parse(stdout);
   assert.equal(result.command, "questions");
   assert.deepEqual(result.applied.map((a) => a.item), ["F001", "F002"]);
   assert.match(ticketText(dir, "F001"), /^answer: Paddle sandbox - a second account$/m);
-  assert.equal(JSON.parse(read(dir, ".factory/plans/questions.review.json")).feedback, FEEDBACK);
+  assert.match(JSON.parse(read(dir, ".factory/plans/questions.review.json")).feedback, /\[[a-z0-9]{4}\] Billing page - the plan: Which payment provider\?/);
+  assert.deepEqual(fs.readdirSync(path.join(dir, ".factory/state/questions-open")), [], "the session page left with the session");
 });
 
 // ─────────────────────────────────────────── 3. the stop check
@@ -441,7 +446,7 @@ test("F126: a second round of the question page starts - the review file of the 
 const review = (dir, headings, at = new Date().toISOString()) => {
   const feedback = ["## Answers to your questions", "", ...headings.flatMap(([h, a]) => [h, `Answer: ${a}`, ""])].join("\n");
   const file = path.join(dir, ".factory/plans/questions.review.json");
-  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback, at }));
+  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback: withRefs(dir, feedback), at }));
   return file;
 };
 
@@ -462,49 +467,40 @@ test("F126 round 1 (1): an ask question never opens a stop while free work is on
   assert.equal(hook(dir)?.systemMessage, "Waiting on your answers: 1 question on the question page. No other action is needed.");
 });
 
-test("F126 round 1 (2): two cards with the same topic and question: the card number decides, and text alone does not guess", () => {
+test("F128: two cards with the same topic and question: only the reference of the card decides, never the number or the text", () => {
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir });
   json(["ticket", "new", "Billing page"], { cwd: dir });
   json(["ticket", "wait", "F001", "Which provider?", "--needs", "money", "--yes", "I do it", "--context", "the shop of the north team"], { cwd: dir, ...at(T0) });
   json(["ticket", "wait", "F002", "Which provider?", "--needs", "money", "--yes", "I do it", "--context", "the shop of the south team"], { cwd: dir, ...at(after(1)) });
   json(["questions"], { cwd: dir });
-  const r = json(["questions", "--apply", review(dir, [["### Q2. Billing page: Which provider? (line 20)", "Paddle sandbox"]])], { cwd: dir }).data;
-  assert.deepEqual(r.applied.map((a) => [a.n, a.item]), [[2, "F002"]]);
+  const [c1, c2] = state(dir).cards;
+  assert.notEqual(c1.ref, c2.ref);
+  // The number says card 1, the reference says F002: the reference wins.
+  const r = json(["questions", "--apply", review(dir, [[`### Q1. ${c2.header}: Which provider? (line 20)`, "Paddle sandbox"]])], { cwd: dir }).data;
+  assert.deepEqual(r.applied.map((a) => a.item), ["F002"]);
   assert.match(ticketText(dir, "F001"), /^waiting-on: Which provider\?$/m, "F001 still waits");
   assert.match(ticketText(dir, "F002"), /^answer: Paddle sandbox$/m);
-  // The same file again: refused, and F001 stays open.
   const again = json(["questions", "--apply"], { cwd: dir });
   assert.equal(again.data.error.code, "already-applied");
-  assert.match(ticketText(dir, "F001"), /^waiting-on: Which provider\?$/m);
-  // A number that the map does not know, with text that 2 open cards share: skipped, not guessed.
-  json(["ticket", "new", "Billing page"], { cwd: dir });
-  json(["ticket", "wait", "F003", "Which provider?", "--needs", "money", "--yes", "I do it"], { cwd: dir, ...at(after(2)) });
-  json(["questions"], { cwd: dir });
-  const twin = json(["questions", "--apply", review(dir, [["### Q9. Billing page: Which provider? (line 9)", "Stripe"]])], { cwd: dir }).data;
-  assert.equal(twin.applied.length, 0);
-  assert.equal(twin.skipped[0].why, "no page that you saw has this card: answer it on a new page");
-  // F128 round 1: text alone never applies. Only the number of the card on a page that was written counts.
-  json(["ticket", "new", "Sign in"], { cwd: dir });
-  json(["ticket", "wait", "F004", "Which token?", "--needs", "access", "--yes", "I do it"], { cwd: dir, ...at(after(3)) });
-  json(["questions"], { cwd: dir });
-  const none = json(["questions", "--apply", review(dir, [["### Q7. Sign in: Which token? (line 30)", "the admin token"]])], { cwd: dir }).data;
+  // No reference, or a reference that no open card has: dropped, never guessed.
+  const none = json(["questions", "--apply", review(dir, [["### Q1. [zzzz] Billing page: Which provider? (line 9)", "Stripe"], [`### Q2. ${c2.header}: Which provider? (line 9)`, "Stripe"]])], { cwd: dir }).data;
   assert.equal(none.applied.length, 0);
-  const n = state(dir).cards.find((c) => c.item === "F004").n;
-  const one = json(["questions", "--apply", review(dir, [[`### Q${n}. Sign in: Which token? (line 30)`, "the admin token"]])], { cwd: dir }).data;
-  assert.deepEqual(one.applied.map((a) => a.item), ["F004"]);
+  assert.deepEqual(none.skipped.map((s) => s.why), ["this card is closed or changed", "this card is closed or changed"]);
 });
 
-test("F126 round 1 (2): an answer for a question that changed after the page was written is skipped", () => {
+test("F128: a question that is asked again has a new reference, so an answer to the old question is dropped", () => {
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir });
   json(["ticket", "wait", "F001", "Which provider?", "--needs", "money", "--yes", "I do it"], { cwd: dir });
   json(["questions"], { cwd: dir });
-  assert.deepEqual(state(dir).cards.map(({ lines, ...c }) => c), [{ n: 1, item: "F001", header: "Billing page", question: "Which provider?" }]);
+  const old = state(dir).cards[0];
   json(["ticket", "wait", "F001", "Which currency?", "--needs", "money", "--yes", "I do it"], { cwd: dir });
-  const r = json(["questions", "--apply", review(dir, [["### Q1. Billing page: Which provider? (line 6)", "Stripe"]])], { cwd: dir }).data;
+  json(["questions"], { cwd: dir });
+  assert.notEqual(state(dir).cards[0].ref, old.ref);
+  const r = json(["questions", "--apply", review(dir, [[`### Q1. ${old.header}: Which provider? (line 6)`, "Yes"]])], { cwd: dir }).data;
   assert.equal(r.applied.length, 0);
-  assert.equal(r.skipped[0].why, "the question changed after the page was written");
+  assert.equal(r.skipped[0].why, "this card is closed or changed");
   assert.match(ticketText(dir, "F001"), /^waiting-on: Which currency\?$/m);
   assert.doesNotMatch(ticketText(dir, "F001"), /^answer:/m);
 });

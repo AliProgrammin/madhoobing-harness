@@ -43,13 +43,30 @@ const findPerson = (root, name) => readPeople(root).find((p) => blockerKey(p.nam
  *  open: the page marks it, and the agent must cancel it or change the design. The caller holds
  *  the board lock. Returns one line for each card. */
 function followBlocker(root, name, state) {
-  if (state === "available") return [];
   const key = blockerKey(name);
   const stamp = new Date(attentionNow()).toISOString();
   const found = [];
+  // F128: available brings back each card that this blocker parked, as it was.
+  if (state === "available") {
+    for (const t of readTickets(root)) {
+      if (!OPEN_STATUSES.includes(t.status) || !t.parked || t.parkedBy !== "blocker" || blockerKey(t.parkedBlocker) !== key) continue;
+      unparkTicket(root, t);
+      found.push({ item: t.id, state, line: `${t.id} is back on the question page: ${name} is available.` });
+    }
+    const data = readQuestions(root);
+    const back = data.questions.filter((q) => q.parked && q.parkedBy === "blocker" && !q.answer && !q.cleared && blockerKey(q.blocker) === key);
+    for (const q of back) {
+      delete q.parked;
+      delete q.parkedBy;
+      q.at = stamp;
+      found.push({ item: `Q${q.n}`, state, line: `Q${q.n} is back on the question page: ${name} is available.` });
+    }
+    if (back.length) writeQuestions(root, data);
+    return found;
+  }
   for (const t of readTickets(root)) {
     if (!OPEN_STATUSES.includes(t.status) || !t.waitingOn || blockerKey(t.blocker) !== key) continue;
-    if (state === "not yet") parkTicket(root, t, stamp);
+    if (state === "not yet") parkTicket(root, t, stamp, null, "blocker");
     found.push({ item: t.id, state, line: state === "not yet" ? `${t.id} is parked: ${name} is not yet available. ${FACTORY} ticket unpark ${t.id} brings it back.` : `${t.id} waits on ${name}, who is recorded as no. Cancel it or change the design.` });
   }
   const data = readQuestions(root);
@@ -58,6 +75,7 @@ function followBlocker(root, name, state) {
     if (!isOpen(q) || blockerKey(q.blocker) !== key) continue;
     if (state === "not yet") {
       q.parked = stamp;
+      q.parkedBy = "blocker";
       changed = true;
     }
     found.push({ item: `Q${q.n}`, state, line: state === "not yet" ? `Q${q.n} is parked: ${name} is not yet available. ${FACTORY} ask --unpark ${q.n} brings it back.` : `Q${q.n} waits on ${name}, who is recorded as no. Clear it or change the design.` });
@@ -98,6 +116,13 @@ function setPerson(root, name, owns, state, ownsIfNew = "") {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, next);
   return { name, owns: what, state, date: today(), line };
+}
+
+/** The warning of an unpark while the blocker is still not yet or no, or "". */
+function blockerWarning(root, name) {
+  const person = name ? findPerson(root, name) : null;
+  if (!person || person.state === "available") return "";
+  return `the project rules still say "${person.name}: ${person.state}" (${person.date}). The card is back on the page, but ${person.name} cannot answer it now.`;
 }
 
 /** The gate of --blocker on ask and ticket wait. A blocker that the project rules mark "no"

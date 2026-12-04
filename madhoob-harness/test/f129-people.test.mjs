@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI, cleanEnv, hook, json, project, ticketText } from "./_stop-hook-helpers.mjs";
+import { withRefs } from "./_question-helpers.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BASIC = path.resolve(HERE, "../templates/basic");
@@ -95,11 +96,11 @@ test("F129: cards that share a blocker get one group card first; a group answer 
   assert.match(page, /^4 questions wait for you\.$/m);
   assert.match(
     page,
-    /:::question\nBeyon IT: 3 tickets wait\n\nThe tickets: Custom domain; Mail domain; Firewall\.\n\n- \[ \] Not yet for all - parks 3 tickets and records Beyon IT as not yet\n- \[ \] No for all - each card gets the answer no, and Beyon IT is recorded as no\n- \[ \] I answer them one by one below\n\n:::\n\n:::question\nCustom domain: Can IT add the DNS record\?/,
+    /:::question\n\[[a-z0-9]{4}\] Beyon IT: 3 tickets wait\n\nThe tickets: Custom domain; Mail domain; Firewall\.\n\n- \[ \] Not yet for all - parks 3 tickets and records Beyon IT as not yet\n- \[ \] No for all - each card gets the answer no, and Beyon IT is recorded as no\n- \[ \] I answer them one by one below\n\n:::\n\n:::question\n\[[a-z0-9]{4}\] Custom domain: Can IT add the DNS record\?/,
   );
   // F003 has its own answer: it wins over the group answer.
   const feedback = [GROUP(3), "Answer: Not yet for all", "", "### Q4. Firewall: Can IT open the port? (line 30)", "Answer: Yes", ""].join("\n");
-  fs.writeFileSync(path.join(dir, "r.json"), JSON.stringify({ decision: "annotated", feedback }));
+  fs.writeFileSync(path.join(dir, "r.json"), JSON.stringify({ decision: "annotated", feedback: withRefs(dir, feedback) }));
   const r = json(["questions", "--apply", "r.json"], { cwd: dir }).data;
   assert.deepEqual(r.applied.map((a) => [a.item, a.effect]).sort(), [["F001", "park"], ["F002", "park"], ["F003", "yes"]]);
   assert.deepEqual(r.people, [{ name: "Beyon IT", state: "not yet" }]);
@@ -118,7 +119,7 @@ test("F129: No for all cancels each member with no work and records the blocker 
   wait(dir, "F001", "Can IT add the DNS record?", "Beyon IT");
   wait(dir, "F002", "Can IT add the MX record?", "Beyon IT");
   json(["questions"], { cwd: dir });
-  fs.writeFileSync(path.join(dir, "r.json"), JSON.stringify({ decision: "annotated", feedback: `${GROUP(2)}\nAnswer: No for all\n` }));
+  fs.writeFileSync(path.join(dir, "r.json"), JSON.stringify({ decision: "annotated", feedback: withRefs(dir, `${GROUP(2)}\nAnswer: No for all\n`) }));
   const r = json(["questions", "--apply", "r.json"], { cwd: dir }).data;
   assert.deepEqual(r.applied.map((a) => [a.item, a.cancelled]), [["F001", true], ["F002", true]]);
   assert.equal(json(["people"], { cwd: dir }).data.people[0].state, "no");

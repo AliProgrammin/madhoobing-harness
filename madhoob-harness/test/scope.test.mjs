@@ -515,8 +515,8 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
     say({ stop_hook_active: true });
     return said;
   };
-  // F126 adds --needs <reason> to the commands that the push names.
-  const norm = (arr) => arr.map((s) => s.replace("./factory start F001", "./factory ticket move F001 in-progress").split(" --needs <reason>").join(""));
+  // F126 adds --needs <reason> to the commands that the push names, and F128 adds --yes.
+  const norm = (arr) => arr.map((s) => s.replace("./factory start F001", "./factory ticket move F001 in-progress").split(" --needs <reason>").join("").split(' --yes \\"<what occurs on yes>\\"').join(""));
   assert.deepEqual(norm(steps(now)), steps(old));
 });
 

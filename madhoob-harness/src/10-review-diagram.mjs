@@ -818,7 +818,18 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
       PLANNOTATOR_NO_DISMISS: "1",
     },
     stdio: ["ignore", "pipe", "pipe"],
+    // F128: its own process group, so that a stop of this process stops the whole review tool
+    // (a wrapper script and its server) and frees the port.
+    detached: true,
   });
+  const stopChild = () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      try { child.kill("SIGTERM"); } catch {}
+    }
+  };
 
   let stdout = "";
   let stderr = "";
@@ -865,7 +876,7 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
     };
   };
 
-  const finish = (review, code = 0, killChild = false) => {
+  const finish = (review, code = 0) => {
     if (done) return;
     done = true;
     if (poller) clearInterval(poller);
@@ -873,9 +884,8 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
     cleanupState();
     const normalized = review ? normalizeReview(review) : null;
     reviewAttention(root, relPlan, normalized);
-    if (killChild) {
-      try { child.kill("SIGTERM"); } catch {}
-    }
+    // The review tool never outlives this process: a stop, a send and an answer file all end it.
+    stopChild();
     if (review) {
       try { fs.writeFileSync(reviewFile, JSON.stringify(normalized, null, 2) + "\n"); } catch {}
       // F126: a caller that handles the answers (factory questions --open) prints its own result.
@@ -964,7 +974,7 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
 /** factory review. after handles the answers in place of printing them. state: false keeps
  *  .factory/state/review.json for the plan review that waits (F130: the question page shows that
  *  plan, so its own review must not replace the record). */
-async function cmdReview(positional, flags, after = null, { state = true } = {}) {
+async function cmdReview(positional, flags, after = null, { state = true, reviewFile: reviewFileOverride = "" } = {}) {
   const files = positional.map((f) => path.resolve(f));
   if (!files.length) {
     fail("bad-args", 'review needs at least one plan page: factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]', {
@@ -983,7 +993,8 @@ async function cmdReview(positional, flags, after = null, { state = true } = {})
   if (!title) fail("bad-flag", "--title cannot be empty");
 
   const relPlan = root && files[0].startsWith(root + path.sep) ? path.relative(root, files[0]).split(path.sep).join("/") : files[0];
-  const reviewFile = reviewFileFor(files[0]);
+  // F128: the question page of an open session keeps its answers in .factory/plans/questions.review.json.
+  const reviewFile = reviewFileOverride || reviewFileFor(files[0]);
   const baseDirs = [...new Set(files.map((f) => path.dirname(f)))];
   const startedAt = new Date().toISOString();
   const startedAtMs = Date.parse(startedAt);

@@ -8,6 +8,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { CLI, cleanEnv, json, project, ticketText } from "./_stop-hook-helpers.mjs";
+import { withRefs } from "./_question-helpers.mjs";
 
 const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), "utf8");
 const state = (dir) => JSON.parse(read(dir, ".factory/state/questions.json"));
@@ -78,7 +79,7 @@ test("F130: a waiting plan is first on the question page, as it is, then the car
   assert.ok(page.includes(PLAN_TEXT.trimEnd()), "the plan text is on the page as it is");
   const build = page.indexOf("# Questions from the build");
   assert.ok(build > page.indexOf("Domain: Which domain"), "the cards come after the plan");
-  assert.match(page.slice(build), /1 question waits for you\.\n\n:::question\nPilot network: May I remove the port rule on pilot\?/);
+  assert.match(page.slice(build), /1 question waits for you\.\n\n:::question\n\[[a-z0-9]{4}\] Pilot network: May I remove the port rule on pilot\?/);
   // The lines of the plan part are recorded, and they hold the plan file line by line.
   const part = state(dir).planPart;
   assert.equal(part.file, PLAN);
@@ -192,7 +193,7 @@ function feedbackFor(page, { planAnswer = true } = {}) {
 
 function applyFeedback(dir, feedback) {
   const file = path.join(dir, ".factory/plans/questions.review.json");
-  fs.writeFileSync(file, JSON.stringify({ version: 1, plan: ".factory/plans/questions.md", title: "Questions for you - app", decision: "annotated", feedback, at: new Date().toISOString() }));
+  fs.writeFileSync(file, JSON.stringify({ version: 1, plan: ".factory/plans/questions.md", title: "Questions for you - app", decision: "annotated", feedback: withRefs(dir, feedback), pageHash: JSON.parse(fs.readFileSync(path.join(dir, ".factory/state/questions.json"), "utf8")).pageId, at: new Date().toISOString() }));
   return json(["questions", "--apply", file], { cwd: dir });
 }
 
@@ -331,13 +332,14 @@ test("F130: one send on the question page ends the waiting plan review with the 
   assert.equal(read(dir, ".factory/state/review.json"), before);
   assert.deepEqual(json(["status"], { cwd: dir }).data.questions.plan, { title: "The checkout plan", file: PLAN, questions: 2 });
   const shown = await fetch(`${url}/api/plan`).then((r) => r.json());
-  assert.equal(shown.pages[0].path, ".factory/plans/questions.md");
+  // F128: the open page is a session file that no other command writes.
+  assert.match(shown.pages[0].path, /^\.factory\/state\/questions-open\/\d+\.md$/);
   assert.match(shown.pages[0].content, /^# Questions for you - app\n\n# Plan to review: The checkout plan\n/);
 
   const sent = await fetch(`${url}/api/submit`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ decision: "annotated", choices: {}, comments: [], feedback: feedbackFor(shown.pages[0].content) }),
+    body: JSON.stringify({ decision: "annotated", choices: {}, comments: [], feedback: withRefs(dir, feedbackFor(shown.pages[0].content)) }),
   });
   assert.equal(sent.status, 200);
   assert.equal(await pageRun.done, 0, pageRun.stderr);

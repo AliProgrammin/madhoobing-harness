@@ -371,13 +371,13 @@ function cmdTicketWait(root, positional, flags) {
       const stamp = new Date(attentionNow()).toISOString();
       const values = { "waiting-on": value, needs: gate.needs, options: gate.options.join(" | "), yes: gate.yes, recommend: gate.recommend, why: gate.why, blocker: blocker.name,
         context: redact(root, flat(flags.context, "the context")), tried: redact(root, flat(flags.tried, "the tried text")), "waiting-since": stamp, "asked-by": sessionIdentity() || "" };
-      parkTicket(root, ticket, stamp, values);
+      parkTicket(root, ticket, stamp, values, "blocker");
       return out({ status: "ok", command: "ticket wait", item: ticket.id, parked: stamp, blocker: blocker.name, path: ticket.path }, blocker.parkLine(ticket.id, `${FACTORY} ticket unpark ${ticket.id}`));
     }
     // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
     if (flags.clear && flags.undo !== undefined) fail("bad-args", "--undo marks a question; --clear ends one. Use one of them.");
     const undo = value
-      ? redact(root, undoMark(flags.undo, { question: value, dflt: splitDefault(value).default, hint: `${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>" --undo "<how to reverse it>"` }))
+      ? redact(root, undoMark(flags.undo, { question: value, dflt: splitDefault(value).default, hint: `${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>" --undo "<how to reverse it>"` }))
       : "";
     setField(root, ticket, "waiting-on", value);
     if (undo || ticket.undo) setField(root, ticket, "undo", undo);

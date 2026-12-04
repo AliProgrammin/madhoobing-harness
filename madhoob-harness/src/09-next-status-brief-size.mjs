@@ -425,7 +425,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     if (!peek && session && !(pick.session && ours.has(pick.session) && pick.status !== "todo")) writeClaim(root, pick.id, session, "next");
     const cloud = readConfig(root).mode === "cloud";
     const reason = `${pick.id} is outside the brief. It needs the user's yes before you build it.`;
-    const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --needs direction --tried "<what you tried>"`;
+    const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --needs direction --yes "<what you build>" --tried "<what you tried>"`;
     const yes = `After the user's yes: ${FACTORY} brief add "<the user's words>", then ${FACTORY} ticket serves ${pick.id} <the new line>, then ${FACTORY} ticket wait ${pick.id} --clear.`;
     const hint = cloud
       ? `Nobody is at the keyboard (mode: cloud). Record the question: ${ask}. The ticket then waits, and the user answers later.`

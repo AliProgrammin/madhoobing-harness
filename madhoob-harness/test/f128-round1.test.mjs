@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { CLI, cleanEnv, hook, json, project, ticketText } from "./_stop-hook-helpers.mjs";
+import { withRefs } from "./_question-helpers.mjs";
 
 const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), "utf8");
 const state = (dir) => JSON.parse(read(dir, ".factory/state/questions.json"));
@@ -16,7 +17,7 @@ let seq = 0;
 function answer(dir, rows) {
   const feedback = ["## Answers to your questions", "", ...rows.flatMap(([h, a, note]) => [h, `Answer: ${a}`, ...(note ? [`Note: ${note}`] : []), ""])].join("\n");
   const file = path.join(dir, `r${seq++}.json`);
-  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback, at: `${new Date().toISOString()}-${seq}` }));
+  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback: withRefs(dir, feedback), at: `${new Date().toISOString()}-${seq}` }));
   return json(["questions", "--apply", file], { cwd: dir });
 }
 const head = (dir, item) => {
@@ -47,7 +48,7 @@ test("round 1 (1): a note under an answer reaches the ticket, its Answers part a
   for (const s of ["18:00", "ask again in January", "we drop pilot"]) assert.ok(changes.includes(s), s);
 });
 
-test("round 1 (2): a group answer applies only to members that still wait on the same question and blocker, and says which it skipped", () => {
+test("design change: a group card has its own reference from its members; when a member changes, the group answer is dropped", () => {
   const dir = project();
   for (const t of ["Domain", "Mail"]) json(["ticket", "new", t], { cwd: dir });
   const W = (id, q, b) => json(["ticket", "wait", id, `${q} - default: I wait`, "--needs", "people", "--yes", "they do it", "--blocker", b], { cwd: dir });
@@ -55,43 +56,32 @@ test("round 1 (2): a group answer applies only to members that still wait on the
   W("F002", "Can IT open the mail port?", "IT");
   json(["questions"], { cwd: dir });
   const g = state(dir).cards.find((c) => c.group);
-  assert.deepEqual(g.members, [{ item: "F001", question: "Can IT add the DNS record?", blocker: "IT" }, { item: "F002", question: "Can IT open the mail port?", blocker: "IT" }]);
+  assert.deepEqual(g.members, ["F001", "F002"]);
   W("F002", "Can Legal approve the mail text?", "Legal");
-  const r = answer(dir, [[`### Q${g.n}. IT: 2 tickets wait (line 5)`, "No for all"]]).data;
-  assert.deepEqual(r.applied.map((a) => a.item), ["F001"]);
-  assert.match(r.skipped.find((s) => s.item === "F002").why, /F002 is not applied: its card changed after the page was written/);
+  const r = answer(dir, [[`### Q${g.n}. ${g.header}: 2 tickets wait (line 5)`, "No for all"]]).data;
+  assert.equal(r.applied.length, 0);
+  assert.equal(r.skipped[0].why, "this card is closed or changed");
+  assert.match(ticketText(dir, "F001"), /^waiting-on: Can IT add the DNS record\? - default: I wait$/m);
   assert.match(ticketText(dir, "F002"), /^waiting-on: Can Legal approve the mail text\? - default: I wait$/m);
 });
 
-test("round 1 (3): with two equal cards, an answer goes only to the ticket that had the number on the page; after a rewrite that moves the numbers it is dropped", () => {
+test("design change: with two equal cards, an answer goes only to the card of its reference, also after the page was written again", () => {
   const dir = project();
   json(["ticket", "new", "Deploy"], { cwd: dir });
   json(["ticket", "new", "Deploy"], { cwd: dir });
   yesWait(dir, "F001", "May I deploy to pilot? - default: I do not deploy");
   yesWait(dir, "F002", "May I deploy to pilot? - default: I do not deploy");
   json(["questions"], { cwd: dir });
+  const first = state(dir).cards[0];
+  assert.equal(first.item, "F001");
   json(["ticket", "wait", "F001", "--clear", "done in the chat"], { cwd: dir });
   // The stop hook writes the page again: card 1 is now F002.
   json(["questions", "--mark-ready"], { cwd: dir });
   assert.equal(state(dir).cards[0].item, "F002");
-  const r = answer(dir, [["### Q1. Deploy: May I deploy to pilot? (line 5)", "No"]]).data;
+  const r = answer(dir, [[`### Q1. ${first.header}: May I deploy to pilot? (line 5)`, "No"]]).data;
   assert.equal(r.applied.length, 0);
-  assert.match(r.skipped[0].why, /^the page changed after you saw it/);
+  assert.equal(r.skipped[0].why, "this card is closed or changed");
   assert.match(ticketText(dir, "F002"), /^waiting-on: May I deploy to pilot\?/m);
-  assert.ok(state(dir).pages.length >= 2);
-  // A card that is closed, on a page with no other ticket at its number: dropped, never moved.
-  const one = project();
-  json(["ticket", "new", "Deploy"], { cwd: one });
-  json(["ticket", "new", "Mail"], { cwd: one });
-  yesWait(one, "F001", "May I deploy to pilot? - default: I do not deploy");
-  json(["questions"], { cwd: one });
-  json(["ticket", "wait", "F001", "--clear"], { cwd: one });
-  yesWait(one, "F002", "May I send the mail? - default: no mail");
-  json(["questions"], { cwd: one });
-  const r2 = answer(one, [["### Q1. Deploy: May I deploy to pilot? (line 5)", "Yes"]]).data;
-  assert.equal(r2.applied.length, 0);
-  assert.equal(r2.skipped[0].why, "this card is closed: it has an answer, or the agent closed it");
-  assert.match(ticketText(one, "F002"), /^waiting-on: May I send the mail\?/m);
 });
 
 test("round 1 (4): an answer that matches no button is the user's own words: never a yes, and next says the rule one time", () => {
@@ -109,7 +99,7 @@ test("round 1 (4): an answer that matches no button is the user's own words: nev
   const first = text(dir, ["next"]);
   assert.match(first, /F003: The user answered "May I drop table F003\?" in their own words: Yes, but only on staging\./);
   assert.doesNotMatch(text(dir, ["next"]), /in their own words/, "said one time");
-  assert.match(text(dir, ["changes"]), /the user's own words: Hetzner/);
+  assert.match(text(dir, ["changes"]), /in their own words: Hetzner\. Do what the words say/);
 });
 
 test("round 1 (5): button labels are refused as options; an old card with no choices shows No and Not yet, is listed under noChoices, and the stop gives one push", () => {
@@ -210,7 +200,8 @@ function review(dir, answers, comments) {
     "---",
   ].join("\n");
   const file = path.join(dir, `c${seq++}.json`);
-  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback, at: `${new Date().toISOString()}-${seq}` }));
+  // The hash of the page names the page that the review answers, as a session record does.
+  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback, pageHash: state(dir).pageId, at: `${new Date().toISOString()}-${seq}` }));
   return json(["questions", "--apply", file], { cwd: dir });
 }
 const span = (dir, item) => state(dir).cards.find((c) => c.item === item).lines;
@@ -256,7 +247,7 @@ test("round 1 (comments): a comment on the text of a card reaches its ticket and
     json(["questions"], { cwd: d2 });
     const [x] = span(d2, "F001");
     const fb = `## 1. (line ${x}) Feedback on: "share link"\n> use codex\n\n---\n`;
-    fs.writeFileSync(path.join(d2, "h.json"), JSON.stringify({ decision: "annotated", feedback: fb }));
+    fs.writeFileSync(path.join(d2, "h.json"), JSON.stringify({ decision: "annotated", feedback: fb, pageHash: state(d2).pageId }));
     return text(d2, ["questions", "--apply", "h.json"]);
   })();
   assert.match(human, /comment 1 \(line \d+\): use codex -> F001/);

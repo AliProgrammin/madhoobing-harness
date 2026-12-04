@@ -348,6 +348,7 @@ function readTickets(root) {
         userWords: String(data["user-words"] || "").trim(),
         userWordsTold: String(data["user-words-told"] || "").trim(),
         parkedQuestion: String(data["parked-waiting-on"] || "").trim(),
+        parkedBy: String(data["parked-by"] || "").trim(),
         parkedBlocker: String(data["parked-blocker"] || "").trim(),
         // F129: the person or team that the wait needs, and when an agent last checked an old card.
         blocker: String(data.blocker || "").trim(),

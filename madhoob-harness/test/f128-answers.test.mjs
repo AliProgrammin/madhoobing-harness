@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { CLI, cleanEnv, gitRepo, hook, json, project, ticketText } from "./_stop-hook-helpers.mjs";
+import { withRefs } from "./_question-helpers.mjs";
 
 const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), "utf8");
 const state = (dir) => JSON.parse(read(dir, ".factory/state/questions.json"));
@@ -15,7 +16,7 @@ const DAY = 1440;
 function answer(dir, rows) {
   const feedback = ["## Answers to your questions", "", ...rows.flatMap(([h, a]) => [h, `Answer: ${a}`, ""])].join("\n");
   const file = path.join(dir, ".factory/plans/questions.review.json");
-  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback, at: new Date().toISOString() + Math.random() }));
+  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback: withRefs(dir, feedback), at: new Date().toISOString() + Math.random() }));
   return json(["questions", "--apply"], { cwd: dir });
 }
 
@@ -110,7 +111,7 @@ test("F128: No on a ticket with no work cancels it with the reason and names eac
     yesWait(dir2, "F001");
     json(["questions"], { cwd: dir2 });
     const feedback = "### Q1. Pilot network: May I remove the port rule on pilot? (line 5)\nAnswer: No\n";
-    fs.writeFileSync(path.join(dir2, "r.json"), JSON.stringify({ decision: "annotated", feedback }));
+    fs.writeFileSync(path.join(dir2, "r.json"), JSON.stringify({ decision: "annotated", feedback: withRefs(dir2, feedback) }));
     return spawnText(dir2, ["questions", "--apply", "r.json"]);
   })();
   assert.match(human, /no: the rule stays\. The ticket is cancelled\. It blocks F002: cancel or change each one\./);
@@ -239,7 +240,7 @@ test("F128: an old card with no choices shows No and Not yet and tells the user 
   const q = json(["questions"], { cwd: dir, env: { FACTORY_NOW: "2026-11-02T10:00:00.000Z" } });
   assert.equal(q.code, 0);
   const page = read(dir, ".factory/plans/questions.md");
-  assert.match(page, /:::question\nLinks: Which domain do app links use\?\n\nThis card is old and has no choices from the agent\. Type your answer in Other\.\n\n/);
+  assert.match(page, /:::question\n\[[a-z0-9]{4}\] Links: Which domain do app links use\?\n\nThis card is old and has no choices from the agent\. Type your answer in Other\.\n\n/);
   assert.match(page, /- \[ \] No - Keep the sslip\.io links\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/);
   assert.doesNotMatch(page, /Take the default|I answer in the box|Recommended/);
   // No on an old card is the answer no.
