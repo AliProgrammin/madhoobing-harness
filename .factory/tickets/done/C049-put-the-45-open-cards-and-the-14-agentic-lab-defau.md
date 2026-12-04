@@ -5,6 +5,7 @@ milestone: M26
 blocked-by: [F128, F129]
 waiting-on:
 owner: agent
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
@@ -24,3 +25,11 @@ Each project has few cards, each with clear buttons and enough context to answer
 - [ ] Say what must not change
 - [ ] Do it
 - [ ] Run the checks that cover it
+
+## Commits
+
+- 6791a69 C049: the 6 cards of the harness project have real choices and context
+
+## Evidence
+
+- 2026-12-04 .factory/artifacts/C049/cards.md - One line for each card change in each project, with the undo command

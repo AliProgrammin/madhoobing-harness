@@ -5,6 +5,7 @@ milestone: M26
 blocked-by: [F128]
 waiting-on:
 owner: agent
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
@@ -23,3 +24,7 @@ The user sees how many tickets are parked for a project and can open one again w
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Commits
+
+- a245da6 F130 F131: one question page with the waiting plan first, one chip for each project, and parked tickets on the dashboard
