@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "f1350c1ee97f720c9fba9100617873be45befd04",
+  "worktree": "fdb87b507a977437a95d08a23ae4fe34645e0ec23d52015458a6fd4557e680a8",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-12-04T15:49:55.156Z",
+  "durationMs": 95045,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && nice npm test",
+      "exitCode": 0,
+      "durationMs": 95044,
+      "tail": "s (21/21, 23.30s)\nok   scope.test.mjs (36/36, 24.91s)\nok   factory-core.test.mjs (76/76, 29.92s)\nok   factory-board.test.mjs (51/51, 30.76s)\nok   cli-safety.test.mjs (42/42, 20.14s)\nok   release-flow.test.mjs (8/8, 39.15s)\nok   target.test.mjs (20/20, 26.46s)\nok   clean.test.mjs (13/13, 16.34s)\nok   guidelines.test.mjs (26/26, 14.81s)\nok   review-round2.test.mjs (21/21, 17.54s)\nok   hooks-b079.test.mjs (8/8, 10.10s)\nok   marketing.test.mjs (5/5, 10.34s)\nok   ready.test.mjs (3/3, 1.95s)\nok   vnext-c044-f112.test.mjs (5/5, 2.58s)\nok   agreement.test.mjs (23/23, 9.03s)\nok   instructions.test.mjs (8/8, 0.07s)\nok   judge.test.mjs (4/4, 0.27s)\nok   lean.test.mjs (19/19, 8.13s)\nok   shipped-agents.test.mjs (9/9, 4.88s)\nok   review-v48.test.mjs (14/14, 6.13s)\nok   proof.test.mjs (8/8, 8.01s)\nok   f125-lint-skills.test.mjs (5/5, 0.92s)\nok   vnext-f110-f111.test.mjs (15/15, 17.10s)\nok   attention.test.mjs (5/5, 2.64s)\nok   f123-session-review.test.mjs (12/12, 3.63s)\nok   attention-c046.test.mjs (13/13, 4.77s)\nok   f130-one-page.test.mjs (8/8, 4.00s)\nok   plan-review.test.mjs (11/11, 7.36s)\nok   vnext-f114-scout.test.mjs (5/5, 2.61s)\nok   f129-people.test.mjs (7/7, 5.11s)\nok   memory-f121.test.mjs (12/12, 3.95s)\nok   f120-decided.test.mjs (12/12, 7.77s)\nok   f128-answers.test.mjs (12/12, 8.43s)\nok   vnext-f115-remote-checks.test.mjs (6/6, 4.82s)\nok   f126-questions.test.mjs (24/24, 17.10s)\n# tests 865\n# suites 0\n# pass 865\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 94880"
+    }
+  ],
+  "attestation": "executed"
+}
