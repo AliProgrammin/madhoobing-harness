@@ -2,6 +2,26 @@
   "version": 1,
   "entries": [
     {
+      "id": "F127",
+      "title": "The dashboard shows a question count on each project in place of the Needs you list, and one banner comes when the page is ready",
+      "behavior": "The dashboard has a question count on each project in place of the Needs you list. A click opens the question page in Interrogator. One banner comes when the page is ready.",
+      "where": "the installed app on this Mac",
+      "status": "built",
+      "date": "2026-12-04",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
+      "id": "F126",
+      "title": "A gate for questions, one question page for each project, and a stop check that old questions cannot open",
+      "behavior": "An agent can ask only with one of 7 reasons. All questions of a project are cards on one page in Interrogator, and the answers go back to the tickets. A question does not stop other work, and a card with a default takes it after 3 days.",
+      "where": "all 10 projects, harness version 80",
+      "status": "built",
+      "date": "2026-12-04",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
       "id": "F120",
       "title": "After 30 minutes with no answer, the agent takes its default for a choice that it can undo",
       "behavior": "After 30 minutes with no answer the agent takes its default for a choice that it can undo, and the projects column lists what was decided without you with the way to reverse it",

@@ -30,3 +30,13 @@ An agent asks only what truly needs the user, all its questions are on one page,
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Evidence
+
+- 2026-12-04 .factory/artifacts/F126/question-page.png (local only)
+
+## Commits
+
+- a4a3d94 F126: a gate for questions, one question page for each project, and a stop check that old questions cannot open
+- 9c10e80 F126 F127: the app opens the question page in Interrogator through the CLI, and a card with no ticket has its reason as the topic
+- 6db8761 F126: a second round of the question page starts - the review file of the last round moves to the state folder

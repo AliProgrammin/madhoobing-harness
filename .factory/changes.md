@@ -2,6 +2,8 @@
 
 ## Latest changes
 
+- **The dashboard shows a question count on each project in place of the Needs you list, and one banner comes when the page is ready** (built - the installed app on this Mac): The dashboard has a question count on each project in place of the Needs you list. A click opens the question page in Interrogator. One banner comes when the page is ready. (2026-12-04)
+- **A gate for questions, one question page for each project, and a stop check that old questions cannot open** (built - all 10 projects, harness version 80): An agent can ask only with one of 7 reasons. All questions of a project are cards on one page in Interrogator, and the answers go back to the tickets. A question does not stop other work, and a card with a default takes it after 3 days. (2026-12-04)
 - **After 30 minutes with no answer, the agent takes its default for a choice that it can undo** (live - CLI live in all 10 projects (harness version 77), the list live in the installed app): After 30 minutes with no answer the agent takes its default for a choice that it can undo, and the projects column lists what was decided without you with the way to reverse it (2026-12-02)
 - **The new home of the app: what waits on you is first** (live - live in the installed Harness app on this Mac): The dashboard screen is gone: the app opens on a project with a projects column that folds to a rail and drags wider or narrower, and the projects that need you are first (2026-12-02)
 - **A plan shows a mock of a screen inside the plan review page** (live - live in the stable copy of the review tool on this Mac, and the rule is in the grilling skill of all 10 projects (harness version 78)): A plan shows a live mock inside the plan review page, with size controls and a comment on the mock; the mock runs in a closed frame and cannot read the answers (2026-12-02)
@@ -24,6 +26,8 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| The dashboard shows a question count on each project in place of the Needs you list, and one banner comes when the page is ready | built | the installed app on this Mac |
+| A gate for questions, one question page for each project, and a stop check that old questions cannot open | built | all 10 projects, harness version 80 |
 | After 30 minutes with no answer, the agent takes its default for a choice that it can undo | live | CLI live in all 10 projects (harness version 77), the list live in the installed app |
 | The new home of the app: what waits on you is first | live | live in the installed Harness app on this Mac |
 | A plan shows a mock of a screen inside the plan review page | live | live in the stable copy of the review tool on this Mac, and the rule is in the grilling skill of all 10 projects (harness version 78) |
