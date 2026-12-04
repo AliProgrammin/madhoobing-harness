@@ -2,6 +2,7 @@
 
 ## Latest changes
 
+- **Put the 140 old waits of the projects through the gate** (built - the boards of 9 projects on this Mac): Each project has only questions with a reason: 64 cards on the question pages, and 76 old waits closed, each one in a list with its reason. (2026-12-04)
 - **The dashboard shows a question count on each project in place of the Needs you list, and one banner comes when the page is ready** (built - the installed app on this Mac): The dashboard has a question count on each project in place of the Needs you list. A click opens the question page in Interrogator. One banner comes when the page is ready. (2026-12-04)
 - **A gate for questions, one question page for each project, and a stop check that old questions cannot open** (built - all 10 projects, harness version 80): An agent can ask only with one of 7 reasons. All questions of a project are cards on one page in Interrogator, and the answers go back to the tickets. A question does not stop other work, and a card with a default takes it after 3 days. (2026-12-04)
 - **After 30 minutes with no answer, the agent takes its default for a choice that it can undo** (live - CLI live in all 10 projects (harness version 77), the list live in the installed app): After 30 minutes with no answer the agent takes its default for a choice that it can undo, and the projects column lists what was decided without you with the way to reverse it (2026-12-02)
@@ -26,6 +27,7 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| Put the 140 old waits of the projects through the gate | built | the boards of 9 projects on this Mac |
 | The dashboard shows a question count on each project in place of the Needs you list, and one banner comes when the page is ready | built | the installed app on this Mac |
 | A gate for questions, one question page for each project, and a stop check that old questions cannot open | built | all 10 projects, harness version 80 |
 | After 30 minutes with no answer, the agent takes its default for a choice that it can undo | live | CLI live in all 10 projects (harness version 77), the list live in the installed app |

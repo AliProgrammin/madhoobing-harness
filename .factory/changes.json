@@ -2,6 +2,16 @@
   "version": 1,
   "entries": [
     {
+      "id": "C048",
+      "title": "Put the 140 old waits of the projects through the gate",
+      "behavior": "Each project has only questions with a reason: 64 cards on the question pages, and 76 old waits closed, each one in a list with its reason.",
+      "where": "the boards of 9 projects on this Mac",
+      "status": "built",
+      "date": "2026-12-04",
+      "reported": true,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
       "id": "F127",
       "title": "The dashboard shows a question count on each project in place of the Needs you list, and one banner comes when the page is ready",
       "behavior": "The dashboard has a question count on each project in place of the Needs you list. A click opens the question page in Interrogator. One banner comes when the page is ready.",
