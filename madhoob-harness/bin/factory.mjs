@@ -10671,12 +10671,16 @@ function renderQuestionPage(root, order, plan = null) {
   // F128 round 1: the line of each card opener, so that its number is the number that the review
   // tool gives it on this page.
   const openers = new Map();
+  // F128 round 1: the first and the last line of each card, 1-based, so that a comment of the user
+  // on the text of a card reaches its ticket.
+  const spans = new Map();
   const buildLine = lines.length;
   const people = readPeople(root);
   for (const card of order) {
     openers.set(card.item, lines.length);
     if (card.group) {
       lines.push(":::question", `${card.header}: ${card.question}`, "", `The ${card.noun}: ${card.titles.join("; ")}.`, "", ...groupOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
     const { options, recommended } = cardOptions(card);
@@ -10691,8 +10695,9 @@ function renderQuestionPage(root, order, plan = null) {
     lines.push(...options.map((o) => `- [ ] ${o}`), "");
     if (recommended) lines.push(`Recommended: ${recommended}`);
     lines.push(":::", "");
+    spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
   }
-  return { text: lines.join("\n"), part, openers, buildLine };
+  return { text: lines.join("\n"), part, openers, spans, buildLine };
 }
 
 /** The cards older than 7 days that no agent checked within 7 days, each with its commands. */
@@ -10754,7 +10759,9 @@ function writeQuestionPage(root, { ready = false } = {}) {
     // A group keeps each member with its question and blocker, as they were on this page.
     const byItem = new Map(cards.map((c) => [c.item, c]));
     data.cards = order.map(({ n, item, header, question, group, blocker, members }) =>
-      group ? { n, item, header, question, group: blocker, members: members.map((m) => ({ item: m, question: byItem.get(m).question, blocker: byItem.get(m).blocker })) } : { n, item, header, question });
+      group
+        ? { n, item, header, question, group: blocker, members: members.map((m) => ({ item: m, question: byItem.get(m).question, blocker: byItem.get(m).blocker })), lines: page.spans.get(item) }
+        : { n, item, header, question, lines: page.spans.get(item) });
     // F128 round 1: each page that was written, with its cards, so that an answer goes to the
     // card that had its number on the page that the user saw. The last 20 pages.
     const pageId = crypto.createHash("sha256").update(page.text + JSON.stringify(data.cards)).digest("hex").slice(0, 12);
@@ -11056,13 +11063,13 @@ function addTicketAnswer(root, ticket, line, heading = "Answers") {
 }
 
 /** One entry in the changes feed for each answer, so a working agent reads it in factory changes. */
-function recordAnswerChange(root, { item, question, answer, session }) {
+function recordAnswerChange(root, { item, question, answer, session, id, behavior }) {
   const data = readChanges(root);
   const entry = {
-    id: `ANSWER-${item}`,
+    id: id || `ANSWER-${item}`,
     kind: "answer",
     title: `Answer for ${item}`,
-    behavior: `Answer for ${item}: ${answer}`,
+    behavior: behavior || `Answer for ${item}: ${answer}`,
     question,
     where: QUESTION_PAGE,
     status: "built",
@@ -11089,6 +11096,85 @@ function sayNoToTicket(root, id, question, stamp) {
   addTicketAnswer(root, findTicket(root, id), `- the user said no on ${date}: ${question}`, "Notes");
   const dependents = readTickets(root).filter((x) => OPEN_STATUSES.includes(x.status) && x.blockedBy.some((b) => b.toUpperCase() === id.toUpperCase())).map((x) => x.id);
   return { cancelled: true, dependents };
+}
+
+/** The comments of a review: "## <k>. (line 9) Feedback on: "<quote>"" or "(lines 148–161)", then
+ *  one or more "> <text>" lines. line is the first line of the range, or null with no line. */
+function questionComments(feedback) {
+  const found = [];
+  let cur = null;
+  for (const raw of String(feedback || "").replace(/\r\n?/g, "\n").split("\n")) {
+    const head = raw.match(/^##\s+(\d+)\.\s+(.*)$/);
+    if (head) {
+      if (cur) found.push(cur);
+      const range = head[2].match(/^\(lines? (\d+)(?:\s*[–-]\s*(\d+))?\)/);
+      const quote = head[2].match(/Feedback on:\s*"(.*)"\s*$/);
+      cur = { k: Number(head[1]), line: range ? Number(range[1]) : null, end: range ? Number(range[2] || range[1]) : null, quote: quote ? quote[1] : "", text: [] };
+      continue;
+    }
+    if (!cur) continue;
+    if (/^---\s*$/.test(raw) || /^#{1,6}\s/.test(raw)) {
+      found.push(cur);
+      cur = null;
+      continue;
+    }
+    const q = raw.match(/^>\s?(.*)$/);
+    if (q && q[1].trim()) cur.text.push(q[1].trim());
+  }
+  if (cur) found.push(cur);
+  return found.map((c) => ({ ...c, text: c.text.join(" ") })).filter((c) => c.text);
+}
+
+/** Where one comment goes: the plan (its own review file), the cards whose text it starts in, or
+ *  changes as a general comment. The card is the card at that line on each page that the user can
+ *  have seen; two pages with two cards there make it a general comment. */
+function commentTarget(c, pages, part) {
+  if (part && (c.line === null || (c.line >= part.startLine && c.line <= part.endLine))) return { to: "plan" };
+  if (c.line === null) return { to: "changes" };
+  const hits = pages.map((p) => p.cards.find((x) => Array.isArray(x.lines) && c.line >= x.lines[0] && c.line <= x.lines[1])).filter(Boolean);
+  const keys = new Set(hits.map((m) => m.item));
+  if (keys.size !== 1) return { to: "changes", ...(keys.size > 1 ? { why: "the page changed after you saw it, so the card of this text is not certain" } : {}) };
+  const m = hits[0];
+  return { to: "cards", items: m.group ? (m.members || []).map((x) => x.item || x) : [m.item], header: m.header, question: m.question };
+}
+
+/** Deliver the comments of a review. The caller holds the board lock and passes the question
+ *  data that it writes after this. */
+function deliverComments(root, comments, pages, part, data, stamp, session) {
+  const out = [];
+  for (const c of comments) {
+    const target = commentTarget(c, pages, part);
+    const text = redact(root, oneLine(c.text, "the comment"));
+    const where = c.line === null ? "" : c.end && c.end !== c.line ? ` (lines ${c.line}-${c.end})` : ` (line ${c.line})`;
+    if (target.to === "plan") {
+      out.push({ k: c.k, line: c.line, text, to: "plan" });
+      continue;
+    }
+    if (target.to === "cards") {
+      const reached = [];
+      for (const item of target.items) {
+        const line = `- ${stamp.slice(0, 10)} Comment from the user on this card: ${text}`;
+        if (/^Q\d+$/.test(item)) {
+          const q = data.questions.find((x) => `Q${x.n}` === item);
+          if (!q) continue;
+          q.comments = [...(Array.isArray(q.comments) ? q.comments : []), { at: stamp, text }];
+        } else {
+          const t = findTicket(root, item);
+          if (!t) continue;
+          addTicketAnswer(root, t, line);
+        }
+        recordAnswerChange(root, { item, question: target.question, session, id: `COMMENT-${item}-${stamp}-${c.k}`, behavior: `Comment from the user on ${item} (${target.header}): ${text}` });
+        reached.push(item);
+      }
+      if (reached.length) {
+        out.push({ k: c.k, line: c.line, text, to: reached });
+        continue;
+      }
+    }
+    recordAnswerChange(root, { item: "page", question: c.quote, session, id: `COMMENT-page-${stamp}-${c.k}`, behavior: `Comment from the user on the question page${where}${c.quote ? ` on "${c.quote}"` : ""}: ${text}` });
+    out.push({ k: c.k, line: c.line, text, to: "changes", ...(target.why ? { why: target.why } : {}) });
+  }
+  return out;
 }
 
 /** Apply the answers of a review of the question page. Yes and an answer close the wait. No
@@ -11155,6 +11241,7 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
   }
   const stamp = new Date(attentionNow()).toISOString();
   const followed = [];
+  let comments = [];
   withBoardLock(root, () => {
     const data = readQuestions(root);
     for (const a of applied) {
@@ -11207,13 +11294,16 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
     // The record that this review file applied, so a second apply of it is refused. The last 50.
     if (decision !== "dismissed") data.appliedReviews = [...(Array.isArray(data.appliedReviews) ? data.appliedReviews : []), { key, at: stamp }].slice(-50);
     writeQuestions(root, data);
+    // F128 round 1: each comment of the user on the page text reaches its card, the plan or changes.
+    comments = decision === "dismissed" ? [] : deliverComments(root, questionComments(review?.feedback), pages, part, data, stamp, "");
+    writeQuestions(root, data);
     for (const p of people) {
       setPerson(root, p.name, "", p.state, p.titles.join(", "));
       followed.push(...followBlocker(root, p.name, p.state));
     }
   });
   const page = writeQuestionPage(root);
-  return { decision, applied, skipped, people: people.map(({ name, state }) => ({ name, state })), followed, open: page.cards.length, page: QUESTION_PAGE, plan };
+  return { decision, applied, skipped, comments, people: people.map(({ name, state }) => ({ name, state })), followed, open: page.cards.length, page: QUESTION_PAGE, plan };
 }
 
 function appliedLine(a) {
@@ -11235,6 +11325,7 @@ function appliedOut(result) {
     ...result.applied.map(appliedLine),
     ...(result.people.length ? result.people.map((p) => `  ${p.name} is recorded as ${p.state} in ${PROJECT_RULES}`) : []),
     ...(result.followed || []).map((f) => `  ${f.line}`),
+    ...(result.comments || []).map((c) => `  comment ${c.k}${c.line ? ` (line ${c.line})` : ""}: ${c.text} -> ${c.to === "plan" ? "the plan review file" : c.to === "changes" ? `${FACTORY} changes, as a general comment${c.why ? ` (${c.why})` : ""}` : c.to.join(", ")}`),
     ...(result.skipped.length ? [`not applied: ${result.skipped.length}`, ...result.skipped.map((s) => `  Q${s.n} ${s.header}: ${s.why}`)] : []),
     `${plural(result.open, "question")} still ${result.open === 1 ? "waits" : "wait"} on the page.`,
     ...(result.applied.length ? [`The working agent reads each answer in ${FACTORY} changes.`] : []),

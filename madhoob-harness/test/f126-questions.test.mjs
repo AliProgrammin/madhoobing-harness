@@ -148,7 +148,7 @@ test("F126: questions writes one page with a card for each open question that ha
   assert.match(page, /:::question\nThe look: Which colour for the main button of the home page\?\n\nthe home page\n\nWith no answer: this waits until you answer\.\n\n- \[ \] Blue - the colour of the logo\n- \[ \] Green - more contrast\n\n:::/);
   const s = state(dir);
   assert.equal(s.page, ".factory/plans/questions.md");
-  assert.deepEqual(s.cards, [
+  assert.deepEqual(s.cards.map(({ lines, ...c }) => c), [
     { n: 1, item: "F001", header: "Billing page - the plan", question: "Which payment provider?" },
     { n: 2, item: "F002", header: "Sign in", question: "Which admin token do I use?" },
     { n: 3, item: "Q1", header: "The look", question: "Which colour for the main button of the home page?" },
@@ -211,7 +211,9 @@ test("F126: questions --apply writes each answer on its ticket, closes the wait,
   assert.match(changes, /- Answer for F002: yes: I test against the live API with your admin token/);
   assert.doesNotMatch(changes.split("## Current state")[1].split("##")[0], /Answer for/, "an answer is not a feature");
   const feed = JSON.parse(read(dir, ".factory/changes.json")).entries;
-  assert.deepEqual(feed.map((e) => [e.id, e.kind, e.reported]), [["ANSWER-F002", "answer", false], ["ANSWER-F001", "answer", false]]);
+  // F128 round 1: the comment on the count line of the page is a general comment in changes.
+  assert.deepEqual(feed.filter((e) => !e.id.startsWith("COMMENT-page-")).map((e) => [e.id, e.kind, e.reported]), [["ANSWER-F002", "answer", false], ["ANSWER-F001", "answer", false]]);
+  assert.ok(feed.some((e) => e.id.startsWith("COMMENT-page-") && /: fine$/.test(e.behavior)));
   // A second apply of the same file is refused, and changes nothing.
   const again = json(["questions", "--apply"], { cwd: dir });
   assert.equal(again.code, 2);
@@ -498,7 +500,7 @@ test("F126 round 1 (2): an answer for a question that changed after the page was
   json(["ticket", "new", "Billing page"], { cwd: dir });
   json(["ticket", "wait", "F001", "Which provider?", "--needs", "money", "--yes", "I do it"], { cwd: dir });
   json(["questions"], { cwd: dir });
-  assert.deepEqual(state(dir).cards, [{ n: 1, item: "F001", header: "Billing page", question: "Which provider?" }]);
+  assert.deepEqual(state(dir).cards.map(({ lines, ...c }) => c), [{ n: 1, item: "F001", header: "Billing page", question: "Which provider?" }]);
   json(["ticket", "wait", "F001", "Which currency?", "--needs", "money", "--yes", "I do it"], { cwd: dir });
   const r = json(["questions", "--apply", review(dir, [["### Q1. Billing page: Which provider? (line 6)", "Stripe"]])], { cwd: dir }).data;
   assert.equal(r.applied.length, 0);

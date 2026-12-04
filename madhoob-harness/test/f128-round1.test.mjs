@@ -199,3 +199,65 @@ test("round 1 gaps: a money card says that no answer means no; a blocker set to 
   const r = json(["memory", "retire", d, "we left Postmark"], { cwd: dir }).data;
   assert.deepEqual(r.naming.map((x) => [x.status, x.title]), [["parked", `Do we keep ${d}? - default: keep`]]);
 });
+
+/** Apply a review with answers and comments as the review tool writes them. */
+function review(dir, answers, comments) {
+  const feedback = [
+    "# File Feedback", "", "## Answers to your questions", "",
+    ...answers.flatMap(([h, a]) => [h, `Answer: ${a}`, ""]),
+    `I've reviewed this file and have ${comments.length} pieces of feedback:`, "",
+    ...comments.flatMap(([range, quote, lines], i) => [`## ${i + 1}. (${range}) Feedback on: "${quote}"`, ...lines.map((l) => `> ${l}`), ""]),
+    "---",
+  ].join("\n");
+  const file = path.join(dir, `c${seq++}.json`);
+  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback, at: `${new Date().toISOString()}-${seq}` }));
+  return json(["questions", "--apply", file], { cwd: dir });
+}
+const span = (dir, item) => state(dir).cards.find((c) => c.item === item).lines;
+
+test("round 1 (comments): a comment on the text of a card reaches its ticket and changes, in each form, also with no answer, on a group, and outside every card", () => {
+  const dir = project();
+  for (const t of ["Share link", "Join link", "Two addresses", "Domain", "Mail"]) json(["ticket", "new", t], { cwd: dir });
+  yesWait(dir, "F001", "Can you open a test share link and type the code? - default: I wait");
+  yesWait(dir, "F002", "Can a person open a test join link? - default: I wait");
+  yesWait(dir, "F003", "Can you link your two work addresses? - default: I wait");
+  for (const [id, q] of [["F004", "Can IT add the DNS record?"], ["F005", "Can IT open the mail port?"]]) {
+    json(["ticket", "wait", id, `${q} - default: I wait`, "--needs", "people", "--yes", "they do it", "--blocker", "IT"], { cwd: dir });
+  }
+  json(["questions"], { cwd: dir });
+  const [a1, b1] = span(dir, "F001");
+  const [a2] = span(dir, "F002");
+  const [a3, b3] = span(dir, "F003");
+  const g = state(dir).cards.find((c) => c.group);
+  assert.ok(a1 < b1 && Array.isArray(g.lines));
+  const r = review(dir, [[head(dir, "F001"), "Yes"]], [
+    [`lines ${a1}–${b1}`, "a work email and a 6-digit code", ["u can use codex to get the code and u test it urself"]],
+    [`line ${a2 + 2}`, "join link", ["test it with your own account"]],
+    [`lines ${a3}-${b3}`, "your address", ["do it for me with codex", "and tell me when it is done"]],
+    [`lines ${g.lines[0] + 1}–${g.lines[1]}`, "2 tickets wait", ["ask IT in January"]],
+    ["lines 1–2", "Questions for you", ["the page is long"]],
+  ]).data;
+  assert.equal(r.code ?? 0, 0);
+  assert.deepEqual(r.comments.map((c) => c.to), [["F001"], ["F002"], ["F003"], ["F004", "F005"], "changes"]);
+  assert.match(ticketText(dir, "F001"), /Comment from the user on this card: u can use codex to get the code and u test it urself/);
+  assert.match(ticketText(dir, "F001"), /^answer: yes: I remove the rule$/m);
+  // No answer on the card: the comment is recorded, and the wait stays open.
+  assert.match(ticketText(dir, "F002"), /Comment from the user on this card: test it with your own account/);
+  assert.match(ticketText(dir, "F002"), /^waiting-on: Can a person open a test join link\?/m);
+  assert.match(ticketText(dir, "F003"), /Comment from the user on this card: do it for me with codex and tell me when it is done/);
+  for (const id of ["F004", "F005"]) assert.match(ticketText(dir, id), /Comment from the user on this card: ask IT in January/);
+  const changes = text(dir, ["changes"]);
+  for (const s of ["u can use codex", "test it with your own account", "do it for me with codex", "ask IT in January", "the page is long"]) assert.ok(changes.includes(s), s);
+  assert.match(changes, /Comment from the user on the question page \(lines 1-2\) on "Questions for you": the page is long/);
+  const human = (() => {
+    const d2 = project();
+    json(["ticket", "new", "Share link"], { cwd: d2 });
+    yesWait(d2, "F001", "Can you open a test share link? - default: I wait");
+    json(["questions"], { cwd: d2 });
+    const [x] = span(d2, "F001");
+    const fb = `## 1. (line ${x}) Feedback on: "share link"\n> use codex\n\n---\n`;
+    fs.writeFileSync(path.join(d2, "h.json"), JSON.stringify({ decision: "annotated", feedback: fb }));
+    return text(d2, ["questions", "--apply", "h.json"]);
+  })();
+  assert.match(human, /comment 1 \(line \d+\): use codex -> F001/);
+});
