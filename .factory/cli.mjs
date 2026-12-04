@@ -2180,13 +2180,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "80";
+const VERSION = "81";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  81: "a ticket whose card took its default after 3 days stays held for the user",
   80: "a second round of the question page starts: the review file of the last round moves away first",
   79: "an agent asks only for 7 reasons, all questions are on one page for each project in Interrogator, a question never stops other work, and a card takes its default after 3 days",
   78: "A mock shows live inside a plan: a picture line that points to the HTML file of the mock.",
@@ -7039,6 +7040,10 @@ function applyDefaultAfter(root) {
       data.questions.push(q);
       made.push(q);
       for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since", ...(t.needs ? ["needs"] : []), ...(t.options.length ? ["options"] : [])]) setField(root, t, key, "");
+      // A card that got no answer: its default is the safe path, and the work of the ticket still
+      // needs the user. The ticket goes to the user, so next gives it to no agent. The user's
+      // answer, or `ticket own <id> --clear`, gives it back.
+      if (r.reason && (t.owner || AGENT_OWNER) === AGENT_OWNER) setField(root, t, "owner", "user");
       recordAttention(root, { at, event: "answered", kind: "wait", id: t.id, answer: dflt, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
     }
     writeQuestions(root, data);
