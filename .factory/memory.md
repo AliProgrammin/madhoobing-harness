@@ -142,6 +142,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D221 2026-12-04 - Fewer questions: cards get Yes, No and Not yet, and the usual answers are known before the build
 - D222 2026-12-04 - The harness-dream skill: the user starts it, readers use the Sonnet model, and it only proposes
 - D223 2026-12-04 - A card reference travels with the answer, and an open question page does not change
+- D224 2026-12-04 - Dream run 1 approved: clear tickets, proof on request, where are we, a small milestone check, a known-scope mode
 
 ## Entries
 
@@ -865,6 +866,10 @@ The user asked on 2026-12-04 for a skill that the user starts by hand. It collec
 ### D223 - 2026-12-04 - A card reference travels with the answer, and an open question page does not change
 
 Two independent checks on 2026-12-04 found that matching an answer to a card by its place on the page fails when the page is written again. From harness version 88 each card headline starts with a short reference, for example [k7f3], and an answer applies only to the open card with that reference. An open page is a session file that no other command writes. Typed text never approves a spend, a step with no undo or a limit: only the Yes button does. A typed no or not yet counts.
+
+### D224 - 2026-12-04 - Dream run 1 approved: clear tickets, proof on request, where are we, a small milestone check, a known-scope mode
+
+The user approved the plan dream-2026-12-04.md on 2026-12-04. Build: a ticket with for whom and why and how to try it, a screenshot or a video on request (the agent asks if it is for one feature or the full goal, and recommends one), 3 first lines in each status and report, the milestone check in its smaller form (the full suite and the lines of the brief), and a mode for a known scope, then a second run of the bake-off brief. From the user's notes: a Later list before To do with a check that old work is still wanted, a session that stopped by an error shows in the app with a Continue button, and an expired login shows before the user leaves. Focus: speed and quality, and the user's attention is scarce. Next step: build and continue.
 
 # Try it yourself
 
