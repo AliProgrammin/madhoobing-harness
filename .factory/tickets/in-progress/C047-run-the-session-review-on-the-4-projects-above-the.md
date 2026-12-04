@@ -3,11 +3,13 @@ id: C047
 title: Run the session review on the 4 projects above the memory target
 milestone: M24
 blocked-by: []
-waiting-on: Approve the memory clean-up proposals of the 4 large projects: 30 cards in 4 plan files named memory-cleanup-2026-12-03.md - default: no memory line changes
+waiting-on: Do you approve the memory clean-up proposals of the 4 large projects: 30 cards in 4 plan files named memory-cleanup-2026-12-03.md? - default: No memory line changes
 owner: agent
 session:
 tried: The agent wrote the proposals; only the owner can approve a retirement or a merge of a decision
 context: The memory index of 4 projects is above its target of 120 lines. An agent read each entry and grouped what can be retired or merged. Nothing changes before you answer.
+waiting-since: 2026-12-04T12:28:39.876Z
+needs: direction
 ---
 
 ## Goal

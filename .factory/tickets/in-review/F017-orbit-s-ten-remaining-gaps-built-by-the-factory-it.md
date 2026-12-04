@@ -3,8 +3,12 @@ id: F017
 title: Orbit's ten remaining gaps, built by the factory itself
 milestone: M4
 blocked-by: [F016]
-waiting-on: promote the nine Orbit branches in review to production (ORBIT-1, 3, 4, 5, 6, 7, 8, 9, 10); merge them into main and deploy the way ORBIT-C003 was deployed: an ARM image built on this Mac, pushed, services rolled. Then the bridge switches from polling to the webhook.
+waiting-on: Can I promote the nine Orbit branches in review to production (ORBIT-1, 3, 4, 5, 6, 7, 8, 9, 10)? I merge them into main and deploy them as ORBIT-C003 was deployed: an ARM image built on this Mac, pushed, services rolled. Then the bridge changes from polling to the webhook. - default: I do not merge or deploy them, and the branches stay in review
 owner: agent
+waiting-since: 2026-12-04T12:28:40.618Z
+needs: no-undo
+tried: The agent read the ticket, the board and the memory on 2026-12-04. No later decision answers it.
+context: Orbit had ten gaps. The factory built nine of them on branches, and these branches wait in review.
 ---
 
 ## Goal

@@ -3,10 +3,13 @@ id: F063
 title: Roll the new harness out to the 8 harness projects
 milestone: M15
 blocked-by: [F062]
-waiting-on: Start one red-team-review run on atlas-platform; only the user starts that skill - default: the ticket stays open until the report exists
+waiting-on: Can you start one red-team-review run on atlas-platform? The skill text says that only the user starts that skill. - default: I do not start the skill, and the ticket stays open until the report exists
 owner: agent
 session: 63b89d87-b743-43c7-8707-a00f9d99062b
 tried: The rollout and the app install are complete; the skill text says that only the user starts it
+waiting-since: 2026-12-04T12:28:40.069Z
+needs: limit
+context: The new harness is rolled out to the 8 harness projects and the app is installed. The last step is one red-team review report of atlas-platform.
 ---
 
 ## Goal

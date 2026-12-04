@@ -3,8 +3,12 @@ id: C015
 title: Set up Beyon Contracts on the cloud runner for production deployment
 milestone: 
 blocked-by: []
-waiting-on: C015 changes IAM permissions and adds a deploy key on production account 879381253378. Say go to start it in a session for that goal - default: not started; no cloud change is made
+waiting-on: C015 changes IAM permissions and adds a deploy key on production account 879381253378. Do you say go to start it in a session for that goal? - default: I do not start it, and I make no cloud change
 owner: agent
+waiting-since: 2026-12-04T12:28:39.467Z
+needs: no-undo
+tried: The agent read the ticket, the board and the memory on 2026-12-04. No later decision answers it.
+context: The cloud runner must edit, test and deploy Beyon Contracts to its own production environment. For that it needs new IAM permissions and a deploy key in the production account.
 ---
 
 ## Goal

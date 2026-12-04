@@ -3,8 +3,12 @@ id: C034
 title: Clean up unused harness clones: pack, then delete group by group
 milestone: 
 blocked-by: []
-waiting-on: Say yes for each clean-up group (Push, Pack, Delete). A delete cannot be undone. - default: I delete nothing and leave every folder as it is
+waiting-on: Do you say yes for each clean-up group of the unused harness clones (Push, Pack, Delete)? A delete cannot be undone. - default: I do not remove any folder, and every folder stays as it is
 owner: agent
+waiting-since: 2026-12-04T12:28:39.675Z
+needs: no-undo
+tried: The agent read the ticket, the board and the memory on 2026-12-04. No later decision answers it.
+context: Unused harness clones use disk space on this Mac. The plan packs them first, then removes them group by group.
 ---
 
 ## Goal
