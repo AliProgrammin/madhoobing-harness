@@ -5,6 +5,7 @@ milestone: M27
 blocked-by: []
 waiting-on:
 owner: agent
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
@@ -23,3 +24,8 @@ A milestone cannot close with a red suite or with a line of the brief that has n
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Commits
+
+- f83428f F132: M27 CLI - a ticket an owner reads cold, proof on request, where we are, the milestone check, the known mode, Later, stalled sessions, and the sent-page line
+- 8ebe504 F132 F135: the ticket check that is off shows in the move, the changes log, the report and status; the milestone check holds only milestones of this version
