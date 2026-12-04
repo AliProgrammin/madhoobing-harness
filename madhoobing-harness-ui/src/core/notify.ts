@@ -6,7 +6,7 @@
 import { host } from './host.js'
 import * as registry from './registry.js'
 import * as herdr from './herdr.js'
-import { decide } from '../shared/notify.js'
+import { bundle, decide } from '../shared/notify.js'
 import type { Project, ProjectState } from '../shared/types.js'
 
 /** For each project: the ids that need no notification, and the last state read. */
@@ -26,7 +26,7 @@ export async function observe(project: Project, read: ProjectState, panesKnown =
   last.set(project.id, { project, state })
   const result = decide({ project, state, seen: seen.get(project.id) ?? null, viewing: h.viewing?.() ?? null, finished })
   seen.set(project.id, result.seen)
-  for (const note of result.notes) {
+  for (const note of bundle(project, result.notes)) {
     try {
       h.notify(note)
     } catch {

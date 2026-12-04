@@ -8,16 +8,31 @@ function line(text: string, max: number): string {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat
 }
 
-/** What the agents of a project work on, in one line. A ticket that the wait names comes
- *  first; without one, the tickets in progress say it. */
+/** The topic of a wait in plain words: the title of the ticket that the wait names, with no
+ *  ticket id. Empty when the wait names no ticket: a count of tickets tells the user nothing. */
 export function workLine(state: ProjectState, ticket: string | null): string {
   const named = ticket ? state.tickets.find((t) => t.id === ticket) : undefined
-  if (named) return line(`${named.id} ${named.title}`, 90)
-  const inProgress = state.tickets.filter((t) => t.status === 'in-progress')
-  if (inProgress.length === 1) return line(`${inProgress[0].id} ${inProgress[0].title}`, 90)
-  if (inProgress.length > 1) return `${inProgress.length} tickets in progress`
-  if (state.next?.item && state.next.title) return line(`Next: ${state.next.item} ${state.next.title}`, 90)
-  return 'No ticket in progress'
+  return named ? line(named.title, 70) : ''
+}
+
+/** The part of a long text that asks: from the first sentence that ends with "?" on. A short
+ *  text, and a text with no question, stay whole. */
+export function askOf(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  if (flat.length <= max) return flat
+  const sentences = flat.match(/[^.?!]+[.?!]+(?=\s|$)|[^.?!]+$/g) ?? [flat]
+  const at = sentences.findIndex((s) => s.trim().endsWith('?'))
+  return line(at < 0 ? flat : sentences.slice(at).join(' '), max)
+}
+
+/** What the project needs from the user, for the bold first line. */
+const NEED: Record<Row['kind'], string> = {
+  question: 'needs your answer',
+  blocked: 'an agent stopped and waits for you',
+  plan: 'a plan is ready for your review',
+  review: 'work is ready for your look',
+  ready: 'a feature is ready to try',
+  finished: 'an agent finished',
 }
 
 type Row = Attention | (WaitTarget & { kind: 'finished'; pane: string })
@@ -31,13 +46,27 @@ function rows(project: Project, state: ProjectState): Row[] {
   return [...attentionOf([project], { [project.id]: state }), ...finished]
 }
 
-/** The 3 parts of the notification for one row: the project, the work, the question. */
+/** The 3 parts of the notification for one row: the project with what it needs, the topic,
+ *  and the question with what occurs with no answer. */
 export function noteOf(project: Project, state: ProjectState, row: Row): WaitNote {
   const target = { id: row.id, projectId: project.id, kind: row.kind, ...('plan' in row && row.plan ? { plan: row.plan } : {}) }
+  const head = `${project.name}: ${NEED[row.kind]}`
   if (row.kind === 'finished')
-    return { ...target, project: project.name, work: workLine(state, null), question: line(`${row.pane || 'An agent'} finished. Nothing waits on you.`, 200) }
-  const question = row.kind === 'review' ? 'In review: it waits for your look.' : row.title
-  return { ...target, project: project.name, work: workLine(state, row.ticket), question: line(question, 200) }
+    return { ...target, project: head, work: '', question: line(`${row.pane || 'An agent'} finished. Nothing waits on you.`, 200) }
+  const work = workLine(state, row.ticket)
+  if (row.kind === 'review') return { ...target, project: head, work, question: 'Open it, look at the result, and accept it or send it back.' }
+  if (row.kind === 'plan') return { ...target, project: head, work: '', question: line(row.title.replace(/^Plan ready for review: /, ''), 200) }
+  if (row.kind !== 'question' || !row.default) return { ...target, project: head, work, question: askOf(row.title, 200) }
+  return { ...target, project: head, work, question: `${askOf(row.title, 120)}\nWith no answer: ${line(row.default, 70)}` }
+}
+
+/** More than one new wait of one project at the same time becomes one notification: a list
+ *  of the topics. A click opens the first one. */
+export function bundle(project: Project, notes: WaitNote[]): WaitNote[] {
+  if (notes.length < 2) return notes
+  const topics = notes.map((n) => `- ${line(n.work || n.question.split('\n')[0], 60)}`)
+  const { id, projectId, kind, plan } = notes[0]
+  return [{ id, projectId, kind, ...(plan ? { plan } : {}), project: `${project.name}: ${notes.length} things wait for you`, work: '', question: topics.join('\n') }]
 }
 
 export interface Decision {

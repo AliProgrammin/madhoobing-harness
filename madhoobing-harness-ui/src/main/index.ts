@@ -162,7 +162,7 @@ function showNote(note: WaitNote): void {
   const mac = process.platform === 'darwin'
   const n = new Notification({
     title: note.project,
-    ...(mac ? { subtitle: note.work, body: note.question } : { body: `${note.work}\n${note.question}` }),
+    ...(mac ? { ...(note.work ? { subtitle: note.work } : {}), body: note.question } : { body: note.work ? `${note.work}\n${note.question}` : note.question }),
     silent: false,
   })
   n.on('click', () => openWait({ id: note.id, projectId: note.projectId, kind: note.kind, ...(note.plan ? { plan: note.plan } : {}) }))

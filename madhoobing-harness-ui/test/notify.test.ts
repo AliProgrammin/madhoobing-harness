@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ageText, decide, noteOf, workLine } from '../src/shared/notify'
+import { askOf, ageText, bundle, decide, noteOf, workLine } from '../src/shared/notify'
 import { attentionOf } from '../src/shared/attention'
 import type { Host } from '../src/core/host'
 import { nodeHost } from './host'
@@ -90,23 +90,37 @@ describe('which waits get a notification', () => {
 describe('the text of the notification', () => {
   const note = (s: ProjectState, id: string): WaitNote => run(s, []).notes.find((n) => n.id === id)!
 
-  it('has 3 parts: the project, the work in one line, and the question', () => {
+  it('says what the project needs, the question, and what occurs with no answer', () => {
     const n = note(state({ waiting: [question] }), 'p:wait:Q3')
     expect(n).toEqual({
       id: 'p:wait:Q3', projectId: 'p', kind: 'question',
-      project: 'Lunch', work: 'F001 The order form', question: 'Install the app?',
+      project: 'Lunch: needs your answer', work: '', question: 'Install the app?\nWith no answer: I wait',
     })
+  })
+
+  it('starts a long text at its question', () => {
+    const long = `${'The sign-in needs two registrations from the IT team. '.repeat(3)}Can you ask them? Or give me a contact.`
+    expect(askOf(long, 120)).toBe('Can you ask them? Or give me a contact.')
+    expect(askOf('Which logo?', 120)).toBe('Which logo?')
+  })
+
+  it('makes one notification of 2 or more new waits of a project', () => {
+    const s = state({ tickets: [ticket('F009', 'todo', 'The logo')], waiting: [question, { item: 'F009', on: 'Which logo?' }] })
+    const one = bundle(project, run(s, []).notes)
+    expect(one).toEqual([{ id: 'p:wait:Q3', projectId: 'p', kind: 'question', project: 'Lunch: 2 things wait for you', work: '', question: '- Install the app?\n- The logo' }])
+    expect(bundle(project, run(state({ waiting: [question] }), []).notes)).toHaveLength(1)
   })
 
   it('names the ticket that waits, not a different ticket in progress', () => {
     const s = state({ tickets: [ticket('F001', 'in-progress'), ticket('F009', 'todo', 'The logo')], waiting: [{ item: 'F009', on: 'Which logo?' }] })
-    expect(note(s, 'p:wait:F009').work).toBe('F009 The logo')
+    expect(note(s, 'p:wait:F009').work).toBe('The logo')
   })
 
   it('carries the plan of a plan review, and its title is the question', () => {
     const n = note(state({ review: { url: '', title: 'The checkout plan', plan: '.factory/plans/checkout.md' } }), 'p:plan')
     expect(n.plan).toBe('.factory/plans/checkout.md')
-    expect(n.question).toBe('Plan ready for review: The checkout plan')
+    expect(n.question).toBe('The checkout plan')
+    expect(n.project).toBe('Lunch: a plan is ready for your review')
   })
 
   it('says what the agent asks when an agent waits in its terminal', () => {
@@ -114,10 +128,8 @@ describe('the text of the notification', () => {
     expect(n.question).toBe('Allow the push?')
   })
 
-  it('the work line counts the tickets when more than one is in progress, and says so when none is', () => {
-    expect(workLine(state({ tickets: [ticket('F001', 'in-progress'), ticket('F002', 'in-progress')] }), null)).toBe('2 tickets in progress')
-    expect(workLine(state({ tickets: [] }), null)).toBe('No ticket in progress')
-    expect(workLine(state({ tickets: [], next: { action: 'implement', item: 'F003', title: 'The cart' } }), null)).toBe('Next: F003 The cart')
+  it('the topic is empty when the wait names no ticket: a count of tickets says nothing', () => {
+    expect(workLine(state({ tickets: [ticket('F001', 'in-progress'), ticket('F002', 'in-progress')] }), null)).toBe('')
   })
 
   it('cuts a long question to one line of 200 characters', () => {

@@ -78,8 +78,9 @@ export async function readTickets(dir: string): Promise<Ticket[]> {
     const folder = path.join(dir, FACTORY_DIR, 'tickets', status)
     for (const file of await readDirSafe(folder)) {
       const full = path.join(folder, file)
+      let raw = ''
       try {
-        const raw = await fs.readFile(full, 'utf8')
+        raw = await fs.readFile(full, 'utf8')
         const { data, content } = matter(raw)
         const blocked = data['blocked-by']
         out.push({
@@ -98,7 +99,8 @@ export async function readTickets(dir: string): Promise<Ticket[]> {
         // A ticket we cannot parse is still a ticket. Show it rather than hide it.
         out.push({
           id: file.split('-')[0],
-          title: file.replace(/\.md$/, ''),
+          // The header can hold a line that is not strict YAML, for example a second colon.
+          title: /^title:[ \t]*(.+)$/m.exec(raw)?.[1].trim() || firstHeadingOrName('', file),
           status: status as Status,
           milestone: null,
           blockedBy: [],
