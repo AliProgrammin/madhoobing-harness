@@ -35,6 +35,18 @@ user leaves. Write names only. Values go in `.factory/credentials.md`.
 
 - <login>: <state>, expires <when>, renews by <how>
 
+## People
+Each person or team that the work needs, what they own, and their state: available, not yet or
+no. `./factory people set` writes a line. A wait on a person who is "not yet" parks with no card.
+
+- <name>: <what they own> - <state>, <date>
+
+## Permissions
+What an agent can do on each environment with no question. The start: read-only steps are free,
+each change is a question.
+
+- <environment>: read-only steps are free, each change is a question
+
 ## Known red checks
 Each check that was red before the current work: the check, why it fails, and since when.
 When a check goes green, remove its line.

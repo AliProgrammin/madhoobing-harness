@@ -334,6 +334,21 @@ function readTickets(root) {
         options: String(data.options || "").split(" | ").map((s) => s.trim()).filter(Boolean),
         // F126: the session that recorded the wait. The stop hook compares it with its own.
         askedBy: String(data["asked-by"] || "").trim(),
+        // F128: what occurs on yes (a yes-no card), the recommended choice, and why a question
+        // with --needs other fits none of the 7 reasons.
+        yes: String(data.yes || "").trim(),
+        recommend: String(data.recommend || "").trim(),
+        why: String(data.why || "").trim(),
+        // F128: the user said not yet: the ticket is parked from this time, and its card is kept
+        // in parked-* fields. The user said no to a question while the work was started.
+        parked: String(data.parked || "").trim(),
+        saidNo: String(data["said-no"] || "").trim(),
+        saidNoTold: String(data["said-no-told"] || "").trim(),
+        parkedQuestion: String(data["parked-waiting-on"] || "").trim(),
+        parkedBlocker: String(data["parked-blocker"] || "").trim(),
+        // F129: the person or team that the wait needs, and when an agent last checked an old card.
+        blocker: String(data.blocker || "").trim(),
+        rechecked: String(data.rechecked || "").trim(),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.

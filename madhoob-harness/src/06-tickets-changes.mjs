@@ -343,10 +343,10 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> [--option "<label> - <detail>"]... [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin]   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> (--yes "<what occurs on yes>" | --option "<label> - <what it means and costs>"...) [--recommend <label|yes|no>] [--context "<what the work is>"] [--tried "<what you tried>"] [--blocker "<name>"] [--to requester|admin]   # or --clear`);
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
-      command: `${FACTORY} ticket wait ${id} "an admin token from /settings/api-tokens - default: I test against the sandbox" --needs access --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
+      command: `${FACTORY} ticket wait ${id} "Can you make an admin token at /settings/api-tokens? - default: I test against the sandbox" --needs access --yes "I test the admin page against the live API with your token" --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
     });
   }
   if (flags.to && !QUESTION_TO.includes(flags.to)) fail("bad-flag", `--to must be one of: ${QUESTION_TO.join(", ")}`);
@@ -355,12 +355,25 @@ function cmdTicketWait(root, positional, flags) {
   const extra = flags.default !== undefined && !splitDefault(given).default ? oneLine(String(flags.default), "the default").replace(/\s+/g, " ").trim() : "";
   const asked = extra ? `${given} - default: ${extra}` : given;
   // F126: the gate. A wait with no reason from the list is not recorded.
-  const gate = flags.clear ? { needs: "", options: [] } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id} ${JSON.stringify(asked)}`);
+  const gate = flags.clear ? { needs: "", options: [], yes: "", recommend: "", why: "" } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id} ${JSON.stringify(asked)}`);
+  // F129: a blocker that the project rules mark "no" refuses; "not yet" parks with no card.
+  const blocker = flags.clear ? { name: "", state: "" } : blockerGate(root, flags.blocker);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (ticket.status === "done") fail("already-done", `${ticket.id} is in done/; nothing waits on it`);
+    // F128: the user said not yet. A new question on a parked ticket asks the same thing again.
+    if (!flags.clear && ticket.parked) {
+      fail("parked", `${ticket.id} is parked: the user said not yet on ${ticket.parked.slice(0, 10)}. Do not ask again. ${FACTORY} ticket unpark ${ticket.id} brings the card back when the user asks for it.`, { command: `${FACTORY} status` });
+    }
     const value = flags.clear ? "" : redact(root, asked);
+    if (blocker.state === "not yet") {
+      const stamp = new Date(attentionNow()).toISOString();
+      const values = { "waiting-on": value, needs: gate.needs, options: gate.options.join(" | "), yes: gate.yes, recommend: gate.recommend, why: gate.why, blocker: blocker.name,
+        context: redact(root, flat(flags.context, "the context")), tried: redact(root, flat(flags.tried, "the tried text")), "waiting-since": stamp, "asked-by": sessionIdentity() || "" };
+      parkTicket(root, ticket, stamp, values);
+      return out({ status: "ok", command: "ticket wait", item: ticket.id, parked: stamp, blocker: blocker.name, path: ticket.path }, blocker.parkLine(ticket.id, `${FACTORY} ticket unpark ${ticket.id}`));
+    }
     // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
     if (flags.clear && flags.undo !== undefined) fail("bad-args", "--undo marks a question; --clear ends one. Use one of them.");
     const undo = value
@@ -370,10 +383,14 @@ function cmdTicketWait(root, positional, flags) {
     if (undo || ticket.undo) setField(root, ticket, "undo", undo);
     // F126: each wait records when it started: the 3 day default and the stop hook read it. The
     // same question asked again keeps its first time.
-    const since = !value ? "" : ticket.waitingOn === value && ticket.waitingSince ? ticket.waitingSince : new Date(attentionNow()).toISOString();
+    // F128: the same question with new choices keeps its time, so an old card gets real choices.
+    const sameQuestion = Boolean(value && ticket.waitingOn) && splitDefault(ticket.waitingOn).question.toLowerCase() === splitDefault(value).question.toLowerCase();
+    const since = !value ? "" : sameQuestion && ticket.waitingSince ? ticket.waitingSince : new Date(attentionNow()).toISOString();
     if (since || ticket.waitingSince) setField(root, ticket, "waiting-since", since);
     if (gate.needs || ticket.needs) setField(root, ticket, "needs", gate.needs);
     if (gate.options.length || ticket.options.length) setField(root, ticket, "options", gate.options.join(" | "));
+    for (const [key, v] of [["yes", gate.yes], ["recommend", gate.recommend], ["why", gate.why], ["blocker", blocker.name]]) if (v || ticket[key]) setField(root, ticket, key, v);
+    if (ticket.rechecked && !sameQuestion) setField(root, ticket, "rechecked", "");
     const askedBy = value ? sessionIdentity() || "" : "";
     if (askedBy || ticket.askedBy) setField(root, ticket, "asked-by", askedBy);
     // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
@@ -387,11 +404,11 @@ function cmdTicketWait(root, positional, flags) {
     // line (C046). It leaves with the wait, as the tried text does.
     const context = value ? redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim()) : "";
     if (context || ticket.context) setField(root, ticket, "context", context);
-    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(gate.needs ? { needs: gate.needs } : {}), ...(gate.options.length ? { options: gate.options } : {}), ...(context ? { context } : {}), ...(tried ? { tried } : {}), ...(undo ? { undo, defaultAfterMinutes: defaultAfterMinutes(root) } : {}), path: ticket.path };
+    const body = { status: "ok", command: "ticket wait", item: ticket.id, waitingOn: value, ...(gate.needs ? { needs: gate.needs } : {}), ...(gate.options.length ? { options: gate.options } : {}), ...(gate.yes ? { yes: gate.yes } : {}), ...(gate.recommend ? { recommend: gate.recommend } : {}), ...(gate.why ? { why: gate.why } : {}), ...(blocker.name ? { blocker: blocker.name } : {}), ...(context ? { context } : {}), ...(tried ? { tried } : {}), ...(undo ? { undo, defaultAfterMinutes: defaultAfterMinutes(root) } : {}), path: ticket.path };
     let human = value
       ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  needs the user for: ${gate.needs}` +
         `\n  next skips only this ticket. Do all work that needs no answer first. When no such work is left, the question page holds this question: ${FACTORY} questions --open` +
-        (undo ? `\n  ${undoLine(root, undo)}` : splitDefault(value).default ? `\n  ${noAnswerLine(root, gate.needs, splitDefault(value).default)}` : "")
+        (undo ? `\n  ${undoLine(root, undo)}` : splitDefault(value).default || gate.yes ? `\n  ${noAnswerLine(root, gate.needs, splitDefault(value).default, gate.yes)}` : "")
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
     const free = value ? freeWorkLine(root) : "";
@@ -405,12 +422,16 @@ function cmdTicketWait(root, positional, flags) {
       ? readTickets(root).filter((t) => t.id !== ticket.id && t.status !== "done" && t.waitingOn.replace(/\s+/g, " ").trim().toLowerCase() === same)
       : [];
     const warnings = [];
+    // F128: the user said no to a question of this ticket. Said, never refused.
+    if (value && ticket.saidNo) {
+      warnings.push(`the user said no on ${ticket.saidNo.slice(0, 10)} to: ${ticket.saidNo.replace(/^\d{4}-\d{2}-\d{2} - /, "")}. Do not ask the same thing again. Finish ${ticket.id} without that step, or cancel it.`);
+    }
     if (twins.length) {
       warnings.push(`${twins.map((t) => t.id).join(", ")} already ${twins.length === 1 ? "waits" : "wait"} on the same question. Ask it once: clear this wait, or block ${ticket.id} on that ticket.`);
     }
     // A wait names the default the agent takes without an answer. Said, never refused (B044).
     if (value && !/\bdefault:/i.test(value)) {
-      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} ${JSON.stringify(`${value} - default: <what you do>`)} --needs ${gate.needs}. A reversible choice is no wait: take the default and continue.`);
+      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} ${JSON.stringify(`${value} - default: <what you do>`)} --needs ${gate.needs} ${gate.yes ? `--yes ${JSON.stringify(gate.yes)}` : gate.options.map((o) => `--option ${JSON.stringify(o)}`).join(" ")}. A reversible choice is no wait: take the default and continue.`);
     }
     // A check-in says what the work is. Said, never refused (C046).
     if (value && !context) {
@@ -906,15 +927,8 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     // Moving a ticket is the proof that whatever it waited on arrived. Clearing it here
     // is what stops a stale `waiting-on` from parking work forever.
     const moved = { ...ticket };
-    if (ticket.waitingOn) setField(root, moved, "waiting-on", "");
     if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id });
-    if (ticket.tried) setField(root, moved, "tried", "");
-    if (ticket.context) setField(root, moved, "context", "");
-    if (ticket.undo) setField(root, moved, "undo", "");
-    if (ticket.waitingSince) setField(root, moved, "waiting-since", "");
-    if (ticket.needs) setField(root, moved, "needs", "");
-    if (ticket.options.length) setField(root, moved, "options", "");
-    if (ticket.askedBy) setField(root, moved, "asked-by", "");
+    clearWait(root, moved);
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.

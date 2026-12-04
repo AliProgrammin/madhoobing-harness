@@ -745,7 +745,7 @@ test("action is one of implement, plan, ask, climb, stop", () => {
   assert.equal(json(["next"], { cwd: dir }).data.action, "plan");
   json(["ticket", "new", "X"], { cwd: dir });
   assert.equal(json(["next"], { cwd: dir }).data.action, "implement");
-  json(["ticket", "wait", "--needs", "direction", "F001", "the token - default: none", "--tried", "the API"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "the token - default: none", "--tried", "the API"], { cwd: dir });
   assert.equal(json(["next"], { cwd: dir }).data.action, "stop");
   assert.match(json(["help", "next"]).data.detail, /'climb'/, "climb is named, and target.test runs it");
 });
