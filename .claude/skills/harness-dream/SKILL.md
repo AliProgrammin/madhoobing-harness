@@ -79,6 +79,27 @@ The plan has these parts, in this order:
    - the number that shows if it worked, and a second number that shows a bad side effect
    - a `:::question` with real options: build it, build a smaller form, not now, no
 4. Seen one time: a list with no question.
+5. Old work in Later: run `./factory status --json` in each harness project, and take each item of
+   `later` whose `since` is older than 30 days. Put all of them in one group card, so the user
+   answers one time:
+
+   ```
+   :::question
+   Old work in Later: Do we keep these items, or cancel them?
+
+   <one line for each item: the project, the title, the reason, and the date>
+
+   - [ ] Keep all - they stay in Later, and the next run asks again after 30 days
+   - [ ] Cancel all - each one moves to cancelled, with this answer as the reason
+   - [ ] One by one - I write keep or cancel for each item in a note
+
+   Recommended: <one option> - <the reason>
+   :::
+   ```
+
+   After the answer, cancel each item with `./factory ticket move <id> cancelled` in its project and
+   write the reason under its `## Notes`. A parked item is the user's "not yet": keep it unless the
+   user cancels it. With no item older than 30 days, leave out this card.
 
 Mark a proposal as "guard change" when it touches the stop check, the question gate, permissions,
 credentials or security. A guard change always gets a blind verification before the release.

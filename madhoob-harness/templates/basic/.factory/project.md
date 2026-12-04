@@ -11,6 +11,12 @@ Content that is not product (transcripts, research, notes) goes here, outside th
 ## About this project
 Two or three sentences: what the project is, who uses it, and what the agents work on now. The question page shows them.
 
+## Where to open it
+The address of the result on each environment, one line each. Status and each report show it
+first.
+
+- <environment>: <url>
+
 ## Checks
 Write the command after each label. The slot comes from `./factory slot take`.
 
@@ -34,9 +40,10 @@ mistake: a test, a lint rule or a script in the checks above. One row for each r
 
 ## Access
 Each login the work needs: its state, its expiry and how it renews. Show this list before the
-user leaves. Write names only. Values go in `.factory/credentials.md`.
+user leaves. Write names only. Values go in `.factory/credentials.md`. A `check:` command that
+exits 0 while the login works lets `./factory access check` mark it ok or expired.
 
-- <login>: <state>, expires <when>, renews by <how>
+- <login>: <state>, expires <when>, renews by <how>, check: `<command>`
 
 ## People
 Each person or team that the work needs, what they own, and their state: available, not yet or

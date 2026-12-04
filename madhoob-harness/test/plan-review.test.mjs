@@ -101,7 +101,10 @@ test("F078 F112: review.mjs opens every page on the built-in server at the first
 
   const r = await proc.done;
   assert.equal(r.status, 0, r.stderr);
-  const got = JSON.parse(r.stdout);
+  // F140: the JSON of the answers, then the last line that wakes the session.
+  const [gotLine, sentLine] = r.stdout.trim().split("\n");
+  assert.equal(sentLine, "The user sent the page. Read the answers above and continue.");
+  const got = JSON.parse(gotLine);
   assert.equal(got.decision, "approved");
   assert.deepEqual(got.choices, { Q1: "Stripe" });
   assert.ok(!fs.existsSync(path.join(f.root, ".factory/state/review.json")), "state review.json is removed on completion");
@@ -328,7 +331,7 @@ test("review uses installed plannotator binary with PLANNOTATOR_NO_DISMISS=1, fi
 
   const code = await new Promise((resolve) => child.on("close", resolve));
   assert.equal(code, 0, stderr);
-  const out = JSON.parse(stdout.trim());
+  const out = JSON.parse(stdout.trim().split("\n")[0]);
   assert.equal(out.decision, "approved");
   assert.equal(out.feedback, "Looks great");
   assert.equal(out.plan, ".factory/plans/plan.md");
@@ -380,7 +383,7 @@ test("F122: a review records when it starts and when the user answers, and marks
   assert.equal(asked.text, "Checkout plan");
   assert.ok(Number.isFinite(Date.parse(asked.at)));
   assert.equal(answered.event, "answered");
-  assert.equal(answered.at, JSON.parse(r.stdout).at);
+  assert.equal(answered.at, JSON.parse(r.stdout.split("\n")[0]).at);
   assert.deepEqual(answered.questions, [
     { text: "Scope: Which changes go in?", usedDefault: true },
     { text: "Name: Do we change the name?", usedDefault: false },

@@ -349,7 +349,7 @@ test("F130: one send on the question page ends the waiting plan review with the 
 
   // The waiting factory review ends and prints the plan answers for its agent.
   assert.equal(await planRun.done, 0, planRun.stderr);
-  const printed = JSON.parse(planRun.stdout.trim().split("\n").pop());
+  const printed = JSON.parse(planRun.stdout.trim().split("\n").at(-2));
   assert.equal(printed.plan, PLAN);
   assert.equal(printed.decision, "annotated");
   assert.match(printed.feedback, /### Q1\. Provider: Which provider do we use\? \(line 6\)\nAnswer: Stripe \(your recommendation\)/);

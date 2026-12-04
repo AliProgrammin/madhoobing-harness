@@ -252,10 +252,12 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const theirs = []; // owned by somebody who is not this agent
   const held = []; // in-progress or in-review under another session's id
   const parkedByUser = []; // F128: the user said not yet. next gives it to nobody.
+  const laterWork = []; // F137: in Later, not for now. next gives it to nobody.
   let holder;
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.parked) parkedByUser.push(t);
+    else if (t.later) laterWork.push(t);
     else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
@@ -381,6 +383,9 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     if (parkedByUser.length) {
       parts.push(`${parkedByUser.map((t) => t.id).join(", ")} ${parkedByUser.length === 1 ? "is" : "are"} parked: the user said not yet. ${FACTORY} ticket unpark <id> brings one back when the user asks.`);
     }
+    if (laterWork.length) {
+      parts.push(`${laterWork.map((t) => t.id).join(", ")} ${laterWork.length === 1 ? "is" : "are"} in Later: not for now. ${FACTORY} ticket now <id> brings one back.`);
+    }
     if (unblocked.length) {
       parts.push(`${unblocked.map((t) => t.id).join(", ")} ${unblocked.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
     }
@@ -397,6 +402,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
         ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
+        ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
@@ -445,17 +451,23 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   // in-progress waits on a build; with review-gates off (default 3-lane flow), tickets go
   // straight from in-progress to done via `./factory done`. in-review still works when used.
   const reviewGates = hasReviewGates(root);
+  // F136: in the known mode a normal-risk ticket needs its green checks only. The one review of
+  // the milestone comes at the milestone check.
+  const known = goalMode(root) === "known";
+  const knownLine = ` Known mode: a normal-risk ticket needs its green checks only, with no review for the ticket. The one review comes at ${FACTORY} milestone check ${pick.milestone || "<milestone>"}. High risk keeps its blind verification.`;
   const parked = waiting.length
     ? ` ${waiting.map((t) => t.id).join(" and ")} ${waiting.length === 1 ? "waits" : "wait"} on the user; ${pick.id} does not.`
     : " Nothing on this board waits on the user.";
   let hint =
     pick.status === "todo"
-      ? (reviewGates ? `${FACTORY} ticket move ${pick.id} in-progress` : `${FACTORY} start ${pick.id}`)
+      ? (reviewGates ? `${FACTORY} ticket move ${pick.id} in-progress` : `${FACTORY} start ${pick.id}`) + (known ? `.${knownLine}` : "")
       : pick.status === "in-progress"
         ? (reviewGates
             ? `Finish what ${pick.id} is waiting on, then ${FACTORY} ticket move ${pick.id} in-review.`
-            : `Finish what ${pick.id} is waiting on, then ${FACTORY} done ${pick.id} --behavior "<what changed>" --where "<where>".`)
-        : `Review ${pick.id} against its Done when list. Low risk: check it yourself. Normal risk: green checks and one review (your own structured review or a second agent). Use blind verification only at a milestone end, before a push, or for high risk. Use browser-qa for a UI journey. Then ${FACTORY} ticket move ${pick.id} done.` +
+            : `Finish what ${pick.id} is waiting on, then ${FACTORY} done ${pick.id} --behavior "<what changed>" --where "<where>".`) + (known ? knownLine : "")
+        : (known
+          ? `Check ${pick.id} against its Done when list with its green checks.${knownLine} Then ${FACTORY} ticket move ${pick.id} done.`
+          : `Review ${pick.id} against its Done when list. Low risk: check it yourself. Normal risk: green checks and one review (your own structured review or a second agent). Use blind verification only at a milestone end, before a push, or for high risk. Use browser-qa for a UI journey. Then ${FACTORY} ticket move ${pick.id} done.`) +
           (reviewGates
             ? " Only at a review gate before the handoff does it wait: ask, then stop. After the handoff, record it with ticket wait and continue."
             : parked);
@@ -486,6 +498,12 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       ? `${home.id} has no done ticket and its "${RUNS_LINE}" line is empty. Build the smallest end-to-end slice first: one path a user can run, before any platform, pipeline or second service. Run it, then write its command or url on that line in ${home.path}. Save the commands that started and drove it into the recipe of ${PATHS.verify}.`
       : "";
   if (firstSlice) hint += ` ${firstSlice}`;
+  // F136: a scope past its time budget. The agent records the rest and moves to the next scope.
+  const over = overBudget(home);
+  if (over) {
+    over.hint = `${over.milestone} passed its budget of ${over.budget}: ${over.minutes} min since its first ticket started. Record the rest that can wait: ${FACTORY} ticket later <id> "<why>" for each open ticket of ${over.milestone}, then ${FACTORY} next gives the next scope. Finish only what the scope cannot ship without.`;
+    hint += ` ${over.hint}`;
+  }
 
   // Free again because the session building it stopped running commands. Said with its id,
   // so the takeover is on the record before the move claims it.
@@ -541,6 +559,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       reviewGates,
       ...(stalled ? { stalled } : {}),
       ...(firstSlice ? { firstSlice: { milestone: home.id, path: home.path } } : {}),
+      ...(over ? { overBudget: over } : {}),
+      ...(known ? { mode: "known" } : {}),
       ...(ordering ? { ordering } : {}),
       ...(warnings.length ? { warnings } : {}),
       ...(pickMark ? pickMark : {}),
@@ -552,6 +572,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       (freedFrom ? `\n  it was held by session ${freedFrom}, which ran no factory command for 30 minutes; ${FACTORY} ticket move ${pick.id} in-progress takes it over` : "") +
       (handoff ? `\n  ${hint}\n\n  Hand-off:\n  ${handoff.replace(/\n/g, "\n  ")}` : "") +
       (stalled ? `\n  ${hint}` : firstSlice && !handoff ? `\n  ${firstSlice}` : "") +
+      (over && !stalled ? `\n  ${over.hint}` : "") +
+      (known && !stalled ? `\n ${knownLine}` : "") +
       (ordering ? `\n\n  ${ordering.message}` : "") +
       warningLines(warnings),
   );
@@ -834,7 +856,17 @@ function cmdStatus(root) {
     }
   });
 
-  const lines = ["status"];
+  // F134, F136, F137, F138: where we are first, then the logins, the mode, Later and the stops.
+  const where = whereStanding(root, tickets);
+  const access = accessList(root);
+  const mode = goalMode(root);
+  const later = laterList(root, tickets);
+  const stalled = stalledSessions(root, tickets);
+  const lines = ["status", ...whereLines(where).map((l) => `  ${l}`)];
+  if (stalled.length) {
+    lines.push("  stopped by an error, with work left:", ...stalled.map((s) => `    session ${s.session} (${s.host}): no sign of life for ${s.minutes} min, holds ${s.tickets.join(", ")}`));
+  }
+  if (mode === "known") lines.push("  mode: known - one review for each milestone, at the milestone check");
   lines.push("  in progress:", ...(inProgress.length
     ? inProgress.map((t) => `    ${t.item.padEnd(6)} ${t.title}  - ` +
         (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
@@ -867,6 +899,9 @@ function cmdStatus(root) {
       ...decided.slice(0, 3).map((d) => (d.message ? `    ${d.item.padEnd(6)} ${d.question}\n           ${d.message}` : `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + `\n           to reverse: ${d.undo || "no undo text"}`) + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
     );
   }
+  const laterOnly = later.filter((l) => l.kind === "later");
+  if (laterOnly.length) lines.push(`  later, not for now: ${laterOnly.length}`, ...laterOnly.map((l) => `    ${l.item.padEnd(6)} ${l.title} - ${l.why}, since ${l.since.slice(0, 10)}`));
+  if (access.length) lines.push("  logins:", ...access.map((a) => `    ${a.name}: ${a.state}${a.checked ? ` (checked ${a.checked.slice(0, 10)})` : ""}`));
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
   const brief = briefStanding(root, tickets);
   if (brief) {
@@ -908,7 +943,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", where, access, mode, later, stalled, inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line

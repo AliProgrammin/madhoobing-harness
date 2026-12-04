@@ -53,6 +53,8 @@ function cmdTicketNew(root, positional, flags) {
     // An owner named here is a person, and the ticket leaves the agent's queue at birth -
     // which is how work gets filed for somebody else without ever being handed out.
     const owner = String(flags.owner || AGENT_OWNER).trim() || AGENT_OWNER;
+    // F133: the proof that the goal of the user asks for.
+    const goalProof = PROOF_KINDS.includes(readGoalState(root).proof) ? readGoalState(root).proof : "";
 
     const front = [
       "---",
@@ -64,24 +66,14 @@ function cmdTicketNew(root, positional, flags) {
       `owner: ${owner}`,
       ...(servesLine ? [servesLine] : []),
       ...(touches.length ? [`touches: [${touches.join(", ")}]`] : []),
+      ...(goalProof ? [`proof: ${goalProof}`] : []),
+      // F132: the owner checks apply to a ticket made from this version on.
+      `made: ${VERSION}`,
       "---",
     ].join("\n");
 
-    const body = `
-
-## Goal
-
-One sentence on what has to become true.
-
-## Done when
-
-- [ ] Something you can observe being true or false
-- [ ] Another one
-
-## Steps
-
-${STEPS[typeKey].map((s) => `- [ ] ${s}`).join("\n")}
-`;
+    const body = newTicketBody(typeKey);
+    const titleNote = titleWarning(title);
 
     const rel = path.join(HOME, "tickets", "todo", `${id}-${slugify(title)}.md`);
     // wx: a filename collision is a bug or a race, and either way overwriting a ticket
@@ -106,8 +98,9 @@ ${STEPS[typeKey].map((s) => `- [ ] ${s}`).join("\n")}
 
     out(
       { status: "ok", command: "ticket new", item: id, title, path: rel, status_folder: "todo", owner, open, done,
-        ...(hint ? { hint } : {}), ...(warnings.length ? { warnings } : {}), layout: layout() },
+        ...(hint ? { hint } : {}), ...(warnings.length ? { warnings } : {}), ...(titleNote ? { titleWarning: titleNote } : {}), layout: layout() },
       `created ${id}  ${title}\n  ${rel}` +
+        (titleNote ? `\n  warning: ${titleNote}` : "") +
         (owner === AGENT_OWNER ? "" : `\n  owned by ${owner} - ${FACTORY} next will skip it`) +
         (hint ? `\n  ${hint}` : "") +
         warningLines(warnings),
@@ -683,6 +676,7 @@ function cmdChanges(root, flags = {}) {
         t.status === "todo" &&
         mine(t, "") &&
         !t.waitingOn &&
+        !t.later &&
         t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
     )
     .sort((a, b) => a.id.localeCompare(b.id))[0] || null;
@@ -898,6 +892,9 @@ function cmdTicketRelease(root, positional, flags = {}) {
 
 /** Move one ticket and say what the move did. The caller holds the board lock. */
 function moveTicket(root, ticket, status, session, takenFrom) {
+  // F132, F133: a ticket that an owner cannot read cold, or with no proof that the user asked
+  // for, does not reach in-review or done. The refusal exits before anything moves.
+  const unclear = ownerCheck(root, ticket, status);
   if (takenFrom) noteTaken(root, takenFrom, ticket.id, `${session || "a person"} (moved to ${status})`);
   if (ticket.status === status) {
     // The one same-place move that does something: a session taking an in-progress ticket
@@ -945,6 +942,10 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     else if (status === "todo" && ticket.session) setField(root, moved, "session", "");
     fs.renameSync(from, path.join(root, rel));
     moved.path = rel;
+    // F137: work that starts is work of now.
+    if (ticket.later && ["in-progress", "in-review", "done"].includes(status)) dropFields(root, moved, (key) => key === "later" || key === "later-why");
+    // F136: the clock of a scope with a budget starts at its first ticket in progress.
+    if (status === "in-progress") startBudgetClock(root, ticket.milestone);
     // The claim tells every other checkout who holds it now.
     const holder = takes ? session : ticket.session;
     if ((status === "in-progress" || status === "in-review") && holder) writeClaim(root, ticket.id, holder, "move");
@@ -980,6 +981,10 @@ function moveTicket(root, ticket, status, session, takenFrom) {
       body.outbox = PATHS.outbox;
     }
     let human = `${ticket.id}  ${ticket.status} -> ${status}`;
+    if (unclear.length) {
+      body.unclear = unclear;
+      human += unclear.map((u) => `\n  warning: ${u}`).join("");
+    }
     if (body.blockersOpen) human += `\n  warning: ${body.blockersOpen}`;
     if (takenFrom) human += `\n  it was held by session ${takenFrom}, which hears of this move at its next command`;
     if (ticket.waitingOn) human += `\n  wait cleared: ${ticket.waitingOn}`;
@@ -1098,7 +1103,9 @@ function moveTicket(root, ticket, status, session, takenFrom) {
           `${reportHint()} ${ticket.milestone} is complete - ${met}, which is a natural place to verify.${aside} ` +
           `Triage what verifying finds: a finding that breaks a ticket's "Done when" becomes a ticket; ` +
           `everything else goes under "## Parked findings" in ${where}. Two proof-fix rounds per milestone ` +
-          `at the most - append "Proof rounds: N" there as you go. To fold its done tickets into one archive: ${FACTORY} milestone fold ${ticket.milestone}. Then ${FACTORY} next.`;
+          `at the most - append "Proof rounds: N" there as you go. Run the milestone check: ${FACTORY} milestone check ${ticket.milestone}. It runs the tests of the project rules and lists the lines of the brief with no proof` +
+          (goalMode(root) === "known" ? ", and it holds the one review of the milestone in the known mode" : "") +
+          `. To fold its done tickets into one archive after the check passes: ${FACTORY} milestone fold ${ticket.milestone}. Then ${FACTORY} next.`;
         human += `\n\n  ${body.hint}`;
       } else if (open.length) {
         body.hint = `${open.length} ticket${open.length === 1 ? "" : "s"} still open - run ${FACTORY} next in the same turn. ${reportHint()}`;

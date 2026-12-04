@@ -249,7 +249,9 @@ test("F112: ./factory review --no-open serves HTML, /api/plan, /assets/<svg> (bl
 
   const finished = await proc.done;
   assert.equal(finished.code, 0, finished.stderr);
-  const out = JSON.parse(finished.stdout);
+  // F140: the JSON of the answers, then the line that wakes the session.
+  assert.equal(finished.stdout.trim().split("\n").at(-1), "The user sent the page. Read the answers above and continue.");
+  const out = JSON.parse(finished.stdout.split("\n")[0]);
   assert.equal(out.version, 1);
   assert.equal(out.plan, ".factory/plans/auth-plan.md");
   assert.equal(out.title, "Auth Architecture");
@@ -294,7 +296,9 @@ test("F112: ./factory review --no-open resolves immediately when .review.json is
 
   const finished = await proc.done;
   assert.equal(finished.code, 0, finished.stderr);
-  const out = JSON.parse(finished.stdout);
+  // F140: the JSON of the answers, then the line that wakes the session.
+  assert.equal(finished.stdout.trim().split("\n").at(-1), "The user sent the page. Read the answers above and continue.");
+  const out = JSON.parse(finished.stdout.split("\n")[0]);
   assert.equal(out.decision, "approved");
   assert.equal(out.feedback, "Approved from Harness App");
   assert.ok(!fs.existsSync(path.join(dir, ".factory/state/review.json")), "live review state cleaned up");

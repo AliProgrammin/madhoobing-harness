@@ -208,11 +208,12 @@ test("ticket done records the checks and moves the ticket to done, with the same
   assert.equal(run(["ticket", "done", "F003", "npm test"], { cwd: dir, ...as("s2") }).code, 2);
 });
 
-test("a new ticket is the goal line and the done-when list, with no empty section", () => {
+test("a new ticket is the goal line, the parts for the owner and the done-when list, with no empty section", () => {
   const dir = project();
   const r = json(["ticket", "new", "One"], { cwd: dir });
   const text = fs.readFileSync(path.join(dir, r.data.path), "utf8");
-  assert.match(text, /## Goal\n\nOne sentence on what has to become true\.\n\n## Done when\n\n- \[ \] /);
+  // F132: "For whom and why" and "How to try it" come between the goal and the done-when list.
+  assert.match(text, /## Goal\n\nOne sentence on what has to become true\.\n\n## For whom and why\n\n.+\n\n## How to try it\n\n.+\n\n## Done when\n\n- \[ \] /);
   assert.doesNotMatch(text, /## Notes/);
   // F101: the short steps of its kind follow the list.
   assert.match(text, /- \[ \] Another one\n\n## Steps\n\n- \[ \] Build the smallest slice that runs\n/);

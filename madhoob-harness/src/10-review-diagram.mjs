@@ -799,7 +799,7 @@ function findPlannotatorBin(flags) {
   return null;
 }
 
-async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw, after }) {
+async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFile, port, url, stateDir, reviewStateFile, flags, startedAt, startedAtMs, initialReviewRaw, after, sent }) {
   fs.mkdirSync(path.dirname(reviewFile), { recursive: true });
   const plain = plainQuestions(files);
   if (plain) {
@@ -892,6 +892,7 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
       if (!after) process.stdout.write(JSON.stringify(normalized) + "\n");
       if (!flags["no-open"] && normalized.decision !== "dismissed") closeReviewTab(port);
       if (after) after(normalized);
+      sent(normalized);
     }
     process.exit(code);
   };
@@ -974,7 +975,25 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
 /** factory review. after handles the answers in place of printing them. state: false keeps
  *  .factory/state/review.json for the plan review that waits (F130: the question page shows that
  *  plan, so its own review must not replace the record). */
-async function cmdReview(positional, flags, after = null, { state = true, reviewFile: reviewFileOverride = "" } = {}) {
+// F140: the last line of a review that the user sent. The host wakes the session at the end of
+// the command, and the agent reads the answers and continues.
+const SENT_LINE = "The user sent the page. Read the answers above and continue.";
+
+/** Record a sent page in .factory/state/answered.json, which the app watches, and print the last
+ *  line. A page that the user closed with no answer is not sent. */
+function reviewSent(root, review, { kind, title, file, session }) {
+  if (!review || review.decision === "dismissed") return;
+  if (root) {
+    try {
+      const target = path.join(root, HOME, "state", "answered.json");
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, JSON.stringify({ at: new Date().toISOString(), kind, title, file, session: session || null }, null, 2) + "\n");
+    } catch {}
+  }
+  if (!JSON_MODE) process.stdout.write(SENT_LINE + "\n");
+}
+
+async function cmdReview(positional, flags, after = null, { state = true, reviewFile: reviewFileOverride = "", kind = "plan", file: fileOverride = "" } = {}) {
   const files = positional.map((f) => path.resolve(f));
   if (!files.length) {
     fail("bad-args", 'review needs at least one plan page: factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]', {
@@ -1010,6 +1029,8 @@ async function cmdReview(positional, flags, after = null, { state = true, review
 
   // F122: the review waits on the user from here to its answer.
   recordAttention(root, { at: startedAt, event: "asked", kind: "review", id: relPlan, text: title });
+  const asker = sessionIdentity();
+  const sent = (review) => reviewSent(root, review, { kind, title, file: fileOverride || relPlan, session: asker });
   const plannotatorBin = findPlannotatorBin(flags);
   if (plannotatorBin) {
     return runPlannotatorReview({
@@ -1028,6 +1049,7 @@ async function cmdReview(positional, flags, after = null, { state = true, review
       startedAtMs,
       initialReviewRaw,
       after,
+      sent,
     });
   }
 
@@ -1054,6 +1076,7 @@ async function cmdReview(positional, flags, after = null, { state = true, review
       if (!after) process.stdout.write(JSON.stringify(review) + "\n");
       if (!flags["no-open"]) closeReviewTab(port);
       if (after) after(review);
+      sent(review);
     }
     const closeTimer = setTimeout(() => process.exit(code), 300);
     closeTimer.unref();

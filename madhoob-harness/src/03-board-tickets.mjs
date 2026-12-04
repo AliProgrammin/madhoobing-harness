@@ -232,7 +232,14 @@ function readClaim(root, id) {
 function writeClaim(root, id, session, by) {
   const file = claimFile(root, id);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ session, by, checkout: root, at: new Date().toISOString() }) + "\n");
+  fs.writeFileSync(file, JSON.stringify({ session, by, checkout: root, at: new Date().toISOString(), host: hostOf() }) + "\n");
+}
+
+/** The host whose session runs this command, in the order of sessionIdentity: codex, cursor,
+ *  claude, or unknown. status names it for a session that stopped by an error (F138). */
+function hostOf() {
+  const env = process.env;
+  return env.CODEX_SESSION_ID ? "codex" : env.CURSOR_CONVERSATION_ID ? "cursor" : env.CLAUDE_CODE_SESSION_ID ? "claude" : "unknown";
 }
 
 function dropClaim(root, id) {
@@ -364,6 +371,12 @@ function readTickets(root) {
         serves: asList(data.serves).flatMap((s) => String(s).split(",")).map((s) => s.trim().toUpperCase()).filter(Boolean),
         // The folders and files this ticket changes, from the project root: `touches:`.
         touches: asList(data.touches).flatMap((s) => String(s).split(",")).map((s) => s.trim()).filter(Boolean),
+        // M27: the version that made the ticket (the owner checks apply from it), the proof that
+        // the user wants (screenshot, video or none), and the Later mark with its reason.
+        made: String(data.made || "").trim(),
+        proof: PROOF_KINDS.includes(String(data.proof || "").trim().toLowerCase()) ? String(data.proof).trim().toLowerCase() : "",
+        later: String(data.later || "").trim(),
+        laterWhy: String(data["later-why"] || "").trim(),
         status,
         file,
         path: path.relative(root, full),
@@ -766,6 +779,9 @@ function readMilestones(root) {
       // The tickets this milestone will not ship without. Empty means every ticket in it
       // counts, which is what a milestone meant before this field existed.
       requires: asList(data.requires).map((r) => String(r).toUpperCase()),
+      // F136: the time budget of the scope, and when its first ticket started.
+      budget: String(data.budget || "").trim(),
+      started: String(data.started || "").trim(),
       body,
     });
   }

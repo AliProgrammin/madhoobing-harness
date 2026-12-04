@@ -1302,7 +1302,7 @@ function cmdQuestions(root, positional, flags) {
     });
     // F130: with a plan on the page, .factory/state/review.json stays the record of the plan
     // review, so the app and status still see that the plan waits.
-    return cmdReview([session.page], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review, { record: page.record })), { state: !page.plan, reviewFile: path.join(root, QUESTION_REVIEW) });
+    return cmdReview([session.page], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review, { record: page.record })), { state: !page.plan, reviewFile: path.join(root, QUESTION_REVIEW), kind: "questions", file: QUESTION_PAGE });
   }
   const stale = staleCards(page.cards);
   const noChoices = noChoiceCards(page.cards);

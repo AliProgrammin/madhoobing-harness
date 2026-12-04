@@ -20,4 +20,7 @@ Object.assign(process.env, {
   GIT_AUTHOR_EMAIL: "test@example.com",
   GIT_COMMITTER_NAME: "Test",
   GIT_COMMITTER_EMAIL: "test@example.com",
+  // F132: the fixtures of the suite move tickets that still hold the guide text of ticket new.
+  // The owner check is tested on its own in f132-owner-ticket.test.mjs, with this switch unset.
+  FACTORY_TICKET_CHECK: "off",
 });

@@ -48,8 +48,11 @@ function cmdReport(root, positional, flags) {
   }).map((t) => ({ item: t.id, title: t.title }));
   fs.mkdirSync(path.dirname(lastReport), { recursive: true });
   fs.writeFileSync(lastReport, String(Date.now()));
+  // F134: the 3 first lines answer where we are: finished or not, where to open it, what is left.
+  const where = whereStanding(root, tickets);
   const block = progressPrepend(root, [
     `## ${localStamp()}${ticket ? ` - ${ticket}` : ""}`,
+    ...whereLines(where),
     `You asked for: ${asked}`,
     ...[...bullets, ...facts].map((line) => `- ${line}`),
   ]);
@@ -57,7 +60,7 @@ function cmdReport(root, positional, flags) {
   const needsUser = tickets
     .filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn)
     .map((t) => ({ item: t.id, on: t.waitingOn, ...(t.context ? { context: t.context } : {}), tried: t.tried }));
-  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
+  const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, where, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   // F126: an answer of the user is in the feed for the agent. It is not work that is done.
   const doneChanges = reportedChanges.filter((c) => c.kind !== "answer");
@@ -111,11 +114,16 @@ function cmdTicketList(root, flags) {
   out({ status: "ok", command: "ticket list", count: tickets.length, tickets }, human);
 }
 
-function cmdTicketShow(root, positional) {
+function cmdTicketShow(root, positional, flags = {}) {
   const id = positional[0];
-  if (!id) fail("bad-args", "factory ticket show <id>");
+  if (!id) fail("bad-args", "factory ticket show <id> [--short]");
   const ticket = findTicket(root, id);
   if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+  // F132: the short form that an owner reads.
+  if (flags.short) {
+    const s = shortTicket(root, ticket);
+    return out({ command: "show", ...s }, shortTicketText(s));
+  }
 
   const contents = fs.readFileSync(path.join(root, ticket.path), "utf8");
   out({ status: "ok", command: "ticket show", ...ticket, evidence: readEvidence(root, ticket), contents }, contents);
@@ -342,6 +350,11 @@ function cmdMilestoneFold(root, positional) {
         `${milestone.id} is not complete yet (${standing.outstanding.length} still outstanding)`,
         { command: `${FACTORY} milestone show ${milestone.id}` },
       );
+    }
+    // F135: a milestone does not fold while its check fails or has not run.
+    const check = lastMilestoneCheck(root, milestone);
+    if (check?.state !== "passed") {
+      fail("milestone-check", `${milestone.id} cannot fold: ${check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run"}. Run it, and fix what it lists.`, { command: `${FACTORY} milestone check ${milestone.id}` });
     }
     const doneTickets = all
       .filter((t) => t.status === "done" && (t.milestone || "").toUpperCase() === milestone.id.toUpperCase())
@@ -1044,7 +1057,7 @@ function cmdGoalDone(root, positional, flags = {}) {
   const open = tickets.filter((t) =>
     // A ticket this session builds counts, with or without a milestone (audit CLI-H5).
     (scope.has(t.milestone) || (session && t.session === session && t.status === "in-progress")) &&
-    ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn && !t.parked &&
+    ["todo", "in-progress", "in-review"].includes(t.status) && mine(t, "") && !t.waitingOn && !t.parked && !t.later &&
     !(session && t.session && t.session !== session && t.status !== "todo") &&
     t.blockedBy.every((b) => doneIds.has(b.toUpperCase())),
   );
@@ -1067,8 +1080,15 @@ function cmdGoalDone(root, positional, flags = {}) {
       { command: `${FACTORY} next` },
     );
   }
+  // F135: a complete milestone of the goal whose last check failed holds the goal open.
+  const red = limit ? [] : readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete && ["failed", "timed out"].includes(lastMilestoneCheck(root, m)?.state));
+  if (red.length) {
+    fail("goal-open", `goal done is refused: the milestone check of ${red.map((m) => m.id).join(", ")} ${red.length === 1 ? "fails" : "fail"}. Fix what it lists, and run it again.`, { command: `${FACTORY} milestone check ${red[0].id}` });
+  }
   fs.rmSync(goalAllFile(root, session), { force: true });
   fs.rmSync(path.join(root, HOME, ...GOAL_START), { force: true });
+  // The proof request and the mode belong to the goal that ends here.
+  fs.rmSync(path.join(root, HOME, ...GOAL_STATE), { force: true });
   const marker = goalDoneFile(root, session);
   fs.mkdirSync(path.dirname(marker), { recursive: true });
   fs.writeFileSync(marker, new Date().toISOString() + "\n" + summary + "\n");

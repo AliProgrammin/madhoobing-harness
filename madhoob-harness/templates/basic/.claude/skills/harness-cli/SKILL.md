@@ -40,6 +40,28 @@ commands (`./factory ticket move <id> in-progress|in-review|done`, `./factory ti
 Other useful commands: `./factory review <pages> --title "<title>"` opens the built-in local review
 page, and `./factory scout` runs a deterministic brownfield trust scan on inherited repositories.
 
+Start `./factory review` and `./factory questions --open` as a background job of your host, with a
+time limit (in Claude Code: the Bash tool with `run_in_background` and a `timeout`). Never start
+them in a detached shell (`&`, `nohup`, `setsid`). When the user sends the page, the command ends,
+and the end wakes the session. Its last line says: "The user sent the page. Read the answers above
+and continue." Read the answers and continue the work.
+
+## The milestone check, the known mode and Later
+
+At the end of a milestone, run `./factory milestone check <id>`. It runs the command after
+`- Tests:` in `.factory/project.md` and lists each line of the brief that the milestone serves with
+no done ticket or no proof. It says passed, failed or timed out, and `milestone fold` waits until it
+passes. It asks one time what code can go: delete it, then `./factory milestone check <id> --answer
+"<what you deleted>"`.
+
+In the known mode (`./factory goal mode known`), a normal-risk ticket needs its green checks only.
+The one review of the milestone comes at the milestone check. Give each scope a budget with
+`./factory milestone budget <id> 4h`. When the work passes it, `next` says so: record the rest with
+`./factory ticket later <id> "<why>"` and continue with the next scope.
+
+`./factory ticket later <id> "<why>"` takes work out of the work of now: `next` does not give it.
+`./factory ticket now <id>` brings it back. `status --json` lists it in `later`, with parked work.
+
 `next` also lists `alsoReady`: the other free tickets of the goal. Start an agent for each one
 that touches other files, with a slot for each. The `parallel-agents` skill has the rules.
 
@@ -267,9 +289,10 @@ default stands. In both cases its ticket goes to the user, and you do not build 
 user's answer, `./factory ticket own <id> --clear` gives the ticket back. A question with no
 default waits for the user.
 
-Before the user leaves, record each login or access step that the goal needs as a wait, with the
-command that you ran. When the user asks what waits or what is left, answer from
-`./factory status` in one or two lines.
+Before the user leaves, run `./factory access check`, and record each login or access step that
+the goal needs as a wait, with the command that you ran. When the user asks what waits or what is
+left, answer from the first 3 lines of `./factory status`: finished or not, where to open it, and
+what is left.
 
 `./factory report` lists each ticket that reached done since the last report. Start your reply
 with `Done:` and one line for each: what a person can do now, and where to try it. Write it for a
@@ -499,6 +522,12 @@ thinnest, and widen from there.
 
 Before you write or edit a ticket or a milestone, read [`FORMATS.md`](FORMATS.md) in this folder for
 the file anatomy, the id scheme, and the milestone format.
+
+An owner reads the ticket cold. Write the title in product words, not a file name, a code or an
+id. Write "## For whom and why" in one or two sentences, and "## How to try it": a link or a screen
+name, then numbered steps. The move to in-review or done refuses a new ticket that still has guide
+text, an empty "How to try it", or a proof file that is not on the disk. `./factory show <id>
+--short` prints what the owner reads.
 
 **Done when:** someone who was not in the conversation could pick the ticket up.
 

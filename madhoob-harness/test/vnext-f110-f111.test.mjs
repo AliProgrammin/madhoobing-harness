@@ -568,6 +568,12 @@ test("F111: milestone fold archives completed milestone done tickets, preserves 
   const lastDone = json(["done", "F002", "npm test"], { cwd: dir });
   assert.match(lastDone.data.hint, /milestone fold M1/);
 
+  // F135: the milestone folds only after its check passed.
+  assert.equal(json(["milestone", "fold", "M1"], { cwd: dir }).data.error.code, "milestone-check");
+  const rules = path.join(dir, ".factory/project.md");
+  fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/^- Tests:.*$/m, "- Tests: true"));
+  assert.equal(json(["milestone", "check", "M1"], { cwd: dir, env: { FACTORY_HEAVY_LOCK_FILE: path.join(dir, ".factory/state/heavy-test.lock") } }).code, 0);
+
   const folded = json(["milestone", "fold", "M1"], { cwd: dir });
   assert.equal(folded.code, 0);
   assert.equal(folded.data.folded, 2);

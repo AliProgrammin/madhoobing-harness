@@ -186,6 +186,33 @@ HELP.questions.detail +=
   " F128: the answers change the board. Yes closes the wait with the answer \"yes: <yes text>\". No records \"no: <the default>\": a ticket with no work (todo or blocked, no commit) is cancelled with the reason \"the user said no on <date>: <question>\", and the output names each open ticket that it blocks; a ticket with work stays, gets said-no:, and next tells the agent one time to finish it without that step or to cancel it. Not yet parks the ticket: parked: <date>, the wait kept in parked-* fields, no card, next skips it, goal done and the stop hook do not count it, the 3 day rule does not touch it, and status --json lists it in parked: [{ item, title, since, question, blocker }]. With no answer for 3 days, a yes-no card takes its No, and the ticket is held for the user: it is not cancelled. F129: cards that share a blocker get one group card first: Not yet for all, No for all, or I answer them one by one below. A group answer applies to each member card with no own answer, and writes the state of the blocker in factory people. --json also returns groups and stale: the cards older than 7 days that no agent checked within 7 days, each with its keep and close command.";
 HELP.questions.detail +=
   " F128 design change: each card headline starts with a reference in square brackets, for example \"[k7f3] Pilot network: May I remove the port rule?\". It is 4 characters a-z0-9 (more when two cards share the start), from the item, the time of the question, the question and the choices; a group card has its own from the blocker and its members. The review tool sends the headline back with each answer, and apply matches an answer only by this reference, to the open card that has it now. An answer with no reference, or with a reference that no open card has, is dropped and reported. --open writes the page to .factory/state/questions-open/<pid>.md with the record of its cards beside it; no other command writes that file, and it leaves with the session. The send applies against that record: comments by their line, and the plan part only when the plan was on that page. --apply <file> with no record (a review file can name its page with pageHash) applies answers by reference and sends each comment to changes. After the send, the output says how many new cards wait on the next page.";
+// M27: a ticket that an owner reads cold, proof on request, where we are, the milestone check,
+// the known mode, Later and a session that stopped by an error.
+HELP.show = {
+  usage: "factory show <id> [--short] [--json]",
+  summary: "Show a ticket. --short gives what an owner reads: the title, for whom and why, how to try it, the Done when lines and the proof.",
+  detail:
+    "The same as ticket show. --short prints the title and status, the part \"For whom and why\", the part \"How to try it\", each Done when line with its tick, the proof that the user wants and each proof file: its kind (image, video or other), whether it is on the disk, and what it shows. Guide text counts as not written. --json returns { id, title, status, forWhom, howToTry, doneWhen: [{ text, checked }], proof: { want, files: [{ path, kind, exists, shows }] }, waitingOn, parked }; path is relative to the project root, want is screenshot, video or empty, and parked is the time the ticket parked or null.",
+};
+HELP.access = {
+  usage: "factory access [list] | access check",
+  summary: "Check the logins of the access list before the user leaves, and say which expired.",
+  detail:
+    "Reads \"## Access\" of .factory/project.md: one line for each login, \"- <login>: <state>, expires <when>, renews by <how>\", with an optional \"check: `<command>`\". check runs the command of each login in the project root with a time limit of 20 seconds and no input: exit 0 marks it ok, another exit code marks it expired, and a time limit, a missing command or a login with no check marks it unknown. It keeps no output and prints none, so a token never shows. The states go to .factory/state/access.json. list prints each login with its last state. status --json returns access: [{ name, state, checked }], and the first 3 lines of status and report name each expired login.",
+};
+HELP.ticket.usage += '\nfactory ticket show <id> --short\nfactory ticket proof <id> screenshot|video|none\nfactory ticket later <id> "<why it is not for now>"\nfactory ticket now <id>';
+HELP.ticket.detail +=
+  " F132: ticket new writes the parts \"For whom and why\" and \"How to try it\" with guide text, and the line made: <version>. A move to in-review or done refuses a ticket with made: that still has guide text, that has an empty \"How to try it\", or that lists a proof file in \"## Evidence\" that is not on the disk; the error says what to write. A ticket with no made: line moves, with a warning. ticket new warns when the title reads like a file name, a code or an id. F133: proof records the picture that the user wants in proof:. A move to done of a ticket with proof: refuses when no image file (screenshot) or video file (video) of it is in \"## Evidence\" or in .factory/artifacts/ with its id, unless the ticket has a line \"No screen: <why>\". F137: later moves a ticket out of the work of now with its reason (later:, later-why:); next never gives it, goal done does not count it, and a move to in-progress brings it back. now brings it back by hand. status --json lists it in later.";
+HELP.goal.usage += "\nfactory goal proof screenshot|video|none\nfactory goal mode known|steps";
+HELP.goal.detail +=
+  " proof sets the proof request on each open ticket of the goal that has no line \"No screen: <why>\", and ticket new writes it on each new ticket of the goal; none clears it. mode records how the goal builds: steps (the default) or known, one plan with no stop between scopes. In the known mode, next and the move texts say that a normal-risk ticket needs its green checks only, and the one review comes at milestone check. status --json returns mode. The proof request and the mode live in .factory/state/goal.json, and goal done clears them. goal done is also refused while a complete milestone of the goal has a milestone check that failed or timed out.";
+HELP.milestone.usage += '\nfactory milestone check <id> [--limit <minutes>] | --answer "<what code you deleted, or nothing and why>"\nfactory milestone budget <id> <time>|none';
+HELP.milestone.detail +=
+  " check runs the command after \"- Tests:\" under \"## Checks\" of .factory/project.md as a heavy check, with a time limit of 30 minutes (--limit sets it), and lists each line of the brief that the milestone serves with no done ticket, or with no done ticket that has proof. The result is passed, failed or timed out: a run that hits its limit says timed out, not failed. No test command is a failure. The result goes to the part \"## Milestone check\" of the milestone file, and the command exits 1 unless it passed. A red test can stay only on the list of known red checks of the project rules, and the test command skips it. fold refuses until the last check passed. The check asks one time what code can be deleted; --answer records the answer in \"## Code to delete\". In the known mode it holds the one review of the milestone. budget sets the time budget of a scope (4h, 90m, 1.5d): its clock starts at the first ticket in progress (started:), and when the work passes it, next says to record the rest with ticket later and move to the next scope.";
+HELP.status.detail +=
+  " M27: status starts with 3 lines: finished or not (with the lines of the brief that work), where to open it (the lines of \"## Where to open it\" in .factory/project.md, \"- <environment>: <url>\"), and what is left, with each expired login. --json returns where: { finished, goal, linesWork, linesTotal, open: [{ env, url }], left, expired }, access: [{ name, state, checked }], mode (steps or known), later: [{ item, title, why, since, kind: later|parked, question, blocker }] and stalled: [{ session, host, since, minutes, tickets }]. A session is stalled when it holds a ticket in progress, has no sign of life for 10 minutes or more, and its last turn did not end with an allowed stop of the stop check, which records each allowed stop. report starts with the same 3 lines.";
+HELP.review.detail += " When the user sends the page, the last line of the output is \"The user sent the page. Read the answers above and continue.\" (not with --json), and .factory/state/answered.json gets { at, kind: plan or questions, title, file, session }. Start the command as a background job of your host with a time limit, never in a detached shell, so the end of the command wakes the session.";
+HELP.questions.detail += " questions --open ends the same way as review: the last line says that the user sent the page, and .factory/state/answered.json gets kind questions.";
 HELP.memory.detail += " supersede and retire also print each open ticket and each open question whose text names the old decision id. Check each one, and cancel or update it. Nothing changes by itself.";
 
 function cmdHelp(positional) {
@@ -202,7 +229,7 @@ function cmdHelp(positional) {
   const commands = Object.entries(HELP).map(([name, e]) => ({ name, usage: e.usage, summary: e.summary }));
   // The overview is read in each session, so it names each command once, by its use. The
   // detail is in factory help <command>.
-  const groups = { work: ["next", "ticket", "start", "done", "changes", "review", "diagram", "goal", "ask", "questions", "pause", "status", "report"], record: ["memory", "people", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
+  const groups = { work: ["next", "ticket", "show", "start", "done", "changes", "review", "diagram", "goal", "ask", "questions", "pause", "status", "report"], record: ["memory", "people", "access", "brief", "milestone", "agent", "session", "slot"], measure: ["verify", "target", "size"] };
   const grouped = Object.values(groups).flat();
   groups.setup = Object.keys(HELP).filter((name) => !grouped.includes(name));
   const hereRoot = findRoot(process.cwd());
@@ -338,7 +365,9 @@ function main(argv) {
       const sub = positional.shift();
       if (sub === "done") return cmdGoalDone(root, positional, flags);
       if (sub === "continue") return cmdGoalContinue(root);
-      return fail("bad-args", "goal takes: done, continue", { command: "factory help goal" });
+      if (sub === "proof") return cmdGoalProof(root, positional);
+      if (sub === "mode") return cmdGoalMode(root, positional);
+      return fail("bad-args", "goal takes: done, continue, proof, mode", { command: "factory help goal" });
     }
     case "verify": {
       const root = requireRoot(flags);
@@ -380,13 +409,16 @@ function main(argv) {
       if (sub === "own") return cmdTicketOwn(root, positional, flags);
       if (sub === "block") return cmdTicketBlock(root, positional, flags);
       if (sub === "list") return cmdTicketList(root, flags);
-      if (sub === "show") return cmdTicketShow(root, positional);
+      if (sub === "show") return cmdTicketShow(root, positional, flags);
       if (sub === "serves") return cmdTicketServes(root, positional);
       if (sub === "touches") return cmdTicketTouches(root, positional);
       if (sub === "renumber") return fail("removed", "ticket renumber left in version 43.");
       if (sub === "checks") return cmdTicketChecks(root, positional, flags);
       if (sub === "evidence") return cmdEvidence(root, "ticket", positional);
-      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, unpark, recheck, block, serves, touches, checks, evidence, list, show", { command: "factory help ticket" });
+      if (sub === "proof") return cmdTicketProof(root, positional);
+      if (sub === "later") return cmdTicketLater(root, positional);
+      if (sub === "now") return cmdTicketNow(root, positional);
+      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, unpark, recheck, block, serves, touches, checks, evidence, proof, later, now, list, show", { command: "factory help ticket" });
     }
     case "milestone": {
       const root = requireRoot(flags);
@@ -397,8 +429,14 @@ function main(argv) {
       if (sub === "requires") return cmdMilestoneRequires(root, positional, flags);
       if (sub === "evidence") return cmdEvidence(root, "milestone", positional);
       if (sub === "fold") return cmdMilestoneFold(root, positional);
-      return fail("bad-args", "milestone takes: new, list, show, requires, evidence, fold", { command: "factory help milestone" });
+      if (sub === "check") return cmdMilestoneCheck(root, positional, flags);
+      if (sub === "budget") return cmdMilestoneBudget(root, positional);
+      return fail("bad-args", "milestone takes: new, list, show, requires, evidence, fold, check, budget", { command: "factory help milestone" });
     }
+    case "show":
+      return cmdTicketShow(requireRoot(flags), positional, flags);
+    case "access":
+      return cmdAccess(requireRoot(flags), positional);
     default: {
       // A near name ("milestones" for "milestone") gets the right command and its syntax.
       const near = String(command).length >= 3 && Object.keys(HELP).find((name) => name.startsWith(command) || String(command).startsWith(name));

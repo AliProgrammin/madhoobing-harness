@@ -23,8 +23,8 @@ Work the tree in **rounds**. The **frontier** is every decision whose prerequisi
 - If the user gives a limit ("1 round only"), obey it. Put each open question in that round. Take your recommended answer for each question that stays open, and list these defaults in your reply.
 
 1. Write the round to `.factory/plans/<topic>-round-<n>.md`. Start with the "Round <n> of about <total>" line. Then say what the work is, in one or two sentences. Then write a short "What exists today" section, the `## Decided, with the reason` list, and one block for each question that needs the user.
-2. Run `./factory review .factory/plans/<topic>-round-<n>.md --title "<topic>: round <n>"`. The command waits for the user and prints the answers. It also writes them to `<plan>.review.json`. While it waits, the plan also shows first on the question page of the project.
-3. In your reply, write one line only: the round is open for answers. Then read the answers and compute the next round.
+2. Run `./factory review .factory/plans/<topic>-round-<n>.md --title "<topic>: round <n>"` as a background job of your host, with a time limit. In Claude Code, that is the Bash tool with `run_in_background` and a `timeout`. Never start it in a detached shell (`&`, `nohup`, `setsid`): then the end of the command does not wake the session. The command waits for the user and prints the answers. It also writes them to `<plan>.review.json`. While it waits, the plan also shows first on the question page of the project.
+3. In your reply, write one line only: the round is open for answers. When the user sends the page, the command ends and its last line says: "The user sent the page. Read the answers above and continue." Read the answers and compute the next round. Start `./factory questions --open` the same way.
 
 Format each question in the plan file like so. The fence lines `:::question` and `:::` are required: a heading such as `### Q1:` or a line such as `**Q1** - ...` shows no answer card.
 
@@ -67,6 +67,45 @@ Before the last round ends, the plan has this fixed part. Read `.factory/project
 3. The people and teams that the goal depends on, with the state of each one: available, not yet or no.
 
 Write the answers to the project rules: `./factory people set "<name>" "<what they own>" --state available|not-yet|no`, the `## Access` list and the `## Permissions` list. Write the ticked steps to the milestone file. A wait on a person who is "not yet" then parks with no card.
+
+## Proof and mode: two questions at the end of the plan
+
+The last round asks two more questions, one time for the goal. Recommend one choice of each, and give the reason on the Recommended line.
+
+The proof that the user wants to see. Name the features of the goal that have a screen. This question has 5 options:
+
+```
+:::question
+Proof: For which features do you want a screenshot or a video in the ticket?
+
+The features with a screen: <the features that you name>. A screenshot costs seconds. A video of 10 to 60 seconds costs 1 to 3 minutes for each feature.
+
+- [ ] The full goal, screenshots - each ticket with a screen gets a screenshot
+- [ ] The full goal, videos - each ticket with a screen gets a short video
+- [ ] Only <the features that you name>, screenshots - the other tickets get none
+- [ ] Only <the features that you name>, videos - the other tickets get none
+- [ ] None - no picture. The checks and the steps to try it stay
+
+Recommended: <one option> - <the reason>
+:::
+```
+
+Record the answer: `./factory goal proof screenshot|video` for the full goal, or `./factory ticket proof <id> screenshot|video` for each feature that the user selected. A ticket with no screen says so in one line: "No screen: <why>".
+
+The mode of the build. Recommend "Known scope" only when the brief is full and written:
+
+```
+:::question
+Mode: How do I build this goal?
+
+- [ ] Steps - I stop for your approval between scopes, and each ticket gets a review. Slower, and you see each scope before the next one
+- [ ] Known scope - one plan for all scopes, no stop between scopes, a time budget for each scope, and one review at each milestone check. Faster, but a wrong plan is found later
+
+Recommended: <one option> - <the reason>
+:::
+```
+
+Record the answer: `./factory goal mode known|steps`. In the known mode, give each scope a budget: `./factory milestone budget <id> <hours>h`. A question for the user and a step on a live system work as in the steps mode.
 
 The last round ends with one more question block, so the user knows what happens after it:
 

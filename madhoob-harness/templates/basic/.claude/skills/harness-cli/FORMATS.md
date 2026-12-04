@@ -31,6 +31,14 @@ Read this before writing or editing a ticket or a milestone. The loop itself doe
   `touches: [src/api/, docs/setup.md]`. Set it with `--touches` on `ticket new`, or with
   `./factory ticket touches <id> <path,path>`. A path out of the project root is refused. Two
   tickets overlap when a path of one is equal to, or inside, a path of the other.
+- **`made`** is the harness version that wrote the ticket. Such a ticket does not move to
+  `in-review` or `done` with guide text, with an empty "How to try it", or with a lost proof file.
+  An older ticket with no `made:` gets a warning only.
+- **`proof`** is the picture that the user wants: `screenshot` or `video`. Set it with
+  `./factory ticket proof <id> screenshot|video|none`. The move to `done` needs that file in
+  `## Evidence`, or a line "No screen: <why>" in the ticket.
+- **`later`** and **`later-why`** mark work that is not for now: `./factory ticket later <id>
+  "<why>"`. `next` does not give it. `./factory ticket now <id>` removes both lines.
 - **`milestone`** must already exist. `./factory milestone new "<title>"` creates one; an unknown id
   is refused. A milestone can name the tickets it truly needs in its own `requires:` list.
 
@@ -42,11 +50,25 @@ milestone: M1
 blocked-by: [F001, F002]
 waiting-on:
 owner: agent
+proof: screenshot
+made: 90
 ---
 
 ## Goal
 
 A user who forgot their password can get back in without contacting support.
+
+## For whom and why
+
+A shop owner who forgot the password. Today the owner writes to support and waits a day.
+
+## How to try it
+
+http://localhost:3000/sign-in
+
+1. Click "Forgot password" and enter the email of the seeded user.
+2. Open the link in the local mail catcher, and set a new password.
+3. Sign in with the new password: the dashboard opens.
 
 ## Done when
 

@@ -705,7 +705,8 @@ test("report prints the bullets and keeps them at the top of progress.md", () =>
   const first = json(["report", "--ticket", "F001", "sign-in with email", "Sign-in works.", "Password reset is next."], { cwd: dir });
   assert.equal(first.code, 0);
   assert.equal(first.data.path, ".factory/progress.md");
-  assert.match(first.data.text, /^## \d{4}-\d{2}-\d{2} \d{2}:\d{2} - F001\nYou asked for: sign-in with email\n- Sign-in works.\n- Password reset is next.\n$/);
+  // F134: the 3 lines of where we are come first, under the heading.
+  assert.match(first.data.text, /^## \d{4}-\d{2}-\d{2} \d{2}:\d{2} - F001\nFinished: .+\nOpen it: .+\nLeft: .+\nYou asked for: sign-in with email\n- Sign-in works.\n- Password reset is next.\n$/);
   const second = json(["report", "password reset", "Reset works."], { cwd: dir });
   const file = fs.readFileSync(path.join(dir, ".factory/progress.md"), "utf8");
   assert.ok(file.startsWith("# Progress\n"));

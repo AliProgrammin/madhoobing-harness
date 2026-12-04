@@ -59,3 +59,38 @@ When a user-facing ticket is done, add or correct its entry.
 - Get to it: the Needs you list of the app, in the source build. The installed app does not have it yet.
 - Use it: a recorded question shows as a row with its default. A ticket in review shows only in a project with review gates on.
 - Traps: a project with an old harness shows no question rows.
+
+### A ticket that an owner can read cold (F132)
+- Get to it: `./factory ticket new "<title>"`, then `./factory show <id> --short`.
+- Use it: write "## For whom and why" and "## How to try it" over the guide text. The move to in-review or done refuses a new ticket with guide text, an empty "How to try it" or a lost proof file, and says what to write.
+- Traps: a ticket with no `made:` line is old: it moves with a warning. The test suite sets FACTORY_TICKET_CHECK=off for its fixtures.
+
+### A screenshot or a video when the user asks (F133)
+- Get to it: `./factory ticket proof <id> screenshot|video|none`, or `./factory goal proof ...` after the proof question of grilling.
+- Use it: record the file with the steps of "How to try it" (browser-qa), name it with the id under `.factory/artifacts/`. The move to done refuses the ticket until the file is on the disk.
+- Traps: a ticket with no screen needs the line "No screen: <why>". A screenshot request needs an image, a video request a video.
+
+### Where are we, and logins that expired (F134)
+- Get to it: `./factory status`, `./factory report`, `./factory access check`.
+- Use it: the first 3 lines say finished or not, where to open it (`## Where to open it` of `.factory/project.md`), and what is left with each expired login. `status --json` has `where` and `access`.
+- Traps: a login with no `check:` command stays unknown. The check keeps and prints no output.
+
+### The milestone check (F135)
+- Get to it: `./factory milestone check <id>`.
+- Use it: it runs the command after `- Tests:` in `.factory/project.md` and lists the brief lines of the milestone with no done ticket or no proof. `milestone fold` waits until it passes.
+- Traps: no test command is a failure. A run past `--limit` says timed out.
+
+### The known mode and the budget of a scope (F136)
+- Get to it: `./factory goal mode known`, `./factory milestone budget <id> 4h`.
+- Use it: next says that a normal-risk ticket needs its green checks only; the milestone check holds the one review and asks what code can go (`--answer`). Past the budget, next says to record the rest with ticket later.
+- Traps: goal done clears the mode. The clock starts at the first ticket in progress.
+
+### Later, and a session that stopped by an error (F137, F138)
+- Get to it: `./factory ticket later <id> "<why>"`, `./factory ticket now <id>`, `./factory status --json` (`later`, `stalled`).
+- Use it: next skips Later work. A session with a ticket in progress, no heartbeat for 10 minutes and no allowed stop shows in `stalled` with its host.
+- Traps: the host is unknown for a session that moved its ticket with only FACTORY_SESSION set.
+
+### The agent continues when the user sends a page (F140)
+- Get to it: `./factory review <plan>` or `./factory questions --open`, started as a background job of the host.
+- Use it: on send, the last line is "The user sent the page. Read the answers above and continue.", and `.factory/state/answered.json` gets { at, kind, title, file, session }.
+- Traps: with --json the line is not printed. A closed page with no answer writes nothing.
