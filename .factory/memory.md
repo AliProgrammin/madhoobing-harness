@@ -139,6 +139,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D218 2026-12-04 - Questions go to one page for each project in Interrogator, and only for 7 reasons
 - D219 2026-12-04 - The 140 old waits went through the gate on 2026-12-04: 64 cards, 76 closed
 - D220 2026-12-04 - The lint pilot ends with its default: the lint stays in the harness repository only, with no rule changed
+- D221 2026-12-04 - Fewer questions: cards get Yes, No and Not yet, and the usual answers are known before the build
 
 ## Entries
 
@@ -850,6 +851,10 @@ The list is .factory/artifacts/C048/old-waits.md, with the command to open a clo
 ### D220 - 2026-12-04 - The lint pilot ends with its default: the lint stays in the harness repository only, with no rule changed
 
 The old question on the lint rule set was closed on 2026-12-04 as a choice that the agent can decide. The pilot record is .factory/artifacts/F125/lint-baseline.md: 0.4 seconds for a ticket, and most of the 115 findings are style for this code base. The lint skills stay in all projects. A project turns the lint on when its own agent or the user wants it.
+
+### D221 - 2026-12-04 - Fewer questions: cards get Yes, No and Not yet, and the usual answers are known before the build
+
+The user approved the plan fewer-questions.md on 2026-12-04. A May I card has Yes, No and Not yet. No cancels a ticket with no work, Not yet parks it. Permissions are set for each project in grilling, with read-only steps free as the start. The live steps of a goal are one list in the plan. A feature with no outside account is asked for each feature in the plan. The people list is one list in each project, not one for the Mac. Cards with one blocker are one card. Plan questions and build cards go on one page with one chip. The 14 Agentic-lab defaults open again. The 45 open cards go through the new rules, with context for each project. A question outside the 7 reasons uses --needs other with a reason, and the session review counts such cards. Next step: build and continue.
 
 # Try it yourself
 
