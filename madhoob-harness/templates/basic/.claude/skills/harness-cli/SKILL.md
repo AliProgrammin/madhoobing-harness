@@ -190,7 +190,8 @@ default: <what you do>" --needs <reason> --tried "<what you tried>"`. `--tried` 
 attempt in the `tried:` field of the ticket, and `status` and `next` show it with the question.
 Give 2 to 4 choices with `--option "<label> - <detail>"`, one flag for each choice. The default is
 the safe path: what you do when the user does not answer. For `money`, `no-undo` and `limit`, the
-CLI refuses a default that spends, deletes, sends, deploys or bends a rule.
+CLI refuses a default that spends, deletes, sends, deploys or bends a rule, and no answer means no:
+you do not do it.
 
 Collect the questions, and ask them in one batch. Do all work that needs no answer first. That is
 the other tickets, and the work with no ticket that you named in your reply. A wait stops only its
@@ -203,17 +204,22 @@ through `./factory changes`: "Answer for <item>: <answer>". Read it and continue
 
 Some questions belong to no ticket: a plan that waits for approval, or a product choice. Record each
 one with `./factory ask "<question>" --needs <reason> --tried "<what you tried>" [--default "<what
-you do>"]`. Add `--blocks-goal` for a question that the goal itself waits on. While a question is
-open, `next` hands out only free work in the goal. The stop hook pushes that work once, not 6
-times. A question that was open before this turn gets one push when its page was ready before this
-turn. Then do the work that needs no answer, and stop again. OS notifications are off by default;
+you do>"]`. Add `--blocks-goal` for a question that the goal itself waits on. A question without
+`--blocks-goal` blocks no work, as a ticket wait does. While free work is on the board, `next` hands
+it out, and the stop hook pushes it as it pushes any other work. A question never lets you stop
+while free work is left. A question that was open before this turn gets one push when its page was
+ready before this turn. Then do the work that needs no answer, and stop again. OS notifications are off by default;
 `notify: on` in `.factory/config` turns them on for open question batches. When the user answers
 in the session, record it with `./factory ask --answer <n> "<answer>"`. `./factory ask --list`
 shows each open question.
 
 A question with a reason and a default takes its default after 3 days with no answer.
 `question-default-after: 3d` in `.factory/config` sets the time, and `off` turns it off. `status`
-then lists it as decided, with the reason "no answer in 3 days". A question with no default waits for the user.
+then lists it as decided, with the reason "no answer in 3 days". For `money`, `no-undo` and
+`limit` the answer is then no: do not do what the question asked about. For the other reasons the
+default stands. In both cases its ticket goes to the user, and you do not build it. After the
+user's answer, `./factory ticket own <id> --clear` gives the ticket back. A question with no
+default waits for the user.
 
 Before the user leaves, record each login or access step that the goal needs as a wait, with the
 command that you ran. When the user asks what waits or what is left, answer from

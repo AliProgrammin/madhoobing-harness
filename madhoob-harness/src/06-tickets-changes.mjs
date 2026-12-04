@@ -355,7 +355,7 @@ function cmdTicketWait(root, positional, flags) {
   const extra = flags.default !== undefined && !splitDefault(given).default ? oneLine(String(flags.default), "the default").replace(/\s+/g, " ").trim() : "";
   const asked = extra ? `${given} - default: ${extra}` : given;
   // F126: the gate. A wait with no reason from the list is not recorded.
-  const gate = flags.clear ? { needs: "", options: [] } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id}`);
+  const gate = flags.clear ? { needs: "", options: [] } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id} ${JSON.stringify(asked)}`);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
@@ -374,6 +374,8 @@ function cmdTicketWait(root, positional, flags) {
     if (since || ticket.waitingSince) setField(root, ticket, "waiting-since", since);
     if (gate.needs || ticket.needs) setField(root, ticket, "needs", gate.needs);
     if (gate.options.length || ticket.options.length) setField(root, ticket, "options", gate.options.join(" | "));
+    const askedBy = value ? sessionIdentity() || "" : "";
+    if (askedBy || ticket.askedBy) setField(root, ticket, "asked-by", askedBy);
     // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
     if (value) recordAttention(root, { event: "asked", kind: "wait", id: ticket.id, text: value, default: splitDefault(value).default });
     else if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id, ...(what ? { answer: redact(root, what.replace(/\s+/g, " ").trim()), usedDefault: tookDefault(what, splitDefault(ticket.waitingOn).default) } : {}) });
@@ -389,7 +391,7 @@ function cmdTicketWait(root, positional, flags) {
     let human = value
       ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  needs the user for: ${gate.needs}` +
         `\n  next skips only this ticket. Do all work that needs no answer first. When no such work is left, the question page holds this question: ${FACTORY} questions --open` +
-        (undo ? `\n  ${undoLine(root, undo)}` : "")
+        (undo ? `\n  ${undoLine(root, undo)}` : splitDefault(value).default ? `\n  ${noAnswerLine(root, gate.needs, splitDefault(value).default)}` : "")
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
     const free = value ? freeWorkLine(root) : "";
@@ -408,7 +410,7 @@ function cmdTicketWait(root, positional, flags) {
     }
     // A wait names the default the agent takes without an answer. Said, never refused (B044).
     if (value && !/\bdefault:/i.test(value)) {
-      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>". A reversible choice is no wait: take the default and continue.`);
+      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} ${JSON.stringify(`${value} - default: <what you do>`)} --needs ${gate.needs}. A reversible choice is no wait: take the default and continue.`);
     }
     // A check-in says what the work is. Said, never refused (C046).
     if (value && !context) {
@@ -912,6 +914,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.waitingSince) setField(root, moved, "waiting-since", "");
     if (ticket.needs) setField(root, moved, "needs", "");
     if (ticket.options.length) setField(root, moved, "options", "");
+    if (ticket.askedBy) setField(root, moved, "asked-by", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.
@@ -967,6 +970,14 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.waitingOn) human += `\n  wait cleared: ${ticket.waitingOn}`;
     if (commits.length) human += `\n  ${commits.length} commit${commits.length === 1 ? "" : "s"} recorded in the ticket`;
     if (linked.length) human += `\n  evidence linked: ${linked.join(", ")}`;
+    // F126: the 3 day rule gave this ticket to the user. A person can move it. An agent session
+    // hears which question holds it, and how the ticket comes back. The move is not refused.
+    const held = status === "in-progress" && session ? heldDecision(root, ticket) : null;
+    if (held) {
+      body.heldForUser = { item: held.item, question: held.question, outcome: held.outcome, message: held.message };
+      body.warning = `${ticket.id} is held for the user: "${held.question}" had ${held.reason}. ${held.outcome === "no" ? "The answer is no" : `The default stands: ${held.default}`}. Do not build it before the user answers. After the user's answer, ${FACTORY} ticket own ${ticket.id} --clear gives the ticket back. When the user changes the decision, record it too: ${FACTORY} ask --reversed ${held.n} "<what the user said>".`;
+      human += `\n  warning: ${body.warning}`;
+    }
 
     // in-review means the checks ran green and the change is committed. Neither is the
     // CLI's to judge, but a ticket arriving there with no record of either is worth

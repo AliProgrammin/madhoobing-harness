@@ -139,13 +139,14 @@ export function handoffBoard() {
   return dir;
 }
 
-/** F126: a wait as a CLI from before the gate wrote it: no reason, so it is not on the question
- *  page. `since` sets its start; null leaves it out, as an old CLI did for a wait with no --undo. */
-export function legacyWait(dir, id, text, { since = new Date().toISOString(), context = "" } = {}) {
+/** F126: a wait with no reason, so it is not on the question page. `since` sets its start and
+ *  `session` the session that asked (the session of hook() is "test"): the wait is new in this
+ *  turn. `since: null` leaves both out, as an old CLI wrote a wait with no --undo. */
+export function legacyWait(dir, id, text, { since = new Date().toISOString(), context = "", session = "test" } = {}) {
   const d = path.join(dir, ".factory/tickets/todo");
   const file = path.join(d, fs.readdirSync(d).find((n) => n.startsWith(id)));
-  const lines = [`waiting-on: ${text}`, ...(since ? [`waiting-since: ${since}`] : []), ...(context ? [`context: ${context}`] : [])];
-  const body = fs.readFileSync(file, "utf8").replace(/^(?:waiting-since|context):.*\n/gm, "").replace(/^waiting-on:.*$/m, () => lines.join("\n"));
+  const lines = [`waiting-on: ${text}`, ...(since ? [`waiting-since: ${since}`, ...(session ? [`asked-by: ${session}`] : [])] : []), ...(context ? [`context: ${context}`] : [])];
+  const body = fs.readFileSync(file, "utf8").replace(/^(?:waiting-since|context|asked-by):.*\n/gm, "").replace(/^waiting-on:.*$/m, () => lines.join("\n"));
   fs.writeFileSync(file, body);
 }
 

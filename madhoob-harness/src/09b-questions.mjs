@@ -16,17 +16,23 @@ const NEEDS_NAMES = NEEDS_REASONS.map(([name]) => name);
 
 // For these reasons the default is what occurs with no answer, so it must be the safe path.
 const SAFE_DEFAULT_REASONS = ["money", "no-undo", "limit"];
-// A default that names a risky word only to say that it does not do it is safe: "I do not deploy".
-const NEGATION = /\b(?:not|no|never|without|waits?|keeps?)\b/i;
+// A risky word is safe only when the word itself is negated: "do not deploy", "no deploy",
+// "never push", "I delete nothing". A "no", "wait" or "keep" in an earlier part of the text does
+// not count: "If no reply, deploy" and "keep the backup and wipe the table" are refused.
+const NEGATED_BEFORE = /(?:\b(?:not|never|no)|n't)\s+$/i;
+const NEGATED_AFTER = /^\s+(?:nothing|none|no one|nobody)\b/i;
 
 const decideYourself = () => `If none fits, do not ask. Decide yourself, record the decision with ${FACTORY} memory add, and continue.`;
 
-/** The first risky word of a default that is not said in the negative, or null. */
+/** The first risky word of a default that is not negated itself, or null. The word list cannot
+ *  be complete: the real guard is that a question for these reasons means no with no answer. */
 function unsafeDefault(dflt) {
   const text = String(dflt || "");
   for (const [topic, pattern] of NO_UNDO_WORDS) {
-    const m = text.match(pattern);
-    if (m && !NEGATION.test(text.slice(0, m.index))) return { word: m[0], topic };
+    for (const m of text.matchAll(new RegExp(pattern.source, pattern.flags.replace("g", "") + "g"))) {
+      const negated = NEGATED_BEFORE.test(text.slice(0, m.index)) || NEGATED_AFTER.test(text.slice(m.index + m[0].length));
+      if (!negated) return { word: m[0], topic };
+    }
   }
   return null;
 }
@@ -80,8 +86,40 @@ function questionDefaultAfterMinutes(root) {
 
 /** "no answer in 3 days": the reason of a default that the long limit took. */
 function noAnswerReason(minutes) {
+  return `no answer in ${spanWords(minutes)}`;
+}
+
+const spanWords = (minutes) => {
   const [n, unit] = minutes % 1440 === 0 ? [minutes / 1440, "day"] : minutes % 60 === 0 ? [minutes / 60, "hour"] : [minutes, "minute"];
-  return `no answer in ${plural(n, unit)}`;
+  return plural(n, unit);
+};
+
+// For money, no-undo and limit no answer means no: the agent does not do the thing. For the
+// other reasons the default stands. In both cases the ticket stays held for the user.
+const outcomeOf = (needs) => (SAFE_DEFAULT_REASONS.includes(needs) ? "no" : "default");
+
+/** What the agent reads when it records a question with a reason and a default. */
+function noAnswerLine(root, needs, dflt) {
+  const minutes = questionDefaultAfterMinutes(root);
+  if (!minutes) return "with no answer the question waits for the user. Do other work now.";
+  return outcomeOf(needs) === "no"
+    ? `With no answer for ${spanWords(minutes)} the answer is no: you do not do it. Do other work now.`
+    : `With no answer for ${spanWords(minutes)} the default stands: ${dflt}. Do other work now.`;
+}
+
+/** What the agent reads when the long limit took the default of a question with a reason. */
+function decidedMessage(d) {
+  const why = d.reason.charAt(0).toUpperCase() + d.reason.slice(1);
+  return d.outcome === "no"
+    ? `${why}, so the answer is no. Do not do what the question asked about.${d.ticket ? ` ${d.ticket} is held for the user.` : ""}`
+    : `${why}. The default stands: ${d.default}.${d.ticket ? ` ${d.ticket} is held for the user until the user answers.` : ""}`;
+}
+
+/** The decision of the long limit that holds a ticket for the user, or null. */
+function heldDecision(root, ticket) {
+  if (!ticket.owner || ticket.owner.toLowerCase() === AGENT_OWNER) return null;
+  const found = readQuestions(root).questions.filter((q) => q.ticket === ticket.id && q.decided?.reason && !q.reversed);
+  return found.length ? decidedEntry(found[found.length - 1]) : null;
 }
 
 // ─────────────────────────────────────────── the question page
@@ -113,16 +151,17 @@ function questionCards(root) {
   for (const t of readTickets(root)) {
     if (!OPEN_STATUSES.includes(t.status) || !t.waitingOn) continue;
     const { question, default: dflt } = splitDefault(t.waitingOn);
-    const base = { item: t.id, ticket: t.id, question, asked: t.waitingSince || null };
+    // The session that asked: `asked-by:` from ticket wait. The stop hook compares it with its own.
+    const base = { item: t.id, ticket: t.id, question, asked: t.waitingSince || null, session: t.askedBy || null };
     if (!t.needs) legacy.push({ ...base, on: t.waitingOn });
-    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options, session: t.session || null });
+    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options });
   }
   for (const q of readQuestions(root).questions) {
     if (!isOpen(q)) continue;
     const question = splitDefault(q.text).question;
-    const base = { item: `Q${q.n}`, ticket: null, question, asked: q.at || null };
+    const base = { item: `Q${q.n}`, ticket: null, question, asked: q.at || null, session: q.session || null };
     if (!q.needs) legacy.push({ ...base, on: q.text });
-    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], session: q.session || null });
+    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [] });
   }
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
   cards.forEach((c, i) => (c.n = i + 1));
@@ -147,7 +186,7 @@ function renderQuestionPage(root, cards) {
     lines.push(options.length ? ":::question" : ":::question-text", `${card.header}: ${card.question}`, "");
     if (card.context) lines.push(card.context, "");
     if (card.tried) lines.push(`Tried: ${card.tried}`, "");
-    if (card.default) lines.push(`With no answer: ${card.default}`, "");
+    lines.push(`With no answer: ${card.default || "this waits until you answer."}`, "");
     if (options.length) lines.push(...options.map((o) => `- [ ] ${o}`), "");
     if (recommended) lines.push(`Recommended: ${recommended}`);
     lines.push(":::", "");
@@ -165,7 +204,8 @@ function writeQuestionPage(root, { ready = false } = {}) {
   return withBoardLock(root, () => {
     const data = readQuestions(root);
     data.page = QUESTION_PAGE;
-    data.cards = cards.map(({ n, item, header }) => ({ n, item, header }));
+    // The question text is in the map too: an answer applies only to the question it was given for.
+    data.cards = cards.map(({ n, item, header, question }) => ({ n, item, header, question }));
     if (!cards.length) {
       data.ready = false;
       data.readyAt = null;
@@ -231,20 +271,44 @@ function questionAnswers(feedback) {
   });
 }
 
-/** The answer of one card as the agent reads it: a picked option in full, the default in words. */
+/** The answer of one card as the agent reads it: a picked option in full, the default in words.
+ *  Returns { text } or { why } when the answer cannot apply. */
 function answerText(card, parts) {
   const { options } = cardOptions(card);
   const said = [];
   for (const p of parts) {
     if (sameText(p, ANSWER_IN_BOX)) continue;
     if (sameText(p, TAKE_DEFAULT) || sameText(p, `${TAKE_DEFAULT} - ${card.default}`)) {
+      if (!card.default) return { why: "this card has no default" };
       said.push(`the default: ${card.default}`);
       continue;
     }
     said.push(options.find((o) => sameText(optionLabel(o), p) || sameText(o, p)) || p);
   }
-  return said.join("; ");
+  return said.length ? { text: said.join("; ") } : { why: "no answer" };
 }
+
+/** The open card that one answer of the feedback is for, or the reason why there is none. The
+ *  card number of the page comes first: it wins when the map has the same topic and question.
+ *  Text alone applies only when exactly one open card has that topic and question. */
+function cardOfAnswer(a, cards, map, used) {
+  const m = map.find((x) => x.n === a.n);
+  if (m && sameText(m.header, a.header) && (m.question === undefined || sameText(m.question, a.question))) {
+    const card = cards.find((c) => c.item === m.item);
+    if (!card) return { why: "no open question matches this card" };
+    if (used.has(card.item)) return { why: "two answers are for the same card" };
+    // The ticket was asked a new question after the page was written: the answer is not for it.
+    if (!sameText(card.question, a.question)) return { why: "the question changed after the page was written" };
+    return { card };
+  }
+  const same = cards.filter((c) => !used.has(c.item) && sameText(c.header, a.header) && sameText(c.question, a.question));
+  if (same.length === 1) return { card: same[0] };
+  if (same.length > 1) return { why: `${same.length} open cards have this topic and question, and the card number does not say which one: answer it on a new page` };
+  return { why: "no open question matches this card" };
+}
+
+/** One review file applies one time: its time stamp and feedback make its key. */
+const reviewKey = (review) => crypto.createHash("sha256").update(`${review?.at || ""}\n${review?.feedback || ""}`).digest("hex").slice(0, 16);
 
 /** Append one line to the `## Answers` part of a ticket: the question stays with its answer. */
 function addTicketAnswer(root, ticket, line) {
@@ -282,28 +346,28 @@ function recordAnswerChange(root, { item, question, answer, session }) {
  *  writes the answer on its ticket or question record. A card with no answer stays open. */
 function applyQuestionReview(root, review) {
   const decision = review?.decision || "annotated";
+  const key = reviewKey(review);
+  const before = readQuestions(root);
+  const done = (Array.isArray(before.appliedReviews) ? before.appliedReviews : []).find((r) => r.key === key);
+  if (done) {
+    fail("already-applied", `this review file was applied at ${done.at}. It does not apply a second time. Nothing changed. For new answers, open a new page: ${FACTORY} questions --open`);
+  }
   const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback);
   const { cards } = questionCards(root);
-  const saved = readQuestions(root).cards;
-  const map = Array.isArray(saved) ? saved : [];
+  const map = Array.isArray(before.cards) ? before.cards : [];
   const applied = [];
   const skipped = [];
   const used = new Set();
   for (const a of answers) {
-    // The card with the same topic and question. A page that changed since the user opened it
-    // still maps by the words; the card number of the map is the second way.
-    let card = cards.find((c) => !used.has(c.item) && sameText(c.header, a.header) && sameText(c.question, a.question));
+    const { card, why } = cardOfAnswer(a, cards, map, used);
     if (!card) {
-      const m = map.find((x) => x.n === a.n && sameText(x.header, a.header));
-      card = m ? cards.find((c) => c.item === m.item && !used.has(c.item)) : null;
-    }
-    if (!card) {
-      skipped.push({ n: a.n, header: a.header, why: "no open question matches this card" });
+      skipped.push({ n: a.n, header: a.header, why });
       continue;
     }
-    const text = redact(root, oneLine(answerText(card, a.parts).replace(/[\r\n]+/g, " "), "the answer"));
+    const said = answerText(card, a.parts);
+    const text = said.text ? redact(root, oneLine(said.text.replace(/[\r\n]+/g, " "), "the answer")) : "";
     if (!text) {
-      skipped.push({ n: a.n, header: a.header, item: card.item, why: "no answer" });
+      skipped.push({ n: a.n, header: a.header, item: card.item, why: said.why || "no answer" });
       continue;
     }
     used.add(card.item);
@@ -320,7 +384,7 @@ function applyQuestionReview(root, review) {
         setField(root, t, "answer", a.answer);
         setField(root, t, "answered", stamp);
         // The wait leaves with its fields, as on a move. The question stays in the Answers part.
-        const fields = { tried: t.tried, context: t.context, undo: t.undo, "waiting-since": t.waitingSince, needs: t.needs, options: t.options.length };
+        const fields = { tried: t.tried, context: t.context, undo: t.undo, "waiting-since": t.waitingSince, needs: t.needs, options: t.options.length, "asked-by": t.askedBy };
         setField(root, t, "waiting-on", "");
         for (const [key, has] of Object.entries(fields)) if (has) setField(root, t, key, "");
         addTicketAnswer(root, t, `- ${stamp.slice(0, 10)} ${a.question} - Answer: ${a.answer}`);
@@ -340,6 +404,8 @@ function applyQuestionReview(root, review) {
       data.ready = false;
       data.readyAt = null;
     }
+    // The record that this review file applied, so a second apply of it is refused. The last 50.
+    if (decision !== "dismissed") data.appliedReviews = [...(Array.isArray(data.appliedReviews) ? data.appliedReviews : []), { key, at: stamp }].slice(-50);
     writeQuestions(root, data);
   });
   const page = writeQuestionPage(root);
@@ -391,8 +457,8 @@ function cmdQuestions(root, positional, flags) {
     page: QUESTION_PAGE,
     ready: page.ready,
     readyAt: page.readyAt,
-    cards: page.cards.map((c) => ({ n: c.n, item: c.item, header: c.header, question: c.question, needs: c.needs, asked: c.asked })),
-    legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked })),
+    cards: page.cards.map((c) => ({ n: c.n, item: c.item, header: c.header, question: c.question, needs: c.needs, asked: c.asked, session: c.session })),
+    legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked, session: w.session })),
   };
   out(
     body,

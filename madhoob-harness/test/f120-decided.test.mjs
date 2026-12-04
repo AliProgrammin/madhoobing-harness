@@ -57,7 +57,8 @@ test("F120: the CLI refuses the mark for a choice that touches production, data,
     [["ask", "--needs", "direction", "How much do we spend on ads?", "--default", "100"], "spend"],
     [["ask", "--needs", "direction", "Where does the key live?", "--default", "in the secrets file"], "secrets"],
     [["ask", "--needs", "direction", "Who gets admin?", "--default", "grant access to the team"], "grant access"],
-    [["ask", "--needs", "direction", "Ship the docs?", "--default", "publish them to npm"], "publish"],
+    // F126: "ship" is on the list too, and the question names it first.
+    [["ask", "--needs", "direction", "Ship the docs?", "--default", "publish them to npm"], "Ship"],
     [["ask", "--needs", "direction", "Tell the testers?", "--default", "send an email to each tester"], "send"],
     [["ask", "--needs", "direction", "The suite is slow. Skip the tests?", "--default", "skip the tests"], "Skip the tests"],
     [["ask", "--needs", "direction", "Go over the budget for this week?", "--default", "yes"], "budget"],
@@ -95,7 +96,7 @@ test("F120: status takes the default after 30 minutes, records the time and the 
   assert.deepEqual(d, {
     item: "Q1", n: 1, ticket: null, session: S, question: "Which layout for the project list?", context: "the home screen",
     default: "a grid of cards", undo: "swap the grid class for the list class", asked: T0, decidedAt: after(30), minutes: 30,
-    reason: null, seen: false, seenAt: null, reversed: null,
+    reason: null, outcome: null, message: null, seen: false, seenAt: null, reversed: null,
   });
   assert.ok(!s.data.waiting.some((w) => w.item === "Q1"));
   const q = questions(dir)[0];

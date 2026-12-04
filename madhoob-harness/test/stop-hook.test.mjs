@@ -489,7 +489,9 @@ test("F047: a stop allowed on a ticket wait says what it waits on and that no ac
   assert.equal(r?.decision, undefined);
   assert.equal(r?.hookSpecificOutput, undefined);
   assert.equal(r?.systemMessage, "Waiting on your answer: F001 - the staging key. No other action is needed.");
-  // Codex says the same line in its own shape.
+  // Codex says the same line in its own shape. F126: its session is new, and the wait is of
+  // another session, so its first stop gets the one push for old questions.
+  assert.match(codexStop(dir, "cx-2")?.reason || "", /^These questions are old/);
   assert.equal(codexStop(dir, "cx-2")?.systemMessage, r.systemMessage);
   // A board with nothing waiting stays silent.
   json(["ticket", "wait", "--needs", "direction", "F001", "--clear"], { cwd: dir });

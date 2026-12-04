@@ -268,6 +268,8 @@ function lastTurnEnd(root, session) {
 }
 
 function decideBoard(input) {
+  // F126: the time this stop began. A ready mark from before it was set by an earlier stop.
+  const stopStartedAt = Date.now();
   // Anything said at all wakes the agent again: a soft note is softer than a push, but it is
   // still a continuation. Saying the same thing every turn therefore loops forever, so
   // anything said once is remembered and the repeat is silence.
@@ -323,15 +325,23 @@ function decideBoard(input) {
 
   // A question of this session that the time limit decided (F120): next --peek takes the
   // default and returns it as decided. The session hears it once, and continues with it.
+  // F126: a question with a reason that had no answer in 3 days says it in its own words (message):
+  // no, or the default stands, and its ticket is held for the user. It is no order to act. Each
+  // decision is told one time for the board: `ask --told` marks it, so no other session hears it.
   const decidedPush = (next) => {
     const list = Array.isArray(next?.decided) ? next.decided : [];
     if (!list.length || !remember(`decided:${list.map((d) => d.item).join(",")}`)) return null;
+    spawnSync(jsRuntime(), [cli, "ask", "--told", list.map((d) => d.item).join(","), "--json"], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    const short = list.filter((d) => !d.message);
+    const long = list.filter((d) => d.message);
     return {
       kind: "push",
-      reason: list
-        .map((d) => `${d.item}${d.ticket ? ` (${d.ticket})` : ""} was decided without the user: ${quote(d.question)}. The default was taken ${d.reason ? `because there was ${d.reason}` : `after ${d.minutes} minutes`}: ${quote(d.default)}.${d.undo ? ` To reverse: ${quote(d.undo)}.` : ""}`)
-        .concat("Continue the work with the default. The user sees the decision in ./factory status. When the user reverses it: ./factory ask --reversed <n> \"<what the user said>\", then do the undo.")
-        .join("\n"),
+      reason: [
+        ...short.map((d) => `${d.item}${d.ticket ? ` (${d.ticket})` : ""} was decided without the user: ${quote(d.question)}. The default was taken after ${d.minutes} minutes: ${quote(d.default)}.${d.undo ? ` To reverse: ${quote(d.undo)}.` : ""}`),
+        ...(short.length ? ["Continue the work with the default. The user sees the decision in ./factory status. When the user reverses it: ./factory ask --reversed <n> \"<what the user said>\", then do the undo."] : []),
+        ...long.map((d) => `${d.item}${d.ticket ? ` (${d.ticket})` : ""} ${quote(d.question)}: ${d.message}`),
+        ...(long.length ? ["Do not build a ticket that is held for the user. Do the other work. When the user answers: ./factory ask --reversed <n> \"<what the user said>\" if the user changes the decision, then ./factory ticket own <id> --clear."] : []),
+      ].join("\n"),
     };
   };
 
@@ -464,9 +474,15 @@ function decideBoard(input) {
     if (otherReason) return null;
     const turnStart = lastTurnEnd(root, session);
     const before = (at) => turnStart !== null && Number.isFinite(Date.parse(at)) && Date.parse(at) <= turnStart;
-    // A wait from before the gate has no time: it is old.
-    const allOld = [...cards, ...legacy].every((q) => !q.asked || before(q.asked));
-    const readyBefore = !cards.length || before(page.readyAt);
+    // A wait from before the gate has no time: it is old. With no turn record (the first stop of
+    // a session), a question that another session recorded is old, and the page was ready before
+    // this turn when its ready mark is older than this stop.
+    // A host whose shell has no session id (sharedGoalMarker) records its questions with none.
+    const mine = (q) => String(q.session || "") === String(input.sessionId || "") || (input.sharedGoalMarker && !q.session);
+    const old = (q) => !q.asked || (turnStart !== null ? before(q.asked) : !mine(q));
+    const allOld = [...cards, ...legacy].every(old);
+    const readyAt = Date.parse(page.readyAt);
+    const readyBefore = !cards.length || (turnStart !== null ? before(page.readyAt) : Number.isFinite(readyAt) && readyAt < stopStartedAt);
     if (!allOld || !readyBefore) return null;
     const key = [...cards, ...legacy].map((q) => q.item).sort().join(",");
     const file = path.join(stateDir, `keep-going-old-${session}`);
@@ -659,30 +675,9 @@ function decideBoard(input) {
     return waitingLine(waiting);
   }
 
-  // An open question of this session (factory ask) is a real wait. next hands out only work
-  // in the goal that needs no answer, and that ticket is pushed once, in one short line, for
-  // each batch of questions. A question never earns 6 pushes. After that one push, or with the
-  // budget spent, the stop is allowed and the user hears about the questions.
-  const asked = Array.isArray(next.questions) ? next.questions : [];
-  if (asked.length && !outside) {
-    const waiting = asked.map((q) => ({ item: `Q${q.n}`, on: q.text, kind: "question" }));
-    let spent = 0;
-    try {
-      spent = Number(fs.readFileSync(counter, "utf8")) || 0;
-    } catch {}
-    if (spent < maxContinuations && remember(`ask:${waiting.map((w) => w.item).join(",")}:${next.item}`)) {
-      fs.writeFileSync(counter, String(spent + 1));
-      const more = asked.length > 1 ? ` and ${asked.length - 1} more` : "";
-      return {
-        kind: "push",
-        reason: `Your question waits on the user: ${quote(asked[0].text)}${more}. ${next.item}${next.title ? ` - ${quote(next.title)}` : ""} needs no answer: build it now. If it is not in your goal, stop: the user gets your questions. When the user answers, run ./factory ask --answer <n> "<answer>".`,
-      };
-    }
-    const push = pushUnreportedChanges();
-    if (push) return push;
-    notify(root, session, waiting);
-    return waitingLine(waiting);
-  }
+  // F126: an open question of this session (factory ask) blocks no work, as a ticket wait does.
+  // While next hands out work, the stop gets the same pushes as for any other work. The stop
+  // with questions comes only when no work is left: then the question page is ready.
 
   // The review gates are a per-project switch (the review-gates skill), and they decide who
   // in-review waits for. With them on, a ticket may genuinely be parked for the user, so the

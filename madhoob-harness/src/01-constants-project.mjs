@@ -246,7 +246,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -347,13 +347,13 @@ const QUESTION_TO = ["requester", "admin"];
 // ADMIN_WORDS and the four gates of the review-gates skill: destructive, external-facing,
 // security-sensitive, and money or a stated limit.
 const NO_UNDO_WORDS = [
-  ["production or a live system", /\b(production|prod|deploy\w*|go(?:es|ing)? live|live (?:site|server|system|environment|database|data|users?|customers?)|release\w*|rollout|roll out)\b/i],
-  ["deleted or overwritten data", /\b(delet\w*|drop(?:s|ped|ping)? (?:the |a )?(?:table|database|column|schema|index|data|collection)\w*|wipe\w*|purg\w*|truncat\w*|destroy\w*|eras\w*|overwrit\w*|force[- ]push\w*|reset --hard|rm -rf|data loss)\b/i],
-  ["money or a paid plan", /(\$\s?\d|\b(money|pay|paid|payment\w*|price\w*|pricing|billing|bill(?:ed)?|invoice\w*|charg\w*|cost\w*|spend\w*|spent|purchas\w*|buy\w*|subscri\w*|credit card|refund\w*|paid plan|upgrade the plan|usd|eur)\b)/i],
+  ["production or a live system", /\b(production|prod|deploy\w*|go(?:es|ing)? live|live (?:site|server|system|environment|database|data|users?|customers?)|release\w*|rollout|roll out|migrat\w*)\b/i],
+  ["deleted or overwritten data", /\b(delet\w*|remov\w*|drop(?:s|ped|ping)? (?:the |a )?(?:table|database|column|schema|index|data|collection)\w*|drop(?:s|ped|ping)?|wipe\w*|purg\w*|truncat\w*|destroy\w*|eras\w*|overwrit\w*|force[- ]push\w*|reset --hard|rm -rf|data loss)\b/i],
+  ["money or a paid plan", /(\$\s?\d|\b(money|pay|paid|payment\w*|price\w*|pricing|billing|bill(?:ed)?|invoice\w*|charg\w*|cost\w*|spend\w*|spent|purchas\w*|buy\w*|subscri\w*|credit card|refund\w*|paid plan|upgrad\w*|rent(?:s|ed|ing|al)?|usd|eur)\b)/i],
   ["secrets, credentials or access", /\b(secrets?|credentials?|passwords?|api[ -]?keys?|private keys?|ssh keys?|access tokens?|auth tokens?|api tokens?|permissions?|access control|access rights|(?:grant|revoke)\w* access)\b/i],
-  ["a push or a publish to the outside", /\b(push\w*|publish\w*|upload\w*|third[- ]party|post(?:ed|ing)? to|tweet\w*)\b/i],
+  ["a push or a publish to the outside", /\b(push\w*|publish\w*|upload\w*|ship(?:s|ped|ping)?|third[- ]party|post(?:ed|ing)? to|tweet\w*)\b/i],
   ["a message or an email to people", /\b(send\w*|sent|e-?mails?|e-?mailing|sms|slack|invit\w*|notify (?:the )?(?:users?|customers?|people|team|clients?))\b/i],
-  ["a stated limit, budget or rule", /\b(limits?|budgets?|quotas?|exceed\w*|bypass\w*|waiv\w*|overrid\w*|no-verify|(?:break|bend|ignore|skip|relax)\w* (?:the |a |this |our )?(?:rule|policy|check|test|hook|review)s?)\b/i],
+  ["a stated limit, budget or rule", /\b(limits?|budgets?|quotas?|exceed\w*|bypass\w*|waiv\w*|overrid\w*|no-verify|disabl\w*|turn(?:s|ed|ing)? off|switch(?:es|ed|ing)? off|(?:break|bend|ignore|skip|relax)\w* (?:the |a |this |our )?(?:rule|policy|check|test|hook|review)s?)\b/i],
 ];
 
 /** The first word of NO_UNDO_WORDS that a text names, with its topic, or null. */

@@ -246,7 +246,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -347,13 +347,13 @@ const QUESTION_TO = ["requester", "admin"];
 // ADMIN_WORDS and the four gates of the review-gates skill: destructive, external-facing,
 // security-sensitive, and money or a stated limit.
 const NO_UNDO_WORDS = [
-  ["production or a live system", /\b(production|prod|deploy\w*|go(?:es|ing)? live|live (?:site|server|system|environment|database|data|users?|customers?)|release\w*|rollout|roll out)\b/i],
-  ["deleted or overwritten data", /\b(delet\w*|drop(?:s|ped|ping)? (?:the |a )?(?:table|database|column|schema|index|data|collection)\w*|wipe\w*|purg\w*|truncat\w*|destroy\w*|eras\w*|overwrit\w*|force[- ]push\w*|reset --hard|rm -rf|data loss)\b/i],
-  ["money or a paid plan", /(\$\s?\d|\b(money|pay|paid|payment\w*|price\w*|pricing|billing|bill(?:ed)?|invoice\w*|charg\w*|cost\w*|spend\w*|spent|purchas\w*|buy\w*|subscri\w*|credit card|refund\w*|paid plan|upgrade the plan|usd|eur)\b)/i],
+  ["production or a live system", /\b(production|prod|deploy\w*|go(?:es|ing)? live|live (?:site|server|system|environment|database|data|users?|customers?)|release\w*|rollout|roll out|migrat\w*)\b/i],
+  ["deleted or overwritten data", /\b(delet\w*|remov\w*|drop(?:s|ped|ping)? (?:the |a )?(?:table|database|column|schema|index|data|collection)\w*|drop(?:s|ped|ping)?|wipe\w*|purg\w*|truncat\w*|destroy\w*|eras\w*|overwrit\w*|force[- ]push\w*|reset --hard|rm -rf|data loss)\b/i],
+  ["money or a paid plan", /(\$\s?\d|\b(money|pay|paid|payment\w*|price\w*|pricing|billing|bill(?:ed)?|invoice\w*|charg\w*|cost\w*|spend\w*|spent|purchas\w*|buy\w*|subscri\w*|credit card|refund\w*|paid plan|upgrad\w*|rent(?:s|ed|ing|al)?|usd|eur)\b)/i],
   ["secrets, credentials or access", /\b(secrets?|credentials?|passwords?|api[ -]?keys?|private keys?|ssh keys?|access tokens?|auth tokens?|api tokens?|permissions?|access control|access rights|(?:grant|revoke)\w* access)\b/i],
-  ["a push or a publish to the outside", /\b(push\w*|publish\w*|upload\w*|third[- ]party|post(?:ed|ing)? to|tweet\w*)\b/i],
+  ["a push or a publish to the outside", /\b(push\w*|publish\w*|upload\w*|ship(?:s|ped|ping)?|third[- ]party|post(?:ed|ing)? to|tweet\w*)\b/i],
   ["a message or an email to people", /\b(send\w*|sent|e-?mails?|e-?mailing|sms|slack|invit\w*|notify (?:the )?(?:users?|customers?|people|team|clients?))\b/i],
-  ["a stated limit, budget or rule", /\b(limits?|budgets?|quotas?|exceed\w*|bypass\w*|waiv\w*|overrid\w*|no-verify|(?:break|bend|ignore|skip|relax)\w* (?:the |a |this |our )?(?:rule|policy|check|test|hook|review)s?)\b/i],
+  ["a stated limit, budget or rule", /\b(limits?|budgets?|quotas?|exceed\w*|bypass\w*|waiv\w*|overrid\w*|no-verify|disabl\w*|turn(?:s|ed|ing)? off|switch(?:es|ed|ing)? off|(?:break|bend|ignore|skip|relax)\w* (?:the |a |this |our )?(?:rule|policy|check|test|hook|review)s?)\b/i],
 ];
 
 /** The first word of NO_UNDO_WORDS that a text names, with its topic, or null. */
@@ -1521,6 +1521,8 @@ function readTickets(root) {
         // F126: why the wait needs the user (one of NEEDS_REASONS), and the options of its card.
         needs: String(data.needs || "").trim(),
         options: String(data.options || "").split(" | ").map((s) => s.trim()).filter(Boolean),
+        // F126: the session that recorded the wait. The stop hook compares it with its own.
+        askedBy: String(data["asked-by"] || "").trim(),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.
@@ -5552,7 +5554,7 @@ function cmdTicketWait(root, positional, flags) {
   const extra = flags.default !== undefined && !splitDefault(given).default ? oneLine(String(flags.default), "the default").replace(/\s+/g, " ").trim() : "";
   const asked = extra ? `${given} - default: ${extra}` : given;
   // F126: the gate. A wait with no reason from the list is not recorded.
-  const gate = flags.clear ? { needs: "", options: [] } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id}`);
+  const gate = flags.clear ? { needs: "", options: [] } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id} ${JSON.stringify(asked)}`);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
@@ -5571,6 +5573,8 @@ function cmdTicketWait(root, positional, flags) {
     if (since || ticket.waitingSince) setField(root, ticket, "waiting-since", since);
     if (gate.needs || ticket.needs) setField(root, ticket, "needs", gate.needs);
     if (gate.options.length || ticket.options.length) setField(root, ticket, "options", gate.options.join(" | "));
+    const askedBy = value ? sessionIdentity() || "" : "";
+    if (askedBy || ticket.askedBy) setField(root, ticket, "asked-by", askedBy);
     // F122: the wait and its end go to the attention file. `--clear "<answer>"` says what the user answered.
     if (value) recordAttention(root, { event: "asked", kind: "wait", id: ticket.id, text: value, default: splitDefault(value).default });
     else if (ticket.waitingOn) recordAttention(root, { event: "answered", kind: "wait", id: ticket.id, ...(what ? { answer: redact(root, what.replace(/\s+/g, " ").trim()), usedDefault: tookDefault(what, splitDefault(ticket.waitingOn).default) } : {}) });
@@ -5586,7 +5590,7 @@ function cmdTicketWait(root, positional, flags) {
     let human = value
       ? `${ticket.id} waits on the user: ${value}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  needs the user for: ${gate.needs}` +
         `\n  next skips only this ticket. Do all work that needs no answer first. When no such work is left, the question page holds this question: ${FACTORY} questions --open` +
-        (undo ? `\n  ${undoLine(root, undo)}` : "")
+        (undo ? `\n  ${undoLine(root, undo)}` : splitDefault(value).default ? `\n  ${noAnswerLine(root, gate.needs, splitDefault(value).default)}` : "")
       : `${ticket.id} waits on nobody - it is back in the queue`;
     // A wait on one ticket does not stop the session: name the work that is free.
     const free = value ? freeWorkLine(root) : "";
@@ -5605,7 +5609,7 @@ function cmdTicketWait(root, positional, flags) {
     }
     // A wait names the default the agent takes without an answer. Said, never refused (B044).
     if (value && !/\bdefault:/i.test(value)) {
-      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>". A reversible choice is no wait: take the default and continue.`);
+      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} ${JSON.stringify(`${value} - default: <what you do>`)} --needs ${gate.needs}. A reversible choice is no wait: take the default and continue.`);
     }
     // A check-in says what the work is. Said, never refused (C046).
     if (value && !context) {
@@ -6109,6 +6113,7 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.waitingSince) setField(root, moved, "waiting-since", "");
     if (ticket.needs) setField(root, moved, "needs", "");
     if (ticket.options.length) setField(root, moved, "options", "");
+    if (ticket.askedBy) setField(root, moved, "asked-by", "");
     // Who is building it. Set when a session starts on it, cleared when it goes back to the
     // queue, and left alone on the way through review, so the record of who built it stays.
     // A child agent that moves its parent's ticket keeps the parent's id on it.
@@ -6164,6 +6169,14 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.waitingOn) human += `\n  wait cleared: ${ticket.waitingOn}`;
     if (commits.length) human += `\n  ${commits.length} commit${commits.length === 1 ? "" : "s"} recorded in the ticket`;
     if (linked.length) human += `\n  evidence linked: ${linked.join(", ")}`;
+    // F126: the 3 day rule gave this ticket to the user. A person can move it. An agent session
+    // hears which question holds it, and how the ticket comes back. The move is not refused.
+    const held = status === "in-progress" && session ? heldDecision(root, ticket) : null;
+    if (held) {
+      body.heldForUser = { item: held.item, question: held.question, outcome: held.outcome, message: held.message };
+      body.warning = `${ticket.id} is held for the user: "${held.question}" had ${held.reason}. ${held.outcome === "no" ? "The answer is no" : `The default stands: ${held.default}`}. Do not build it before the user answers. After the user's answer, ${FACTORY} ticket own ${ticket.id} --clear gives the ticket back. When the user changes the decision, record it too: ${FACTORY} ask --reversed ${held.n} "<what the user said>".`;
+      human += `\n  warning: ${body.warning}`;
+    }
 
     // in-review means the checks ran green and the change is committed. Neither is the
     // CLI's to judge, but a ticket arriving there with no record of either is worth
@@ -7011,7 +7024,7 @@ function applyDefaultAfter(root) {
       q.answer = questionDefault(q);
       q.answeredAt = at;
       q.note = DECIDED_NOTE;
-      q.decided = { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason } : {}) };
+      q.decided = { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(q.needs) } : {}) };
       delete q.blocksGoal;
       made.push(q);
       recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
@@ -7022,7 +7035,9 @@ function applyDefaultAfter(root) {
       const { question, default: dflt } = splitDefault(t.waitingOn);
       const q = {
         n: data.last + 1,
-        session: t.session || "",
+        // The session that asked hears the decision. A wait from a shell with no session id goes
+        // one time to the first session that reads it.
+        session: t.askedBy || t.session || "",
         ticket: t.id,
         text: question,
         ...(t.needs ? { needs: t.needs } : {}),
@@ -7034,12 +7049,12 @@ function applyDefaultAfter(root) {
         answer: dflt,
         answeredAt: at,
         note: DECIDED_NOTE,
-        decided: { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason } : {}) },
+        decided: { minutes: r.minutes, recordedAt, ...(r.reason ? { reason: r.reason, outcome: outcomeOf(t.needs) } : {}) },
       };
       data.last = q.n;
       data.questions.push(q);
       made.push(q);
-      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since", ...(t.needs ? ["needs"] : []), ...(t.options.length ? ["options"] : [])]) setField(root, t, key, "");
+      for (const key of ["waiting-on", "tried", "context", "undo", "waiting-since", ...(t.needs ? ["needs"] : []), ...(t.options.length ? ["options"] : []), ...(t.askedBy ? ["asked-by"] : [])]) setField(root, t, key, "");
       // A card that got no answer: its default is the safe path, and the work of the ticket still
       // needs the user. The ticket goes to the user, so next gives it to no agent. The user's
       // answer, or `ticket own <id> --clear`, gives it back.
@@ -7067,6 +7082,10 @@ function decidedEntry(q) {
     minutes: q.decided.minutes,
     // F126: "no answer in 3 days" for a question with a reason. null for the --undo limit.
     reason: q.decided.reason || null,
+    // F126: "no" for money, no-undo and limit (the agent does not do it), "default" for the other
+    // reasons (the default stands). null for the --undo limit. message is what the agent reads.
+    outcome: q.decided.outcome || null,
+    message: q.decided.reason ? decidedMessage({ reason: q.decided.reason, outcome: q.decided.outcome, default: q.answer, ticket: q.ticket || null }) : null,
     seen: Boolean(q.seenAt),
     seenAt: q.seenAt || null,
     reversed: q.reversed || null,
@@ -7083,6 +7102,11 @@ function decidedList(root) {
 
 /** What the agent reads when its question was decided without the user. */
 function decidedNote(d) {
+  // F126: the long limit tells the agent not to act: no, or the default stands, and the ticket is held.
+  if (d.message) {
+    return `${d.item}${d.ticket ? ` (${d.ticket})` : ""} ${d.question}\n    ${d.message}\n` +
+      `    When the user answers: ${FACTORY} ask --reversed ${d.n} "<what the user said>"${d.ticket ? `, then ${FACTORY} ticket own ${d.ticket} --clear` : ""}`;
+  }
   return `${d.item}${d.ticket ? ` (${d.ticket})` : ""} ${d.question}\n` +
     `    the default was taken ${decidedWhy(d)}: ${d.default}. ${d.undo ? `To reverse: ${d.undo}.` : "It has no undo text."}\n` +
     `    Continue with the default. When the user reverses it: ${FACTORY} ask --reversed ${d.n} "<what the user said>"`;
@@ -7109,8 +7133,10 @@ function decidedHuman(d) {
   const state = d.reversed ? `reversed by the user: ${d.reversed.said}` : d.seen ? "seen by the user" : "not seen by the user";
   return `${d.item}${d.ticket ? ` (${d.ticket})` : ""}  ${d.question}` +
     (d.context ? `\n  context: ${d.context}` : "") +
-    `\n  default taken: ${d.default}\n  when: ${d.decidedAt}, ${d.reason || `after ${plural(d.minutes, "minute")} with no answer`}` +
-    `\n  to reverse: ${d.undo || "no undo text"}\n  ${state}`;
+    (d.message
+      ? `\n  ${d.message}\n  the default text: ${d.default}\n  when: ${d.decidedAt}`
+      : `\n  default taken: ${d.default}\n  when: ${d.decidedAt}, after ${plural(d.minutes, "minute")} with no answer\n  to reverse: ${d.undo || "no undo text"}`) +
+    `\n  ${state}`;
 }
 
 /** Why the CLI took a default: the --undo limit, or no answer to a question with a reason. */
@@ -7162,6 +7188,19 @@ function cmdAskDecided(root, positional, flags) {
 function cmdAsk(root, positional, flags) {
   const session = sessionIdentity();
   if (flags.decided || flags.seen !== undefined || flags.reversed !== undefined) return cmdAskDecided(root, positional, flags);
+  // F126: the stop hook told a session these decisions. Each one is told one time for the board,
+  // not one time for each session. `next` marks them the same way.
+  if (flags.told !== undefined) {
+    const items = String(flags.told).split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+    return withBoardLock(root, () => {
+      const data = readQuestions(root);
+      const stamp = new Date(attentionNow()).toISOString();
+      const marked = data.questions.filter((q) => q.decided && !q.toldAt && items.includes(`Q${q.n}`));
+      for (const q of marked) q.toldAt = stamp;
+      writeQuestions(root, data);
+      out({ status: "ok", command: "ask", told: marked.map((q) => `Q${q.n}`) }, marked.length ? `told: ${marked.map((q) => `Q${q.n}`).join(", ")}` : "nothing to mark");
+    });
+  }
   if (flags.list) {
     applyDefaultAfter(root);
     const open = readQuestions(root).questions.filter(isOpen);
@@ -7207,7 +7246,7 @@ function cmdAsk(root, positional, flags) {
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
   // F126: the gate. A question with no reason from the list is not recorded.
-  const gate = needsGate(flags, dflt || splitDefault(text).default, `${FACTORY} ask "${text}"`);
+  const gate = needsGate(flags, dflt || splitDefault(text).default, `${FACTORY} ask ${JSON.stringify(text)}`);
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
   const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --default "<what you do>" --undo "<how to reverse it>"` }));
@@ -7241,9 +7280,11 @@ function cmdAsk(root, positional, flags) {
       `Q${q.n} waits on the user: ${text}` + (context ? `\n  context: ${context}` : "") + (tried ? `\n  tried: ${tried}` : "") + `\n  needs the user for: ${q.needs}` +
       (q.blocksGoal
         ? "\n  the goal waits on it: the stop hook lets this session stop and tells the user"
-        : hasDefault
+        : hasDefault && undo
         ? "\n  it has a default, so it holds no work: take the default and continue. The user can change it at any time"
-        : `\n  continue the work that needs no answer. When nothing else in the goal can be built, ask all open questions in one batch, and stop`) +
+        : hasDefault
+        ? `\n  ${noAnswerLine(root, q.needs, questionDefault(q))}`
+        : `\n  continue the work that needs no answer. When no work is left that needs no answer, the question page shows all open questions in one batch: ${FACTORY} questions --open`) +
       (undo ? `\n  ${undoLine(root, undo)}` : "");
     if (undo) body.defaultAfterMinutes = defaultAfterMinutes(root);
     // The question does not stop the session while work is free: name that work.
@@ -8626,6 +8667,8 @@ function freeDeadTickets(root) {
       const rel = path.join(HOME, "tickets", "todo", ticket.file);
       fs.mkdirSync(path.join(root, HOME, "tickets", "todo"), { recursive: true });
       setField(root, { ...ticket }, "session", "");
+      // F126: the wait stays, but the dead session no longer hears its answer: any session does.
+      if (ticket.askedBy === ticket.session) setField(root, { ...ticket }, "asked-by", "");
       fs.renameSync(from, path.join(root, rel));
       dropClaim(root, ticket.id);
       const days = Math.floor(age / (24 * 60 * 60_000));
@@ -8811,8 +8854,10 @@ function nextAnswer(root, flags, decided = []) {
   const asked = openQuestions(root, session, Boolean(flags?.shared)).filter((q) => !questionDefault(q));
   const scope = goalScope(root, session, tickets);
   const inGoal = (t) => scope.all || !scope.milestones.size || (session && t.session === session) || scope.milestones.has(t.milestone);
+  // F126: a question blocks no work, as a ticket wait does: next hands out each free ticket. Only
+  // a question that the goal itself waits on (--blocks-goal) leaves nothing to hand out.
   let handout = unblocked;
-  if (asked.length) handout = asked.some((q) => q.blocksGoal) ? [] : unblocked.filter(inGoal);
+  if (asked.some((q) => q.blocksGoal)) handout = [];
 
   if (!handout.length) {
     record(null, null);
@@ -8922,7 +8967,7 @@ function nextAnswer(root, flags, decided = []) {
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
-            (asked.length ? ` Ask all open questions in one batch, and stop. ${FACTORY} ask --answer <n> "<answer>" records an answer.` : "")
+            (asked.length ? ` Ask all open questions in one batch on the question page, and stop. ${FACTORY} ask --answer <n> "<answer>" records an answer that the user gives in the session.` : "")
           : theirs.length
             ? `Everything left belongs to somebody else. ${FACTORY} next --as <your name> if one of these is yours, or ${FACTORY} ticket own <id> --clear to take it back.`
             : held.length
@@ -9382,7 +9427,7 @@ function cmdStatus(root) {
     const notSeen = decided.filter((d) => !d.seen).length;
     lines.push(
       `  decided without you: ${decided.length}, ${notSeen} not seen - ${FACTORY} ask --decided`,
-      ...decided.slice(0, 3).map((d) => `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + (d.reason ? `\n           why: ${d.reason}` : "") + `\n           to reverse: ${d.undo || "no undo text"}` + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
+      ...decided.slice(0, 3).map((d) => (d.message ? `    ${d.item.padEnd(6)} ${d.question}\n           ${d.message}` : `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + `\n           to reverse: ${d.undo || "no undo text"}`) + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
     );
   }
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
@@ -9999,17 +10044,23 @@ const NEEDS_NAMES = NEEDS_REASONS.map(([name]) => name);
 
 // For these reasons the default is what occurs with no answer, so it must be the safe path.
 const SAFE_DEFAULT_REASONS = ["money", "no-undo", "limit"];
-// A default that names a risky word only to say that it does not do it is safe: "I do not deploy".
-const NEGATION = /\b(?:not|no|never|without|waits?|keeps?)\b/i;
+// A risky word is safe only when the word itself is negated: "do not deploy", "no deploy",
+// "never push", "I delete nothing". A "no", "wait" or "keep" in an earlier part of the text does
+// not count: "If no reply, deploy" and "keep the backup and wipe the table" are refused.
+const NEGATED_BEFORE = /(?:\b(?:not|never|no)|n't)\s+$/i;
+const NEGATED_AFTER = /^\s+(?:nothing|none|no one|nobody)\b/i;
 
 const decideYourself = () => `If none fits, do not ask. Decide yourself, record the decision with ${FACTORY} memory add, and continue.`;
 
-/** The first risky word of a default that is not said in the negative, or null. */
+/** The first risky word of a default that is not negated itself, or null. The word list cannot
+ *  be complete: the real guard is that a question for these reasons means no with no answer. */
 function unsafeDefault(dflt) {
   const text = String(dflt || "");
   for (const [topic, pattern] of NO_UNDO_WORDS) {
-    const m = text.match(pattern);
-    if (m && !NEGATION.test(text.slice(0, m.index))) return { word: m[0], topic };
+    for (const m of text.matchAll(new RegExp(pattern.source, pattern.flags.replace("g", "") + "g"))) {
+      const negated = NEGATED_BEFORE.test(text.slice(0, m.index)) || NEGATED_AFTER.test(text.slice(m.index + m[0].length));
+      if (!negated) return { word: m[0], topic };
+    }
   }
   return null;
 }
@@ -10063,8 +10114,40 @@ function questionDefaultAfterMinutes(root) {
 
 /** "no answer in 3 days": the reason of a default that the long limit took. */
 function noAnswerReason(minutes) {
+  return `no answer in ${spanWords(minutes)}`;
+}
+
+const spanWords = (minutes) => {
   const [n, unit] = minutes % 1440 === 0 ? [minutes / 1440, "day"] : minutes % 60 === 0 ? [minutes / 60, "hour"] : [minutes, "minute"];
-  return `no answer in ${plural(n, unit)}`;
+  return plural(n, unit);
+};
+
+// For money, no-undo and limit no answer means no: the agent does not do the thing. For the
+// other reasons the default stands. In both cases the ticket stays held for the user.
+const outcomeOf = (needs) => (SAFE_DEFAULT_REASONS.includes(needs) ? "no" : "default");
+
+/** What the agent reads when it records a question with a reason and a default. */
+function noAnswerLine(root, needs, dflt) {
+  const minutes = questionDefaultAfterMinutes(root);
+  if (!minutes) return "with no answer the question waits for the user. Do other work now.";
+  return outcomeOf(needs) === "no"
+    ? `With no answer for ${spanWords(minutes)} the answer is no: you do not do it. Do other work now.`
+    : `With no answer for ${spanWords(minutes)} the default stands: ${dflt}. Do other work now.`;
+}
+
+/** What the agent reads when the long limit took the default of a question with a reason. */
+function decidedMessage(d) {
+  const why = d.reason.charAt(0).toUpperCase() + d.reason.slice(1);
+  return d.outcome === "no"
+    ? `${why}, so the answer is no. Do not do what the question asked about.${d.ticket ? ` ${d.ticket} is held for the user.` : ""}`
+    : `${why}. The default stands: ${d.default}.${d.ticket ? ` ${d.ticket} is held for the user until the user answers.` : ""}`;
+}
+
+/** The decision of the long limit that holds a ticket for the user, or null. */
+function heldDecision(root, ticket) {
+  if (!ticket.owner || ticket.owner.toLowerCase() === AGENT_OWNER) return null;
+  const found = readQuestions(root).questions.filter((q) => q.ticket === ticket.id && q.decided?.reason && !q.reversed);
+  return found.length ? decidedEntry(found[found.length - 1]) : null;
 }
 
 // ─────────────────────────────────────────── the question page
@@ -10096,16 +10179,17 @@ function questionCards(root) {
   for (const t of readTickets(root)) {
     if (!OPEN_STATUSES.includes(t.status) || !t.waitingOn) continue;
     const { question, default: dflt } = splitDefault(t.waitingOn);
-    const base = { item: t.id, ticket: t.id, question, asked: t.waitingSince || null };
+    // The session that asked: `asked-by:` from ticket wait. The stop hook compares it with its own.
+    const base = { item: t.id, ticket: t.id, question, asked: t.waitingSince || null, session: t.askedBy || null };
     if (!t.needs) legacy.push({ ...base, on: t.waitingOn });
-    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options, session: t.session || null });
+    else cards.push({ ...base, header: cardHeader(t.title, question, t.needs), needs: t.needs, default: dflt, context: t.context, tried: t.tried, options: t.options });
   }
   for (const q of readQuestions(root).questions) {
     if (!isOpen(q)) continue;
     const question = splitDefault(q.text).question;
-    const base = { item: `Q${q.n}`, ticket: null, question, asked: q.at || null };
+    const base = { item: `Q${q.n}`, ticket: null, question, asked: q.at || null, session: q.session || null };
     if (!q.needs) legacy.push({ ...base, on: q.text });
-    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], session: q.session || null });
+    else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [] });
   }
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
   cards.forEach((c, i) => (c.n = i + 1));
@@ -10130,7 +10214,7 @@ function renderQuestionPage(root, cards) {
     lines.push(options.length ? ":::question" : ":::question-text", `${card.header}: ${card.question}`, "");
     if (card.context) lines.push(card.context, "");
     if (card.tried) lines.push(`Tried: ${card.tried}`, "");
-    if (card.default) lines.push(`With no answer: ${card.default}`, "");
+    lines.push(`With no answer: ${card.default || "this waits until you answer."}`, "");
     if (options.length) lines.push(...options.map((o) => `- [ ] ${o}`), "");
     if (recommended) lines.push(`Recommended: ${recommended}`);
     lines.push(":::", "");
@@ -10148,7 +10232,8 @@ function writeQuestionPage(root, { ready = false } = {}) {
   return withBoardLock(root, () => {
     const data = readQuestions(root);
     data.page = QUESTION_PAGE;
-    data.cards = cards.map(({ n, item, header }) => ({ n, item, header }));
+    // The question text is in the map too: an answer applies only to the question it was given for.
+    data.cards = cards.map(({ n, item, header, question }) => ({ n, item, header, question }));
     if (!cards.length) {
       data.ready = false;
       data.readyAt = null;
@@ -10214,20 +10299,44 @@ function questionAnswers(feedback) {
   });
 }
 
-/** The answer of one card as the agent reads it: a picked option in full, the default in words. */
+/** The answer of one card as the agent reads it: a picked option in full, the default in words.
+ *  Returns { text } or { why } when the answer cannot apply. */
 function answerText(card, parts) {
   const { options } = cardOptions(card);
   const said = [];
   for (const p of parts) {
     if (sameText(p, ANSWER_IN_BOX)) continue;
     if (sameText(p, TAKE_DEFAULT) || sameText(p, `${TAKE_DEFAULT} - ${card.default}`)) {
+      if (!card.default) return { why: "this card has no default" };
       said.push(`the default: ${card.default}`);
       continue;
     }
     said.push(options.find((o) => sameText(optionLabel(o), p) || sameText(o, p)) || p);
   }
-  return said.join("; ");
+  return said.length ? { text: said.join("; ") } : { why: "no answer" };
 }
+
+/** The open card that one answer of the feedback is for, or the reason why there is none. The
+ *  card number of the page comes first: it wins when the map has the same topic and question.
+ *  Text alone applies only when exactly one open card has that topic and question. */
+function cardOfAnswer(a, cards, map, used) {
+  const m = map.find((x) => x.n === a.n);
+  if (m && sameText(m.header, a.header) && (m.question === undefined || sameText(m.question, a.question))) {
+    const card = cards.find((c) => c.item === m.item);
+    if (!card) return { why: "no open question matches this card" };
+    if (used.has(card.item)) return { why: "two answers are for the same card" };
+    // The ticket was asked a new question after the page was written: the answer is not for it.
+    if (!sameText(card.question, a.question)) return { why: "the question changed after the page was written" };
+    return { card };
+  }
+  const same = cards.filter((c) => !used.has(c.item) && sameText(c.header, a.header) && sameText(c.question, a.question));
+  if (same.length === 1) return { card: same[0] };
+  if (same.length > 1) return { why: `${same.length} open cards have this topic and question, and the card number does not say which one: answer it on a new page` };
+  return { why: "no open question matches this card" };
+}
+
+/** One review file applies one time: its time stamp and feedback make its key. */
+const reviewKey = (review) => crypto.createHash("sha256").update(`${review?.at || ""}\n${review?.feedback || ""}`).digest("hex").slice(0, 16);
 
 /** Append one line to the `## Answers` part of a ticket: the question stays with its answer. */
 function addTicketAnswer(root, ticket, line) {
@@ -10265,28 +10374,28 @@ function recordAnswerChange(root, { item, question, answer, session }) {
  *  writes the answer on its ticket or question record. A card with no answer stays open. */
 function applyQuestionReview(root, review) {
   const decision = review?.decision || "annotated";
+  const key = reviewKey(review);
+  const before = readQuestions(root);
+  const done = (Array.isArray(before.appliedReviews) ? before.appliedReviews : []).find((r) => r.key === key);
+  if (done) {
+    fail("already-applied", `this review file was applied at ${done.at}. It does not apply a second time. Nothing changed. For new answers, open a new page: ${FACTORY} questions --open`);
+  }
   const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback);
   const { cards } = questionCards(root);
-  const saved = readQuestions(root).cards;
-  const map = Array.isArray(saved) ? saved : [];
+  const map = Array.isArray(before.cards) ? before.cards : [];
   const applied = [];
   const skipped = [];
   const used = new Set();
   for (const a of answers) {
-    // The card with the same topic and question. A page that changed since the user opened it
-    // still maps by the words; the card number of the map is the second way.
-    let card = cards.find((c) => !used.has(c.item) && sameText(c.header, a.header) && sameText(c.question, a.question));
+    const { card, why } = cardOfAnswer(a, cards, map, used);
     if (!card) {
-      const m = map.find((x) => x.n === a.n && sameText(x.header, a.header));
-      card = m ? cards.find((c) => c.item === m.item && !used.has(c.item)) : null;
-    }
-    if (!card) {
-      skipped.push({ n: a.n, header: a.header, why: "no open question matches this card" });
+      skipped.push({ n: a.n, header: a.header, why });
       continue;
     }
-    const text = redact(root, oneLine(answerText(card, a.parts).replace(/[\r\n]+/g, " "), "the answer"));
+    const said = answerText(card, a.parts);
+    const text = said.text ? redact(root, oneLine(said.text.replace(/[\r\n]+/g, " "), "the answer")) : "";
     if (!text) {
-      skipped.push({ n: a.n, header: a.header, item: card.item, why: "no answer" });
+      skipped.push({ n: a.n, header: a.header, item: card.item, why: said.why || "no answer" });
       continue;
     }
     used.add(card.item);
@@ -10303,7 +10412,7 @@ function applyQuestionReview(root, review) {
         setField(root, t, "answer", a.answer);
         setField(root, t, "answered", stamp);
         // The wait leaves with its fields, as on a move. The question stays in the Answers part.
-        const fields = { tried: t.tried, context: t.context, undo: t.undo, "waiting-since": t.waitingSince, needs: t.needs, options: t.options.length };
+        const fields = { tried: t.tried, context: t.context, undo: t.undo, "waiting-since": t.waitingSince, needs: t.needs, options: t.options.length, "asked-by": t.askedBy };
         setField(root, t, "waiting-on", "");
         for (const [key, has] of Object.entries(fields)) if (has) setField(root, t, key, "");
         addTicketAnswer(root, t, `- ${stamp.slice(0, 10)} ${a.question} - Answer: ${a.answer}`);
@@ -10323,6 +10432,8 @@ function applyQuestionReview(root, review) {
       data.ready = false;
       data.readyAt = null;
     }
+    // The record that this review file applied, so a second apply of it is refused. The last 50.
+    if (decision !== "dismissed") data.appliedReviews = [...(Array.isArray(data.appliedReviews) ? data.appliedReviews : []), { key, at: stamp }].slice(-50);
     writeQuestions(root, data);
   });
   const page = writeQuestionPage(root);
@@ -10374,8 +10485,8 @@ function cmdQuestions(root, positional, flags) {
     page: QUESTION_PAGE,
     ready: page.ready,
     readyAt: page.readyAt,
-    cards: page.cards.map((c) => ({ n: c.n, item: c.item, header: c.header, question: c.question, needs: c.needs, asked: c.asked })),
-    legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked })),
+    cards: page.cards.map((c) => ({ n: c.n, item: c.item, header: c.header, question: c.question, needs: c.needs, asked: c.asked, session: c.session })),
+    legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked, session: w.session })),
   };
   out(
     body,
@@ -12377,10 +12488,10 @@ const HELP = {
       "Scans the ticket folders every call; there is no plan file. A plain next first puts the in-progress tickets of a session with no sign of life for 3 days back in todo, with their waits, and names them on stderr; --peek moves nothing. Waits with the same words show as one line: 1 answer frees N tickets. Unfinished work (in-progress, in-review) comes before new work, then the id compared as text, so B and C tickets come before F tickets. action is 'implement' (work to do), 'plan' (no open work, read the hint), 'climb' (no ticket is buildable and a milestone target is not met: make one change, then factory target run) or 'stop' (open work exists but every path is blocked, or a stopped target waits on the user). Four kinds of ticket are never handed out: cancelled work, work in blocked/ (it needs a change nobody here can make), a ticket with waiting-on set, and a ticket whose owner is a person rather than the agent - each is named in the stop reason instead of counted. --as <owner> says who is asking, so a session that claimed a ticket under its own name gets that ticket back while every other session still walks past it. --session <id> says which agent session is asking: an in-progress or in-review ticket whose `session:` field names a different session is held elsewhere - listed under heldElsewhere, never handed out, still counted by its milestone - and ready work is returned instead. The stop hook passes its own session id here. A plain next with a session id holds the ticket it hands out: for 30 minutes, another session that asks gets the next free ticket, or a stop that names the holder. A move ends that hold or turns it into the hold of the move. implement also carries alsoReady, the other free todo tickets of the goal, and parallel, the line that says to start an agent with a slot for each one that touches other files. When a ticket of the board has a `touches:` line, each alsoReady ticket, and a todo ticket handed out, carries mark: free (no path overlaps an in-progress or in-review ticket with a touches line, or the ticket handed out), overlaps (with the ids) or unknown (no touches line), and free tickets come first. Two tickets overlap when a path of one is equal to, or inside, a path of the other. A mark refuses nothing. Without --session, unfinished work comes first as before. Plain next from the session that set a pause, or from a shell with no session id, lifts the pause - asking for work is the declaration that the loop is back on, and the payload says resumed: true when it did. A plain next from another session leaves the pause in place; `goal continue` from any session lifts it. Plain next also records what it handed out in .factory/state/last-next, so the same item handed out three times without moving is flagged as stalled (reported, never enforced). --peek does neither: it answers without touching the pause or the record. It also warns about the shape of what it hands out: a ticket more than three others wait on, a ticket carrying more than seven acceptance checks, a milestone that is one long serial chain. Warnings, never refusals. Two reminders ride along. When the ticket's milestone has no done ticket and its `Runs end to end:` line is empty, the hint asks for the smallest end-to-end slice first, and the payload carries firstSlice; a milestone file with no such line brings no hint. When a milestone is complete and the project root has no README of its own, each result carries readme: a reminder to write a product README. The CLI reports board state and hands back an instruction; it never inspects your code or guesses about your project. A ticket that a usage limit freed (factory session limited) comes with its hand-off note as handoff. While the asking session has an open question (factory ask), next hands out only free work in the goal of that session and lists the questions as questions; a question with --blocks-goal leaves nothing to hand out, and stop lists it under waiting with kind question. --shared also counts the questions asked with no session id. implement carries ready, the number of free todo tickets. Every result carries a hint with the exact next command. When .factory/brief.md exists, next says once to each session, for each new list, which open tickets are outside the brief (outsideBrief): they wait for the user's yes. Tickets that serve a brief line come first, and an outside ticket is never in alsoReady. When only outside work is left, action is 'ask': ask the user with ticket wait, and after the user's yes use brief add and ticket serves. In mode: cloud the hint is the ticket wait alone. When a milestone is complete, a plain next proposes the new-user pass of the verify skill one time, as newUserPass. It creates nothing.",
   },
   ask: {
-    usage: 'factory ask "<question>" --context "<what the work is>" --tried "<what you tried>" --needs money|access|no-undo|people|direction|look|limit [--default "<what you do>" [--undo "<how to reverse it>"]] [--option "<label> - <detail>"]... [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>] | --decided | --seen <n|all> | --reversed <n> "<what the user said>"',
+    usage: 'factory ask "<question>" --context "<what the work is>" --tried "<what you tried>" --needs money|access|no-undo|people|direction|look|limit [--default "<what you do>" [--undo "<how to reverse it>"]] [--option "<label> - <detail>"]... [--blocks-goal] | --list | --answer <n> "<answer>" | --clear [<n>] | --decided | --seen <n|all> | --reversed <n> "<what the user said>" | --told <Qn,...>',
     summary: "Record a question that belongs to no ticket, so the work goes on and the stop hook knows.",
     detail:
-      "The gate (F126): ask and ticket wait record a question only with --needs <reason>, one of 7 reasons: money (a paid run, a larger budget or a new paid service), access (a token, an account or a login that only the user can get), no-undo (a deletion of data, a change of a live app, or a message to people outside), people (a step that needs another person, for example IT or security), direction (what to build, and for whom), look (a choice between designs) and limit (a stated limit or rule that you want to bend). With no reason, or a word that is not one of them, the command records nothing, exits 2 with the error code needs-reason, prints the 7 reasons and says: if none fits, do not ask. Decide yourself, record the decision with factory memory add, and continue. Check with your own tools first what you can check. The question records its reason as needs. --option \"<label> - <detail>\" gives the card on the question page an option; give 0 to 4. The default of a question is the safe path: for money, no-undo and limit, a --default that names production, deleted data, money, secrets, a push, a message to people or a stated limit is refused with the error code unsafe-default, unless it says the word in the negative (\"I do not deploy\"). A question with a reason and a default takes its default after 3 days with no answer (question-default-after: 3d in .factory/config, off turns it off): status, next and the stop hook move it to the decided list with the reason \"no answer in 3 days\". A question with no default never does. factory questions puts each open question with a reason on one page (factory help questions). A question recorded before the gate has no reason: it stays open and readable, and status lists it under old questions, no reason. A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question. From the third open question of a session, ask prints a plan line: do all work that needs no answer first, then show the questions on one page with factory questions --open, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. While the question is open, next still hands out free work in the goal of the session: the milestones it worked in, or every milestone after goal continue. When the session has no goal yet, every free ticket counts. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. With free work, the stop hook pushes once for each ticket, never 6 times. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. --context says what the work is, in one line: the user reads the question cold. It stays with the question, and ask --list, status, next and the wait line of the stop hook show it after the question. ask warns, and still records the question, when there is no --context, and when the question has no default and no --blocks-goal: a check-in says what the work is, what is asked, and what occurs with no answer. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user. --undo \"<how to reverse it>\" marks a choice that the agent can reverse later: a layout, a name, an order, a library that is easy to swap. Without the mark, a question waits with no time limit. The mark needs a default: without one, ask refuses it. When a marked question has no answer after the time limit, the CLI records the default as the answer, with the time and the note `decided without you`. `default-after: 30` in .factory/config sets the limit in minutes; 0 or off turns it off; with no key the limit is 30. No daemon runs: next, status, ask --list and ask --decided take each default that is due, and the stop hook does it through next --peek. The answered event in .factory/state/attention.jsonl has usedDefault: true and byTimeLimit: true, and its time is the end of the limit. Then next and the stop hook tell the session that asked: the default was taken after 30 minutes: <default>. To reverse: <undo text>. ask refuses the mark when the question, its default or the undo text names production or a deploy, deleted or overwritten data, money or a paid plan, secrets, credentials or access, a push or a publish to the outside, a message or an email to people, or a stated limit, budget or rule. The refusal names the word that matched: ask without --undo. The word list is a guard against a careless mark, not a proof: a choice that you cannot undo never gets the mark, whatever its words. --decided lists each decision taken without the user, the newest first: the question, its context, the default, when, how to reverse it, and whether the user saw it. --seen <n> records that the user saw decision n, and --seen all marks each one. --reversed <n> \"<what the user said>\" records that the user reversed decision n and prints its undo text: do the undo, then do what the user said. It re-opens nothing.",
+      "The gate (F126): ask and ticket wait record a question only with --needs <reason>, one of 7 reasons: money (a paid run, a larger budget or a new paid service), access (a token, an account or a login that only the user can get), no-undo (a deletion of data, a change of a live app, or a message to people outside), people (a step that needs another person, for example IT or security), direction (what to build, and for whom), look (a choice between designs) and limit (a stated limit or rule that you want to bend). With no reason, or a word that is not one of them, the command records nothing, exits 2 with the error code needs-reason, prints the 7 reasons and says: if none fits, do not ask. Decide yourself, record the decision with factory memory add, and continue. Check with your own tools first what you can check. The question records its reason as needs. --option \"<label> - <detail>\" gives the card on the question page an option; give 0 to 4. The default of a question is the safe path: for money, no-undo and limit, a --default that names production, deleted data, money, secrets, a push, a message to people or a stated limit is refused with the error code unsafe-default, unless it says the word in the negative (\"I do not deploy\"). A question with a reason and a default takes its default after 3 days with no answer (question-default-after: 3d in .factory/config, off turns it off): status, next and the stop hook move it to the decided list with the reason \"no answer in 3 days\". A question with no default never does. factory questions puts each open question with a reason on one page (factory help questions). A question recorded before the gate has no reason: it stays open and readable, and status lists it under old questions, no reason. A plan that waits for approval or a product choice belongs to no ticket. ask records it in .factory/state/questions.json as Q<n>, tied to the session that asks. When other work is free, ask and ticket wait print a `free work now:` line with the ticket to start, so the session does not stop for the question. From the third open question of a session, ask prints a plan line: do all work that needs no answer first, then show the questions on one page with factory questions --open, not as a list in the chat. A question on one ticket is a ticket wait, not an ask. A question without --blocks-goal blocks no work, as a ticket wait does (F126): next hands out each free ticket, and the stop hook pushes it as any other work. A question never permits a stop while free work is on the board. --blocks-goal says that the goal itself waits on the answer, for example a plan approval: then nothing in the goal is free, next returns stop, and the stop hook lets the session stop. That hold ends when the user says continue (goal continue) or when the session moves a ticket to in-review or done; the question stays open. A question with a default, from --default or from `default:` in its text, holds no work and stops nothing: next does not list it, --blocks-goal has no effect on it. A question with the same text as an open one is not recorded again. When nothing in the goal is free, the stop hook shows the question in its wait line. It also sends one system notification for each new batch of questions: osascript on macOS, notify-send on Linux. `notify: off` in .factory/config turns it off. When the long limit of question-default-after takes the default of a question with a reason, next, status, ask --decided and the stop hook say it in its own words (message): for money, no-undo and limit, no answer means no (outcome: no), and for the other reasons the default stands (outcome: default). Its ticket goes to the user (owner: user), and a move of it to in-progress by a session prints a warning that names the question. Each decision is told one time: plain next and --told <items> (the stop hook) mark it. --list shows every open question. --answer <n> records the user's answer and closes the question. --clear closes the open questions of this session, or question <n>. Without --tried, ask warns and still records the question. --context says what the work is, in one line: the user reads the question cold. It stays with the question, and ask --list, status, next and the wait line of the stop hook show it after the question. ask warns, and still records the question, when there is no --context, and when the question has no default and no --blocks-goal: a check-in says what the work is, what is asked, and what occurs with no answer. In cloud mode the question also goes out through .factory/state/outbox.jsonl. status lists each open question under waiting on the user. --undo \"<how to reverse it>\" marks a choice that the agent can reverse later: a layout, a name, an order, a library that is easy to swap. Without the mark, a question waits with no time limit. The mark needs a default: without one, ask refuses it. When a marked question has no answer after the time limit, the CLI records the default as the answer, with the time and the note `decided without you`. `default-after: 30` in .factory/config sets the limit in minutes; 0 or off turns it off; with no key the limit is 30. No daemon runs: next, status, ask --list and ask --decided take each default that is due, and the stop hook does it through next --peek. The answered event in .factory/state/attention.jsonl has usedDefault: true and byTimeLimit: true, and its time is the end of the limit. Then next and the stop hook tell the session that asked: the default was taken after 30 minutes: <default>. To reverse: <undo text>. ask refuses the mark when the question, its default or the undo text names production or a deploy, deleted or overwritten data, money or a paid plan, secrets, credentials or access, a push or a publish to the outside, a message or an email to people, or a stated limit, budget or rule. The refusal names the word that matched: ask without --undo. The word list is a guard against a careless mark, not a proof: a choice that you cannot undo never gets the mark, whatever its words. --decided lists each decision taken without the user, the newest first: the question, its context, the default, when, how to reverse it, and whether the user saw it. --seen <n> records that the user saw decision n, and --seen all marks each one. --reversed <n> \"<what the user said>\" records that the user reversed decision n and prints its undo text: do the undo, then do what the user said. It re-opens nothing.",
   },
   questions: {
     usage: "factory questions [--open [--port <n>] [--no-open]] | --apply [<review file>]",

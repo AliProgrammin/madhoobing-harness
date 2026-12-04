@@ -91,6 +91,8 @@ function freeDeadTickets(root) {
       const rel = path.join(HOME, "tickets", "todo", ticket.file);
       fs.mkdirSync(path.join(root, HOME, "tickets", "todo"), { recursive: true });
       setField(root, { ...ticket }, "session", "");
+      // F126: the wait stays, but the dead session no longer hears its answer: any session does.
+      if (ticket.askedBy === ticket.session) setField(root, { ...ticket }, "asked-by", "");
       fs.renameSync(from, path.join(root, rel));
       dropClaim(root, ticket.id);
       const days = Math.floor(age / (24 * 60 * 60_000));
@@ -276,8 +278,10 @@ function nextAnswer(root, flags, decided = []) {
   const asked = openQuestions(root, session, Boolean(flags?.shared)).filter((q) => !questionDefault(q));
   const scope = goalScope(root, session, tickets);
   const inGoal = (t) => scope.all || !scope.milestones.size || (session && t.session === session) || scope.milestones.has(t.milestone);
+  // F126: a question blocks no work, as a ticket wait does: next hands out each free ticket. Only
+  // a question that the goal itself waits on (--blocks-goal) leaves nothing to hand out.
   let handout = unblocked;
-  if (asked.length) handout = asked.some((q) => q.blocksGoal) ? [] : unblocked.filter(inGoal);
+  if (asked.some((q) => q.blocksGoal)) handout = [];
 
   if (!handout.length) {
     record(null, null);
@@ -387,7 +391,7 @@ function nextAnswer(root, flags, decided = []) {
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
-            (asked.length ? ` Ask all open questions in one batch, and stop. ${FACTORY} ask --answer <n> "<answer>" records an answer.` : "")
+            (asked.length ? ` Ask all open questions in one batch on the question page, and stop. ${FACTORY} ask --answer <n> "<answer>" records an answer that the user gives in the session.` : "")
           : theirs.length
             ? `Everything left belongs to somebody else. ${FACTORY} next --as <your name> if one of these is yours, or ${FACTORY} ticket own <id> --clear to take it back.`
             : held.length
@@ -847,7 +851,7 @@ function cmdStatus(root) {
     const notSeen = decided.filter((d) => !d.seen).length;
     lines.push(
       `  decided without you: ${decided.length}, ${notSeen} not seen - ${FACTORY} ask --decided`,
-      ...decided.slice(0, 3).map((d) => `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + (d.reason ? `\n           why: ${d.reason}` : "") + `\n           to reverse: ${d.undo || "no undo text"}` + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
+      ...decided.slice(0, 3).map((d) => (d.message ? `    ${d.item.padEnd(6)} ${d.question}\n           ${d.message}` : `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + `\n           to reverse: ${d.undo || "no undo text"}`) + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
     );
   }
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));

@@ -332,6 +332,8 @@ function readTickets(root) {
         // F126: why the wait needs the user (one of NEEDS_REASONS), and the options of its card.
         needs: String(data.needs || "").trim(),
         options: String(data.options || "").split(" | ").map((s) => s.trim()).filter(Boolean),
+        // F126: the session that recorded the wait. The stop hook compares it with its own.
+        askedBy: String(data["asked-by"] || "").trim(),
         // Who holds this ticket. A session that claims work and records nothing is how a
         // board hands the same item to two agents at once, and how a hook that has already
         // spoken about it once goes silent for a day.
