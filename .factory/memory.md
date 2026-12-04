@@ -137,6 +137,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D216 2026-12-02 - The review tool runs from a stable copy, never from its working folder [rule]
 - D217 2026-12-03 - The projects column is reversed: the dashboard and the old workspace layout are back
 - D218 2026-12-04 - Questions go to one page for each project in Interrogator, and only for 7 reasons
+- D219 2026-12-04 - The 140 old waits went through the gate on 2026-12-04: 64 cards, 76 closed
 
 ## Entries
 
@@ -840,6 +841,10 @@ Supersedes: D214
 ### D218 - 2026-12-04 - Questions go to one page for each project in Interrogator, and only for 7 reasons
 
 User answers of 2026-12-04 on the plan questions-in-interrogator.md. An agent can ask only for: money, access, no undo, other people, product direction, the look, a stated limit or rule. All other doubts: decide, record, continue. The agent checks with its tools first and asks all questions in one batch, so that it works as long as possible with no interruption. One banner comes when the agent has no more work that needs no answer. The dashboard shows a count on each project card in place of the Needs you list. The 140 old waits go through the gate. A card with a default takes the default after 3 days. Go: build and continue. My assumption: the default of a card is the safe path, it spends no money and deletes nothing.
+
+### D219 - 2026-12-04 - The 140 old waits went through the gate on 2026-12-04: 64 cards, 76 closed
+
+The list is .factory/artifacts/C048/old-waits.md, with the command to open a closed question again. In orlan-claude, the tickets whose duplicate wait was closed are blocked by the ticket of their card (C029, F127, F170, B071), and the Finance tickets C013 and F069 to F072 belong to the user (their D067). From harness version 81, a ticket whose card took its default after 3 days goes to the user, so next gives it to no agent. The review tool has GitHub Actions turned off in the private repository AliProgrammin/interrogator.
 
 # Try it yourself
 

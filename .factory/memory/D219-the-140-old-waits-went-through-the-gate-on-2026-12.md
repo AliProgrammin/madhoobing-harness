@@ -1,0 +1,3 @@
+### D219 - 2026-12-04 - The 140 old waits went through the gate on 2026-12-04: 64 cards, 76 closed
+
+The list is .factory/artifacts/C048/old-waits.md, with the command to open a closed question again. In orlan-claude, the tickets whose duplicate wait was closed are blocked by the ticket of their card (C029, F127, F170, B071), and the Finance tickets C013 and F069 to F072 belong to the user (their D067). From harness version 81, a ticket whose card took its default after 3 days goes to the user, so next gives it to no agent. The review tool has GitHub Actions turned off in the private repository AliProgrammin/interrogator.
