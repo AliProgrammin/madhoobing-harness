@@ -192,7 +192,8 @@ user can try in the feature map entry of the ticket in `.factory/verify.md`. The
 prints "Ready to try", and `status` lists it.
 
 Only a ticket that cannot pass without the answer gets `./factory ticket wait <id> "<question> -
-default: <what you do>" --needs <reason> --tried "<what you tried>"` and its choices. `--tried`
+default: <what you do>" --needs <reason> --yes "<what occurs>" --tried "<what you tried>"`, or 2 to 4
+`--option` in place of `--yes`. `--tried`
 records the attempt in the `tried:` field of the ticket, and `status` and `next` show it with the
 question. Write each card as a grilling question: a headline, the context, 2 to 4 real choices
 each with its consequence, and the one that you recommend. The CLI refuses a question with no
@@ -248,8 +249,8 @@ sends the page, the CLI writes each answer on its ticket and closes its wait. An
 through `./factory changes`: "Answer for <item>: <answer>". Read it and continue the work.
 
 Some questions belong to no ticket: a plan that waits for approval, or a product choice. Record each
-one with `./factory ask "<question>" --needs <reason> --tried "<what you tried>" [--default "<what
-you do>"]`. Add `--blocks-goal` for a question that the goal itself waits on. A question without
+one with `./factory ask "<question>" --needs <reason> --yes "<what occurs>" --tried "<what you tried>"
+[--default "<what you do>"]`. Add `--blocks-goal` for a question that the goal itself waits on. A question without
 `--blocks-goal` blocks no work, as a ticket wait does. While free work is on the board, `next` hands
 it out, and the stop hook pushes it as it pushes any other work. A question never lets you stop
 while free work is left. A question that was open before this turn gets one push when its page was
@@ -309,7 +310,7 @@ for a clone without them, or `factory update` for an existing harness project.
 
 ## Unattended output and guards
 
-- `./factory ticket wait <id> "<what>" --needs <reason> [--to requester|admin]` appends
+- `./factory ticket wait <id> "<what>" --needs <reason> --yes "<what occurs on yes>" [--to requester|admin]` appends
   `{ kind: "question", to, ticket, text, at }`. Without `--to`, a question about access,
   credentials, permissions, tokens, environments or deploys goes to the admin, the rest to the
   requester.
@@ -379,7 +380,7 @@ with the tickets that serve it. Each ticket names its lines with `serves: [R1, R
 tickets that serve no line. They wait for the user's yes, asked in one batch. The user decides.
 The list refuses nothing. `outside` always means not yet agreed. `next` gives the tickets that
 serve the brief first. When only outside work is left, `next` returns `ask`: record the question
-with `./factory ticket wait <id> "<question>" --needs direction`. The user's yes makes the brief grow. `./factory brief add
+with `./factory ticket wait <id> "<question>" --needs direction --yes "<what you build>"`. The user's yes makes the brief grow. `./factory brief add
 "<the user's words>"` prints the new line. `./factory ticket serves <id> <line>` points the ticket
 at it. `./factory ticket wait <id> --clear` ends the wait.
 

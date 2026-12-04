@@ -1541,6 +1541,7 @@ function readTickets(root) {
         userWords: String(data["user-words"] || "").trim(),
         userWordsTold: String(data["user-words-told"] || "").trim(),
         parkedQuestion: String(data["parked-waiting-on"] || "").trim(),
+        parkedBy: String(data["parked-by"] || "").trim(),
         parkedBlocker: String(data["parked-blocker"] || "").trim(),
         // F129: the person or team that the wait needs, and when an agent last checked an old card.
         blocker: String(data.blocker || "").trim(),
@@ -2204,13 +2205,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "87";
+const VERSION = "88";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  88: "each card carries a reference that comes back with the answer, an open page does not change, and typed text never approves a spend, a step with no undo or a limit",
   87: "a comment that the user writes on a card reaches its ticket",
   86: "an answer goes only to the card that the user saw, a note reaches the ticket, free text never counts as yes, and no card is without real choices",
   85: "the question page shows a waiting plan first and a short text about the project, and one chip counts both",
@@ -2787,6 +2789,7 @@ const SHIPPED_HOOK_HASHES = [
   "e6e8576390fd7884333c850db6b40ec79ae2a12a641db62e04ec28c7d05b5882", // .factory/hooks/claude.mjs
   "ea113c22cbe7c6f913d0e462b72e3a6bba160c1a0d52cb321e5e158129510946", // .factory/hooks/claude.mjs
   "fa1a0b5b59d14fbb0e50886c96846f2f00500437414797ca91b42a7cec97ea62", // .factory/hooks/claude.mjs
+  "0020644919a685a966781d9de338fcd727ab94cf33d1859c3334a756b68ab060", // .factory/hooks/cloud-guard.mjs
   "0319b718a4cb50b6a46cd7faebf9c7f0cd962c52a53b58fc85f21b7910d5bd44", // .factory/hooks/cloud-guard.mjs
   "1d9d6bfc343d7ca925bb3ea83e9a8471e6c21a93befa58728ddca1884d0940f5", // .factory/hooks/cloud-guard.mjs
   "2437aa1b2891003291373c1d00522d947107abbe335c274a2d3cd66fffe2d1b9", // .factory/hooks/cloud-guard.mjs
@@ -2800,6 +2803,7 @@ const SHIPPED_HOOK_HASHES = [
   "e52f27dc2a97ce141a153589c7a0d2e326a6330e58f83ed3f2e320917f4fd7c3", // .factory/hooks/cloud-guard.mjs
   "f992105e833f57bf7021f4df9533b6994823b7a7e0c6debbec8492a3f77d45bf", // .factory/hooks/cloud-guard.mjs
   "65bdc9c4d5d9be07315a3b80c57ad5ce7dd941579fdf7e16668cd21488e10ddc", // .factory/hooks/cloud-question.mjs
+  "a9374197135f8ec9cc4e55dd2a77557276ee9c1294539e7ba1d7445faa62b091", // .factory/hooks/cloud-question.mjs
   "d37d657382684bd8d54f93a309abf3277778b6de03861235fc62ed5449de554b", // .factory/hooks/cloud-question.mjs
   "3375cc44cd341354ff91b295c57f8e1f021f4d60c11d1ab4f2aa3f48021b1b90", // .factory/hooks/codex.mjs
   "38dea70c13cb7074a5d058767af8b7539a2f8791dfe5bbba94f7a4aa02a31dff", // .factory/hooks/codex.mjs
@@ -2852,6 +2856,7 @@ const SHIPPED_HOOK_HASHES = [
   "d32395c657e8730f5ff60bad12d3550dce42dfccfc23a334f112d37a2bf5ad48", // .factory/hooks/engine.mjs
   "d48130c094e9849acaa5876fde667a85c57fbb6c9fabcbe2cbbcb3d796fb59a0", // .factory/hooks/engine.mjs
   "dca543fe8c6bca352ff61a990778ab464f0099f917af6923b4c01f0a0478a5dc", // .factory/hooks/engine.mjs
+  "dcdce7042317c5e19faf8270ef2ec4b88a9892455242677be58d25326cea1c97", // .factory/hooks/engine.mjs
   "df6c7203d6b7fcf605bc051a30b00e62b1e20d0526e5151f246fbce3c913ba2c", // .factory/hooks/engine.mjs
   "e4a0c7597a6240b4f7c27358fcb8e268ea79fd890a5cc5d9f4a39724e6044ec8", // .factory/hooks/engine.mjs
   "e6928083fae3f55beb1716268921c16b869cb188d8e1b0a12c17ed4be07f23e4", // .factory/hooks/engine.mjs
@@ -2919,6 +2924,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "7f40201fb7ae83d72e6af3eaeae60c4f0cff127727933de2cb73c093f108c7de", // basic
   "8092a3c335ea6c91ee22246be19ab730f08db0bca709b6580a6fead5e2763a8c", // basic
   "83d87bcafc5e403aca13028b0c4e77f9df9debd8f3d77d186217e86a9c803e08", // basic
+  "864e52b47dd8984e47acf73abefdc850610a06ec3ba53ec9342554dd0ac0258d", // basic
   "869558e094a289565c65a45b418e246fad9fc1166ebe0f21c068a537f8186f81", // basic
   "877bf371c8e89939383bd6e08fd9e8fca4a644d51506d4772448c382aca22b17", // basic
   "87ad4eccc4ab0926322521b1a79947d78a02adf99efa599054bd4ddc2ab8b9e9", // basic
@@ -2979,6 +2985,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "99bac07b18df392bc73c6fbe17fe60cb2d8c2b1aaa905d292ee74de17d63c0a0", // marketing
   "a4e971e043e4f76d0ba2af30b91656f55fc9ab77183d8b178afc3f735e32a1e1", // marketing
   "a77817e4a61df79f337801a9e3007abe7f6df2dcb02e42564a10530d82a7d96d", // marketing
+  "bc532bbf29a55762145e721c2cfa20416979d0f349f50b0637ad89c785c04eee", // marketing
   "c150d7ffd9efc2aba0330ae01fd3042cb963fa4befde64a38539b117979c1e90", // marketing
   "c24bd4c89c88150923bc048d78f8729861bfd342025dc3cf1bf73cd7e7accd9d", // marketing
   "c5eeae63c292310d0ba6e64814888d2692c3f168d65a67a8b6e1158b0445806f", // marketing
@@ -3011,179 +3018,179 @@ const SHIPPED_AGREEMENT_LINES = [
   "104bd0bc1bc2", "104c8b26cd20", "1050fa6d0a3a", "10573df624f8", "10691eb7c34f", "10cded5550ab",
   "111bd265e1f3", "119cc4ae7652", "11cbe17d7f6f", "1252fc1bc4cd", "125ccafc4f5e", "129f43ef6508",
   "12e0eecad06e", "1308d33b1bb0", "1351891d5985", "13723fb3f9f7", "137bfd7183fe", "13f16bc0e713",
-  "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d", "14db55d5e80b", "1567745c91fc", "1574b4af6b59",
-  "158a08841571", "1618da78d5ac", "1630915b3857", "16372ab24312", "163b8dfd8fcb", "1640d3b6f7f8",
-  "1688396d8b7d", "16d5cf78f49f", "16de9763907d", "1704f2d24da2", "171cc2216979", "178e96a4e02a",
-  "17a6856d1e2e", "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "1908ab0c1855", "19420a5fc51d",
-  "195d1b0cfaf1", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5", "1a70283b149a",
-  "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b5240a568df", "1b55c270ad16", "1b8976b77bc7",
-  "1c435645d462", "1c4b4c57d430", "1c70d0d766e2", "1c961613d009", "1ca50efaf5a8", "1d322968da5d",
-  "1d381bf6fb69", "1d626b621818", "1e00cf5c952b", "1e076119bc4b", "1e38c8f320bd", "1e5d60663879",
-  "1e60a2222318", "1e639c2bac75", "1f723ca6fec6", "1f775fffac5a", "1f892836b41d", "1fa50c9e4a78",
-  "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43", "203bcf43e769", "20b2d6f08ca2",
-  "20c4d9650176", "214f460d7e96", "21d9982a4e95", "2212c186ecd8", "2270e122092d", "22c499257757",
-  "22c8a009b6b3", "22d9f4107506", "231739e95a46", "2334d0f366b9", "23fcd6264ea3", "250787050e48",
-  "25247689b427", "263ab8494ac0", "263c9ec18333", "26412017d54b", "26613def45eb", "266143efb89a",
-  "26ceca0bcfd0", "26ddb16f217a", "2705ed21cf20", "27110d95d274", "273592289d94", "274eb8ce6221",
-  "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286ce47e1a71", "286d0b0d9c6a", "28b1d2bd6d05",
-  "28ced4006b33", "290e73eef969", "2996964bfd91", "299ce2092012", "29c64c163fa0", "29cefd6d863d",
-  "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f", "2b5142e00d63",
-  "2b5cea34c656", "2b70652b15c3", "2be86c95e411", "2c58b70dfd13", "2c75637e23e7", "2d40da3289bf",
-  "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a", "2f6cbac7aaf0",
-  "2f791d48fa5e", "2f9f0242491a", "2fa950609d6e", "2fb773ec693c", "2fc36904441d", "3006ed5681b7",
-  "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341", "3119490fedce",
-  "314a283090a3", "31a54244b090", "31bbb3f77fb8", "32025ce1897a", "320cfb26a66b", "32461c51167d",
-  "3262f71bd3cb", "327b573ef100", "32a8e4105a3d", "32e763fa6e00", "3306598d72aa", "3312ae4018b5",
-  "336df39b182a", "33a09c6b4d8a", "33c23e68c076", "33f7512d26ed", "33fbd9dd1df9", "343c74e208ae",
-  "349dd8a5ae15", "3540a2e1d3af", "354766c345fc", "35afa0867c83", "35bf276abd22", "35e0f81d99ba",
-  "35e3c83bbebd", "35eb4a7e17e7", "360108b7c7ea", "36f8d1bf9fa4", "378eae3a10f5", "37aa88f371b5",
-  "37bede49c5ba", "37c2efa2fc8b", "37e9ab616bcc", "37f450494a8e", "384db9036503", "3863391941b2",
-  "387615c72f8f", "388575c0503a", "38dc870f533c", "396e02937487", "398310461c69", "3a1004523950",
-  "3aee4ee51625", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba", "3c49e6dd317a",
-  "3cb9773519a3", "3d123c10e2bf", "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1", "3ddbdfba14de",
-  "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3e7500d7d786", "3e77961de718", "3eb5228977e5",
-  "3ec1b262a2be", "3f3e30ed42fd", "3f460fcefe84", "3f76840cffac", "407cbcc92bbd", "408939834968",
-  "409bfbde6b2b", "40da60c1f573", "41183f16acc1", "41230308174e", "418e201fafa1", "4205124c97a0",
-  "420e9b5a2886", "4267b732ae4f", "42a9ab4bba18", "42ca0eee7d5b", "42eedc3cef11", "42f423c9492b",
-  "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4", "4478959e6f9c",
-  "449c48de3952", "44a1183b8a5c", "44e679bb5a32", "4535553576e1", "45459c0945dd", "4597158c6ee6",
-  "45cfde32ede4", "466f5824ca4f", "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b", "46f7b11836aa",
-  "4708affb2a97", "4785c1437edd", "47dd403b295f", "47efa2d3c457", "488f437f115c", "489e7053b63c",
-  "48e27e80417c", "48e649901d1b", "49065325ade5", "49107a7de65b", "49351ecbbaf9", "49691191b2e0",
-  "496bed1991ab", "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9", "4a63d1621b1e",
-  "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4abf8b375804", "4b53adfbd15f", "4b886229c3bb",
-  "4bb6cc3dcd21", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413", "4cf1d2127e37",
-  "4d3561dc3938", "4d35f2616768", "4d779a6d5b42", "4dae949ccfe8", "4e8774561a7d", "4ed88df38b9c",
-  "4f233e714315", "4f9c15ce528d", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759", "50a254ff4205",
-  "50c055f19d7b", "514284a5c749", "51b55436c4ce", "51dd1afa2bac", "51ee1f67c813", "51f0e4b3954c",
-  "51ff31f8979b", "52273061c023", "5231de6b935c", "524b0896f399", "525754f35afd", "52a009225e33",
-  "536691597cd5", "53daed6bc460", "54b24376ee17", "54cb547f7113", "54ef78fdeefc", "552537611256",
-  "557a5784825b", "557dde286df5", "55a1d829ffcf", "55a3dd42632c", "562081e90ea8", "563eca720163",
-  "569a67f5fb03", "56ba313a9217", "575a9fc439b2", "57b25a6606ef", "57e9680c9b42", "580d4ca93b5e",
-  "583652ba2672", "58381c9ac038", "58515f6d9c12", "585ac3dab4ce", "585b13441c47", "58aa89f73000",
-  "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "593746d533a7", "598335250e11",
-  "59dbc4f4bf4f", "5a076e047b78", "5a122b73578b", "5a7ef0280d90", "5ac044154a7f", "5ad2da63b7d2",
-  "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e", "5c5ca17cdda3",
-  "5c733789efb6", "5c841f19cada", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8", "5d661f13f5c9",
-  "5d73f1558b44", "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca", "5e44322cb6fd",
-  "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091", "5f9d931c641e", "5fc121a74d6d", "5fdcfe7b04a5",
-  "60269f0674f3", "607c2e689f0c", "60cab58e1776", "60cfde6b5b14", "60f730bc46b3", "610a6a74739e",
-  "610d568cc9b6", "61523fab0261", "615db1e9f441", "61e06e3ae86b", "61e98a40e291", "626aed294d65",
-  "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3", "643241e0fa66", "643eac789faf",
-  "645b253cff2b", "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7", "6556725fd52d",
-  "65800ace6f14", "65826f9de27c", "65cc3f493cd4", "65d6246f850d", "660ff3895291", "662f087d4939",
-  "66415173fd24", "666ae7354c21", "669123005658", "66948c3ce71d", "669722191722", "673e0a9cd1db",
-  "67f90749580f", "68892c98d0c3", "68b9d81ec4b1", "68d42ad0e958", "68dd087556fc", "68fe99b89cbb",
-  "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250", "6aad235e44c7", "6b181f4b7df9",
-  "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872",
-  "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3", "6d41f94b9ccb", "6d4e36a7d64c",
-  "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77", "6df8d9fd7b72", "6e8a09cbed17",
-  "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6f5be16501a0", "6fc4d4042187", "7072bbfb8b72",
-  "709458e81f66", "70b6ec178a6b", "70f185174468", "714e5aac2ba8", "720f904dcaf0", "72a0a230cbbf",
-  "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b",
-  "73e869f54b48", "740507f1aa02", "743be744ac24", "745006c98cc8", "747e2f8e6933", "749a18f22369",
-  "74ab31748f3c", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d", "75b78ea66b91", "75da855fbf31",
-  "75f152dcf93e", "7690d74d87b9", "76b4aedfcf98", "77388329f3db", "776107bda060", "777aabc41766",
-  "779bc358e5ca", "77d5336e75f4", "780a750ce39b", "783c0a5778fd", "7856b83d2a18", "7880782ba5f1",
-  "79836cfa9c73", "79b6b7dde584", "79d502ddb7fb", "79e8747457c8", "7a4585865cd2", "7ab73d272a05",
-  "7ac539fc8371", "7b014ef61a0c", "7b1b4ac838c4", "7b3d4830d928", "7b4744da3eda", "7bbb42590b3e",
-  "7bd0019699d0", "7bd175b17a1d", "7bf869814254", "7c6042bb2864", "7c632671f262", "7d4088883f4c",
-  "7d56aacebf84", "7da06e2e9618", "7dc81e159328", "7de494ccb416", "7e39b93a45a1", "7eb42e003f25",
-  "7ecb492f380b", "7edee847f5bd", "7ee2adec9382", "7eeceee94969", "7f4969249643", "7f4c578e8139",
-  "7f6ae5a4d845", "80a99a9596cb", "810996e7da8f", "817c8bdfee31", "827e3ccbb662", "828753c3bac9",
-  "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c",
-  "83d3457f4571", "84142f394dbc", "84165dddc091", "841cb63d677f", "848887267657", "8509faa003a8",
-  "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f", "85ab234405f5", "86b88a198d1d",
-  "86ef094532e5", "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9", "87811ee4872b", "882e39ef3b0e",
-  "8841e821e155", "88498cd62256", "88bb8d83f03b", "88e826630b9d", "890791d6c77d", "890b7a72484a",
-  "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8", "8a2de7cbf76b", "8a46ad61c9f8",
-  "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc",
-  "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168",
-  "8cc885a440e2", "8cca0cf30c54", "8ccd46dfbe0e", "8cf8207d3e2e", "8d33e1425772", "8d98064ce345",
-  "8e1b457ceee2", "8e1ff34de0ca", "8e3efd8a3990", "8f09a17be699", "8f3803139a9a", "8f6387233f6c",
-  "8f9b725a217c", "8ff07ec9c798", "9062cc2044ae", "908f98a70fbd", "90eab5a4bc22", "9121baefb528",
-  "9177e1b1daeb", "91a454d13a02", "923cf0199737", "927a22b3e825", "927ee733aadb", "92bdee6991a4",
-  "92dabe42bbed", "93136a2bb71b", "9336b1bcc087", "9354d888f302", "93ea07d45ac2", "9407e0cf1d02",
-  "944220bd1c06", "9495671d464c", "94a2d85cdfd0", "94b4eaf0996e", "94bee180ad69", "94bf06addb85",
-  "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c", "969420caf53a", "96ad3fa0f644",
-  "96aefb8a0fe9", "96c2ca59be94", "970f530d1f16", "97335d5f60bc", "9749c68e545a", "9761f076aeb5",
-  "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66", "98208000663b", "983816d149b9",
-  "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054", "99ad135b9480", "99d56b8811d8",
-  "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5",
-  "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568", "9bf00f9237dc", "9c0b1f78eea1", "9c416566038a",
-  "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43", "9d7c03fd9bb4", "9d7c2696a8f8",
-  "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b",
-  "9e8cee7d717b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea", "9f9d7aa28b0e", "a0d63d057254",
-  "a0e11a72e1b0", "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a", "a142733601e7", "a1caad2293d3",
-  "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2bc6259706f", "a2fd3bc9815d", "a307ad344ef2",
-  "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a3beb0310066", "a49ac94ae9c3", "a4e90c255d09",
-  "a502ccfa98d5", "a510e4a8bc23", "a512164311dc", "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225",
-  "a64307074140", "a6b020d25b73", "a6bfb5055262", "a6d57aaf4795", "a7322d578017", "a794f4cb1bf5",
-  "a7c91889cec0", "a85022d0be42", "a859d0fc1d90", "a8767ee09bd7", "a8bafe328382", "a902d9801fa6",
-  "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "aa4eecce9824", "ab52bd513b44", "ab7725cff8dd",
-  "abb5980c218c", "abf514c1b607", "ac48c934c9f0", "ac55d2372af3", "ac74741a9a1f", "aceb0d27cca5",
-  "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4",
-  "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4", "afd7925d0709", "afd7a9909a24",
-  "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2",
-  "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b", "b22478996e84", "b28a023e8980",
-  "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a",
-  "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf", "b3bec8167130", "b40c29ab5f1f",
-  "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4c01dec300a", "b4d366567488", "b514faf6556f",
-  "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573", "b63f790b106a", "b64d7f923ca3",
-  "b69587278b30", "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94",
-  "b86c7c59565d", "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911",
-  "b9525537d631", "b958f4794898", "b9865198db77", "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a",
-  "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f", "bac206fcebca", "baf660deaffb", "bb6158067d76",
-  "bb7b8097cf95", "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef", "bc77927b3b60", "bca398138474",
-  "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd62024d55fd", "bd7ebaefa745", "bd8e15365c45",
-  "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75", "beadedd7a38f", "bec3ba489471",
-  "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf7882d9067b", "bf8605e222c3", "bf9a486a86b2",
-  "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2", "c03ce4c1aef3", "c05c499f3479",
-  "c15853f50c7d", "c180af21a869", "c2466e0ef458", "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e",
-  "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20", "c473785be330", "c4989f167dd0",
-  "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c4eb398042de", "c52bacbb16be", "c55e507b657d",
-  "c5812d25587a", "c593cdba1c80", "c59835c4a5a1", "c59f9bea5237", "c6192e5c7c92", "c686c0e09036",
-  "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6", "c831b00a096d", "c8823d61dee7",
-  "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c978603a4f27", "c997fda98d67", "ca095a6988ae",
-  "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084", "cad85ee6d5ec", "cb748d9207b3", "cb82e74c9e00",
-  "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c",
-  "ce350fdeb1eb", "ce417875a41d", "ce5f5b8990ce", "ce92d9b23038", "ceb198ca798f", "cec0b430c8bb",
-  "cef364ecb98a", "cfb90c807ad4", "d0829db718e6", "d08635b4ab27", "d0af1aaab6b8", "d0bae659bd08",
-  "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420", "d277fc9391a7", "d2bd311d8cea",
-  "d2fdec1cafe5", "d324d2f4739c", "d3622c87245b", "d3760c6756b5", "d390114aed03", "d3d35ee2c353",
-  "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469", "d50ba17064e2", "d50f1ae6bae9",
-  "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc", "d63fde3435de", "d64aac66324a",
-  "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7", "d84affcc334a", "d86bd9b08828",
-  "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f", "d9078a4b5db8", "d9ad6c4d2f1f",
-  "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "dad53f0be250", "db009ccb5af5", "db3d0aee0f1f",
-  "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc079fd2e22f", "dc65cb644333", "dd13dc50f2de",
-  "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1", "dd74b3a093f4", "dd7fbb485e85",
-  "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08", "de0e6615f4e2", "de6302a4b302",
-  "de88da66e40d", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c", "df07d44249ef", "df40fb988ae2",
-  "df9add53612b", "e02ac0fb329b", "e06c96245340", "e09b49a3751d", "e0dbc9f57eba", "e104d343ad84",
-  "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9",
-  "e22570dbb019", "e235e92c52da", "e24381763d71", "e272efc162c8", "e29f778eba14", "e2a8d967b8f9",
-  "e2ced98a6d3c", "e2e7b45891e9", "e373368f8084", "e4a5369dee2f", "e4f922a53fcd", "e51a90bfb0dc",
-  "e5ab06f40d0d", "e6336a75f9b9", "e63953cb5d7d", "e63dcf365f47", "e66761ac154a", "e751b9233b58",
-  "e75bd1ca7492", "e7a2c53182fa", "e7b96460d33d", "e7c57b73f4cc", "e7d0eba934eb", "e7e0c31486d1",
-  "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b", "e9b69f7d4b44", "e9fe22d6c8ae",
-  "ead96f6b1983", "eafc6a0a1c27", "eb24f64904fe", "eb63a7d91d02", "eb6e7c51cb7c", "eb86b537bea4",
-  "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0", "ec43c22accd5", "ec71f1f20574",
-  "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada", "ee1174ec5e3e", "ee1c4b88eba3",
-  "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8", "ee9138f6aafb", "eeaabbb0dde6", "ef0181b6eaec",
-  "ef3505cad548", "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c", "efbc77e8769c", "efce407da382",
-  "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60", "f170241e5345", "f1b41a51f285",
-  "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04",
-  "f2b554f17efc", "f2b90654c798", "f2f8ebb5ad91", "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1",
-  "f37d1e9332b5", "f3b3994e3402", "f3b3d6eff427", "f3b7f6e7adfe", "f3cd38ac23b7", "f4254f4dbcec",
-  "f42a49d1e1e6", "f4483b853d0f", "f48bb8f0553d", "f4c6107083ee", "f4ca7a7d81b8", "f4dcfdcd6ac9",
-  "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710", "f69735ea7e02", "f6facd0f94d4",
-  "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c", "f7bb3c4cc429", "f7e951976ebb",
-  "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f8b4bc330c27", "f91162c05f2c", "f93d8682a62c",
-  "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b",
-  "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3",
-  "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa",
-  "ffad9e90a63f",
+  "147a01dc8ad9", "1492549c5468", "14dac1e3bf7d", "14db55d5e80b", "14e55bfa0eda", "1567745c91fc",
+  "1574b4af6b59", "158a08841571", "1618da78d5ac", "1630915b3857", "16372ab24312", "163b8dfd8fcb",
+  "1640d3b6f7f8", "1688396d8b7d", "16d5cf78f49f", "16de9763907d", "1704f2d24da2", "171cc2216979",
+  "178e96a4e02a", "17a6856d1e2e", "182154c8449b", "182fe4f3da6d", "18fa8493d63d", "1908ab0c1855",
+  "19420a5fc51d", "195d1b0cfaf1", "19c61cfbf7b8", "19eb5627854a", "19ff43a3e282", "1a1728c801f5",
+  "1a70283b149a", "1a9b9e904213", "1aec0be76c08", "1b01f2de33cd", "1b5240a568df", "1b55c270ad16",
+  "1b8976b77bc7", "1c435645d462", "1c4b4c57d430", "1c70d0d766e2", "1c961613d009", "1ca50efaf5a8",
+  "1d322968da5d", "1d381bf6fb69", "1d626b621818", "1e00cf5c952b", "1e076119bc4b", "1e38c8f320bd",
+  "1e5d60663879", "1e60a2222318", "1e639c2bac75", "1f723ca6fec6", "1f775fffac5a", "1f892836b41d",
+  "1fa50c9e4a78", "1fd47a48f3da", "200170d079b4", "201b0d4823af", "203ba213de43", "203bcf43e769",
+  "20b2d6f08ca2", "20c4d9650176", "214f460d7e96", "21d9982a4e95", "2212c186ecd8", "2270e122092d",
+  "22c499257757", "22c8a009b6b3", "22d9f4107506", "231739e95a46", "2334d0f366b9", "23fcd6264ea3",
+  "250787050e48", "25247689b427", "263ab8494ac0", "263c9ec18333", "26412017d54b", "26613def45eb",
+  "266143efb89a", "26ceca0bcfd0", "26ddb16f217a", "2705ed21cf20", "27110d95d274", "273592289d94",
+  "274eb8ce6221", "276d7dccb414", "27d2fc081b4b", "27f4302b00de", "286ce47e1a71", "286d0b0d9c6a",
+  "28b1d2bd6d05", "28ced4006b33", "290e73eef969", "2996964bfd91", "299ce2092012", "29c64c163fa0",
+  "29cefd6d863d", "29f166bdc706", "2ac9ed6ca608", "2ad7bf40ae59", "2af3ab290334", "2b1b1570e82f",
+  "2b5142e00d63", "2b5cea34c656", "2b70652b15c3", "2be86c95e411", "2c58b70dfd13", "2c75637e23e7",
+  "2d40da3289bf", "2dbcd512e341", "2e957b81483c", "2ebdb27a0fb3", "2ed5bb6cdcad", "2f1257147a0a",
+  "2f6cbac7aaf0", "2f791d48fa5e", "2f9f0242491a", "2fa950609d6e", "2fb773ec693c", "2fc36904441d",
+  "3006ed5681b7", "309ff1255ea5", "30a4772b1ceb", "30bb7ee3da5b", "30bbee4c1fb9", "30c7ee2ea341",
+  "3119490fedce", "314a283090a3", "31a54244b090", "31bbb3f77fb8", "32025ce1897a", "320cfb26a66b",
+  "32461c51167d", "3262f71bd3cb", "327b573ef100", "32a8e4105a3d", "32e763fa6e00", "3306598d72aa",
+  "3312ae4018b5", "336df39b182a", "33a09c6b4d8a", "33c23e68c076", "33f7512d26ed", "33fbd9dd1df9",
+  "343c74e208ae", "349dd8a5ae15", "3540a2e1d3af", "354766c345fc", "35afa0867c83", "35bf276abd22",
+  "35e0f81d99ba", "35e3c83bbebd", "35eb4a7e17e7", "360108b7c7ea", "36f8d1bf9fa4", "378eae3a10f5",
+  "37aa88f371b5", "37bede49c5ba", "37c2efa2fc8b", "37e9ab616bcc", "37f450494a8e", "384db9036503",
+  "3863391941b2", "387615c72f8f", "388575c0503a", "38dc870f533c", "396e02937487", "398310461c69",
+  "3a1004523950", "3aee4ee51625", "3b6ad996d469", "3bc84f7653bc", "3befbfd56e53", "3befed8c86ba",
+  "3c49e6dd317a", "3cb9773519a3", "3d123c10e2bf", "3d9f492eb45e", "3da21d1116cc", "3da3d6cbfce1",
+  "3ddbdfba14de", "3e008c1173fc", "3e1d02c8da11", "3e21dcc28b66", "3e7500d7d786", "3e77961de718",
+  "3eb5228977e5", "3ec1b262a2be", "3f3e30ed42fd", "3f460fcefe84", "3f76840cffac", "407cbcc92bbd",
+  "408939834968", "409bfbde6b2b", "40da60c1f573", "41183f16acc1", "41230308174e", "418e201fafa1",
+  "4205124c97a0", "420e9b5a2886", "4267b732ae4f", "42a9ab4bba18", "42ca0eee7d5b", "42eedc3cef11",
+  "42f423c9492b", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4",
+  "4478959e6f9c", "449c48de3952", "44a1183b8a5c", "44e679bb5a32", "4535553576e1", "45459c0945dd",
+  "4597158c6ee6", "45cfde32ede4", "466f5824ca4f", "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b",
+  "46f7b11836aa", "4708affb2a97", "4785c1437edd", "47dd403b295f", "47efa2d3c457", "488f437f115c",
+  "489e7053b63c", "48e27e80417c", "48e649901d1b", "49065325ade5", "49107a7de65b", "49351ecbbaf9",
+  "49691191b2e0", "496bed1991ab", "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9",
+  "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4abf8b375804", "4b53adfbd15f",
+  "4b886229c3bb", "4bb6cc3dcd21", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413",
+  "4cf1d2127e37", "4d3561dc3938", "4d35f2616768", "4d779a6d5b42", "4dae949ccfe8", "4e8774561a7d",
+  "4ed88df38b9c", "4f233e714315", "4f9c15ce528d", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759",
+  "50a254ff4205", "50c055f19d7b", "514284a5c749", "51b55436c4ce", "51dd1afa2bac", "51ee1f67c813",
+  "51f0e4b3954c", "51ff31f8979b", "52273061c023", "5231de6b935c", "524b0896f399", "525754f35afd",
+  "52a009225e33", "536691597cd5", "53daed6bc460", "54b24376ee17", "54cb547f7113", "54ef78fdeefc",
+  "552537611256", "557a5784825b", "557dde286df5", "55a1d829ffcf", "55a3dd42632c", "562081e90ea8",
+  "563eca720163", "569a67f5fb03", "56ba313a9217", "575a9fc439b2", "57b25a6606ef", "57e9680c9b42",
+  "580d4ca93b5e", "583652ba2672", "58381c9ac038", "58515f6d9c12", "585ac3dab4ce", "585b13441c47",
+  "58aa89f73000", "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "593746d533a7",
+  "598335250e11", "59dbc4f4bf4f", "5a076e047b78", "5a122b73578b", "5a7ef0280d90", "5ac044154a7f",
+  "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e",
+  "5c5ca17cdda3", "5c733789efb6", "5c841f19cada", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8",
+  "5d661f13f5c9", "5d73f1558b44", "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca",
+  "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091", "5f9d931c641e", "5fc121a74d6d",
+  "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c", "60cab58e1776", "60cfde6b5b14", "60f730bc46b3",
+  "610a6a74739e", "610d568cc9b6", "61523fab0261", "615db1e9f441", "61e06e3ae86b", "61e98a40e291",
+  "626aed294d65", "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3", "643241e0fa66",
+  "643eac789faf", "645b253cff2b", "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7",
+  "6556725fd52d", "65800ace6f14", "65826f9de27c", "65cc3f493cd4", "65d6246f850d", "65ed225ce48e",
+  "660ff3895291", "662f087d4939", "66415173fd24", "666ae7354c21", "669123005658", "66948c3ce71d",
+  "669722191722", "673e0a9cd1db", "67f90749580f", "68892c98d0c3", "68b9d81ec4b1", "68d42ad0e958",
+  "68dd087556fc", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250",
+  "6aad235e44c7", "6b181f4b7df9", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f",
+  "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3",
+  "6d41f94b9ccb", "6d4e36a7d64c", "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77",
+  "6df8d9fd7b72", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6f5be16501a0",
+  "6fc4d4042187", "7072bbfb8b72", "709458e81f66", "70b6ec178a6b", "70f185174468", "714e5aac2ba8",
+  "720f904dcaf0", "72a0a230cbbf", "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8",
+  "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "740507f1aa02", "743be744ac24", "745006c98cc8",
+  "747e2f8e6933", "749a18f22369", "74ab31748f3c", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d",
+  "75b78ea66b91", "75da855fbf31", "75f152dcf93e", "7690d74d87b9", "76b4aedfcf98", "77388329f3db",
+  "776107bda060", "777aabc41766", "779bc358e5ca", "77d5336e75f4", "780a750ce39b", "783c0a5778fd",
+  "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79b6b7dde584", "79d502ddb7fb", "79e8747457c8",
+  "7a4585865cd2", "7ab73d272a05", "7ac539fc8371", "7b014ef61a0c", "7b1b4ac838c4", "7b3d4830d928",
+  "7b4744da3eda", "7bbb42590b3e", "7bd0019699d0", "7bd175b17a1d", "7bf869814254", "7c6042bb2864",
+  "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7da06e2e9618", "7dc81e159328", "7de494ccb416",
+  "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b", "7edee847f5bd", "7ee2adec9382", "7eeceee94969",
+  "7f4969249643", "7f4c578e8139", "7f6ae5a4d845", "80a99a9596cb", "810996e7da8f", "817c8bdfee31",
+  "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa",
+  "83b8fc031cd3", "83c4a98e671c", "83d3457f4571", "84142f394dbc", "84165dddc091", "841cb63d677f",
+  "848887267657", "8509faa003a8", "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f",
+  "85ab234405f5", "86b88a198d1d", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9",
+  "87811ee4872b", "882e39ef3b0e", "8841e821e155", "88498cd62256", "88bb8d83f03b", "88e826630b9d",
+  "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8",
+  "8a2de7cbf76b", "8a46ad61c9f8", "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67",
+  "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c",
+  "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2", "8cca0cf30c54", "8ccd46dfbe0e", "8cf8207d3e2e",
+  "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e1ff34de0ca", "8e3efd8a3990", "8f09a17be699",
+  "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798", "9062cc2044ae", "908f98a70fbd",
+  "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02", "923cf0199737", "927a22b3e825",
+  "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b", "9336b1bcc087", "9354d888f302",
+  "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c", "94a2d85cdfd0", "94b4eaf0996e",
+  "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c",
+  "969420caf53a", "96ad3fa0f644", "96aefb8a0fe9", "96c2ca59be94", "970f530d1f16", "97335d5f60bc",
+  "9749c68e545a", "9761f076aeb5", "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66",
+  "98208000663b", "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054",
+  "99ad135b9480", "99d56b8811d8", "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31",
+  "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568", "9bf00f9237dc",
+  "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43",
+  "9d7c03fd9bb4", "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd",
+  "9e3027b68126", "9e8b560dbe4b", "9e8cee7d717b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea",
+  "9f9d7aa28b0e", "a0d63d057254", "a0e11a72e1b0", "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a",
+  "a142733601e7", "a1caad2293d3", "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2bc6259706f",
+  "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a3beb0310066",
+  "a49ac94ae9c3", "a4e90c255d09", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc", "a5753ff60d29",
+  "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73", "a6bfb5055262", "a6d57aaf4795",
+  "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42", "a859d0fc1d90", "a8767ee09bd7",
+  "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "aa4eecce9824",
+  "ab52bd513b44", "ab7725cff8dd", "abb5980c218c", "abf514c1b607", "ac48c934c9f0", "ac55d2372af3",
+  "ac74741a9a1f", "aceb0d27cca5", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e",
+  "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4",
+  "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd",
+  "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b",
+  "b22478996e84", "b28a023e8980", "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5",
+  "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf",
+  "b3bec8167130", "b40c29ab5f1f", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4c01dec300a",
+  "b4d366567488", "b514faf6556f", "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573",
+  "b63f790b106a", "b64d7f923ca3", "b69587278b30", "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d",
+  "b7df376a07d9", "b85d3381ef94", "b86c7c59565d", "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc",
+  "b918bc30bf66", "b93aeb06e911", "b9525537d631", "b958f4794898", "b9865198db77", "b9c3862abe2e",
+  "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f", "bac206fcebca",
+  "baf660deaffb", "bb6158067d76", "bb7b8097cf95", "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef",
+  "bc77927b3b60", "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd62024d55fd",
+  "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75",
+  "beadedd7a38f", "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf7882d9067b",
+  "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2",
+  "c03ce4c1aef3", "c05c499f3479", "c15853f50c7d", "c180af21a869", "c2466e0ef458", "c2b136d2addb",
+  "c2c70b5299bc", "c30201e3be1e", "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20",
+  "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c4eb398042de",
+  "c52bacbb16be", "c55e507b657d", "c5812d25587a", "c593cdba1c80", "c59835c4a5a1", "c59f9bea5237",
+  "c6192e5c7c92", "c686c0e09036", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6",
+  "c831b00a096d", "c8823d61dee7", "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c978603a4f27",
+  "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084", "cad85ee6d5ec",
+  "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff",
+  "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce417875a41d", "ce5f5b8990ce", "ce92d9b23038",
+  "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d0829db718e6", "d08635b4ab27",
+  "d0af1aaab6b8", "d0bae659bd08", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420",
+  "d277fc9391a7", "d2bd311d8cea", "d2fdec1cafe5", "d324d2f4739c", "d3622c87245b", "d3760c6756b5",
+  "d390114aed03", "d3d35ee2c353", "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469",
+  "d50ba17064e2", "d50f1ae6bae9", "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc",
+  "d63fde3435de", "d64aac66324a", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7",
+  "d84affcc334a", "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f",
+  "d9078a4b5db8", "d9ad6c4d2f1f", "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "dad53f0be250",
+  "db009ccb5af5", "db3d0aee0f1f", "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc079fd2e22f",
+  "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1",
+  "dd74b3a093f4", "dd7fbb485e85", "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08",
+  "de0e6615f4e2", "de6302a4b302", "de88da66e40d", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c",
+  "df07d44249ef", "df40fb988ae2", "df9add53612b", "e02ac0fb329b", "e06c96245340", "e09b49a3751d",
+  "e0dbc9f57eba", "e104d343ad84", "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24",
+  "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019", "e235e92c52da", "e24381763d71", "e272efc162c8",
+  "e29f778eba14", "e2a8d967b8f9", "e2ced98a6d3c", "e2e7b45891e9", "e373368f8084", "e4a5369dee2f",
+  "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d", "e6336a75f9b9", "e63953cb5d7d", "e63dcf365f47",
+  "e66761ac154a", "e751b9233b58", "e75bd1ca7492", "e7a2c53182fa", "e7b96460d33d", "e7c57b73f4cc",
+  "e7d0eba934eb", "e7e0c31486d1", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b",
+  "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb24f64904fe", "eb63a7d91d02",
+  "eb6e7c51cb7c", "eb86b537bea4", "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0",
+  "ec43c22accd5", "ec71f1f20574", "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada",
+  "ee1174ec5e3e", "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8", "ee9138f6aafb",
+  "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548", "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c",
+  "efbc77e8769c", "efce407da382", "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60",
+  "f170241e5345", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d",
+  "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f2b90654c798", "f2f8ebb5ad91", "f323e48c69e6",
+  "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b3994e3402", "f3b3d6eff427", "f3b7f6e7adfe",
+  "f3cd38ac23b7", "f4254f4dbcec", "f42a49d1e1e6", "f4483b853d0f", "f48bb8f0553d", "f4c6107083ee",
+  "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710",
+  "f69735ea7e02", "f6facd0f94d4", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c",
+  "f7bb3c4cc429", "f7e951976ebb", "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f8b4bc330c27",
+  "f91162c05f2c", "f93d8682a62c", "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c",
+  "fc700e8e66e0", "fc8dad83444b", "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4",
+  "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa",
+  "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
 ];
 const SHIPPED_STYLE_HASHES = [
   "67cccbb2f94703307a50241eba151f3ca893610dec1420f5937d89d883379ae7", // .claude/output-styles/simple-english.md
@@ -3233,65 +3240,65 @@ const SHIPPED_SKILL_FILES = new Set([
   "67a39557950a", "67bf16323a5b", "67f3ac72d9f9", "68658cb949db", "695fde57b9b0", "6996198844d6",
   "69f75264b311", "6a729b362d2a", "6ae23a82f8d3", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d",
   "6dbd73c12d61", "6ecc6b40ff82", "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99",
-  "71be31e1c44c", "7293a994851b", "729b2d477965", "72dfec68faf7", "72e73c57d79e", "72f8e981520f",
-  "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d",
-  "77be96ba858b", "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5",
-  "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8",
-  "7e7469ca1b7e", "7ecc07226fa9", "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b",
-  "83371582d4b5", "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22",
-  "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
-  "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b",
-  "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e",
-  "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c",
-  "8c438acaf113", "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c",
-  "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f",
-  "905e318d3664", "91e65bc7ebba", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c",
-  "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62",
-  "93f54f13767b", "94309ecd136d", "945d8d523ee7", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4",
-  "96aef9d20c46", "96bea201747c", "98244db22d90", "98b556120a80", "98de7e524fa6", "9a3854be402a",
-  "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2",
-  "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957",
-  "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b", "9ed569418edc", "9fa9e5cd55b0",
-  "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874",
-  "a13e82d8e3eb", "a146842ed93c", "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b",
-  "a55f016c046c", "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486",
-  "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51",
-  "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d",
-  "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65",
-  "accd7fc589ad", "ad0470a25f60", "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0",
-  "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70",
-  "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6",
-  "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537",
-  "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53",
-  "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb",
-  "ba6dae79b058", "ba8905ab865f", "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3",
-  "bbfb8f7c359c", "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011",
-  "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bffa706b760c", "c05f1e85b890",
-  "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463",
-  "c2b7c71b8436", "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb",
-  "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec",
-  "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521",
-  "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63",
-  "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5",
-  "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7",
-  "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab",
-  "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5",
-  "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc",
-  "d93db82165a1", "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45",
-  "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66",
-  "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc",
-  "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6",
-  "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28",
-  "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
-  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
-  "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
-  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f",
-  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
-  "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd",
-  "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b",
-  "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59",
-  "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a",
-  "ff3d52f2b1c1", "ff4e1134091a",
+  "71be31e1c44c", "7293a994851b", "729b2d477965", "72c1fc7b14ac", "72dfec68faf7", "72e73c57d79e",
+  "72f8e981520f", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d",
+  "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee",
+  "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bc2f90135c7", "7bdf487f45a0",
+  "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "7ecc07226fa9", "803be126a508", "80ac9cbcef10",
+  "81b541672293", "81df45f83b1b", "83371582d4b5", "833f8ba49193", "835f19a0a381", "843db9b10fea",
+  "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e",
+  "861709bcc4e7", "8638974ced71", "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450",
+  "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2",
+  "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e",
+  "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113", "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f",
+  "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7",
+  "8f9425969670", "9057c207550f", "905e318d3664", "91e65bc7ebba", "9205e222bc65", "9216714f5560",
+  "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da",
+  "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "94309ecd136d", "945d8d523ee7", "95afe21035cb",
+  "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46", "96bea201747c", "98244db22d90", "98b556120a80",
+  "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866",
+  "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03",
+  "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b",
+  "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a",
+  "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c", "a276d8709676", "a3b871663906",
+  "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0",
+  "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014",
+  "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074",
+  "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00",
+  "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ad80a650ea14", "ae0cb018f48a",
+  "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2",
+  "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa",
+  "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd",
+  "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72",
+  "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9",
+  "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f", "bac1f91cee19", "baead405a85b",
+  "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d",
+  "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333",
+  "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3",
+  "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3",
+  "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34",
+  "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47",
+  "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec",
+  "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961",
+  "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a",
+  "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c",
+  "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc",
+  "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956",
+  "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "da7851d2c89a", "daa421558b66",
+  "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152", "de6975316107",
+  "df4f820d4c63", "df90dba20b66", "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a",
+  "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7", "e360557253c5",
+  "e38d41eeada8", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c",
+  "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488",
+  "e6e6587b03fe", "e748d9f91d5b", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db",
+  "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449",
+  "ede89555d9b0", "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845",
+  "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1",
+  "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17",
+  "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60",
+  "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43",
+  "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
+  "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -5605,13 +5612,13 @@ function cmdTicketWait(root, positional, flags) {
       const stamp = new Date(attentionNow()).toISOString();
       const values = { "waiting-on": value, needs: gate.needs, options: gate.options.join(" | "), yes: gate.yes, recommend: gate.recommend, why: gate.why, blocker: blocker.name,
         context: redact(root, flat(flags.context, "the context")), tried: redact(root, flat(flags.tried, "the tried text")), "waiting-since": stamp, "asked-by": sessionIdentity() || "" };
-      parkTicket(root, ticket, stamp, values);
+      parkTicket(root, ticket, stamp, values, "blocker");
       return out({ status: "ok", command: "ticket wait", item: ticket.id, parked: stamp, blocker: blocker.name, path: ticket.path }, blocker.parkLine(ticket.id, `${FACTORY} ticket unpark ${ticket.id}`));
     }
     // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
     if (flags.clear && flags.undo !== undefined) fail("bad-args", "--undo marks a question; --clear ends one. Use one of them.");
     const undo = value
-      ? redact(root, undoMark(flags.undo, { question: value, dflt: splitDefault(value).default, hint: `${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>" --undo "<how to reverse it>"` }))
+      ? redact(root, undoMark(flags.undo, { question: value, dflt: splitDefault(value).default, hint: `${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>" --undo "<how to reverse it>"` }))
       : "";
     setField(root, ticket, "waiting-on", value);
     if (undo || ticket.undo) setField(root, ticket, "undo", undo);
@@ -7262,9 +7269,13 @@ function cmdAsk(root, positional, flags) {
     const open = readQuestions(root).questions.filter(isOpen);
     const decided = decidedList(root);
     const notSeen = decided.filter((d) => !d.seen).length;
+    // F128: an answer in the user's own words, with its rule, for 7 days.
+    const since = attentionNow() - 7 * 1440 * 60_000;
+    const words = readQuestions(root).questions.filter((q) => q.userWords && Date.parse(q.answeredAt || "") >= since).map((q) => ({ item: `Q${q.n}`, message: q.userWords }));
     return out(
-      { status: "ok", command: "ask", questions: open, decided: decided.length, notSeen },
+      { status: "ok", command: "ask", questions: open, decided: decided.length, notSeen, ...(words.length ? { words } : {}) },
       (open.length ? open.map(questionLine).join("\n") : "no open question") +
+        (words.length ? `\nanswered in the user's own words:${words.map((w) => `\n  ${w.item} ${w.message}`).join("")}` : "") +
         (decided.length ? `\n${plural(decided.length, "decision")} taken without the user, ${notSeen} not seen: ${FACTORY} ask --decided` : ""),
     );
   }
@@ -7305,7 +7316,7 @@ function cmdAsk(root, positional, flags) {
   const gate = needsGate(flags, dflt || splitDefault(text).default, `${FACTORY} ask ${JSON.stringify(text)}`);
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
-  const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --default "<what you do>" --undo "<how to reverse it>"` }));
+  const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --needs <reason> --yes "<what occurs on yes>" --default "<what you do>" --undo "<how to reverse it>"` }));
   // F129: the person or team that the question needs. A known "no" refuses; a known "not yet" parks.
   const blocker = blockerGate(root, flags.blocker);
   withBoardLock(root, () => {
@@ -7334,7 +7345,7 @@ function cmdAsk(root, positional, flags) {
       ...(gate.recommend ? { recommend: gate.recommend } : {}),
       ...(gate.why ? { why: gate.why } : {}),
       ...(blocker.name ? { blocker: blocker.name } : {}),
-      ...(blocker.state === "not yet" ? { parked: new Date(attentionNow()).toISOString() } : {}),
+      ...(blocker.state === "not yet" ? { parked: new Date(attentionNow()).toISOString(), parkedBy: "blocker" } : {}),
       ...(context ? { context } : {}),
       ...(tried ? { tried } : {}),
       ...(dflt ? { default: dflt } : {}),
@@ -7441,7 +7452,7 @@ function cmdGoalDone(root, positional, flags = {}) {
     fail(
       "goal-open",
       `goal done is refused: ${parts.join(" ")} ` +
-        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>". ` +
+        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>" --needs <reason> --yes "<what occurs on yes>". ` +
         `An answer that names what to build first sets the order, not a stop. Only when the user's own words end the goal here: ${FACTORY} goal done "<what you finished>" --limit "<the user's words>".`,
       { command: `${FACTORY} next` },
     );
@@ -9090,7 +9101,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     if (!peek && session && !(pick.session && ours.has(pick.session) && pick.status !== "todo")) writeClaim(root, pick.id, session, "next");
     const cloud = readConfig(root).mode === "cloud";
     const reason = `${pick.id} is outside the brief. It needs the user's yes before you build it.`;
-    const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --needs direction --tried "<what you tried>"`;
+    const ask = `${FACTORY} ticket wait ${pick.id} "<question> - default: <what you do>" --needs direction --yes "<what you build>" --tried "<what you tried>"`;
     const yes = `After the user's yes: ${FACTORY} brief add "<the user's words>", then ${FACTORY} ticket serves ${pick.id} <the new line>, then ${FACTORY} ticket wait ${pick.id} --clear.`;
     const hint = cloud
       ? `Nobody is at the keyboard (mode: cloud). Record the question: ${ask}. The ticket then waits, and the user answers later.`
@@ -10287,13 +10298,16 @@ function parkedFields(root, ticket) {
 
 /** Park a ticket: the wait moves to parked-* fields, and next gives the ticket to nobody.
  *  values names the wait when it is not on the ticket yet (a known "not yet" blocker). */
-function parkTicket(root, ticket, stamp, values = null) {
+function parkTicket(root, ticket, stamp, values = null, by = "user") {
   for (const key of WAIT_FIELDS) {
     const v = values ? String(values[key] || "") : waitField(ticket, key);
     if (v) setField(root, ticket, `parked-${key}`, v);
     if (waitField(ticket, key)) setField(root, ticket, key, "");
   }
   setField(root, ticket, "parked", stamp);
+  // F128: who parked it: the user (Not yet), or a blocker in state not yet. available brings back
+  // only the tickets that the blocker parked.
+  setField(root, ticket, "parked-by", by);
 }
 
 /** Bring a parked ticket back: its card returns, and the time of the wait starts again. */
@@ -10567,8 +10581,29 @@ function questionCards(root, offset = 0) {
     }
   }
   order.forEach((c, i) => (c.n = offset + i + 1));
+  // F128 design change: each card gets a short reference that travels with the answer. It comes
+  // from the item, the time of the question, the question and the choices; a group card gets its
+  // own from the blocker and the member references. It is 4 characters, or more when two cards
+  // of the page share the start.
+  for (const c of cards) c.hash = refHash([c.item, c.asked || "", c.question, c.yes || "", ...(c.options || [])].join("|"));
+  for (const g of groups) g.hash = refHash(["group", blockerKey(g.blocker), ...g.members.map((m) => cards.find((c) => c.item === m).hash).sort()].join("|"));
+  for (const c of order) {
+    let k = 4;
+    while (k < c.hash.length && order.some((o) => o !== c && o.hash.startsWith(c.hash.slice(0, k)))) k++;
+    c.ref = c.hash.slice(0, k);
+  }
   return { cards, legacy, groups, order };
 }
+
+/** 12 characters a-z0-9 from a text. */
+const refHash = (text) => BigInt("0x" + crypto.createHash("sha256").update(text).digest("hex").slice(0, 16)).toString(36).padStart(12, "0").slice(-12);
+
+/** The headline of a card on the page: the reference first, so that a cut of a long headline by
+ *  the review tool (400 characters) never loses it. */
+const headline = (c) => `[${c.ref}] ${c.header}`;
+
+/** The card reference at the start of the headline of an answer, or "". */
+const refOf = (header) => (String(header || "").match(/^\[([a-z0-9]{4,12})\]/) || [])[1] || "";
 
 /** The "Not yet" choice of a card: what it parks. */
 const notYetOption = (card) => `${NOT_YET} - ${card.ticket ? "this ticket" : "this question"} is parked until you open it`;
@@ -10680,12 +10715,12 @@ function renderQuestionPage(root, order, plan = null) {
   for (const card of order) {
     openers.set(card.item, lines.length);
     if (card.group) {
-      lines.push(":::question", `${card.header}: ${card.question}`, "", `The ${card.noun}: ${card.titles.join("; ")}.`, "", ...groupOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", `The ${card.noun}: ${card.titles.join("; ")}.`, "", ...groupOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
     const { options, recommended } = cardOptions(card);
-    lines.push(":::question", `${card.header}: ${card.question}`, "");
+    lines.push(":::question", `${headline(card)}: ${card.question}`, "");
     if (cardKind(card) === "old") lines.push(OLD_CARD_LINE, "");
     const person = card.blocker ? people.find((p) => blockerKey(p.name) === blockerKey(card.blocker)) : null;
     if (person?.state === "no") lines.push(`${person.name} is recorded as no.`, "");
@@ -10718,6 +10753,19 @@ function staleCards(cards) {
       keep: c.ticket ? `${FACTORY} ticket recheck ${c.item} "<what you checked>"` : `${FACTORY} ask --recheck ${c.item.slice(1)} "<what you checked>"`,
       close: c.ticket ? `${FACTORY} ticket wait ${c.item} --clear` : `${FACTORY} ask --clear ${c.item.slice(1)}`,
     }));
+}
+
+/** The map of the cards of one page: number, item, headline with the reference, question, lines. */
+function pageCards(order, page) {
+  return order.map(({ n, item, ref, question, group, blocker, members, ...c }) => ({
+    n,
+    item,
+    ref,
+    header: headline({ ref, header: c.header }),
+    question,
+    lines: page.spans.get(item),
+    ...(group ? { group: blocker, members } : {}),
+  }));
 }
 
 /** F128 round 1: the cards on disk with no real choices, each with the command that gives it
@@ -10756,18 +10804,13 @@ function writeQuestionPage(root, { ready = false } = {}) {
     data.page = QUESTION_PAGE;
     // F130: the plan part of the page, so that apply sends its answers to the plan review file.
     data.planPart = plan ? { file: plan.file, title: plan.title, reviewFile: plan.reviewFile, startLine: page.part.startLine, endLine: page.part.endLine, questions: plan.questions, startedAt: plan.startedAt } : null;
-    // The question text is in the map too: an answer applies only to the question it was given for.
-    // A group keeps each member with its question and blocker, as they were on this page.
-    const byItem = new Map(cards.map((c) => [c.item, c]));
-    data.cards = order.map(({ n, item, header, question, group, blocker, members }) =>
-      group
-        ? { n, item, header, question, group: blocker, members: members.map((m) => ({ item: m, question: byItem.get(m).question, blocker: byItem.get(m).blocker })), lines: page.spans.get(item) }
-        : { n, item, header, question, lines: page.spans.get(item) });
-    // F128 round 1: each page that was written, with its cards, so that an answer goes to the
-    // card that had its number on the page that the user saw. The last 20 pages.
-    const pageId = crypto.createHash("sha256").update(page.text + JSON.stringify(data.cards)).digest("hex").slice(0, 12);
+    // F128 design change: the map holds the headline of each card with its reference, and the
+    // first and last line of each card. The record of each written page (the last 50) has its
+    // content hash, its cards and its plan part, so a review file that names its page can find it.
+    data.cards = pageCards(order, page);
+    const pageId = crypto.createHash("sha256").update(page.text).digest("hex").slice(0, 16);
     const pages = (Array.isArray(data.pages) ? data.pages : []).filter((p) => p.id !== pageId);
-    data.pages = [...pages, { id: pageId, at: new Date(attentionNow()).toISOString(), planQuestions: plan ? plan.questions : 0, cards: data.cards }].slice(-20);
+    data.pages = [...pages, { id: pageId, at: new Date(attentionNow()).toISOString(), planPart: data.planPart, cards: data.cards }].slice(-50);
     data.pageId = pageId;
     if (!cards.length) {
       data.ready = false;
@@ -10780,7 +10823,7 @@ function writeQuestionPage(root, { ready = false } = {}) {
       data.readyAt = data.ready ? data.readyAt || null : null;
     }
     writeQuestions(root, data);
-    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null, plan: plan ? planSummary(plan) : null, pageId };
+    return { cards: order.filter((c) => !c.group), groups, legacy, ready: Boolean(data.ready), readyAt: data.readyAt || null, plan: plan ? planSummary(plan) : null, pageId, text: page.text, record: { id: pageId, planPart: data.planPart, cards: data.cards } };
   });
 }
 
@@ -10857,8 +10900,10 @@ function questionAnswers(feedback) {
   keep();
   return found.map((c) => {
     const at = c.title.indexOf(": ");
-    const parts = c.parts.map((p) => p.replace(/\s*\(your recommendation\)\s*$/i, "").replace(/^Other:\s*/i, "").trim()).filter(Boolean);
-    return { n: c.n, header: at < 0 ? c.title.trim() : c.title.slice(0, at).trim(), question: at < 0 ? "" : c.title.slice(at + 2).trim(), parts, note: c.note.join(" ") };
+    // raw keeps the "Other:" mark: typed text never approves a spend, a step with no undo or a limit.
+    const raw = c.parts.map((p) => p.replace(/\s*\(your recommendation\)\s*$/i, "").trim()).filter(Boolean);
+    const parts = raw.map((p) => p.replace(/^Other:\s*/i, "").trim()).filter(Boolean);
+    return { n: c.n, header: at < 0 ? c.title.trim() : c.title.slice(0, at).trim(), question: at < 0 ? "" : c.title.slice(at + 2).trim(), parts, raw, note: c.note.join(" ") };
   });
 }
 
@@ -10866,18 +10911,20 @@ const picked = (p, option) => sameText(p, option) || sameText(p, optionLabel(opt
 
 /** The answer of one card as the agent reads it. Returns { text, kind } or { why } when the
  *  answer cannot apply. kind is what the answer does to the board: yes, no and park only for the
- *  exact text of that button; answer for real options of a choice card; words for each other
- *  text. Words never count as a yes. */
-function answerText(card, parts) {
+ *  text of that button; answer for real options of a choice card; words for each other text.
+ *  Typed text (Other) counts for No and Not yet, the safe direction, and for Yes only on a card
+ *  that is not for money, no-undo or limit. Words never count as a yes. */
+function answerText(card, parts, raw = parts) {
   const { options } = cardOptions(card);
   const kind = cardKind(card);
   const given = parts.filter((p) => !sameText(p, ANSWER_IN_BOX));
   if (!given.length) return { why: "no answer" };
   if (given.length === 1) {
     const p = given[0];
+    const typed = /^Other:/i.test(raw.find((r) => !sameText(r, ANSWER_IN_BOX)) || "");
     const button = (label) => options.find((o) => optionLabel(o) === label);
     if (button(NOT_YET) && picked(p, button(NOT_YET))) return { kind: "park", text: NOT_YET };
-    if (kind === "yes" && picked(p, button(YES))) return { kind: "yes", text: `yes: ${card.yes}` };
+    if (kind === "yes" && picked(p, button(YES)) && !(typed && SAFE_DEFAULT_REASONS.includes(card.needs))) return { kind: "yes", text: `yes: ${card.yes}` };
     if (kind !== "choice" && picked(p, button(NO))) return { kind: "no", text: `no: ${noText(card)}` };
     // An answer from a page of release 82 or older.
     if (sameText(p, TAKE_DEFAULT) || sameText(p, `${TAKE_DEFAULT} - ${card.default}`)) {
@@ -10899,39 +10946,12 @@ function wordsMessage(card, text) {
     (SAFE_DEFAULT_REASONS.includes(card.needs) ? " For a spend, a step with no undo or a limit, these words do not approve the step: ask again with the user's words quoted." : "");
 }
 
-/** The pages that a review can answer: the pages written since release 86, or the card map of an
- *  older state as one page. pageId names the one page that factory questions --open showed. */
-function reviewPages(data, pageId) {
-  const pages = Array.isArray(data.pages) && data.pages.length ? data.pages : Array.isArray(data.cards) ? [{ id: "", cards: data.cards, legacy: true }] : [];
-  return pageId ? pages.filter((p) => p.id === pageId) : pages;
-}
-
-/** The open card that one answer of the feedback is for, or the reason why there is none. The
- *  answer goes only to the ticket that had this card number, with the same topic and question,
- *  on a page that the user can have seen. Two such pages with two tickets: the answer is dropped. */
-function cardOfAnswer(a, cards, pages, used) {
-  const hits = pages.map((p) => p.cards.find((x) => x.n === a.n && !x.group)).filter((m) => m && sameText(m.header, a.header) && (m.question === undefined || sameText(m.question, a.question)));
-  const items = [...new Set(hits.map((m) => m.item))];
-  if (items.length > 1) return { why: "the page changed after you saw it, and this card number now holds another ticket with the same question: answer it on a new page" };
-  if (!items.length) return { why: "no page that you saw has this card: answer it on a new page" };
-  const card = cards.find((c) => c.item === items[0]);
-  if (!card) return { why: "this card is closed: it has an answer, or the agent closed it" };
-  if (used.has(card.item)) return { why: "two answers are for the same card" };
-  // The ticket was asked a new question after the page was written: the answer is not for it.
-  if (!sameText(card.question, a.question)) return { why: "the question changed after the page was written" };
-  return { card };
-}
-
-/** The group card that one answer is for: what the answer does (park, no, or nothing), and the
- *  members as they were on the page. null when the answer is not for a group card. */
-function groupOfAnswer(a, pages) {
-  const hits = pages.map((p) => p.cards.find((x) => x.n === a.n && x.group)).filter((m) => m && sameText(m.header, a.header));
-  if (!hits.length) return null;
+/** What an answer on a group card does: park (Not yet for all), no (No for all), words (any
+ *  other text: the user's own words for each member), or nothing (one by one). */
+function groupOfAnswer(a, g) {
   const p = a.parts.find((x) => x.trim()) || "";
-  const effect = /^not yet for all\b/i.test(p) ? "park" : /^no for all\b/i.test(p) ? "no" : null;
-  const same = new Set(hits.map((m) => JSON.stringify(m.members)));
-  if (same.size > 1) return { blocker: hits[0].group, members: [], effect, why: "the group changed after you saw it: answer it on a new page" };
-  return { blocker: hits[0].group, members: Array.isArray(hits[0].members) ? hits[0].members : [], effect };
+  const effect = !p || /^I answer them one by one\b/i.test(p) ? null : /^not yet for all\b/i.test(p) || sameText(p, NOT_YET) ? "park" : /^no for all\b/i.test(p) || sameText(p, NO) ? "no" : "words";
+  return { blocker: g.blocker, members: g.members, effect, text: a.parts.join("; ") };
 }
 
 // ─────────────────────────────────────────── F130: the plan part of a review
@@ -11181,7 +11201,7 @@ function deliverComments(root, comments, pages, part, data, stamp, session) {
 /** Apply the answers of a review of the question page. Yes and an answer close the wait. No
  *  closes it and cancels a ticket with no work. Not yet parks the ticket or question. A group
  *  answer applies to each member card with no own answer. A card with no answer stays open. */
-function applyQuestionReview(root, review, { pageId = "" } = {}) {
+function applyQuestionReview(root, review, { record = null } = {}) {
   const decision = review?.decision || "annotated";
   const key = reviewKey(review);
   const before = readQuestions(root);
@@ -11189,31 +11209,47 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
   if (done) {
     fail("already-applied", `this review file was applied at ${done.at}. It does not apply a second time. Nothing changed. For new answers, open a new page: ${FACTORY} questions --open`);
   }
-  // F130: the answers of the plan above the cards go to the plan, not to a card.
-  const part = before.planPart && typeof before.planPart === "object" && before.planPart.reviewFile ? before.planPart : null;
-  const answers = decision === "dismissed" ? [] : questionAnswers(review?.feedback).filter((a) => !part || a.n > Number(part.questions || 0));
+  // F128 design change: the page that the review answers. --open passes the record of the page
+  // that it showed. A review file that names the hash of a written page finds its record. With
+  // no record, answers apply by their reference only, and comments go to changes.
+  if (!record) {
+    const hash = review?.pageHash || (typeof review?.pageText === "string" ? crypto.createHash("sha256").update(review.pageText).digest("hex").slice(0, 16) : "");
+    record = hash ? (Array.isArray(before.pages) ? before.pages : []).find((p) => p.id === hash) || null : null;
+  }
+  // F130: the answers of the plan above the cards go to the plan, not to a card. Only a plan that
+  // was on the page that the review answers.
+  const part = record?.planPart && typeof record.planPart === "object" && record.planPart.reviewFile ? record.planPart : null;
+  const all = decision === "dismissed" ? [] : questionAnswers(review?.feedback);
   const plan = part && decision !== "dismissed" ? sendPlanPart(root, part, review) : null;
-  const { cards } = questionCards(root);
-  // F128 round 1: the pages that the user can have seen. --open names its own page.
-  const pages = reviewPages(before, pageId);
+  const { cards, order } = questionCards(root);
   const applied = [];
   const skipped = [];
   const used = new Set();
   const groupAnswers = [];
   const clean = (s) => (s ? redact(root, oneLine(String(s).replace(/[\r\n]+/g, " "), "the answer")) : "");
-  for (const a of answers) {
-    const g = groupOfAnswer(a, pages);
-    if (g) {
-      if (g.why) skipped.push({ n: a.n, header: a.header, why: g.why });
-      else if (g.effect) groupAnswers.push({ ...g, n: a.n, note: clean(a.note) });
+  for (const a of all) {
+    const ref = refOf(a.header);
+    if (!ref) {
+      if (part && a.n <= Number(part.questions || 0)) continue;
+      skipped.push({ n: a.n, header: a.header, why: "this answer has no card reference: its card is closed or changed" });
       continue;
     }
-    const { card, why } = cardOfAnswer(a, cards, pages, used);
-    if (!card) {
-      skipped.push({ n: a.n, header: a.header, why });
+    // Only the reference counts: never the number, the place or the text.
+    const hits = order.filter((c) => c.hash.startsWith(ref));
+    if (hits.length !== 1) {
+      skipped.push({ n: a.n, header: a.header, ref, why: "this card is closed or changed" });
       continue;
     }
-    const said = answerText(card, a.parts);
+    const card = hits[0];
+    if (card.group) {
+      groupAnswers.push({ ...groupOfAnswer(a, card), n: a.n, note: clean(a.note) });
+      continue;
+    }
+    if (used.has(card.item)) {
+      skipped.push({ n: a.n, header: a.header, ref, why: "two answers are for the same card" });
+      continue;
+    }
+    const said = answerText(card, a.parts, a.raw);
     const text = clean(said.text);
     if (!text) {
       skipped.push({ n: a.n, header: a.header, item: card.item, why: said.why || "no answer" });
@@ -11222,23 +11258,24 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
     used.add(card.item);
     applied.push({ n: a.n, item: card.item, ticket: card.ticket, header: card.header, question: card.question, needs: card.needs, answer: text, note: clean(a.note), effect: said.kind, session: card.session });
   }
-  // F129: a group answer applies to each member card that has no own answer. F128 round 1: only
-  // to a member that still waits on the question and the blocker that it had on the page.
+  // F129: a group answer applies to each member card that has no own answer. Its reference holds
+  // the references of its members, so they are the members of the page. F128: free text on a
+  // group card is the user's own words for each member, and a note goes to each member.
   const people = [];
+  const groupNotes = [];
   for (const g of groupAnswers) {
-    for (const m of g.members) {
-      const item = typeof m === "string" ? m : m.item;
-      const card = cards.find((c) => c.item === item);
-      if (used.has(item)) continue;
-      if (typeof m === "string" || !card || !sameText(card.question, m.question) || blockerKey(card.blocker) !== blockerKey(m.blocker)) {
-        skipped.push({ n: g.n, header: g.blocker, item, why: `${item} is not applied: its card changed after the page was written` });
-        continue;
-      }
-      used.add(item);
-      const answer = g.effect === "park" ? NOT_YET : `no: ${noText(card)}`;
-      applied.push({ n: g.n, item, ticket: card.ticket, header: card.header, question: card.question, needs: card.needs, answer, note: g.note, effect: g.effect, session: card.session, group: g.blocker });
+    if (!g.effect) {
+      if (g.note) groupNotes.push({ ...g, items: g.members.filter((m) => !used.has(m)) });
+      continue;
     }
-    people.push({ name: g.blocker, state: g.effect === "park" ? "not yet" : "no", titles: cards.filter((c) => g.members.some((m) => (m.item || m) === c.item)).map((c) => c.header) });
+    for (const item of g.members) {
+      const card = cards.find((c) => c.item === item);
+      if (!card || used.has(item)) continue;
+      used.add(item);
+      const answer = g.effect === "park" ? NOT_YET : g.effect === "no" ? `no: ${noText(card)}` : clean(g.text);
+      applied.push({ n: g.n, item, ticket: card.ticket, header: card.header, question: card.question, needs: card.needs, answer, note: g.note, effect: g.effect, session: card.session, group: g.blocker, parkedBy: "blocker" });
+    }
+    if (g.effect !== "words") people.push({ name: g.blocker, state: g.effect === "park" ? "not yet" : "no", titles: cards.filter((c) => g.members.includes(c.item)).map((c) => c.header) });
   }
   const stamp = new Date(attentionNow()).toISOString();
   const followed = [];
@@ -11253,7 +11290,7 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
         const t = findTicket(root, a.ticket);
         if (!t || !t.waitingOn) continue;
         if (a.effect === "park") {
-          parkTicket(root, t, stamp);
+          parkTicket(root, t, stamp, null, a.parkedBy || "user");
           addTicketAnswer(root, findTicket(root, t.id), line);
           a.parked = true;
           recordAttention(root, { event: "answered", kind: "wait", id: t.id, answer: NOT_YET });
@@ -11274,6 +11311,7 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
         delete q.blocksGoal;
         if (a.effect === "park") {
           q.parked = stamp;
+          q.parkedBy = a.parkedBy || "user";
           if (a.note) q.parkNote = a.note;
           a.parked = true;
           recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, answer: NOT_YET });
@@ -11281,11 +11319,12 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
           q.answer = full;
           q.answeredAt = stamp;
           q.answeredOn = QUESTION_PAGE;
-          if (a.effect === "words") q.words = true;
+          // F128: own words on a question with no ticket: next, ask --list and changes say the rule.
+          if (a.effect === "words") q.userWords = oneLine(wordsMessage(a, a.note ? `${a.answer} (note: ${a.note})` : a.answer), "the words");
           recordAttention(root, { event: "answered", kind: "ask", id: a.item, asked: q.at, text: q.text, default: questionDefault(q), answer: a.answer, usedDefault: tookDefault(a.answer.replace(/^(the default|no): /, ""), questionDefault(q)) });
         }
       }
-      const change = a.parked ? `${full} - parked` : a.cancelled ? `${full} - the ticket is cancelled` : a.effect === "words" ? `the user's own words: ${full}` : full;
+      const change = a.parked ? `${full} - parked` : a.cancelled ? `${full} - the ticket is cancelled` : a.effect === "words" ? wordsMessage(a, full) : full;
       recordAnswerChange(root, { item: a.item, question: a.question, answer: change, session: a.session });
     }
     if (applied.length) {
@@ -11296,7 +11335,16 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
     if (decision !== "dismissed") data.appliedReviews = [...(Array.isArray(data.appliedReviews) ? data.appliedReviews : []), { key, at: stamp }].slice(-50);
     writeQuestions(root, data);
     // F128 round 1: each comment of the user on the page text reaches its card, the plan or changes.
-    comments = decision === "dismissed" ? [] : deliverComments(root, questionComments(review?.feedback), pages, part, data, stamp, "");
+    comments = decision === "dismissed" ? [] : deliverComments(root, questionComments(review?.feedback), record ? [record] : [], part, data, stamp, "");
+    // A note under "I answer them one by one" of a group card goes to each member.
+    for (const g of groupNotes) {
+      for (const item of g.items) {
+        const t = /^Q\d+$/.test(item) ? null : findTicket(root, item);
+        if (t) addTicketAnswer(root, t, `- ${stamp.slice(0, 10)} Note from the user on the group card ${g.blocker}: ${g.note}`);
+        recordAnswerChange(root, { item, question: g.blocker, session: "", id: `NOTE-${item}-${stamp}`, behavior: `Note from the user on ${item} (group ${g.blocker}): ${g.note}` });
+      }
+      comments.push({ k: 0, line: null, text: g.note, to: g.items });
+    }
     writeQuestions(root, data);
     for (const p of people) {
       setPerson(root, p.name, "", p.state, p.titles.join(", "));
@@ -11304,7 +11352,10 @@ function applyQuestionReview(root, review, { pageId = "" } = {}) {
     }
   });
   const page = writeQuestionPage(root);
-  return { decision, applied, skipped, comments, people: people.map(({ name, state }) => ({ name, state })), followed, open: page.cards.length, page: QUESTION_PAGE, plan };
+  // F128: the cards that were not on the page of this review wait on the next page.
+  const seen = new Set((record?.cards || []).map((c) => c.item));
+  const fresh = record ? page.cards.filter((c) => !seen.has(c.item)).length : 0;
+  return { decision, applied, skipped, comments, people: people.map(({ name, state }) => ({ name, state })), followed, open: page.cards.length, fresh, page: QUESTION_PAGE, plan };
 }
 
 function appliedLine(a) {
@@ -11329,9 +11380,28 @@ function appliedOut(result) {
     ...(result.comments || []).map((c) => `  comment ${c.k}${c.line ? ` (line ${c.line})` : ""}: ${c.text} -> ${c.to === "plan" ? "the plan review file" : c.to === "changes" ? `${FACTORY} changes, as a general comment${c.why ? ` (${c.why})` : ""}` : c.to.join(", ")}`),
     ...(result.skipped.length ? [`not applied: ${result.skipped.length}`, ...result.skipped.map((s) => `  Q${s.n} ${s.header}: ${s.why}`)] : []),
     `${plural(result.open, "question")} still ${result.open === 1 ? "waits" : "wait"} on the page.`,
+    ...(result.fresh ? [`${plural(result.fresh, "new card")} came after this page was opened. ${result.fresh === 1 ? "It waits" : "They wait"} on the next page.`] : []),
     ...(result.applied.length ? [`The working agent reads each answer in ${FACTORY} changes.`] : []),
   ];
   out({ status: "ok", command: "questions", ...result }, lines.join("\n"));
+}
+
+// F128 design change: the page of an open session, and the record of its cards.
+const OPEN_DIR = [HOME, "state", "questions-open"];
+function openSessionFiles(root) {
+  const dir = path.join(root, ...OPEN_DIR);
+  return { page: path.join(dir, `${process.pid}.md`), record: path.join(dir, `${process.pid}.json`) };
+}
+
+/** The record of the open session page that a review names (its plan field), or null. */
+function sessionRecord(root, plan) {
+  const m = String(plan || "").match(/questions-open[\\/](\d+)\.md$/);
+  if (!m) return null;
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, ...OPEN_DIR, `${m[1]}.json`), "utf8"));
+  } catch {
+    return null;
+  }
 }
 
 /** factory questions [--open | --apply [file] | --mark-ready] */
@@ -11345,7 +11415,8 @@ function cmdQuestions(root, positional, flags) {
     } catch {
       fail("bad-review", `${path.relative(root, file) || file} is not a review file: it is not JSON`);
     }
-    return appliedOut(applyQuestionReview(root, review));
+    // A review of an open session page names that page: its record says what the user saw.
+    return appliedOut(applyQuestionReview(root, review, { record: sessionRecord(root, review?.plan) }));
   }
   applyDefaultAfter(root);
   const page = writeQuestionPage(root, { ready: Boolean(flags["mark-ready"]) });
@@ -11359,9 +11430,20 @@ function cmdQuestions(root, positional, flags) {
       fs.mkdirSync(path.join(root, HOME, "state"), { recursive: true });
       fs.renameSync(last, path.join(root, HOME, "state", "questions-last.review.json"));
     }
+    // F128 design change: a page that is open does not change. The review tool shows a session
+    // file that no other command writes, with the record of its cards beside it. The answers
+    // still go to .factory/plans/questions.review.json. The session file leaves with the session.
+    const session = openSessionFiles(root);
+    fs.mkdirSync(path.dirname(session.page), { recursive: true });
+    fs.writeFileSync(session.page, page.text);
+    fs.writeFileSync(session.record, JSON.stringify({ ...page.record, page: path.relative(root, session.page).split(path.sep).join("/") }, null, 2) + "\n");
+    process.on("exit", () => {
+      fs.rmSync(session.page, { force: true });
+      fs.rmSync(session.record, { force: true });
+    });
     // F130: with a plan on the page, .factory/state/review.json stays the record of the plan
     // review, so the app and status still see that the plan waits.
-    return cmdReview([path.join(root, QUESTION_PAGE)], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review, { pageId: page.pageId })), { state: !page.plan });
+    return cmdReview([session.page], { ...flags, title }, (review) => appliedOut(applyQuestionReview(root, review, { record: page.record })), { state: !page.plan, reviewFile: path.join(root, QUESTION_REVIEW) });
   }
   const stale = staleCards(page.cards);
   const noChoices = noChoiceCards(page.cards);
@@ -11372,7 +11454,7 @@ function cmdQuestions(root, positional, flags) {
     page: QUESTION_PAGE,
     ready: page.ready,
     readyAt: page.readyAt,
-    cards: page.cards.map((c) => ({ n: c.n, item: c.item, header: c.header, question: c.question, needs: c.needs, asked: c.asked, session: c.session, ...(c.blocker ? { blocker: c.blocker } : {}) })),
+    cards: page.cards.map((c) => ({ n: c.n, item: c.item, ref: c.ref, header: c.header, question: c.question, needs: c.needs, asked: c.asked, session: c.session, ...(c.blocker ? { blocker: c.blocker } : {}) })),
     groups: page.groups.map((g) => ({ n: g.n, blocker: g.blocker, items: g.members })),
     legacy: page.legacy.map((w) => ({ item: w.item, on: w.on, asked: w.asked, session: w.session })),
     stale,
@@ -11404,11 +11486,12 @@ function cmdTicketUnpark(root, positional) {
     if (!ticket.parked) fail("not-parked", `${ticket.id} is not parked`, { command: `${FACTORY} status` });
     const kept = unparkTicket(root, ticket);
     const question = kept["waiting-on"] || "";
+    const warning = blockerWarning(root, kept.blocker);
     out(
-      { status: "ok", command: "ticket unpark", item: ticket.id, waitingOn: question, path: ticket.path },
-      question
+      { status: "ok", command: "ticket unpark", item: ticket.id, waitingOn: question, path: ticket.path, ...(warning ? { warning } : {}) },
+      (question
         ? `${ticket.id} is back on the question page: ${question}\n  next skips only this ticket until the user answers`
-        : `${ticket.id} is back in the queue`,
+        : `${ticket.id} is back in the queue`) + (warning ? `\n  warning: ${warning}` : ""),
     );
   });
 }
@@ -11444,9 +11527,11 @@ function cmdAskPark(root, positional, flags) {
     if (flags.unpark !== undefined) {
       if (!q.parked || q.answer || q.cleared) fail("not-parked", `Q${n} is not parked`);
       delete q.parked;
+      delete q.parkedBy;
       q.at = stamp;
       writeQuestions(root, data);
-      return out({ status: "ok", command: "ask", unparked: `Q${n}` }, `Q${n} is back on the question page: ${q.text}`);
+      const warning = blockerWarning(root, q.blocker);
+      return out({ status: "ok", command: "ask", unparked: `Q${n}`, ...(warning ? { warning } : {}) }, `Q${n} is back on the question page: ${q.text}` + (warning ? `\n  warning: ${warning}` : ""));
     }
     if (!isOpen(q)) fail("already-answered", `Q${n} is not open`);
     q.rechecked = stamp;
@@ -11462,12 +11547,19 @@ function saidNoNotices(root, { mark = false } = {}) {
   const no = readTickets(root).filter((t) => live(t) && t.saidNo && !t.saidNoTold);
   // F128 round 1: an answer in the user's own words, said one time with its rule.
   const words = readTickets(root).filter((t) => live(t) && t.userWords && !t.userWordsTold);
-  if (!no.length && !words.length) return [];
+  // A question with no ticket keeps the words on its record.
+  const asked = readQuestions(root).questions.filter((q) => q.userWords && !q.userWordsTold);
+  if (!no.length && !words.length && !asked.length) return [];
   if (mark) {
     withBoardLock(root, () => {
       const stamp = new Date(attentionNow()).toISOString();
       for (const t of no) setField(root, findTicket(root, t.id) || t, "said-no-told", stamp);
       for (const t of words) setField(root, findTicket(root, t.id) || t, "user-words-told", stamp);
+      if (asked.length) {
+        const data = readQuestions(root);
+        for (const q of data.questions) if (q.userWords && !q.userWordsTold) q.userWordsTold = stamp;
+        writeQuestions(root, data);
+      }
     });
   }
   return [
@@ -11476,6 +11568,7 @@ function saidNoNotices(root, { mark = false } = {}) {
       return { item: t.id, question, message: `The user said no to "${question}". Finish ${t.id} without that step, or cancel it: ${FACTORY} ticket move ${t.id} cancelled.` };
     }),
     ...words.map((t) => ({ item: t.id, words: true, message: `${t.id}: ${t.userWords}` })),
+    ...asked.map((q) => ({ item: `Q${q.n}`, words: true, message: `Q${q.n}: ${q.userWords}` })),
   ];
 }
 // ─────────────────────────────────────────── people and permissions (F129)
@@ -11523,13 +11616,30 @@ const findPerson = (root, name) => readPeople(root).find((p) => blockerKey(p.nam
  *  open: the page marks it, and the agent must cancel it or change the design. The caller holds
  *  the board lock. Returns one line for each card. */
 function followBlocker(root, name, state) {
-  if (state === "available") return [];
   const key = blockerKey(name);
   const stamp = new Date(attentionNow()).toISOString();
   const found = [];
+  // F128: available brings back each card that this blocker parked, as it was.
+  if (state === "available") {
+    for (const t of readTickets(root)) {
+      if (!OPEN_STATUSES.includes(t.status) || !t.parked || t.parkedBy !== "blocker" || blockerKey(t.parkedBlocker) !== key) continue;
+      unparkTicket(root, t);
+      found.push({ item: t.id, state, line: `${t.id} is back on the question page: ${name} is available.` });
+    }
+    const data = readQuestions(root);
+    const back = data.questions.filter((q) => q.parked && q.parkedBy === "blocker" && !q.answer && !q.cleared && blockerKey(q.blocker) === key);
+    for (const q of back) {
+      delete q.parked;
+      delete q.parkedBy;
+      q.at = stamp;
+      found.push({ item: `Q${q.n}`, state, line: `Q${q.n} is back on the question page: ${name} is available.` });
+    }
+    if (back.length) writeQuestions(root, data);
+    return found;
+  }
   for (const t of readTickets(root)) {
     if (!OPEN_STATUSES.includes(t.status) || !t.waitingOn || blockerKey(t.blocker) !== key) continue;
-    if (state === "not yet") parkTicket(root, t, stamp);
+    if (state === "not yet") parkTicket(root, t, stamp, null, "blocker");
     found.push({ item: t.id, state, line: state === "not yet" ? `${t.id} is parked: ${name} is not yet available. ${FACTORY} ticket unpark ${t.id} brings it back.` : `${t.id} waits on ${name}, who is recorded as no. Cancel it or change the design.` });
   }
   const data = readQuestions(root);
@@ -11538,6 +11648,7 @@ function followBlocker(root, name, state) {
     if (!isOpen(q) || blockerKey(q.blocker) !== key) continue;
     if (state === "not yet") {
       q.parked = stamp;
+      q.parkedBy = "blocker";
       changed = true;
     }
     found.push({ item: `Q${q.n}`, state, line: state === "not yet" ? `Q${q.n} is parked: ${name} is not yet available. ${FACTORY} ask --unpark ${q.n} brings it back.` : `Q${q.n} waits on ${name}, who is recorded as no. Clear it or change the design.` });
@@ -11578,6 +11689,13 @@ function setPerson(root, name, owns, state, ownsIfNew = "") {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, next);
   return { name, owns: what, state, date: today(), line };
+}
+
+/** The warning of an unpark while the blocker is still not yet or no, or "". */
+function blockerWarning(root, name) {
+  const person = name ? findPerson(root, name) : null;
+  if (!person || person.state === "available") return "";
+  return `the project rules still say "${person.name}: ${person.state}" (${person.date}). The card is back on the page, but ${person.name} cannot answer it now.`;
 }
 
 /** The gate of --blocker on ask and ticket wait. A blocker that the project rules mark "no"
@@ -12454,7 +12572,18 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
       PLANNOTATOR_NO_DISMISS: "1",
     },
     stdio: ["ignore", "pipe", "pipe"],
+    // F128: its own process group, so that a stop of this process stops the whole review tool
+    // (a wrapper script and its server) and frees the port.
+    detached: true,
   });
+  const stopChild = () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      try { child.kill("SIGTERM"); } catch {}
+    }
+  };
 
   let stdout = "";
   let stderr = "";
@@ -12501,7 +12630,7 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
     };
   };
 
-  const finish = (review, code = 0, killChild = false) => {
+  const finish = (review, code = 0) => {
     if (done) return;
     done = true;
     if (poller) clearInterval(poller);
@@ -12509,9 +12638,8 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
     cleanupState();
     const normalized = review ? normalizeReview(review) : null;
     reviewAttention(root, relPlan, normalized);
-    if (killChild) {
-      try { child.kill("SIGTERM"); } catch {}
-    }
+    // The review tool never outlives this process: a stop, a send and an answer file all end it.
+    stopChild();
     if (review) {
       try { fs.writeFileSync(reviewFile, JSON.stringify(normalized, null, 2) + "\n"); } catch {}
       // F126: a caller that handles the answers (factory questions --open) prints its own result.
@@ -12600,7 +12728,7 @@ async function runPlannotatorReview({ root, bin, files, title, relPlan, reviewFi
 /** factory review. after handles the answers in place of printing them. state: false keeps
  *  .factory/state/review.json for the plan review that waits (F130: the question page shows that
  *  plan, so its own review must not replace the record). */
-async function cmdReview(positional, flags, after = null, { state = true } = {}) {
+async function cmdReview(positional, flags, after = null, { state = true, reviewFile: reviewFileOverride = "" } = {}) {
   const files = positional.map((f) => path.resolve(f));
   if (!files.length) {
     fail("bad-args", 'review needs at least one plan page: factory review <plan> [<more-plans>...] [--title "<title>"] [--port <n>] [--no-open]', {
@@ -12619,7 +12747,8 @@ async function cmdReview(positional, flags, after = null, { state = true } = {})
   if (!title) fail("bad-flag", "--title cannot be empty");
 
   const relPlan = root && files[0].startsWith(root + path.sep) ? path.relative(root, files[0]).split(path.sep).join("/") : files[0];
-  const reviewFile = reviewFileFor(files[0]);
+  // F128: the question page of an open session keeps its answers in .factory/plans/questions.review.json.
+  const reviewFile = reviewFileOverride || reviewFileFor(files[0]);
   const baseDirs = [...new Set(files.map((f) => path.dirname(f)))];
   const startedAt = new Date().toISOString();
   const startedAtMs = Date.parse(startedAt);
@@ -13716,6 +13845,8 @@ HELP.ask.detail += CARD_HELP + " ask --unpark <n> brings a parked question back.
 HELP.ticket.detail += CARD_HELP + " ticket unpark <id> brings the card of a parked ticket back as it was, and the time of the wait starts again. ticket recheck <id> \"<what you checked>\" records that an agent checked an old card against the board and the memory: the card stays, and the stop check does not ask again for 7 days. A wait on a parked ticket is refused. A wait on a ticket where the user said no prints the old answer.";
 HELP.questions.detail +=
   " F128: the answers change the board. Yes closes the wait with the answer \"yes: <yes text>\". No records \"no: <the default>\": a ticket with no work (todo or blocked, no commit) is cancelled with the reason \"the user said no on <date>: <question>\", and the output names each open ticket that it blocks; a ticket with work stays, gets said-no:, and next tells the agent one time to finish it without that step or to cancel it. Not yet parks the ticket: parked: <date>, the wait kept in parked-* fields, no card, next skips it, goal done and the stop hook do not count it, the 3 day rule does not touch it, and status --json lists it in parked: [{ item, title, since, question, blocker }]. With no answer for 3 days, a yes-no card takes its No, and the ticket is held for the user: it is not cancelled. F129: cards that share a blocker get one group card first: Not yet for all, No for all, or I answer them one by one below. A group answer applies to each member card with no own answer, and writes the state of the blocker in factory people. --json also returns groups and stale: the cards older than 7 days that no agent checked within 7 days, each with its keep and close command.";
+HELP.questions.detail +=
+  " F128 design change: each card headline starts with a reference in square brackets, for example \"[k7f3] Pilot network: May I remove the port rule?\". It is 4 characters a-z0-9 (more when two cards share the start), from the item, the time of the question, the question and the choices; a group card has its own from the blocker and its members. The review tool sends the headline back with each answer, and apply matches an answer only by this reference, to the open card that has it now. An answer with no reference, or with a reference that no open card has, is dropped and reported. --open writes the page to .factory/state/questions-open/<pid>.md with the record of its cards beside it; no other command writes that file, and it leaves with the session. The send applies against that record: comments by their line, and the plan part only when the plan was on that page. --apply <file> with no record (a review file can name its page with pageHash) applies answers by reference and sends each comment to changes. After the send, the output says how many new cards wait on the next page.";
 HELP.memory.detail += " supersede and retire also print each open ticket and each open question whose text names the old decision id. Check each one, and cancel or update it. Nothing changes by itself.";
 
 function cmdHelp(positional) {
