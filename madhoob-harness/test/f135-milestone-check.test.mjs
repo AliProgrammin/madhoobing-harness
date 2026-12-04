@@ -42,14 +42,14 @@ test("F135: a red test command fails the check, exits 1, and the milestone canno
   const r = spawnSync(process.execPath, [CLI, "milestone", "check", "M1"], { cwd: dir, encoding: "utf8", env: cleanEnv(lockEnv()) });
   assert.equal(r.status, 1);
   assert.match(r.stdout, /^M1 {2}milestone check failed\n/);
-  assert.match(r.stdout, /the tests are red\. Fix them\. A red test can stay only when it is on the list "## Known red checks"/);
+  assert.match(r.stdout, /the tests are red\. Fix them\. A red test can stay only when the test command of the project skips it/);
   assert.match(r.stdout, /not ok 3 - the receipt test/);
   assert.match(r.stdout, /M1 cannot fold while the check fails\./);
   assert.match(json(["milestone", "fold", "M1"], { cwd: dir }).data.error.message, /its last milestone check failed/);
   json(["goal", "continue"], { cwd: dir });
   const goal = json(["goal", "done", "the checkout"], { cwd: dir });
   assert.equal(goal.code, 2);
-  assert.match(goal.data.error.message, /the milestone check of M1 fails/);
+  assert.match(goal.data.error.message, /M1 cannot close the goal: its last milestone check failed/);
 });
 
 test("F135: a run that hits its time limit says timed out, not failed", { timeout: 60_000 }, () => {
@@ -83,4 +83,64 @@ test("F135: each line of the brief that the milestone serves with no done ticket
   assert.deepEqual(check(dir).data.brief, [{ line: "R2", text: "Get a receipt", why: "no proof" }]);
   json(["ticket", "checks", "F002", "npm test"], { cwd: dir });
   assert.equal(check(dir).data.result, "passed");
+});
+
+/** Make M1 a milestone from before this version: no made line. */
+const oldMilestone = (dir) => {
+  const file = path.join(dir, ".factory/milestones/M1-checkout.md");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^made: .*\n/m, ""));
+};
+
+test("F135: milestone new writes made; an old milestone folds and closes the goal with one warning line, a new one is refused", () => {
+  const dir = project();
+  board(dir);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/milestones/M1-checkout.md"), "utf8"), /^made: \d+$/m);
+  assert.match(json(["milestone", "fold", "M1"], { cwd: dir }).data.error.message, /^M1 cannot fold: its milestone check has not run\./);
+  json(["goal", "continue"], { cwd: dir });
+  assert.match(json(["goal", "done", "x"], { cwd: dir }).data.error.message, /M1 cannot close the goal: its milestone check has not run/);
+  oldMilestone(dir);
+  const goal = json(["goal", "done", "the checkout"], { cwd: dir });
+  assert.equal(goal.code, 0);
+  assert.match(goal.data.warnings[0], /^M1 is an old milestone, so goal done goes on, but its milestone check has not run\. Run it: \.\/factory milestone check M1\.$/);
+  const fold = spawnSync(process.execPath, [CLI, "milestone", "fold", "M1"], { cwd: dir, encoding: "utf8", env: cleanEnv() });
+  assert.equal(fold.status, 0);
+  assert.match(fold.stdout, /M1 folded 1 done ticket[\s\S]*\n {2}warning: M1 is an old milestone, so fold goes on, but its milestone check has not run\./);
+});
+
+test("F135: with no test command, the check says how to fix it, holds a new milestone, and --no-tests with a reason passes the suite part", () => {
+  const dir = project();
+  board(dir);
+  const r = spawnSync(process.execPath, [CLI, "milestone", "check", "M1"], { cwd: dir, encoding: "utf8", env: cleanEnv(lockEnv()) });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /No test command in the project rules\. Write it under Checks, or run: \.\/factory milestone check M1 --no-tests "<why>"/);
+  const skipped = check(dir, ["--no-tests", "a static site with no code to test"]);
+  assert.equal(skipped.code, 0);
+  assert.equal(skipped.data.result, "passed");
+  assert.deepEqual([skipped.data.tests.state, skipped.data.tests.reason], ["skipped", "a static site with no code to test"]);
+  assert.match(fs.readFileSync(path.join(dir, skipped.data.path), "utf8"), /## No tests\n\n- \d{4}-\d{2}-\d{2} a static site with no code to test\n/);
+  // The reason shows each time, and the brief lines still decide.
+  const again = spawnSync(process.execPath, [CLI, "milestone", "check", "M1"], { cwd: dir, encoding: "utf8", env: cleanEnv(lockEnv()) });
+  assert.equal(again.status, 0);
+  assert.match(again.stdout, /no tests, and the reason is recorded: a static site with no code to test/);
+  assert.equal(check(dir, ["--no-tests", ""]).code, 2);
+  tests(dir, "true");
+  assert.equal(check(dir, ["--no-tests", "x"]).data.error.code, "bad-args", "a project with a test command runs it");
+});
+
+test("F135: an old milestone with no test command is not held for it: the brief lines decide", () => {
+  const dir = project();
+  board(dir);
+  oldMilestone(dir);
+  const r = check(dir);
+  assert.equal(r.code, 0);
+  assert.equal(r.data.result, "passed");
+  assert.equal(r.data.tests.state, "none");
+});
+
+test("F135: a red suite says in one line that the command does not read the list of known red checks", () => {
+  const dir = project();
+  board(dir);
+  tests(dir, "exit 1");
+  const r = spawnSync(process.execPath, [CLI, "milestone", "check", "M1"], { cwd: dir, encoding: "utf8", env: cleanEnv(lockEnv()) });
+  assert.match(r.stdout, /A red test can stay only when the test command of the project skips it and "## Known red checks" of \.factory\/project\.md names it\. This command does not read that list\./);
 });

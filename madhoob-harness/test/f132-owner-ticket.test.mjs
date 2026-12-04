@@ -89,6 +89,31 @@ test("F132: an old ticket with no made line still moves, with a warning only", (
   assert.match(text(dir, ["done", "F002"]).stdout, /warning: F002 is an old ticket, so it moves\./);
 });
 
+test("F132: with the check off, a move that it would refuse warns, goes to the changes log and the report, and status counts it", () => {
+  const dir = project();
+  const OFF = { FACTORY_TICKET_CHECK: "off" };
+  json(["ticket", "new", "A user can reset the password"], { cwd: dir, env: OFF });
+  json(["ticket", "new", "Written ticket"], { cwd: dir, env: OFF });
+  writeParts(dir, "F002");
+  const moved = spawnSync(process.execPath, [CLI, "done", "F001"], { cwd: dir, encoding: "utf8", env: cleanEnv(OFF) });
+  assert.equal(moved.status, 0);
+  const line = "the ticket check was off: A user can reset the password moved with guide text in Goal, For whom and why, How to try it, Done when";
+  assert.ok(moved.stdout.includes(`warning: ${line}. The user reads this line in the report.`), moved.stdout);
+  assert.equal(json(["done", "F002"], { cwd: dir, env: OFF }).data.unclear, undefined, "a written ticket moves with no line");
+  const changes = json(["changes"], { cwd: dir }).data;
+  assert.ok(changes.latest.some((e) => e.kind === "check-off" && e.behavior === line));
+  assert.ok(!changes.currentState.some((e) => e.id === "F001-check-off"), "not a feature");
+  assert.equal(json(["status"], { cwd: dir }).data.checksOff, 1);
+  const report = json(["report", "the reset", "Reset works"], { cwd: dir }).data;
+  assert.ok(report.text.includes(`- Warning: ${line}\n`));
+  assert.equal(json(["status"], { cwd: dir }).data.checksOff, 0, "counted since the last report");
+  // The proof request is never off.
+  json(["ticket", "new", "Third"], { cwd: dir, env: OFF });
+  json(["ticket", "proof", "F003", "screenshot"], { cwd: dir });
+  assert.equal(json(["done", "F003"], { cwd: dir, env: OFF }).code, 2);
+  assert.equal(json(["status"], { cwd: dir }).data.checksOff, 0, "a refused move records nothing");
+});
+
 test("F132: show --short prints the owner form, and --json gives the same fields", () => {
   const dir = project();
   run(dir, ["ticket", "new", "A user can reset the password"]);

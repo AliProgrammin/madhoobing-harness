@@ -100,6 +100,12 @@ for (const dir of projects) {
       if (e.at && e.at >= since) events.push(e);
     }
   }
+  // The moves that the ticket check let through because it was off (FACTORY_TICKET_CHECK=off).
+  let checksOff = [];
+  try {
+    const changes = JSON.parse(fs.readFileSync(path.join(dir, ".factory/changes.json"), "utf8")).entries || [];
+    checksOff = changes.filter((e) => e && e.kind === "check-off" && String(e.at || "") >= since).map((e) => e.behavior);
+  } catch {}
   const count = (fn) => events.filter(fn).length;
   const facts = {
     project: name,
@@ -112,6 +118,7 @@ for (const dir of projects) {
     answeredByTimeLimit: count((e) => e.event === "answered" && e.byTimeLimit),
     closed: count((e) => e.event === "closed"),
     reviewFailed: review.status !== 0,
+    checksOff: checksOff.length,
   };
   summary.push(facts);
 
@@ -125,6 +132,9 @@ for (const dir of projects) {
     "",
     "## Question events",
     ...events.map((e) => JSON.stringify(e)),
+    "",
+    "## Moves with the ticket check off",
+    ...(checksOff.length ? checksOff : ["none"]),
     "",
     "## Session digests",
     digest,

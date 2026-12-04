@@ -21,6 +21,8 @@ function cmdReport(root, positional, flags) {
     ...(ids.length ? [`${plural(ids.length, "board id")} in product text: ${FACTORY} verify ids`] : []),
     ...(waste?.count ? [wasteLine(waste)] : []),
     ...syncReady(root).map(readyLine),
+    // F132: each move that the ticket check let through because it was off, since the last report.
+    ...readChanges(root).entries.filter((e) => e && e.kind === "check-off" && e.reported === false).map((e) => `Warning: ${e.behavior}`),
   ];
   // Mark any unreported entries in .factory/changes.json as reported so the stop hook
   // knows the summary went out, and surface their behavior bullets under Done:.
@@ -63,7 +65,7 @@ function cmdReport(root, positional, flags) {
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, where, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   // F126: an answer of the user is in the feed for the agent. It is not work that is done.
-  const doneChanges = reportedChanges.filter((c) => c.kind !== "answer");
+  const doneChanges = reportedChanges.filter((c) => !["answer", "check-off"].includes(c.kind));
   if (doneChanges.length) {
     human +=
       "\n\nDone:\n" +
@@ -147,7 +149,7 @@ function cmdMilestoneNew(root, positional) {
 
     fs.writeFileSync(
       path.join(root, rel),
-      `---\nid: ${id}\ntitle: ${title}\nrequires: []\n---\n\n${RUNS_LINE}\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
+      `---\nid: ${id}\ntitle: ${title}\nrequires: []\nmade: ${VERSION}\n---\n\n${RUNS_LINE}\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
       { flag: "wx" },
     );
 
@@ -351,11 +353,10 @@ function cmdMilestoneFold(root, positional) {
         { command: `${FACTORY} milestone show ${milestone.id}` },
       );
     }
-    // F135: a milestone does not fold while its check fails or has not run.
-    const check = lastMilestoneCheck(root, milestone);
-    if (check?.state !== "passed") {
-      fail("milestone-check", `${milestone.id} cannot fold: ${check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run"}. Run it, and fix what it lists.`, { command: `${FACTORY} milestone check ${milestone.id}` });
-    }
+    // F135: a milestone of this version does not fold while its check fails or has not run. An
+    // older milestone folds, with one warning line.
+    const gate = checkGate(root, milestone, "fold");
+    if (gate?.refuse) fail("milestone-check", gate.message, { command: `${FACTORY} milestone check ${milestone.id}` });
     const doneTickets = all
       .filter((t) => t.status === "done" && (t.milestone || "").toUpperCase() === milestone.id.toUpperCase())
       .sort((a, b) => a.id.localeCompare(b.id));
@@ -400,8 +401,8 @@ function cmdMilestoneFold(root, positional) {
     }
     const ids = doneTickets.map((t) => t.id);
     out(
-      { status: "ok", command: "milestone fold", id: milestone.id, folded: ids.length, tickets: ids, path: archiveRel },
-      `${milestone.id} folded ${plural(ids.length, "done ticket")} into ${archiveRel}: ${ids.join(", ")}`,
+      { status: "ok", command: "milestone fold", id: milestone.id, folded: ids.length, tickets: ids, path: archiveRel, ...(gate ? { warning: gate.message } : {}) },
+      `${milestone.id} folded ${plural(ids.length, "done ticket")} into ${archiveRel}: ${ids.join(", ")}` + (gate ? `\n  warning: ${gate.message}` : ""),
     );
   });
 }
@@ -1080,11 +1081,12 @@ function cmdGoalDone(root, positional, flags = {}) {
       { command: `${FACTORY} next` },
     );
   }
-  // F135: a complete milestone of the goal whose last check failed holds the goal open.
-  const red = limit ? [] : readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete && ["failed", "timed out"].includes(lastMilestoneCheck(root, m)?.state));
-  if (red.length) {
-    fail("goal-open", `goal done is refused: the milestone check of ${red.map((m) => m.id).join(", ")} ${red.length === 1 ? "fails" : "fail"}. Fix what it lists, and run it again.`, { command: `${FACTORY} milestone check ${red[0].id}` });
-  }
+  // F135: a complete milestone of this version in the goal holds the goal open while its check
+  // fails or has not run. An older milestone gives one warning line.
+  const gates = limit ? [] : readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete).map((m) => ({ m, gate: checkGate(root, m, "goal done") })).filter((g) => g.gate);
+  const red = gates.filter((g) => g.gate.refuse);
+  if (red.length) fail("goal-open", `goal done is refused: ${red.map((g) => g.gate.message).join(" ")}`, { command: `${FACTORY} milestone check ${red[0].m.id}` });
+  const checkWarnings = gates.map((g) => g.gate.message);
   fs.rmSync(goalAllFile(root, session), { force: true });
   fs.rmSync(path.join(root, HOME, ...GOAL_START), { force: true });
   // The proof request and the mode belong to the goal that ends here.
@@ -1113,8 +1115,9 @@ function cmdGoalDone(root, positional, flags = {}) {
       text: block,
       ...(pruned.count ? { pruned } : {}),
       ...(review ? { review } : {}),
+      ...(checkWarnings.length ? { warnings: checkWarnings } : {}),
     },
-    block.trimEnd() +
+    block.trimEnd() + checkWarnings.map((w) => `\n  warning: ${w}`).join("") +
       `\n\n  kept in ${PATHS.progress}\n  the stop hook lets this session end its turn now; ${FACTORY} next starts the next goal and clears this` +
       (pruned.count ? `\n  pruned ${plural(pruned.count, "old untracked artifact")} (${megabytes(pruned.bytes)}) from ${PATHS.artifacts}` : "") +
       (review ? `\n  ${review}` : ""),

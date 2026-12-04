@@ -857,16 +857,8 @@ function cmdStatus(root) {
   });
 
   // F134, F136, F137, F138: where we are first, then the logins, the mode, Later and the stops.
-  const where = whereStanding(root, tickets);
-  const access = accessList(root);
-  const mode = goalMode(root);
-  const later = laterList(root, tickets);
-  const stalled = stalledSessions(root, tickets);
-  const lines = ["status", ...whereLines(where).map((l) => `  ${l}`)];
-  if (stalled.length) {
-    lines.push("  stopped by an error, with work left:", ...stalled.map((s) => `    session ${s.session} (${s.host}): no sign of life for ${s.minutes} min, holds ${s.tickets.join(", ")}`));
-  }
-  if (mode === "known") lines.push("  mode: known - one review for each milestone, at the milestone check");
+  const { where, access, mode, later, stalled, checksOff, head } = ownerStatus(root, tickets);
+  const lines = ["status", ...head];
   lines.push("  in progress:", ...(inProgress.length
     ? inProgress.map((t) => `    ${t.item.padEnd(6)} ${t.title}  - ` +
         (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
@@ -899,9 +891,7 @@ function cmdStatus(root) {
       ...decided.slice(0, 3).map((d) => (d.message ? `    ${d.item.padEnd(6)} ${d.question}\n           ${d.message}` : `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + `\n           to reverse: ${d.undo || "no undo text"}`) + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
     );
   }
-  const laterOnly = later.filter((l) => l.kind === "later");
-  if (laterOnly.length) lines.push(`  later, not for now: ${laterOnly.length}`, ...laterOnly.map((l) => `    ${l.item.padEnd(6)} ${l.title} - ${l.why}, since ${l.since.slice(0, 10)}`));
-  if (access.length) lines.push("  logins:", ...access.map((a) => `    ${a.name}: ${a.state}${a.checked ? ` (checked ${a.checked.slice(0, 10)})` : ""}`));
+  lines.push(...ownerStatusTail(later, access));
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
   const brief = briefStanding(root, tickets);
   if (brief) {
@@ -943,7 +933,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", where, access, mode, later, stalled, inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", where, access, mode, later, stalled, checksOff, inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line

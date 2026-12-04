@@ -76,17 +76,37 @@ function unclearParts(root, ticket) {
     const line = raw.trim().replace(/^- \[[ xX]\]\s*/, "");
     if (GUIDE_FIX.has(line) && !seen.has(line)) {
       seen.add(line);
-      found.push(`the guide text "${line}" is still in the ticket. Write ${GUIDE_FIX.get(line)}.`);
+      const part = GUIDE_FIX.get(line).match(/"## ([^"]+)"/)[1];
+      found.push({ what: `guide text in ${part}`, message: `the guide text "${line}" is still in the ticket. Write ${GUIDE_FIX.get(line)}.` });
     }
   }
   if (!seen.has(HOW_TO_TRY_GUIDE) && !partText(body, "How to try it")) {
-    found.push(`"How to try it" is empty. Write a part "## How to try it": a link or a screen name, then numbered steps.`);
+    found.push({ what: "an empty How to try it", message: `"How to try it" is empty. Write a part "## How to try it": a link or a screen name, then numbered steps.` });
   }
   for (const e of readEvidence(root, ticket)) {
-    if (!fs.existsSync(path.join(root, e.path))) found.push(`the proof file ${e.path} is not on the disk. Put the file there, or remove its line from "## Evidence".`);
+    if (!fs.existsSync(path.join(root, e.path))) found.push({ what: `the lost proof file ${e.path}`, message: `the proof file ${e.path} is not on the disk. Put the file there, or remove its line from "## Evidence".` });
   }
   return found;
 }
+
+/** What is missing, said once for each kind: "guide text in Goal, Done when; an empty How to try it". */
+function missingWords(unclear) {
+  const guide = [...new Set(unclear.filter((u) => u.what.startsWith("guide text in ")).map((u) => u.what.slice("guide text in ".length)))];
+  return [...(guide.length ? [`guide text in ${guide.join(", ")}`] : []), ...unclear.filter((u) => !u.what.startsWith("guide text in ")).map((u) => u.what)].join("; ");
+}
+
+/** A move that the ticket check would refuse, while the check is off: one line in the changes
+ *  log, so the user reads it in the report. The caller holds the board lock. */
+function recordCheckOff(root, ticket, missing) {
+  const data = readChanges(root);
+  const behavior = redact(root, `the ticket check was off: ${ticket.title || ticket.id} moved with ${missing}`);
+  data.entries = [{ id: `${ticket.id}-check-off`, kind: "check-off", title: ticket.title, behavior, where: "not live yet", status: "built", date: today(), at: new Date().toISOString(), reported: false, session: "" }, ...data.entries];
+  writeChanges(root, data);
+  return behavior;
+}
+
+/** The moves with the ticket check off since the last report. */
+const checksOffCount = (root) => readChanges(root).entries.filter((e) => e && e.kind === "check-off" && e.reported === false).length;
 
 /** The image and video files that prove a ticket: its evidence, and the artifacts that carry its id. */
 function proofFiles(root, ticket) {
@@ -112,17 +132,23 @@ function proofMissing(root, ticket) {
 
 /** The check at the move to in-review or done. A ticket made from this version is refused; an
  *  older ticket gets warnings only. Returns the warnings, or exits with the refusal.
- *  FACTORY_TICKET_CHECK=off turns the owner check off: the test suite sets it, because its
- *  fixtures move tickets that still hold the guide text. */
+ *  FACTORY_TICKET_CHECK=off is for the fixtures of the test suite, which move tickets that still
+ *  hold the guide text. It is no quiet way past the check: a move that the check would refuse
+ *  prints a warning, and the changes log records it for the report. */
 function ownerCheck(root, ticket, status) {
   if (!["in-review", "done"].includes(status) || ticket.status === status) return [];
-  const unclear = process.env.FACTORY_TICKET_CHECK === "off" ? [] : unclearParts(root, ticket);
+  const off = process.env.FACTORY_TICKET_CHECK === "off";
+  const unclear = unclearParts(root, ticket);
   const proof = status === "done" ? proofMissing(root, ticket) : "";
-  const refused = [...(ticket.made ? unclear : []), ...(proof ? [proof] : [])];
+  if (off && ticket.made && unclear.length) {
+    if (proof) fail("ticket-unclear", `${ticket.id} cannot move to ${status}: ${proof} Then run the move again.`, { command: `${FACTORY} show ${ticket.id} --short` });
+    return [`${recordCheckOff(root, ticket, missingWords(unclear))}. The user reads this line in the report.`];
+  }
+  const refused = [...(ticket.made ? unclear.map((u) => u.message) : []), ...(proof ? [proof] : [])];
   if (refused.length) {
     fail("ticket-unclear", `${ticket.id} cannot move to ${status}: ${refused.join(" ")} Then run the move again.`, { command: `${FACTORY} show ${ticket.id} --short` });
   }
-  return ticket.made ? [] : unclear.map((u) => `${ticket.id} is an old ticket, so it moves. ${u}`);
+  return ticket.made || off ? [] : unclear.map((u) => `${ticket.id} is an old ticket, so it moves. ${u.message}`);
 }
 
 // A title in product words says what a person can do. A file name, a code or an id says nothing
@@ -421,6 +447,33 @@ function laterList(root, tickets) {
     blocker: p.blocker,
   }));
   return [...later, ...parked];
+}
+
+// ─────────────────────────────────────────── the parts of status for the owner
+
+/** The M27 data of status, and its first lines: where we are, a stalled session, moves with
+ *  the ticket check off, and the mode. */
+function ownerStatus(root, tickets) {
+  const where = whereStanding(root, tickets);
+  const stalled = stalledSessions(root, tickets);
+  const checksOff = checksOffCount(root);
+  const mode = goalMode(root);
+  const head = [
+    ...whereLines(where).map((l) => `  ${l}`),
+    ...(stalled.length ? ["  stopped by an error, with work left:", ...stalled.map((s) => `    session ${s.session} (${s.host}): no sign of life for ${s.minutes} min, holds ${s.tickets.join(", ")}`)] : []),
+    ...(checksOff ? [`  moves with the ticket check off since the last report: ${checksOff} - ${FACTORY} changes lists them`] : []),
+    ...(mode === "known" ? ["  mode: known - one review for each milestone, at the milestone check"] : []),
+  ];
+  return { where, access: accessList(root), mode, later: laterList(root, tickets), stalled, checksOff, head };
+}
+
+/** The Later work and the logins, as lines of status. */
+function ownerStatusTail(later, access) {
+  const own = later.filter((l) => l.kind === "later");
+  return [
+    ...(own.length ? [`  later, not for now: ${own.length}`, ...own.map((l) => `    ${l.item.padEnd(6)} ${l.title} - ${l.why}, since ${l.since.slice(0, 10)}`)] : []),
+    ...(access.length ? ["  logins:", ...access.map((a) => `    ${a.name}: ${a.state}${a.checked ? ` (checked ${a.checked.slice(0, 10)})` : ""}`)] : []),
+  ];
 }
 
 // ─────────────────────────────────────────── a session that stopped by an error (F138)

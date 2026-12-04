@@ -146,7 +146,8 @@ test("F110: done writes changes.json and changes.md with inferred status, newest
   // Check changes.json structure & newest-first order
   const feed = JSON.parse(fs.readFileSync(path.join(dir, ".factory/changes.json"), "utf8"));
   assert.equal(feed.version, 1);
-  assert.deepEqual(feed.entries.map((e) => e.id), ["F004", "F003", "F002", "F001"]);
+  // F132: the fixture tickets keep the guide text, so each move with the check off adds a check-off line.
+  assert.deepEqual(feed.entries.filter((e) => e.kind !== "check-off").map((e) => e.id), ["F004", "F003", "F002", "F001"]);
 
   // Check changes.md mirror format
   const md = fs.readFileSync(path.join(dir, ".factory/changes.md"), "utf8");
@@ -279,14 +280,14 @@ test("F110: changes command prints 4 sections, supports --all and --mark-reporte
 
   const marked = json(["changes", "--mark-reported"], { cwd: dir, env });
   assert.equal(marked.code, 0);
-  assert.equal(marked.data.markedReported, 1);
+  // F132: the check-off line of the fixture move is marked too.
+  assert.equal(marked.data.markedReported, 2);
 
   // Unreported list is now empty; --all still shows recent entries
   const after = json(["changes"], { cwd: dir, env });
   assert.equal(after.data.latest.length, 0);
   const all = json(["changes", "--all"], { cwd: dir, env });
-  assert.equal(all.data.latest.length, 1);
-  assert.equal(all.data.latest[0].id, "F001");
+  assert.deepEqual(all.data.latest.map((e) => e.id), ["F001", "F001-check-off"]);
   assert.equal(all.data.latest[0].reported, true);
 
   // Help includes changes, start, done

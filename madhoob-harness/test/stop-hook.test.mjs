@@ -89,10 +89,18 @@ test("M3: a next call before 256 KB of tool output still counts as taking work",
   assert.equal(hook(dir, { transcript_path: transcript })?.decision, "block");
 });
 
+// F135: a milestone that this version made holds goal done until its check passes. These tests are
+// about the goal scope, so their milestones are from before that version.
+function oldMilestones(dir) {
+  const folder = path.join(dir, ".factory/milestones");
+  for (const f of fs.readdirSync(folder)) fs.writeFileSync(path.join(folder, f), fs.readFileSync(path.join(folder, f), "utf8").replace(/^made: .*\n/m, ""));
+}
+
 test("D108: after continue the goal covers all active milestones, and goal done is refused while work in them is open", () => {
   const dir = project();
   json(["milestone", "new", "First"], { cwd: dir });
   json(["milestone", "new", "Second"], { cwd: dir });
+  oldMilestones(dir);
   json(["ticket", "new", "Built", "--milestone", "M1"], { cwd: dir });
   json(["ticket", "new", "Unreviewed", "--milestone", "M1"], { cwd: dir });
   json(["ticket", "new", "Later", "--milestone", "M2"], { cwd: dir });
@@ -503,6 +511,7 @@ test("B042: goal continue after goal done makes the stop hook push open work in 
   const dir = project();
   json(["milestone", "new", "First"], { cwd: dir });
   json(["milestone", "new", "Second"], { cwd: dir });
+  oldMilestones(dir);
   json(["ticket", "new", "Built", "--milestone", "M1"], { cwd: dir });
   json(["ticket", "new", "Later", "--milestone", "M2"], { cwd: dir });
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("test") });

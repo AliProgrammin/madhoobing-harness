@@ -250,7 +250,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1975,6 +1975,8 @@ function readMilestones(root) {
       // F136: the time budget of the scope, and when its first ticket started.
       budget: String(data.budget || "").trim(),
       started: String(data.started || "").trim(),
+      // F135: the version that made the milestone. The milestone check holds only such a milestone.
+      made: String(data.made || "").trim(),
       body,
     });
   }
@@ -5829,7 +5831,7 @@ function readChanges(root) {
 }
 
 /** One line of the feed. An answer of the user reads "Answer for <item>: <answer>". */
-const changeLine = (e) => (e.kind === "answer" ? `- ${e.behavior}${e.question ? ` (question: ${e.question})` : ""} (${e.date})` : `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
+const changeLine = (e) => (e.kind === "check-off" ? `- ${e.behavior} (${e.date})` : e.kind === "answer" ? `- ${e.behavior}${e.question ? ` (question: ${e.question})` : ""} (${e.date})` : `- **${e.title}** (${e.status} - ${e.where}): ${e.behavior} (${e.date})`);
 
 function renderChangesMd(entries) {
   const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
@@ -5837,7 +5839,7 @@ function renderChangesMd(entries) {
     ? entries.map(changeLine)
     : ["- (no changes recorded yet)"];
   // F126: an answer of the user is news for the agent, not a feature.
-  const rows = entries.filter((e) => e.kind !== "answer").map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
+  const rows = entries.filter((e) => !["answer", "check-off"].includes(e.kind)).map((e) => `| ${esc(e.title)} | ${esc(e.status)} | ${esc(e.where)} |`);
   return [
     "# Changes",
     "",
@@ -5915,7 +5917,7 @@ function cmdChanges(root, flags = {}) {
     : flags["mark-reported"]
       ? marked
       : entries.filter((e) => e && e.reported === false);
-  const features = entries.filter((e) => e && e.kind !== "answer");
+  const features = entries.filter((e) => e && !["answer", "check-off"].includes(e.kind));
   const currentState = (flags.all ? features : features.slice(0, 10)).map((e) => ({
     id: e.id,
     title: e.title,
@@ -6440,6 +6442,8 @@ function cmdReport(root, positional, flags) {
     ...(ids.length ? [`${plural(ids.length, "board id")} in product text: ${FACTORY} verify ids`] : []),
     ...(waste?.count ? [wasteLine(waste)] : []),
     ...syncReady(root).map(readyLine),
+    // F132: each move that the ticket check let through because it was off, since the last report.
+    ...readChanges(root).entries.filter((e) => e && e.kind === "check-off" && e.reported === false).map((e) => `Warning: ${e.behavior}`),
   ];
   // Mark any unreported entries in .factory/changes.json as reported so the stop hook
   // knows the summary went out, and surface their behavior bullets under Done:.
@@ -6482,7 +6486,7 @@ function cmdReport(root, positional, flags) {
   const body = { status: "ok", command: "report", path: PATHS.progress, ticket, asked, bullets, where, ...(finished.length ? { finished } : {}), ...(reportedChanges.length ? { changesReported: reportedChanges } : {}), ...(needsUser.length ? { needsUser } : {}), ...(size ? { size } : {}), ...(brief ? { brief } : {}), ...(ids.length ? { productTextIds: ids.length } : {}), ...(waste?.count ? { waste: { count: waste.count, bytes: waste.bytes } } : {}), text: block, hint: REPORT_HINT };
   let human = block.trimEnd() + `\n\n  kept in ${PATHS.progress}`;
   // F126: an answer of the user is in the feed for the agent. It is not work that is done.
-  const doneChanges = reportedChanges.filter((c) => c.kind !== "answer");
+  const doneChanges = reportedChanges.filter((c) => !["answer", "check-off"].includes(c.kind));
   if (doneChanges.length) {
     human +=
       "\n\nDone:\n" +
@@ -6566,7 +6570,7 @@ function cmdMilestoneNew(root, positional) {
 
     fs.writeFileSync(
       path.join(root, rel),
-      `---\nid: ${id}\ntitle: ${title}\nrequires: []\n---\n\n${RUNS_LINE}\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
+      `---\nid: ${id}\ntitle: ${title}\nrequires: []\nmade: ${VERSION}\n---\n\n${RUNS_LINE}\n\n## Goal\n\n${MILESTONE_GOAL_PLACEHOLDER}\n\n## Ships when\n\n- [ ] \n`,
       { flag: "wx" },
     );
 
@@ -6770,11 +6774,10 @@ function cmdMilestoneFold(root, positional) {
         { command: `${FACTORY} milestone show ${milestone.id}` },
       );
     }
-    // F135: a milestone does not fold while its check fails or has not run.
-    const check = lastMilestoneCheck(root, milestone);
-    if (check?.state !== "passed") {
-      fail("milestone-check", `${milestone.id} cannot fold: ${check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run"}. Run it, and fix what it lists.`, { command: `${FACTORY} milestone check ${milestone.id}` });
-    }
+    // F135: a milestone of this version does not fold while its check fails or has not run. An
+    // older milestone folds, with one warning line.
+    const gate = checkGate(root, milestone, "fold");
+    if (gate?.refuse) fail("milestone-check", gate.message, { command: `${FACTORY} milestone check ${milestone.id}` });
     const doneTickets = all
       .filter((t) => t.status === "done" && (t.milestone || "").toUpperCase() === milestone.id.toUpperCase())
       .sort((a, b) => a.id.localeCompare(b.id));
@@ -6819,8 +6822,8 @@ function cmdMilestoneFold(root, positional) {
     }
     const ids = doneTickets.map((t) => t.id);
     out(
-      { status: "ok", command: "milestone fold", id: milestone.id, folded: ids.length, tickets: ids, path: archiveRel },
-      `${milestone.id} folded ${plural(ids.length, "done ticket")} into ${archiveRel}: ${ids.join(", ")}`,
+      { status: "ok", command: "milestone fold", id: milestone.id, folded: ids.length, tickets: ids, path: archiveRel, ...(gate ? { warning: gate.message } : {}) },
+      `${milestone.id} folded ${plural(ids.length, "done ticket")} into ${archiveRel}: ${ids.join(", ")}` + (gate ? `\n  warning: ${gate.message}` : ""),
     );
   });
 }
@@ -7499,11 +7502,12 @@ function cmdGoalDone(root, positional, flags = {}) {
       { command: `${FACTORY} next` },
     );
   }
-  // F135: a complete milestone of the goal whose last check failed holds the goal open.
-  const red = limit ? [] : readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete && ["failed", "timed out"].includes(lastMilestoneCheck(root, m)?.state));
-  if (red.length) {
-    fail("goal-open", `goal done is refused: the milestone check of ${red.map((m) => m.id).join(", ")} ${red.length === 1 ? "fails" : "fail"}. Fix what it lists, and run it again.`, { command: `${FACTORY} milestone check ${red[0].id}` });
-  }
+  // F135: a complete milestone of this version in the goal holds the goal open while its check
+  // fails or has not run. An older milestone gives one warning line.
+  const gates = limit ? [] : readMilestones(root).filter((m) => (all || inScope(m.id)) && milestoneStanding(m, tickets).complete).map((m) => ({ m, gate: checkGate(root, m, "goal done") })).filter((g) => g.gate);
+  const red = gates.filter((g) => g.gate.refuse);
+  if (red.length) fail("goal-open", `goal done is refused: ${red.map((g) => g.gate.message).join(" ")}`, { command: `${FACTORY} milestone check ${red[0].m.id}` });
+  const checkWarnings = gates.map((g) => g.gate.message);
   fs.rmSync(goalAllFile(root, session), { force: true });
   fs.rmSync(path.join(root, HOME, ...GOAL_START), { force: true });
   // The proof request and the mode belong to the goal that ends here.
@@ -7532,8 +7536,9 @@ function cmdGoalDone(root, positional, flags = {}) {
       text: block,
       ...(pruned.count ? { pruned } : {}),
       ...(review ? { review } : {}),
+      ...(checkWarnings.length ? { warnings: checkWarnings } : {}),
     },
-    block.trimEnd() +
+    block.trimEnd() + checkWarnings.map((w) => `\n  warning: ${w}`).join("") +
       `\n\n  kept in ${PATHS.progress}\n  the stop hook lets this session end its turn now; ${FACTORY} next starts the next goal and clears this` +
       (pruned.count ? `\n  pruned ${plural(pruned.count, "old untracked artifact")} (${megabytes(pruned.bytes)}) from ${PATHS.artifacts}` : "") +
       (review ? `\n  ${review}` : ""),
@@ -9582,16 +9587,8 @@ function cmdStatus(root) {
   });
 
   // F134, F136, F137, F138: where we are first, then the logins, the mode, Later and the stops.
-  const where = whereStanding(root, tickets);
-  const access = accessList(root);
-  const mode = goalMode(root);
-  const later = laterList(root, tickets);
-  const stalled = stalledSessions(root, tickets);
-  const lines = ["status", ...whereLines(where).map((l) => `  ${l}`)];
-  if (stalled.length) {
-    lines.push("  stopped by an error, with work left:", ...stalled.map((s) => `    session ${s.session} (${s.host}): no sign of life for ${s.minutes} min, holds ${s.tickets.join(", ")}`));
-  }
-  if (mode === "known") lines.push("  mode: known - one review for each milestone, at the milestone check");
+  const { where, access, mode, later, stalled, checksOff, head } = ownerStatus(root, tickets);
+  const lines = ["status", ...head];
   lines.push("  in progress:", ...(inProgress.length
     ? inProgress.map((t) => `    ${t.item.padEnd(6)} ${t.title}  - ` +
         (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
@@ -9624,9 +9621,7 @@ function cmdStatus(root) {
       ...decided.slice(0, 3).map((d) => (d.message ? `    ${d.item.padEnd(6)} ${d.question}\n           ${d.message}` : `    ${d.item.padEnd(6)} ${d.question} -> ${d.default}` + `\n           to reverse: ${d.undo || "no undo text"}`) + (d.reversed ? "  (reversed)" : d.seen ? "" : "  (not seen)")),
     );
   }
-  const laterOnly = later.filter((l) => l.kind === "later");
-  if (laterOnly.length) lines.push(`  later, not for now: ${laterOnly.length}`, ...laterOnly.map((l) => `    ${l.item.padEnd(6)} ${l.title} - ${l.why}, since ${l.since.slice(0, 10)}`));
-  if (access.length) lines.push("  logins:", ...access.map((a) => `    ${a.name}: ${a.state}${a.checked ? ` (checked ${a.checked.slice(0, 10)})` : ""}`));
+  lines.push(...ownerStatusTail(later, access));
   if (limited.length) lines.push("  at a usage limit:", ...limited.map((l) => `    session ${l.session}` + (l.until ? ` until ${l.until}` : "")));
   const brief = briefStanding(root, tickets);
   if (brief) {
@@ -9668,7 +9663,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", where, access, mode, later, stalled, inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", where, access, mode, later, stalled, checksOff, inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -11914,17 +11909,37 @@ function unclearParts(root, ticket) {
     const line = raw.trim().replace(/^- \[[ xX]\]\s*/, "");
     if (GUIDE_FIX.has(line) && !seen.has(line)) {
       seen.add(line);
-      found.push(`the guide text "${line}" is still in the ticket. Write ${GUIDE_FIX.get(line)}.`);
+      const part = GUIDE_FIX.get(line).match(/"## ([^"]+)"/)[1];
+      found.push({ what: `guide text in ${part}`, message: `the guide text "${line}" is still in the ticket. Write ${GUIDE_FIX.get(line)}.` });
     }
   }
   if (!seen.has(HOW_TO_TRY_GUIDE) && !partText(body, "How to try it")) {
-    found.push(`"How to try it" is empty. Write a part "## How to try it": a link or a screen name, then numbered steps.`);
+    found.push({ what: "an empty How to try it", message: `"How to try it" is empty. Write a part "## How to try it": a link or a screen name, then numbered steps.` });
   }
   for (const e of readEvidence(root, ticket)) {
-    if (!fs.existsSync(path.join(root, e.path))) found.push(`the proof file ${e.path} is not on the disk. Put the file there, or remove its line from "## Evidence".`);
+    if (!fs.existsSync(path.join(root, e.path))) found.push({ what: `the lost proof file ${e.path}`, message: `the proof file ${e.path} is not on the disk. Put the file there, or remove its line from "## Evidence".` });
   }
   return found;
 }
+
+/** What is missing, said once for each kind: "guide text in Goal, Done when; an empty How to try it". */
+function missingWords(unclear) {
+  const guide = [...new Set(unclear.filter((u) => u.what.startsWith("guide text in ")).map((u) => u.what.slice("guide text in ".length)))];
+  return [...(guide.length ? [`guide text in ${guide.join(", ")}`] : []), ...unclear.filter((u) => !u.what.startsWith("guide text in ")).map((u) => u.what)].join("; ");
+}
+
+/** A move that the ticket check would refuse, while the check is off: one line in the changes
+ *  log, so the user reads it in the report. The caller holds the board lock. */
+function recordCheckOff(root, ticket, missing) {
+  const data = readChanges(root);
+  const behavior = redact(root, `the ticket check was off: ${ticket.title || ticket.id} moved with ${missing}`);
+  data.entries = [{ id: `${ticket.id}-check-off`, kind: "check-off", title: ticket.title, behavior, where: "not live yet", status: "built", date: today(), at: new Date().toISOString(), reported: false, session: "" }, ...data.entries];
+  writeChanges(root, data);
+  return behavior;
+}
+
+/** The moves with the ticket check off since the last report. */
+const checksOffCount = (root) => readChanges(root).entries.filter((e) => e && e.kind === "check-off" && e.reported === false).length;
 
 /** The image and video files that prove a ticket: its evidence, and the artifacts that carry its id. */
 function proofFiles(root, ticket) {
@@ -11950,17 +11965,23 @@ function proofMissing(root, ticket) {
 
 /** The check at the move to in-review or done. A ticket made from this version is refused; an
  *  older ticket gets warnings only. Returns the warnings, or exits with the refusal.
- *  FACTORY_TICKET_CHECK=off turns the owner check off: the test suite sets it, because its
- *  fixtures move tickets that still hold the guide text. */
+ *  FACTORY_TICKET_CHECK=off is for the fixtures of the test suite, which move tickets that still
+ *  hold the guide text. It is no quiet way past the check: a move that the check would refuse
+ *  prints a warning, and the changes log records it for the report. */
 function ownerCheck(root, ticket, status) {
   if (!["in-review", "done"].includes(status) || ticket.status === status) return [];
-  const unclear = process.env.FACTORY_TICKET_CHECK === "off" ? [] : unclearParts(root, ticket);
+  const off = process.env.FACTORY_TICKET_CHECK === "off";
+  const unclear = unclearParts(root, ticket);
   const proof = status === "done" ? proofMissing(root, ticket) : "";
-  const refused = [...(ticket.made ? unclear : []), ...(proof ? [proof] : [])];
+  if (off && ticket.made && unclear.length) {
+    if (proof) fail("ticket-unclear", `${ticket.id} cannot move to ${status}: ${proof} Then run the move again.`, { command: `${FACTORY} show ${ticket.id} --short` });
+    return [`${recordCheckOff(root, ticket, missingWords(unclear))}. The user reads this line in the report.`];
+  }
+  const refused = [...(ticket.made ? unclear.map((u) => u.message) : []), ...(proof ? [proof] : [])];
   if (refused.length) {
     fail("ticket-unclear", `${ticket.id} cannot move to ${status}: ${refused.join(" ")} Then run the move again.`, { command: `${FACTORY} show ${ticket.id} --short` });
   }
-  return ticket.made ? [] : unclear.map((u) => `${ticket.id} is an old ticket, so it moves. ${u}`);
+  return ticket.made || off ? [] : unclear.map((u) => `${ticket.id} is an old ticket, so it moves. ${u.message}`);
 }
 
 // A title in product words says what a person can do. A file name, a code or an id says nothing
@@ -12261,6 +12282,33 @@ function laterList(root, tickets) {
   return [...later, ...parked];
 }
 
+// ─────────────────────────────────────────── the parts of status for the owner
+
+/** The M27 data of status, and its first lines: where we are, a stalled session, moves with
+ *  the ticket check off, and the mode. */
+function ownerStatus(root, tickets) {
+  const where = whereStanding(root, tickets);
+  const stalled = stalledSessions(root, tickets);
+  const checksOff = checksOffCount(root);
+  const mode = goalMode(root);
+  const head = [
+    ...whereLines(where).map((l) => `  ${l}`),
+    ...(stalled.length ? ["  stopped by an error, with work left:", ...stalled.map((s) => `    session ${s.session} (${s.host}): no sign of life for ${s.minutes} min, holds ${s.tickets.join(", ")}`)] : []),
+    ...(checksOff ? [`  moves with the ticket check off since the last report: ${checksOff} - ${FACTORY} changes lists them`] : []),
+    ...(mode === "known" ? ["  mode: known - one review for each milestone, at the milestone check"] : []),
+  ];
+  return { where, access: accessList(root), mode, later: laterList(root, tickets), stalled, checksOff, head };
+}
+
+/** The Later work and the logins, as lines of status. */
+function ownerStatusTail(later, access) {
+  const own = later.filter((l) => l.kind === "later");
+  return [
+    ...(own.length ? [`  later, not for now: ${own.length}`, ...own.map((l) => `    ${l.item.padEnd(6)} ${l.title} - ${l.why}, since ${l.since.slice(0, 10)}`)] : []),
+    ...(access.length ? ["  logins:", ...access.map((a) => `    ${a.name}: ${a.state}${a.checked ? ` (checked ${a.checked.slice(0, 10)})` : ""}`)] : []),
+  ];
+}
+
 // ─────────────────────────────────────────── a session that stopped by an error (F138)
 
 // A session with work in progress and no sign of life for this long, whose last turn did not end
@@ -12302,6 +12350,7 @@ function stalledSessions(root, tickets) {
 // form: no audit, no journey test, no restart check. A milestone does not fold while it fails.
 const CHECK_PART = "Milestone check";
 const DELETE_PART = "Code to delete";
+const NO_TESTS_PART = "No tests";
 const CHECK_LIMIT_MINUTES = 30;
 
 /** The command after "- Tests:" under "## Checks" of the project rules, or "". */
@@ -12319,6 +12368,18 @@ function lastMilestoneCheck(root, milestone) {
   const lines = readSection(root, milestone, CHECK_PART);
   const m = (lines[lines.length - 1] || "").match(/^- (\S+) (passed|failed|timed out):/);
   return m ? { at: m[1], state: m[2] } : null;
+}
+
+/** What the milestone check says to fold and goal done: null when the last check passed. A
+ *  milestone that this version made is refused; an older milestone gets one warning line, so the
+ *  projects with milestones in flight keep working. */
+function checkGate(root, milestone, what) {
+  const check = lastMilestoneCheck(root, milestone);
+  if (check?.state === "passed") return null;
+  const state = check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run";
+  return milestone.made
+    ? { refuse: true, message: `${milestone.id} cannot ${what === "fold" ? "fold" : "close the goal"}: ${state}. Run ${FACTORY} milestone check ${milestone.id}, and fix what it lists.` }
+    : { refuse: false, message: `${milestone.id} is an old milestone, so ${what} goes on, but ${state}. Run it: ${FACTORY} milestone check ${milestone.id}.` };
 }
 
 /** Run a shell command in its own process group, so a time limit stops all of it. */
@@ -12382,7 +12443,16 @@ async function cmdMilestoneCheck(root, positional, flags) {
   if (!Number.isFinite(limit) || limit <= 0) fail("bad-args", "--limit takes the minutes of the time limit, for example --limit 45");
 
   const command = testCommand(root);
-  let tests = { command, state: "none", exitCode: null, durationMs: 0, tail: "" };
+  // A project with no test command writes one, or records why it has none. An older milestone
+  // is not held for it: the brief lines decide.
+  if (flags["no-tests"] !== undefined) {
+    const why = redact(root, oneLine(String(flags["no-tests"]), "the reason").replace(/\s+/g, " ").trim());
+    if (command) fail("bad-args", `the project rules have a test command (${command}). The check runs it: drop --no-tests`);
+    if (!why) fail("bad-args", `say why the project has no tests: ${FACTORY} milestone check ${milestone.id} --no-tests "<why>"`);
+    withBoardLock(root, () => setSection(root, milestone, NO_TESTS_PART, [`- ${today()} ${why}`]));
+  }
+  const noTests = (readSection(root, milestone, NO_TESTS_PART).pop() || "").replace(/^- (\d{4}-\d{2}-\d{2} )?/, "");
+  let tests = { command, state: noTests ? "skipped" : "none", exitCode: null, durationMs: 0, tail: "", ...(noTests ? { reason: noTests } : {}) };
   if (command) {
     // The full suite is a heavy check: it waits its turn with the heavy checks of this machine.
     takeHeavyLock(root, command);
@@ -12391,11 +12461,16 @@ async function cmdMilestoneCheck(root, positional, flags) {
     tests = { command, state: r.timedOut ? "timed out" : r.exitCode === 0 ? "passed" : "failed", exitCode: r.exitCode, durationMs: r.durationMs, tail: r.exitCode === 0 ? "" : r.tail };
   }
   const gaps = briefGaps(root, milestone, readTickets(root));
-  const result = tests.state === "timed out" ? "timed out" : tests.state === "passed" && !gaps.length ? "passed" : "failed";
+  // The suite part holds the check when it failed, or when a milestone of this version has no
+  // test command and no recorded reason.
+  const suiteHolds = tests.state === "failed" || (tests.state === "none" && Boolean(milestone.made));
+  const result = tests.state === "timed out" ? "timed out" : suiteHolds || gaps.length ? "failed" : "passed";
   const mode = goalMode(root);
 
   const stamp = new Date().toISOString();
-  const testWords = command ? `tests ${tests.state} (${command}, exit ${tests.exitCode}, ${Math.round(tests.durationMs / 1000)} s)` : "no test command";
+  const testWords = command
+    ? `tests ${tests.state} (${command}, exit ${tests.exitCode}, ${Math.round(tests.durationMs / 1000)} s)`
+    : noTests ? `no tests: ${noTests}` : "no test command";
   const gapWords = gaps.length ? `${plural(gaps.length, "brief line")} open: ${gaps.map((g) => `${g.line} ${g.why}`).join(", ")}` : "brief lines ok";
   withBoardLock(root, () => {
     const kept = readSection(root, milestone, CHECK_PART).slice(-4);
@@ -12403,11 +12478,12 @@ async function cmdMilestoneCheck(root, positional, flags) {
   });
 
   const lines = [`${milestone.id}  milestone check ${result}`];
-  if (!command) lines.push(`  no test command: write it after "- Tests:" under "## Checks" in ${PROJECT_RULES}, then run the check again`);
+  if (noTests) lines.push(`  no tests, and the reason is recorded: ${noTests}`);
+  else if (!command) lines.push(`  No test command in the project rules. Write it under Checks, or run: ${FACTORY} milestone check ${milestone.id} --no-tests "<why>"`);
   else lines.push(`  ${testWords}`);
   if (tests.state === "timed out") lines.push(`  the tests passed the time limit of ${limit} min: they did not fail. Run again with a longer limit: ${FACTORY} milestone check ${milestone.id} --limit ${limit * 2}`);
   if (tests.state === "failed") {
-    lines.push(`  the tests are red. Fix them. A red test can stay only when it is on the list "## Known red checks" of ${PROJECT_RULES}, and the test command skips it.`);
+    lines.push(`  the tests are red. Fix them. A red test can stay only when the test command of the project skips it and "## Known red checks" of ${PROJECT_RULES} names it. This command does not read that list.`);
     if (tests.tail) lines.push(...tests.tail.split("\n").slice(-15).map((l) => `    ${l}`));
   }
   for (const g of gaps) lines.push(`  ${g.line} ${g.text} - ${g.why}`);
@@ -12420,7 +12496,9 @@ async function cmdMilestoneCheck(root, positional, flags) {
     ? ""
     : `What code can we delete? Look at what ${milestone.id} made old: ${FACTORY} size --waste, and code that no ticket needs. Delete it, then record the answer: ${FACTORY} milestone check ${milestone.id} --answer "<what you deleted, or nothing and why>"`;
   if (ask) lines.push(`  ${ask}`);
-  lines.push(result === "passed" ? `  ${milestone.id} can fold: ${FACTORY} milestone fold ${milestone.id}` : `  ${milestone.id} cannot fold while the check fails.`);
+  lines.push(result === "passed"
+    ? `  ${milestone.id} can fold: ${FACTORY} milestone fold ${milestone.id}`
+    : milestone.made ? `  ${milestone.id} cannot fold while the check fails.` : `  ${milestone.id} is an old milestone: fold goes on with a warning, but fix what the check lists.`);
 
   out(
     {
@@ -14618,12 +14696,12 @@ HELP.ticket.detail +=
   " F132: ticket new writes the parts \"For whom and why\" and \"How to try it\" with guide text, and the line made: <version>. A move to in-review or done refuses a ticket with made: that still has guide text, that has an empty \"How to try it\", or that lists a proof file in \"## Evidence\" that is not on the disk; the error says what to write. A ticket with no made: line moves, with a warning. ticket new warns when the title reads like a file name, a code or an id. F133: proof records the picture that the user wants in proof:. A move to done of a ticket with proof: refuses when no image file (screenshot) or video file (video) of it is in \"## Evidence\" or in .factory/artifacts/ with its id, unless the ticket has a line \"No screen: <why>\". F137: later moves a ticket out of the work of now with its reason (later:, later-why:); next never gives it, goal done does not count it, and a move to in-progress brings it back. now brings it back by hand. status --json lists it in later.";
 HELP.goal.usage += "\nfactory goal proof screenshot|video|none\nfactory goal mode known|steps";
 HELP.goal.detail +=
-  " proof sets the proof request on each open ticket of the goal that has no line \"No screen: <why>\", and ticket new writes it on each new ticket of the goal; none clears it. mode records how the goal builds: steps (the default) or known, one plan with no stop between scopes. In the known mode, next and the move texts say that a normal-risk ticket needs its green checks only, and the one review comes at milestone check. status --json returns mode. The proof request and the mode live in .factory/state/goal.json, and goal done clears them. goal done is also refused while a complete milestone of the goal has a milestone check that failed or timed out.";
-HELP.milestone.usage += '\nfactory milestone check <id> [--limit <minutes>] | --answer "<what code you deleted, or nothing and why>"\nfactory milestone budget <id> <time>|none';
+  " proof sets the proof request on each open ticket of the goal that has no line \"No screen: <why>\", and ticket new writes it on each new ticket of the goal; none clears it. mode records how the goal builds: steps (the default) or known, one plan with no stop between scopes. In the known mode, next and the move texts say that a normal-risk ticket needs its green checks only, and the one review comes at milestone check. status --json returns mode. The proof request and the mode live in .factory/state/goal.json, and goal done clears them. goal done is also refused while a complete milestone of the goal, made by this version (made: in its file), has a milestone check that failed, timed out or did not run; an older milestone gives one warning line.";
+HELP.milestone.usage += '\nfactory milestone check <id> [--limit <minutes>] [--no-tests "<why>"] | --answer "<what code you deleted, or nothing and why>"\nfactory milestone budget <id> <time>|none';
 HELP.milestone.detail +=
-  " check runs the command after \"- Tests:\" under \"## Checks\" of .factory/project.md as a heavy check, with a time limit of 30 minutes (--limit sets it), and lists each line of the brief that the milestone serves with no done ticket, or with no done ticket that has proof. The result is passed, failed or timed out: a run that hits its limit says timed out, not failed. No test command is a failure. The result goes to the part \"## Milestone check\" of the milestone file, and the command exits 1 unless it passed. A red test can stay only on the list of known red checks of the project rules, and the test command skips it. fold refuses until the last check passed. The check asks one time what code can be deleted; --answer records the answer in \"## Code to delete\". In the known mode it holds the one review of the milestone. budget sets the time budget of a scope (4h, 90m, 1.5d): its clock starts at the first ticket in progress (started:), and when the work passes it, next says to record the rest with ticket later and move to the next scope.";
+  " check runs the command after \"- Tests:\" under \"## Checks\" of .factory/project.md as a heavy check, with a time limit of 30 minutes (--limit sets it), and lists each line of the brief that the milestone serves with no done ticket, or with no done ticket that has proof. The result is passed, failed or timed out: a run that hits its limit says timed out, not failed. With no test command, the check says so; a milestone made by this version fails until the project rules have a test command or --no-tests \"<why>\" records the reason in \"## No tests\" of the milestone file, which the output shows each time. An older milestone is not held for it. The result goes to the part \"## Milestone check\" of the milestone file, and the command exits 1 unless it passed. A red test can stay only on the list of known red checks of the project rules, and the test command skips it. milestone new writes made: <version>. fold refuses such a milestone until the last check passed; an older milestone folds with one warning line. The check asks one time what code can be deleted; --answer records the answer in \"## Code to delete\". In the known mode it holds the one review of the milestone. budget sets the time budget of a scope (4h, 90m, 1.5d): its clock starts at the first ticket in progress (started:), and when the work passes it, next says to record the rest with ticket later and move to the next scope.";
 HELP.status.detail +=
-  " M27: status starts with 3 lines: finished or not (with the lines of the brief that work), where to open it (the lines of \"## Where to open it\" in .factory/project.md, \"- <environment>: <url>\"), and what is left, with each expired login. --json returns where: { finished, goal, linesWork, linesTotal, open: [{ env, url }], left, expired }, access: [{ name, state, checked }], mode (steps or known), later: [{ item, title, why, since, kind: later|parked, question, blocker }] and stalled: [{ session, host, since, minutes, tickets }]. A session is stalled when it holds a ticket in progress, has no sign of life for 10 minutes or more, and its last turn did not end with an allowed stop of the stop check, which records each allowed stop. report starts with the same 3 lines.";
+  " M27: status starts with 3 lines: finished or not (with the lines of the brief that work), where to open it (the lines of \"## Where to open it\" in .factory/project.md, \"- <environment>: <url>\"), and what is left, with each expired login. --json returns where: { finished, goal, linesWork, linesTotal, open: [{ env, url }], left, expired }, access: [{ name, state, checked }], mode (steps or known), later: [{ item, title, why, since, kind: later|parked, question, blocker }] and stalled: [{ session, host, since, minutes, tickets }] and checksOff, the moves since the last report that the ticket check let through while it was off; each one is a warning line in the move, a line in the changes log and a warning in the report. A session is stalled when it holds a ticket in progress, has no sign of life for 10 minutes or more, and its last turn did not end with an allowed stop of the stop check, which records each allowed stop. report starts with the same 3 lines.";
 HELP.review.detail += " When the user sends the page, the last line of the output is \"The user sent the page. Read the answers above and continue.\" (not with --json), and .factory/state/answered.json gets { at, kind: plan or questions, title, file, session }. Start the command as a background job of your host with a time limit, never in a detached shell, so the end of the command wakes the session.";
 HELP.questions.detail += " questions --open ends the same way as review: the last line says that the user sent the page, and .factory/state/answered.json gets kind questions.";
 HELP.memory.detail += " supersede and retire also print each open ticket and each open question whose text names the old decision id. Check each one, and cancel or update it. Nothing changes by itself.";

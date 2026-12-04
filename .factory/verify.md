@@ -63,7 +63,7 @@ When a user-facing ticket is done, add or correct its entry.
 ### A ticket that an owner can read cold (F132)
 - Get to it: `./factory ticket new "<title>"`, then `./factory show <id> --short`.
 - Use it: write "## For whom and why" and "## How to try it" over the guide text. The move to in-review or done refuses a new ticket with guide text, an empty "How to try it" or a lost proof file, and says what to write.
-- Traps: a ticket with no `made:` line is old: it moves with a warning. The test suite sets FACTORY_TICKET_CHECK=off for its fixtures.
+- Traps: a ticket with no `made:` line is old: it moves with a warning. The test suite sets FACTORY_TICKET_CHECK=off for its fixtures; a move that the check would refuse then prints a warning, writes a check-off line in the changes log and the report, and counts in `status --json` checksOff.
 
 ### A screenshot or a video when the user asks (F133)
 - Get to it: `./factory ticket proof <id> screenshot|video|none`, or `./factory goal proof ...` after the proof question of grilling.
@@ -78,7 +78,7 @@ When a user-facing ticket is done, add or correct its entry.
 ### The milestone check (F135)
 - Get to it: `./factory milestone check <id>`.
 - Use it: it runs the command after `- Tests:` in `.factory/project.md` and lists the brief lines of the milestone with no done ticket or no proof. `milestone fold` waits until it passes.
-- Traps: no test command is a failure. A run past `--limit` says timed out.
+- Traps: only a milestone with `made:` (from `milestone new` of this version) holds fold and goal done; an older one gives a warning line. With no test command, a new milestone fails until the rules have one or `--no-tests "<why>"` records the reason. A run past `--limit` says timed out.
 
 ### The known mode and the budget of a scope (F136)
 - Get to it: `./factory goal mode known`, `./factory milestone budget <id> 4h`.

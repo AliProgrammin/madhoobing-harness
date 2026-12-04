@@ -782,6 +782,8 @@ function readMilestones(root) {
       // F136: the time budget of the scope, and when its first ticket started.
       budget: String(data.budget || "").trim(),
       started: String(data.started || "").trim(),
+      // F135: the version that made the milestone. The milestone check holds only such a milestone.
+      made: String(data.made || "").trim(),
       body,
     });
   }

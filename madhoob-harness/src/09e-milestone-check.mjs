@@ -5,6 +5,7 @@
 // form: no audit, no journey test, no restart check. A milestone does not fold while it fails.
 const CHECK_PART = "Milestone check";
 const DELETE_PART = "Code to delete";
+const NO_TESTS_PART = "No tests";
 const CHECK_LIMIT_MINUTES = 30;
 
 /** The command after "- Tests:" under "## Checks" of the project rules, or "". */
@@ -22,6 +23,18 @@ function lastMilestoneCheck(root, milestone) {
   const lines = readSection(root, milestone, CHECK_PART);
   const m = (lines[lines.length - 1] || "").match(/^- (\S+) (passed|failed|timed out):/);
   return m ? { at: m[1], state: m[2] } : null;
+}
+
+/** What the milestone check says to fold and goal done: null when the last check passed. A
+ *  milestone that this version made is refused; an older milestone gets one warning line, so the
+ *  projects with milestones in flight keep working. */
+function checkGate(root, milestone, what) {
+  const check = lastMilestoneCheck(root, milestone);
+  if (check?.state === "passed") return null;
+  const state = check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run";
+  return milestone.made
+    ? { refuse: true, message: `${milestone.id} cannot ${what === "fold" ? "fold" : "close the goal"}: ${state}. Run ${FACTORY} milestone check ${milestone.id}, and fix what it lists.` }
+    : { refuse: false, message: `${milestone.id} is an old milestone, so ${what} goes on, but ${state}. Run it: ${FACTORY} milestone check ${milestone.id}.` };
 }
 
 /** Run a shell command in its own process group, so a time limit stops all of it. */
@@ -85,7 +98,16 @@ async function cmdMilestoneCheck(root, positional, flags) {
   if (!Number.isFinite(limit) || limit <= 0) fail("bad-args", "--limit takes the minutes of the time limit, for example --limit 45");
 
   const command = testCommand(root);
-  let tests = { command, state: "none", exitCode: null, durationMs: 0, tail: "" };
+  // A project with no test command writes one, or records why it has none. An older milestone
+  // is not held for it: the brief lines decide.
+  if (flags["no-tests"] !== undefined) {
+    const why = redact(root, oneLine(String(flags["no-tests"]), "the reason").replace(/\s+/g, " ").trim());
+    if (command) fail("bad-args", `the project rules have a test command (${command}). The check runs it: drop --no-tests`);
+    if (!why) fail("bad-args", `say why the project has no tests: ${FACTORY} milestone check ${milestone.id} --no-tests "<why>"`);
+    withBoardLock(root, () => setSection(root, milestone, NO_TESTS_PART, [`- ${today()} ${why}`]));
+  }
+  const noTests = (readSection(root, milestone, NO_TESTS_PART).pop() || "").replace(/^- (\d{4}-\d{2}-\d{2} )?/, "");
+  let tests = { command, state: noTests ? "skipped" : "none", exitCode: null, durationMs: 0, tail: "", ...(noTests ? { reason: noTests } : {}) };
   if (command) {
     // The full suite is a heavy check: it waits its turn with the heavy checks of this machine.
     takeHeavyLock(root, command);
@@ -94,11 +116,16 @@ async function cmdMilestoneCheck(root, positional, flags) {
     tests = { command, state: r.timedOut ? "timed out" : r.exitCode === 0 ? "passed" : "failed", exitCode: r.exitCode, durationMs: r.durationMs, tail: r.exitCode === 0 ? "" : r.tail };
   }
   const gaps = briefGaps(root, milestone, readTickets(root));
-  const result = tests.state === "timed out" ? "timed out" : tests.state === "passed" && !gaps.length ? "passed" : "failed";
+  // The suite part holds the check when it failed, or when a milestone of this version has no
+  // test command and no recorded reason.
+  const suiteHolds = tests.state === "failed" || (tests.state === "none" && Boolean(milestone.made));
+  const result = tests.state === "timed out" ? "timed out" : suiteHolds || gaps.length ? "failed" : "passed";
   const mode = goalMode(root);
 
   const stamp = new Date().toISOString();
-  const testWords = command ? `tests ${tests.state} (${command}, exit ${tests.exitCode}, ${Math.round(tests.durationMs / 1000)} s)` : "no test command";
+  const testWords = command
+    ? `tests ${tests.state} (${command}, exit ${tests.exitCode}, ${Math.round(tests.durationMs / 1000)} s)`
+    : noTests ? `no tests: ${noTests}` : "no test command";
   const gapWords = gaps.length ? `${plural(gaps.length, "brief line")} open: ${gaps.map((g) => `${g.line} ${g.why}`).join(", ")}` : "brief lines ok";
   withBoardLock(root, () => {
     const kept = readSection(root, milestone, CHECK_PART).slice(-4);
@@ -106,11 +133,12 @@ async function cmdMilestoneCheck(root, positional, flags) {
   });
 
   const lines = [`${milestone.id}  milestone check ${result}`];
-  if (!command) lines.push(`  no test command: write it after "- Tests:" under "## Checks" in ${PROJECT_RULES}, then run the check again`);
+  if (noTests) lines.push(`  no tests, and the reason is recorded: ${noTests}`);
+  else if (!command) lines.push(`  No test command in the project rules. Write it under Checks, or run: ${FACTORY} milestone check ${milestone.id} --no-tests "<why>"`);
   else lines.push(`  ${testWords}`);
   if (tests.state === "timed out") lines.push(`  the tests passed the time limit of ${limit} min: they did not fail. Run again with a longer limit: ${FACTORY} milestone check ${milestone.id} --limit ${limit * 2}`);
   if (tests.state === "failed") {
-    lines.push(`  the tests are red. Fix them. A red test can stay only when it is on the list "## Known red checks" of ${PROJECT_RULES}, and the test command skips it.`);
+    lines.push(`  the tests are red. Fix them. A red test can stay only when the test command of the project skips it and "## Known red checks" of ${PROJECT_RULES} names it. This command does not read that list.`);
     if (tests.tail) lines.push(...tests.tail.split("\n").slice(-15).map((l) => `    ${l}`));
   }
   for (const g of gaps) lines.push(`  ${g.line} ${g.text} - ${g.why}`);
@@ -123,7 +151,9 @@ async function cmdMilestoneCheck(root, positional, flags) {
     ? ""
     : `What code can we delete? Look at what ${milestone.id} made old: ${FACTORY} size --waste, and code that no ticket needs. Delete it, then record the answer: ${FACTORY} milestone check ${milestone.id} --answer "<what you deleted, or nothing and why>"`;
   if (ask) lines.push(`  ${ask}`);
-  lines.push(result === "passed" ? `  ${milestone.id} can fold: ${FACTORY} milestone fold ${milestone.id}` : `  ${milestone.id} cannot fold while the check fails.`);
+  lines.push(result === "passed"
+    ? `  ${milestone.id} can fold: ${FACTORY} milestone fold ${milestone.id}`
+    : milestone.made ? `  ${milestone.id} cannot fold while the check fails.` : `  ${milestone.id} is an old milestone: fold goes on with a warning, but fix what the check lists.`);
 
   out(
     {

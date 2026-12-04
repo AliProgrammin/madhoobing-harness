@@ -42,6 +42,9 @@ function climb(target = "  command: node score.mjs\n  threshold: 0.9\n") {
     const base = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "target-golden-")), "app");
     assert.equal(json(["create", base]).code, 0);
     const rel = json(["milestone", "new", "Climb"], { cwd: base }).data.path;
+    // F135: a milestone of this version holds goal done until its check passes. These tests are
+    // about the target, so the milestone is from before that version.
+    fs.writeFileSync(path.join(base, rel), fs.readFileSync(path.join(base, rel), "utf8").replace(/^made: .*\n/m, ""));
     fs.writeFileSync(path.join(base, "score.mjs"), 'import fs from "node:fs";\nconsole.log("building...");\nconsole.log(fs.readFileSync("score.json", "utf8").trim());\n');
     const gg = (...a) => execFileSync("git", a, { cwd: base, stdio: "pipe", encoding: "utf8" });
     gg("init", "-q", "-b", "main");
