@@ -217,6 +217,10 @@ Each answer changes the board:
   reason. The output names each ticket that it blocks: cancel or change each one. A ticket
   with work stays, and `next` tells you one time: finish it without that step, or cancel it. A new
   wait on it shows the old answer. Do not ask the same thing again.
+- Text that is not a button is the user's own words. The wait closes, and `next` tells you one
+  time: do only what the words clearly allow. For `money`, `no-undo` and `limit`, own words do
+  not approve the step: ask again with the words quoted.
+- A note of the user goes with the answer to the ticket and to `./factory changes`. Read it.
 - Not yet parks the ticket: no card, `next` skips it, and `goal done` and the stop hook do not
   count it. `status --json` lists it under `parked`. `./factory ticket unpark <id>` (or
   `./factory ask --unpark <n>`) brings the card back when the user asks.
