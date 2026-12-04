@@ -136,6 +136,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D215 2026-12-02 - User went to sleep on 2026-12-02: decide yourself for the rest of this session
 - D216 2026-12-02 - The review tool runs from a stable copy, never from its working folder [rule]
 - D217 2026-12-03 - The projects column is reversed: the dashboard and the old workspace layout are back
+- D218 2026-12-04 - Questions go to one page for each project in Interrogator, and only for 7 reasons
 
 ## Entries
 
@@ -835,6 +836,10 @@ Supersedes: D212
 On 2026-12-03 the user did not like the projects column and said to reverse the UI and keep the other features. Commit 5235614 reverts 3423e20, f7faabb and d54b40c. The notification (F116), harness versions 73 to 78 and Interrogator stay. The 2 lines of the app in the herdr config are removed. Do not bring the column back without a new mock that the user approves.
 
 Supersedes: D214
+
+### D218 - 2026-12-04 - Questions go to one page for each project in Interrogator, and only for 7 reasons
+
+User answers of 2026-12-04 on the plan questions-in-interrogator.md. An agent can ask only for: money, access, no undo, other people, product direction, the look, a stated limit or rule. All other doubts: decide, record, continue. The agent checks with its tools first and asks all questions in one batch, so that it works as long as possible with no interruption. One banner comes when the agent has no more work that needs no answer. The dashboard shows a count on each project card in place of the Needs you list. The 140 old waits go through the gate. A card with a default takes the default after 3 days. Go: build and continue. My assumption: the default of a card is the safe path, it spends no money and deletes nothing.
 
 # Try it yourself
 
