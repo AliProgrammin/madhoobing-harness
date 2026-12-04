@@ -5,7 +5,7 @@ milestone: M24
 blocked-by: []
 waiting-on:
 owner: agent
-session:
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 tried:
 context:
 ---
@@ -42,3 +42,8 @@ Code that an agent writes passes a quality lint before a person reviews it. The 
   -  M madhoobing-harness-ui/test/editor-agents.test.ts
   - ?? madhoobing-harness-ui/PRODUCT.md
   - ?? madhoobing-harness-ui/scripts/_open.mjs
+
+## Commits
+
+- e1aa4aa F125: ship the skills install-anti-slop and migrate-oxlint-config with no change, and the new skill lint-practices
+- c3b000a F125: lint pilot in the harness repository - oxlint with the anti-slop rules and a baseline

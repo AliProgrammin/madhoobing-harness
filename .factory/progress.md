@@ -2,6 +2,9 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-04 16:05 - goal done
+Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: Questions go to one page for each project in Interrogator, only for 7 reasons, and the Needs you list left the dashboard. Harness version 82 in 10 projects, the app installed, 140 old waits through the gate.
+
 ## 2026-12-04 16:05
 You asked for: Remove the Needs you list. Agents ask their questions in Interrogator, a question does not stop other work, and only decisions that truly need you reach you
 - An agent can ask only with one of 7 reasons, and each project has one question page of cards in Interrogator

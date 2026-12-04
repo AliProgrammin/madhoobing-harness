@@ -138,6 +138,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D217 2026-12-03 - The projects column is reversed: the dashboard and the old workspace layout are back
 - D218 2026-12-04 - Questions go to one page for each project in Interrogator, and only for 7 reasons
 - D219 2026-12-04 - The 140 old waits went through the gate on 2026-12-04: 64 cards, 76 closed
+- D220 2026-12-04 - The lint pilot ends with its default: the lint stays in the harness repository only, with no rule changed
 
 ## Entries
 
@@ -845,6 +846,10 @@ User answers of 2026-12-04 on the plan questions-in-interrogator.md. An agent ca
 ### D219 - 2026-12-04 - The 140 old waits went through the gate on 2026-12-04: 64 cards, 76 closed
 
 The list is .factory/artifacts/C048/old-waits.md, with the command to open a closed question again. In orlan-claude, the tickets whose duplicate wait was closed are blocked by the ticket of their card (C029, F127, F170, B071), and the Finance tickets C013 and F069 to F072 belong to the user (their D067). From harness version 81, a ticket whose card took its default after 3 days goes to the user, so next gives it to no agent. The review tool has GitHub Actions turned off in the private repository AliProgrammin/interrogator.
+
+### D220 - 2026-12-04 - The lint pilot ends with its default: the lint stays in the harness repository only, with no rule changed
+
+The old question on the lint rule set was closed on 2026-12-04 as a choice that the agent can decide. The pilot record is .factory/artifacts/F125/lint-baseline.md: 0.4 seconds for a ticket, and most of the 115 findings are style for this code base. The lint skills stay in all projects. A project turns the lint on when its own agent or the user wants it.
 
 # Try it yourself
 
