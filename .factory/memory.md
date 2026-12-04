@@ -143,6 +143,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D222 2026-12-04 - The harness-dream skill: the user starts it, readers use the Sonnet model, and it only proposes
 - D223 2026-12-04 - A card reference travels with the answer, and an open question page does not change
 - D224 2026-12-04 - Dream run 1 approved: clear tickets, proof on request, where are we, a small milestone check, a known-scope mode
+- D225 2026-12-04 - Start a review page as a tracked background job, so the session wakes when the user sends it [correction]
 
 ## Entries
 
@@ -870,6 +871,12 @@ Two independent checks on 2026-12-04 found that matching an answer to a card by 
 ### D224 - 2026-12-04 - Dream run 1 approved: clear tickets, proof on request, where are we, a small milestone check, a known-scope mode
 
 The user approved the plan dream-2026-12-04.md on 2026-12-04. Build: a ticket with for whom and why and how to try it, a screenshot or a video on request (the agent asks if it is for one feature or the full goal, and recommends one), 3 first lines in each status and report, the milestone check in its smaller form (the full suite and the lines of the brief), and a mode for a known scope, then a second run of the bake-off brief. From the user's notes: a Later list before To do with a check that old work is still wanted, a session that stopped by an error shows in the app with a Continue button, and an expired login shows before the user leaves. Focus: speed and quality, and the user's attention is scarce. Next step: build and continue.
+
+### D225 - 2026-12-04 - Start a review page as a tracked background job, so the session wakes when the user sends it
+
+Type: correction
+
+On 2026-12-04 the user had to type 'i finished the plan' 3 times. The cause: the agent started ./factory review in a detached subshell, so the host did not wake the session when the command ended. Start ./factory review and ./factory questions --open with the background option of the host (run_in_background in Claude Code) and a timeout, never with a detached subshell. Then the end of the command wakes the session, and the agent reads the answers with no word from the user.
 
 # Try it yourself
 
