@@ -35,7 +35,7 @@ export function watch(id: string, root: string): void {
       const [first, second] = relative.split(path.sep)
       if (!inputs.has(first)) return true
       if (first === 'tickets' && !!second && archiveTicketDirs.has(second)) return true
-      return first === 'state' && !!second && !['browser.url', 'limited', 'review.json', 'ready.json', 'questions.json'].includes(second)
+      return first === 'state' && !!second && !['browser.url', 'limited', 'review.json', 'ready.json'].includes(second) && !second.startsWith('questions')
     },
     usePolling: true,
     interval: 500,
@@ -67,11 +67,15 @@ export function watch(id: string, root: string): void {
   })
   archiveClosers.set(id, closers)
   // A handoff opens the browser; it does not change the board. A plan review that opens or
-  // ends does, and so does a feature that becomes ready to try or a recorded question: each
-  // is a row in Needs you.
-  const rows = ['review.json', 'ready.json', 'questions.json'].map((f) => path.resolve(factory, 'state', f))
+  // ends does, and so does a feature that becomes ready to try, and each state file of the
+  // questions (the count and the ready state of the question page): each is a chip on the
+  // card of the project.
+  const rows = ['review.json', 'ready.json'].map((f) => path.resolve(factory, 'state', f))
+  const stateDir = path.resolve(factory, 'state')
   w.on('all', (_event, changed) => {
-    if (String(changed).includes(`${path.sep}state${path.sep}`) && !rows.includes(path.resolve(changed))) return
+    const full = path.resolve(String(changed))
+    const inState = path.dirname(full) === stateDir
+    if (String(changed).includes(`${path.sep}state${path.sep}`) && !(inState && (rows.includes(full) || path.basename(full).startsWith('questions')))) return
     ping()
   })
   watchers.set(id, w)

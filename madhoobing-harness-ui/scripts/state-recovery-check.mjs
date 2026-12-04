@@ -62,10 +62,14 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(base)
-  await page.locator('.attn-title', { hasText: 'Review from the current board' }).waitFor()
+  // The card of the project counts what waits on you; its open drawer names the tickets.
+  const waits = page.locator('.lane-need .need-pill', { hasText: '1 awaiting you' })
+  await waits.waitFor()
+  await page.click('.lane-head')
+  await page.locator('.lane-drawer .tkt', { hasText: 'Review from the current board' }).waitFor()
   await page.screenshot({ path: path.join(shots, 'B029-current-attention.png'), animations: 'disabled' })
   await fs.rename(review, done)
-  await page.locator('.attn-card').waitFor({ state: 'hidden' })
+  await waits.waitFor({ state: 'hidden' })
   await page.evaluate(() => {
     window.recoveries = 0
     window.harness.on('connection:restored', () => { window.recoveries += 1 })
@@ -73,7 +77,8 @@ try {
   await page.evaluate(() => window.probeSocket.close())
   await fs.writeFile(review, ticket('Review created while disconnected'))
   await fs.rm(done)
-  await page.locator('.attn-title', { hasText: 'Review created while disconnected' }).waitFor({ timeout: 20000 })
+  await page.locator('.lane-drawer .tkt', { hasText: 'Review created while disconnected' }).waitFor({ timeout: 20000 })
+  await waits.waitFor()
   assert.equal(await page.evaluate(() => window.recoveries), 1)
   assert.deepEqual(errors, [])
   await page.screenshot({ path: path.join(shots, 'B029-reconnected-attention.png'), animations: 'disabled' })

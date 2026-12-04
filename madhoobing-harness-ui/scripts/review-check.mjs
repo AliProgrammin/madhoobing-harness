@@ -1,6 +1,7 @@
-// The review queue, on both surfaces. The dashboard box has to stay a fixed height with a
-// scrolling list, and an in-review ticket has to be approvable from inside the project -
-// which means the CLI actually moved the file, not that a card disappeared from the UI.
+// The review queue, on both surfaces. The dashboard has no list of lines: the card of the
+// project says how many wait on you, and Projects stays on screen. An in-review ticket has
+// to be approvable from inside the project - which means the CLI actually moved the file,
+// not that a card disappeared from the UI.
 import { _electron as electron } from 'playwright'
 import { promises as fs } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -12,7 +13,7 @@ const ud = await fs.mkdtemp(path.join(os.tmpdir(), 'rv-ud-'))
 const project = await fs.mkdtemp(path.join(os.tmpdir(), 'rv-pj-'))
 const name = path.basename(project)
 
-// A real harness project, with a queue deep enough that the box has to scroll.
+// A real harness project, with a deep queue.
 execFileSync('node', [path.join(ROOT, 'resources/harness/bin/factory.mjs'), 'init', project], { stdio: 'ignore' })
 // A ticket in review waits on the user only with the review gates on.
 await fs.mkdir(path.join(project, '.claude/skills/review-gates'), { recursive: true })
@@ -35,20 +36,15 @@ const check = (n, pass, d = '') => { results.push(pass); console.log(`${pass ? '
 const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
 const page = await app.firstWindow()
 await page.waitForSelector('.lane', { timeout: 15000 })
-await page.waitForSelector('.box-attn .attn-card', { timeout: 15000 })
+const pill = page.locator('.lane-need .need-pill', { hasText: 'awaiting you' })
+await pill.waitFor({ timeout: 15000 })
 await page.waitForTimeout(600)
 
-// ── the dashboard box is capped, and the list inside it scrolls ─────────────
-const box = page.locator('.box-attn')
-const list = page.locator('.box-attn .box-in')
-const boxH = await box.evaluate((el) => el.getBoundingClientRect().height)
-const listed = await page.locator('.box-attn .attn-card').count()
-const sizes = await list.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }))
-check('every waiting ticket is in the queue', listed === ids.length, `${listed} of ${ids.length}`)
-check('the box is capped', boxH <= 300, `${Math.round(boxH)}px tall`)
-check('and the list scrolls inside it', sizes.scroll > sizes.client, `${sizes.scroll} > ${sizes.client}`)
-check('the header count is still visible', await page.locator('.box-attn .box-head .count').isVisible())
-// Nothing under it may be pushed off the window.
+// ── the dashboard: a count on the card, and no list of lines ────────────────
+check('the dashboard has no Needs you list', (await page.locator('.box-attn, .dash .attn-card').count()) === 0)
+check('the card counts every waiting ticket', (await pill.innerText()).trim() === `${ids.length} awaiting you`, (await pill.innerText()).trim())
+check('the stat counts the project', /^1/.test(await page.locator('.stat', { hasText: 'Waiting on you' }).locator('.stat-v').innerText()))
+// Nothing may push Projects off the window.
 const projBottom = await page.locator('.box-proj').evaluate((el) => el.getBoundingClientRect().bottom)
 check('Projects still fits on screen', projBottom <= (await page.evaluate(() => window.innerHeight)) + 1)
 await page.screenshot({ path: '../.factory/artifacts/e2e/26-review-dash.png' })
@@ -87,8 +83,10 @@ check('and the board caught up', (await col.locator('.card').count()) === ids.le
 check('so did the header count', (await page.locator('.tabs .chip-live:has-text("needs you")').innerText()).trim() === `needs you ${ids.length - 1}`)
 await page.screenshot({ path: '../.factory/artifacts/e2e/28-review-approved.png' })
 
-await app.close().catch(() => {})
-try { execFileSync('pkill', ['-9', '-f', path.join(ROOT, 'node_modules/electron/dist')], { stdio: 'ignore' }) } catch {}
+// Stop this run's own app by its pid, never by a name.
+const proc = app.process()
+await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 3000))])
+try { if (proc?.pid) process.kill(proc.pid, 'SIGKILL') } catch { /* already gone */ }
 await stopSession(project)
 await fs.rm(ud, { recursive: true, force: true })
 await fs.rm(project, { recursive: true, force: true })

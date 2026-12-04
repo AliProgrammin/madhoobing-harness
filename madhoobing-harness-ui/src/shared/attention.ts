@@ -1,6 +1,27 @@
-import type { Attention, Project, ProjectState } from './types.js'
+import type { Attention, Project, ProjectState, Questions } from './types.js'
 
-/** The board and attention list describe the same project snapshot. */
+/** The question count of one project. */
+export interface QuestionCount extends Questions {
+  count: number
+  /** The CLI is from before the question page: the count is its recorded waits. */
+  old: boolean
+}
+
+/** The question count of a project. A CLI from before the question page has no
+ *  `questions`: each of its `waiting` entries counts as an old question, so the project keeps
+ *  its signal until its harness is updated. */
+export function questionsOf(state: ProjectState | undefined): QuestionCount {
+  if (state?.questions) return { ...state.questions, count: state.questions.open, old: false }
+  return { open: 0, page: null, ready: false, readyAt: null, topics: [], count: state?.waiting?.length ?? 0, old: true }
+}
+
+/** "3 questions", "1 question", or "2 old questions" for a CLI from before the question page. */
+export function questionLabel(q: Pick<QuestionCount, 'count' | 'old'>): string {
+  return `${q.count} ${q.old ? 'old ' : ''}question${q.count === 1 ? '' : 's'}`
+}
+
+/** The board and attention list describe the same project snapshot. The questions of a
+ *  project are one row with a count, never one row for each question. */
 export function attentionOf(projects: Project[], states: Record<string, ProjectState>): Attention[] {
   const out: Attention[] = []
   for (const p of projects) {
@@ -26,12 +47,10 @@ export function attentionOf(projects: Project[], states: Record<string, ProjectS
       out.push({ id: `${p.id}:ready:${r.feature}:${r.at}`, projectId: p.id, kind: 'ready', title: `Ready to try: ${r.feature}`,
         meta: r.getTo ? `${p.name} · ${r.getTo}` : p.name, ticket: null, url: r.url ?? undefined, seenKey: `${r.feature}\n${r.at}` })
     }
-    for (const w of state.waiting ?? []) {
-      const at = w.on.lastIndexOf(' - default: ')
-      out.push({ id: `${p.id}:wait:${w.item}`, projectId: p.id, kind: 'question',
-        title: at < 0 ? w.on : w.on.slice(0, at), default: at < 0 ? undefined : w.on.slice(at + 12),
-        meta: `${p.name} · ${w.item}`, ticket: /^Q\d+$/.test(w.item) ? null : w.item,
-        ...(w.since ? { since: w.since } : {}) })
+    const q = questionsOf(state)
+    if (q.count > 0) {
+      out.push({ id: `${p.id}:questions`, projectId: p.id, kind: 'question', title: questionLabel(q), meta: p.name, ticket: null,
+        count: q.count, old: q.old, ready: q.ready, ...(q.page ? { plan: q.page } : {}), ...(q.readyAt ? { since: q.readyAt } : {}) })
     }
     // With the review gates off, a ticket in review is the agent's work, not the user's.
     if (!state.gates) continue
@@ -43,8 +62,9 @@ export function attentionOf(projects: Project[], states: Record<string, ProjectS
   return out
 }
 
-/** The rows of one project that wait on the user: a ready feature is news, and a plan
- *  review has its own label. */
+/** The rows of one project that wait on the user apart from its questions and its plan
+ *  review, which each have their own label: an agent that waits in its terminal, and a
+ *  ticket in review with the review gates on. A ready feature is news, not a wait. */
 export function waitsOnYou(project: Project, state: ProjectState | undefined): number {
-  return state ? attentionOf([project], { [project.id]: state }).filter((a) => a.kind !== 'ready' && a.kind !== 'plan').length : 0
+  return state ? attentionOf([project], { [project.id]: state }).filter((a) => a.kind === 'blocked' || a.kind === 'review').length : 0
 }

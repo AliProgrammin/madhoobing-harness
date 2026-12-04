@@ -33,7 +33,9 @@ The harness itself ships inside the app, so creating a project needs nothing els
 ## Using it
 
 **Dashboard.** Every project as a lane: its board as one bar, its agent state, and what
-needs you. Table and one-board views sit behind the same toggle. A plan or an explanation
+needs you. The count of open questions ("3 questions") opens the question page of the
+project in the Review tab. It takes the accent color when the agent has no more work that
+it can do with no answer. Table and one-board views sit behind the same toggle. A plan or an explanation
 that an agent opens for review (Plannotator) shows in the browser panel of its project.
 
 **A project** opens four panels and a terminal:

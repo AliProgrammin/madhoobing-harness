@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { askOf, ageText, bundle, decide, noteOf, workLine } from '../src/shared/notify'
+import { askOf, ageText, bundle, decide, noteOf, topicLines, workLine } from '../src/shared/notify'
 import { attentionOf } from '../src/shared/attention'
 import type { Host } from '../src/core/host'
 import { nodeHost } from './host'
-import type { Pane, Project, ProjectState, Ticket, WaitNote } from '../src/shared/types'
+import type { Pane, Project, ProjectState, Questions, Ticket, WaitNote } from '../src/shared/types'
 
 const project = { id: 'p', name: 'Lunch', path: '/tmp/lunch' } as Project
 const ticket = (id: string, status: Ticket['status'], title = `Ticket ${id}`): Ticket =>
@@ -14,17 +14,23 @@ const state = (extra: Partial<ProjectState> = {}): ProjectState =>
   ({ id: 'p', agent: 'idle', panes: [], tickets: [ticket('F001', 'in-progress', 'The order form')], gates: false, next: null, ...extra }) as unknown as ProjectState
 
 const question = { item: 'Q3', on: 'Install the app? - default: I wait', since: '2026-12-02T09:00:00.000Z' }
+const page = (extra: Partial<Questions> = {}): Questions => ({
+  open: 3, page: '.factory/plans/questions.md', ready: false, readyAt: null,
+  topics: ['The logo of the order form', 'The price of the lunch box', 'The host of the app'], ...extra,
+})
+const READY = '2026-12-04T10:00:00.000Z'
+const blocked = state({ agent: 'blocked', panes: [pane('1', 'blocked', 'Allow the push?')] })
 const run = (s: ProjectState, seen: string[] | null, over: { viewing?: string | null; finished?: boolean } = {}) =>
   decide({ project, state: s, seen: seen && new Set(seen), viewing: over.viewing ?? null, finished: over.finished ?? false })
 
 describe('which waits get a notification', () => {
   it('shows nothing at the first look at a project, and remembers what waits', () => {
-    const r = run(state({ waiting: [question] }), null)
+    const r = run(blocked, null)
     expect(r.notes).toEqual([])
-    expect([...r.seen]).toEqual(['p:wait:Q3'])
+    expect([...r.seen]).toEqual(['p:blocked'])
   })
 
-  it('shows one notification for a new question, a ticket wait, a plan review, an agent that waits, and a ticket in review', () => {
+  it('shows one notification for a plan review, an agent that waits, and a ticket in review', () => {
     const s = state({
       gates: true,
       agent: 'blocked',
@@ -32,43 +38,38 @@ describe('which waits get a notification', () => {
       tickets: [ticket('F001', 'in-progress'), ticket('F002', 'in-review')],
       review: { url: '', title: 'The checkout plan', plan: '.factory/plans/checkout.md' },
       waiting: [question, { item: 'F001', on: 'Which logo?' }],
+      questions: page(),
     })
     expect(run(s, []).notes.map((n) => [n.kind, n.id])).toEqual([
       ['blocked', 'p:blocked'],
       ['plan', 'p:plan'],
-      ['question', 'p:wait:Q3'],
-      ['question', 'p:wait:F001'],
       ['review', 'p:F002'],
     ])
   })
 
   it('never shows a second notification for the same wait', () => {
-    const s = state({ waiting: [question] })
-    const first = run(s, [])
+    const first = run(blocked, [])
     expect(first.notes).toHaveLength(1)
-    expect(run(s, [...first.seen]).notes).toEqual([])
+    expect(run(blocked, [...first.seen]).notes).toEqual([])
   })
 
   it('a wait that ended and starts again is a new wait', () => {
-    const waits = state({ agent: 'blocked', panes: [pane('1', 'blocked')] })
-    const first = run(waits, [])
+    const first = run(blocked, [])
     const gone = run(state(), [...first.seen])
     expect(gone.notes).toEqual([])
     expect([...gone.seen]).toEqual([])
-    expect(run(waits, [...gone.seen]).notes.map((n) => n.id)).toEqual(['p:blocked'])
+    expect(run(blocked, [...gone.seen]).notes.map((n) => n.id)).toEqual(['p:blocked'])
   })
 
   it('shows nothing for the project that the user looks at, now or after the user leaves', () => {
-    const s = state({ waiting: [question] })
-    const there = run(s, [], { viewing: 'p' })
+    const there = run(blocked, [], { viewing: 'p' })
     expect(there.notes).toEqual([])
-    expect(run(s, [...there.seen], { viewing: null }).notes).toEqual([])
+    expect(run(blocked, [...there.seen], { viewing: null }).notes).toEqual([])
   })
 
   it('shows the wait when the user looks at a different project or the window is not in front', () => {
-    const s = state({ waiting: [question] })
-    expect(run(s, [], { viewing: 'other' }).notes).toHaveLength(1)
-    expect(run(s, [], { viewing: null }).notes).toHaveLength(1)
+    expect(run(blocked, [], { viewing: 'other' }).notes).toHaveLength(1)
+    expect(run(blocked, [], { viewing: null }).notes).toHaveLength(1)
   })
 
   it('a ready feature and a finished agent show nothing by default', () => {
@@ -87,16 +88,76 @@ describe('which waits get a notification', () => {
   })
 })
 
+describe('the banner of the question page', () => {
+  it('gives no banner for a single recorded question', () => {
+    // A CLI from before the question page: each wait was one banner before.
+    expect(run(state({ waiting: [question] }), []).notes).toEqual([])
+    // A new question on the page while the agent continues with other work.
+    expect(run(state({ waiting: [question], questions: page({ open: 1, topics: ['Install the app?'] }) }), []).notes).toEqual([])
+  })
+
+  it('gives one banner when the page goes from not ready to ready', () => {
+    const working = run(state({ questions: page() }), [])
+    expect(working.notes).toEqual([])
+    const ready = run(state({ questions: page({ ready: true, readyAt: READY }) }), [...working.seen])
+    expect(ready.notes).toEqual([{
+      id: `p:questions:ready:${READY}`, projectId: 'p', kind: 'question', plan: '.factory/plans/questions.md',
+      project: 'Lunch: 3 questions wait for you', work: '',
+      question: '- The logo of the order form\n- The price of the lunch box\n- The host of the app',
+    }])
+  })
+
+  it('the same ready state gives no second banner, also when a question is added to it', () => {
+    const first = run(state({ questions: page({ ready: true, readyAt: READY }) }), [])
+    expect(first.notes).toHaveLength(1)
+    expect(run(state({ questions: page({ ready: true, readyAt: READY }) }), [...first.seen]).notes).toEqual([])
+    expect(run(state({ questions: page({ open: 4, ready: true, readyAt: READY }) }), [...first.seen]).notes).toEqual([])
+  })
+
+  it('ready, then not ready, then ready again later, is a new banner', () => {
+    const first = run(state({ questions: page({ ready: true, readyAt: READY }) }), [])
+    const working = run(state({ questions: page() }), [...first.seen])
+    expect(working.notes).toEqual([])
+    const later = '2026-12-04T12:00:00.000Z'
+    expect(run(state({ questions: page({ ready: true, readyAt: later }) }), [...working.seen]).notes.map((n) => n.id))
+      .toEqual([`p:questions:ready:${later}`])
+  })
+
+  it('a new ready time that the app did not see go false is a new banner too', () => {
+    const first = run(state({ questions: page({ ready: true, readyAt: READY }) }), [])
+    expect(run(state({ questions: page({ ready: true, readyAt: '2026-12-05T08:00:00.000Z' }) }), [...first.seen]).notes).toHaveLength(1)
+  })
+
+  it('a ready page with no open question gives no banner', () => {
+    expect(run(state({ questions: page({ open: 0, topics: [], ready: true, readyAt: READY }) }), []).notes).toEqual([])
+  })
+
+  it('gives no banner for the project that the user looks at', () => {
+    expect(run(state({ questions: page({ ready: true, readyAt: READY }) }), [], { viewing: 'p' }).notes).toEqual([])
+  })
+
+  it('lists at most 4 topics, each cut to 60 characters, then the count of the rest', () => {
+    const topics = ['A'.repeat(80), 'Two', 'Three', 'Four', 'Five', 'Six']
+    expect(topicLines(topics)).toBe(`- ${'A'.repeat(59)}…\n- Two\n- Three\n- Four\nand 2 more`)
+    expect(topicLines(['One'])).toBe('- One')
+    const n = run(state({ questions: page({ open: 1, topics: ['One'], ready: true, readyAt: READY }) }), []).notes[0]
+    expect(n.project).toBe('Lunch: 1 question waits for you')
+  })
+
+  it('stays its own banner next to other new waits, which still become one', () => {
+    const s = state({ gates: true, agent: 'blocked', panes: [pane('1', 'blocked', 'Allow the push?')],
+      tickets: [ticket('F002', 'in-review', 'The logo')], questions: page({ ready: true, readyAt: READY }) })
+    const notes = bundle(project, run(s, []).notes)
+    expect(notes.map((n) => [n.kind, n.project])).toEqual([
+      ['blocked', 'Lunch: 2 things wait for you'],
+      ['question', 'Lunch: 3 questions wait for you'],
+    ])
+    expect(notes[0].question).toBe('- Allow the push?\n- The logo')
+  })
+})
+
 describe('the text of the notification', () => {
   const note = (s: ProjectState, id: string): WaitNote => run(s, []).notes.find((n) => n.id === id)!
-
-  it('says what the project needs, the question, and what occurs with no answer', () => {
-    const n = note(state({ waiting: [question] }), 'p:wait:Q3')
-    expect(n).toEqual({
-      id: 'p:wait:Q3', projectId: 'p', kind: 'question',
-      project: 'Lunch: needs your answer', work: '', question: 'Install the app?\nWith no answer: I wait',
-    })
-  })
 
   it('starts a long text at its question', () => {
     const long = `${'The sign-in needs two registrations from the IT team. '.repeat(3)}Can you ask them? Or give me a contact.`
@@ -105,15 +166,15 @@ describe('the text of the notification', () => {
   })
 
   it('makes one notification of 2 or more new waits of a project', () => {
-    const s = state({ tickets: [ticket('F009', 'todo', 'The logo')], waiting: [question, { item: 'F009', on: 'Which logo?' }] })
+    const s = state({ gates: true, agent: 'blocked', panes: [pane('1', 'blocked', 'Allow the push?')], tickets: [ticket('F009', 'in-review', 'The logo')] })
     const one = bundle(project, run(s, []).notes)
-    expect(one).toEqual([{ id: 'p:wait:Q3', projectId: 'p', kind: 'question', project: 'Lunch: 2 things wait for you', work: '', question: '- Install the app?\n- The logo' }])
-    expect(bundle(project, run(state({ waiting: [question] }), []).notes)).toHaveLength(1)
+    expect(one).toEqual([{ id: 'p:blocked', projectId: 'p', kind: 'blocked', project: 'Lunch: 2 things wait for you', work: '', question: '- Allow the push?\n- The logo' }])
+    expect(bundle(project, run(blocked, []).notes)).toHaveLength(1)
   })
 
-  it('names the ticket that waits, not a different ticket in progress', () => {
-    const s = state({ tickets: [ticket('F001', 'in-progress'), ticket('F009', 'todo', 'The logo')], waiting: [{ item: 'F009', on: 'Which logo?' }] })
-    expect(note(s, 'p:wait:F009').work).toBe('The logo')
+  it('names the ticket in review, not a different ticket in progress', () => {
+    const s = state({ gates: true, tickets: [ticket('F001', 'in-progress'), ticket('F009', 'in-review', 'The logo')] })
+    expect(note(s, 'p:F009').work).toBe('The logo')
   })
 
   it('carries the plan of a plan review, and its title is the question', () => {
@@ -126,6 +187,7 @@ describe('the text of the notification', () => {
   it('says what the agent asks when an agent waits in its terminal', () => {
     const n = note(state({ agent: 'blocked', panes: [pane('1', 'blocked', 'Allow\nthe   push?')] }), 'p:blocked')
     expect(n.question).toBe('Allow the push?')
+    expect(n.project).toBe('Lunch: an agent stopped and waits for you')
   })
 
   it('the topic is empty when the wait names no ticket: a count of tickets says nothing', () => {
@@ -133,7 +195,7 @@ describe('the text of the notification', () => {
   })
 
   it('cuts a long question to one line of 200 characters', () => {
-    const s = state({ waiting: [{ item: 'Q1', on: 'word '.repeat(100) }] })
+    const s = state({ agent: 'blocked', panes: [pane('1', 'blocked', 'word '.repeat(100))] })
     const row = attentionOf([project], { p: s })[0]
     const q = noteOf(project, s, row).question
     expect(q.length).toBeLessThanOrEqual(200)
@@ -161,12 +223,11 @@ describe('the age of a wait', () => {
     expect(ageText(start, after(-5 * MIN))).toBe('waiting less than 1 min')
   })
 
-  it('each row of the attention list carries the start time of its wait', () => {
-    const s = state({ review: { url: '', title: 'Plan', startedAt: start }, waiting: [question, { item: 'F001', on: 'Which logo?' }] })
+  it('a plan review carries its start time, and the question row the time the page became ready', () => {
+    const s = state({ review: { url: '', title: 'Plan', startedAt: start }, questions: page({ ready: true, readyAt: READY }) })
     expect(attentionOf([project], { p: s }).map((a) => [a.id, a.since])).toEqual([
       ['p:plan', start],
-      ['p:wait:Q3', question.since],
-      ['p:wait:F001', undefined],
+      ['p:questions', READY],
     ])
   })
 })
@@ -179,16 +240,19 @@ describe('the core, with a host that shows notifications', () => {
     return import('../src/core/notify')
   }
 
-  it('shows a new wait once, and none for the project on the screen', async () => {
+  it('shows the ready question page once, and none for the project on the screen', async () => {
     const shown: WaitNote[] = []
     let viewing: string | null = null
     const { observe } = await core({ ...nodeHost(), notify: (n) => shown.push(n), viewing: () => viewing })
-    await observe(project, state())
-    await observe(project, state({ waiting: [question] }))
-    await observe(project, state({ waiting: [question] }))
-    expect(shown.map((n) => n.id)).toEqual(['p:wait:Q3'])
+    await observe(project, state({ questions: page() }))
+    await observe(project, state({ questions: page({ open: 4 }) }))
+    expect(shown).toEqual([])
+    await observe(project, state({ questions: page({ ready: true, readyAt: READY }) }))
+    await observe(project, state({ questions: page({ ready: true, readyAt: READY }) }))
+    expect(shown.map((n) => n.project)).toEqual(['Lunch: 3 questions wait for you'])
+    await observe(project, state({ questions: page() }))
     viewing = 'p'
-    await observe(project, state({ waiting: [question, { item: 'Q4', on: 'Push it?' }] }))
+    await observe(project, state({ questions: page({ ready: true, readyAt: '2026-12-04T12:00:00.000Z' }) }))
     expect(shown).toHaveLength(1)
   })
 

@@ -121,6 +121,9 @@ export interface ProjectState {
   ready?: ReadyFeature[]
   /** What `factory status` lists as waiting on the user: ticket waits and recorded questions. */
   waiting?: Waiting[]
+  /** The question page of the project, as `factory status` reports it. Null for a CLI from
+   *  before the question page: its `waiting` entries then count as old questions. */
+  questions?: Questions | null
   /** The review-gates skill is installed. Only then a ticket in review waits on the user. */
   gates?: boolean
   /** Plain-English behavior changes read from `.factory/changes.json`, newest first. */
@@ -150,6 +153,19 @@ export interface Waiting {
   /** When the wait started, as an ISO time: the `at` of a recorded question, or the last
    *  write of the ticket file for a ticket wait. Absent when the data has no time. */
   since?: string
+}
+
+/** The `questions` of `factory status --json`: the open questions that truly need the user,
+ *  on one page of the project. */
+export interface Questions {
+  open: number
+  /** The plan file of the question page, relative to the project. */
+  page: string | null
+  /** The agent has no more work that it can do with no answer. */
+  ready: boolean
+  readyAt: string | null
+  /** One plain line for each open question. */
+  topics: string[]
 }
 
 /** One dated entry of `.factory/state/ready.json`. */
@@ -214,6 +230,13 @@ export interface PlanDetail {
   waiting: boolean
 }
 
+/** What a send from the Review tab returns. `applyError` is set when the answers of the
+ *  question page are saved, but `factory questions --apply` refused them. */
+export interface PlanSubmitResult extends PlanReviewAnswer {
+  applied?: boolean
+  applyError?: string
+}
+
 export interface PlanSubmitPayload {
   title?: string
   decision: PlanDecision
@@ -242,6 +265,12 @@ export interface Attention {
   default?: string
   /** When the wait started, as an ISO time. Absent when the data has no time. */
   since?: string
+  /** The number of open questions, for the one question row of a project. */
+  count?: number
+  /** The questions come from a CLI from before the question page. */
+  old?: boolean
+  /** The agent has no more work that it can do with no answer. */
+  ready?: boolean
 }
 
 /** What a click on a notification opens: one row of the attention list, or an agent that

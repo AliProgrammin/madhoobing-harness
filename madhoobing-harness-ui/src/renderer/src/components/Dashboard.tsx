@@ -5,9 +5,7 @@ import { Skills } from './Skills'
 import { Backups } from './Backups'
 import { UpdateHarness } from './UpdateHarness'
 import { markSeen, unseen } from '../ready'
-import { waitsOnYou } from '@shared/attention'
-import { ageText } from '@shared/notify'
-import { useNow } from '../now'
+import { questionLabel, questionsOf, waitsOnYou } from '@shared/attention'
 import type { AgentState, Board, Project, ProjectState } from '@shared/types'
 
 const LABEL: Record<AgentState, string> = {
@@ -181,6 +179,74 @@ function RemoveDialog({ project, onClose }: { project: Project; onClose: () => v
   )
 }
 
+/** What a project needs from the user, on its card: the count of its questions (marked when
+ *  the agent has no more work without an answer), a plan that is ready for review, an agent
+ *  that waits in its terminal or a ticket in review, and a feature that is ready to try. Each
+ *  chip opens its own place, and never opens the card under it. */
+function NeedChips({ project, state }: { project: Project; state?: ProjectState }): React.JSX.Element | null {
+  const { attention, openReview, openQuestions, openInBrowser } = useStore()
+  const [, setSeen] = useState(0)
+  if (!state) return null
+  const q = questionsOf(state)
+  const waits = waitsOnYou(project, state)
+  const ready = unseen(attention.filter((a) => a.projectId === project.id)).filter((a) => a.kind === 'ready')
+  const first = ready[0]
+  const press = (run: () => void) => (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    run()
+  }
+  return (
+    <>
+      {q.count > 0 && (
+        <button
+          className="need-pill need-btn need-q"
+          data-wait
+          data-ready={q.ready || undefined}
+          title={q.old
+            ? 'Questions from an older harness. Update the harness to get the question page.'
+            : [q.ready ? 'The agent has no more work that it can do with no answer.' : 'The agent continues with other work.', ...q.topics.map((t) => `- ${t}`)].join('\n')}
+          onClick={press(() => void openQuestions(project.id))}
+        >
+          {q.ready && <span className="dot dot-q" />}
+          <Icon name="ask" size={11} />
+          {questionLabel(q)}
+        </button>
+      )}
+      {state.review && (
+        <button
+          className="need-pill need-btn"
+          data-wait
+          title={state.review.title}
+          onClick={press(() => void openReview(project.id, state.review?.plan))}
+        >
+          <Icon name="file" size={11} />
+          A plan is ready for review
+        </button>
+      )}
+      {waits > 0 && (
+        <span className="need-pill" data-wait title="An agent that waits in its terminal, or a ticket in review">
+          <Icon name="bolt" size={11} />
+          {waits} awaiting you
+        </span>
+      )}
+      {first && (
+        <button
+          className="need-pill need-btn need-ready"
+          title={`Ready to try: ${first.title.replace(/^Ready to try: /, '')}. ${first.url ? 'Open it' : 'Mark it as seen'}.`}
+          onClick={press(() => {
+            markSeen(project.id, first.seenKey!)
+            setSeen((n) => n + 1)
+            if (first.url) void openInBrowser(first.url, project.id)
+          })}
+        >
+          <Icon name="check" size={11} />
+          {ready.length} ready to try
+        </button>
+      )}
+    </>
+  )
+}
+
 function Lane({ project, state }: { project: Project; state?: ProjectState }): React.JSX.Element {
   const { openLane, set, open, behind, load } = useStore()
   const [removing, setRemoving] = useState(false)
@@ -193,14 +259,22 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
   const board = state?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
   const agent = state?.agent ?? 'unknown'
   const openTickets = (state?.tickets ?? []).filter((t) => t.status !== 'done')
-  const review = waitsOnYou(project, state)
+  const toggle = (): void => set('openLane', isOpen ? null : project.id)
 
   return (
     <div className="lane" data-open={isOpen}>
-      <button
+      {/* Not a button: the chips in it are buttons of their own. */}
+      <div
         className="lane-head"
+        role="button"
+        tabIndex={0}
         aria-expanded={isOpen}
-        onClick={() => set('openLane', isOpen ? null : project.id)}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+          e.preventDefault()
+          toggle()
+        }}
       >
         <span className="lane-mark" style={{ background: project.color }} />
         <span className="lane-id">
@@ -248,23 +322,12 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
               harness behind
             </span>
           )}
-          {state?.review && (
-            <span className="need-pill" title={state.review.title}>
-              <Icon name="file" size={11} />
-              plan review
-            </span>
-          )}
-          {review > 0 && (
-            <span className="need-pill">
-              <Icon name="bolt" size={11} />
-              {review} awaiting you
-            </span>
-          )}
+          <NeedChips project={project} state={state} />
         </span>
         <span className="chev">
           <Icon name="chev" size={14} />
         </span>
-      </button>
+      </div>
 
       {isOpen && (
         <div className="lane-drawer">
@@ -359,19 +422,16 @@ function Lane({ project, state }: { project: Project; state?: ProjectState }): R
 }
 
 export function Dashboard(): React.JSX.Element {
-  const { projects, states, attention, view, filter, set, open, openInBrowser, openReview, openWait, addProject, scanProjects } = useStore()
-  const now = useNow()
+  const { projects, states, attention, view, filter, set, addProject, scanProjects } = useStore()
   const shown = filter ? projects.filter((p) => p.id === filter) : projects
   const list = Object.values(states)
   const working = list.filter((s) => s.agent === 'working').length
-  // What is waiting is what the queue holds - a blocked agent, a question, and a ticket
-  // wanting a look (with the review gates on) all want you. Counting only blocked agents read zero while the queue had one.
+  // A blocked agent, a question, a plan review, and a ticket wanting a look (with the review
+  // gates on) all want you: each is a chip with data-wait on the card of its project.
   // A feature ready to try is news, not a wait: it does not count here.
   const waitingProjects = new Set(attention.filter((a) => a.kind !== 'ready').map((a) => a.projectId)).size
   const sum = (k: keyof Board): number => list.reduce((n, s) => n + s.board[k], 0)
   const openN = sum('todo') + sum('prog') + sum('review')
-  const [, setSeen] = useState(0)
-  const attn = unseen(attention.filter((a) => !filter || a.projectId === filter))
 
   if (!projects.length)
     return (
@@ -458,89 +518,6 @@ export function Dashboard(): React.JSX.Element {
         </div>
       </section>
 
-      <section className="box box-attn">
-        <header className="box-head">
-          <Icon name="inbox" size={14} />
-          Needs you<span className="rule" />
-          <span className={`count ${attn.some((a) => a.kind !== 'ready') ? 'hot' : ''}`}>{attn.length}</span>
-        </header>
-        <div className="box-in scroll">
-          {attn.length ? (
-            <div className="attn">
-              {attn.map((a) => {
-                const p = projects.find((x) => x.id === a.projectId)
-                // A ready feature is news, not a wait: it has no age.
-                const meta = [a.meta, a.kind === 'ready' ? '' : ageText(a.since, now)].filter(Boolean).join(' · ')
-                return (
-                  <div className={`attn-card${a.kind === 'ready' ? ' attn-ready' : ''}`} key={a.id}>
-                    <span className="attn-icon">
-                      <Icon name={a.kind === 'review' ? 'eye' : a.kind === 'plan' ? 'file' : a.kind === 'ready' ? 'check' : 'ask'} size={15} />
-                    </span>
-                    <span className="attn-body">
-                      <div className="attn-title">{a.title}</div>
-                      {a.default && <div className="attn-default">Default: {a.default}</div>}
-                      <div className="attn-meta" title={meta}>
-                        <span className="swatch" style={{ background: p?.color ?? '#888' }} />
-                        <span className="attn-meta-text">{meta}</span>
-                      </div>
-                    </span>
-                    <span className="attn-actions">
-                      {(a.kind !== 'ready' || a.url) && (
-                        <button
-                          className="btn btn-sm btn-primary"
-                          onClick={() =>
-                            void (a.kind === 'plan'
-                              ? openReview(a.projectId, a.plan)
-                              : a.url
-                                ? openInBrowser(a.url, a.projectId)
-                                : a.kind === 'review'
-                                  ? open(a.projectId, 'artifacts')
-                                  : openWait({ id: a.id, projectId: a.projectId, kind: a.kind }))
-                          }
-                        >
-                          {a.kind === 'review' ? 'Look' : 'Open'}
-                        </button>
-                      )}
-                      {a.kind === 'ready' && (
-                        <button
-                          className="btn btn-sm"
-                          onClick={() => {
-                            markSeen(a.projectId, a.seenKey!)
-                            setSeen((n) => n + 1)
-                          }}
-                        >
-                          Seen
-                        </button>
-                      )}
-                      {a.kind === 'review' && a.ticket && (
-                        <button
-                          className="btn btn-sm"
-                          onClick={() => void useStore.getState().move(a.projectId, a.ticket!, 'done')}
-                        >
-                          Approve
-                        </button>
-                      )}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="clear">
-              <span className="clear-glyph">
-                <Icon name="check" size={16} />
-              </span>
-              <div>
-                <b>Nothing waiting</b>
-                <div className="dim3" style={{ fontSize: 12 }}>
-                  Every agent has what it needs.
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
       <section className="box box-proj">
         <header className="box-head">
           <Icon name="board" size={14} />
@@ -596,7 +573,7 @@ function Table({ projects }: { projects: Project[] }): React.JSX.Element {
           <th>Agent</th>
           <th style={{ width: '26%' }}>Board</th>
           <th>Kind</th>
-          <th>Needs you</th>
+          <th>For you</th>
         </tr>
       </thead>
       <tbody>
@@ -604,7 +581,6 @@ function Table({ projects }: { projects: Project[] }): React.JSX.Element {
           const s = states[p.id]
           const agent = s?.agent ?? 'unknown'
           const board = s?.board ?? { todo: 0, prog: 0, review: 0, done: 0 }
-          const waits = waitsOnYou(p, s)
           return (
             <tr key={p.id} onClick={() => void open(p.id)}>
               <td>
@@ -629,13 +605,9 @@ function Table({ projects }: { projects: Project[] }): React.JSX.Element {
                 <span className="chip">{p.kind}</span>
               </td>
               <td>
-                {s?.review || waits ? (
-                  <span className="need-pill">
-                    {[s?.review && 'plan review', waits && `${waits} awaiting you`].filter(Boolean).join(', ')}
-                  </span>
-                ) : (
-                  <span className="dim3">—</span>
-                )}
+                <span className="lane-need" style={{ justifyContent: 'flex-start' }}>
+                  <NeedChips project={p} state={s} />
+                </span>
               </td>
             </tr>
           )

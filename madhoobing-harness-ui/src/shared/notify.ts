@@ -37,13 +37,30 @@ const NEED: Record<Row['kind'], string> = {
 
 type Row = Attention | (WaitTarget & { kind: 'finished'; pane: string })
 
-/** Each thing of one project that can get a notification: the rows of the attention list,
- *  and each agent that finished. */
+/** The most topics that the banner of a question page lists. */
+const TOPICS = 4
+
+/** The body of the banner of a question page: one line for each topic, cut to 60
+ *  characters, at most 4 lines, then "and N more". */
+export function topicLines(topics: string[]): string {
+  const shown = topics.slice(0, TOPICS).map((t) => `- ${line(t, 60)}`)
+  return [...shown, ...(topics.length > TOPICS ? [`and ${topics.length - TOPICS} more`] : [])].join('\n')
+}
+
+/** Each thing of one project that can get a notification: the rows of the attention list
+ *  apart from the questions, each agent that finished, and the question page when it becomes
+ *  ready. A single recorded question gets no notification. The ready time is in the id, so
+ *  the same ready state gives one notification, and a later ready state gives a new one. */
 function rows(project: Project, state: ProjectState): Row[] {
   const finished = state.panes
     .filter((p) => p.state === 'done')
     .map((p) => ({ id: `${project.id}:finished:${p.id}`, projectId: project.id, kind: 'finished' as const, pane: p.title }))
-  return [...attentionOf([project], { [project.id]: state }), ...finished]
+  const all = attentionOf([project], { [project.id]: state })
+  const questions = all.find((r) => r.kind === 'question')
+  const page = state.questions?.ready && questions && !questions.old
+    ? [{ ...questions, id: `${project.id}:questions:ready:${state.questions.readyAt ?? ''}` }]
+    : []
+  return [...all.filter((r) => r.kind !== 'question'), ...page, ...finished]
 }
 
 /** The 3 parts of the notification for one row: the project with what it needs, the topic,
@@ -53,20 +70,27 @@ export function noteOf(project: Project, state: ProjectState, row: Row): WaitNot
   const head = `${project.name}: ${NEED[row.kind]}`
   if (row.kind === 'finished')
     return { ...target, project: head, work: '', question: line(`${row.pane || 'An agent'} finished. Nothing waits on you.`, 200) }
+  if (row.kind === 'question') {
+    const n = row.count ?? 0
+    return { ...target, project: `${project.name}: ${n} question${n === 1 ? ' waits' : 's wait'} for you`, work: '',
+      question: topicLines(state.questions?.topics ?? []) || 'Open the question page.' }
+  }
   const work = workLine(state, row.ticket)
   if (row.kind === 'review') return { ...target, project: head, work, question: 'Open it, look at the result, and accept it or send it back.' }
   if (row.kind === 'plan') return { ...target, project: head, work: '', question: line(row.title.replace(/^Plan ready for review: /, ''), 200) }
-  if (row.kind !== 'question' || !row.default) return { ...target, project: head, work, question: askOf(row.title, 200) }
-  return { ...target, project: head, work, question: `${askOf(row.title, 120)}\nWith no answer: ${line(row.default, 70)}` }
+  return { ...target, project: head, work, question: askOf(row.title, 200) }
 }
 
 /** More than one new wait of one project at the same time becomes one notification: a list
- *  of the topics. A click opens the first one. */
+ *  of the topics. A click opens the first one. The banner of the question page already lists
+ *  its topics, so it stays apart. */
 export function bundle(project: Project, notes: WaitNote[]): WaitNote[] {
-  if (notes.length < 2) return notes
-  const topics = notes.map((n) => `- ${line(n.work || n.question.split('\n')[0], 60)}`)
-  const { id, projectId, kind, plan } = notes[0]
-  return [{ id, projectId, kind, ...(plan ? { plan } : {}), project: `${project.name}: ${notes.length} things wait for you`, work: '', question: topics.join('\n') }]
+  const page = notes.filter((n) => n.kind === 'question')
+  const rest = notes.filter((n) => n.kind !== 'question')
+  if (rest.length < 2) return [...rest, ...page]
+  const topics = rest.map((n) => `- ${line(n.work || n.question.split('\n')[0], 60)}`)
+  const { id, projectId, kind, plan } = rest[0]
+  return [{ id, projectId, kind, ...(plan ? { plan } : {}), project: `${project.name}: ${rest.length} things wait for you`, work: '', question: topics.join('\n') }, ...page]
 }
 
 export interface Decision {

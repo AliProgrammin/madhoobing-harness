@@ -13,8 +13,8 @@ import type {
   OfficeDoc,
   Pane,
   PlanDetail,
-  PlanReviewAnswer,
   PlanSubmitPayload,
+  PlanSubmitResult,
   PlanSummary,
   Project,
   ProjectState,
@@ -101,7 +101,11 @@ export function makeApi(call: Call, on: On, platform: string) {
       list: (id: string) => call<PlanSummary[]>('plans:list', id),
       read: (id: string, relPath: string) => call<PlanDetail>('plans:read', id, relPath),
       submit: (id: string, relPath: string, payload: PlanSubmitPayload) =>
-        call<PlanReviewAnswer>('plans:submit', id, relPath, payload),
+        call<PlanSubmitResult>('plans:submit', id, relPath, payload),
+    },
+    questions: {
+      /** Runs `factory questions` in the project and returns the path of the question page. */
+      write: (id: string) => call<string>('questions:write', id),
     },
     plannotator: {
       annotate: (id: string, rel: string) =>
