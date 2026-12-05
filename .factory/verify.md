@@ -134,3 +134,8 @@ When a user-facing ticket is done, add or correct its entry.
 - Get to it: `./factory review --list`, and the session-start text of `.factory/hooks/context-recovery.mjs`.
 - Use it: the plans that wait or changed in 24 hours, with the review address, and the 3 lines of status. No page opens.
 - Traps: the session-start text reaches Claude Code only; other hosts read the harness-cli skill.
+
+### Release guardrails and fail-closed app install (F145)
+- Get to it: `cd madhoob-harness && nice npm run test:guards`, `node madhoob-harness/scripts/release.mjs --check-guards`, and `node scripts/build-install-app.mjs`.
+- Use it: `test:guards` runs the 128-case board matrix and 20 seeded random boards against the stop hook and board lock. `release.mjs` prints a guard-change notice whenever stop hooks, question gates, or memory sorting changed. `build-install-app.mjs` builds and checks the app first and installs to `/Applications/Harness.app` only when every step exits 0.
+- Traps: `build-install-app.mjs` requires explicit user go-ahead before replacing `/Applications/Harness.app`; use `--dry-run` or `--target <temp>` for safe checks.

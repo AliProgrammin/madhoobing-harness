@@ -146,6 +146,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D225 2026-12-04 - Start a review page as a tracked background job, so the session wakes when the user sends it [correction]
 - D226 2026-12-05 - Dream run 2 approved: the review pile, one card for an expired login, a limit of 3 milestones, a memory with 2 shelves
 - D227 2026-12-05 - Design after 3 checks: a ticket in review has 2 states, a login is checked only on request, the memory sort moves exact copies only
+- D228 2026-12-05 - Harness optimization plan approved (2026-12-05)
 
 ## Entries
 
@@ -887,6 +888,10 @@ The user approved dream-2026-12-05.md on 2026-12-05, from a deep run on docker-m
 ### D227 - 2026-12-05 - Design after 3 checks: a ticket in review has 2 states, a login is checked only on request, the memory sort moves exact copies only
 
 On 2026-12-05 three independent checks found defects in releases 92 to 94. Two designs failed 2 fix rounds and were replaced. A ticket in review is free work for an agent or is handed to the owner with a reason. An agent that cannot prove it uses a way that the owner sees: a login wait, a question, a blocker, or Later. No private hold. A login check runs only in access check, in status, and on the card answer, never inside next or the stop hook, because a check inside next locked the board. memory archive --auto moves only an entry whose text is equal to another entry, and lists other candidates for an agent to read. Rules by words or types moved live decisions.
+
+### D228 - 2026-12-05 - Harness optimization plan approved (2026-12-05)
+
+User approved 5 of 6 proposals from .factory/plans/harness-optimization-2026-12-05.md: merge 3 Stop hooks + trim default skills from 29 to ~14; add 1-page Architecture block + release-readiness check (gated to new projects and high-risk/production work); add 3 release guardrails + refactor CLI modules by domain; wire shared command guards and compaction recovery to OpenCode and Codex; run 4-task paired benchmark. User rejected Proposal 1 (fast/standard/strict workflow profiles).
 
 # Try it yourself
 

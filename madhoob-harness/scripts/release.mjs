@@ -3,6 +3,7 @@
 //
 //   node madhoob-harness/scripts/release.mjs <version> "<note>"   make the release
 //   node madhoob-harness/scripts/release.mjs --check               read only, exit 1 on a problem
+//   node madhoob-harness/scripts/release.mjs --check-guards        list touched guard files needing blind check
 //   node madhoob-harness/scripts/release.mjs --sync-bundle         sync bin/ and templates/ into the app bundle
 //
 // A release sets VERSION and its VERSION_NOTES line in src/, writes the shipped-hash block,
@@ -179,8 +180,57 @@ function check() {
   return found.length ? 1 : 0;
 }
 
+const GUARD_PATTERNS = [
+  /^madhoob-harness\/templates\/basic\/\.factory\/hooks\//,
+  /^madhoob-harness\/templates\/basic\/\.claude\/settings\.json$/,
+  /^madhoob-harness\/templates\/basic\/\.codex\/hooks\.json$/,
+  /^madhoob-harness\/templates\/basic\/\.cursor\/hooks\.json$/,
+  /^madhoob-harness\/templates\/basic\/\.opencode\/plugins\//,
+  /^madhoob-harness\/src\/.*(questions|memory|review-login|board-guard).*\.mjs$/,
+];
+
+const isGuardFile = (file) => GUARD_PATTERNS.some((rx) => rx.test(file));
+
+/** Changed guard files since `baseRef` (or last release.lock commit) plus working-tree edits. */
+function changedGuardFiles(baseRef) {
+  const touched = new Set();
+  const gitLines = (args) => {
+    try {
+      const out = execFileSync("git", args, { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      return out.split("\n").map((s) => s.trim()).filter(Boolean);
+    } catch {
+      return [];
+    }
+  };
+  let base = baseRef;
+  if (!base) {
+    const lockCommits = gitLines(["log", "-n", "2", "--format=%H", "--", rel(RELEASE_LOCK)]);
+    const headSha = gitLines(["rev-parse", "HEAD"])[0];
+    if (lockCommits.length >= 2 && lockCommits[0] === headSha) base = lockCommits[1];
+    else if (lockCommits.length >= 1) base = lockCommits[0];
+  }
+  if (base) {
+    for (const f of gitLines(["diff", "--name-only", `${base}..HEAD`])) touched.add(f);
+  }
+  for (const f of gitLines(["diff", "--name-only", "HEAD"])) touched.add(f);
+  for (const f of gitLines(["ls-files", "--others", "--exclude-standard"])) touched.add(f);
+  return [...touched].filter(isGuardFile).sort();
+}
+
+function checkGuards(baseRef) {
+  const files = changedGuardFiles(baseRef);
+  if (!files.length) {
+    console.log("guard check: no stop-hook, question-gate, or memory-sort files changed.");
+    return 0;
+  }
+  for (const f of files) console.log(`guard file: ${f}`);
+  console.log("guard change: an independent check must pass before the roll-out");
+  console.log("run: cd madhoob-harness && nice npm run test:guards");
+  return 0;
+}
+
 function refuse(message) {
-  console.error(`refused: ${message}\nusage: node ${rel(fileURLToPath(import.meta.url))} <version> "<note>"  |  --check  |  --sync-bundle`);
+  console.error(`refused: ${message}\nusage: node ${rel(fileURLToPath(import.meta.url))} <version> "<note>"  |  --check  |  --check-guards  |  --sync-bundle`);
   return 1;
 }
 
@@ -259,13 +309,21 @@ function release(wanted, note) {
     console.log(`release ${wanted} is NOT complete: ${left.length} problem${left.length === 1 ? "" : "s"}`);
     return 1;
   }
+  const guardFiles = changedGuardFiles();
+  if (guardFiles.length) {
+    console.log(`guard change: an independent check must pass before the roll-out (${guardFiles.join(", ")})`);
+    console.log("run: cd madhoob-harness && nice npm run test:guards");
+  }
   console.log(`release ${wanted} is complete, and the check is ok. Commit it before a project or the app gets this version.`);
   return 0;
 }
 
 const args = process.argv.slice(2);
+const baseIdx = args.indexOf("--base");
+const baseRef = baseIdx !== -1 ? args[baseIdx + 1] : undefined;
 const code =
   args[0] === "--check" && args.length === 1 ? check()
+  : args[0] === "--check-guards" ? checkGuards(baseRef)
   : args[0] === "--sync-bundle" && args.length === 1 ? runSyncBundle()
   : release(args[0], args[1]);
 process.exit(code);

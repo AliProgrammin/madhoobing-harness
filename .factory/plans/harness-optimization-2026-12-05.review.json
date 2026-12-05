@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/harness-optimization-2026-12-05.md",
+  "title": "Harness optimization plan",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\n## Answers to your questions\n\n6 of 6 questions answered.\n\n### Q1. [p1] Workflow profiles: Do I add `fast`, `standard`, and `strict` profiles to the harness and hooks? (line 54)\nAnswer: No\n\n### Q2. [p2] Hook merge and skill trim: Do I merge the 3 Stop hooks and cut default skills from 29 to ~14? (line 85)\nAnswer: Build both (your recommendation)\n\n### Q3. [p3] SDLC gaps: Do I add the 1-page Architecture block and the `release-readiness` check? (line 112)\nAnswer: Build both (your recommendation)\n\n### Q4. [p4] CLI cleanup and guardrails: Do I ship the 3 release guardrails and refactor the CLI modules? (line 142)\nAnswer: Build both (your recommendation)\n\n### Q5. [p5] Host parity: Do I wire shared command guards and compaction recovery to OpenCode and Codex? (line 170)\nAnswer: Build for OpenCode and Codex (while preserving Claude Code behavior) (your recommendation)\n\n### Q6. [p6] Paired benchmark: Do I run the 4-task matched benchmark after the `fast` profile and hook merge land? (line 202)\nAnswer: Yes (your recommendation)\n\n---\n",
+  "at": "2026-12-05T14:46:34.420Z"
+}

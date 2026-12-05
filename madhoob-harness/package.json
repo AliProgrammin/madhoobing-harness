@@ -13,7 +13,8 @@
   "scripts": {
     "build": "node scripts/build-cli.mjs",
     "build:check": "node scripts/build-cli.mjs --check",
-    "test": "node scripts/run-tests.mjs"
+    "test": "node scripts/run-tests.mjs",
+    "test:guards": "node --import ./test/setup.mjs --test test/guard-matrix.test.mjs"
   },
   "engines": {
     "node": ">=18"

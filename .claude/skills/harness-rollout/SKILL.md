@@ -13,6 +13,10 @@ harness copy with no user edits, not the user's own words.
 
 1. Make the release first: `node madhoob-harness/scripts/release.mjs <version> "<note>"`, then
    commit. Roll out only when `node madhoob-harness/scripts/release.mjs --check` exits 0.
+   If the release printed `guard change: an independent check must pass before the roll-out` (or
+   `node madhoob-harness/scripts/release.mjs --check-guards` lists files), run
+   `cd madhoob-harness && nice npm run test:guards` and confirm an independent blind check passed
+   before rolling out to any project.
    Then run `node madhoob-harness/bin/factory.mjs update <project> --dry-run`. Note each "kept as yours" file.
    Make no backup by hand. From version 43, `update` copies the harness files that it replaces to
    `.factory/state/update-backup/` in the project, keeps only that one backup, and deletes the
