@@ -2,6 +2,12 @@
 
 ## Latest changes
 
+- **Refactor CLI source modules into clean domain folders and remove dead legacy branches** (built - local repository): CLI sources reorganized from 20 patch-stacked files into 16 domain modules (01 to 16, max 1457 lines) (2026-12-05)
+- **Share command guards and compaction recovery with OpenCode and Codex adapters** (built - local repository): Shared guard-engine.mjs and recovery-engine.mjs wired into Claude Code, OpenCode, and Codex adapters (2026-12-05)
+- **Add one-page Architecture plan section and release-readiness skill for new projects and high-risk work** (built - local repository): Gated 1-page Architecture block added to grilling/SKILL.md and 1-page release-readiness skill shipped (2026-12-05)
+- **Trim default skills from 29 to about 14 by consolidating PM skills and moving niche skills to opt-in** (built - local repository): Default skills pack trimmed from 29 catalog / 17 default to 22 catalog / 8 default with product-discovery, spec, and opt-in lint skills (2026-12-05)
+- **Merge the 3 Claude Code Stop hooks into one process** (built - local repository): Single-process stop-runner.mjs runs Claude Stop decision, board commit, and verify reminder in one Node process (2026-12-05)
+- **Release guardrails: guard-change check, 128-case board guard suite, and fail-closed app install** (built - local repository): Guard releases warn when hooks/questions/memory change, 128-case plus 20 random board guard suite runs via npm run test:guards, and scripts/build-install-app.mjs enforces fail-closed app install (2026-12-05)
 - **A memory with 2 shelves: the index for rules and live decisions, an archive for records, and a search by fit** (built - this Mac, harness version 95 in 10 projects): Built, with 3 independent checks and their corrections (2026-12-05)
 - **A board that shows what matters: at most 3 milestones in work, and each ticket names its line of the brief** (built - this Mac, harness version 95 in 10 projects): Built, with 3 independent checks and their corrections (2026-12-05)
 - **One card for a login that expired, with the check at the start of a session and before a stop** (built - this Mac, harness version 95 in 10 projects): Built, with 3 independent checks and their corrections (2026-12-05)
@@ -32,6 +38,12 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| Refactor CLI source modules into clean domain folders and remove dead legacy branches | built | local repository |
+| Share command guards and compaction recovery with OpenCode and Codex adapters | built | local repository |
+| Add one-page Architecture plan section and release-readiness skill for new projects and high-risk work | built | local repository |
+| Trim default skills from 29 to about 14 by consolidating PM skills and moving niche skills to opt-in | built | local repository |
+| Merge the 3 Claude Code Stop hooks into one process | built | local repository |
+| Release guardrails: guard-change check, 128-case board guard suite, and fail-closed app install | built | local repository |
 | A memory with 2 shelves: the index for rules and live decisions, an archive for records, and a search by fit | built | this Mac, harness version 95 in 10 projects |
 | A board that shows what matters: at most 3 milestones in work, and each ticket names its line of the brief | built | this Mac, harness version 95 in 10 projects |
 | One card for a login that expired, with the check at the start of a session and before a stop | built | this Mac, harness version 95 in 10 projects |

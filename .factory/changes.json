@@ -2,6 +2,66 @@
   "version": 1,
   "entries": [
     {
+      "id": "F150",
+      "title": "Refactor CLI source modules into clean domain folders and remove dead legacy branches",
+      "behavior": "CLI sources reorganized from 20 patch-stacked files into 16 domain modules (01 to 16, max 1457 lines)",
+      "where": "local repository",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": ""
+    },
+    {
+      "id": "F149",
+      "title": "Share command guards and compaction recovery with OpenCode and Codex adapters",
+      "behavior": "Shared guard-engine.mjs and recovery-engine.mjs wired into Claude Code, OpenCode, and Codex adapters",
+      "where": "local repository",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": ""
+    },
+    {
+      "id": "F148",
+      "title": "Add one-page Architecture plan section and release-readiness skill for new projects and high-risk work",
+      "behavior": "Gated 1-page Architecture block added to grilling/SKILL.md and 1-page release-readiness skill shipped",
+      "where": "local repository",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": ""
+    },
+    {
+      "id": "F147",
+      "title": "Trim default skills from 29 to about 14 by consolidating PM skills and moving niche skills to opt-in",
+      "behavior": "Default skills pack trimmed from 29 catalog / 17 default to 22 catalog / 8 default with product-discovery, spec, and opt-in lint skills",
+      "where": "local repository",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": ""
+    },
+    {
+      "id": "F146",
+      "title": "Merge the 3 Claude Code Stop hooks into one process",
+      "behavior": "Single-process stop-runner.mjs runs Claude Stop decision, board commit, and verify reminder in one Node process",
+      "where": "local repository",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": ""
+    },
+    {
+      "id": "F145",
+      "title": "Release guardrails: guard-change check, 128-case board guard suite, and fail-closed app install",
+      "behavior": "Guard releases warn when hooks/questions/memory change, 128-case plus 20 random board guard suite runs via npm run test:guards, and scripts/build-install-app.mjs enforces fail-closed app install",
+      "where": "local repository",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": ""
+    },
+    {
       "id": "F144",
       "title": "A memory with 2 shelves: the index for rules and live decisions, an archive for records, and a search by fit",
       "behavior": "Built, with 3 independent checks and their corrections",

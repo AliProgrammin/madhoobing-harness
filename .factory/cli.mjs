@@ -452,19 +452,9 @@ function skillsDir(dir) {
 // files stay untouched, so ownership and UI summaries live here instead of frontmatter.
 const VENDOR_SKILLS = {
   grilling: { order: 1, summary: "interview the user in frontier rounds, each one a plan of answer cards, until every design decision is settled (from mattpocock/skills, changed)" },
-  "create-prd": { order: 10, summary: "write a structured product requirements document (phuryn/pm-skills)" },
-  "opportunity-solution-tree": { order: 11, summary: "map outcomes, opportunities, solutions, and experiments (phuryn/pm-skills)" },
-  "identify-assumptions-new": { order: 12, summary: "surface product assumptions for a new product or feature (phuryn/pm-skills)" },
-  "identify-assumptions-existing": { order: 13, summary: "surface assumptions for an existing product change (phuryn/pm-skills)" },
-  "prioritize-assumptions": { order: 14, summary: "rank assumptions by risk and uncertainty (phuryn/pm-skills)" },
-  "prioritize-features": { order: 15, summary: "prioritize candidate features against impact and effort (phuryn/pm-skills)" },
-  "value-proposition": { order: 16, summary: "define customer jobs, pains, gains, and value proposition (phuryn/pm-skills)" },
-  "customer-journey-map": { order: 17, summary: "map end-to-end user journey, touchpoints, and friction (phuryn/pm-skills)" },
-  "user-stories": { order: 18, summary: "write clear user stories with acceptance criteria (phuryn/pm-skills)" },
-  "job-stories": { order: 19, summary: "frame requirements as situation, motivation, and outcome (phuryn/pm-skills)" },
   impeccable: { order: 20, summary: "UI design, visual direction, mocks, critique, and frontend polish (pbakaus/impeccable)" },
-  "install-anti-slop": { order: 21, summary: "install or update the anti-slop lint rules for TypeScript and JavaScript (dmmulroy/anti-slop)" },
-  "migrate-oxlint-config": { order: 22, summary: "move a project to the Cloudflare Oxlint rule set, one rule per commit (cloudflare/oxlint-config)" },
+  "install-anti-slop": { order: 21, optional: true, summary: "install or update the anti-slop lint rules for TypeScript and JavaScript (dmmulroy/anti-slop)" },
+  "migrate-oxlint-config": { order: 22, optional: true, summary: "move a project to the Cloudflare Oxlint rule set, one rule per commit (cloudflare/oxlint-config)" },
 };
 
 function readSkill(from, name) {
@@ -479,7 +469,7 @@ function readSkill(from, name) {
     menu: data.menu || "",
     summary: data.menu || vendor?.summary || data.description || "",
     order: Number(data.order || vendor?.order || 999),
-    optional: String(data.optional) === "true",
+    optional: String(data.optional) === "true" || Boolean(vendor?.optional),
     // An optional skill is off until asked for; `default: on` flips that one way - it is
     // installed at create and init, and stays a per-project switch the user can turn off.
     // Nothing the harness ships uses it today: the review gates were the last, and they
@@ -587,7 +577,7 @@ function renderRegion(dir) {
           "Start with `marketing-setup`. Use `marketing-work` to select the skill for each activity.",
           "Use `grilling`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
         ] : [
-          "The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Interrogator), and `verify`.",
+          "The loop runs on `grilling`, `product-discovery`, `spec`, `impeccable`, `./factory review` (Interrogator), and `verify`.",
         ]),
       ].join("\n")
     : "";
@@ -1120,6 +1110,24 @@ const RETIRED = [
     instead:
       "A credential is placed by the user: they run the command themselves, or they put the login in `.factory/credentials.md`, which is gitignored. On the user's word an agent stores a pasted secret there, never prints it, and never commits it.",
   },
+  ...[
+    ["opportunity-solution-tree", "product-discovery"],
+    ["value-proposition", "product-discovery"],
+    ["customer-journey-map", "product-discovery"],
+    ["identify-assumptions-new", "product-discovery"],
+    ["identify-assumptions-existing", "product-discovery"],
+    ["prioritize-assumptions", "product-discovery"],
+    ["create-prd", "spec"],
+    ["prioritize-features", "spec"],
+    ["user-stories", "spec"],
+    ["job-stories", "spec"],
+  ].map(([name, replacement]) => ({
+    name,
+    since: "2026-12-05",
+    why: `The 10 upstream pm-skills were consolidated into two lean harness skills (\`product-discovery\` and \`spec\`) so default installs stay focused.`,
+    keywords: [name],
+    instead: `Use the \`${replacement}\` skill in \`.claude/skills/${replacement}/SKILL.md\`.`,
+  })),
 ];
 
 /** Everything in this project that still teaches a skill's tool after the skill is gone.
@@ -2249,13 +2257,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "95";
+const VERSION = "96";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  96: "Single-process Stop hook, lean 8-skill pack, Architecture and release-readiness checks, OpenCode and Codex parity, release guardrails, and 16 domain CLI modules",
   95: "no lock inside a lock, a login is checked only on request, and no hold that the owner cannot see",
   94: "a ticket in review has 2 states only: work for an agent, or handed to the owner; the memory sort moves exact copies only; login checks run at the same time",
   93: "a login check that hangs cannot open a stop, the limit of milestones never hides free work, the automatic memory sort moves only run results and marked records, and a ticket in review cannot be left with a weak reason",
@@ -2821,6 +2830,7 @@ const SHIPPED_HOOK_HASHES = [
   "0352eefac7d8bc4760fe978ecd1645a1b175736f153dab8748a4fd82f575a84e", // .codex/hooks.json
   "2d8267cb1a551b4c338283913584efd4fe6b6cc623ef0822b90c433acea72c05", // .codex/hooks.json
   "88f6dfda5de54b9760ded0de2175886fa71af8c4bfd7fc894d342666c150d3a2", // .codex/hooks.json
+  "d3083a2a129ff3a7c51d5f9c7668021e7617e3bd26516dc5003f42a6ff2fcaaf", // .codex/hooks.json
   "e6f2090893f9b4356d468933188c60361aee723c0b810aa64fb33ecd5710c654", // .cursor/hooks.json
   "02032fe47ba069c474a20f1313f454765a040341f99b5a997fdb4b01a731f080", // .factory/hooks/board-commit.mjs
   "0b45029f4a0997b08a4dc8052e6d7327fa73afbb762b616f00b2ec9e32638ce8", // .factory/hooks/board-commit.mjs
@@ -2828,9 +2838,11 @@ const SHIPPED_HOOK_HASHES = [
   "83915bbd6a9a251fb9a5dc47e67b398691c3336ea4372d81263b9de381c46a54", // .factory/hooks/board-commit.mjs
   "bb7e814e5d31214c73ebdece06d481157e85d6be61fa96e4b17d9c3ccbd06f33", // .factory/hooks/board-commit.mjs
   "c980ad3c7fab9b71c997d114e6a253f4ffca47fbfdee94d9807af75e0c69e9a8", // .factory/hooks/board-commit.mjs
+  "d8939d35f5e7a41c451054736434d61e767d51cf4a34782c6df8b40d86dcd8f8", // .factory/hooks/board-commit.mjs
   "f0bce9958ac997ef66efce68789cad2406986498ea38cfd3c4f68463172e0479", // .factory/hooks/board-commit.mjs
   "fda1ac395f0a4133c06c7d877faf47dc7bffc08d9df79fbb87a4ea33450f29d0", // .factory/hooks/board-commit.mjs
   "0556b3469bf4efd08c0416ad9bf75845fefe0be352528b3716be8762c84efd13", // .factory/hooks/claude.mjs
+  "6d5bbe549329e3e4e4312015270e65f16f1d1b4987d3ce1358468dd765361ad0", // .factory/hooks/claude.mjs
   "908d758b9957e34f3cbe6025e6e583891f0874a3de4f6fe75982a7c8fe75f901", // .factory/hooks/claude.mjs
   "93e6388bd5ca9237ec0d7681325a537f315f5ffded6bebb019fab522f0960ce0", // .factory/hooks/claude.mjs
   "94a2d7918fc072a56641910cdc799569676eda6936b48f2ed25247ae67fbc705", // .factory/hooks/claude.mjs
@@ -2852,11 +2864,14 @@ const SHIPPED_HOOK_HASHES = [
   "9d750d4a5ea7a4d9951cdf91caa8152b1efe3286a1556bc55ca5438f55907ad5", // .factory/hooks/cloud-guard.mjs
   "bf89b6d10c6b9b2e2dda406584f5a52e07da9a1eef26df78aec6b16716f34296", // .factory/hooks/cloud-guard.mjs
   "c42ee3adb384893625e51d97017bba7c9e452f569e5f3afeb9bb4813e37220bd", // .factory/hooks/cloud-guard.mjs
+  "d9ac8768a17eb0dbf4bbe02f0c5d3db49bb3b427c8136b0c2d89dac54ce82544", // .factory/hooks/cloud-guard.mjs
   "e52f27dc2a97ce141a153589c7a0d2e326a6330e58f83ed3f2e320917f4fd7c3", // .factory/hooks/cloud-guard.mjs
   "f992105e833f57bf7021f4df9533b6994823b7a7e0c6debbec8492a3f77d45bf", // .factory/hooks/cloud-guard.mjs
   "65bdc9c4d5d9be07315a3b80c57ad5ce7dd941579fdf7e16668cd21488e10ddc", // .factory/hooks/cloud-question.mjs
   "a9374197135f8ec9cc4e55dd2a77557276ee9c1294539e7ba1d7445faa62b091", // .factory/hooks/cloud-question.mjs
   "d37d657382684bd8d54f93a309abf3277778b6de03861235fc62ed5449de554b", // .factory/hooks/cloud-question.mjs
+  "f307a4f8a1d544ea3068b585e9e416a6d35d5954fe60ad2f6ddd7e6ba9545fa1", // .factory/hooks/codex-guard.mjs
+  "496e1ffa13b52c9e8c3fcfbfc1100877c4f2d732c63f9685e0e24e674f65e695", // .factory/hooks/codex-recovery.mjs
   "3375cc44cd341354ff91b295c57f8e1f021f4d60c11d1ab4f2aa3f48021b1b90", // .factory/hooks/codex.mjs
   "38dea70c13cb7074a5d058767af8b7539a2f8791dfe5bbba94f7a4aa02a31dff", // .factory/hooks/codex.mjs
   "3e836db11279369210aa96e32bd6bbfa0f3d8a1046954da61eccf495a4bd18e5", // .factory/hooks/codex.mjs
@@ -2867,6 +2882,7 @@ const SHIPPED_HOOK_HASHES = [
   "d1bb6ac1f11e4e53d0ce0fc1ec77e91305d6a6845b8e541300d4c91c44a3f95d", // .factory/hooks/codex.mjs
   "d332e79db6cc041b69b4c0c4aaed9eec6d870752e9d5110f5eb1cf8ec5393d2d", // .factory/hooks/codex.mjs
   "e1299d133302a4d61ef95bcf48de09496d2638206c2b6d797a4eb294cb527bd6", // .factory/hooks/codex.mjs
+  "004f6d98e7d72df8204571d5159b3c1068d7646580a89975a4294c5e198b2c26", // .factory/hooks/context-recovery.mjs
   "08a525c4ef6ac66e73883ed4c747c62e43827110457263cf5f2bd389d36bc760", // .factory/hooks/context-recovery.mjs
   "133a79f3d44f5bcd12d6e64de73aee73b02f874412cd0cf2b36db3c1ac0b64bf", // .factory/hooks/context-recovery.mjs
   "2a3c949ce462b618fd336bf38112faf0baf3a6247becee4e5c6eeeef41b26176", // .factory/hooks/context-recovery.mjs
@@ -2918,12 +2934,16 @@ const SHIPPED_HOOK_HASHES = [
   "e6928083fae3f55beb1716268921c16b869cb188d8e1b0a12c17ed4be07f23e4", // .factory/hooks/engine.mjs
   "f625d27461919c7260395e6826db59a962407f8b1785fea6758254c4b433a25d", // .factory/hooks/engine.mjs
   "ff85f78514002eeb57726511e2f4567d945a02dd650cffedeed45334b2bb9aa3", // .factory/hooks/engine.mjs
+  "fc43e852f4fc32e08647952cf46ced5b6e4884990ef96126d392ec9a7f3665ea", // .factory/hooks/guard-engine.mjs
+  "a629d51ae01df94a7c4bfd47ccebb0f385fe3193e9fb30cbe8586292b280a879", // .factory/hooks/recovery-engine.mjs
+  "8af4e40ae6610cca28be4f36033d371df939588303d000bb0a67f75c86942192", // .factory/hooks/stop-runner.mjs
   "13bafc31fcd601e33e1d233b3048d3c1c1126f9b61a976ccbc80857868eeceb2", // .factory/hooks/verify-reminder.mjs
   "33dfd3c12360e1887c6472de8e621add221720ac78eb57daea64667c87809905", // .factory/hooks/verify-reminder.mjs
   "5cdcae180fde06162c5e02e1d665c2c787b65e92cf893bc9c8e74484192503c4", // .factory/hooks/verify-reminder.mjs
   "65d7712d3bf447c8d9c9969f68f2322f115a2593d69872fcd080ae4aa4ad8165", // .factory/hooks/verify-reminder.mjs
   "8a6f7c1990e05df92188a4103f07e7ab7b25d45442ce6f16c1a3a33ac5a9c86a", // .factory/hooks/verify-reminder.mjs
   "b398b198bbad885135837dc47e31cef143587b6ab5ad6cd0b3a119d00476d390", // .factory/hooks/verify-reminder.mjs
+  "bef7f3648e15e253f5134863b60eb781c0b110cec912c334fd3de72c2e5082ba", // .factory/hooks/verify-reminder.mjs
   "b00eff970751c43a958812775bea0e394e90ea726d510b98c5c459743fd86988", // .githooks/commit-msg
   "ea19697ce4fc6831dee7a0f7f1ee2666534a8bb335639ac4a483861c8f724294", // .githooks/commit-msg
   "6330cae927ef5ac8bdbc063f87728cc34970ca3e1638bfc535cd5c57b897dfa8", // .githooks/pre-commit
@@ -2933,6 +2953,7 @@ const SHIPPED_HOOK_HASHES = [
   "b8cacb533fe871bcd3f87aea760ea677143214c090e08fb92348933084a88931", // .githooks/pre-push
   "2b188d828b7b5fa717e16622ee2d29a14131b8f56f177cb9353c7b8576abd396", // .opencode/plugins/keep-going.js
   "30acb139ef80eb51c6fe1ac3149be3c2a72b8b49249da72542f41dfa22bc0c06", // .opencode/plugins/keep-going.js
+  "4728c03cde7a1277a96b364e4dc6d00936efac739df32e6dab04ce707c6528cc", // .opencode/plugins/keep-going.js
   "726eecf474ccfd32d4058cc596a784a8339c7c2c374f2f2c0feaa6284a3e9198", // .opencode/plugins/keep-going.js
   "86a25bc173bbb6a97fd005e1c3f9cca6ad33e8fcb2a09803c748dafc3f218f46", // .opencode/plugins/keep-going.js
   "b9e89f27ff873f30ab9c0d885e190ddaa56c7453af20e425229822a61151cfc1", // .opencode/plugins/keep-going.js
@@ -2977,6 +2998,7 @@ const SHIPPED_AGREEMENT_HASHES = [
   "77ddb3276aa76bd558c8c40f172b60ab0749c8cb1a044c389f7e15d65a8c6f49", // basic
   "79751f79fc080bf4a625f27f641b95dcb7dca7045c7bec0cbb438c7be5c89dd4", // basic
   "7e51683c09e11d49ec74d6c0dcaa7d72772c5b421a8434f67a0e37618e6b24d7", // basic
+  "7ec079574a0338bf6038fc2fb5b725a3a74bb1b26389bc6529d33c3a80d0f29b", // basic
   "7f40201fb7ae83d72e6af3eaeae60c4f0cff127727933de2cb73c093f108c7de", // basic
   "8092a3c335ea6c91ee22246be19ab730f08db0bca709b6580a6fead5e2763a8c", // basic
   "83d87bcafc5e403aca13028b0c4e77f9df9debd8f3d77d186217e86a9c803e08", // basic
@@ -3108,145 +3130,145 @@ const SHIPPED_AGREEMENT_LINES = [
   "3eb5228977e5", "3ec1b262a2be", "3f3e30ed42fd", "3f460fcefe84", "3f76840cffac", "407cbcc92bbd",
   "408939834968", "409bfbde6b2b", "40da60c1f573", "41183f16acc1", "41230308174e", "418e201fafa1",
   "4205124c97a0", "420e9b5a2886", "4267b732ae4f", "42a9ab4bba18", "42ca0eee7d5b", "42eedc3cef11",
-  "42f423c9492b", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822", "446e67cce0a4",
-  "4478959e6f9c", "449c48de3952", "44a1183b8a5c", "44e679bb5a32", "4535553576e1", "45459c0945dd",
-  "4597158c6ee6", "45cfde32ede4", "466f5824ca4f", "46a4a8d65e69", "46b4b8950f37", "46e4cca7d70b",
-  "46f7b11836aa", "4708affb2a97", "4785c1437edd", "47dd403b295f", "47efa2d3c457", "488f437f115c",
-  "489e7053b63c", "48e27e80417c", "48e649901d1b", "49065325ade5", "49107a7de65b", "49351ecbbaf9",
-  "49691191b2e0", "496bed1991ab", "4973d7445f56", "49885e09924b", "4a117c3cefba", "4a3af51ea5e9",
-  "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4abf8b375804", "4b53adfbd15f",
-  "4b886229c3bb", "4bb6cc3dcd21", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526", "4c894b9ce413",
-  "4cf1d2127e37", "4d3561dc3938", "4d35f2616768", "4d779a6d5b42", "4dae949ccfe8", "4e8774561a7d",
-  "4ed88df38b9c", "4f233e714315", "4f9c15ce528d", "4f9df3196791", "4fea7aa3ab24", "502cd03c2759",
-  "50a254ff4205", "50c055f19d7b", "514284a5c749", "51b55436c4ce", "51dd1afa2bac", "51ee1f67c813",
-  "51f0e4b3954c", "51ff31f8979b", "52273061c023", "5231de6b935c", "524b0896f399", "525754f35afd",
-  "52a009225e33", "536691597cd5", "53daed6bc460", "54b24376ee17", "54cb547f7113", "54ef78fdeefc",
-  "552537611256", "557a5784825b", "557dde286df5", "55a1d829ffcf", "55a3dd42632c", "562081e90ea8",
-  "563eca720163", "569a67f5fb03", "56ba313a9217", "575a9fc439b2", "57b25a6606ef", "57e9680c9b42",
-  "580d4ca93b5e", "583652ba2672", "58381c9ac038", "58515f6d9c12", "585ac3dab4ce", "585b13441c47",
-  "58aa89f73000", "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca", "593746d533a7",
-  "598335250e11", "59dbc4f4bf4f", "5a076e047b78", "5a122b73578b", "5a7ef0280d90", "5ac044154a7f",
-  "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050", "5c3e156e908e",
-  "5c5ca17cdda3", "5c733789efb6", "5c841f19cada", "5d23813cc4da", "5d41acbbc89f", "5d44e2334ab8",
-  "5d661f13f5c9", "5d73f1558b44", "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6", "5e170e8405ca",
-  "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091", "5f9d931c641e", "5fc121a74d6d",
-  "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c", "60cab58e1776", "60cfde6b5b14", "60f730bc46b3",
-  "610a6a74739e", "610d568cc9b6", "61523fab0261", "615db1e9f441", "61e06e3ae86b", "61e98a40e291",
-  "626aed294d65", "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3", "643241e0fa66",
-  "643eac789faf", "645b253cff2b", "645dddc3ad40", "64f327ce1242", "650a45aca300", "65223164a5a7",
-  "6556725fd52d", "65800ace6f14", "65826f9de27c", "65cc3f493cd4", "65d6246f850d", "65ed225ce48e",
-  "660ff3895291", "662f087d4939", "66415173fd24", "666ae7354c21", "669123005658", "66948c3ce71d",
-  "669722191722", "673e0a9cd1db", "67f90749580f", "68892c98d0c3", "68b9d81ec4b1", "68d42ad0e958",
-  "68dd087556fc", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c", "6a84f194d250",
-  "6aad235e44c7", "6b181f4b7df9", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33", "6c2c50c1ed7f",
-  "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48", "6d2136fefef3",
-  "6d41f94b9ccb", "6d4e36a7d64c", "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3", "6df7901b8d77",
-  "6df8d9fd7b72", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991", "6f5be16501a0",
-  "6fc4d4042187", "7072bbfb8b72", "709458e81f66", "70b6ec178a6b", "70f185174468", "714e5aac2ba8",
-  "720f904dcaf0", "72a0a230cbbf", "72c592569db1", "72e61a32daf3", "738607197341", "73c47b90b2b8",
-  "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "740507f1aa02", "743be744ac24", "745006c98cc8",
-  "747e2f8e6933", "749a18f22369", "74ab31748f3c", "74d952e7e7b2", "755a66b95cef", "755e53e0fa9d",
-  "75b78ea66b91", "75da855fbf31", "75f152dcf93e", "7690d74d87b9", "76b4aedfcf98", "77388329f3db",
-  "776107bda060", "777aabc41766", "779bc358e5ca", "77d5336e75f4", "780a750ce39b", "783c0a5778fd",
-  "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79b6b7dde584", "79d502ddb7fb", "79e8747457c8",
-  "7a4585865cd2", "7ab73d272a05", "7ac539fc8371", "7b014ef61a0c", "7b1b4ac838c4", "7b3d4830d928",
-  "7b4744da3eda", "7bbb42590b3e", "7bd0019699d0", "7bd175b17a1d", "7bf869814254", "7c6042bb2864",
-  "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7da06e2e9618", "7dc81e159328", "7de494ccb416",
-  "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b", "7edee847f5bd", "7ee2adec9382", "7eeceee94969",
-  "7f4969249643", "7f4c578e8139", "7f6ae5a4d845", "80a99a9596cb", "810996e7da8f", "817c8bdfee31",
-  "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b", "8372b2e1d4aa",
-  "83b8fc031cd3", "83c4a98e671c", "83d3457f4571", "84142f394dbc", "84165dddc091", "841cb63d677f",
-  "848887267657", "8509faa003a8", "85137cb42822", "851934486978", "8559a90b01b7", "8582fcc3987f",
-  "85ab234405f5", "86b88a198d1d", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9", "876e936ea4b9",
-  "87811ee4872b", "882e39ef3b0e", "8841e821e155", "88498cd62256", "88bb8d83f03b", "88e826630b9d",
-  "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659", "8a29a1a5ebc8",
-  "8a2de7cbf76b", "8a46ad61c9f8", "8a6525f70b45", "8a95e984ff96", "8acc2e419d67", "8adf775adc67",
-  "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2", "8ca0c6e1dd4c",
-  "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2", "8cca0cf30c54", "8ccd46dfbe0e", "8cf8207d3e2e",
-  "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e1ff34de0ca", "8e3efd8a3990", "8f09a17be699",
-  "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798", "9062cc2044ae", "908f98a70fbd",
-  "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02", "923cf0199737", "927a22b3e825",
-  "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b", "9336b1bcc087", "9354d888f302",
-  "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c", "94a2d85cdfd0", "94b4eaf0996e",
-  "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5", "9629b57aa25c",
-  "969420caf53a", "96ad3fa0f644", "96aefb8a0fe9", "96c2ca59be94", "970f530d1f16", "97335d5f60bc",
-  "9749c68e545a", "9761f076aeb5", "9770173be48a", "97aa553c8699", "97b8d370be12", "97d26a40de66",
-  "98208000663b", "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a", "9965c732c054",
-  "99ad135b9480", "99d56b8811d8", "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085", "9b459ec1ac31",
-  "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568", "9bf00f9237dc",
-  "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc", "9d479b58fa43",
-  "9d7c03fd9bb4", "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f", "9de6007cbece", "9e010b7cdacd",
-  "9e3027b68126", "9e8b560dbe4b", "9e8cee7d717b", "9e8ec56d8f30", "9eabc800a93d", "9eefe17fdeea",
-  "9f9d7aa28b0e", "a0d63d057254", "a0e11a72e1b0", "a0f4ed508f38", "a125c48c8b2f", "a13f503ad55a",
-  "a142733601e7", "a1caad2293d3", "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25", "a2bc6259706f",
-  "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585", "a3beb0310066",
-  "a49ac94ae9c3", "a4e90c255d09", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc", "a5753ff60d29",
-  "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73", "a6bfb5055262", "a6d57aaf4795",
-  "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42", "a859d0fc1d90", "a8767ee09bd7",
-  "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08", "aa4eecce9824",
-  "ab52bd513b44", "ab7725cff8dd", "abb5980c218c", "abf514c1b607", "ac48c934c9f0", "ac55d2372af3",
-  "ac74741a9a1f", "aceb0d27cca5", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a", "ae9baf1f331e",
-  "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2", "afc79183e7d4",
-  "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3", "b0a473ec0bcd",
-  "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436", "b22013ebfd4b",
-  "b22478996e84", "b28a023e8980", "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787", "b318fc05fab5",
-  "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a", "b3a49833cdcf",
-  "b3bec8167130", "b40c29ab5f1f", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d", "b4c01dec300a",
-  "b4d366567488", "b514faf6556f", "b53c5731149c", "b54bcf7118dd", "b631153981f0", "b6314dd2e573",
-  "b63f790b106a", "b64d7f923ca3", "b69587278b30", "b6d295bae546", "b7a002bf169e", "b7a17cc56b1d",
-  "b7df376a07d9", "b85d3381ef94", "b86c7c59565d", "b8b334952464", "b8fc0735ca4e", "b8ffb08908dc",
-  "b918bc30bf66", "b93aeb06e911", "b9525537d631", "b958f4794898", "b9865198db77", "b9c3862abe2e",
-  "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f", "bac206fcebca",
-  "baf660deaffb", "bb6158067d76", "bb7b8097cf95", "bbe19daedbad", "bc5fdeabc158", "bc6c89500fef",
-  "bc77927b3b60", "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9", "bd62024d55fd",
-  "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3", "be5fcaf56b75",
-  "beadedd7a38f", "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627", "bf7882d9067b",
-  "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143", "c015fc5f96b2",
-  "c03ce4c1aef3", "c05c499f3479", "c15853f50c7d", "c180af21a869", "c2466e0ef458", "c2b136d2addb",
-  "c2c70b5299bc", "c30201e3be1e", "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2", "c46e6dc04d20",
-  "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2", "c4eb398042de",
-  "c52bacbb16be", "c55e507b657d", "c5812d25587a", "c593cdba1c80", "c59835c4a5a1", "c59f9bea5237",
-  "c6192e5c7c92", "c686c0e09036", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54", "c7d37cd689e6",
-  "c831b00a096d", "c8823d61dee7", "c88f564f63f9", "c898db77dd47", "c916828c2ace", "c978603a4f27",
-  "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084", "cad85ee6d5ec",
-  "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e", "cd315b70a7ff",
-  "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce417875a41d", "ce5f5b8990ce", "ce92d9b23038",
-  "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d0829db718e6", "d08635b4ab27",
-  "d0af1aaab6b8", "d0bae659bd08", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1", "d20a213ab420",
-  "d277fc9391a7", "d2bd311d8cea", "d2fdec1cafe5", "d324d2f4739c", "d3622c87245b", "d3760c6756b5",
-  "d390114aed03", "d3d35ee2c353", "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342", "d4d45e19c469",
-  "d50ba17064e2", "d50f1ae6bae9", "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4", "d61f997d24cc",
-  "d63fde3435de", "d64aac66324a", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4", "d7e0b6e6f0d7",
-  "d84affcc334a", "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883", "d8a4fcc9174f",
-  "d9078a4b5db8", "d9ad6c4d2f1f", "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d", "dad53f0be250",
-  "db009ccb5af5", "db3d0aee0f1f", "db90f5246442", "db9e266d5479", "dbed26a7d51d", "dc079fd2e22f",
-  "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f", "dd394e1918a1",
-  "dd74b3a093f4", "dd7fbb485e85", "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346", "de0081d9bf08",
-  "de0e6615f4e2", "de6302a4b302", "de88da66e40d", "de9bf817aa12", "dec126ebce45", "dee2ae0fe93c",
-  "df07d44249ef", "df40fb988ae2", "df9add53612b", "e02ac0fb329b", "e06c96245340", "e09b49a3751d",
-  "e0dbc9f57eba", "e104d343ad84", "e1710434913e", "e18d6a014863", "e1cb364e4525", "e1efaddffe24",
-  "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019", "e235e92c52da", "e24381763d71", "e272efc162c8",
-  "e29f778eba14", "e2a8d967b8f9", "e2ced98a6d3c", "e2e7b45891e9", "e373368f8084", "e4a5369dee2f",
-  "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d", "e6336a75f9b9", "e63953cb5d7d", "e63dcf365f47",
-  "e66761ac154a", "e751b9233b58", "e75bd1ca7492", "e7a2c53182fa", "e7b96460d33d", "e7c57b73f4cc",
-  "e7d0eba934eb", "e7e0c31486d1", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4", "e94eec4e3e6b",
-  "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb24f64904fe", "eb63a7d91d02",
-  "eb6e7c51cb7c", "eb86b537bea4", "eba2794738b1", "ebc283bd0451", "ebfd2f445654", "ec1e3ae8b3c0",
-  "ec43c22accd5", "ec71f1f20574", "eca735946d79", "ecf48da7fd03", "edc2d9b72546", "ee0546e93ada",
-  "ee1174ec5e3e", "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8", "ee9138f6aafb",
-  "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548", "ef3d5106db11", "ef47f3b27067", "ef8aa2ba957c",
-  "efbc77e8769c", "efce407da382", "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547", "f0af98efcf60",
-  "f170241e5345", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d", "f269850d3e0d",
-  "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f2b90654c798", "f2f8ebb5ad91", "f323e48c69e6",
-  "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b3994e3402", "f3b3d6eff427", "f3b7f6e7adfe",
-  "f3cd38ac23b7", "f4254f4dbcec", "f42a49d1e1e6", "f4483b853d0f", "f48bb8f0553d", "f4c6107083ee",
-  "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa", "f633e29fc989", "f6410b268710",
-  "f69735ea7e02", "f6facd0f94d4", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a", "f7a32a448f3c",
-  "f7bb3c4cc429", "f7e951976ebb", "f8356fccc8d0", "f863535e5d75", "f895596dd25b", "f8b4bc330c27",
-  "f91162c05f2c", "f93d8682a62c", "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696", "fc3db64d9c9c",
-  "fc700e8e66e0", "fc8dad83444b", "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53", "fd8d93bf29e4",
-  "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c", "fedac9a3c9aa",
-  "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
+  "42f423c9492b", "43798e568e27", "439cd4f704f2", "442a656b44ab", "4448cc5995a1", "444d12259822",
+  "446e67cce0a4", "4478959e6f9c", "449c48de3952", "44a1183b8a5c", "44e679bb5a32", "4535553576e1",
+  "45459c0945dd", "4597158c6ee6", "45cfde32ede4", "466f5824ca4f", "46a4a8d65e69", "46b4b8950f37",
+  "46e4cca7d70b", "46f7b11836aa", "4708affb2a97", "4785c1437edd", "47dd403b295f", "47efa2d3c457",
+  "488f437f115c", "489e7053b63c", "48e27e80417c", "48e649901d1b", "49065325ade5", "49107a7de65b",
+  "49351ecbbaf9", "49691191b2e0", "496bed1991ab", "4973d7445f56", "49885e09924b", "4a117c3cefba",
+  "4a3af51ea5e9", "4a63d1621b1e", "4a79f7031284", "4a9333a07a44", "4ab6b87da575", "4abf8b375804",
+  "4b53adfbd15f", "4b886229c3bb", "4bb6cc3dcd21", "4be1247f5e9f", "4c755db8f1fb", "4c7c7083c526",
+  "4c894b9ce413", "4cf1d2127e37", "4d3561dc3938", "4d35f2616768", "4d779a6d5b42", "4dae949ccfe8",
+  "4e8774561a7d", "4ed88df38b9c", "4f233e714315", "4f9c15ce528d", "4f9df3196791", "4fea7aa3ab24",
+  "502cd03c2759", "50a254ff4205", "50c055f19d7b", "514284a5c749", "51b55436c4ce", "51dd1afa2bac",
+  "51ee1f67c813", "51f0e4b3954c", "51ff31f8979b", "52273061c023", "5231de6b935c", "524b0896f399",
+  "525754f35afd", "52a009225e33", "536691597cd5", "53daed6bc460", "54b24376ee17", "54cb547f7113",
+  "54ef78fdeefc", "552537611256", "557a5784825b", "557dde286df5", "55a1d829ffcf", "55a3dd42632c",
+  "562081e90ea8", "563eca720163", "569a67f5fb03", "56ba313a9217", "575a9fc439b2", "57b25a6606ef",
+  "57e9680c9b42", "580d4ca93b5e", "583652ba2672", "58381c9ac038", "58515f6d9c12", "585ac3dab4ce",
+  "585b13441c47", "58aa89f73000", "58eb1abed046", "5904f337a98c", "590eb91ebc9d", "5916e13cb1ca",
+  "593746d533a7", "598335250e11", "59dbc4f4bf4f", "5a076e047b78", "5a122b73578b", "5a7ef0280d90",
+  "5ac044154a7f", "5ad2da63b7d2", "5b126ad23bcf", "5bab3679ef27", "5bb33c04075e", "5c12cef16050",
+  "5c3e156e908e", "5c5ca17cdda3", "5c733789efb6", "5c841f19cada", "5d23813cc4da", "5d41acbbc89f",
+  "5d44e2334ab8", "5d661f13f5c9", "5d73f1558b44", "5d78c691f05f", "5db52ac8e21a", "5ddc5d175bc6",
+  "5e170e8405ca", "5e44322cb6fd", "5e52d1556662", "5f49d0143bd1", "5f7b2fc69091", "5f9d931c641e",
+  "5fc121a74d6d", "5fdcfe7b04a5", "60269f0674f3", "607c2e689f0c", "60cab58e1776", "60cfde6b5b14",
+  "60f730bc46b3", "610a6a74739e", "610d568cc9b6", "61523fab0261", "615db1e9f441", "61e06e3ae86b",
+  "61e98a40e291", "626aed294d65", "6314876b71b0", "63a853665623", "63d3e0c126dd", "64276567e3f3",
+  "643241e0fa66", "643eac789faf", "645b253cff2b", "645dddc3ad40", "64f327ce1242", "650a45aca300",
+  "65223164a5a7", "6556725fd52d", "65800ace6f14", "65826f9de27c", "65cc3f493cd4", "65d6246f850d",
+  "65ed225ce48e", "660ff3895291", "662f087d4939", "66415173fd24", "666ae7354c21", "669123005658",
+  "66948c3ce71d", "669722191722", "673e0a9cd1db", "67f90749580f", "68892c98d0c3", "68b9d81ec4b1",
+  "68d42ad0e958", "68dd087556fc", "68fe99b89cbb", "6945a1d36c6a", "697bc3db783b", "6a2fc7fa400c",
+  "6a84f194d250", "6aad235e44c7", "6b181f4b7df9", "6b4e28e94d91", "6bf9f3f273e6", "6bfff02c6d33",
+  "6c2c50c1ed7f", "6c3a6616d7af", "6c54db2ed872", "6c9a2bdf2585", "6cb917d498af", "6cf75ec3fb48",
+  "6d2136fefef3", "6d41f94b9ccb", "6d4e36a7d64c", "6d9a07eac2e7", "6d9f48bdab06", "6dab0be85ba3",
+  "6df7901b8d77", "6df8d9fd7b72", "6e8a09cbed17", "6e9df200119a", "6ed25b3e55e8", "6f25aa29d991",
+  "6f5be16501a0", "6fc4d4042187", "7072bbfb8b72", "709458e81f66", "70b6ec178a6b", "70f185174468",
+  "714e5aac2ba8", "720f904dcaf0", "72a0a230cbbf", "72c592569db1", "72e61a32daf3", "738607197341",
+  "73c47b90b2b8", "73c8fa918cb7", "73cee641a53b", "73e869f54b48", "740507f1aa02", "743be744ac24",
+  "745006c98cc8", "747e2f8e6933", "749a18f22369", "74ab31748f3c", "74d952e7e7b2", "755a66b95cef",
+  "755e53e0fa9d", "75b78ea66b91", "75da855fbf31", "75f152dcf93e", "7690d74d87b9", "76b4aedfcf98",
+  "77388329f3db", "776107bda060", "777aabc41766", "779bc358e5ca", "77d5336e75f4", "780a750ce39b",
+  "783c0a5778fd", "7856b83d2a18", "7880782ba5f1", "79836cfa9c73", "79b6b7dde584", "79d502ddb7fb",
+  "79e8747457c8", "7a4585865cd2", "7ab73d272a05", "7ac539fc8371", "7b014ef61a0c", "7b1b4ac838c4",
+  "7b3d4830d928", "7b4744da3eda", "7bbb42590b3e", "7bd0019699d0", "7bd175b17a1d", "7bf869814254",
+  "7c6042bb2864", "7c632671f262", "7d4088883f4c", "7d56aacebf84", "7da06e2e9618", "7dc81e159328",
+  "7de494ccb416", "7e39b93a45a1", "7eb42e003f25", "7ecb492f380b", "7edee847f5bd", "7ee2adec9382",
+  "7eeceee94969", "7f4969249643", "7f4c578e8139", "7f6ae5a4d845", "80a99a9596cb", "810996e7da8f",
+  "817c8bdfee31", "827e3ccbb662", "828753c3bac9", "82dfcd9c4cd4", "82e1f40b14f7", "8319a0d6b85b",
+  "8372b2e1d4aa", "83b8fc031cd3", "83c4a98e671c", "83d3457f4571", "84142f394dbc", "84165dddc091",
+  "841cb63d677f", "848887267657", "8509faa003a8", "85137cb42822", "851934486978", "8559a90b01b7",
+  "8582fcc3987f", "85ab234405f5", "86b88a198d1d", "86ef094532e5", "86f416e2e063", "86ff2d79d8e9",
+  "876e936ea4b9", "87811ee4872b", "882e39ef3b0e", "8841e821e155", "88498cd62256", "88bb8d83f03b",
+  "88e826630b9d", "890791d6c77d", "890b7a72484a", "89343cdbb4bb", "89e986bba3c4", "89fe15dd5659",
+  "8a29a1a5ebc8", "8a2de7cbf76b", "8a46ad61c9f8", "8a6525f70b45", "8a95e984ff96", "8acc2e419d67",
+  "8adf775adc67", "8b27ea9750b1", "8b327b2dc3fc", "8b600b688709", "8b9ddb830ccf", "8c80f6c55eb2",
+  "8ca0c6e1dd4c", "8cbfa50ae2a3", "8cc805a89168", "8cc885a440e2", "8cca0cf30c54", "8ccd46dfbe0e",
+  "8cf8207d3e2e", "8d33e1425772", "8d98064ce345", "8e1b457ceee2", "8e1ff34de0ca", "8e3efd8a3990",
+  "8f09a17be699", "8f3803139a9a", "8f6387233f6c", "8f9b725a217c", "8ff07ec9c798", "9062cc2044ae",
+  "908f98a70fbd", "90eab5a4bc22", "9121baefb528", "9177e1b1daeb", "91a454d13a02", "923cf0199737",
+  "927a22b3e825", "927ee733aadb", "92bdee6991a4", "92dabe42bbed", "93136a2bb71b", "9336b1bcc087",
+  "9354d888f302", "93ea07d45ac2", "9407e0cf1d02", "944220bd1c06", "9495671d464c", "94a2d85cdfd0",
+  "94b4eaf0996e", "94bee180ad69", "94bf06addb85", "94ed253db459", "95fb56afa28a", "961e41aab1f5",
+  "9629b57aa25c", "969420caf53a", "96ad3fa0f644", "96aefb8a0fe9", "96c2ca59be94", "970f530d1f16",
+  "97335d5f60bc", "9749c68e545a", "9761f076aeb5", "9770173be48a", "97aa553c8699", "97b8d370be12",
+  "97d26a40de66", "98208000663b", "983816d149b9", "98cd3cb282c1", "9922d927bd9e", "9943e3c8204a",
+  "9965c732c054", "99ad135b9480", "99d56b8811d8", "99d8eb3642f8", "9a300cf85dfb", "9ac7a8f46085",
+  "9b459ec1ac31", "9b71c982f04b", "9b9ed18c7ee5", "9ba1f528bf24", "9bb4ad3515d7", "9bbc06c2a568",
+  "9bf00f9237dc", "9c0b1f78eea1", "9c416566038a", "9c715e0d0fc6", "9d20c3cde6a7", "9d2158ebcbbc",
+  "9d479b58fa43", "9d7c03fd9bb4", "9d7c2696a8f8", "9db72824dc01", "9de0af366f4f", "9de6007cbece",
+  "9e010b7cdacd", "9e3027b68126", "9e8b560dbe4b", "9e8cee7d717b", "9e8ec56d8f30", "9eabc800a93d",
+  "9eefe17fdeea", "9f9d7aa28b0e", "a0d63d057254", "a0e11a72e1b0", "a0f4ed508f38", "a125c48c8b2f",
+  "a13f503ad55a", "a142733601e7", "a1caad2293d3", "a1d969f73983", "a2924b0746f6", "a29a8e0e7d25",
+  "a2bc6259706f", "a2fd3bc9815d", "a307ad344ef2", "a31ea1ccf24c", "a340f975cf3a", "a38fc0b27585",
+  "a3beb0310066", "a49ac94ae9c3", "a4e90c255d09", "a502ccfa98d5", "a510e4a8bc23", "a512164311dc",
+  "a5753ff60d29", "a5cc9de4ae25", "a63dbda1d225", "a64307074140", "a6b020d25b73", "a6bfb5055262",
+  "a6d57aaf4795", "a7322d578017", "a794f4cb1bf5", "a7c91889cec0", "a85022d0be42", "a859d0fc1d90",
+  "a8767ee09bd7", "a8bafe328382", "a902d9801fa6", "a90399ceb4e4", "a968ac271a9b", "a9e344540c08",
+  "aa4eecce9824", "ab52bd513b44", "ab7725cff8dd", "abb5980c218c", "abf514c1b607", "ac48c934c9f0",
+  "ac55d2372af3", "ac74741a9a1f", "aceb0d27cca5", "ad047d306d80", "adebb9dc93f3", "ae3b4225558a",
+  "ae9baf1f331e", "aee32e5f59ce", "aeea394485c4", "af85bafac2fa", "afafd4fa7c63", "afc2dc1d82d2",
+  "afc79183e7d4", "afd7925d0709", "afd7a9909a24", "b00b632ad432", "b01cfec8a0d1", "b08065bb6bf3",
+  "b0a473ec0bcd", "b163433c5d5e", "b164f6241da2", "b1bf6d35352a", "b1c42450becd", "b1ee7abe4436",
+  "b22013ebfd4b", "b22478996e84", "b28a023e8980", "b2b7a1f720d8", "b2d5cbcbbf9f", "b30624495787",
+  "b318fc05fab5", "b3366ca7c0cd", "b34fafef9a2a", "b3718c765b9b", "b385f8ebd6da", "b39d61849b9a",
+  "b3a49833cdcf", "b3bec8167130", "b40c29ab5f1f", "b433941230d5", "b495c0fb37f0", "b497e2ec6f1d",
+  "b4c01dec300a", "b4d366567488", "b514faf6556f", "b53c5731149c", "b54bcf7118dd", "b631153981f0",
+  "b6314dd2e573", "b63f790b106a", "b64d7f923ca3", "b69587278b30", "b6d295bae546", "b7a002bf169e",
+  "b7a17cc56b1d", "b7df376a07d9", "b85d3381ef94", "b86c7c59565d", "b8b334952464", "b8fc0735ca4e",
+  "b8ffb08908dc", "b918bc30bf66", "b93aeb06e911", "b9525537d631", "b958f4794898", "b9865198db77",
+  "b9c3862abe2e", "ba28bdbd8ddf", "ba63078d201a", "ba6b1a2502c9", "ba962064daf2", "babb8eb9285f",
+  "bac206fcebca", "baf660deaffb", "bb6158067d76", "bb7b8097cf95", "bbe19daedbad", "bc5fdeabc158",
+  "bc6c89500fef", "bc77927b3b60", "bca398138474", "bd0e3592dce2", "bd31fde37339", "bd4f165509d9",
+  "bd62024d55fd", "bd7ebaefa745", "bd8e15365c45", "bda524d5e4c7", "be1054297998", "be1ec56d66a3",
+  "be5fcaf56b75", "beadedd7a38f", "bec3ba489471", "bec4c0f12198", "bece65a96cd5", "bed61dc85627",
+  "bf7882d9067b", "bf8605e222c3", "bf9a486a86b2", "bfd8d2451b81", "c00f79298c5a", "c00fd3d57143",
+  "c015fc5f96b2", "c03ce4c1aef3", "c05c499f3479", "c15853f50c7d", "c180af21a869", "c2466e0ef458",
+  "c2b136d2addb", "c2c70b5299bc", "c30201e3be1e", "c319150f0de8", "c34b4ccf81f7", "c38f3dd6d3e2",
+  "c46e6dc04d20", "c473785be330", "c4989f167dd0", "c4bcb8d3f3bc", "c4d649af1776", "c4e3d29633e2",
+  "c4eb398042de", "c52bacbb16be", "c55e507b657d", "c5812d25587a", "c593cdba1c80", "c59835c4a5a1",
+  "c59f9bea5237", "c6192e5c7c92", "c686c0e09036", "c691906c90e1", "c6e8e98abf10", "c7d0697b4d54",
+  "c7d37cd689e6", "c831b00a096d", "c8823d61dee7", "c88f564f63f9", "c898db77dd47", "c916828c2ace",
+  "c978603a4f27", "c997fda98d67", "ca095a6988ae", "caadaf3f0e41", "cab3603a2b6c", "cab85f6c4084",
+  "cad85ee6d5ec", "cb748d9207b3", "cb82e74c9e00", "cbb8411c71d9", "cc14c907304b", "cccb92d8466e",
+  "cd315b70a7ff", "cdbaeb03e35c", "ce1b000b404c", "ce350fdeb1eb", "ce417875a41d", "ce5f5b8990ce",
+  "ce92d9b23038", "ceb198ca798f", "cec0b430c8bb", "cef364ecb98a", "cfb90c807ad4", "d0829db718e6",
+  "d08635b4ab27", "d0af1aaab6b8", "d0bae659bd08", "d0d254f181d9", "d0dca89057b6", "d1ce72a8f1e1",
+  "d20a213ab420", "d277fc9391a7", "d2bd311d8cea", "d2fdec1cafe5", "d324d2f4739c", "d3622c87245b",
+  "d3760c6756b5", "d390114aed03", "d3d35ee2c353", "d3e6ad528010", "d4a06f28fdf0", "d4a39c81f342",
+  "d4d45e19c469", "d50ba17064e2", "d50f1ae6bae9", "d547de1d13cb", "d586e0da3494", "d615e8a0d6b4",
+  "d61f997d24cc", "d63fde3435de", "d64aac66324a", "d6f63fba0d6a", "d73a365afb36", "d7c5120634e4",
+  "d7e0b6e6f0d7", "d84affcc334a", "d86bd9b08828", "d879ddfd19db", "d881e8e391fd", "d89b1c2ad883",
+  "d8a4fcc9174f", "d9078a4b5db8", "d9ad6c4d2f1f", "d9ba436211a3", "d9f1fde12ebb", "d9ff4ab6100d",
+  "dad53f0be250", "db009ccb5af5", "db3d0aee0f1f", "db90f5246442", "db9e266d5479", "dbed26a7d51d",
+  "dc079fd2e22f", "dc65cb644333", "dd13dc50f2de", "dd1a8ef86438", "dd1b5d33668f", "dd35a7c3e78f",
+  "dd394e1918a1", "dd74b3a093f4", "dd7fbb485e85", "dd89f9fb95e1", "dddfa9e36fa8", "ddf227030346",
+  "de0081d9bf08", "de0e6615f4e2", "de6302a4b302", "de88da66e40d", "de9bf817aa12", "dec126ebce45",
+  "dee2ae0fe93c", "df07d44249ef", "df40fb988ae2", "df9add53612b", "e02ac0fb329b", "e06c96245340",
+  "e09b49a3751d", "e0dbc9f57eba", "e104d343ad84", "e1710434913e", "e18d6a014863", "e1cb364e4525",
+  "e1efaddffe24", "e1f4068faffc", "e21a6c3dabe9", "e22570dbb019", "e235e92c52da", "e24381763d71",
+  "e272efc162c8", "e29f778eba14", "e2a8d967b8f9", "e2ced98a6d3c", "e2e7b45891e9", "e373368f8084",
+  "e4a5369dee2f", "e4f922a53fcd", "e51a90bfb0dc", "e5ab06f40d0d", "e6336a75f9b9", "e63953cb5d7d",
+  "e63dcf365f47", "e66761ac154a", "e751b9233b58", "e75bd1ca7492", "e7a2c53182fa", "e7b96460d33d",
+  "e7c57b73f4cc", "e7d0eba934eb", "e7e0c31486d1", "e83a6419f417", "e8ffbf4db2d5", "e921ccc6ded4",
+  "e94eec4e3e6b", "e9b69f7d4b44", "e9fe22d6c8ae", "ead96f6b1983", "eafc6a0a1c27", "eb24f64904fe",
+  "eb63a7d91d02", "eb6e7c51cb7c", "eb86b537bea4", "eba2794738b1", "ebc283bd0451", "ebfd2f445654",
+  "ec1e3ae8b3c0", "ec43c22accd5", "ec71f1f20574", "eca735946d79", "ecf48da7fd03", "edc2d9b72546",
+  "ee0546e93ada", "ee1174ec5e3e", "ee1c4b88eba3", "ee2ac4495bbf", "ee41d448f5f6", "ee8c68493be8",
+  "ee9138f6aafb", "eeaabbb0dde6", "ef0181b6eaec", "ef3505cad548", "ef3d5106db11", "ef47f3b27067",
+  "ef8aa2ba957c", "efbc77e8769c", "efce407da382", "efd125ebfdcb", "f02c16ab546a", "f0701cdc9547",
+  "f0af98efcf60", "f170241e5345", "f1b41a51f285", "f1b547600608", "f1cddab7c3ae", "f234b1c5ec7d",
+  "f269850d3e0d", "f26ec8288c1f", "f28a54ca5f04", "f2b554f17efc", "f2b90654c798", "f2f8ebb5ad91",
+  "f323e48c69e6", "f33f1fa241d7", "f34dc323f4c1", "f37d1e9332b5", "f3b3994e3402", "f3b3d6eff427",
+  "f3b7f6e7adfe", "f3cd38ac23b7", "f4254f4dbcec", "f42a49d1e1e6", "f4483b853d0f", "f48bb8f0553d",
+  "f4c6107083ee", "f4ca7a7d81b8", "f4dcfdcd6ac9", "f5986bd3a596", "f5dbc60023aa", "f633e29fc989",
+  "f6410b268710", "f69735ea7e02", "f6facd0f94d4", "f767e9a566d5", "f78bac5e7f3f", "f79eb4ee7c7a",
+  "f7a32a448f3c", "f7bb3c4cc429", "f7e951976ebb", "f8356fccc8d0", "f863535e5d75", "f895596dd25b",
+  "f8b4bc330c27", "f91162c05f2c", "f93d8682a62c", "fa4566e13c1c", "faf3fc60861e", "fc267ebd2696",
+  "fc3db64d9c9c", "fc700e8e66e0", "fc8dad83444b", "fd3e697324fb", "fd48ae99e332", "fd6de70b5d53",
+  "fd8d93bf29e4", "fdb842c32165", "fe05d7d88da3", "fe3d1c77ff5e", "fea2779b177d", "fed070e6ff9c",
+  "fedac9a3c9aa", "ff1447285eb6", "ff6b15534dfa", "ffad9e90a63f",
 ];
 const SHIPPED_STYLE_HASHES = [
   "67cccbb2f94703307a50241eba151f3ca893610dec1420f5937d89d883379ae7", // .claude/output-styles/simple-english.md
@@ -3264,99 +3286,100 @@ const SHIPPED_SKILL_FILES = new Set([
   "15c9055c00d7", "1608ea77fbb6", "17b4fc4f78ef", "17d689ab70e8", "18160a0138c7", "1861a1aab062",
   "18975ae41e73", "18fd6b0c9de5", "197992c755dd", "1a21370da52e", "1ab606b3e452", "1ae0aa3ec245",
   "1b21638f0fd2", "1b3116585d80", "1c6cf66f6627", "1cacd144f333", "1d085fd205c5", "1dcf65831760",
-  "1dd71471a341", "1ddd7028b19d", "1f27be8b80e9", "1f99fc001f88", "2056e99dcb22", "2091ae71f7ce",
-  "210c730e815b", "210eaecc0536", "2197326faff4", "21a74ee29263", "21dc1125905f", "21e4cd4940cf",
-  "21e78c8a77ba", "21ed7c99fb11", "22ebec5ac4e9", "2317c6b61a0b", "24a42d2b770a", "24ee4d7f72b2",
-  "250ae03c7b01", "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed", "265eea6c1b35",
-  "26da0169afe1", "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671", "29044a3df659",
-  "2aa2836c5c1e", "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25", "2c5860e24c60",
-  "2cdb900b74f5", "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530", "2efa772709b7",
-  "2f783f62a622", "2fc3597707d8", "3025b10f3f29", "303e1ac457e7", "3138cd268dd7", "321944d20912",
-  "3234f201ab18", "339c6c8d94a1", "33adc1f7a3a2", "33da4f9bb104", "33f044030d20", "34069b2ed374",
-  "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "357b19acc7ef", "35f1799c69a7",
-  "362190c7d3f4", "363003cd9927", "36968cab7259", "37add1b25606", "37defe4f29d1", "38347be136da",
-  "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565",
-  "397b81639710", "3a78f13dd4ad", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3d2a723589f9",
-  "3d7eb6f9c1f2", "3db1f710b0d6", "3dc1d38a2d1f", "3dcde0d10ba7", "3e571688efa2", "3edbdf9889c9",
-  "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "40c87038b5f7", "41434abb14bd", "428f7e481788",
-  "43780abcf10a", "460429f1d0cf", "4610ff358be2", "4626652d47fc", "4753dc17755c", "47e6b148b606",
-  "47edbdfaf270", "48b1b024c2c2", "48e0d02a8a01", "494426367a30", "498e24fd2c27", "49a0f9d70480",
-  "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188",
-  "4b379aff87ce", "4b82bd146e1d", "4d16bbf46b97", "4d405a06b9f1", "4db83fa39ae6", "4e5d410349eb",
-  "4e5edcb5ed08", "4e780c380249", "4e8bc700acb2", "4ea8e05d0f88", "4eb05b2c8948", "4ff23f8943af",
-  "50010db9e446", "501691487b4a", "505616ebf73d", "51319196939e", "51592b206ae9", "5213f799fe30",
-  "52707e218c63", "528bba857b84", "52be6f5d9d6c", "530e0dec4408", "54a74498cf5f", "5520e97b177f",
-  "55e690ab981e", "56283668947a", "56285b28b0ff", "5636d8347312", "56500b1f9d2f", "56682ea98d78",
-  "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "58052394dde0",
-  "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd",
-  "59d788213014", "59fd621b7fb6", "5a0cf93f13f1", "5a175082e135", "5a35f7d8a2dd", "5a5760e23c48",
-  "5ad8d9a00529", "5bc4c4181f16", "5c13360ee8fc", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4",
-  "5dcdf4e6693e", "607561090d61", "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "63f2c07cc42b",
-  "644457c4c4f7", "64802d14087f", "649456714a15", "64b40d73626b", "64cbea818db2", "656c0e16318b",
-  "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5",
-  "67a39557950a", "67bf16323a5b", "67f3ac72d9f9", "68658cb949db", "6926fa9a882e", "695fde57b9b0",
-  "6996198844d6", "69f75264b311", "6a729b362d2a", "6ae23a82f8d3", "6b23e44a5ace", "6c382f828375",
-  "6d5feb22da4d", "6dbd73c12d61", "6ecc6b40ff82", "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190",
-  "71a592003a99", "71be31e1c44c", "7293a994851b", "729b2d477965", "72c1fc7b14ac", "72dfec68faf7",
-  "72e73c57d79e", "72f8e981520f", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9",
-  "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "78710487fa9c",
-  "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bc2f90135c7",
-  "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "7ecc07226fa9", "803be126a508",
-  "80ac9cbcef10", "81b541672293", "81df45f83b1b", "83371582d4b5", "833f8ba49193", "835f19a0a381",
-  "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85aebe12fcb6", "85e8d154751d",
-  "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2", "868d96f850ef", "86a826dcbc9f",
-  "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962", "89ed0d9a8802",
-  "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255",
-  "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113", "8ccbf9209977", "8ce89cd81de5",
-  "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe",
-  "8f367433afe7", "8f9425969670", "9057c207550f", "905e318d3664", "91e65bc7ebba", "9205e222bc65",
-  "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51",
-  "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "94309ecd136d", "945d8d523ee7",
-  "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46", "96bea201747c", "98244db22d90",
-  "98b556120a80", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d",
-  "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7",
-  "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e",
-  "9deed4cb455b", "9e980862b513", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163",
-  "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c",
-  "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d",
-  "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3",
-  "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45",
-  "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860",
-  "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60",
-  "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582",
-  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
-  "b2b824a1d5aa", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce",
-  "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333",
-  "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143",
-  "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058",
-  "ba8905ab865f", "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c",
-  "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485",
-  "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bf8a03ee1541", "bffa706b760c", "c05f1e85b890",
-  "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463",
-  "c2b7c71b8436", "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb",
-  "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec",
-  "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521",
-  "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63",
-  "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5",
-  "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7",
-  "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab",
-  "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5",
-  "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc",
-  "d93db82165a1", "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45",
-  "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66",
-  "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc",
-  "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6",
-  "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28",
-  "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
-  "e76ee604d86a", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
-  "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
-  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
-  "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf",
-  "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62",
-  "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6",
-  "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6",
-  "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557",
-  "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
+  "1dd71471a341", "1ddd7028b19d", "1f27be8b80e9", "1f99fc001f88", "20430879017a", "2056e99dcb22",
+  "2091ae71f7ce", "210c730e815b", "210eaecc0536", "2197326faff4", "21a74ee29263", "21dc1125905f",
+  "21e4cd4940cf", "21e78c8a77ba", "21ed7c99fb11", "22ebec5ac4e9", "2317c6b61a0b", "24a42d2b770a",
+  "24ee4d7f72b2", "250ae03c7b01", "25134019649f", "256f5425b602", "257b85f668db", "261671ea41ed",
+  "265eea6c1b35", "26da0169afe1", "2793b68cd67f", "27f7b079b531", "27fb81d27731", "285fec5c1671",
+  "29044a3df659", "2aa2836c5c1e", "2ac7dcee52aa", "2b4bdd84dee6", "2b844b74f3f8", "2baad60cdb25",
+  "2c5860e24c60", "2cdb900b74f5", "2e47b8a86a68", "2e7ff5e5bf31", "2e84084a30c5", "2eb2259b9530",
+  "2efa772709b7", "2f783f62a622", "2fc3597707d8", "3025b10f3f29", "303e1ac457e7", "3138cd268dd7",
+  "321944d20912", "3234f201ab18", "339c6c8d94a1", "33adc1f7a3a2", "33da4f9bb104", "33f044030d20",
+  "34069b2ed374", "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "357b19acc7ef",
+  "35f1799c69a7", "362190c7d3f4", "363003cd9927", "36968cab7259", "37add1b25606", "37defe4f29d1",
+  "38347be136da", "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3",
+  "39006087d565", "397b81639710", "3a78f13dd4ad", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a",
+  "3d2a723589f9", "3d7eb6f9c1f2", "3db1f710b0d6", "3dc1d38a2d1f", "3dcde0d10ba7", "3e571688efa2",
+  "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "40c87038b5f7", "41434abb14bd",
+  "428f7e481788", "43780abcf10a", "459206014ffb", "460429f1d0cf", "4610ff358be2", "4626652d47fc",
+  "4753dc17755c", "47e6b148b606", "47edbdfaf270", "48b1b024c2c2", "48e0d02a8a01", "494426367a30",
+  "498e24fd2c27", "49a0f9d70480", "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17",
+  "4abcab5b8ee9", "4abe51a54188", "4b379aff87ce", "4b82bd146e1d", "4d16bbf46b97", "4d405a06b9f1",
+  "4db83fa39ae6", "4e5d410349eb", "4e5edcb5ed08", "4e780c380249", "4e8bc700acb2", "4ea8e05d0f88",
+  "4eb05b2c8948", "4ff23f8943af", "50010db9e446", "501691487b4a", "505616ebf73d", "51319196939e",
+  "51592b206ae9", "5213f799fe30", "52707e218c63", "528bba857b84", "52be6f5d9d6c", "530e0dec4408",
+  "54a74498cf5f", "5520e97b177f", "55e690ab981e", "56283668947a", "56285b28b0ff", "5636d8347312",
+  "56500b1f9d2f", "56682ea98d78", "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b",
+  "57da67f12c93", "58052394dde0", "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b",
+  "58f73473ab3a", "592277edb7fd", "59d788213014", "59fd621b7fb6", "5a0cf93f13f1", "5a175082e135",
+  "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5bc4c4181f16", "5c13360ee8fc", "5c7bf583c2aa",
+  "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e", "607561090d61", "60790fbfe2fd", "60ee849849a7",
+  "63c002257ee1", "63f2c07cc42b", "644457c4c4f7", "64802d14087f", "649456714a15", "64b40d73626b",
+  "64cbea818db2", "656c0e16318b", "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75",
+  "66b426f8b45f", "6736c4cf60a5", "67a39557950a", "67bf16323a5b", "67f3ac72d9f9", "68658cb949db",
+  "6926fa9a882e", "695fde57b9b0", "6996198844d6", "69f75264b311", "6a729b362d2a", "6ae23a82f8d3",
+  "6b23e44a5ace", "6c382f828375", "6d5feb22da4d", "6dbd73c12d61", "6ecc6b40ff82", "6ff0b3aafe00",
+  "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c", "7293a994851b", "729b2d477965",
+  "72c1fc7b14ac", "72dfec68faf7", "72e73c57d79e", "72f8e981520f", "7322cf8dda42", "73d3d76667f7",
+  "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a",
+  "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c",
+  "7b55cdd6eda6", "7bc2f90135c7", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e",
+  "7ecc07226fa9", "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b", "83371582d4b5",
+  "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7",
+  "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2",
+  "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536",
+  "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3",
+  "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113",
+  "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380",
+  "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f", "905e318d3664",
+  "91e65bc7ebba", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258",
+  "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b",
+  "94309ecd136d", "945d8d523ee7", "94d2373c08f5", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4",
+  "96aef9d20c46", "96bea201747c", "98244db22d90", "98b556120a80", "98de7e524fa6", "9a3854be402a",
+  "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2",
+  "9b25db8150a8", "9b7f7a47d81c", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068",
+  "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b", "9e980862b513",
+  "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a",
+  "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c", "a276d8709676", "a3b871663906",
+  "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0",
+  "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014",
+  "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074",
+  "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00",
+  "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ad80a650ea14", "ae0cb018f48a",
+  "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2",
+  "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2b824a1d5aa", "b2f9d3efc041",
+  "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db",
+  "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b7c8b7371f42",
+  "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688",
+  "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f", "bac1f91cee19",
+  "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bc67b2ddba37", "bce84c2c3c31",
+  "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531",
+  "bf4606970333", "bf8a03ee1541", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8",
+  "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af",
+  "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e",
+  "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a",
+  "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6", "c95da2868f39",
+  "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
+  "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c",
+  "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5",
+  "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999",
+  "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e",
+  "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e",
+  "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac",
+  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4", "e0cdfeffc41a",
+  "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c",
+  "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed",
+  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81", "e514889a77d2",
+  "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e76ee604d86a", "e7d56048a38d",
+  "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3", "ea0bb0d50cbc",
+  "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e",
+  "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d",
+  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
+  "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c",
+  "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e",
+  "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce",
+  "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1",
+  "ff4e1134091a",
 ]);
 // </generated>
 
@@ -3492,8 +3515,13 @@ const HOOK_DIRS = [
  *  here too, and a test holds this list to the template folders. */
 const SHIPPED_HOOKS = [
   `${HOME}/hooks/engine.mjs`,
+  `${HOME}/hooks/guard-engine.mjs`,
+  `${HOME}/hooks/recovery-engine.mjs`,
+  `${HOME}/hooks/stop-runner.mjs`,
   `${HOME}/hooks/claude.mjs`,
   `${HOME}/hooks/codex.mjs`,
+  `${HOME}/hooks/codex-guard.mjs`,
+  `${HOME}/hooks/codex-recovery.mjs`,
   `${HOME}/hooks/cursor.mjs`,
   ".codex/hooks.json",
   ".cursor/hooks.json",
@@ -3543,6 +3571,17 @@ const RETIRED_SKILLS = {
     "caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637",
     "c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b",
   ],
+  // F147 consolidated the 10 phuryn/pm-skills into product-discovery and spec.
+  "create-prd": ["e3aa10a437ed7f748a957bd5d1eb06d8fa3f56dc728dcb93ce484387ecc3fa13"],
+  "customer-journey-map": ["656c0e16318b3b24870065a8eabb8a116b72e47c167472836ce76ea97ec5c75e"],
+  "identify-assumptions-existing": ["59d788213014552ac64f589c71ce82b135f9ef4b84fec457446ad90795fd439f"],
+  "identify-assumptions-new": ["962b1e0c01e45ceb930e4d806c0ffb05e36cf25dcfef5497e7828d89d6ae474b"],
+  "job-stories": ["69f75264b311418a1ebaf06c9872ed1271203cfc6316466fcb99cc948ade800b"],
+  "opportunity-solution-tree": ["6b23e44a5ace86aa20d64cc130322265ace6a53a29831cc403b974098a379bcc"],
+  "prioritize-assumptions": ["18160a0138c788790c9dd22995ffdcfac485c1f0599c170d8668678e59766073"],
+  "prioritize-features": ["d05c001ea9d71ccf6aca975e0530a2a85545192b1eec9e06cc6d1339156c0f87"],
+  "user-stories": ["8ce89cd81de5a3df7d504380d18c54cec6c59ccdb7fd18cbcb62b6b6183d0a55"],
+  "value-proposition": ["b07cc0399582fc178be31b513b313d2420c7941dd568b52a0bf6cfb0ab6c4ec7"],
 };
 
 function retireSkills(root) {
@@ -3570,6 +3609,16 @@ const RETIRED_HOOK_NOTES = {
   ".claude/skills/grill-me": "a second name for grilling: type /grilling",
   ".claude/skills/design-mock": "replaced by vendored impeccable skill",
   ".claude/skills/plan-review": "replaced by direct ./factory review (Interrogator) and .factory/tools/architecture-diagrams",
+  ".claude/skills/create-prd": "consolidated into spec",
+  ".claude/skills/customer-journey-map": "consolidated into product-discovery",
+  ".claude/skills/identify-assumptions-existing": "consolidated into product-discovery",
+  ".claude/skills/identify-assumptions-new": "consolidated into product-discovery",
+  ".claude/skills/job-stories": "consolidated into spec",
+  ".claude/skills/opportunity-solution-tree": "consolidated into product-discovery",
+  ".claude/skills/prioritize-assumptions": "consolidated into product-discovery",
+  ".claude/skills/prioritize-features": "consolidated into spec",
+  ".claude/skills/user-stories": "consolidated into spec",
+  ".claude/skills/value-proposition": "consolidated into product-discovery",
 };
 
 /** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be
@@ -3979,7 +4028,7 @@ function stripHostHooks(root, rel, dry = false) {
 // command is on the PATH, or the project has files of that host that the harness did not write.
 // .factory/config records the choice, so an update on another machine does not flip it (D159).
 const HOSTS = {
-  codex: { commands: ["codex"], files: [CODEX_HOOKS, `${HOME}/hooks/codex.mjs`] },
+  codex: { commands: ["codex"], files: [CODEX_HOOKS, `${HOME}/hooks/codex.mjs`, `${HOME}/hooks/codex-guard.mjs`, `${HOME}/hooks/codex-recovery.mjs`] },
   cursor: { commands: ["cursor-agent", "cursor"], files: [CURSOR_HOOKS, `${HOME}/hooks/cursor.mjs`] },
   opencode: { commands: ["opencode"], files: [OPENCODE_CONFIG, ".opencode/plugins/keep-going.js"] },
 };
@@ -6097,7 +6146,7 @@ function cmdTicketMove(root, positional, flags = {}) {
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
-    if (review) checkReview(readTickets(root), ticket, review.kind, review.why);
+    if (review) checkReview(ticket, review.kind, review.why);
     const from = guardHeld(root, ticket, flags);
     const { body, human } = moveTicket(root, ticket, status, me, from, review);
     if (recordFeed) {
@@ -8841,6 +8890,290 @@ function cmdSessionLimited(root, flags) {
   );
 }
 
+
+// ─────────────────────────────────────────── a memory with 2 shelves (F144)
+
+// The index holds what an agent must know in each session: rules, preferences and live decisions.
+// The archive holds the record of what was done: an entry keeps its file in .factory/memory/,
+// carries the line `Archived: <date>`, and leaves the index and the entries of memory.md. Nothing
+// is deleted. `memory find` and `start` read both shelves.
+const ARCHIVE_TYPES = ["record", "run-result"];
+// memory archive <id> asks for --force "<why>" for these: they are what each session must read.
+const INDEX_TYPES = ["rule", "preference", "correction"];
+// The candidates that `memory archive --auto` lists for an agent to read, and never moves: a title
+// that starts with a ticket or milestone id, and a run id with a result word.
+const RECORD_TITLE = /^(?:[FBC]\d{3,}|M\d+)\b/;
+const RUN_ID = /\b(?:run[\s#-]*\d+|(?:bench(?:mark)?|eval|test)\s+run)\b/i;
+const RESULT_WORD = /\b(?:scored?|scores|passed|failed|minutes?|usd)\b/i;
+
+/** Duplicate ids of the memory: the same id twice in memory.md, in 2 files, or in a file and in
+ *  memory.md with another title. Each has its sources. Nothing of either is read over the other. */
+function memoryMerge(fromMd, dirEntries) {
+  const duplicates = new Map();
+  const add = (id, source) => duplicates.set(id, [...new Set([...(duplicates.get(id) || []), source])]);
+  const here = [...fromMd];
+  const mdCount = new Map();
+  for (const e of fromMd) mdCount.set(e.id, (mdCount.get(e.id) || 0) + 1);
+  for (const [id, n] of mdCount) if (n > 1) add(id, `${PATHS.memory} (${n} entries)`);
+  const byId = new Map();
+  for (const e of dirEntries) byId.set(e.id, [...(byId.get(e.id) || []), e]);
+  for (const [id, files] of byId) {
+    const md = fromMd.filter((e) => e.id === id);
+    const sameTitle = files.length === 1 && md.length === 1 && files[0].title === md[0].title;
+    if (files.length === 1 && (md.length === 0 || sameTitle)) {
+      const e = files[0];
+      const at = here.findIndex((x) => x.id === id);
+      // A per-decision file wins for its id unless the memory.md copy carries a dead marker.
+      if (at < 0) here.push(e);
+      else if (!memoryDead(here[at]) || memoryDead(e)) here[at] = e;
+      continue;
+    }
+    for (const f of files) add(id, `${PATHS.memoryDir}${f.file}`);
+    if (md.length) add(id, PATHS.memory);
+    if (!md.length) here.push(files[0]);
+  }
+  return { here, duplicates: [...duplicates].map(([id, sources]) => ({ id, sources })) };
+}
+
+/** The ids that 2 entries share, with their index lines and entry blocks as memory.md holds them
+ *  now, word for word. memoryWrite writes them back as they are, and writes no other version. */
+function memoryDupVerbatim(root) {
+  let mem;
+  try {
+    mem = memoryRead(root);
+  } catch {
+    return { ids: new Set(), index: [], blocks: [] };
+  }
+  const ids = new Set((mem.duplicates || []).map((d) => d.id));
+  if (!ids.size) return { ids, index: [], blocks: [] };
+  const file = path.join(root, PATHS.memory);
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n") : "";
+  const [head, ...rest] = text.split(/^## Entries[^\n]*\n/m);
+  const index = (head.match(/^- D\d{3,} .*$/gm) || []).filter((l) => ids.has(l.match(/D\d{3,}/)[0]));
+  const body = rest.join("").split(new RegExp(`^${MEMORY_TRY}\\s*$`, "m"))[0];
+  const blocks = body.split(/^(?=### D\d{3,} - )/m).filter((b) => ids.has((b.match(/^### (D\d{3,}) - /) || [])[1])).map((b) => b.replace(/\n+$/, ""));
+  return { ids, index, blocks };
+}
+
+/** A write command refuses an id that 2 entries share, and names both places. */
+function refuseDuplicate(mem, id) {
+  const d = (mem.duplicates || []).find((x) => x.id === String(id || "").toUpperCase());
+  if (d) fail("duplicate-id", `${d.id} is the id of more than one entry: ${d.sources.join(" and ")}. Nothing changed. Give one of them a new id by hand first: a free id is ${memoryNextId(mem.entries)}.`);
+}
+
+/** The line at the end of the index that names the archive, or nothing. */
+function archiveIndexLine(entries) {
+  const n = entries.filter((e) => !memoryDead(e) && e.archived).length;
+  return n ? ["", `Archive: ${plural(n, "entry", "entries")}. Find one with ${FACTORY} memory find <words>`] : [];
+}
+
+/** The text of an entry with or without the Archived line at its top. */
+function shelve(e, why) {
+  e.text = [`Archived: ${today()}${why ? ` - ${why}` : ""}`, e.text].filter(Boolean).join("\n");
+  e.archived = today();
+}
+function unshelve(e) {
+  e.text = e.text.split("\n").filter((l, i, all) => !(/^Archived: \d{4}-\d{2}-\d{2}/.test(l) && all.slice(0, i).every((x) => /^(Type|Check again on|Archived): /.test(x)))).join("\n").replace(/^\n+/, "");
+  delete e.archived;
+}
+
+/** What `memory archive --auto` does with each live entry of the index. It moves only an exact
+ *  copy: an entry whose title and text are byte-equal to an older entry's (the newer id moves, the
+ *  older stays). It guesses nothing else: an entry that looks like a record or a run result goes
+ *  to the list "An agent must read each of these". An id of 2 entries is listed and not touched. */
+function autoPlan(mem) {
+  const dupIds = new Set((mem.duplicates || []).map((d) => d.id));
+  // The id number decides which entry is older: D998 comes before D1000.
+  const num = (e) => Number(e.id.slice(1));
+  const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived).sort((a, b) => num(a) - num(b));
+  // Identical letter for letter, with no trim: a space or a blank line more is another entry.
+  const full = (e) => e.exact ?? `${e.title}\n${e.text}`;
+  const plan = { move: [], read: [], duplicate: [], keep: [] };
+  for (const e of live) {
+    const older = live.find((o) => num(o) < num(e) && !dupIds.has(o.id) && full(o) === full(e));
+    if (dupIds.has(e.id)) plan.duplicate.push(e);
+    else if (older) plan.move.push({ e, why: `an exact copy of ${older.id}` });
+    else if (ARCHIVE_TYPES.includes(e.type) || RECORD_TITLE.test(e.title) || (RUN_ID.test(e.title) && RESULT_WORD.test(full(e)))) plan.read.push(e);
+    else plan.keep.push(e);
+  }
+  return plan;
+}
+
+/** The entries that `memory archive --auto` moves. */
+const autoMoves = (mem) => autoPlan(mem).move.map((m) => m.e);
+
+function readMemoryEntry(root, id) {
+  const mem = memoryRequireNew(root);
+  refuseDuplicate(mem, id);
+  const e = mem.entries.find((x) => x.id === String(id || "").toUpperCase());
+  if (!e) fail("no-such-entry", `no memory entry ${id || "(none given)"}`, { command: "factory memory list" });
+  return { mem, e };
+}
+
+/** factory memory archive <id> ["<why>"] | --auto [--dry-run] */
+function cmdMemoryArchive(root, positional, flags) {
+  if (flags.auto) return memoryArchiveAuto(root, Boolean(flags["dry-run"]));
+  const [id, ...rest] = positional;
+  if (!id) fail("bad-args", `${FACTORY} memory archive <id> ["<why>"]   # or --auto [--dry-run]`, { command: "factory help memory" });
+  const why = oneLine(rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
+  withBoardLock(root, () => {
+    const { mem, e } = readMemoryEntry(root, id);
+    if (memoryDead(e)) fail("not-live", `${e.id} is ${e.retired ? "retired" : "superseded"}: it is not in the index`);
+    if (e.archived) fail("already-archived", `${e.id} is in the archive since ${e.archived}`, { command: `${FACTORY} memory restore ${e.id}` });
+    // A rule, a preference or a correction is what each session must read: it leaves the index
+    // only with a reason, which the entry keeps.
+    const force = typeof flags.force === "string" ? oneLine(flags.force, "--force").replace(/\s+/g, " ").trim() : "";
+    if (INDEX_TYPES.includes(e.type) && !force) {
+      fail("index-type", `${e.id} is a ${e.type}: each session reads it in the index. To move it anyway, say why: ${FACTORY} memory archive ${e.id} --force "<why it no longer needs the index>"`);
+    }
+    shelve(e, [why, force ? `a ${e.type}, moved with the reason: ${force}` : ""].filter(Boolean).join("; "));
+    // The file first: the entry leaves memory.md only when its file holds it.
+    memoryWriteEntryFile(root, e);
+    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    out({ status: "ok", command: "memory archive", id: e.id, why: why || null, index: count }, `${e.id} is in the archive: it left the index, and its file stays. ${FACTORY} memory restore ${e.id} brings it back.\n  index: ${plural(count, "line")}`);
+  });
+}
+
+/** factory memory restore <id> */
+function cmdMemoryRestore(root, positional) {
+  const [id] = positional;
+  if (!id) fail("bad-args", `${FACTORY} memory restore <id>`, { command: "factory help memory" });
+  withBoardLock(root, () => {
+    const { mem, e } = readMemoryEntry(root, id);
+    if (!e.archived) fail("not-archived", `${e.id} is not in the archive`);
+    unshelve(e);
+    memoryWriteEntryFile(root, e);
+    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    out({ status: "ok", command: "memory restore", id: e.id, index: count }, `${e.id} is back in the index.\n  index: ${plural(count, "line")}`);
+  });
+}
+
+function memoryArchiveAuto(root, dry) {
+  withBoardLock(root, () => {
+    const mem = memoryRequireNew(root);
+    const plan = autoPlan(mem);
+    let list = null;
+    if (!dry) {
+      for (const { e, why } of plan.move) {
+        shelve(e, `${why}, moved by memory archive --auto`);
+        memoryWriteEntryFile(root, e);
+      }
+      if (plan.move.length) memoryWrite(root, mem.entries, mem.tail, mem.keep);
+      if (plan.move.length || plan.read.length || plan.duplicate.length) {
+        list = `${PATHS.artifacts}memory-archive-${today()}.md`;
+        const file = path.join(root, list);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const lines = [
+          `## memory archive --auto, ${new Date().toISOString()}`,
+          "",
+          "Moved to the archive. Each line names the command that undoes the move.",
+          "",
+          ...(plan.move.length ? plan.move.map(({ e, why }) => `- ${e.id} ${e.title} (${why}) - undo: ./factory memory restore ${e.id}`) : ["- none"]),
+          "",
+          "An agent must read each of these: each looks like a record of a ticket or the result of a run, and can hold a live decision. Move it, or keep it.",
+          "",
+          ...(plan.read.length ? plan.read.map((e) => `- ${e.id} ${e.title} - move: ./factory memory archive ${e.id} "<why>", or keep it`) : ["- none"]),
+          "",
+          "Duplicate ids: two entries have one id. Give one of them a new id by hand. No command changes them before that.",
+          "",
+          ...(plan.duplicate.length ? [...new Set(plan.duplicate.map((e) => e.id))].map((id) => `- ${id}: ${mem.duplicates.find((d) => d.id === id).sources.join(" and ")}`) : ["- none"]),
+          "",
+        ];
+        fs.appendFileSync(file, (fs.existsSync(file) ? "\n" : `# Memory sorted on ${today()}\n\n`) + lines.join("\n"));
+      }
+    }
+    const index = memoryIndexLines(mem.entries).length;
+    const dupIds = [...new Set(plan.duplicate.map((e) => e.id))];
+    out(
+      { status: "ok", command: "memory archive --auto", dryRun: dry, moved: plan.move.map(({ e, why }) => ({ id: e.id, title: e.title, why })), toRead: plan.read.map((e) => ({ id: e.id, title: e.title })), duplicates: dupIds, kept: plan.keep.length, index, ...(list ? { list } : {}) },
+      `${dry ? "memory archive --auto would move" : "memory archive --auto moved"} ${plural(plan.move.length, "entry", "entries")} to the archive: ${plan.move.length ? plan.move.map(({ e }) => e.id).join(", ") : "none"}` +
+        `\n  ${plural(plan.read.length, "entry", "entries")} that look like records or run results: an agent must read each one, and move it with ${FACTORY} memory archive <id> "<why>", or keep it` +
+        (dupIds.length ? `\n  duplicate ids, not changed: ${dupIds.join(", ")}` : "") +
+        `\n  ${plural(plan.keep.length, "entry", "entries")} ${plan.keep.length === 1 ? "stays" : "stay"} in the index. --auto moves exact copies only and lists candidates` +
+        (list ? `\n  the list, with the undo command for each move and the entries to read: ${list}` : "") +
+        `\n  index: ${plural(index, "line")}` + (dry && plan.move.length ? `\n  Nothing moved. ${FACTORY} memory archive --auto moves them.` : ""),
+    );
+  });
+}
+
+/** The live entries with the count of shared main words, the best first. */
+function memoryMatches(entries, words) {
+  return entries
+    .filter((e) => !memoryDead(e))
+    .map((e) => {
+      const have = new Set(`${e.title}\n${e.text}`.toLowerCase().match(/[a-z0-9]+/g) || []);
+      return { e, shared: words.filter((w) => wordForms(w).some((f) => have.has(f))).length };
+    })
+    .filter((m) => m.shared > 0)
+    .sort((a, b) => b.shared - a.shared || a.e.id.localeCompare(b.e.id));
+}
+
+const shelfLine = (e) => `- ${e.id} ${e.date} - ${e.title}${e.type && e.type !== "decision" ? ` [${e.type}]` : ""}${e.archived ? " (archive)" : ""}`;
+
+/** factory memory find <words>: the index and the archive, at most 10, by shared words. */
+function cmdMemoryFind(root, positional) {
+  const words = decisionWords(positional.join(" "));
+  if (!words.length) fail("bad-args", `${FACTORY} memory find <words>`, { command: "factory help memory" });
+  const found = memoryMatches(memoryRequireNew(root).entries, words).slice(0, 10);
+  out(
+    { status: "ok", command: "memory find", words, found: found.map(({ e, shared }) => ({ id: e.id, date: e.date, title: e.title, type: e.type || "decision", archived: Boolean(e.archived), shared })) },
+    found.length ? found.map(({ e }) => shelfLine(e)).join("\n") + `\n  open one: ${FACTORY} memory show <id>` : `no entry has the words ${words.join(", ")}`,
+  );
+}
+
+/** memory list --archive, or memory list --type <type>. */
+function cmdMemoryListShelf(root, flags) {
+  const mem = memoryRequireNew(root);
+  const type = flags.type ? String(flags.type).toLowerCase() : "";
+  const list = mem.entries.filter((e) => !memoryDead(e) && (flags.archive ? e.archived : !e.archived) && (!type || (e.type || "decision") === type));
+  out(
+    { status: "ok", command: "memory list", shelf: flags.archive ? "archive" : "index", type: type || null, entries: list.map((e) => ({ id: e.id, date: e.date, title: e.title, type: e.type || "decision", archived: e.archived || null })) },
+    list.length ? list.map(shelfLine).join("\n") : `no entry${type ? ` of the type ${type}` : ""} ${flags.archive ? "in the archive" : "in the index"}`,
+  );
+}
+
+/** What `start` shows: at most 5 entries of both shelves that fit the title and the goal of the
+ *  ticket (2 shared main words, or a shared ticket id), and the count of rules in the index. */
+function memoryFit(root, ticket) {
+  const mem = memoryRead(root);
+  if (mem.shape !== "new") return null;
+  const body = parseFrontmatter(fs.readFileSync(path.join(root, ticket.path), "utf8")).body;
+  const goal = (body.match(/^## Goal\s*\n([\s\S]*?)(?=\n## |$)/m) || [])[1] || "";
+  const text = `${ticket.title}\n${goal.replace(GOAL_GUIDE, "")}`;
+  const ids = new Set([ticket.id.toUpperCase(), ...(text.match(/\b[FBCM]\d{2,}\b/g) || []).map((x) => x.toUpperCase())]);
+  const words = decisionWords(text).filter((w) => !/^[fbcm]\d+$/.test(w));
+  const fits = memoryMatches(mem.entries, words)
+    .concat(mem.entries.filter((e) => !memoryDead(e)).map((e) => ({ e, shared: 0 })))
+    .filter(({ e, shared }, i, all) => all.findIndex((x) => x.e.id === e.id) === i && (shared >= 2 || [...ids].some((id) => new RegExp(`\\b${id}\\b`, "i").test(`${e.title}\n${e.text}`))))
+    .slice(0, 5)
+    .map(({ e }) => e);
+  const rules = mem.entries.filter((e) => !memoryDead(e) && !e.archived && e.type === "rule").length;
+  return { entries: fits.map((e) => ({ id: e.id, title: e.title, archived: Boolean(e.archived), line: shelfLine(e) })), rules };
+}
+
+/** The lines that `start` prints, or "". */
+function memoryFitLines(fit) {
+  if (!fit) return "";
+  return (fit.entries.length ? `\n  memory that fits this ticket:${fit.entries.map((e) => `\n  ${e.line}`).join("")}` : "") +
+    `\n  ${plural(fit.rules, "rule")} ${fit.rules === 1 ? "is" : "are"} in the index: ${FACTORY} memory list --type rule`;
+}
+
+/** factory update says one time how many entries `memory archive --auto` can move. */
+function memorySortNote(root) {
+  const marker = path.join(root, HOME, "state", "memory-sort-said");
+  if (DRY_RUN || fs.existsSync(marker)) return "";
+  let n = 0;
+  try {
+    const mem = memoryRead(root);
+    if (mem.shape === "new") n = autoMoves(mem).length;
+  } catch {
+    return "";
+  }
+  if (!n) return "";
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, new Date().toISOString() + "\n");
+  return `the memory index holds ${plural(n, "exact copy", "exact copies")} of other entries. ./factory memory archive --auto --dry-run shows them, and ./factory memory archive --auto moves them to the archive with an undo list.`;
+}
 /** The `## Hand-off` text of a ticket, or "" when it has none. */
 function handoffOf(root, ticket) {
   const text = fs.readFileSync(path.join(root, ticket.path), "utf8");
@@ -11867,6 +12200,7 @@ function cmdPeople(root, positional, flags) {
       warnings.map((w) => `\nwarning: ${w}`).join(""),
   );
 }
+
 // ─────────────────────────────────────────── a ticket that an owner can read cold (F132)
 
 // The guide text that `ticket new` writes. A ticket that still holds one of these lines at the
@@ -12535,6 +12869,7 @@ function stalledSessions(root, tickets) {
   }
   return found;
 }
+
 // ─────────────────────────────────────────── the milestone check (F135, F136)
 
 // One command at the end of a milestone: the tests of the project rules, and each line of the
@@ -12852,7 +13187,7 @@ function reviewAtMove(flags) {
 const words5 = (text) => String(text || "").split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length >= 5;
 
 /** A ticket handed to the owner says what only the owner can try, in 5 words or more. */
-function checkReview(tickets, ticket, kind, why) {
+function checkReview(ticket, kind, why) {
   if (kind === "user" && !words5(why)) {
     fail("bad-args", `say what only the owner can try, and why an agent cannot, in 5 words or more: ${FACTORY} ticket review ${ticket.id} user --why "<what only you can try, and why I cannot>"`);
   }
@@ -12866,11 +13201,10 @@ function cmdTicketReview(root, positional, flags) {
   if (!id || !REVIEW_KINDS.includes(kind)) fail("bad-args", usage, { command: "factory help ticket" });
   const why = oneLine(flags.why !== undefined ? String(flags.why) : rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
   withBoardLock(root, () => {
-    const tickets = readTickets(root);
-    const ticket = tickets.find((t) => t.id.toUpperCase() === String(id).toUpperCase());
+    const ticket = readTickets(root).find((t) => t.id.toUpperCase() === String(id).toUpperCase());
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (!OPEN_STATUSES.includes(ticket.status)) fail("not-open", `${ticket.id} is in ${ticket.status}: only open work waits in review`);
-    checkReview(tickets, ticket, kind, why);
+    checkReview(ticket, kind, why);
     guardHeld(root, ticket, flags);
     setReviewWaits(root, ticket, kind, why);
     const words = kind === "user"
@@ -13282,289 +13616,7 @@ function cmdReviewList(root) {
       `\n\n${lines.join("\n")}`,
   );
 }
-// ─────────────────────────────────────────── a memory with 2 shelves (F144)
 
-// The index holds what an agent must know in each session: rules, preferences and live decisions.
-// The archive holds the record of what was done: an entry keeps its file in .factory/memory/,
-// carries the line `Archived: <date>`, and leaves the index and the entries of memory.md. Nothing
-// is deleted. `memory find` and `start` read both shelves.
-const ARCHIVE_TYPES = ["record", "run-result"];
-// memory archive <id> asks for --force "<why>" for these: they are what each session must read.
-const INDEX_TYPES = ["rule", "preference", "correction"];
-// The candidates that `memory archive --auto` lists for an agent to read, and never moves: a title
-// that starts with a ticket or milestone id, and a run id with a result word.
-const RECORD_TITLE = /^(?:[FBC]\d{3,}|M\d+)\b/;
-const RUN_ID = /\b(?:run[\s#-]*\d+|(?:bench(?:mark)?|eval|test)\s+run)\b/i;
-const RESULT_WORD = /\b(?:scored?|scores|passed|failed|minutes?|usd)\b/i;
-
-/** Duplicate ids of the memory: the same id twice in memory.md, in 2 files, or in a file and in
- *  memory.md with another title. Each has its sources. Nothing of either is read over the other. */
-function memoryMerge(fromMd, dirEntries) {
-  const duplicates = new Map();
-  const add = (id, source) => duplicates.set(id, [...new Set([...(duplicates.get(id) || []), source])]);
-  const here = [...fromMd];
-  const mdCount = new Map();
-  for (const e of fromMd) mdCount.set(e.id, (mdCount.get(e.id) || 0) + 1);
-  for (const [id, n] of mdCount) if (n > 1) add(id, `${PATHS.memory} (${n} entries)`);
-  const byId = new Map();
-  for (const e of dirEntries) byId.set(e.id, [...(byId.get(e.id) || []), e]);
-  for (const [id, files] of byId) {
-    const md = fromMd.filter((e) => e.id === id);
-    const sameTitle = files.length === 1 && md.length === 1 && files[0].title === md[0].title;
-    if (files.length === 1 && (md.length === 0 || sameTitle)) {
-      const e = files[0];
-      const at = here.findIndex((x) => x.id === id);
-      // A per-decision file wins for its id unless the memory.md copy carries a dead marker.
-      if (at < 0) here.push(e);
-      else if (!memoryDead(here[at]) || memoryDead(e)) here[at] = e;
-      continue;
-    }
-    for (const f of files) add(id, `${PATHS.memoryDir}${f.file}`);
-    if (md.length) add(id, PATHS.memory);
-    if (!md.length) here.push(files[0]);
-  }
-  return { here, duplicates: [...duplicates].map(([id, sources]) => ({ id, sources })) };
-}
-
-/** The ids that 2 entries share, with their index lines and entry blocks as memory.md holds them
- *  now, word for word. memoryWrite writes them back as they are, and writes no other version. */
-function memoryDupVerbatim(root) {
-  let mem;
-  try {
-    mem = memoryRead(root);
-  } catch {
-    return { ids: new Set(), index: [], blocks: [] };
-  }
-  const ids = new Set((mem.duplicates || []).map((d) => d.id));
-  if (!ids.size) return { ids, index: [], blocks: [] };
-  const file = path.join(root, PATHS.memory);
-  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n") : "";
-  const [head, ...rest] = text.split(/^## Entries[^\n]*\n/m);
-  const index = (head.match(/^- D\d{3,} .*$/gm) || []).filter((l) => ids.has(l.match(/D\d{3,}/)[0]));
-  const body = rest.join("").split(new RegExp(`^${MEMORY_TRY}\\s*$`, "m"))[0];
-  const blocks = body.split(/^(?=### D\d{3,} - )/m).filter((b) => ids.has((b.match(/^### (D\d{3,}) - /) || [])[1])).map((b) => b.replace(/\n+$/, ""));
-  return { ids, index, blocks };
-}
-
-/** A write command refuses an id that 2 entries share, and names both places. */
-function refuseDuplicate(mem, id) {
-  const d = (mem.duplicates || []).find((x) => x.id === String(id || "").toUpperCase());
-  if (d) fail("duplicate-id", `${d.id} is the id of more than one entry: ${d.sources.join(" and ")}. Nothing changed. Give one of them a new id by hand first: a free id is ${memoryNextId(mem.entries)}.`);
-}
-
-/** The line at the end of the index that names the archive, or nothing. */
-function archiveIndexLine(entries) {
-  const n = entries.filter((e) => !memoryDead(e) && e.archived).length;
-  return n ? ["", `Archive: ${plural(n, "entry", "entries")}. Find one with ${FACTORY} memory find <words>`] : [];
-}
-
-/** The text of an entry with or without the Archived line at its top. */
-function shelve(e, why) {
-  e.text = [`Archived: ${today()}${why ? ` - ${why}` : ""}`, e.text].filter(Boolean).join("\n");
-  e.archived = today();
-}
-function unshelve(e) {
-  e.text = e.text.split("\n").filter((l, i, all) => !(/^Archived: \d{4}-\d{2}-\d{2}/.test(l) && all.slice(0, i).every((x) => /^(Type|Check again on|Archived): /.test(x)))).join("\n").replace(/^\n+/, "");
-  delete e.archived;
-}
-
-/** What `memory archive --auto` does with each live entry of the index. It moves only an exact
- *  copy: an entry whose title and text are byte-equal to an older entry's (the newer id moves, the
- *  older stays). It guesses nothing else: an entry that looks like a record or a run result goes
- *  to the list "An agent must read each of these". An id of 2 entries is listed and not touched. */
-function autoPlan(mem) {
-  const dupIds = new Set((mem.duplicates || []).map((d) => d.id));
-  // The id number decides which entry is older: D998 comes before D1000.
-  const num = (e) => Number(e.id.slice(1));
-  const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived).sort((a, b) => num(a) - num(b));
-  // Identical letter for letter, with no trim: a space or a blank line more is another entry.
-  const full = (e) => e.exact ?? `${e.title}\n${e.text}`;
-  const plan = { move: [], read: [], duplicate: [], keep: [] };
-  for (const e of live) {
-    const older = live.find((o) => num(o) < num(e) && !dupIds.has(o.id) && full(o) === full(e));
-    if (dupIds.has(e.id)) plan.duplicate.push(e);
-    else if (older) plan.move.push({ e, why: `an exact copy of ${older.id}` });
-    else if (ARCHIVE_TYPES.includes(e.type) || RECORD_TITLE.test(e.title) || (RUN_ID.test(e.title) && RESULT_WORD.test(full(e)))) plan.read.push(e);
-    else plan.keep.push(e);
-  }
-  return plan;
-}
-
-/** The entries that `memory archive --auto` moves. */
-const autoMoves = (mem) => autoPlan(mem).move.map((m) => m.e);
-
-function readMemoryEntry(root, id) {
-  const mem = memoryRequireNew(root);
-  refuseDuplicate(mem, id);
-  const e = mem.entries.find((x) => x.id === String(id || "").toUpperCase());
-  if (!e) fail("no-such-entry", `no memory entry ${id || "(none given)"}`, { command: "factory memory list" });
-  return { mem, e };
-}
-
-/** factory memory archive <id> ["<why>"] | --auto [--dry-run] */
-function cmdMemoryArchive(root, positional, flags) {
-  if (flags.auto) return memoryArchiveAuto(root, Boolean(flags["dry-run"]));
-  const [id, ...rest] = positional;
-  if (!id) fail("bad-args", `${FACTORY} memory archive <id> ["<why>"]   # or --auto [--dry-run]`, { command: "factory help memory" });
-  const why = oneLine(rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
-  withBoardLock(root, () => {
-    const { mem, e } = readMemoryEntry(root, id);
-    if (memoryDead(e)) fail("not-live", `${e.id} is ${e.retired ? "retired" : "superseded"}: it is not in the index`);
-    if (e.archived) fail("already-archived", `${e.id} is in the archive since ${e.archived}`, { command: `${FACTORY} memory restore ${e.id}` });
-    // A rule, a preference or a correction is what each session must read: it leaves the index
-    // only with a reason, which the entry keeps.
-    const force = typeof flags.force === "string" ? oneLine(flags.force, "--force").replace(/\s+/g, " ").trim() : "";
-    if (INDEX_TYPES.includes(e.type) && !force) {
-      fail("index-type", `${e.id} is a ${e.type}: each session reads it in the index. To move it anyway, say why: ${FACTORY} memory archive ${e.id} --force "<why it no longer needs the index>"`);
-    }
-    shelve(e, [why, force ? `a ${e.type}, moved with the reason: ${force}` : ""].filter(Boolean).join("; "));
-    // The file first: the entry leaves memory.md only when its file holds it.
-    memoryWriteEntryFile(root, e);
-    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
-    out({ status: "ok", command: "memory archive", id: e.id, why: why || null, index: count }, `${e.id} is in the archive: it left the index, and its file stays. ${FACTORY} memory restore ${e.id} brings it back.\n  index: ${plural(count, "line")}`);
-  });
-}
-
-/** factory memory restore <id> */
-function cmdMemoryRestore(root, positional) {
-  const [id] = positional;
-  if (!id) fail("bad-args", `${FACTORY} memory restore <id>`, { command: "factory help memory" });
-  withBoardLock(root, () => {
-    const { mem, e } = readMemoryEntry(root, id);
-    if (!e.archived) fail("not-archived", `${e.id} is not in the archive`);
-    unshelve(e);
-    memoryWriteEntryFile(root, e);
-    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
-    out({ status: "ok", command: "memory restore", id: e.id, index: count }, `${e.id} is back in the index.\n  index: ${plural(count, "line")}`);
-  });
-}
-
-function memoryArchiveAuto(root, dry) {
-  withBoardLock(root, () => {
-    const mem = memoryRequireNew(root);
-    const plan = autoPlan(mem);
-    let list = null;
-    if (!dry) {
-      for (const { e, why } of plan.move) {
-        shelve(e, `${why}, moved by memory archive --auto`);
-        memoryWriteEntryFile(root, e);
-      }
-      if (plan.move.length) memoryWrite(root, mem.entries, mem.tail, mem.keep);
-      if (plan.move.length || plan.read.length || plan.duplicate.length) {
-        list = `${PATHS.artifacts}memory-archive-${today()}.md`;
-        const file = path.join(root, list);
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        const lines = [
-          `## memory archive --auto, ${new Date().toISOString()}`,
-          "",
-          "Moved to the archive. Each line names the command that undoes the move.",
-          "",
-          ...(plan.move.length ? plan.move.map(({ e, why }) => `- ${e.id} ${e.title} (${why}) - undo: ./factory memory restore ${e.id}`) : ["- none"]),
-          "",
-          "An agent must read each of these: each looks like a record of a ticket or the result of a run, and can hold a live decision. Move it, or keep it.",
-          "",
-          ...(plan.read.length ? plan.read.map((e) => `- ${e.id} ${e.title} - move: ./factory memory archive ${e.id} "<why>", or keep it`) : ["- none"]),
-          "",
-          "Duplicate ids: two entries have one id. Give one of them a new id by hand. No command changes them before that.",
-          "",
-          ...(plan.duplicate.length ? [...new Set(plan.duplicate.map((e) => e.id))].map((id) => `- ${id}: ${mem.duplicates.find((d) => d.id === id).sources.join(" and ")}`) : ["- none"]),
-          "",
-        ];
-        fs.appendFileSync(file, (fs.existsSync(file) ? "\n" : `# Memory sorted on ${today()}\n\n`) + lines.join("\n"));
-      }
-    }
-    const index = memoryIndexLines(mem.entries).length;
-    const dupIds = [...new Set(plan.duplicate.map((e) => e.id))];
-    out(
-      { status: "ok", command: "memory archive --auto", dryRun: dry, moved: plan.move.map(({ e, why }) => ({ id: e.id, title: e.title, why })), toRead: plan.read.map((e) => ({ id: e.id, title: e.title })), duplicates: dupIds, kept: plan.keep.length, index, ...(list ? { list } : {}) },
-      `${dry ? "memory archive --auto would move" : "memory archive --auto moved"} ${plural(plan.move.length, "entry", "entries")} to the archive: ${plan.move.length ? plan.move.map(({ e }) => e.id).join(", ") : "none"}` +
-        `\n  ${plural(plan.read.length, "entry", "entries")} that look like records or run results: an agent must read each one, and move it with ${FACTORY} memory archive <id> "<why>", or keep it` +
-        (dupIds.length ? `\n  duplicate ids, not changed: ${dupIds.join(", ")}` : "") +
-        `\n  ${plural(plan.keep.length, "entry", "entries")} ${plan.keep.length === 1 ? "stays" : "stay"} in the index. --auto moves exact copies only and lists candidates` +
-        (list ? `\n  the list, with the undo command for each move and the entries to read: ${list}` : "") +
-        `\n  index: ${plural(index, "line")}` + (dry && plan.move.length ? `\n  Nothing moved. ${FACTORY} memory archive --auto moves them.` : ""),
-    );
-  });
-}
-
-/** The live entries with the count of shared main words, the best first. */
-function memoryMatches(entries, words) {
-  return entries
-    .filter((e) => !memoryDead(e))
-    .map((e) => {
-      const have = new Set(`${e.title}\n${e.text}`.toLowerCase().match(/[a-z0-9]+/g) || []);
-      return { e, shared: words.filter((w) => wordForms(w).some((f) => have.has(f))).length };
-    })
-    .filter((m) => m.shared > 0)
-    .sort((a, b) => b.shared - a.shared || a.e.id.localeCompare(b.e.id));
-}
-
-const shelfLine = (e) => `- ${e.id} ${e.date} - ${e.title}${e.type && e.type !== "decision" ? ` [${e.type}]` : ""}${e.archived ? " (archive)" : ""}`;
-
-/** factory memory find <words>: the index and the archive, at most 10, by shared words. */
-function cmdMemoryFind(root, positional) {
-  const words = decisionWords(positional.join(" "));
-  if (!words.length) fail("bad-args", `${FACTORY} memory find <words>`, { command: "factory help memory" });
-  const found = memoryMatches(memoryRequireNew(root).entries, words).slice(0, 10);
-  out(
-    { status: "ok", command: "memory find", words, found: found.map(({ e, shared }) => ({ id: e.id, date: e.date, title: e.title, type: e.type || "decision", archived: Boolean(e.archived), shared })) },
-    found.length ? found.map(({ e }) => shelfLine(e)).join("\n") + `\n  open one: ${FACTORY} memory show <id>` : `no entry has the words ${words.join(", ")}`,
-  );
-}
-
-/** memory list --archive, or memory list --type <type>. */
-function cmdMemoryListShelf(root, flags) {
-  const mem = memoryRequireNew(root);
-  const type = flags.type ? String(flags.type).toLowerCase() : "";
-  const list = mem.entries.filter((e) => !memoryDead(e) && (flags.archive ? e.archived : !e.archived) && (!type || (e.type || "decision") === type));
-  out(
-    { status: "ok", command: "memory list", shelf: flags.archive ? "archive" : "index", type: type || null, entries: list.map((e) => ({ id: e.id, date: e.date, title: e.title, type: e.type || "decision", archived: e.archived || null })) },
-    list.length ? list.map(shelfLine).join("\n") : `no entry${type ? ` of the type ${type}` : ""} ${flags.archive ? "in the archive" : "in the index"}`,
-  );
-}
-
-/** What `start` shows: at most 5 entries of both shelves that fit the title and the goal of the
- *  ticket (2 shared main words, or a shared ticket id), and the count of rules in the index. */
-function memoryFit(root, ticket) {
-  const mem = memoryRead(root);
-  if (mem.shape !== "new") return null;
-  const body = parseFrontmatter(fs.readFileSync(path.join(root, ticket.path), "utf8")).body;
-  const goal = (body.match(/^## Goal\s*\n([\s\S]*?)(?=\n## |$)/m) || [])[1] || "";
-  const text = `${ticket.title}\n${goal.replace(GOAL_GUIDE, "")}`;
-  const ids = new Set([ticket.id.toUpperCase(), ...(text.match(/\b[FBCM]\d{2,}\b/g) || []).map((x) => x.toUpperCase())]);
-  const words = decisionWords(text).filter((w) => !/^[fbcm]\d+$/.test(w));
-  const fits = memoryMatches(mem.entries, words)
-    .concat(mem.entries.filter((e) => !memoryDead(e)).map((e) => ({ e, shared: 0 })))
-    .filter(({ e, shared }, i, all) => all.findIndex((x) => x.e.id === e.id) === i && (shared >= 2 || [...ids].some((id) => new RegExp(`\\b${id}\\b`, "i").test(`${e.title}\n${e.text}`))))
-    .slice(0, 5)
-    .map(({ e }) => e);
-  const rules = mem.entries.filter((e) => !memoryDead(e) && !e.archived && e.type === "rule").length;
-  return { entries: fits.map((e) => ({ id: e.id, title: e.title, archived: Boolean(e.archived), line: shelfLine(e) })), rules };
-}
-
-/** The lines that `start` prints, or "". */
-function memoryFitLines(fit) {
-  if (!fit) return "";
-  return (fit.entries.length ? `\n  memory that fits this ticket:${fit.entries.map((e) => `\n  ${e.line}`).join("")}` : "") +
-    `\n  ${plural(fit.rules, "rule")} ${fit.rules === 1 ? "is" : "are"} in the index: ${FACTORY} memory list --type rule`;
-}
-
-/** factory update says one time how many entries `memory archive --auto` can move. */
-function memorySortNote(root) {
-  const marker = path.join(root, HOME, "state", "memory-sort-said");
-  if (DRY_RUN || fs.existsSync(marker)) return "";
-  let n = 0;
-  try {
-    const mem = memoryRead(root);
-    if (mem.shape === "new") n = autoMoves(mem).length;
-  } catch {
-    return "";
-  }
-  if (!n) return "";
-  fs.mkdirSync(path.dirname(marker), { recursive: true });
-  fs.writeFileSync(marker, new Date().toISOString() + "\n");
-  return `the memory index holds ${plural(n, "exact copy", "exact copies")} of other entries. ./factory memory archive --auto --dry-run shows them, and ./factory memory archive --auto moves them to the archive with an undo list.`;
-}
 // ─────────────────────────────────────────── attention: what the questions cost the user (F122)
 
 // Each question to the user leaves 2 lines in one append-only file: one when it is asked, one
