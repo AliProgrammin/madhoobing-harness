@@ -29,7 +29,7 @@ const PATHS = [".factory", "factory", ":(exclude).factory/credentials.md"];
 // pathspec commit is refused ("cannot do a partial commit during a merge"), and the board
 // files this hook staged would then ride silently into whatever the user commits next.
 const IN_FLIGHT = ["MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG"];
-const git = (...a) => spawnSync("git", a, { encoding: "utf8" });
+const git = (...a) => spawnSync("git", a, { encoding: "utf8", timeout: 15_000 });
 
 function isMain(metaUrl) {
   if (!process.argv[1]) return false;

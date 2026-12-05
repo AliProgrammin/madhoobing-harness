@@ -502,6 +502,12 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
   fs.writeFileSync(path.join(old, ".factory/cli.mjs"), show("madhoob-harness/bin/factory.mjs"));
   const hooks = path.join(old, ".factory/hooks");
   for (const name of fs.readdirSync(hooks).filter((f) => f.endsWith(".mjs"))) {
+    fs.rmSync(path.join(hooks, name));
+  }
+  const oldHooks = execFileSync("git", ["ls-tree", "--name-only", `${PREVIOUS}:madhoob-harness/templates/basic/.factory/hooks`], { cwd: REPO, encoding: "utf8" })
+    .split("\n")
+    .filter((f) => f.endsWith(".mjs"));
+  for (const name of oldHooks) {
     fs.writeFileSync(path.join(hooks, name), show(`madhoob-harness/templates/basic/.factory/hooks/${name}`));
   }
   const steps = (dir) => {

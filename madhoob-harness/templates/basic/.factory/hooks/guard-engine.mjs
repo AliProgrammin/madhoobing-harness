@@ -55,7 +55,7 @@ export function parseShell(text, depth = 0) {
       const end = text.indexOf("`", i + 1);
       return end < 0 ? text.length : end;
     }
-    let open = 0;
+    let open = 1;
     for (let j = i + 1; j < text.length; j++) {
       if (text[j] === "(") open++;
       else if (text[j] === ")" && --open === 0) return j;

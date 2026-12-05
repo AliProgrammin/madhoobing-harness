@@ -358,3 +358,35 @@ test("F149: .codex/hooks.json is valid JSON wiring PreToolUse, SessionStart, and
   });
   assert.match(JSON.parse(startOut).hookSpecificOutput.additionalContext, /The context was compacted/);
 });
+
+test("F149 security regression: 4+ sequential $(...) substitutions cannot bypass guard-engine on any host", async () => {
+  const dir = project();
+  const bypassCmd = "a=$(echo 1); b=$(echo 2); c=$(echo 3); d=$(echo 4); pkill -f node";
+
+  // Claude Code adapter blocks it.
+  const cc = runHook(dir, "cloud-guard.mjs", {
+    session_id: "sec-1",
+    cwd: dir,
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: bypassCmd },
+  });
+  assert.equal(cc.parsed?.hookSpecificOutput?.permissionDecision, "deny");
+
+  // Codex adapter blocks it.
+  const cx = runHook(dir, "codex-guard.mjs", {
+    session_id: "sec-2",
+    cwd: dir,
+    hook_event_name: "PreToolUse",
+    tool_name: "Bash",
+    tool_input: { command: bypassCmd },
+  });
+  assert.equal(cx.parsed?.decision, "block");
+
+  // OpenCode plugin throws on it.
+  const hooks = await loadOpenCodePlugin(dir);
+  await assert.rejects(
+    () => hooks["tool.execute.before"]({ tool: "bash", sessionID: "sec-3" }, { args: { command: bypassCmd } }),
+    /kill <pid>/,
+  );
+});

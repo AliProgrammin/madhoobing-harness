@@ -1,6 +1,31 @@
 {
-  "description": "The harness's stop hook for Codex. Codex runs hooks only after you trust them: /hooks in the Codex CLI reviews and trusts this one, and an edit to the script invalidates that trust.",
+  "description": "The harness hooks for Codex. Codex runs hooks only after you trust them: /hooks in the Codex CLI reviews and trusts these, and an edit to a script invalidates that trust.",
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$PWD\"; while [ ! -f \"$d/.factory/hooks/codex-guard.mjs\" ] && [ \"$d\" != / ]; do d=\"$(dirname \"$d\")\"; done; [ -f \"$d/.factory/hooks/codex-guard.mjs\" ] || exit 0; exec node \"$d/.factory/hooks/codex-guard.mjs\"",
+            "timeout": 10,
+            "statusMessage": "Checking the command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$PWD\"; while [ ! -f \"$d/.factory/hooks/codex-recovery.mjs\" ] && [ \"$d\" != / ]; do d=\"$(dirname \"$d\")\"; done; [ -f \"$d/.factory/hooks/codex-recovery.mjs\" ] || exit 0; exec node \"$d/.factory/hooks/codex-recovery.mjs\"",
+            "timeout": 20,
+            "statusMessage": "Reading the board back"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

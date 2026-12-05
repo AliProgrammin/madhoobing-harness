@@ -87,7 +87,7 @@ Touch only what the task needs. Ship working logic end to end, no stubs. Keep re
 For unclear behavior, costly choices, external state, or security, run the cycle:
 
 1. Grill with `.claude/skills/grilling/`. Record needs: `./factory brief set`.
-2. For new projects or features, run Product Design with the PM skills in `.claude/skills/`.
+2. For new projects or features, run `product-discovery` and `spec` in `.claude/skills/`.
 3. For UI or mocks, use `.claude/skills/impeccable/`.
 4. Review in Interrogator: `./factory review`. One plan holds all that the user reviews: `:::question` blocks, research, diagrams, mocks. Show the `## Access` list of `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
 5. Build and check per risk.
@@ -172,12 +172,15 @@ Its command and its standard are in the skill, not in this file:
 - `lint-practices` - the lint of the project on the files that you changed, before you say done
 - `browser-qa` - driving the app in a headless browser, and handing a page to the user
 - `adopt` - taking over an existing project's scattered plans and decisions
+- `release-readiness` - one-page check of env vars, rollback, health check and error logging before a production deploy
 - `session-review` - the review page at the end of a goal - what was built, and what to learn
+- `product-discovery` - problem framing, opportunity mapping, value proposition, user journey, and risky assumptions
 - `security-check` - the seven checks that catch most leaks and exploits, before anything goes live
 - `parallel-agents` - several agents side by side, without collisions in ports, stacks or commits
+- `spec` - lean PRD, feature prioritization, and user or job stories with acceptance criteria
 - `unslop` - cutting AI tells from copy an audience will read, before it ships
 
-The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Interrogator), and `verify`.
+The loop runs on `grilling`, `product-discovery`, `spec`, `impeccable`, `./factory review` (Interrogator), and `verify`.
 
 ## Skills this project learned
 Written by this project's own agents from their experience here, and read like any other skill:

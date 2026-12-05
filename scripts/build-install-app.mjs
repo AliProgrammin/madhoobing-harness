@@ -23,6 +23,7 @@ export const DEFAULT_STEPS = [
   { name: "sync:harness", cmd: "npm", args: ["run", "sync:harness"] },
   { name: "typecheck", cmd: "npm", args: ["run", "typecheck"] },
   { name: "test", cmd: "npm", args: ["test"] },
+  { name: "check (build, e2e and feature checks)", cmd: "npm", args: ["run", "check"] },
   { name: "dist (build, package, signing-check, packaged-check)", cmd: "npm", args: ["run", "dist"] },
 ];
 
@@ -118,7 +119,15 @@ if (isMain) {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
   const targetIdx = args.indexOf("--target");
-  const target = targetIdx !== -1 && args[targetIdx + 1] ? path.resolve(args[targetIdx + 1]) : DEFAULT_TARGET;
+  let target = DEFAULT_TARGET;
+  if (targetIdx !== -1) {
+    const val = args[targetIdx + 1];
+    if (!val || val.startsWith("-")) {
+      console.error("refused: --target requires a path value");
+      process.exit(2);
+    }
+    target = path.resolve(val);
+  }
   const result = runBuildAndInstall({ dryRun, target });
   process.exit(result.code);
 }

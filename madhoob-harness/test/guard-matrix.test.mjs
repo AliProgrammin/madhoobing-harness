@@ -8,7 +8,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CLI, INPUT, cleanEnv, engine, project } from "./_stop-hook-helpers.mjs";
-import { runBuildAndInstall } from "../../scripts/build-install-app.mjs";
+import { DEFAULT_STEPS, runBuildAndInstall } from "../../scripts/build-install-app.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, "../..");
@@ -103,6 +103,20 @@ function runNext(dir, sessionId, timeoutMs = 4000) {
   return { data: JSON.parse(r.stdout), ms };
 }
 
+function runStopHook(dir, sessionId, timeoutMs = 5000) {
+  const hook = path.join(dir, ".factory", "hooks", "stop-runner.mjs");
+  // A transcript in which the session ran `./factory next`, as Claude Code writes it.
+  const transcript = path.join(dir, ".factory", "state", `transcript-${sessionId}.jsonl`);
+  const turn = { message: { content: [{ type: "tool_use", name: "Bash", input: { command: "./factory next" } }] } };
+  fs.writeFileSync(transcript, JSON.stringify(turn) + "\n");
+  const input = JSON.stringify({ session_id: sessionId, cwd: dir, transcript_path: transcript, hook_event_name: "Stop", stop_hook_active: false });
+  const r = spawnSync(process.execPath, [hook], { cwd: dir, input, encoding: "utf8", timeout: timeoutMs, env: cleanEnv() });
+  assert.equal(r.signal, null, `stop-runner hung and was killed (signal ${r.signal})`);
+  assert.equal(r.status, 0, `stop-runner exited ${r.status}: ${r.stderr}`);
+  const line = r.stdout.trim();
+  return { stdout: line, out: line ? JSON.parse(line) : null };
+}
+
 function mulberry32(seed) {
   let a = seed >>> 0;
   return () => {
@@ -154,6 +168,28 @@ test("128-case board-state matrix: stop hook never hangs and respects free work 
     if (hasLoginWait) writeTicket(dir, "todo", "F006", { login: "aws" });
     if (isPaused) {
       fs.writeFileSync(path.join(dir, ".factory", "state", "hook-pause"), "paused\n");
+    }
+
+    // Every 4th case without a login wait also runs the real Stop entry point as a child
+    // process, with a hard time limit, so a hang fails one case and not the whole suite.
+    // The hook remembers which questions it showed, so the state folder is reset after it,
+    // and the in-process call below starts from the same board.
+    if (!hasLoginWait && mask % 4 === 0) {
+      const hook = runStopHook(dir, `h${mask}`);
+      const blocks = hook.out?.decision === "block";
+      const freeWork = hasTodo || hasInProgress || hasReviewProof;
+      if (isPaused || freeWork) {
+        assert.equal(blocks, !isPaused, `mask ${mask}: entry point decision ${hook.stdout}`);
+      } else if (blocks) {
+        // Questions that another session asked: one push, then the stop is allowed.
+        assert.match(hook.out.reason, /questions are old/, `mask ${mask}: entry point decision ${hook.stdout}`);
+        const again = runStopHook(dir, `h${mask}`);
+        assert.notEqual(again.out?.decision, "block", `mask ${mask}: old-questions push must fire once, got ${again.stdout}`);
+      }
+      const stateDir = path.join(dir, ".factory", "state");
+      fs.rmSync(stateDir, { recursive: true, force: true });
+      fs.mkdirSync(stateDir, { recursive: true });
+      if (isPaused) fs.writeFileSync(path.join(stateDir, "hook-pause"), "paused\n");
     }
 
     const started = Date.now();
@@ -271,6 +307,10 @@ test("build-install-app.mjs is fail-closed: failed check never touches target, a
     fs.writeFileSync(path.join(target, "marker.txt"), "old-good-app\n");
     fs.mkdirSync(built, { recursive: true });
     fs.writeFileSync(path.join(built, "marker.txt"), "new-built-app\n");
+
+    // 0. The real step list runs the app's own check (e2e and feature checks) before packaging.
+    const names = DEFAULT_STEPS.map((s) => s.args.join(" "));
+    assert.ok(names.indexOf("run check") >= 0 && names.indexOf("run check") < names.indexOf("run dist"), names.join(", "));
 
     // 1. Dry-run touches nothing and exits 0.
     const dryLogs = [];

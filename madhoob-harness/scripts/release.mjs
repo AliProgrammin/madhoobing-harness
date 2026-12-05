@@ -218,6 +218,9 @@ function changedGuardFiles(baseRef) {
 }
 
 function checkGuards(baseRef) {
+  if (baseRef !== undefined && (!baseRef || baseRef.startsWith("-"))) {
+    return refuse("--base requires a git ref without a leading dash");
+  }
   const files = changedGuardFiles(baseRef);
   if (!files.length) {
     console.log("guard check: no stop-hook, question-gate, or memory-sort files changed.");
